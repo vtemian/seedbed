@@ -18,6 +18,7 @@ def specTrivia (t : token.Trivia) : Spec.TypeScript.Trivia :=
 
 def specLexError : error.LexError → Spec.TypeScript.Diagnostic
   | .InvalidPosition offset => ⟨.invalidPosition, offset.val⟩
+  | .InvalidUtf8 offset => ⟨.invalidUtf8, offset.val⟩
   | .UnexpectedByte offset => ⟨.unexpectedByte, offset.val⟩
   | .UnterminatedComment offset => ⟨.unterminatedComment, offset.val⟩
   | .UnterminatedRegex offset => ⟨.unterminatedRegex, offset.val⟩

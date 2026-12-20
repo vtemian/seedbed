@@ -34,7 +34,9 @@ pub use crate::parser::types::{
 pub use crate::parser::variable::parse_variable_statement;
 pub use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line, terminal};
 pub use crate::scanner::trivia::{scan_leading, scan_trivia};
-pub use crate::scanner::utf8::scan_utf8_sequence;
+pub use crate::scanner::utf8::{
+    ScalarStep, scan_source_character, scan_utf8_sequence, validate_utf8,
+};
 pub use crate::scanner::{scan, scan_line_terminator_sequence};
 pub use crate::source::{ByteStep, read_byte};
 pub use crate::text::Span;

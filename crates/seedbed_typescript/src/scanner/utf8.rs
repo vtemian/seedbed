@@ -1,4 +1,36 @@
+use crate::error::LexError;
 use crate::source::read_byte;
+
+pub struct ScalarStep {
+    pub value: u32,
+    pub next: usize,
+}
+
+pub fn scan_source_character(bytes: &[u8], pos: usize) -> Result<Option<ScalarStep>, LexError> {
+    if bytes.len() < pos {
+        return Err(LexError::InvalidPosition { offset: pos });
+    }
+    if pos == bytes.len() {
+        return Ok(None);
+    }
+    let Some((value, width)) = scan_utf8_sequence(bytes, pos) else {
+        return Err(LexError::InvalidUtf8 { offset: pos });
+    };
+    Ok(Some(ScalarStep {
+        value,
+        next: pos + width,
+    }))
+}
+
+pub fn validate_utf8(bytes: &[u8], mut pos: usize) -> Result<(), LexError> {
+    loop {
+        match scan_source_character(bytes, pos) {
+            Ok(Some(step)) => pos = step.next,
+            Ok(None) => return Ok(()),
+            Err(error) => return Err(error),
+        }
+    }
+}
 
 #[must_use]
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]

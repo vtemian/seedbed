@@ -48,6 +48,7 @@ fn name(kind: TokenKind) -> &'static str {
 fn lex_error(error: LexError) -> (&'static str, usize) {
     match error {
         LexError::InvalidPosition { offset } => ("invalidPosition", offset),
+        LexError::InvalidUtf8 { offset } => ("invalidUtf8", offset),
         LexError::UnexpectedByte { offset } => ("unexpectedByte", offset),
         LexError::UnterminatedComment { offset } => ("unterminatedComment", offset),
         LexError::UnterminatedRegex { offset } => ("unterminatedRegex", offset),

@@ -16,6 +16,8 @@ def implementations : List Implementation :=
     [⟨"ascii", by decide⟩, ⟨"two_byte", by decide⟩,
      ⟨"three_byte", by decide⟩, ⟨"four_byte", by decide⟩],
     `seedbed_typescript.scanner.utf8.scan_utf8_sequence⟩,
+   ⟨.source_character, [⟨"scalar", by decide⟩],
+    `seedbed_typescript.scanner.utf8.scan_source_character⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

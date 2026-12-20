@@ -1,6 +1,7 @@
 #[derive(Clone, Copy)]
 pub enum LexError {
     InvalidPosition { offset: usize },
+    InvalidUtf8 { offset: usize },
     UnexpectedByte { offset: usize },
     UnterminatedComment { offset: usize },
     UnterminatedRegex { offset: usize },

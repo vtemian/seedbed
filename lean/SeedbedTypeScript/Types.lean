@@ -240,18 +240,19 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-8:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-9:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
 | InvalidPosition : Std.Usize → error.LexError
+| InvalidUtf8 : Std.Usize → error.LexError
 | UnexpectedByte : Std.Usize → error.LexError
 | UnterminatedComment : Std.Usize → error.LexError
 | UnterminatedRegex : Std.Usize → error.LexError
 | LeadingZero : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-17:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 12:0-18:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
@@ -346,5 +347,12 @@ structure parser.head.ArrowHead where
 inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
+
+/-- [seedbed_typescript::scanner::utf8::ScalarStep]
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 4:0-7:1
+    Visibility: public -/
+structure scanner.utf8.ScalarStep where
+  value : Std.U32
+  next : Std.Usize
 
 end seedbed_typescript
