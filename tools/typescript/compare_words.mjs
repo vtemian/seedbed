@@ -78,4 +78,6 @@ if (import.meta.main) {
     }
   }
   console.log(`Lean and TypeScript agree on ${words.length} keywords across ${count} spelling and dialect cases`)
+  const { compareNames } = await import('./compare_names.mjs')
+  compareNames(words)
 }

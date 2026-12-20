@@ -4,13 +4,13 @@ import { parse, ts } from './oracle.mjs'
 import { parseBytes, sourceView } from './source.mjs'
 
 const root = new URL('../../crates/seedbed_typescript/resources/differences/identifier/', import.meta.url)
-const cases = [
+export const mixedIdentifiers = [
   ['identifier_name__1.ts', '\\u0061b\\u{63}', 'abc', 'ac', ts.SyntaxKind.Identifier, []],
   ['identifier_name__2.tsx', '\\u0069z\\u{66}', 'izf', 'if', ts.SyntaxKind.IfKeyword,
     [[1260, 0, 13], [1005, 13, 14]]],
 ]
 
-for (const [name, raw, expected, actual, kind, diagnostics] of cases) {
+for (const [name, raw, expected, actual, kind, diagnostics] of mixedIdentifiers) {
   const file = parseBytes(name, readFileSync(new URL(name, root)))
   const view = sourceView(file)
   assert.equal(file.text, raw + ';\n')

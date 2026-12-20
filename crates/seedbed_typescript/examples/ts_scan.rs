@@ -7,10 +7,11 @@ use std::mem::discriminant;
 use std::str::FromStr;
 
 use seedbed_typescript::{
-    EscapeForm, Goal, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind,
-    is_identifier_part, is_identifier_start, scan, scan_identifier_part, scan_identifier_start,
-    scan_line_terminator_sequence, scan_source_character, scan_unicode_escape, scan_utf8_sequence,
-    validate_utf8,
+    EscapeForm, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token, TokenKind,
+    TriviaKind, WordClass, WordHit, is_identifier_part, is_identifier_start, replay_unit, scan,
+    scan_contextual_word, scan_identifier_name, scan_identifier_part, scan_identifier_start,
+    scan_jsx_identifier, scan_keyword, scan_line_terminator_sequence, scan_private_identifier,
+    scan_source_character, scan_unicode_escape, scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -194,6 +195,67 @@ fn unit_row(bytes: &[u8], pos: usize) -> String {
     format!("{escape}\t{start}\t{part}")
 }
 
+fn name_value(bytes: &[u8], id: &IdentifierName) -> io::Result<String> {
+    let start = id.span.start;
+    let stop = id.span.stop;
+    if start >= stop || stop > bytes.len() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut values = Vec::new();
+    let mut pos = start;
+    while pos < stop {
+        let unit = replay_unit(bytes, pos, stop).ok_or(io::ErrorKind::InvalidData)?;
+        if unit.next <= pos || unit.next > stop || char::from_u32(unit.value).is_none() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        values.push(unit.value.to_string());
+        pos = unit.next;
+    }
+    let fixed = u8::from(id.info.fixed);
+    let braced = u8::from(id.info.braced);
+    Ok(format!(
+        "{start}:{stop}:{fixed}:{braced}:{}",
+        values.join(",")
+    ))
+}
+
+fn name_field(
+    bytes: &[u8],
+    result: &Result<Option<IdentifierName>, LexError>,
+) -> io::Result<String> {
+    match result {
+        Ok(Some(id)) => name_value(bytes, id),
+        Ok(None) => Ok(String::from("none")),
+        Err(error) => Ok(diagnostic(*error)),
+    }
+}
+
+fn word_field(bytes: &[u8], result: &Result<Option<WordHit>, LexError>) -> io::Result<String> {
+    let hit = match result {
+        Ok(Some(hit)) => hit,
+        Ok(None) => return Ok(String::from("none")),
+        Err(error) => return Ok(diagnostic(*error)),
+    };
+    let category = match hit.category {
+        WordClass::Reserved => "reserved",
+        WordClass::FutureReserved => "futureReserved",
+        WordClass::Contextual => "contextual",
+    };
+    let value = name_value(bytes, &hit.identifier)?;
+    Ok(format!("{}:{category}:{value}", name(hit.kind)))
+}
+
+fn names_row(bytes: &[u8], pos: usize) -> io::Result<String> {
+    Ok([
+        name_field(bytes, &scan_identifier_name(bytes, pos))?,
+        name_field(bytes, &scan_jsx_identifier(bytes, pos))?,
+        name_field(bytes, &scan_private_identifier(bytes, pos))?,
+        word_field(bytes, &scan_keyword(bytes, pos))?,
+        word_field(bytes, &scan_contextual_word(bytes, pos))?,
+    ]
+    .join("\t"))
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -250,10 +312,11 @@ fn main() -> io::Result<()> {
     let rule = env::args_os().skip(1).eq(["rule"]);
     let utf8 = env::args_os().skip(1).eq(["utf8"]);
     let unit = env::args_os().skip(1).eq(["unit"]);
-    if !scan_mode && !rule && !utf8 && !unit && env::args_os().skip(1).ne(["line"]) {
+    let names = env::args_os().skip(1).eq(["names"]);
+    if !scan_mode && !rule && !utf8 && !unit && !names && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -289,6 +352,8 @@ fn main() -> io::Result<()> {
             utf8_row(&bytes, pos)
         } else if unit {
             unit_row(&bytes, pos)
+        } else if names {
+            names_row(&bytes, pos)?
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

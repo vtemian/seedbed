@@ -1,4 +1,5 @@
 import Spec.TypeScript.Lexical.IdentifierUnit
+import Spec.TypeScript.Lexical.KeywordToken
 import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.Utf8
@@ -67,6 +68,31 @@ def unitQuery (fields : List String) : IO String := do
     | .error d => diagnostic d
   return s!"{escaped}\t{unit (identifierStart src pos)}\t{unit (identifierPart src pos)}"
 
+private def readerField {α : Type} (render : α → String) : Except Diagnostic (Option α) → String
+  | .ok none => "none"
+  | .ok (some hit) => render hit
+  | .error d => diagnostic d
+
+private def nameField (n : IdentifierName) : String :=
+  let values := String.intercalate "," (n.value.map toString)
+  s!"{n.span.start}:{n.span.stop}:{n.fixed.toNat}:{n.braced.toNat}:{values}"
+
+private def wordField (hit : WordHit) : String :=
+  let category := match hit.word.category with
+    | .reserved => "reserved"
+    | .futureReserved => "futureReserved"
+    | .contextual => "contextual"
+  s!"{hit.word.kind.name}:{category}:{nameField hit.identifier}"
+
+def namesQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  return String.intercalate "\t" [
+    readerField nameField (identifierName src pos),
+    readerField nameField (jsxIdentifierName src pos),
+    readerField nameField (privateIdentifier src pos),
+    readerField wordField (keyword src pos),
+    readerField wordField (contextualWord src pos)]
+
 def scanQuery (fields : List String) : IO String := do
   let dialect :: tag :: rest := fields | throw (IO.userError "Missing mode or lexical goal")
   let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
@@ -80,6 +106,7 @@ def main (args : List String) : IO Unit := do
     | ["scan"] => pure scanQuery
     | ["utf8"] => pure utf8Query
     | ["unit"] => pure unitQuery
-    | _ => throw (IO.userError "Expected line, scan, utf8 or unit")
+    | ["names"] => pure namesQuery
+    | _ => throw (IO.userError "Expected line, scan, utf8, unit or names")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

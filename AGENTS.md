@@ -43,7 +43,7 @@ make ts-generate # regenerate TypeScript grammar lists, token kinds and Unicode 
 make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
-make ts-words    # compare the Lean keyword list and escaped spellings with TypeScript
+make ts-words    # compare names and keywords across Lean, Rust and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -268,7 +268,11 @@ a keyword key is equivalent to comparing the full decoded name. `words_valid`
 checks the order and contents of the translated table. The reader proofs cover
 the token kind, word class, escape flags, source span and decoded sequence.
 `make ts-words` exercises the plain spelling and both escape forms on the first
-letter of every word. Compiler probes check property names, bindings and TS1260
+letter of every word. It compares all five readers on 456 inputs, including
+nonzero byte offsets, JSX hyphens, private names and near misses. The two
+mixed escape differences use the recorded decoded values. Malformed UTF-8
+and offsets beyond EOF go directly to Rust and Lean.
+Compiler probes check property names, bindings and TS1260
 when a production consumes an escaped word as a syntax keyword. The initial Rust
 parser still recognizes only `const`, `if` and `number` as keyword tokens.
 
