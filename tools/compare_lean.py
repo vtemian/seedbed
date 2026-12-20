@@ -175,6 +175,8 @@ def read(folder, expected, reference, intern):
     port_proofs.check_sources(manifest["sources"])
     if ("implementation" in manifest) == reference or port_proofs.hashes(folder) != manifest["sha256"]:
         raise ValueError(f"wrong or changed proof dump: {folder}")
+    if not reference and port_proofs.implementation_hashes(folder) != manifest["implementation"]:
+        raise ValueError(f"changed Rattle implementation: {folder}")
     result = signatures((folder / "lean.dump").read_bytes(), expected, reference, intern)
     for public, private in port_examples.pairs():
         if result[public][1:] != result[private][1:]:

@@ -1,5 +1,9 @@
+import json
 import struct
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import compare_lean as lean
 
@@ -27,6 +31,19 @@ class CompareLean(unittest.TestCase):
     def setUp(self):
         self.expected = {lean.TABLE: {"Proofs.Table"}}
         self.intern = {}
+
+    def test_reject_stale_model_even_when_the_dump_matches(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            for name in ("lean.dump", "overrides.dump", "roots.txt", "memo.dump"):
+                (folder / name).write_text("unchanged")
+            manifest = dict(sources={"tools/example.py": "before"}, sha256=lean.port_proofs.hashes(folder),
+                            implementation={"model": "before"})
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            with patch.object(lean.port_proofs, "check_sources"), \
+                    patch.object(lean.port_proofs, "implementation_hashes", return_value={"model": "after"}):
+                with self.assertRaisesRegex(ValueError, "changed Rattle implementation"):
+                    lean.read(folder, self.expected, False, self.intern)
 
     def test_require_the_type_of_the_generated_proof(self):
         left = lean.signatures(dump(lean.RUST_BOUND), self.expected, True, self.intern)
