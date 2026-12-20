@@ -188,6 +188,9 @@ parser-expression-parse_binary = record {
   loop-op-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
+abbrev pub parser-expression-constraint_value-size : MutValue Parser → ℕ
+parser-expression-constraint_value-size p = (256 - p.old.depth) * 14 + 0
+
 abbrev pub parser-expression-parse_unary-size : MutValue Parser → ℕ
 parser-expression-parse_unary-size p = (256 - p.old.depth) * 14 + 11
 
@@ -322,11 +325,14 @@ parser-types-parse_return_type-size p = (256 - p.old.depth) * 14 + 2
 abbrev pub parser-types-parse_assertion-size : MutValue Parser → Mark → ℕ
 parser-types-parse_assertion-size p _ = (256 - p.old.depth) * 14 + 2
 
+abbrev pub parser-types-expression_constraint-size : MutValue Parser → ℕ
+parser-types-expression_constraint-size p = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-types-type_parameter_tail-size : MutValue Parser → ℕ
-parser-types-type_parameter_tail-size p = (256 - p.old.depth) * 14 + 2
+parser-types-type_parameter_tail-size p = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-types-parse_type_parameters-size : MutValue Parser → ℕ
-parser-types-parse_type_parameters-size p = (256 - p.old.depth) * 14 + 3
+parser-types-parse_type_parameters-size p = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-types-parse_type_parameters {𝓁} : given.parser-types-parse_type_parameters-given {𝓁, _}
 parser-types-parse_type_parameters = record {

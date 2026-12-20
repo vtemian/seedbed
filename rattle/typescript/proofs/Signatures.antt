@@ -348,20 +348,20 @@ parser-types-type_parameter_head-returns-clause-derivation known =
 pub parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation-goal
 parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation known =
-    rule.bound-error (grind, λ bound. (known.borrow-eat.new, grind, grind))
+    rule.bound-error (grind, λ bound. (known.borrow-eat.new, grind, grind, grind))
 
 pub parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation :
     needs.parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation-goal
 parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation known =
     rule.default-type {q = known.if-eat.p}
-        (grind, λ bound. (known.borrow-eat.new, grind, grind))
+        (grind, λ bound. (known.borrow-eat.new, grind, grind, grind))
         (grind, λ defaulted. (known.borrow-eat-2.new, grind, grind))
 
 pub parser-types-type_parameter_tail-returns-clause-derivation :
     needs.parser-types-type_parameter_tail-returns-clause-derivation-goal
 parser-types-type_parameter_tail-returns-clause-derivation known =
     rule.default-type {q = known.if-eat.p}
-        (grind, λ bound. (known.borrow-eat.new, grind, grind))
+        (grind, λ bound. (known.borrow-eat.new, grind, grind, grind))
         (grind, λ defaulted. (known.borrow-eat-2.new, grind, grind))
 
 pub parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation :
@@ -408,3 +408,60 @@ parser-types-parse_type_parameters-returns-clause-derivation known =
           (grind) (grind)
       | inr end ↦ rule.closed-list known.loop-p.invariant.2 (grind) (grind)
     ]
+
+pub parser-expression-constraint_value-returns-in_err-enter-clause-derivation :
+    needs.parser-expression-constraint_value-returns-in_err-enter-clause-derivation-goal
+parser-expression-constraint_value-returns-in_err-enter-clause-derivation known =
+    rule.too-deep (grind) (grind)
+
+pub parser-expression-constraint_value-returns-in_err-parse_unary-clause-derivation :
+    needs.parser-expression-constraint_value-returns-in_err-parse_unary-clause-derivation-goal
+parser-expression-constraint_value-returns-in_err-parse_unary-clause-derivation known =
+    rule.unary-error (grind) (grind)
+
+pub parser-expression-constraint_value-returns-in_err-parse_binary-clause-derivation :
+    needs.parser-expression-constraint_value-returns-in_err-parse_binary-clause-derivation-goal
+parser-expression-constraint_value-returns-in_err-parse_binary-clause-derivation known =
+    rule.power-error {p = known.borrow-parse_unary.new} {q = known.borrow-leaf.new}
+        (grind with_elements) (grind) (grind) (grind)
+
+pub parser-expression-constraint_value-returns-clause-derivation :
+    needs.parser-expression-constraint_value-returns-clause-derivation-goal
+parser-expression-constraint_value-returns-clause-derivation known =
+    elim known.if-at.branch [
+      | inl pow ↦ rule.power-value {p = known.borrow-parse_unary.new} {q = pow.borrow-leaf.new}
+          {x = pow.borrow-parse_binary.new} (grind with_elements) (grind) (grind) (grind) (grind)
+      | inr end ↦ rule.single-value {p = known.borrow-parse_unary.new} (grind with_elements) (grind) (grind)
+    ]
+
+pub parser-types-expression_constraint-returns-in_err-parsed-clause-derivation :
+    needs.parser-types-expression_constraint-returns-in_err-parsed-clause-derivation-goal
+parser-types-expression_constraint-returns-in_err-parsed-clause-derivation known =
+    rule.expression-error {x = known.borrow-constraint_value.new} (grind) (grind)
+
+pub parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation-goal
+parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation known =
+    rule.fallback-default-error {x = known.borrow-constraint_value.new} (grind)
+        (grind, λ defaulted. (known.borrow-eat.new, grind, grind))
+
+pub parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation :
+    needs.parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation-goal
+parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation known =
+    rule.with-value {x = known.borrow-constraint_value.new}
+        {p = record known.args.p.new { nodes = known.if-eat.p-nodes }} {ok = known.append_nodes.result}
+        (grind) (grind, λ defaulted. (known.borrow-eat.new, grind, grind))
+        (grind with_elements) (grind) (grind) (grind)
+
+pub parser-types-expression_constraint-returns-clause-derivation :
+    needs.parser-types-expression_constraint-returns-clause-derivation-goal
+parser-types-expression_constraint-returns-clause-derivation known =
+    rule.with-value {x = known.borrow-constraint_value.new}
+        {p = record known.args.p.new { nodes = known.if-eat.p-nodes }} {ok = known.append_nodes.result}
+        (grind) (grind, λ defaulted. (known.borrow-eat.new, grind, grind))
+        (grind with_elements) (grind) (grind) (grind)
+
+pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation :
+    needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation-goal
+parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known =
+    rule.fallback {q = known.borrow-eat.new} (grind) (grind) (grind)

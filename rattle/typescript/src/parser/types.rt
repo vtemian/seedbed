@@ -120,12 +120,67 @@ fn type_parameter_head(p: &mut Parser) -> Step
 }
 
 #[total]
+fn expression_bound(p: &Parser) -> bool
+    ensures prediction { sigs.ExpressionBound p.now result }
+{
+    let k = p.kind();
+    !starts_argument(p)
+        && ((precedence(k) > 0 && !(p.no_in && k == IN_KW))
+            || matches!(
+                k,
+                OPEN_PAREN | CLASS_KW | SUPER_KW | SLASH_EQUALS | TILDE | DELETE_KW
+                    | PLUS_PLUS | MINUS_MINUS | PRIVATE_IDENTIFIER | AT | AWAIT_KW | YIELD_KW
+            ))
+}
+
+#[total]
+fn expression_constraint(p: &mut Parser) -> Step
+    ensures derivation { sigs.ExpressionConstraint p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mut value = Parser {
+        source: p.source,
+        token: p.token,
+        end: p.end,
+        line: p.line,
+        error: p.error,
+        nodes: Vec::new(),
+        depth: p.depth,
+        tsx: p.tsx,
+        no_in: p.no_in,
+        generator: p.generator,
+        in_async: p.in_async,
+    };
+    let parsed = constraint_value(&mut value);
+    p.token = value.token;
+    p.end = value.end;
+    p.line = value.line;
+    p.error = value.error;
+    p.depth = value.depth;
+    p.no_in = value.no_in;
+    p.generator = value.generator;
+    p.in_async = value.in_async;
+    parsed?;
+    if p.eat(EQUALS) {
+        parse_type(p)?;
+    }
+    if !append_nodes(&mut p.nodes, &value.nodes) {
+        return Err(p.fail(0));
+    }
+    Ok(())
+}
+
+#[total]
 fn type_parameter_tail(p: &mut Parser) -> Step
     ensures derivation { sigs.GenericTail p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     if p.eat(EXTENDS_KW) {
+        if expression_bound(p) {
+            return expression_constraint(p);
+        }
         parse_type(p)?;
     }
     if p.eat(EQUALS) {

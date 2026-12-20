@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 194 |
+| Total with postcondition | 197 |
 | Total only | 4 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 198 |
+| All | 201 |
 
 ## Grammar obligations
 
@@ -23,11 +23,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 4 |
-| composition | 48 |
+| composition | 50 |
 | success | 0 |
 | dispatch | 4 |
 | pending | 32 |
-| All | 88 |
+| All | 90 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -71,7 +71,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `instantiation_member`, `parse_tail`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `parse_primary`
+**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `instantiation_member`, `parse_tail`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `parse_primary`
 
 ## [src/parser/greater.rt](src/parser/greater.rt)
 
@@ -89,7 +89,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/types.rt](src/parser/types.rt)
 
-**Total with postcondition** — `parse_annotation`, `parse_return_annotation`, `peek_same_line`, `predicate_prefix`, `parse_return_type`, `parse_assertion`, `type_parameter_head`, `type_parameter_tail`, `parse_type_parameters`, `parse_type_arguments`, `starts_argument`, `starts_signature`, `signature_modifiers`, `function_type`, `parameter_tail`, `parse_type`, `type_expression`, `parse_operand`, `starts_type`, `parse_base`, `parse_jsdoc_function`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `parse_tuple_type`, `mapped`, `parse_mapped`, `parse_type_body`, `parse_members`, `context_name`, `is_index_signature`, `parse_index_signature`, `parse_member`, `member_end`
+**Total with postcondition** — `parse_annotation`, `parse_return_annotation`, `peek_same_line`, `predicate_prefix`, `parse_return_type`, `parse_assertion`, `type_parameter_head`, `expression_bound`, `expression_constraint`, `type_parameter_tail`, `parse_type_parameters`, `parse_type_arguments`, `starts_argument`, `starts_signature`, `signature_modifiers`, `function_type`, `parameter_tail`, `parse_type`, `type_expression`, `parse_operand`, `starts_type`, `parse_base`, `parse_jsdoc_function`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `parse_tuple_type`, `mapped`, `parse_mapped`, `parse_type_body`, `parse_members`, `context_name`, `is_index_signature`, `parse_index_signature`, `parse_member`, `member_end`
 
 ## [src/punctuation.rt](src/punctuation.rt)
 

@@ -3,9 +3,13 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Root, ente
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator, SameLine, Entry
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
-from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, ContextIdentifier, ContextName
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, ContextIdentifier, ContextName
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
-from RattleGenerated.Prelude use length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Tree use Appended
+from Rattle.seedbed_typescript.specs.Binary use Chain, Failure, Begin
+from Rattle.seedbed_typescript.specs.Unary use Derive as UnaryValue
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from RattleGenerated.Prelude use [], length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -300,10 +304,54 @@ TypeAfter k a b r =
     (¬ (a.token.kind ≡ k) → b ≡ a × r ≡ Ok tt) ×
     (a.token.kind ≡ k → (q : Parser) × Skip a q × Entry q b r)
 
+abbrev pub ExpressionBound : Parser → Bool → Type 0
+ExpressionBound a answer =
+    let k = a.token.kind in
+    let operator = 0 < precedence k × ¬ (a.no_in ≡ true × k ≡ 103) in
+    let starter = (k ≡ 21) ⊎ (46 ≤ k × k ≤ 47) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎ (k ≡ 69) ⊎
+        (k ≡ 81) ⊎ (k ≡ 86) ⊎ (k ≡ 91) ⊎ (k ≡ 108) ⊎ (k ≡ 127) ⊎ (k ≡ 135) in
+    (typed : Bool) × Argument a typed × ((answer ≡ true) ↔ (typed ≡ false × (operator ⊎ starter)))
+
+pub data ConstraintValue (a : Parser) : Parser → Step → Type 0 where
+    too-deep : {b : Parser} {e : Diagnostic} →
+        256 ≤ a.depth → Reject 2321 a b e → ConstraintValue a b (Err e)
+    unary-error : {b : Parser} {e : Diagnostic} →
+        a.depth < 256 → UnaryValue (enter a) b (Err e) → ConstraintValue a b (Err e)
+    single-value : {p b : Parser} → Begin a p → ¬ (p.token.kind ≡ 43) →
+        b ≡ record p { depth = a.depth } → ConstraintValue a b (Ok tt)
+    power-error : {p q b : Parser} {e : Diagnostic} →
+        Begin a p → p.token.kind ≡ 43 → Emit 43 p q → Failure 11 q b e → ConstraintValue a b (Err e)
+    power-value : {p q x b : Parser} →
+        Begin a p → p.token.kind ≡ 43 → Emit 43 p q → Chain true 11 q x →
+        b ≡ record (close (mark a) 227 x) { depth = a.depth } → ConstraintValue a b (Ok tt)
+
+abbrev pub Scratch : Parser → Parser → Step → Type 0
+Scratch a x r = ConstraintValue (record a { nodes = [] }) x r
+
+abbrev pub resume : Parser → Parser → Parser
+resume a x = record x { nodes = a.nodes }
+
+pub data ExpressionConstraint (a : Parser) : Parser → Step → Type 0 where
+    expression-error : {x b : Parser} {e : Diagnostic} →
+        Scratch a x (Err e) → b ≡ resume a x → ExpressionConstraint a b (Err e)
+    fallback-default-error : {x b : Parser} {e : Diagnostic} →
+        Scratch a x (Ok tt) → TypeAfter 64 (resume a x) b (Err e) → ExpressionConstraint a b (Err e)
+    with-value : {x p b : Parser} {r : Step} {ok : Bool} →
+        Scratch a x (Ok tt) → TypeAfter 64 (resume a x) p (Ok tt) →
+        Appended p.nodes x.nodes b.nodes ok → b ≡ record p { nodes = b.nodes } →
+        (ok ≡ true → r ≡ Ok tt) → (ok ≡ false → r ≡ Err (issue p.token 0)) → ExpressionConstraint a b r
+
+abbrev pub TypeBound : Parser → Parser → Step → Type 0
+TypeBound a b r =
+    (¬ (a.token.kind ≡ 96) → b ≡ a × r ≡ Ok tt) ×
+    (a.token.kind ≡ 96 → (q : Parser) × Skip a q × ExpressionBound q false × Entry q b r)
+
 pub data GenericTail (a : Parser) : Parser → Step → Type 0 where
-    bound-error : {b : Parser} {e : Diagnostic} → TypeAfter 96 a b (Err e) → GenericTail a b (Err e)
+    bound-error : {b : Parser} {e : Diagnostic} → TypeBound a b (Err e) → GenericTail a b (Err e)
     default-type : {q b : Parser} {r : Step} →
-        TypeAfter 96 a q (Ok tt) → TypeAfter 64 q b r → GenericTail a b r
+        TypeBound a q (Ok tt) → TypeAfter 64 q b r → GenericTail a b r
+    fallback : {q b : Parser} {r : Step} →
+        Expect 96 a q (Ok tt) → ExpressionBound q true → ExpressionConstraint q b r → GenericTail a b r
 
 abbrev pub TypeParameter : Parser → Parser → Type 0
 TypeParameter p x =

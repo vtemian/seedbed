@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Methods as methods };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
@@ -283,6 +284,24 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
             p.finish(m, BINARY_EXPRESSION);
         }
         p.progress(before)?;
+    }
+    p.leave();
+    Ok(())
+}
+
+#[total]
+pub(super) fn constraint_value(p: &mut Parser) -> Step
+    ensures derivation { sigs.ConstraintValue p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.enter()?;
+    let mark = p.mark();
+    parse_unary(p)?;
+    if p.at(ASTERISK_ASTERISK) {
+        p.leaf();
+        parse_binary(p, 11)?;
+        p.finish(mark, BINARY_EXPRESSION);
     }
     p.leave();
     Ok(())

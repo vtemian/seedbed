@@ -208,6 +208,29 @@ function generatedFixtures(test) {
         }
       }
     })
+    const typeConstraints = [
+      ['+1', '-x', '~v', '++x', '--x', '++x ** 2', '++a ** b ** c', '/r/', '/=/', 'class {}',
+        '#x', 'delete x', 'super.x', '(+x)', '+<U>x', '++a[i]', '(class {})', '+f()', '-1', '-1n',
+        '!x', '?', '*', '<U>()=>U', '(x: T)=>U', 'keyof U', 'typeof x', 'T[]', 'A & B', 'U extends V ? A : B'],
+      ['', '+', '-', '~', '++', 'delete', 'super', '??', '<U>x', '<<', '<= X', '(x+y)', '+x ** 2',
+        '++x **', '= U', ', U', '/']
+    ]
+    for (const [bad, list] of typeConstraints.entries()) {
+      for (const [i, bound] of list.entries()) {
+        for (const [j, value] of ['', ' = G<U>'].entries()) {
+          example('constraint-' + bad + '-' + i + '-' + j, 'type X<T extends ' + bound + value + '> = T;', bad)
+        }
+      }
+    }
+    example('constraint-eof', 'type X<T extends', 1)
+    example('constraint-no-gap', 'type X<T extends +1>=T;', 0)
+    example('constraint-bad-default', 'type X<T extends +1 = +2> = T;', 1)
+    example('constraint-default-only', 'type X<T = +1> = T;', 1)
+    example('constraint-later', 'function f<T, U extends +1 = A<B>, V extends --x = C>() {}', 0)
+    example('constraint-await', 'async function f(){ type X<T extends await> = T; }', 1)
+    example('constraint-await-value', 'async function f(){ type X<T extends await x> = T; }', 0)
+    example('constraint-yield', 'function* f(){ type X<T extends yield> = T; }', 1)
+    example('constraint-yield-value', 'function* f(){ type X<T extends yield x> = T; }', 1)
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
