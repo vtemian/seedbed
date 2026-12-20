@@ -8,7 +8,7 @@ PROOFS ?= ../.tools/rattle-verification
 JOBS ?= 1
 PORT = JOBS="$(JOBS)" $(PYTHON) ../tools/port_proofs.py --rattle "$(RATTLE)"
 
-.PHONY: check generated build test fixtures corpus whole bench verify
+.PHONY: check generated build test fixtures corpus whole train calls bench verify
 
 check: generated test fixtures
 
@@ -45,11 +45,17 @@ corpus: build
 	cargo build --quiet --locked --package seedbed_python --examples
 	$(PYTHON) ../tools/diff_rattle.py --corpus
 
-whole: generated
-	$(BAZEL) build $(BAZEL_FLAGS) :tokens.whole :tree.whole :bench.whole
+train: generated
+	$(BAZEL) build $(BAZEL_FLAGS) :bench.whole
+	$(PYTHON) ../tools/pgo/rattle.py bazel-bin/bench.whole hot.txt
+
+calls: train
+
+whole calls: generated
+	$(BAZEL) build $(BAZEL_FLAGS) :tokens.$@ :tree.$@ :bench.$@
 	cargo build --quiet --locked --package seedbed_python --examples
-	$(PYTHON) ../tools/diff_rattle.py --whole
-	$(PYTHON) ../tools/diff_rattle.py --whole --corpus
+	$(PYTHON) ../tools/diff_rattle.py --$@
+	$(PYTHON) ../tools/diff_rattle.py --$@ --corpus
 
 bench: build
 	cargo build --quiet --release --locked --package seedbed_python --example bench
