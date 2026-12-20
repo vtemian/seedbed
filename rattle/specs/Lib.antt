@@ -16,7 +16,7 @@ from Rattle.core.specs.Sequences.Search use HasAny
 from Rattle.core.specs.Sequences.Slice use between
 from Rattle.core.specs.Text.Str use IsAscii
 from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
-from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token
+from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token, Dedent
 from Rattle.seedbed_python.specs.Memo use Valid, empty_row, no_panic, row
 from Rattle.seedbed_python.specs.ParserInput use Started, started_valid
 from native.List use
@@ -31,6 +31,11 @@ from std.Path use refl, ◌∙◌, ◌≡◌
 abbrev pub Retained : {A : Type 0} → List A → List A → Type 0
 Retained old new =
     length old ≤ length new × ((i : ℕ) → i < length old → get_elem? new i ≡ get_elem? old i)
+
+abbrev pub Dedents : List Token → List Token → ℕ → Type 0
+Dedents old new pos = Retained old new ×
+    ((i : ℕ) → length old ≤ i → i < length new →
+        get_elem? new i ≡ some (record { kind = Dedent; range = record { start = pos; end = pos } }))
 
 pub retained_prefix : {A : Type 0} → (old new : List A) → Retained old new → IsPrefix old new
 retained_prefix [] new _ = (new, refl)

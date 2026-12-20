@@ -229,6 +229,15 @@ order mark, with exactly that token if present. Its stacks are empty.
 advances the cursor to the supplied end and marks the line as having a
 token. The native contract leaves termination after successful setup open.
 
+The indentation scan advances on both blanks and line continuations.
+`advance` proves both column updates for tabs, form feeds and spaces.
+If the level count fits the saved indentation stack, `lex_line_start`
+preserves that bound and cannot panic. It preserves all earlier tokens.
+A successful indent appends one `Indent` covering the supplied range.
+During dedenting, every appended token is a zero-width `Dedent` at the
+requested offset, including tokens appended before a mismatch. The
+decreasing measure also handles a nonzero column at level zero.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

@@ -18,7 +18,7 @@ from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered, loopIdx
-from Rattle.seedbed_python.specs use BlockPrefix, Preserves
+from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves
 from native.List use length, take
 from std.Bool use cond
 from std.List use List, ◌++◌
@@ -216,6 +216,22 @@ abbrev pub lexer-encoding-declared_name {𝓁} : parser_frames.lexer-encoding-de
 lexer-encoding-declared_name = record {
   loop-pos = λ now. now.hash < now.pos × now.pos ≤ now.args.end × Skipped now.source.now now.hash now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub lexer-indentation-scan_indentation {𝓁} : parser_frames.lexer-indentation-scan_indentation-given {𝓁, _}
+lexer-indentation-scan_indentation = record {
+  loop-scan = λ now. now.args.start ≤ now.scan.line × now.scan.line ≤ now.scan.end ×
+      (now.args.start ≤ length now.source.now → now.scan.end ≤ length now.source.now);
+  loop-scan-measure = λ now. length now.source - now.scan.end;
+}
+
+abbrev pub lexer-indentation-lex_dedents {𝓁} : parser_frames.lexer-indentation-lex_dedents-given {𝓁, _}
+lexer-indentation-lex_dedents = record {
+  loop-state = λ now. Dedents now.args.state.old.tokens now.state.old.tokens now.args.at ×
+      (now.state.old.pos ≡ now.args.state.old.pos) × now.state.old.levels ≤ now.args.state.old.levels ×
+      (now.args.state.old.levels ≤ length now.args.state.old.outer_indents →
+        now.state.old.levels ≤ length now.state.old.outer_indents);
+  loop-state-measure = λ now. now.state.levels + min now.state.indent.tab_to_eight 1;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
