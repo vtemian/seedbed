@@ -34,7 +34,7 @@ theorem assignment_step (src : Slice U8) (depth : Usize)
       cases r with
       | Ok => rfl
       | Err e => cases e <;> first | contradiction | rfl
-    intro t hm ht
+    intro t hm ht _
     rw [← hm]
     apply WP.spec_mono (smaller.conditional t pos ht)
     rintro ⟨_, _⟩ hc

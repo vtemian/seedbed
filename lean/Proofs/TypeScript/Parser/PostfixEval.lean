@@ -57,4 +57,13 @@ theorem run_left (src : Source) (ctx : Context) (depth pos : Nat) :
   simp only [eval_many, eval_suffix, bindReply_assoc, bindReply_pure, guard_step]
   rfl
 
+theorem suffixes_next {step : Nat → Reply (Node → Node)} {pos q : Nat} {f : Node → Node}
+    {tr : Derivation} (root base : Node) (n : Nat) (h : step pos = .hit f q tr)
+    (hp : pos < q) (hb : root.span.stop < (f base).span.stop) :
+    suffixesReply root base (gather step pos (n + 1)) =
+      bindReply (.hit () q tr) (fun _ _ => suffixesReply root (f base) (gather step q n)) := by
+  rw [gather, h]
+  cases he : gather step q n <;> cases hj : isJsx root <;>
+    simp [suffixesReply, bindReply, he, hj, Nat.not_le.mpr hp, hb.ne', Derivation.append]
+
 end seedbed_typescript.parser.postfix

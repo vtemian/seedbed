@@ -22,7 +22,7 @@ theorem primary_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max
       cases r with
       | Ok => rfl
       | Err e => cases e <;> first | contradiction | rfl
-    intro t ht vt
+    intro t ht vt _
     step as ⟨saved, hs⟩
     subst saved
     step as ⟨d, hd⟩
@@ -36,7 +36,7 @@ theorem primary_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max
       cases r with
       | Ok => rfl
       | Err e => cases e <;> first | contradiction | rfl
-    intro v hv vv
+    intro v hv vv _
     rw [← hv]
     rcases v with ⟨mode, log, arena⟩
     cases mode with

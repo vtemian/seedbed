@@ -23,7 +23,7 @@ theorem Post.choice {A B : Type} {m : Computation A} {k : Outcome A × Parser �
     {last : A → Nat} {rel : Parser → A → B → Prop} {s : Parser} {first second : Reply B}
     (hm : m ⦃ r t => Post true last rel s r t first ⦄)
     (hprop : ∀ r t, r ≠ .Err .Miss → k (r, t) = ok (r, t))
-    (hmiss : ∀ t, t.mode = s.mode → t.log.Valid →
+    (hmiss : ∀ t, t.mode = s.mode → t.log.Valid → s.arena.nodes.val <+: t.arena.nodes.val →
       k (.Err .Miss, t) ⦃ r out => Post true last rel t r out second ⦄) :
     Std.bind m k ⦃ r out => Post true last rel s r out (choiceReply first second) ⦄ := by
   apply WP.spec_bind hm
@@ -31,7 +31,7 @@ theorem Post.choice {A B : Type} {m : Computation A} {k : Outcome A × Parser �
   by_cases he : r = .Err .Miss
   · subst r
     obtain ⟨ht, rfl⟩ := hr
-    apply WP.spec_mono (hmiss t hmode hv)
+    apply WP.spec_mono (hmiss t hmode hv ha)
     rintro ⟨r, out⟩ ⟨hm', vo, ha', hl', hr'⟩
     refine ⟨hm'.trans hmode, vo, ha.trans ha', hl.trans hl', ?_⟩
     rw [← ht rfl]
