@@ -155,3 +155,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("65 ≤ budget", proof)
         self.assertIn("gated 65 (count d)", proof)
         self.assertIn("(later.stop s p d)", proof)
+
+    def test_selects_qualified_follow_enums(self):
+        types = {"Follow": [
+            ("parser-lambda-Follow", "LF", {"Comma": "lc", "Colon": "colon"}),
+            ("parser-parameter-Follow", "PF", {"Comma": "pc", "Rpar": "rpar"}),
+        ]}
+        labels = {"Comma": "comma", "Colon": "colon", "Rpar": "rpar"}
+        proof = native_guards.selector("lambda", "lambda-follows", "impl.follows", "Follow", types, labels)
+        self.assertIn("which ≡ project.parser-lambda-Follow w", proof)
+        self.assertIn("model.lc = (probe s p model.comma)", proof)
+        self.assertNotIn("parser-parameter", proof)
+        self.assertNotIn("rpar", proof)
+
+    def test_import_statements_also_start_with_from(self):
+        types = {"KeywordStatement": [
+            ("parser-statement-KeywordStatement", "Keyword", {"Return": "ret", "Import": "imp"}),
+        ]}
+        labels = {"KwReturn": "r", "KwImport": "i", "KwFrom": "f"}
+        proof = native_guards.selector("statement", "starts", "impl.starts", "KeywordStatement", types, labels)
+        self.assertIn("model.ret = (probe s p model.r)", proof)
+        self.assertIn("model.imp = (either (probe s p model.i) (probe s p model.f))", proof)

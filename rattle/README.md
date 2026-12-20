@@ -736,6 +736,10 @@ proofs in `Guards.antt` use these rules for `followed_by_pattern_stop`,
 `ends_statements`, `can_try_primary`, `ends_expression`,
 `closing_delimiter` and `can_skip_comparison`. Each proof checks the
 Boolean returned by Rattle against the extracted computation.
+The same method covers all 15 cases of the two `follows` functions
+and `starts_keyword_statement`. A lambda parameter can be followed
+by a colon, a function parameter by a closing parenthesis, and
+either by a comma. The import arm accepts both `import` and `from`.
 
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module

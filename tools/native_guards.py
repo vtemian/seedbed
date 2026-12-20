@@ -18,7 +18,7 @@ use ml.SeedbedPython.FunsPart022 as later
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Conditions use either, unless, absent, gated
-from Rattle.seedbed_python.specs.Lookahead use probe, settle
+from Rattle.seedbed_python.specs.Lookahead use Test, probe, settle
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -75,8 +75,47 @@ link-{name} {args} b h s p {"d " if minimum is not None else ""}{paths} =
 """
 
 
+SELECTORS = (
+    ("lambda", "follows", "follow", "Follow"),
+    ("parameter", "follows", "follow", "Follow"),
+    ("statement", "starts_keyword_statement", "which", "KeywordStatement"),
+)
+
+
+def selector(module, name, op, label, types, labels):
+    key = f"parser-{module}-{label}"
+    (_, ty, choices), = (row for row in types[label] if row[0] == key)
+    native = f"(state : rt.parser-Parser) (pos : ℕ) (which : rt.{key})"
+    model = f"(s : model.Parser) (p : Count) (w : model.{ty})"
+    facts = [f"abbrev holds-{name} : {native} → Type 0"]
+    tests = [f"""check-{name} : {model} →
+    Test ({op} s p w) (holds-{name} (project.parser-Parser s) (count p) (project.{key} w))"""]
+    for variant, tag in choices.items():
+        kinds = [variant]
+        if label == "KeywordStatement":
+            kinds = ["KwImport", "KwFrom"] if variant == "Import" else ["Kw" + variant]
+        predicate, test = chain(kinds, labels, False)
+        facts.append(f"holds-{name} state pos rt.{key}.{variant} = {predicate}")
+        tests.append(f"check-{name} s p model.{tag} = {test}")
+    return "\n".join(facts) + "\n\n" + "\n".join(tests) + f"""
+
+unfoldable pub Model-{name} : {native} → Bool → Type 0
+Model-{name} state pos which b = {model} →
+    state ≡ project.parser-Parser s → pos ≡ count p → which ≡ project.{key} w →
+    Returns Bool-coded (λ a. a) ({op} s p w) b
+
+pub link-{name} : {native} (b : Bool) →
+    ((b ≡ true) ↔ holds-{name} state pos which) → Model-{name} state pos which b
+unfolding Model-{name}
+link-{name} state pos which b h s p w same index kind =
+    settle (check-{name} s p w) b
+        (subst (λ P. (b ≡ true) ↔ P) (λ i. holds-{name} (same i) (index i) (kind i)) h)
+"""
+
+
 def attach(target, lean, records, definitions, paths):
-    (_, _, labels), = native_cases.enums(lean, records)["TokenKind"]
+    types = native_cases.enums(lean, records)
+    (_, _, labels), = types["TokenKind"]
     ops = {row["lean"]: f"{prefix}.{row['name']}" for prefix, rows in definitions.items()
            for row in rows if row["kind"] == "def"}
     blocks = [HEADER]
@@ -91,4 +130,11 @@ def attach(target, lean, records, definitions, paths):
             suffix = ", budget: usize"
         signature = f"fn {name}(state: &Parser, pos: usize{suffix}) -> bool"
         paths(target, f"parser/{module}", name, signature, "Guards", f"Model-{name}", f"link-{name}", (), args)
+    for module, name, arg, label in SELECTORS:
+        op = ops[f"seedbed_python.parser.{module}.{name}"]
+        key = f"{module}-{name}"
+        blocks.append(selector(module, key, op, label, types, labels))
+        signature = f"fn {name}(state: &Parser, pos: usize, {arg}: {label}) -> bool"
+        paths(target, f"parser/{module}", name, signature, "Guards", f"Model-{key}", f"link-{key}", (),
+              ("state.now", "pos", arg))
     (target / "specs/Guards.antt").write_text("\n".join(blocks))
