@@ -9,6 +9,10 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    check-mark-returns-clause-keeps-goal,
+    check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
+    check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
+    check-scan_marked-returns-clause-grows-goal,
     parser-memo_put-returns-clause-frame-goal,
     parser-parse-returns-clause-span-goal,
     parser-last_solid_end-loop-index-preserved-goal, parser-last_solid_end-returns-goal,
@@ -27,6 +31,7 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.IntDigits use count
+from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use write_preserves
 from Rattle.seedbed_python.specs.ParserInput use start, kept, skipped, loopIdx
 from RattleGenerated.Prelude use inl, inr
@@ -86,6 +91,27 @@ pub parser-significant_tokens-returns {𝓁} : parser-significant_tokens-returns
 parser-significant_tokens-returns known =
     let done = take_of_length-le known.args.tokens.now {i = known.loop-index.index} (grind) in
     grind only (known.loop-index.invariant.2, done)
+
+pub check-mark-returns-clause-keeps {𝓁} : check-mark-returns-clause-keeps-goal {𝓁}
+check-mark-returns-clause-keeps known =
+    grind (mark_keeps known.args.marks.old known.widen-index.result)
+
+pub check-count_marked-loop-index-init {𝓁} : check-count_marked-loop-index-init-goal {𝓁}
+unfolding marked
+check-count_marked-loop-index-init known = grind
+
+pub check-count_marked-loop-index-preserved {𝓁} : check-count_marked-loop-index-preserved-goal {𝓁}
+unfolding marked
+check-count_marked-loop-index-preserved known = grind with_elements
+
+pub check-scan_marked-returns-in_err-visit_marked-clause-grows {𝓁} :
+    check-scan_marked-returns-in_err-visit_marked-clause-grows-goal {𝓁}
+check-scan_marked-returns-in_err-visit_marked-clause-grows known =
+    grows_marks known.args.marks.old known.args.marks.new (grind)
+
+pub check-scan_marked-returns-clause-grows {𝓁} : check-scan_marked-returns-clause-grows-goal {𝓁}
+check-scan_marked-returns-clause-grows known =
+    grows_marks known.args.marks.old known.args.marks.new (grind)
 
 pub check-scan_digits-loop-pos-init {𝓁} : check-scan_digits-loop-pos-init-goal {𝓁}
 unfolding count

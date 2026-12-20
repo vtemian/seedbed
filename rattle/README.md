@@ -234,6 +234,14 @@ test checks the bounds and the final `j` or `J`. These proofs cover the
 predicates used by the scans. They leave the choice of which statements
 and patterns to visit open.
 
+`check` terminates without panicking for any source, tokens and tree,
+including cyclic trees. `specs/Marks.antt` defines the count of marked
+nodes. The marks start clear, and each visit preserves their length and
+every previous mark, even on an error. On a successful pass the count
+cannot decrease. The loop continues only if the count changed, so each
+further pass uses up at least one previously unmarked node. The
+decreasing measure allows one last pass with no change.
+
 The native parser checks its input before entering the grammar. The proof
 in `specs/ParserInput.antt` and `proofs/Lib.antt` covers the filter in
 `significant_tokens`. It removes comments, non-logical newlines and the
@@ -248,9 +256,9 @@ that limit, an empty list or a last retained token other than EOF
 guarantees termination with `InvalidSyntax` at offset zero. Setup checks
 only the last retained token for EOF.
 
-On all inputs, `parse` and `parse_rule` cannot diverge. This still allows
-a panic after successful setup. The checker in `parse_checked` has a
-separate termination obligation. Rattle checks a decreasing measure for
+On all inputs, `parse`, `parse_rule` and `parse_checked` cannot diverge.
+The contracts still allow a panic in the parser after successful setup.
+Rattle checks a decreasing measure for
 each of the 63 parser loops and for calls within two mutually recursive
 groups. The 298 functions in one group use `11 * budget + rank` and the
 51 in the other use `4 * budget + rank`. A call at the same budget must

@@ -11,9 +11,10 @@ use crate::tree::{
     Operator, Pattern, Stmt, Tree, UnaryOperator,
 };
 
-ghost { from native.List use get_elem? };
+ghost { from native.List use get_elem?, set };
 ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.Marks as reach };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
@@ -85,7 +86,7 @@ enum Digits {
 }
 
 pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
-    total_if { ¬ input.Ready tokens.now }
+    total_if { ⊤ }
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
     ensures root {
@@ -104,6 +105,7 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
     Ok(arena)
 }
 
+#[total]
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
 {
@@ -1133,20 +1135,33 @@ fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(),
     Ok(())
 }
 
-fn mark(marks: &mut [bool], id: NodeId) {
+#[total]
+fn mark(marks: &mut [bool], id: NodeId)
+    ensures keeps { reach.Keeps marks.old marks.new }
+    ensures effect {
+        (id.field-0 < length marks.old → marks.new ≡ set marks.old id.field-0 true) ×
+        (length marks.old ≤ id.field-0 → marks.new ≡ marks.old)
+    }
+{
     let index = widen(id.0);
     if index < marks.len() {
         marks[index] = true;
     }
 }
 
-fn mark_optional(marks: &mut [bool], id: Option<NodeId>) {
+#[total]
+fn mark_optional(marks: &mut [bool], id: Option<NodeId>)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     if let Some(node) = id {
         mark(marks, node);
     }
 }
 
-fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList) {
+#[total]
+fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     let mut offset = 0;
     while offset < widen(list.len) {
         if let Some(id) = list_item(arena, list, offset) {
@@ -1156,19 +1171,28 @@ fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList) {
     }
 }
 
-fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod) {
+#[total]
+fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match module {
         Mod::Module { body, .. } | Mod::Interactive { body } => mark_list(arena, marks, *body),
         Mod::Expression { .. } | Mod::FunctionType { .. } => {}
     }
 }
 
-fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeList) {
+#[total]
+fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeList)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     mark_list(arena, marks, body);
     mark_list(arena, marks, orelse);
 }
 
-fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt) {
+#[total]
+fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match stmt {
         Stmt::FunctionDef { body, .. }
         | Stmt::AsyncFunctionDef { body, .. }
@@ -1216,23 +1240,32 @@ fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt) {
     }
 }
 
-fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase) {
+#[total]
+fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     mark(marks, case.pattern);
     mark_list(arena, marks, case.body);
 }
 
-fn mark_handler(arena: &Tree, marks: &mut [bool], handler: &ExceptHandler) {
+#[total]
+fn mark_handler(arena: &Tree, marks: &mut [bool], handler: &ExceptHandler)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match handler {
         ExceptHandler::ExceptHandler { body, .. } => mark_list(arena, marks, *body),
     }
 }
 
+#[total]
 fn visit_pattern(
     source: &[u8],
     arena: &Tree,
     marks: &mut [bool],
     pattern: &Pattern,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match pattern {
         Pattern::MatchValue { value } => check_complex_value(source, arena, *value),
         Pattern::MatchMapping { keys, patterns, .. } => {
@@ -1260,12 +1293,15 @@ fn visit_pattern(
     }
 }
 
+#[total]
 fn visit_kind(
     source: &[u8],
     arena: &Tree,
     marks: &mut [bool],
     kind: &NodeKind,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match kind {
         NodeKind::Mod(module) => mark_module(arena, marks, module),
         NodeKind::Stmt(stmt) => mark_statement(arena, marks, stmt),
@@ -1285,19 +1321,26 @@ fn visit_kind(
     Ok(())
 }
 
+#[total]
 fn visit_marked(
     source: &[u8],
     arena: &Tree,
     marks: &mut [bool],
     index: usize,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match kind_at_index(arena, index) {
         Some(kind) => visit_kind(source, arena, marks, kind),
         None => Ok(()),
     }
 }
 
-fn fresh_marks(count: usize) -> Vec<bool> {
+#[total]
+fn fresh_marks(count: usize) -> Vec<bool>
+    ensures { length result ≡ count }
+    ensures empty { reach.Empty result }
+{
     let mut marks = Vec::new();
     let mut index = 0;
     while index < count {
@@ -1307,7 +1350,11 @@ fn fresh_marks(count: usize) -> Vec<bool> {
     marks
 }
 
-fn count_marked(marks: &[bool]) -> usize {
+#[total]
+fn count_marked(marks: &[bool]) -> usize
+    ensures { result ≡ reach.tally marks.now }
+    ensures bound { result ≤ length marks.now }
+{
     let mut count = 0;
     let mut index = 0;
     while index < marks.len() {
@@ -1319,7 +1366,11 @@ fn count_marked(marks: &[bool]) -> usize {
     count
 }
 
-fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError> {
+#[total]
+fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+    ensures grows { reach.tally marks.old ≤ reach.tally marks.new }
+{
     let mut index = marks.len();
     while index > 0 {
         index -= 1;
@@ -1330,7 +1381,10 @@ fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Pa
     Ok(())
 }
 
-fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError> {
+#[total]
+fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     let mut before = count_marked(marks);
     let mut changed = true;
     while changed {
@@ -1342,6 +1396,7 @@ fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Par
     Ok(())
 }
 
+#[total]
 fn has_pattern(arena: &Tree) -> bool {
     let mut index = 0;
     while index < arena.nodes.len() {
@@ -1353,6 +1408,7 @@ fn has_pattern(arena: &Tree) -> bool {
     false
 }
 
+#[total]
 fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     if !has_pattern(arena) {
         return Ok(());

@@ -13,6 +13,7 @@ from Rattle.seedbed_python.crate.given use
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
+from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered, loopIdx
@@ -164,6 +165,44 @@ abbrev pub check-check_complex_keys {𝓁} : parser_frames.check-check_complex_k
 check-check_complex_keys = record {
   loop-offset = λ _. Unit {0};
   loop-offset-measure = λ now. now.args.keys.len - now.offset;
+}
+
+abbrev pub check-mark_list {𝓁} : parser_frames.check-mark_list-given {𝓁, _}
+check-mark_list = record {
+  loop-offset = λ now. Keeps now.args.marks.old now.marks.old;
+  loop-offset-measure = λ now. now.args.list.len - now.offset;
+}
+
+abbrev pub check-fresh_marks {𝓁} : parser_frames.check-fresh_marks-given {𝓁, _}
+check-fresh_marks = record {
+  loop-index = λ now. now.index ≤ now.args.count × (length now.marks ≡ now.index) × Empty now.marks;
+  loop-index-measure = λ now. now.args.count - now.index;
+}
+
+abbrev pub check-count_marked {𝓁} : parser_frames.check-count_marked-given {𝓁, _}
+check-count_marked = record {
+  loop-index = λ now. now.index ≤ length now.marks.now × now.count ≤ now.index ×
+      (now.count ≡ marked now.marks.now now.index);
+  loop-index-measure = λ now. length now.marks - now.index;
+}
+
+abbrev pub check-scan_marked {𝓁} : parser_frames.check-scan_marked-given {𝓁, _}
+check-scan_marked = record {
+  loop-index = λ now. now.index ≤ length now.marks.old × Keeps now.args.marks.old now.marks.old;
+  loop-index-measure = λ now. now.index;
+}
+
+abbrev pub check-grow_marks {𝓁} : parser_frames.check-grow_marks-given {𝓁, _}
+check-grow_marks = record {
+  loop-changed = λ now. Keeps now.args.marks.old now.marks.old ×
+      (now.before ≡ tally now.marks.old) × now.before ≤ length now.marks.old;
+  loop-changed-measure = λ now. cond now.changed (length now.marks + 1 - now.before) 0;
+}
+
+abbrev pub check-has_pattern {𝓁} : parser_frames.check-has_pattern-given {𝓁, _}
+check-has_pattern = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.arena.nodes - now.index;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
