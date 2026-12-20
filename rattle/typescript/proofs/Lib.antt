@@ -84,6 +84,7 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 pub ruleset parser-types-parse_tuple_type-default_tactic = (default_tactic, arena, get_or-set_same)
+pub ruleset parser-types-parse_base-default_tactic = (default_tactic, take-length)
 pub ruleset parser-types-type_suffix-default_tactic = (default_tactic, take-length)
 pub ruleset parser-types-function_type-default_tactic = (default_tactic, take-length)
 pub ruleset parser-expression-contextual_operand-default_tactic = (default_tactic, take-length)

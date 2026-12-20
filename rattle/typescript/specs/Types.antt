@@ -296,3 +296,21 @@ pub data ThisType (m : Mark) (a : Parser) : Parser → Step → Type 0 where
 abbrev pub Grouping : Mark → Parser → Parser → Step → Type 0
 Grouping m a b r =
     (a.token.kind ≡ 21 → Parenthesized m a b r) × (a.token.kind ≡ 110 → ThisType m a b r)
+
+abbrev pub Numeric : ℕ → Type 0
+Numeric k = (k ≡ 9) ⊎ (k ≡ 10)
+
+abbrev pub LiteralStart : ℕ → Type 0
+LiteralStart k = Numeric k ⊎ (k ≡ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 112)
+
+pub data Negative (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    not-number : {p b : Parser} {e : Diagnostic} → Skip a p → ¬ (Numeric p.token.kind) →
+        Reject 1110 a b e → Negative m a b (Err e)
+    negative : {p x b : Parser} → Skip a p → Numeric p.token.kind → Emit p.token.kind p x →
+        b ≡ close m 202 (close m 225 x) → Negative m a b (Ok tt)
+
+abbrev pub Literals : Mark → Parser → Parser → Step → Type 0
+Literals m a b r =
+    let k = a.token.kind in
+    (k ≡ 41 → Negative m a b r) ×
+    (LiteralStart k → (p : Parser) × Emit k a p × b ≡ close m 202 p × r ≡ Ok tt)

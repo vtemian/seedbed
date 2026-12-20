@@ -646,6 +646,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures grammar { links.ObjectType mark p.old p.new result }
     ensures nested { p.old.token.kind ≡ 23 → ty.Tuple mark p.old p.new result }
     ensures transition { ty.Grouping mark p.old p.new result }
+    ensures run { ty.Literals mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -715,11 +716,17 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             return parse_reference(p, mark);
         }
         TEMPLATE_HEAD => parse_template_type(p, mark)?,
-        MINUS if matches!(p.nth(1), NUMERIC_LITERAL | BIG_INT_LITERAL) => {
+        MINUS => {
+            let save = p.save();
             p.bump();
+            if !matches!(p.kind(), NUMERIC_LITERAL | BIG_INT_LITERAL) {
+                p.restore(save);
+                return Err(p.fail(1110));
+            }
             p.leaf();
             p.finish(mark, PREFIX_UNARY_EXPRESSION);
             p.finish(mark, LITERAL_TYPE);
+            return Ok(());
         }
         STRING_LITERAL
         | NUMERIC_LITERAL
@@ -730,6 +737,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         | NO_SUBSTITUTION_TEMPLATE_LITERAL => {
             p.leaf();
             p.finish(mark, LITERAL_TYPE);
+            return Ok(());
         }
         VOID_KW => p.leaf(),
         ANY_KW | BOOLEAN_KW | BIG_INT_KW | NEVER_KW | NUMBER_KW | OBJECT_KW

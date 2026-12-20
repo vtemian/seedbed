@@ -818,6 +818,14 @@ function generatedFixtures(test) {
         example('grouped-type-' + i + '-' + j, frame.replace('$', body), Number(i >= 12))
       }
     }
+    const typeLiterals = ['1', '1n', '1.0', '0xAb', '0o23n', '2e3', '.1', '1_000', '0b10', '0.25', '0',
+      '-1', '- 1n', '-.2', '-0b10', '-\n1', '- 1.0', 'true', 'false', 'null', '"abc"', "'fo\\n'", '`raw`',
+      '01', '-01', '- 01', '-\n01', '-/* gap */01', '-09', '- 09', '-a', '- true', '-', '- -1', '0o', '1e-', '1__0']
+    for (const [i, body] of typeLiterals.entries()) {
+      for (const [j, frame] of ['type T = $;', 'let x: $;', 'type T = [$];', 'type T = U | $;'].entries()) {
+        example('literal-type-' + i + '-' + j, frame.replace('$', body), Number(i >= 23))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
