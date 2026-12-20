@@ -73,7 +73,7 @@ def Rule.alts : Rule → List Entry
   | .multiplicative => group 30 .both ["operand", "divide"]
   | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call"]
   | .primary_expression =>
-      group 22 .both ["name", "integer", "regex", "group"] ++ group 61 .tsx ["jsx"]
+      group 22 .both ["name", "integer", "bigint", "regex", "group"] ++ group 61 .tsx ["jsx"]
   | .jsx_self_closing_element => group 61 .tsx ["tag"]
   | .jsx_attribute => group 62 .tsx ["expression"]
   | .type_assertion => group 29 .ts ["angle"]

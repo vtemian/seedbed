@@ -146,6 +146,7 @@ numeric_literal.leading_dot	ts,tsx	9	lexical	-
 numeric_literal.octal	ts,tsx	9	lexical	-
 octal_integer.prefix	ts,tsx	9	lexical	-
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
+primary_expression.bigint	ts,tsx	22	initial	normal.bigIntLiteral
 primary_expression.group	ts,tsx	22	initial	normal.leftParen,expression,normal.rightParen
 primary_expression.integer	ts,tsx	22	initial	normal.numericLiteral
 primary_expression.jsx	tsx	61	initial	jsx_self_closing_element

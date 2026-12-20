@@ -73,6 +73,14 @@ pub fn primary_atom(src: &[u8], state: &mut Parser, pos: usize) -> Result<Parsed
         Err(ParseError::Miss) => {}
         result => return result,
     }
+    let bigint = Terminal {
+        goal: Goal::Normal,
+        kind: TokenKind::BigIntLiteral,
+    };
+    match literal(src, state, pos, bigint, NodeKind::BigIntLiteral) {
+        Err(ParseError::Miss) => {}
+        result => return result,
+    }
     let regex = Terminal {
         goal: Goal::Regex,
         kind: TokenKind::Regex,

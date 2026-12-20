@@ -80,6 +80,8 @@ const regex = 'if (ok) /x/g.test(s);'
 const nested = 'f /*a*/ .x(g(h).k) / n >> b / c >> d;'
 const escaped = 'const \\u0061 = obj.\\u0069\\u{66};'
 const thisTag = '<this this={1}/>;'
+const bigints = '/*🍐*/0XFa_BEn / 0b11n >> 1_2n;'
+const bigintTag = '<A bits={0o7_7n}/>;'
 const trivia = ' //x\r\n/*🍐*/ '
 const multiple = '/*🍐*/ const n = (1); f(); <A />; //α'
 const cases = [
@@ -98,6 +100,8 @@ const cases = [
   ['ts', '1..f();'],
   ['ts', '/*🍐*/ 0xAB_CD / .5; 1_2.3_4e-5_6 >> 0b11_11;'],
   ['tsx', '<A n={1.e2} bits={0O7_7} />;'],
+  ['ts', bigints],
+  ['tsx', bigintTag],
   ['tsx', '1/*hi*/.f();'],
   ['ts', 'const box: Box<//🍐\u2028T>=value;'],
   ['ts', 'f(ok) / x / g;'],
@@ -119,6 +123,8 @@ const cases = [
   ['tsx', '<π  x-\\u{61}={1}/>;', 'syntaxError', 5, 17021],
   ['ts', 'const x = 1; )', 'syntaxError', 13, 1128],
   ['ts', 'const x = 01;', 'legacyOctal', 10, 1121],
+  ['ts', 'const x = 1.0n;', 'bigintFraction', 10, 1353],
+  ['tsx', '/*🍐*/1e2n;', 'bigintExponent', 8, 1352],
   ['tsx', 'const x = /*🍐*/ 08;', 'leadingZero', 19, 1489],
   ['ts', 'if (ok) /x', 'unterminatedRegex', 8, 1161],
   ['ts', 'x;//\0\u0085\u2028y;'],
@@ -343,6 +349,18 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   if (text === nested) checkInvocations(result)
   if (text === regex) checkMutations(file, result.trace)
   if (text === escaped) checkNames(file, result)
+  if (text === bigints || text === bigintTag) {
+    const fixture = { path: file.fileName, mode, bytes: Buffer.from(text) }
+    const rows = ruleRows(fixture, result).filter(row => row.id === 'primary_expression.bigint')
+    const raw = text === bigints ? ['0XFa_BEn', '0b11n', '1_2n'] : ['0o7_7n']
+    assert.deepEqual(rows.map(row => row.tree.fields), raw.map(value => [['spelling', value]]))
+    const i = result.trace.findIndex(([, token]) => token.startsWith('bigIntLiteral\t'))
+    const [goal, token] = result.trace[i]
+    for (const bad of [['regex', token], [goal, token.replace('bigIntLiteral', 'numericLiteral')]]) {
+      const trace = result.trace.with(i, bad)
+      assert.throws(() => ruleRows(fixture, { ...result, trace }), /primary_expression\.bigint/)
+    }
+  }
   if (text === thisTag) {
     assert.deepEqual(result.trace.slice(1, 3), [
       ['jsxTag', 'kwThis\t1\t5\t0\t'], ['jsxTag', 'kwThis\t6\t10\t0\tspace@5:6'],
@@ -361,7 +379,7 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
       [['arrow_function.generic', 10, text.length - 1]], text)
   }
 }
-assert.equal(kinds.size, 27, 'Missing tree kind')
+assert.equal(kinds.size, 28, 'Missing tree kind')
 const changed = parse('changed.ts', 'const x = 1;')
 changed.statements[0].newField = undefined
 assert.throws(() => projectTree(changed), /VariableStatement fields/)

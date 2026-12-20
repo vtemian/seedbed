@@ -170,6 +170,7 @@ ts_property_access	parser.ts#parsePropertyAccessExpressionRest	ts,tsx	26	left_ha
 ts_call_suffix	parser.ts#parseCallExpressionRest	ts,tsx	26	left_hand_side.call
 ts_identifier_expression	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.name
 ts_numeric_literal	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.integer
+ts_bigint_literal	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.bigint
 ts_regex_literal	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.regex
 ts_parenthesized_expression	parser.ts#parseParenthesizedExpression	ts,tsx	22	primary_expression.group
 tsx_jsx_expression	parser.ts#parseUpdateExpression	tsx	61	primary_expression.jsx

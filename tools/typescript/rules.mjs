@@ -91,6 +91,11 @@ const rules = new Map([
     return nodeInRange('Identifier', nodes, tokens, label)
   }],
   ['primary_expression.integer', exact('NumericLiteral')],
+  ['primary_expression.bigint', (nodes, tokens, _, label) => {
+    assert.equal(tokens.length, 1, label)
+    assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', 'bigIntLiteral'], label)
+    return nodeInRange('BigIntLiteral', nodes, tokens, label)
+  }],
   ['primary_expression.regex', exact('RegularExpressionLiteral')],
   ['primary_expression.group', exact('ParenthesizedExpression')],
   ['primary_expression.jsx', exact('JsxSelfClosingElement')],

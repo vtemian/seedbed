@@ -3,8 +3,10 @@ mod tests {
     use std::mem::discriminant;
 
     use seedbed_typescript::Goal::{JsxTag, Normal, Regex};
-    use seedbed_typescript::LexError::{UnexpectedByte, UnterminatedRegex};
-    use seedbed_typescript::NodeKind::{Identifier, NumericLiteral, RegularExpressionLiteral};
+    use seedbed_typescript::LexError::{BigintFraction, UnexpectedByte, UnterminatedRegex};
+    use seedbed_typescript::NodeKind::{
+        BigIntLiteral, Identifier, NumericLiteral, RegularExpressionLiteral,
+    };
     use seedbed_typescript::ParseError::{Lexical, Miss};
     use seedbed_typescript::{
         Goal, Mode, NodeKind, Parsed, Parser, TokenKind, primary_atom, property_name,
@@ -46,6 +48,13 @@ mod tests {
             5,
         );
         atom(
+            b"x 0xAB_CDn;",
+            &BigIntLiteral,
+            TokenKind::BigIntLiteral,
+            Normal,
+            10,
+        );
+        atom(
             b"x /ab/g;",
             &RegularExpressionLiteral,
             TokenKind::Regex,
@@ -76,12 +85,17 @@ mod tests {
         for src in [&b"x const"[..], b"x if", b"x (", b"x <", b"x", b"x /*end*/"] {
             assert!(matches!(primary_atom(src, &mut parser, 1), Err(Miss)));
         }
-        for src in [&b"x 3"[..], b"x (", b"x", b"x /*end*/"] {
+        for src in [&b"x 3"[..], b"x 3n", b"x (", b"x", b"x /*end*/"] {
             assert!(matches!(
                 property_name(src, &mut parser, 1, JsxTag),
                 Err(Miss)
             ));
         }
+        let fraction = primary_atom(b"x 1.0n", &mut parser, 1);
+        assert!(matches!(
+            fraction,
+            Err(Lexical(BigintFraction { offset: 2 }))
+        ));
         let regex = primary_atom(b"x  /bad\n", &mut parser, 1);
         assert!(matches!(
             regex,

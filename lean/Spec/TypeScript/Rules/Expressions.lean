@@ -27,8 +27,10 @@ def primaryAtom : Body .primary_expression Node :=
   .choice (.tag ⟨"name", by decide⟩ ident)
   (.choice (.tag ⟨"integer", by decide⟩
     (.map (fun t => .mk t.span .numericLiteral) (tok .numericLiteral)))
+  (.choice (.tag ⟨"bigint", by decide⟩
+    (.map (fun t => .mk t.span .bigIntLiteral) (tok .bigIntLiteral)))
   (.tag ⟨"regex", by decide⟩
-    (.map (fun t => .mk t.span .regularExpressionLiteral) (.tok .regex .regex))))
+    (.map (fun t => .mk t.span .regularExpressionLiteral) (.tok .regex .regex)))))
 
 private def primary : Body .primary_expression Node :=
   .choice primaryAtom

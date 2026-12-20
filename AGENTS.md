@@ -106,7 +106,7 @@ Use the real file suffix under `crates/seedbed_typescript/resources/`. Track sca
 in `scan/cases.tsv` and every `ast/` and `reject/` fixture in `trees.tsv`. An accepted file must
 match the compiler's tree and token boundaries through EOF. Its named alternative and byte
 range must occur in Lean's committed derivation. That range starts before leading trivia.
-Unfiltered `make ts-ast` requires all 61 initial pairs of alternative and dialect across the
+Unfiltered `make ts-ast` requires all 63 initial pairs of alternative and dialect across the
 accepting files. A rejection must match the recorded Lean error and byte offset and
 include the specified compiler parse diagnostic, even if the compiler returns a tree.
 Test later syntax restrictions separately on isolated inputs. Unresolved names and
@@ -134,11 +134,11 @@ TypeScript proofs. Record the required statement of each completed TypeScript op
 `lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
 the defining module and the allowed assumptions.
 
-The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
-`Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
+The parser inventory tracks 36 alternatives across 21 rules. Lean defines 33 in
+`Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 33.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 183 alternatives across 50 rules, including the lexical rules and the duplicate
+tracks 184 alternatives across 50 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -168,7 +168,8 @@ The translated Rust `scan` agrees with `Initial.scan` at every byte offset for b
 and all four lexical goals. This covers leading trivia, Unicode names and escapes,
 all 84 words, private names, numeric literals, BigInts, simple regular expressions
 and the punctuation of the initial grammar. The parser accepts `NumericLiteral` tokens
-under its original `primary_expression.integer` ID. A `BigIntLiteral` is a distinct token.
+under its original `primary_expression.integer` ID. The `primary_expression.bigint`
+alternative produces a separate `BigIntLiteral` leaf and preserves the raw spelling.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.

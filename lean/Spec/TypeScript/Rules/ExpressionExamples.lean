@@ -24,6 +24,11 @@ example : (match probe "number" primaryAtom, probe "12" primaryAtom with
     | .hit (.mk _ .identifier) 6 ⟨[t], _⟩, .hit (.mk _ .numericLiteral) 2 _ => t.kind == .kwNumber
     | _, _ => false) = true := by decide +kernel
 
+example : (match probe " 0xAB_CDn" primaryAtom with
+    | .hit (.mk ⟨1, 9⟩ .bigIntLiteral) 9 ⟨[t], [⟨.primary_expression, "bigint", 0, 9⟩]⟩ =>
+      t.goal == .normal && t.kind == .bigIntLiteral
+    | _ => false) = true := by decide +kernel
+
 private def propertyToken (text : String) (goal : Goal) : Option (TokenKind × Nat) :=
   let owner := if goal == .jsxTag then Rule.jsx_attribute else .left_hand_side
   match probe text (propertyName (r := owner) goal) with

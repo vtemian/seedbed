@@ -109,9 +109,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.parser.binary.parse_shift⟩,
    ⟨.multiplicative, [⟨"divide", by decide⟩, ⟨"operand", by decide⟩],
     `seedbed_typescript.parser.binary.parse_multiplicative⟩,
-   ⟨.primary_expression,
-    [⟨"group", by decide⟩, ⟨"integer", by decide⟩, ⟨"jsx", by decide⟩,
-     ⟨"name", by decide⟩, ⟨"regex", by decide⟩],
+   ⟨.primary_expression, namedChoices
+      ["bigint", "group", "integer", "jsx", "name", "regex"] (by decide +kernel),
     `seedbed_typescript.parser.postfix.parse_primary_expression⟩,
    ⟨.left_hand_side, [⟨"call", by decide⟩, ⟨"primary", by decide⟩, ⟨"property", by decide⟩],
     `seedbed_typescript.parser.postfix.parse_left_hand_side⟩,
