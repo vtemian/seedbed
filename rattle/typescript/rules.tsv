@@ -37,8 +37,8 @@ parse_unary	composition	derivation=Unary.Derive	Primary and call bodies and the 
 parse_left	composition	derivation=Atoms.Chain	Primary and call argument bodies, group operands and optional chains
 parse_heritage	composition	derivation=Atoms.Chain	Primary and argument bodies and caller selection of heritage mode
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
-parse_tail	composition	derivation=Atoms.Tail	Argument list and template bodies, post-instantiation member checks
-parse_chain	composition	derivation=Atoms.Chain	Primary and call argument bodies, group operands, inherited optional chains and instantiation restrictions
+parse_tail	composition	derivation=Atoms.Tail	Argument list and template bodies and optional calls after instantiation
+parse_chain	composition	derivation=Atoms.Chain	Primary and call argument bodies, group operands and inherited optional chains
 grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
 items	pending	-	Argument or element lists, spread and omissions
 parse_property	pending	-	Object members, methods, accessors and shorthand

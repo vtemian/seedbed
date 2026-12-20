@@ -101,13 +101,23 @@ Wrap m k a b answer = elim answer [
     | Err e ↦ Body a b (Err e)
   ]
 
+abbrev pub Member : Parser → Bool → Type 0
+Member p result =
+    (p.token.kind ≡ 29 → (n : ℕ) × Nth p 1 n × ((result ≡ true) ↔ (80 ≤ n))) ×
+    (¬ (p.token.kind ≡ 29) → ((result ≡ true) ↔ (p.token.kind ≡ 25)))
+
 pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser → Continue → Type 0 where
     arguments-error : {b : Parser} {e : Diagnostic} → heritage ≡ true → a.token.kind ≡ 30 →
         Arguments a b (Err e) → Tail m ctor heritage optional a b (Err e)
     tagged : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
         Tag p → Wrap m 216 p b r → Tail m ctor heritage optional a b r
+    new-optional : {b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a b →
+        ctor ≡ true → b.token.kind ≡ 29 → e ≡ issue b.token 1209 → Tail m ctor heritage optional a b (Err e)
+    new-property : {b : Parser} {e : Diagnostic} → TypeList heritage true a b →
+        ctor ≡ true → b.token.kind ≡ 25 → e ≡ record { code = 1477; offset = a.token.start } →
+        Tail m ctor heritage optional a b (Err e)
     constructor : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
-        ¬ (Tag p) → ctor ≡ true →
+        ¬ (Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) → ¬ (args ≡ true × p.token.kind ≡ 25) →
         (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
         (p.token.kind ≡ 21 → elim r [
             | Ok more ↦ more ≡ false × Body p b (Ok tt)
@@ -119,10 +129,10 @@ pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser �
         ctor ≡ false → Later p → optional ≡ true →
         Reject (cond args 1005 1003) p b e → Tail m ctor heritage optional a b (Err e)
     dot : {b : Parser} {e : Diagnostic} → TypeList heritage true a b → Later b →
-        ctor ≡ false → optional ≡ false → heritage ≡ false → b.token.kind ≡ 25 →
+        ctor ≡ false → optional ≡ false → heritage ≡ false → Member b true →
         e ≡ record { code = 1477; offset = a.token.start } → Tail m ctor heritage optional a b (Err e)
     instantiate : {p b : Parser} → TypeList heritage true a p → Later p → ctor ≡ false →
-        optional ≡ false → heritage ≡ false → ¬ (p.token.kind ≡ 25) →
+        optional ≡ false → heritage ≡ false → Member p false →
         b ≡ close m 234 p → Tail m ctor heritage optional a b (Ok true)
     stop : {b : Parser} {args : Bool} → TypeList heritage args a b → Later b → ctor ≡ false →
         optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional a b (Ok false)

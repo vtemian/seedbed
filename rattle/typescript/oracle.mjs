@@ -148,6 +148,22 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    const instantiationTails = [
+      ['.x', 1], ['.#p', 1], ['.', 1], ['?.x', 1], ['?.#p', 1], ['?.class', 1],
+      ['?.\nname', 1], ['?.\n#private', 1], ['?.', 1], ['?.+3', 1], ['()?.x', 0],
+      ['()[x]', 0], ['.x()', 1], ['?.()', 0], ['?.[a]', 0], ['?.<U>()', 0],
+      ['?.0:1', 0], ['()', 0], ['[x]', 0], ['[x]()', 0], ['!', 1], ['!()', 1]
+    ]
+    for (const [prefix, constructor] of [['f', false], ['new f', true]]) {
+      for (const [t, angle] of ['<T>', '<T,U>', '<V<W>>', '<T,>', ' /* a */ <T>'].entries()) {
+        for (const [j, [suffix, bad]] of instantiationTails.entries()) {
+          const optional = suffix.startsWith('?.') && !suffix.startsWith('?.0')
+          const dangling = angle === '<T,>' && suffix.startsWith('[')
+          const status = Number(bad || dangling || (constructor && optional))
+          example('instantiated-' + constructor + '-' + t + '-' + j, 'x = ' + prefix + angle + suffix + ';', status)
+        }
+      }
+    }
     const separators = [' ', '/* x */', '\n', '/*\n*/', '\r\n', '\u2028', '\u2029', '// c\n']
     separators.forEach((gap, i) => {
       const prefix = 'x = async' + gap + 'function'

@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,887 | 1,713 | 3,600/3,600 | 3,600/3,600 |
+| Fixtures and generated cases | 1,958 | 1,862 | 3,820/3,820 | 3,820/3,820 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 2,314 | 2,322 | 4,636/4,636 | 4,636/4,636 |
+| Total | 2,385 | 2,471 | 4,856/4,856 | 4,856/4,856 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -186,6 +186,12 @@ breaks, and calls and parenthesized expressions after a rollback.
 Another 134 cases vary typed parameters, modifiers, optional parameters,
 malformed signatures, following blocks and ordinary expressions that could
 look like parameters. The binary at `eb99fef7` disagreed on 94 of them.
+Another 94 cases vary comment and line boundaries near `async`, `await`
+and `yield`, including private identifiers and names in constructor position.
+The binary at `9bc09ddd` disagreed on 23 of them. A further 220 compare
+member access, optional chains and other followers of generic expressions
+and constructors. The binary at `9b89a6db` disagreed on 95 of them.
+
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -286,7 +292,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. An async function expression requires a same-line function keyword, including across comments. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip two tokens and check the name. A parenthesized expression needs a group derivation. Unsupported starts, generator yield and async await in primary position require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
 | [Left-hand-side chains](proofs/Atoms.antt) | An ordinary chain and a heritage chain start with a primary derivation. Every iteration requires an advancing suffix. A dot or optional name requires the identifier transition, brackets require a nonempty group, and a non-null assertion requires a same-line exclamation mark. Other suffixes require the call and type argument rule. A final step must stop the chain, with an additional root for heritage mode. Failure records a primary, suffix or progress error. The inherited optional-chain context and some constructor cases remain open |
-| [Calls and type arguments](specs/Atoms.antt) | A single opening angle in heritage mode requires the type argument list. Other positions use the speculative rule. The resulting token determines whether to require a tagged template, complete a constructor, consume call arguments, reject a missing optional call or build an instantiation. The ordinary stop case restores the input state. Template and argument bodies still have partial contracts |
+| [Calls and type arguments](specs/Atoms.antt) | A single opening angle in heritage mode requires the type argument list. Other positions use the speculative rule. The resulting token determines whether to require a tagged template, complete a constructor, consume call arguments, reject a missing optional call or build an instantiation. The ordinary stop case restores the input state. A property access after instantiation fails with 1477 at the opening angle, including an optional access followed by a name. An optional chain directly after constructor type arguments fails with 1209 at the question dot, subject to lexical error priority. Template and argument bodies still have partial contracts |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires an ordinary chain derivation. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
@@ -411,8 +417,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.808 | 16.205 | 0.602 | 16.476 | 38.895 | 287.874 |
-| 2 | 8.801 | 16.172 | 0.595 | 16.435 | 38.674 | 297.913 |
+| 1 | 8.798 | 16.193 | 0.607 | 16.464 | 39.046 | 299.562 |
+| 2 | 8.772 | 16.182 | 0.596 | 16.463 | 38.614 | 291.523 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

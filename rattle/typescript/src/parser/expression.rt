@@ -429,6 +429,16 @@ fn follows_instantiation(p: &Parser) -> bool
 }
 
 #[total]
+fn instantiation_member(p: &Parser) -> bool
+    ensures prediction { atoms.Member p.now result }
+{
+    if p.at(QUESTION_DOT) {
+        return p.nth(1) >= IDENTIFIER;
+    }
+    p.at(DOT)
+}
+
+#[total]
 fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, optional: bool) -> Result<bool, Diagnostic>
     ensures derivation { atoms.Tail m constructor heritage optional p.old p.new result }
     ensures form {
@@ -455,6 +465,15 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
         return Ok(true);
     }
     if constructor {
+        if p.at(QUESTION_DOT) {
+            return Err(p.fail(1209));
+        }
+        if applied && p.at(DOT) {
+            return Err(Diagnostic {
+                code: 1477,
+                offset: angle,
+            });
+        }
         if p.at(OPEN_PAREN) {
             items(p, CLOSE_PAREN)?;
         }
@@ -469,7 +488,7 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
         return Err(p.fail(if applied { 1005 } else { 1003 }));
     }
     if applied && !heritage {
-        if p.at(DOT) {
+        if instantiation_member(p) {
             return Err(Diagnostic {
                 code: 1477,
                 offset: angle,
