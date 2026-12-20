@@ -192,10 +192,15 @@ UnterminatedName p =
     let k = p.token.kind in
     (last p).kind ≡ 80 × p.line ≡ false × ¬ (k ≡ 27) × ¬ (k ≡ 20) × ¬ (k ≡ 1) × ¬ (k ≡ 59)
 
-abbrev pub nameError : Parser → Diagnostic
-nameError a =
-    let k = a.token.kind in
-    record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = a.token.start }
+abbrev pub nameError : ℕ → ℕ → Parser → Diagnostic
+nameError k start p =
+    let t = p.token in
+    let blank = eqb t.kind 19 in
+    let ordinary : Diagnostic = record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = start } in
+    let missing = issue t (cond blank 1437 2819) in
+    cond (eqb k 156) (issue t (cond (eqb t.kind 64) 1439 2457))
+        (cond (eqb k 120) (issue t (cond blank 1438 2427))
+            (cond (eqb k 144) missing (cond (eqb k 145) missing ordinary)))
 
 abbrev pub Fixed : ℕ → Type 0
 Fixed k = (k ≡ 19) ⊎ (k ≡ 27) ⊎ Flow k ⊎ (k ≡ 99) ⊎ (k ≡ 109) ⊎ (k ≡ 113) ⊎
@@ -284,7 +289,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     labeled : {a p q x b : Parser} {r : Step} → Evaluated a p → LabelHead p → Skip p q →
         Derive required q x r → Finish (mark a) 257 x b r → Derive expression a b r
     bad-name : {a b : Parser} {e : Diagnostic} → Evaluated a b → UnterminatedName b →
-        e ≡ nameError a → Derive expression a b (Err e)
+        e ≡ nameError a.token.kind a.token.start b → Derive expression a b (Err e)
     bare : {a p x b : Parser} {r : Step} → Evaluated a p → ¬ (LabelHead p) → ¬ (UnterminatedName p) →
         Semicolon p x r → Finish (mark a) 245 x b r → Derive expression a b r
 

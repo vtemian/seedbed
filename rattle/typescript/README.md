@@ -294,6 +294,10 @@ headers. The binary at `eade917d` disagreed on 69.
 The 288 intrinsic cases compare direct alias values, qualified names,
 parentheses, nested type arguments, property types, unions, defaults
 and tuple entries. The binary at `1e6c4d90` disagreed on 216.
+The 182 declaration follower cases distinguish declarations from
+expressions, labels and missing terminators for `type`, `interface`,
+`module`, `namespace` and `global`, including async and generator contexts.
+A local smoke build at `4662532a` disagreed on 74.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -380,6 +384,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
 | [Statement selection](specs/Statements.antt) | Within the depth bound each call exhibits a specialized alternative or an expression derivation. A specialized branch needs an invalid start, a fixed statement keyword or delimiter, an import or declaration head, or a positive variable prediction followed by a variable statement. An expression requires negative predictions for applicable contextual declarations and variables. In that branch `import` must precede `(`, `<` or `.`. A declaration or import still has only a partial child contract |
 | [Expression statements](proofs/Control.antt) | The sequence permits `in`. After restoring the enclosing flag, the parser recognizes a label exactly when the last node is an identifier and the next token is a colon. It requires a recursive body after that colon. Other expressions require a terminator. Missing terminators after identifiers have distinct errors for `let` and `is`. The file and nested statement proofs require this rule on the expression branch. Individual operands still have partial contracts |
+| [Contextual declarations](specs/Prediction.antt) | Unmodified type aliases and interfaces require a same-line contextual name, and modules and namespaces also allow strings. Global tests for a brace, an ordinary identifier or export even across a newline. If no declaration starts, the parser tries an expression and label before diagnosing a missing or invalid name at the following token. Declaration modifiers and spelling suggestions remain incomplete |
 | [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. The one-token test admits potential declaration modifiers. Further declaration lookahead and the module productions are open |
 | [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Invalid module starts also give 1109. Other starts require the recursive statement relation. A label uses the same helper after its colon |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
@@ -545,7 +550,8 @@ Allowing reserved words in the unsigned mapped lookahead broke its proof.
 Expecting `as` in place of `in` in a mapped parameter broke three proofs.
 Using `in` to introduce key remapping broke the key derivation and the
 remapping error proof. Reversing the dot test for `intrinsic` broke both
-branches of the alias value proof.
+branches of the alias value proof. Permitting reserved words after
+`type` or `interface` broke the declaration prediction proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

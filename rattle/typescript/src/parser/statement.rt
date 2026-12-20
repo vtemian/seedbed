@@ -112,17 +112,31 @@ fn expression_statement(p: &mut Parser) -> Step
         p.finish(mark, LABELED_STATEMENT);
     } else {
         if name && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
-            let code = match head {
-                LET_KW => 1440,
-                IS_KW => 1228,
-                _ => 1434,
-            };
-            return Err(Diagnostic { code, offset: mark.start });
+            return Err(name_error(p, head, mark.start));
         }
         p.semi()?;
         p.finish(mark, EXPRESSION_STATEMENT);
     }
     Ok(())
+}
+
+#[total]
+fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
+    ensures { result ≡ forms.nameError head start p.now }
+{
+    match head {
+        TYPE_KW => p.fail(if p.at(EQUALS) { 1439 } else { 2457 }),
+        INTERFACE_KW => p.fail(if p.at(OPEN_BRACE) { 1438 } else { 2427 }),
+        MODULE_KW | NAMESPACE_KW => p.fail(if p.at(OPEN_BRACE) { 1437 } else { 2819 }),
+        _ => {
+            let code = match head {
+                LET_KW => 1440,
+                IS_KW => 1228,
+                _ => 1434,
+            };
+            Diagnostic { code, offset: start }
+        }
+    }
 }
 
 #[total]
@@ -135,15 +149,17 @@ fn starts_declaration(p: &mut Parser) -> bool
     let save = p.save();
     let kind = p.kind();
     p.bump();
-    let result = !p.line
-        && match kind {
+    let result = if kind == GLOBAL_KW {
+        matches!(p.kind(), OPEN_BRACE | IDENTIFIER | EXPORT_KW)
+    } else {
+        !p.line && match kind {
             ASYNC_KW => p.at(FUNCTION_KW),
             ABSTRACT_KW => p.at(CLASS_KW),
-            MODULE_KW => is_name(p.kind()) || p.at(STRING_LITERAL),
-            GLOBAL_KW => p.at(OPEN_BRACE),
-            INTERFACE_KW => is_name(p.kind()) || p.at(OPEN_BRACE),
+            MODULE_KW | NAMESPACE_KW => context_name(p, p.kind()) || p.at(STRING_LITERAL),
+            INTERFACE_KW | TYPE_KW => context_name(p, p.kind()),
             _ => is_name(p.kind()),
-        };
+        }
+    };
     p.restore(save);
     result
 }

@@ -21,19 +21,25 @@ Operand a result =
     (q : Parser) × Skip a q ×
     ((result ≡ true) ↔ (q.line ≡ false × (Name q.token.kind ⊎ (q.token.kind ≡ 81) ⊎ (9 ≤ q.token.kind × q.token.kind ≤ 11))))
 
-abbrev pub Follows : ℕ → ℕ → Type 0
-Follows k t =
-    (k ≡ 134 → t ≡ 100) ×
-    (k ≡ 128 → t ≡ 86) ×
-    (k ≡ 144 → Name t ⊎ (t ≡ 11)) ×
-    (k ≡ 162 → t ≡ 19) ×
-    (k ≡ 120 → Name t ⊎ (t ≡ 19)) ×
-    (¬ (k ≡ 134) → ¬ (k ≡ 128) → ¬ (k ≡ 144) → ¬ (k ≡ 162) → ¬ (k ≡ 120) → Name t)
+abbrev pub ContextName : Parser → ℕ → Type 0
+ContextName p k =
+    ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)) ×
+    ¬ (k ≡ 127 × p.generator ≡ true) × ¬ (k ≡ 135 × p.in_async ≡ true)
+
+abbrev pub Follows : ℕ → Parser → Type 0
+Follows k q =
+    let t = q.token.kind in
+    let ambient = (k ≡ 144) ⊎ (k ≡ 145) in
+    let typed = (k ≡ 120) ⊎ (k ≡ 156) in
+    (k ≡ 162 → (t ≡ 19) ⊎ (t ≡ 80) ⊎ (t ≡ 95)) ×
+    (¬ (k ≡ 162) → q.line ≡ false ×
+        (k ≡ 134 → t ≡ 100) × (k ≡ 128 → t ≡ 86) ×
+        (ambient → ContextName q t ⊎ (t ≡ 11)) × (typed → ContextName q t) ×
+        (¬ (k ≡ 134) → ¬ (k ≡ 128) → ¬ ambient → ¬ typed → Name t))
 
 abbrev pub Declaration : Parser → Bool → Type 0
 Declaration a result =
-    (q : Parser) × Skip a q ×
-    ((result ≡ true) ↔ (q.line ≡ false × Follows a.token.kind q.token.kind))
+    (q : Parser) × Skip a q × ((result ≡ true) ↔ Follows a.token.kind q)
 
 abbrev pub AfterAwait : Parser → Parser → Type 0
 AfterAwait a q =
@@ -195,11 +201,6 @@ pub data Function (a : Parser) : Bool → Type 0 where
         Head a p → Pattern p → Bound p x r → AfterBinding x r answer → Function a answer
     named : {p : Parser} {answer : Bool} →
         Head a p → ¬ (Pattern p) → AfterName p answer → Function a answer
-
-abbrev pub ContextName : Parser → ℕ → Type 0
-ContextName p k =
-    ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)) ×
-    ¬ (k ≡ 127 × p.generator ≡ true) × ¬ (k ≡ 135 × p.in_async ≡ true)
 
 abbrev pub ContextIdentifier : Parser → Parser → Step → Type 0
 ContextIdentifier a b result =

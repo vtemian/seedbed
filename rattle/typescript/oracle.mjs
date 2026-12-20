@@ -549,6 +549,27 @@ function generatedFixtures(test) {
         }
       }
     }
+    for (const [i, head] of ['type', 'interface', 'module', 'namespace'].entries()) {
+      for (const [j, end] of ['if', 'default', 'class {}', 'this', 'true', '123', '#p', '{}', '@d', 'export {}', '"s"'].entries()) {
+        example('bad-declaration-name-' + i + '-' + j, head + ' ' + end + ';', Number(i !== 2 || j !== 10))
+      }
+      for (const [j, end] of ['in x', 'instanceof x', '= x', '? x : y', '+ x', '=> x', '<T>()', ': x', '\n{}', '/*\n*/x = y'].entries()) {
+        example('declaration-expression-' + i + '-' + j, head + ' ' + end + ';', 0)
+      }
+      for (const [j, name] of ['x', 'await', 'yield', 'as', 'satisfies'].entries()) {
+        for (const [k, fn] of ['function', 'async function', 'function*', 'async function*'].entries()) {
+          const label = head + ' ' + name + (i === 0 ? ' = X;' : ' {}')
+          const bad = name === 'await' && fn.startsWith('async') || name === 'yield' && fn.endsWith('*')
+          example('contextual-declaration-' + i + '-' + j + '-' + k, fn + ' f(){ ' + label + ' }', Number(bad))
+        }
+      }
+    }
+    for (const [i, gap] of [' ', '\n', '/*\n*/'].entries()) {
+      for (const [j, end] of ['{}', 'A;', 'export {};', '= x;', 'as T;', 'class {}'].entries()) {
+        const bad = i === 0 && (j === 1 || j === 2 || j === 5) || i > 0 && j === 4
+        example('global-follower-' + i + '-' + j, 'global' + gap + end, Number(bad))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
