@@ -1,5 +1,6 @@
 import Lean.Data.Json
-import Spec.TypeScript.Lexical.Keyword
+import Spec.TypeScript.Lexical.KeywordToken
+import Spec.TypeScript.Lexical.WordKey
 
 open Lean Spec.TypeScript
 
@@ -27,5 +28,6 @@ def main : IO Unit := do
     checkSpelling word ("\\u00" ++ hex ++ String.ofList rest) true false
     checkSpelling word ("\\u{" ++ hex ++ "}" ++ String.ofList rest) false true
   let rows := wordTable.map fun word =>
-    Json.mkObj [("text", toJson word.text), ("category", toJson (categoryName word.category))]
+    Json.mkObj [("text", toJson word.text), ("category", toJson (categoryName word.category)),
+      ("kind", toJson word.kind.name), ("key", toJson (toString (wordKey word.codes)))]
   IO.println (toJson rows).compress

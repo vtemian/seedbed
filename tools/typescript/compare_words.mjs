@@ -7,11 +7,15 @@ export function wordData() {
     'lake', 'env', 'lean', '--run', '../tools/typescript/Words.lean',
   ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
   const words = JSON.parse(output)
-  assert.ok(Array.isArray(words) && words.length, 'Missing Lean keywords')
+  assert.ok(Array.isArray(words) && words.length === 84, 'Expected 84 Lean keywords')
   assert.equal(new Set(words.map(w => w.text)).size, words.length, 'Duplicate Lean keyword')
-  for (const { text, category } of words) {
+  assert.equal(new Set(words.map(w => w.key)).size, words.length, 'Duplicate Lean keyword key')
+  for (const { text, category, kind, key } of words) {
     assert.match(text, /^[a-z]+$/)
     assert.ok(['reserved', 'futureReserved', 'contextual'].includes(category), text)
+    assert.match(kind, /^kw[A-Z][a-z]+$/, text)
+    assert.match(key, /^[1-9][0-9]*$/, text)
+    assert.ok(BigInt(key) < 2n ** 60n, text)
   }
   return words
 }
@@ -32,11 +36,12 @@ if (import.meta.main) {
       assert.equal(kindInfo(id).role, 'keyword')
       const text = ts.tokenToString(id)
       assert.equal(ts.stringToToken(text), id)
-      expected.push({ text, category })
+      const kind = 'kw' + text[0].toUpperCase() + text.slice(1)
+      expected.push({ text, category, kind })
     }
   }
   assert.equal(expected.length, k.LastKeyword - k.FirstKeyword + 1)
-  assert.deepEqual(words, expected)
+  assert.deepEqual(words.map(({ text, category, kind }) => ({ text, category, kind })), expected)
 
   let count = 0
   for (const name of ['words.ts', 'words.tsx']) {

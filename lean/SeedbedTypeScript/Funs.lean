@@ -1869,7 +1869,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 71:8-83:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 153:8-165:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -1895,7 +1895,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 69:4-83:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 151:4-165:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -2252,11 +2252,97 @@ def parser.atom.property_name
     let (tk, b) ←
       match item.kind with
       | token.TokenKind.Identifier => ok (token.TokenKind.Identifier, true)
+      | token.TokenKind.PrivateIdentifier =>
+        ok (token.TokenKind.PrivateIdentifier, false)
       | token.TokenKind.Integer => ok (token.TokenKind.Integer, false)
       | token.TokenKind.Regex => ok (token.TokenKind.Regex, false)
+      | token.TokenKind.KwBreak => ok (token.TokenKind.KwBreak, false)
+      | token.TokenKind.KwCase => ok (token.TokenKind.KwCase, false)
+      | token.TokenKind.KwCatch => ok (token.TokenKind.KwCatch, false)
+      | token.TokenKind.KwClass => ok (token.TokenKind.KwClass, false)
       | token.TokenKind.KwConst => ok (token.TokenKind.KwConst, true)
+      | token.TokenKind.KwContinue => ok (token.TokenKind.KwContinue, false)
+      | token.TokenKind.KwDebugger => ok (token.TokenKind.KwDebugger, false)
+      | token.TokenKind.KwDefault => ok (token.TokenKind.KwDefault, false)
+      | token.TokenKind.KwDelete => ok (token.TokenKind.KwDelete, false)
+      | token.TokenKind.KwDo => ok (token.TokenKind.KwDo, false)
+      | token.TokenKind.KwElse => ok (token.TokenKind.KwElse, false)
+      | token.TokenKind.KwEnum => ok (token.TokenKind.KwEnum, false)
+      | token.TokenKind.KwExport => ok (token.TokenKind.KwExport, false)
+      | token.TokenKind.KwExtends => ok (token.TokenKind.KwExtends, false)
+      | token.TokenKind.KwFalse => ok (token.TokenKind.KwFalse, false)
+      | token.TokenKind.KwFinally => ok (token.TokenKind.KwFinally, false)
+      | token.TokenKind.KwFor => ok (token.TokenKind.KwFor, false)
+      | token.TokenKind.KwFunction => ok (token.TokenKind.KwFunction, false)
       | token.TokenKind.KwIf => ok (token.TokenKind.KwIf, true)
+      | token.TokenKind.KwImport => ok (token.TokenKind.KwImport, false)
+      | token.TokenKind.KwIn => ok (token.TokenKind.KwIn, false)
+      | token.TokenKind.KwInstanceof =>
+        ok (token.TokenKind.KwInstanceof, false)
+      | token.TokenKind.KwNew => ok (token.TokenKind.KwNew, false)
+      | token.TokenKind.KwNull => ok (token.TokenKind.KwNull, false)
+      | token.TokenKind.KwReturn => ok (token.TokenKind.KwReturn, false)
+      | token.TokenKind.KwSuper => ok (token.TokenKind.KwSuper, false)
+      | token.TokenKind.KwSwitch => ok (token.TokenKind.KwSwitch, false)
+      | token.TokenKind.KwThis => ok (token.TokenKind.KwThis, false)
+      | token.TokenKind.KwThrow => ok (token.TokenKind.KwThrow, false)
+      | token.TokenKind.KwTrue => ok (token.TokenKind.KwTrue, false)
+      | token.TokenKind.KwTry => ok (token.TokenKind.KwTry, false)
+      | token.TokenKind.KwTypeof => ok (token.TokenKind.KwTypeof, false)
+      | token.TokenKind.KwVar => ok (token.TokenKind.KwVar, false)
+      | token.TokenKind.KwVoid => ok (token.TokenKind.KwVoid, false)
+      | token.TokenKind.KwWhile => ok (token.TokenKind.KwWhile, false)
+      | token.TokenKind.KwWith => ok (token.TokenKind.KwWith, false)
+      | token.TokenKind.KwImplements =>
+        ok (token.TokenKind.KwImplements, false)
+      | token.TokenKind.KwInterface => ok (token.TokenKind.KwInterface, false)
+      | token.TokenKind.KwLet => ok (token.TokenKind.KwLet, false)
+      | token.TokenKind.KwPackage => ok (token.TokenKind.KwPackage, false)
+      | token.TokenKind.KwPrivate => ok (token.TokenKind.KwPrivate, false)
+      | token.TokenKind.KwProtected => ok (token.TokenKind.KwProtected, false)
+      | token.TokenKind.KwPublic => ok (token.TokenKind.KwPublic, false)
+      | token.TokenKind.KwStatic => ok (token.TokenKind.KwStatic, false)
+      | token.TokenKind.KwYield => ok (token.TokenKind.KwYield, false)
+      | token.TokenKind.KwAbstract => ok (token.TokenKind.KwAbstract, false)
+      | token.TokenKind.KwAccessor => ok (token.TokenKind.KwAccessor, false)
+      | token.TokenKind.KwAs => ok (token.TokenKind.KwAs, false)
+      | token.TokenKind.KwAsserts => ok (token.TokenKind.KwAsserts, false)
+      | token.TokenKind.KwAssert => ok (token.TokenKind.KwAssert, false)
+      | token.TokenKind.KwAny => ok (token.TokenKind.KwAny, false)
+      | token.TokenKind.KwAsync => ok (token.TokenKind.KwAsync, false)
+      | token.TokenKind.KwAwait => ok (token.TokenKind.KwAwait, false)
+      | token.TokenKind.KwBoolean => ok (token.TokenKind.KwBoolean, false)
+      | token.TokenKind.KwConstructor =>
+        ok (token.TokenKind.KwConstructor, false)
+      | token.TokenKind.KwDeclare => ok (token.TokenKind.KwDeclare, false)
+      | token.TokenKind.KwGet => ok (token.TokenKind.KwGet, false)
+      | token.TokenKind.KwInfer => ok (token.TokenKind.KwInfer, false)
+      | token.TokenKind.KwIntrinsic => ok (token.TokenKind.KwIntrinsic, false)
+      | token.TokenKind.KwIs => ok (token.TokenKind.KwIs, false)
+      | token.TokenKind.KwKeyof => ok (token.TokenKind.KwKeyof, false)
+      | token.TokenKind.KwModule => ok (token.TokenKind.KwModule, false)
+      | token.TokenKind.KwNamespace => ok (token.TokenKind.KwNamespace, false)
+      | token.TokenKind.KwNever => ok (token.TokenKind.KwNever, false)
+      | token.TokenKind.KwOut => ok (token.TokenKind.KwOut, false)
+      | token.TokenKind.KwReadonly => ok (token.TokenKind.KwReadonly, false)
+      | token.TokenKind.KwRequire => ok (token.TokenKind.KwRequire, false)
       | token.TokenKind.KwNumber => ok (token.TokenKind.KwNumber, true)
+      | token.TokenKind.KwObject => ok (token.TokenKind.KwObject, false)
+      | token.TokenKind.KwSatisfies => ok (token.TokenKind.KwSatisfies, false)
+      | token.TokenKind.KwSet => ok (token.TokenKind.KwSet, false)
+      | token.TokenKind.KwString => ok (token.TokenKind.KwString, false)
+      | token.TokenKind.KwSymbol => ok (token.TokenKind.KwSymbol, false)
+      | token.TokenKind.KwType => ok (token.TokenKind.KwType, false)
+      | token.TokenKind.KwUndefined => ok (token.TokenKind.KwUndefined, false)
+      | token.TokenKind.KwUnique => ok (token.TokenKind.KwUnique, false)
+      | token.TokenKind.KwUnknown => ok (token.TokenKind.KwUnknown, false)
+      | token.TokenKind.KwUsing => ok (token.TokenKind.KwUsing, false)
+      | token.TokenKind.KwFrom => ok (token.TokenKind.KwFrom, false)
+      | token.TokenKind.KwGlobal => ok (token.TokenKind.KwGlobal, false)
+      | token.TokenKind.KwBigint => ok (token.TokenKind.KwBigint, false)
+      | token.TokenKind.KwOverride => ok (token.TokenKind.KwOverride, false)
+      | token.TokenKind.KwOf => ok (token.TokenKind.KwOf, false)
+      | token.TokenKind.KwDefer => ok (token.TokenKind.KwDefer, false)
       | token.TokenKind.LeftParen => ok (token.TokenKind.LeftParen, false)
       | token.TokenKind.RightParen => ok (token.TokenKind.RightParen, false)
       | token.TokenKind.LeftBrace => ok (token.TokenKind.LeftBrace, false)

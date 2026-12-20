@@ -51,16 +51,98 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-58:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-140:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
 | Identifier : token.TokenKind
+| PrivateIdentifier : token.TokenKind
 | Integer : token.TokenKind
 | Regex : token.TokenKind
+| KwBreak : token.TokenKind
+| KwCase : token.TokenKind
+| KwCatch : token.TokenKind
+| KwClass : token.TokenKind
 | KwConst : token.TokenKind
+| KwContinue : token.TokenKind
+| KwDebugger : token.TokenKind
+| KwDefault : token.TokenKind
+| KwDelete : token.TokenKind
+| KwDo : token.TokenKind
+| KwElse : token.TokenKind
+| KwEnum : token.TokenKind
+| KwExport : token.TokenKind
+| KwExtends : token.TokenKind
+| KwFalse : token.TokenKind
+| KwFinally : token.TokenKind
+| KwFor : token.TokenKind
+| KwFunction : token.TokenKind
 | KwIf : token.TokenKind
+| KwImport : token.TokenKind
+| KwIn : token.TokenKind
+| KwInstanceof : token.TokenKind
+| KwNew : token.TokenKind
+| KwNull : token.TokenKind
+| KwReturn : token.TokenKind
+| KwSuper : token.TokenKind
+| KwSwitch : token.TokenKind
+| KwThis : token.TokenKind
+| KwThrow : token.TokenKind
+| KwTrue : token.TokenKind
+| KwTry : token.TokenKind
+| KwTypeof : token.TokenKind
+| KwVar : token.TokenKind
+| KwVoid : token.TokenKind
+| KwWhile : token.TokenKind
+| KwWith : token.TokenKind
+| KwImplements : token.TokenKind
+| KwInterface : token.TokenKind
+| KwLet : token.TokenKind
+| KwPackage : token.TokenKind
+| KwPrivate : token.TokenKind
+| KwProtected : token.TokenKind
+| KwPublic : token.TokenKind
+| KwStatic : token.TokenKind
+| KwYield : token.TokenKind
+| KwAbstract : token.TokenKind
+| KwAccessor : token.TokenKind
+| KwAs : token.TokenKind
+| KwAsserts : token.TokenKind
+| KwAssert : token.TokenKind
+| KwAny : token.TokenKind
+| KwAsync : token.TokenKind
+| KwAwait : token.TokenKind
+| KwBoolean : token.TokenKind
+| KwConstructor : token.TokenKind
+| KwDeclare : token.TokenKind
+| KwGet : token.TokenKind
+| KwInfer : token.TokenKind
+| KwIntrinsic : token.TokenKind
+| KwIs : token.TokenKind
+| KwKeyof : token.TokenKind
+| KwModule : token.TokenKind
+| KwNamespace : token.TokenKind
+| KwNever : token.TokenKind
+| KwOut : token.TokenKind
+| KwReadonly : token.TokenKind
+| KwRequire : token.TokenKind
 | KwNumber : token.TokenKind
+| KwObject : token.TokenKind
+| KwSatisfies : token.TokenKind
+| KwSet : token.TokenKind
+| KwString : token.TokenKind
+| KwSymbol : token.TokenKind
+| KwType : token.TokenKind
+| KwUndefined : token.TokenKind
+| KwUnique : token.TokenKind
+| KwUnknown : token.TokenKind
+| KwUsing : token.TokenKind
+| KwFrom : token.TokenKind
+| KwGlobal : token.TokenKind
+| KwBigint : token.TokenKind
+| KwOverride : token.TokenKind
+| KwOf : token.TokenKind
+| KwDefer : token.TokenKind
 | LeftParen : token.TokenKind
 | RightParen : token.TokenKind
 | LeftBrace : token.TokenKind
@@ -177,7 +259,7 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 60:0-65:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:0-147:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind

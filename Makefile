@@ -104,7 +104,7 @@ ts-grammar: ts-inventory
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 ts-lexical: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Keyword
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.KeywordToken Spec.TypeScript.Lexical.WordKey
 
 ts-words: ts-lexical
 	node tools/typescript/compare_words.mjs

@@ -34,7 +34,18 @@ inductive Goal where
   deriving DecidableEq, Repr
 
 inductive TokenKind where
-  | identifier | integer | regex | kwConst | kwIf | kwNumber
+  | identifier | privateIdentifier | integer | regex
+  | kwBreak | kwCase | kwCatch | kwClass | kwConst | kwContinue | kwDebugger | kwDefault
+  | kwDelete | kwDo | kwElse | kwEnum | kwExport | kwExtends | kwFalse | kwFinally | kwFor
+  | kwFunction | kwIf | kwImport | kwIn | kwInstanceof | kwNew | kwNull | kwReturn | kwSuper
+  | kwSwitch | kwThis | kwThrow | kwTrue | kwTry | kwTypeof | kwVar | kwVoid | kwWhile | kwWith
+  | kwImplements | kwInterface | kwLet | kwPackage | kwPrivate | kwProtected | kwPublic | kwStatic
+  | kwYield
+  | kwAbstract | kwAccessor | kwAs | kwAsserts | kwAssert | kwAny | kwAsync | kwAwait | kwBoolean
+  | kwConstructor | kwDeclare | kwGet | kwInfer | kwIntrinsic | kwIs | kwKeyof | kwModule
+  | kwNamespace | kwNever | kwOut | kwReadonly | kwRequire | kwNumber | kwObject | kwSatisfies
+  | kwSet | kwString | kwSymbol | kwType | kwUndefined | kwUnique | kwUnknown | kwUsing | kwFrom
+  | kwGlobal | kwBigint | kwOverride | kwOf | kwDefer
   | leftParen | rightParen | leftBrace | rightBrace | less | greater
   | comma | colon | semicolon | dot | equal | arrow | slash | rightShift | lessSlash | eof
   deriving DecidableEq, Repr
