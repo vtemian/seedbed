@@ -112,25 +112,36 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn enumeration(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { links.Enum mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 267 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.bump();
-    p.ident()?;
+    let outer = (p.in_async, p.generator, p.no_in);
+    p.expect(ENUM_KW)?;
+    context_identifier(p)?;
     p.expect(OPEN_BRACE)?;
-    while !p.at(CLOSE_BRACE) {
+    p.in_async = false;
+    p.generator = false;
+    p.no_in = false;
+    while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
         let before = p.token.start;
+        if !matches!(p.kind(), OPEN_BRACKET | NUMERIC_LITERAL..=STRING_LITERAL | IDENTIFIER..) {
+            return Err(p.fail(1132));
+        }
         let member = p.mark();
         parse_property_name(p)?;
         initializer(p)?;
         p.finish(member, ENUM_MEMBER);
-        if !p.eat(COMMA) {
-            break;
+        if !p.eat(COMMA) && !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
+            return Err(p.fail(1357));
         }
         p.progress(before)?;
     }
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    p.no_in = outer.2;
     p.expect(CLOSE_BRACE)?;
     p.finish(mark, ENUM_DECLARATION);
     Ok(())

@@ -254,3 +254,71 @@ pub parser-declaration-parse_class-loop-p-preserved :
 parser-declaration-parse_class-loop-p-preserved known =
     (grind, grind with_elements,
         (classes.another known.loop-p.invariant.2.0 (grind) (grind) (grind), (known.loop-p.invariant.2.1, grind)))
+
+pub parser-declaration-enumeration-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-expect-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-expect-clause-derivation known =
+    (rule.enum-keyword (grind), tt)
+
+pub parser-declaration-enumeration-returns-in_err-context_identifier-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-context_identifier-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-context_identifier-clause-derivation known =
+    (rule.enum-name {p = known.borrow-expect.new} (grind) (grind), tt)
+
+pub parser-declaration-enumeration-returns-in_err-expect-2-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-expect-2-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-expect-2-clause-derivation known =
+    (rule.enum-left {q = known.borrow-context_identifier.new} (known.borrow-expect.new, grind, grind) (grind), tt)
+
+pub parser-declaration-enumeration-returns-then-not-matches-clause-derivation :
+    needs.parser-declaration-enumeration-returns-then-not-matches-clause-derivation-goal
+parser-declaration-enumeration-returns-then-not-matches-clause-derivation known =
+    (rule.enum-start known.loop-p.invariant.2.0 (grind) (grind) (grind), known.loop-p.invariant.2.1)
+
+pub parser-declaration-enumeration-returns-in_err-parse_property_name-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-parse_property_name-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-parse_property_name-clause-derivation known =
+    (rule.enum-key known.loop-p.invariant.2.0 (grind) (grind), (known.loop-p.invariant.2.1, grind))
+
+pub parser-declaration-enumeration-returns-in_err-initializer-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-initializer-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-initializer-clause-derivation known =
+    (rule.enum-value {q = known.borrow-parse_property_name.new} known.loop-p.invariant.2.0 (grind) (grind),
+        (known.loop-p.invariant.2.1, grind))
+
+pub parser-declaration-enumeration-returns-then-not-at-clause-derivation :
+    needs.parser-declaration-enumeration-returns-then-not-at-clause-derivation-goal
+parser-declaration-enumeration-returns-then-not-at-clause-derivation known =
+    (rule.enum-comma {q = known.borrow-parse_property_name.new} {x = known.borrow-initializer.new}
+        known.loop-p.invariant.2.0 (grind) (grind) (grind) (grind), (known.loop-p.invariant.2.1, grind))
+
+pub parser-declaration-enumeration-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-progress-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-progress-clause-derivation known =
+    (rule.enum-stalled {q = known.borrow-parse_property_name.new} {x = known.borrow-initializer.new} {y = known.borrow-finish.new}
+        known.loop-p.invariant.2.0 (grind) (grind) (grind) (grind), (known.loop-p.invariant.2.1, grind))
+
+pub parser-declaration-enumeration-returns-in_err-expect-3-clause-derivation :
+    needs.parser-declaration-enumeration-returns-in_err-expect-3-clause-derivation-goal
+parser-declaration-enumeration-returns-in_err-expect-3-clause-derivation known =
+    (rule.enum-end {q = known.borrow-expect-3.new} known.loop-p.invariant.2.0 (grind) (grind) (grind),
+        known.loop-p.invariant.2.1)
+
+pub parser-declaration-enumeration-returns-clause-derivation :
+    needs.parser-declaration-enumeration-returns-clause-derivation-goal
+parser-declaration-enumeration-returns-clause-derivation known =
+    (rule.enum-end {q = known.borrow-expect-3.new} known.loop-p.invariant.2.0 (grind) (grind) (grind),
+        known.loop-p.invariant.2.1)
+
+pub parser-declaration-enumeration-loop-p-init :
+    needs.parser-declaration-enumeration-loop-p-init-goal
+parser-declaration-enumeration-loop-p-init known =
+    (grind, grind with_elements, (rule.enum-open {q = known.borrow-context_identifier.new} {x = known.borrow-expect-2.new}
+        (known.borrow-expect.new, grind, grind) (grind) (grind), tt))
+
+pub parser-declaration-enumeration-loop-p-preserved :
+    needs.parser-declaration-enumeration-loop-p-preserved-goal
+parser-declaration-enumeration-loop-p-preserved known =
+    (grind, grind with_elements,
+        (rule.enum-next {q = known.borrow-parse_property_name.new} {x = known.borrow-initializer.new} {y = known.borrow-finish.new}
+            known.loop-p.invariant.2.0 (grind) (grind) (grind), (known.loop-p.invariant.2.1, grind)))

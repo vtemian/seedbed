@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 3,683 | 3,233 | 6,916/6,916 | 6,916/6,916 |
+| Fixtures and generated cases | 3,919 | 3,477 | 7,396/7,396 | 7,396/7,396 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 4,110 | 3,842 | 7,952/7,952 | 7,952/7,952 |
+| Total | 4,346 | 4,086 | 8,432/8,432 | 8,432/8,432 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -262,6 +262,9 @@ The 340 class header cases include every keyword as a possible name,
 the ambiguous `implements` prefix, anonymous generics, and computed
 names and decorators inside exported classes. The binary at `905c987f`
 disagreed on 153.
+The 480 enum cases cover every keyword as a possible name, computed and
+literal keys, bad separators, truncated lists and member expressions inside
+async functions and generators. The binary at `9810ec58` disagreed on 220.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -385,6 +388,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Heritage clauses](proofs/Atoms.antt) | Each clause starts with `extends` or `implements`. Both loop invariants retain the expression runs of all preceding bases and any failure. A comma determines whether another element is possible. Invalid followers require 1109 when an element could start and 1005 when a separator was missing, subject to lexical error priority. A clause node includes its last comma. A stalled item or clause requires a failed progress check |
 | [Class fields](specs/Methods.antt) | Only a nonoptional field can take a same-line definite assignment marker. The annotation precedes an initializer with the async, generator and no-in flags cleared. A successful initializer restores all three flags. The terminator checks misplaced decorators, calls, missing separators and insertion. Only success appends the property node. The field proof requires a recursive initializer run, with an assignment run starting just after the equals sign whenever it is present. Spelling suggestions and some keyword-specific diagnostics differ from the compiler |
 | [Class member prediction](specs/Prediction.antt) | A finite lookahead skips modifiers until a definite class modifier or a different token appears. The rule tests the next name and its follower, including the line break that permits semicolon insertion. It handles decorators, empty members, generators, computed names, getters and setters. This establishes the lookahead decision |
+| [Enums](specs/Declarations.antt) | The enum name needs a contextual identifier. The member list clears the async, generator and no-in flags and restores the incoming flags before the closing brace. Each advancing step requires a property name run, an initializer run, a node starting at the member mark and a comma or list end. An invalid start gives 1132 and a missing separator gives 1357, subject to scanner errors. The derivation retains all earlier runs on failure. Declaration dispatch still needs to require the enum derivation |
 | [Classes](specs/Classes.antt) | A class requires the keyword, optional binding name, generic parameters, heritage clauses, opening brace, an advancing list of member derivations and closing brace. An `implements` followed by an identifier, private name or keyword starts a clause. Export enables await after the type parameters. Success restores the incoming await flag and closes a declaration or expression at the caller's mark. Failure records the stage and corresponding error. Class expressions with or without decorators retain the heritage and member runs through the file proof on linked expression paths. Escaped keywords, module reparsing and declaration dispatch remain open |
 | [Class member dispatch](specs/Classes.antt) | Invalid starts give 1068, subject to scanner errors. Empty members consume a semicolon. Other members need a modifier list and the selected rule for a static block, index signature, accessor, constructor, method or field, or a failure along that path. Static blocks enable await and clear the generator flag. Constructors clear both flags for parameters and bodies. In `class C { "constructor"() {} }` the parser still emits a method where TypeScript emits a constructor. The member run includes the computed name and its bracketed sequence, the field or method run, and the block run for a static block, as applicable. The class prefix retains every run through the next member and both exits |
 | [Heritage elements](specs/Atoms.antt) | Every element requires a linked ordinary left-hand side, including on failure. If its root is already ExpressionWithTypeArguments, the entire state is retained. Otherwise a single opening angle requires the type argument grammar. Success appends one wrapper over the full base. Failure preserves the exact state and error of the failed child |
@@ -487,6 +491,8 @@ initializer expression to start on the equals token broke the proofs
 for a rejected expression and a successful initializer. Reversing the
 member input and output in the recursive call specification broke
 loop preservation and the member error and progress error proofs.
+Starting an enum member at the declaration mark broke preservation and
+the two error proofs that require a completed member.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -564,8 +570,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.744 | 22.314 | 0.705 | 23.537 | 59.207 | 468.732 |
-| 2 | 13.815 | 22.517 | 0.661 | 23.368 | 60.213 | 454.293 |
+| 1 | 13.935 | 23.369 | 0.731 | 23.980 | 58.523 | 438.588 |
+| 2 | 13.898 | 23.366 | 0.709 | 23.756 | 60.226 | 467.875 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.Methods as methods
 from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Classes as classes
+use Rattle.seedbed_typescript.specs.Declarations as decl
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
@@ -355,6 +356,25 @@ DecoratedCalls (methods.class-depth _ _ _) = empty
 DecoratedCalls {a} (methods.expression-class {p} {b} {r} _ _ _ _) =
     one (class (mark a) true false (enter p) (forms.child b r) r)
 
+abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
+EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
+
+abbrev pub EnumPrefixCalls : {a b : Parser} → decl.EnumPrefix a b → Calls
+EnumPrefixCalls (decl.enum-open _ _ _) = empty
+EnumPrefixCalls (decl.enum-next {p} {q} {x} pre _ _ _) =
+    both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
+
+abbrev pub EnumCalls : {m : Mark} {a b : Parser} {r : Step} → decl.Enum m a b r → Calls
+EnumCalls (decl.enum-keyword _) = empty
+EnumCalls (decl.enum-name _ _) = empty
+EnumCalls (decl.enum-left _ _) = empty
+EnumCalls (decl.enum-start pre _ _ _) = EnumPrefixCalls pre
+EnumCalls (decl.enum-key {p} {b} {e} pre _ _) = both (EnumPrefixCalls pre) (one (property-name p b (Err e)))
+EnumCalls (decl.enum-value {p} {q} {b} {e} pre _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q b (Err e))
+EnumCalls (decl.enum-comma {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
+EnumCalls (decl.enum-stalled {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
+EnumCalls (decl.enum-end pre _ _ _) = EnumPrefixCalls pre
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
@@ -658,3 +678,9 @@ open-error d bad = checked-class (classes.open-error (d.0, d.1.0) bad) d.1.1
 pub open-class : {exported : Bool} {a x p b : Parser} →
     Parents exported a x p (Ok tt) → Expect 19 p b (Ok tt) → ClassPrefix exported a b
 open-class d left = (classes.open-class (d.0, d.1.0) left, d.1.1)
+
+abbrev pub EnumPrefix : Parser → Parser → Type 0
+EnumPrefix a b = (d : decl.EnumPrefix a b) × Satisfied (EnumPrefixCalls d)
+
+abbrev pub Enum : Mark → Parser → Parser → Step → Type 0
+Enum m a b r = (d : decl.Enum m a b r) × Satisfied (EnumCalls d)

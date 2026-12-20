@@ -1,7 +1,7 @@
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Take, close, mark, Skip, issue
-from Rattle.seedbed_typescript.specs.Prediction use Pattern, ContextName, Bindable
-from Rattle.seedbed_typescript.specs.Signatures use Binding, target, Initializer
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Take, close, mark, Skip, issue, Expect
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, ContextName, Bindable, ContextIdentifier
+from Rattle.seedbed_typescript.specs.Signatures use Binding, target, Initializer, PropertyName
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
 from RattleGenerated.Prelude use Bool, Ok, Err, true, false, ◌≡◌, cond, ◌↔◌, ◌⊎◌, ◌≤◌, ◌<◌
 from Rattle.seedbed_typescript.specs.Lexeme use Look
@@ -79,3 +79,51 @@ pub data Variables (loop : Bool) (a : Parser) : Parser → Step → Type 0 where
         Variables loop a b (Err e)
     stalled : {p x b : Parser} {e : Diagnostic} → Prefix loop a p → Item loop p x (Ok tt) →
         Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Variables loop a b (Err e)
+
+abbrev pub EnumHead : Parser → Parser → Type 0
+EnumHead a q = (p : Parser) × Expect 94 a p (Ok tt) × ContextIdentifier p q (Ok tt)
+
+abbrev pub enumBody : Parser → Parser
+enumBody p = record p { in_async = false; generator = false; no_in = false }
+
+abbrev pub restoreEnum : Parser → Parser → Parser
+restoreEnum a p = record p { in_async = a.in_async; generator = a.generator; no_in = a.no_in }
+
+abbrev pub EnumStop : Parser → Type 0
+EnumStop p = (p.token.kind ≡ 20) ⊎ (p.token.kind ≡ 1)
+
+abbrev pub EnumStart : Parser → Type 0
+EnumStart p = let k = p.token.kind in (k ≡ 23) ⊎ (9 ≤ k × k ≤ 11) ⊎ (80 ≤ k)
+
+abbrev pub EnumKey : Parser → Parser → Type 0
+EnumKey p q = EnumStart p × PropertyName p q (Ok tt)
+
+abbrev pub EnumItem : Parser → Parser → Parser → Parser → Type 0
+EnumItem p q x y = EnumKey p q × Initializer q x (Ok tt) × y ≡ close (mark p) 307 x
+
+abbrev pub EnumSeparator : Parser → Parser → Type 0
+EnumSeparator y b = Separator y b ⊎ (EnumStop y × b ≡ y)
+
+pub data EnumPrefix (a : Parser) : Parser → Type 0 where
+    enum-open : {q x b : Parser} → EnumHead a q → Expect 19 q x (Ok tt) →
+        b ≡ enumBody x → EnumPrefix a b
+    enum-next : {p q x y b : Parser} → EnumPrefix a p → EnumItem p q x y → EnumSeparator y b →
+        p.token.start < b.token.start → EnumPrefix a b
+
+pub data Enum (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    enum-keyword : {b : Parser} {e : Diagnostic} → Expect 94 a b (Err e) → Enum m a b (Err e)
+    enum-name : {p b : Parser} {e : Diagnostic} → Expect 94 a p (Ok tt) →
+        ContextIdentifier p b (Err e) → Enum m a b (Err e)
+    enum-left : {q b : Parser} {e : Diagnostic} → EnumHead a q → Expect 19 q b (Err e) → Enum m a b (Err e)
+    enum-start : {p b : Parser} {e : Diagnostic} → EnumPrefix a p → ¬ (EnumStop p) →
+        ¬ (EnumStart p) → Reject 1132 p b e → Enum m a b (Err e)
+    enum-key : {p b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumStart p →
+        PropertyName p b (Err e) → Enum m a b (Err e)
+    enum-value : {p q b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumKey p q →
+        Initializer q b (Err e) → Enum m a b (Err e)
+    enum-comma : {p q x b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumItem p q x b →
+        ¬ (EnumStop b) → ¬ (b.token.kind ≡ 28) → e ≡ issue b.token 1357 → Enum m a b (Err e)
+    enum-stalled : {p q x y b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumItem p q x y →
+        EnumSeparator y b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Enum m a b (Err e)
+    enum-end : {p q b : Parser} {r : Step} → EnumPrefix a p → EnumStop p → Expect 20 (restoreEnum a p) q r →
+        b ≡ elim r [ | Ok _ ↦ close m 267 q | Err _ ↦ q ] → Enum m a b r

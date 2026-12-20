@@ -414,6 +414,29 @@ function generatedFixtures(test) {
     example('class-await-outer', 'async function f(){ class await {} await(x); }', 0)
     example('class-yield-outer', 'function* f(){ class yield {} yield(x); }', 0)
     example('class-export-restore', 'function f(){ export class C {} class D { @await m(){} } }', 0)
+    for (const [i, head] of ['enum ', 'const enum ', 'export enum ', 'declare enum '].entries()) {
+      for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+        const word = ts.tokenToString(k)
+        example('enum-name-' + i + '-' + k, head + word + ' {}', Number(k <= kinds.LastReservedWord))
+      }
+      const valid = ['', 'X', 'A, B,', '#id, 1, 2n, "name", if', 'X = foo(), Y = a in b',
+        '[x, y] = 1, [f(z)] = g(t),', 'await = await, yield = yield', 'true, default, return']
+      const bad = [',', 'A,, B', ';', 'A;', 'A B', 'A\nB', 'X = 1 Y', 'X = a;', 'X = ,',
+        'A, @d x', '...', 'A, *x', '[]', '[x,]', '[foo', 'A: T', 'A, ?']
+      valid.forEach((v, j) => example('enum-members-' + i + '-' + j, head + 'E {' + v + '}', 0))
+      bad.forEach((v, j) => example('enum-member-error-' + i + '-' + j, head + 'E {' + v + '}', 1))
+      const incomplete = ['#p {}', '1 {}', 'E', 'E {', 'E {A', 'E {A,', 'E {A=1,']
+      incomplete.forEach((v, j) => example('enum-end-' + i + '-' + j, head + v, 1))
+    }
+    for (const [i, fn] of ['function', 'async function', 'function*', 'async function*'].entries()) {
+      const prefix = fn + ' f(){ enum '
+      for (const [j, word] of ['await', 'yield'].entries()) {
+        const active = j === 0 ? fn.startsWith('async') : fn.endsWith('*')
+        example('enum-bound-' + i + '-' + j, prefix + word + ' {} }', Number(active))
+        const members = 'E { A = ' + word + ', B = ' + word + '(x), [' + word + '] = 2 } '
+        example('enum-context-' + i + '-' + j, prefix + members + word + '(y); }', 0)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
