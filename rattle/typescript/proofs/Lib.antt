@@ -25,6 +25,9 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
 
 use Rattle.seedbed_typescript.specs.Lexeme as scan
+from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
+    lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
+    lexer-space-returns-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant-returns-then-code-ne0-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant-loop-t-init-goal, parser-significant-loop-t-preserved-goal
@@ -365,3 +368,26 @@ parser-statement-starts_declaration-loop-action-preserved known =
 pub parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction {𝓁} : parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal {𝓁}
 parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known =
     predict.decl-end known.loop-action.invariant known.declaration_step-action.ensures.prediction (grind) (grind)
+
+pub lexer-space-loop-i-init {𝓁} : lexer-space-loop-i-init-goal {𝓁}
+lexer-space-loop-i-init known =
+    (grind with_elements, grind with_elements, grind with_elements, grind with_elements, scan.narrow (grind))
+
+pub lexer-space-loop-i-preserved {𝓁} : lexer-space-loop-i-preserved-goal {𝓁}
+lexer-space-loop-i-preserved known =
+    (grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+     scan.wide {c = known.decode-c.result.0} {w = known.decode-c.result.1}
+         known.loop-i.invariant.4 (grind with_elements) (grind) (grind) (grind) (grind))
+
+pub lexer-space-returns-then-i-start-clause-trace {𝓁} : lexer-space-returns-then-i-start-clause-trace-goal {𝓁}
+lexer-space-returns-then-i-start-clause-trace known =
+    rw known.if-i-start.is (scan.next-line (grind with_elements) (grind))
+
+pub lexer-space-returns-then-not-wide_space-clause-trace {𝓁} : lexer-space-returns-then-not-wide_space-clause-trace-goal {𝓁}
+lexer-space-returns-then-not-wide_space-clause-trace known =
+    scan.unicode-end {c = known.decode-c.result.0} {w = known.decode-c.result.1}
+        known.loop-i.invariant.4 (grind with_elements) (grind with_elements) (grind) (grind)
+
+pub lexer-space-returns-clause-trace {𝓁} : lexer-space-returns-clause-trace-goal {𝓁}
+lexer-space-returns-clause-trace known =
+    scan.ascii-end known.loop-i.invariant.4 (grind with_elements)

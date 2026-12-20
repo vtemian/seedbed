@@ -4,7 +4,8 @@ from RattleGenerated.Prelude use
 from native.List use get_or
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Quoted use Scan
-from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space
+from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space, End
+from Rattle.seedbed_typescript.specs.Identifier use Decoded
 from Rattle.seedbed_typescript.specs.Tokens use line, SingleLine, Significant, Marker
 
 abbrev suffix : ℕ → ℕ → ℕ → ℕ × ℕ
@@ -69,6 +70,21 @@ Symbol s i t =
     t.kind ≡ pair.0 × t.end ≡ i + pair.1 ×
     t.code ≡ cond (eqb pair.0 0) 1127 0 × t.offset ≡ cond (eqb pair.0 0) i 0
 
+abbrev pub Wide : ℕ → Type 0
+Wide c = (c ≡ 133) ⊎ (c ≡ 160) ⊎ (c ≡ 5760) ⊎ (8192 ≤ c × c ≤ 8203) ⊎
+    (c ≡ 8239) ⊎ (c ≡ 8287) ⊎ (c ≡ 12288) ⊎ (c ≡ 65279)
+
+pub data Spaces (s : List ℕ) (start : ℕ) : ℕ → Type 0 where
+    narrow : {i : ℕ} → End space s start i → Spaces s start i
+    wide : {i c w j : ℕ} → Spaces s start i → i < length s → Decoded s i c w → Wide c →
+        ¬ (i ≡ start × c ≡ 133) → End space s (i + w) j → Spaces s start j
+
+pub data Space (s : List ℕ) (start : ℕ) : ℕ → Type 0 where
+    next-line : {w : ℕ} → start < length s → Decoded s start 133 w → Space s start (start + w)
+    ascii-end : {i : ℕ} → Spaces s start i → (i < length s → get_or s i 0 < 128) → Space s start i
+    unicode-end : {i c w : ℕ} → Spaces s start i → i < length s → 128 ≤ get_or s i 0 →
+        Decoded s i c w → ¬ (Wide c) → Space s start i
+
 abbrev pub Raw : List ℕ → ℕ → Token → Type 0
 Raw s i t =
     let b = get_or s i 0 in
@@ -82,7 +98,8 @@ Raw s i t =
     (i < length s →
       i < t.end × t.end ≤ length s × ¬ (t.kind ≡ 1) ×
       (0 < line s i → t.kind ≡ 4 × t.end ≡ i + line s i × t.code ≡ 0 × t.offset ≡ 0) ×
-      (space b ≡ true → t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0) ×
+      (space b ≡ true → t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0 × Space s i t.end) ×
+      (128 ≤ b → line s i ≡ 0 → Space s i (cond (eqb t.kind 5) t.end i)) ×
       (b ≡ 47 → y ≡ 47 → Comment s i 2 t) ×
       (b ≡ 47 → y ≡ 42 → Comment s i 3 t) ×
       (b ≡ 35 → y ≡ 33 → i ≡ 0 → Comment s i 6 t) ×
@@ -90,7 +107,7 @@ Raw s i t =
       (numeric → (t.kind ≡ 9) ⊎ (t.kind ≡ 10)) ×
       (quote → Scan s i false t × ((t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18))) ×
       (ident → ¬ (b ≡ 35 × y ≡ 33) → line s i ≡ 0 →
-          (t.kind ≡ 0) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎ (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0)) ×
+          (t.kind ≡ 0) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎ (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0)) ×
       (Marker s i → t.kind ≡ 7 × t.code ≡ 1185 × t.offset ≡ i) ×
       (¬ numeric → ¬ quote → ¬ slash → ¬ ident → line s i ≡ 0 → space b ≡ false →
           ¬ (Marker s i) → Symbol s i t))

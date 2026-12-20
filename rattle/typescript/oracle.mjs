@@ -1068,6 +1068,15 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-empty-' + i + '-' + j, 'const x = ' + start + tail, 1, '.tsx')
       }
     }
+    const spacePoints = [9, 10, 11, 12, 13, 32, 133, 160, 5760, ...Array.from({ length: 12 }, (_, i) => 8192 + i),
+      8232, 8233, 8239, 8287, 12288, 65279]
+    for (const cp of spacePoints) {
+      const blank = String.fromCodePoint(cp)
+      for (const [i, body] of [blank, blank.repeat(3), ' \t' + blank, blank + ' \u0085', '\u0085' + blank + '\t',
+        '\r' + blank, '\u2029 ' + blank + '\u3000', ' ' + blank + '𐐷'].entries()) {
+        example('scanner-space-' + cp + '-' + i, 'var' + body + 'x = 0;', 0)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

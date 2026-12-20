@@ -54,9 +54,17 @@ pub(crate) fn line(s: &[u8], i: usize) -> usize
 }
 
 #[total]
+pub(crate) fn wide_space(c: u32) -> bool
+    ensures { (result ≡ true) ↔ lexeme.Wide c }
+{
+    matches!(c, 133 | 160 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279)
+}
+
+#[total]
 fn space(s: &[u8], start: usize) -> usize
     requires { start ≤ length s.now }
     ensures { start ≤ result × result ≤ length s.now }
+    ensures trace { lexeme.Space s.now start result }
     ensures first {
         let b = get_or s.now start 0 in
         (start < length s.now → ascii.space b ≡ true → start < result) ×
@@ -69,8 +77,8 @@ fn space(s: &[u8], start: usize) -> usize
         if c == 133 && i == start {
             return i + width;
         }
-        if !matches!(c, 133 | 160 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279) {
-            break;
+        if !wide_space(c) {
+            return i;
         }
         i = scan_space(s, i + width);
     }

@@ -30,7 +30,7 @@ from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedP
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
 from RattleGenerated.Prelude use true, false, ◌⊎◌
-from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading
+from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading, Spaces
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, PathPrefix, Back
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-types-doc_path_end-given
@@ -80,7 +80,7 @@ lexer-space = record {
       (now.args.start < now.i → (space (get_or now.s.now now.args.start 0) ≡ true) ⊎
           (128 ≤ get_or now.s.now now.args.start 0)) ×
       (now.args.start < length now.s.now → space (get_or now.s.now now.args.start 0) ≡ true →
-          now.args.start < now.i);
+          now.args.start < now.i) × Spaces now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

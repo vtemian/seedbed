@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 250 |
+| Total with postcondition | 251 |
 | Total only | 2 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 252 |
+| All | 253 |
 
 ## Grammar obligations
 
@@ -43,7 +43,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/lexer.rt](src/lexer.rt)
 
-**Total with postcondition** — `new`, `bad`, `line`, `space`, `comment`, `marker`, `conflict`, `scan`, `tokenize`
+**Total with postcondition** — `new`, `bad`, `line`, `wide_space`, `space`, `comment`, `marker`, `conflict`, `scan`, `tokenize`
 
 ## [src/literal.rt](src/literal.rt)
 
