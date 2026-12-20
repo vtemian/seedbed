@@ -7,6 +7,8 @@ RATTLE ?= ../.tools/rattle
 PROOFS ?= ../.tools/rattle-verification
 JOBS ?= 1
 COVERAGE ?= 70
+COUNTER_TREE ?=
+COUNTER_BIN ?= $(COUNTER_TREE)/build/marks/rattle
 PORT = JOBS="$(JOBS)" $(PYTHON) ../tools/port_proofs.py --rattle "$(RATTLE)"
 
 .PHONY: check generated build test fixtures corpus whole train calls bench verify
@@ -51,6 +53,9 @@ corpus: build
 train: generated
 	$(BAZEL) build $(BAZEL_FLAGS) :bench.whole
 	$(PYTHON) ../tools/pgo/rattle.py bazel-bin/bench.whole hot.txt --coverage "$(COVERAGE)"
+ifneq ($(strip $(COUNTER_TREE)),)
+	$(PYTHON) ../tools/pgo/rattle_blocks.py hot.txt "$(COUNTER_TREE)" "$(COUNTER_BIN)"
+endif
 
 calls: train
 

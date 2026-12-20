@@ -89,6 +89,38 @@ hints. The percentage must be an integer from 1 to 100. More inlining
 can increase executable size. Time each variant on the same native host
 before choosing a profile.
 
+### Training with block counts
+
+The optional second pass needs a separate counting compiler. In an
+isolated copy of the pinned, bootstrapped Rattle source, follow
+[Rattle's profiling instructions](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tools/profile)
+to apply `tools/profile/counting.patch` and build that compiler with
+`tools/profile/build.sh`. Keep the original compiler and its sources
+unchanged for Bazel. Run training on trusted sources in an isolated
+Linux environment. The counting compiler and the instrumented training
+program run without a verdict.
+
+From the Seedbed root, point `COUNTER_TREE` at the patched directory
+containing `compiler/base/src/counts.rt` and `library/`. Set `COUNTER_BIN`
+if the counting compiler is outside its default `build/marks/rattle`.
+
+```sh
+make -C rattle calls COVERAGE=95 COUNTER_TREE=/path/to/counting/rattle
+taskset -c "$CPU" python3.14 tools/bench_rattle.py \
+    --rust "target/pgo/$(rustc --print host-tuple)/release/examples/bench" \
+    --rattle rattle/bazel-bin/bench.calls
+```
+
+`tools/pgo/rattle_blocks.py` compiles the benchmark with the inlining
+hints, runs it on the training files and checks the accepted paths and
+totals. It appends function counts and block marks to `hot.txt` only
+after validating the report. The temporary counters stay in the training
+program. The ordinary compiler builds all three final programs with
+fallback disabled, then the fixture and corpus comparisons run as for
+call-only training.
+
+### Measurements
+
 On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
 accepted all 655 files in the Python 3.14.7 standard library installed
 there (11,774,511 bytes and 1,615,991 tokens). These two runs used the
