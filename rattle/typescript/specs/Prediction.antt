@@ -19,7 +19,7 @@ Name k = (k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)
 abbrev pub Operand : Parser → Bool → Type 0
 Operand a result =
     (q : Parser) × Skip a q ×
-    ((result ≡ true) ↔ (q.line ≡ false × (Name q.token.kind ⊎ (9 ≤ q.token.kind × q.token.kind ≤ 11))))
+    ((result ≡ true) ↔ (q.line ≡ false × (Name q.token.kind ⊎ (q.token.kind ≡ 81) ⊎ (9 ≤ q.token.kind × q.token.kind ≤ 11))))
 
 abbrev pub Follows : ℕ → ℕ → Type 0
 Follows k t =

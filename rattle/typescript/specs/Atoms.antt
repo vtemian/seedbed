@@ -1,13 +1,14 @@
 from RattleGenerated.Prelude use ℕ, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter
-from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
+from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
+from Rattle.seedbed_typescript.specs.Types use SameLine
 from Rattle.seedbed_typescript.specs.Expressions use Group
 
 abbrev pub Peek : Parser → ℕ → Type 0
 Peek a n =
     let k = a.token.kind in
-    (k ≡ 102) ⊎ (k ≡ 105) ⊎ (k ≡ 134) → Nth a 1 n
+    ((k ≡ 102) ⊎ (k ≡ 105) → Nth a 1 n) × (k ≡ 134 → SameLine a n)
 
 abbrev pub Leaf : ℕ → Type 0
 Leaf k = (9 ≤ k × k ≤ 11) ⊎ (k ≡ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
@@ -23,8 +24,8 @@ Constructor a = a.token.kind ≡ 105 × (n : ℕ) × Nth a 1 n × ¬ (n ≡ 25)
 
 abbrev pub Name : Parser → ℕ → Type 0
 Name a n =
-    Bindable a.token.kind × ¬ (a.token.kind ≡ 127 × a.generator ≡ true) ×
-    (a.token.kind ≡ 134 → Nth a 1 n × ¬ (n ≡ 100))
+    ContextName a a.token.kind ×
+    (a.token.kind ≡ 134 → SameLine a n × ¬ (n ≡ 100))
 
 abbrev pub Unsupported : Parser → ℕ → Type 0
 Unsupported a n =
@@ -66,13 +67,14 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
     collection : {k : ℕ} {x b : Parser} {r : Step} → Delimiters a.token.kind k →
         Body a x r → End a k x b r → Primary a b r
     function : {p b : Parser} {r : Step} →
-        (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × Nth a 1 100) →
+        (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100) →
         Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary a b r
     class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < 256 →
         Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
         (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
     rescan : {b : Parser} {r : Step} → Rescan a → Body a b r → Primary a b r
-    reserved : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 127 → a.generator ≡ true →
+    reserved : {b : Parser} {e : Diagnostic} →
+        (a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true) →
         Reject 1109 a b e → Primary a b (Err e)
     name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary a b r
     invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported a n → Reject 1109 a b e → Primary a b (Err e)

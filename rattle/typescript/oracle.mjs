@@ -148,6 +148,26 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    const separators = [' ', '/* x */', '\n', '/*\n*/', '\r\n', '\u2028', '\u2029', '// c\n']
+    separators.forEach((gap, i) => {
+      const prefix = 'x = async' + gap + 'function'
+      example('async-named-' + i, prefix + ' f() {};', 0)
+      example('async-anonymous-' + i, prefix + '() {};', Number(i >= 2))
+      example('async-group-' + i, 'x = (async' + gap + 'function f() {});', Number(i >= 2))
+      for (const word of ['await', 'yield']) {
+        for (const [j, operand] of ['#x', 'v', '42', '"text"'].entries()) {
+          const key = 'operand-' + word + '-' + i + '-' + j
+          example(key, 'x = ' + word + gap + operand + ';', 0)
+        }
+      }
+    })
+    for (const [mode, prefix, word] of [
+      ['async', 'async function f()', 'await'], ['generator', 'function* f()', 'yield']
+    ]) {
+      for (const name of ['await', 'yield', 'v']) {
+        example('new-' + mode + '-' + name, prefix + '{ x = new ' + name + '(); }', Number(name === word))
+      }
+    }
     const arrowHeads = [
       '()', '(x)', '(x = 0)', '(x?)', '(...a)', '(...a:T[])', '([x])', '(this:T)', '(a,b)',
       '(x): T', '<T>(x:T)', 'x', 'async'

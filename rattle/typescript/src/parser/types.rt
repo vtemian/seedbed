@@ -34,7 +34,7 @@ pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
 }
 
 #[total]
-fn peek_same_line(p: &Parser) -> usize
+pub(super) fn peek_same_line(p: &Parser) -> usize
     ensures prediction { ty.SameLine p.now result }
 {
     let (next, line) = significant(p.source, p.token.end);

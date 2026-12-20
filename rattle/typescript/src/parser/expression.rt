@@ -100,7 +100,9 @@ fn contextual_operand(p: &mut Parser) -> bool
 {
     let point = p.save();
     p.bump();
-    let ok = !p.line && (is_name(p.kind()) || matches!(p.kind(), NUMERIC_LITERAL..=STRING_LITERAL));
+    let ok = !p.line
+        && (is_name(p.kind())
+            || matches!(p.kind(), PRIVATE_IDENTIFIER | NUMERIC_LITERAL..=STRING_LITERAL));
     p.restore(point);
     ok
 }
@@ -600,8 +602,10 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
-    let next = if matches!(p.kind(), IMPORT_KW | NEW_KW | ASYNC_KW) {
+    let next = if matches!(p.kind(), IMPORT_KW | NEW_KW) {
         p.nth(1)
+    } else if p.at(ASYNC_KW) {
+        peek_same_line(p)
     } else {
         0
     };
@@ -672,6 +676,7 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
         SLASH | SLASH_EQUALS => return parse_regex(p),
         TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => return parse_template(p, false),
         LESS_THAN if p.tsx => return parse_jsx(p),
+        AWAIT_KW if p.in_async => return Err(p.fail(1109)),
         YIELD_KW if p.generator => return Err(p.fail(1109)),
         IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),
         _ => return Err(p.fail(1109)),

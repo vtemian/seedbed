@@ -126,10 +126,15 @@ pub parser-expression-parse_primary-returns-then-tsx-clause-derivation :
 parser-expression-parse_primary-returns-then-tsx-clause-derivation known =
     rule.rescan (grind) (grind with_elements)
 
+pub parser-expression-parse_primary-returns-then-in_async-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-in_async-clause-derivation-goal
+parser-expression-parse_primary-returns-then-in_async-clause-derivation known =
+    rule.reserved (grind) (grind)
+
 pub parser-expression-parse_primary-returns-then-generator-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-generator-clause-derivation-goal
 parser-expression-parse_primary-returns-then-generator-clause-derivation known =
-    rule.reserved (grind) (grind) (grind)
+    rule.reserved (grind) (grind)
 
 pub parser-expression-parse_primary-returns-then-kind-le166-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-kind-le166-clause-derivation-goal
