@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Declarations as rule
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.Grammar use mark
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -414,3 +415,89 @@ parser-declaration-module-loop-p-preserved known =
               | inl previous ↦ rw previous head.3
               | inr child ↦ rw child (links.select (forms.checked (grind with_elements) (grind)) (grind))
             ])))
+
+pub parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation known =
+    links.checked-declaration (links.bad-modifiers (grind)) tt
+
+pub parser-declaration-parse_declaration-returns-in_95-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_95-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_95-clause-derivation known =
+    links.checked-declaration (links.decl-export known.prove (grind)) (grind with_elements)
+
+pub parser-declaration-parse_declaration-returns-in_102-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_102-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_102-clause-derivation known =
+    links.checked-declaration (links.decl-import known.prove (grind)) (grind with_elements)
+
+pub parser-declaration-parse_declaration-returns-in_100-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_100-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_100-clause-derivation known =
+    links.checked-declaration (links.decl-function known.prove (grind)) (grind with_elements)
+
+pub parser-declaration-parse_declaration-returns-in_86-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_86-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_86-clause-derivation known =
+    links.checked-declaration (links.decl-class known.prove (grind)) (grind with_elements)
+
+pub parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-derivation known =
+    links.checked-declaration (links.bad-list known.prove (grind) (grind)) tt
+
+pub parser-declaration-parse_declaration-returns-in_err-semi-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_err-semi-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_err-semi-clause-derivation known =
+    links.checked-declaration
+        (links.decl-list {x = known.borrow-parse_variables.new} {y = known.borrow-semi.new}
+            known.prove (grind) (grind) (grind) (grind)) tt
+
+pub parser-declaration-parse_declaration-returns-in_87-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_87-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_87-clause-derivation known =
+    links.checked-declaration
+        (links.decl-list {x = known.borrow-parse_variables.new} {y = known.borrow-semi.new}
+            known.prove (grind) (grind) (grind) (grind)) tt
+
+pub parser-declaration-parse_declaration-returns-in_120-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_120-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_120-clause-derivation known =
+    let d : links.TypeDeclaration (mark known.args.p.old) known.borrow-scan_modifiers.new known.args.p.new
+        known.type_declaration.result = grind with_elements in
+    links.checked-declaration (links.decl-type known.prove (grind) d.0) d.1
+
+pub parser-declaration-parse_declaration-returns-in_94-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_94-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_94-clause-derivation known =
+    let d : links.Enum (mark known.args.p.old) known.borrow-scan_modifiers.new known.args.p.new
+        known.enumeration.result = grind with_elements in
+    links.checked-declaration (links.decl-enum known.prove (grind) d.0) d.1
+
+pub parser-declaration-parse_declaration-returns-then-at-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-then-at-clause-derivation-goal
+parser-declaration-parse_declaration-returns-then-at-clause-derivation known =
+    links.checked-declaration
+        (links.missing-module known.prove (grind) (grind) (grind) (grind) (grind)) tt
+
+pub parser-declaration-parse_declaration-returns-then-exported-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-then-exported-clause-derivation-goal
+parser-declaration-parse_declaration-returns-then-exported-clause-derivation known =
+    links.checked-declaration
+        (links.missing-module known.prove (grind) (grind) (grind) (grind) (grind)) tt
+
+pub parser-declaration-parse_declaration-returns-in_144-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-in_144-clause-derivation-goal
+parser-declaration-parse_declaration-returns-in_144-clause-derivation known =
+    links.checked-declaration
+        (links.decl-module {x = known.if-kind-ne162.p} known.prove (grind)) (grind)
+
+pub parser-declaration-parse_declaration-returns-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-clause-derivation-goal
+parser-declaration-parse_declaration-returns-clause-derivation known =
+    rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) tt)
+
+pub parser-declaration-parse_declaration-returns-then-start-start-clause-derivation :
+    needs.parser-declaration-parse_declaration-returns-then-start-start-clause-derivation-goal
+parser-declaration-parse_declaration-returns-then-start-start-clause-derivation known =
+    rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) tt)

@@ -16,7 +16,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace('run=File.File', 'missing=File.File')), /Stale clause/)
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
-  assert.throws(() => inventory(table.replace('pending\t-', 'composition\t-')), /Bad scope/)
+  assert.throws(() => inventory(table.replace('run=File.File', '-')), /Bad scope/)
 })
 
 test('partial proofs retain a description of the gap', () => {

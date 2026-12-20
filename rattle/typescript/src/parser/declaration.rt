@@ -12,6 +12,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
+    ensures derivation { links.Declaration p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root {
         result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new ×
@@ -21,19 +22,20 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let flags = scan_modifiers(p, false)?;
+    prove! { links.Modifiers args.p.old p.old flags };
     match p.kind() {
-        EXPORT_KW => parse_export(p, mark),
-        IMPORT_KW => parse_import(p, mark),
+        EXPORT_KW => return parse_export(p, mark),
+        IMPORT_KW => return parse_import(p, mark),
         CONST_KW | LET_KW | VAR_KW | USING_KW | AWAIT_KW => {
             parse_variables(p, false)?;
             p.semi()?;
             p.finish(mark, VARIABLE_STATEMENT);
-            Ok(())
+            return Ok(());
         }
-        FUNCTION_KW => parse_function(p, mark, false, flags.asynchronous, flags.defaulted, flags.exported),
-        CLASS_KW => parse_class(p, mark, false, flags.exported),
-        INTERFACE_KW | TYPE_KW => type_declaration(p, mark),
-        ENUM_KW => enumeration(p, mark),
+        FUNCTION_KW => return parse_function(p, mark, false, flags.asynchronous, flags.defaulted, flags.exported),
+        CLASS_KW => return parse_class(p, mark, false, flags.exported),
+        INTERFACE_KW | TYPE_KW => return type_declaration(p, mark),
+        ENUM_KW => return enumeration(p, mark),
         NAMESPACE_KW | MODULE_KW | GLOBAL_KW => {
             let kind = p.kind();
             if kind != GLOBAL_KW {
@@ -45,9 +47,9 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
                     return Err(p.fail(1437));
                 }
             }
-            module(p, mark, kind)
+            return module(p, mark, kind);
         }
-        _ if p.token.start != mark.start => Err(Diagnostic { code: 1146, offset: p.end }),
+        _ if p.token.start != mark.start => return Err(Diagnostic { code: 1146, offset: p.end }),
         _ => Err(Diagnostic { code: 1128, offset: mark.start }),
     }
 }

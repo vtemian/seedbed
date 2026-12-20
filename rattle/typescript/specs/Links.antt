@@ -1,4 +1,4 @@
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect, Template
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Jsx as jsx
@@ -28,6 +28,7 @@ pub data Goal : Type 0 where
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
+    declaration : Parser → Parser → Step → Goal
     import-statement : Mark → Parser → Parser → Step → Goal
     export-statement : Mark → Parser → Parser → Step → Goal
     namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
@@ -53,6 +54,53 @@ Substituted a b r =
 abbrev pub Branch : Parser → Parser → Step → Type 0
 Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 
+abbrev pub Modifiers : Parser → Parser → Flags → Type 0
+Modifiers a p f = sigs.Summary false a p (Ok f)
+
+abbrev pub ModuleKeyword : ℕ → Type 0
+ModuleKeyword k = (k ≡ 144) ⊎ (k ≡ 145)
+
+abbrev pub NoDeclaration : Parser → Type 0
+NoDeclaration p =
+    let k = p.token.kind in
+    ¬ (decl.Head p ⊎ ModuleKeyword k ⊎ (k ≡ 162) ⊎ (k ≡ 95) ⊎ (k ≡ 102) ⊎
+        (k ≡ 100) ⊎ (k ≡ 86) ⊎ (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 94))
+
+pub data Dispatch (a : Parser) : Parser → Step → Type 0 where
+    bad-modifiers : {b : Parser} {e : Diagnostic} →
+        sigs.Modifiers false a b (Err e) → Dispatch a b (Err e)
+    decl-export : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 95 → Dispatch a b r
+    decl-import : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 102 → Dispatch a b r
+    decl-function : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 100 → Dispatch a b r
+    decl-class : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 86 → Dispatch a b r
+    decl-type : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → (p.token.kind ≡ 120 ⊎ p.token.kind ≡ 156) →
+        methods.TypeDeclaration (mark a) p b r → Dispatch a b r
+    decl-enum : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 94 → decl.Enum (mark a) p b r → Dispatch a b r
+    decl-module : {p x b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → ((p.token.kind ≡ 162 × x ≡ p) ⊎
+            (ModuleKeyword p.token.kind × Skip p x × ¬ (f.decorated ≡ false × x.token.kind ≡ 19))) →
+        Dispatch a b r
+    missing-module : {p b : Parser} {f : Flags} {e : Diagnostic} →
+        Modifiers a p f → ModuleKeyword p.token.kind → Skip p b →
+        f.decorated ≡ false → b.token.kind ≡ 19 →
+        e ≡ cond f.exported record { code = 1128; offset = a.token.start } (issue b.token 1437) →
+        Dispatch a b (Err e)
+    bad-list : {p b : Parser} {f : Flags} {e : Diagnostic} →
+        Modifiers a p f → decl.Head p → decl.Variables false p b (Err e) → Dispatch a b (Err e)
+    decl-list : {p x y b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → decl.Head p → decl.Variables false p x (Ok tt) → gram.Semicolon x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 244 y | Err _ ↦ y ] → Dispatch a b r
+    missing-declaration : {p : Parser} {f : Flags} {e : Diagnostic} →
+        Modifiers a p f → NoDeclaration p →
+        e ≡ cond (eqb p.token.start a.token.start) record { code = 1128; offset = a.token.start }
+            record { code = 1146; offset = p.end } → Dispatch a p (Err e)
+
 abbrev pub Local : Goal → Type 0
 Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
@@ -62,6 +110,7 @@ Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
+Local (declaration a b r) = Dispatch a b r
 Local (import-statement m a b r) = modules.Import m a b r
 Local (export-statement m a b r) = modules.Export m a b r
 Local (namespace-body m k a b r) = forms.Module m k a b r
@@ -601,6 +650,33 @@ ExportCalls (modules.bad-list _ _) = empty
 ExportCalls (modules.bad-reexport _ d) = SourceCalls d
 ExportCalls (modules.exported h _ _) = ExportHeadCalls h
 
+abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
+TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
+TypeDeclarationCalls (methods.alias-line _ _ _ _ _) = empty
+TypeDeclarationCalls (methods.bad-type-name _) = empty
+TypeDeclarationCalls (methods.bad-type-parameters _ _) = empty
+TypeDeclarationCalls (methods.alias-equals _ _ _) = empty
+TypeDeclarationCalls (methods.alias-value _ _ _ _) = empty
+TypeDeclarationCalls (methods.alias-declaration _ _ _ _ _ _) = empty
+TypeDeclarationCalls (methods.interface-bases _ _ parents) = HeritageCalls parents
+TypeDeclarationCalls (methods.interface-declaration _ _ parents body _) =
+    both (HeritageCalls parents) (TypeBodyCalls body)
+
+abbrev pub DispatchCalls : {a b : Parser} {r : Step} → Dispatch a b r → Calls
+DispatchCalls (bad-modifiers _) = empty
+DispatchCalls {a} (decl-export {p} {b} {f} {r} _ _) = one (export-statement (mark a) p b r)
+DispatchCalls {a} (decl-import {p} {b} {f} {r} _ _) = one (import-statement (mark a) p b r)
+DispatchCalls {a} (decl-function {p} {b} {f} {r} _ _) =
+    one (function (mark a) false f.asynchronous f.defaulted f.exported p b r)
+DispatchCalls {a} (decl-class {p} {b} {f} {r} _ _) = one (class (mark a) false f.exported p b r)
+DispatchCalls (decl-type _ _ d) = TypeDeclarationCalls d
+DispatchCalls (decl-enum _ _ d) = EnumCalls d
+DispatchCalls {a} (decl-module {p} {x} {b} {f} {r} _ _) = one (namespace-body (mark a) p.token.kind x b r)
+DispatchCalls (missing-module _ _ _ _ _ _) = empty
+DispatchCalls (bad-list _ _ _) = empty
+DispatchCalls (decl-list _ _ _ _ _) = empty
+DispatchCalls (missing-declaration _ _ _) = empty
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
@@ -609,6 +685,7 @@ Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (declaration _ _ _) d g = Need (DispatchCalls d) g
 Needs (import-statement _ _ _ _) d g = Need (ImportCalls d) g
 Needs (export-statement _ _ _ _) d g = Need (ExportCalls d) g
 Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
@@ -1072,18 +1149,6 @@ heritage-result d h = rw (← h) d
 pub type-body-result : {a b : Parser} {r s : Step} → TypeBody a b r → r ≡ s → TypeBody a b s
 type-body-result d h = rw (← h) d
 
-abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
-TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
-TypeDeclarationCalls (methods.alias-line _ _ _ _ _) = empty
-TypeDeclarationCalls (methods.bad-type-name _) = empty
-TypeDeclarationCalls (methods.bad-type-parameters _ _) = empty
-TypeDeclarationCalls (methods.alias-equals _ _ _) = empty
-TypeDeclarationCalls (methods.alias-value _ _ _ _) = empty
-TypeDeclarationCalls (methods.alias-declaration _ _ _ _ _ _) = empty
-TypeDeclarationCalls (methods.interface-bases _ _ parents) = HeritageCalls parents
-TypeDeclarationCalls (methods.interface-declaration _ _ parents body _) =
-    both (HeritageCalls parents) (TypeBodyCalls body)
-
 abbrev pub TypeDeclaration : Mark → Parser → Parser → Step → Type 0
 TypeDeclaration m a b r = (d : methods.TypeDeclaration m a b r) × Satisfied (TypeDeclarationCalls d)
 
@@ -1171,3 +1236,10 @@ Export m a b r = Run (export-statement m a b r)
 pub checked-export : {m : Mark} {a b : Parser} {r : Step} →
     (d : modules.Export m a b r) → Satisfied (ExportCalls d) → Export m a b r
 checked-export d calls = node d (supply (ExportCalls d) calls)
+
+abbrev pub Declaration : Parser → Parser → Step → Type 0
+Declaration a b r = Run (declaration a b r)
+
+pub checked-declaration : {a b : Parser} {r : Step} →
+    (d : Dispatch a b r) → Satisfied (DispatchCalls d) → Declaration a b r
+checked-declaration d calls = node d (supply (DispatchCalls d) calls)
