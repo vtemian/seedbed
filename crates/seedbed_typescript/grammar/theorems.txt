@@ -13,6 +13,8 @@ multi_line_comment	seedbed_typescript.scanner.trivia.scan_multi_line_comment_spe
 conflict_marker	seedbed_typescript.scanner.conflict.scan_conflict_marker_spec	Proofs.TypeScript.Lexical.ScanConflict	seedbed_typescript.coverage.scan_conflict_marker
 trivia	seedbed_typescript.scanner.trivia.scan_trivia_spec	Proofs.TypeScript.Lexical.Trivia	seedbed_typescript.coverage.scan_trivia
 -	seedbed_typescript.scanner.trivia.scan_leading_spec	Proofs.TypeScript.Lexical.Leading	seedbed_typescript.coverage.scan_leading
+-	seedbed_typescript.scanner.identifier.is_identifier_start_spec	Proofs.TypeScript.Lexical.IdentifierClass	seedbed_typescript.coverage.is_identifier_start
+-	seedbed_typescript.scanner.identifier.is_identifier_part_spec	Proofs.TypeScript.Lexical.IdentifierClass	seedbed_typescript.coverage.is_identifier_part
 -	seedbed_typescript.scanner.scan_correct	Proofs.TypeScript.Lexical.Scan	seedbed_typescript.coverage.scan_correct
 -	seedbed_typescript.scanner.scan_line_break_iff	Proofs.TypeScript.Lexical.ScanBreak	seedbed_typescript.coverage.scan_line_break_iff
 -	seedbed_typescript.tree.Arena.arena_empty_spec	Proofs.TypeScript.Parser.Arena	seedbed_typescript.coverage.arena_empty

@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.ScanSpace
@@ -100,6 +101,14 @@ theorem coverage.scan_leading : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_leading src pos ⦃ r =>
       specLex scanner.trivia.specLeading r = Spec.TypeScript.Initial.leading (specSource src) pos.val ⦄ :=
   @scanner.trivia.scan_leading_spec
+
+theorem coverage.is_identifier_start : ∀ (code : U32),
+    scanner.identifier.is_identifier_start code ⦃ r => r = Spec.TypeScript.identifierStartCode code.val ⦄ :=
+  @scanner.identifier.is_identifier_start_spec
+
+theorem coverage.is_identifier_part : ∀ (code : U32),
+    scanner.identifier.is_identifier_part code ⦃ r => r = Spec.TypeScript.identifierPartCode code.val ⦄ :=
+  @scanner.identifier.is_identifier_part_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
