@@ -224,6 +224,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.TypeParameters, `seedbed_typescript.coverage.parse_type_parameters⟩,
    ⟨none, `seedbed_typescript.token.Token.preceding_line_break_spec,
     `Proofs.TypeScript.Lexical.LineBreak, `seedbed_typescript.coverage.preceding_line_break⟩,
+   ⟨none, `seedbed_typescript.name_role.NameRole.accepts_spec,
+    `Proofs.TypeScript.Parser.NameRole, `seedbed_typescript.coverage.accepts⟩,
    ⟨none, `seedbed_typescript.parser.look_same_line_spec, `Proofs.TypeScript.Parser.Look,
     `seedbed_typescript.coverage.look_same_line⟩,
    ⟨some (.whole .type), `seedbed_typescript.parser.types.parse_type_spec,

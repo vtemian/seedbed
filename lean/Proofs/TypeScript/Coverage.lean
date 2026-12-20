@@ -22,6 +22,7 @@ import Proofs.TypeScript.Parser.Encoding
 import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.File
 import Proofs.TypeScript.Parser.Look
+import Proofs.TypeScript.Parser.NameRole
 import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.Parse
 import Proofs.TypeScript.Parser.ParseCorrect
@@ -296,6 +297,10 @@ theorem coverage.parse_type_parameters : ∀ (src : Slice U8) (s : parser.Parser
 theorem coverage.preceding_line_break : ∀ (t : token.Token),
     token.Token.preceding_line_break t ⦃ r => r = (specToken t).precedingLineBreak ⦄ :=
   @token.Token.preceding_line_break_spec
+
+theorem coverage.accepts : ∀ (role : name_role.NameRole) (kind : token.TokenKind),
+    role.accepts kind ⦃ r => r = (specNameRole role).accepts (specTokenKind kind) ⦄ :=
+  @name_role.NameRole.accepts_spec
 
 open Spec.TypeScript Spec.TypeScript.Initial in
 theorem coverage.look_same_line : ∀ (src : Slice U8) (pos : Usize) (mode : token.Mode)

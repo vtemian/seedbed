@@ -283,6 +283,13 @@ Compiler probes check property names, bindings and TS1260 when a production
 consumes an escaped word as a syntax keyword. The initial parser still has
 productions for only three word tokens, `const`, `if` and `number`.
 
+`Initial.NameRole.accepts` distinguishes ordinary names, property names and
+generic type references. All three accept identifiers. They also accept 48,
+84 and 61 word tokens respectively. The grammar keeps the scanned token's
+original kind and flags. Run `make ts-generate` to update `src/name_role.rs`.
+`NameRole.accepts_spec` proves agreement for every translated role and token
+kind. `make ts-words` compares the roles with compiler parses of each word.
+
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Declare token kinds in `lean/Spec/TypeScript/Token.lean`. Run `make ts-generate`
