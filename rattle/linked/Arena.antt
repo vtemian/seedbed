@@ -37,38 +37,38 @@ from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 abbrev pub word_code : Coded Word
 word_code = UScalar-coded {ty = UScalarTy-U32-con}
 
-abbrev limit : ℕ
+abbrev pub limit : ℕ
 limit = UScalar-max UScalarTy-U32-con
 
-max32 : limit ≡ 4294967295
+pub max32 : limit ≡ 4294967295
 max32 = UScalar-max-UScalarTy-U32-eq ∙ U32-max-eq
 
 bits : Usize-num_bits ≡ 64
 unfolding get_num_bits
 bits = Usize-num_bits_def ∙ UScalarTy-Usize-num_bits-eq
 
-max64 : Usize-max ≡ 18446744073709551615
+pub max64 : Usize-max ≡ 18446744073709551615
 max64 = Usize-max_def ∙ (λ i. Nat-sub-nat_eq i (Nat-pow-nat_eq i 2 (bits i)) 1)
 
-abbrev Conversion : Type 0
+abbrev pub Conversion : Type 0
 Conversion = Returned Word (PUnit {0})
 
-abbrev conversion : Coded Conversion
+abbrev pub conversion : Coded Conversion
 conversion = Returned-coded ⦃cT = word_code⦄ ⦃cE = PUnit-coded {0}⦄
 
-abbrev Attempt : Type 0
+abbrev pub Attempt : Type 0
 Attempt = Computation Conversion ⦃cα = conversion⦄
 
-abbrev cast : Count → Word
+abbrev pub cast : Count → Word
 cast = UScalar-cast {src_ty = UScalarTy-Usize-con} UScalarTy-U32-con
 
-abbrev accepted : Count → Attempt
+abbrev pub accepted : Count → Attempt
 accepted n = returned ⦃cα = conversion⦄ (success (cast n))
 
-abbrev too_large : Attempt
+abbrev pub too_large : Attempt
 too_large = returned ⦃cα = conversion⦄ (failure Unit-unit)
 
-fits : (n : Count) → count n ≤ limit → (try_from n ≡ accepted n) × (word (cast n) ≡ count n)
+pub fits : (n : Count) → count n ≤ limit → (try_from n ≡ accepted n) × (word (cast n) ≡ count n)
 fits n small =
     let h = Nat-le_of_ble-eq_true (count n) limit (ble_of_le small) in
     let eq = (WP-spec_ok Word word_code (λ v. Eqᵖ ℕ (word v) (count n)) (cast n)).0
@@ -77,49 +77,57 @@ fits n small =
         (Aeneas-Std-Result-coded ⦃cα = conversion⦄) (accepted n) too_large,
         ≡ᵖ_elim ℕ ℕ_coded (word (cast n)) (count n) eq)
 
-over : (n : Count) → limit < count n → try_from n ≡ too_large
+pub over : (n : Count) → limit < count n → try_from n ≡ too_large
 over n big = ite-eq_right (Nat-Leᵖ (count n) limit) (Nat-dec_le (count n) limit)
     (λ h. not-le_of_lt big (le_of_ble (count n) limit (Nat-ble-eq_true_of_le (count n) limit (record { out = h }))))
     Attempt (Aeneas-Std-Result-coded ⦃cα = conversion⦄) (accepted n) too_large
 
-abbrev nodes : Vec Node → LeanList Node
-nodes = Vec-val ⦃cα = Node-coded⦄
+abbrev pub vector : {A B : Type 0} → Coded A → (A → B) → Vec A → List B
+vector a f v = project.many f (Vec-val ⦃cα = a⦄ v)
+
+pub size : {A B : Type 0} (f : A → B) (xs : LeanList A) → length (project.many f xs) ≡ List-length xs
+size f List-nil-con = refl
+size f (List-cons-con x xs) = ap suc (size f xs)
+
+pub vector_size : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) →
+    length (vector a f v) ≡ count (Vec-len ⦃cα = a⦄ v)
+vector_size {A} a f v = size f (Vec-val ⦃cα = a⦄ v) ∙ sym (Vec-len_val A a v)
+
+abbrev pub snoc : {A : Type 0} → Coded A → LeanList A → A → LeanList A
+snoc a xs x = List-append ⦃cα = a⦄ xs (List-cons-con x List-nil-con)
+
+snoc_eq : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (x : A) →
+    project.many f xs ++ [ f x ] ≡ project.many f (snoc a xs x)
+snoc_eq a f List-nil-con x = refl
+snoc_eq a f (List-cons-con t xs) x = ap (λ rest. f t ∷ rest) (snoc_eq a f xs x)
+
+pub append_value : {A : Type 0} (a : Coded A) (v : Vec A) (x : A) → count (Vec-len ⦃cα = a⦄ v) ≤ limit →
+    Returns (Vec-coded ⦃cα = a⦄) (Vec-val ⦃cα = a⦄) (Vec-push ⦃cα = a⦄ v x) (snoc a (Vec-val ⦃cα = a⦄ v) x)
+append_value {A} a v x small =
+    let xs = Vec-val ⦃cα = a⦄ v in
+    let eq = Vec-len_val A a v in
+    let room : List-length xs < Usize-max = grind only (small, max32, max64, eq) in
+    let bound = Nat-le_of_ble-eq_true (suc (List-length xs)) Usize-max (ble_of_le room) in
+    let ys = snoc a xs x in
+    let r = complete (Vec-coded ⦃cα = a⦄) (Vec-push ⦃cα = a⦄ v x)
+        (λ w. Eqᵖ (LeanList A) (Vec-val ⦃cα = a⦄ w) ys) (Vec-push_spec A a v x (record { out = bound.out })) in
+    (r.0, r.1, sym (≡ᵖ_elim (LeanList A) (List-coded ⦃cα = a⦄) (Vec-val ⦃cα = a⦄ r.0) ys r.2))
+
+pub append_eq : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) (x : A) →
+    count (Vec-len ⦃cα = a⦄ v) ≤ limit →
+    Returns (Vec-coded ⦃cα = a⦄) (vector a f) (Vec-push ⦃cα = a⦄ v x) (vector a f v ++ [ f x ])
+append_eq a f v x small =
+    let r = append_value a v x small in
+    (r.0, r.1, snoc_eq a f (Vec-val ⦃cα = a⦄ v) x ∙ ap (project.many f) r.2)
 
 abbrev len : Vec Node → Count
 len = Vec-len ⦃cα = Node-coded⦄
-
-abbrev view : LeanList Node → List rt.tree-Node
-view = project.many project.tree-Node
-
-size : (xs : LeanList Node) → length (view xs) ≡ List-length xs
-size List-nil-con = refl
-size (List-cons-con x xs) = ap suc (size xs)
-
-abbrev snoc : LeanList Node → Node → LeanList Node
-snoc xs x = List-append ⦃cα = Node-coded⦄ xs (List-cons-con x List-nil-con)
-
-snoc_eq : (xs : LeanList Node) (x : Node) → view xs ++ [ project.tree-Node x ] ≡ view (snoc xs x)
-snoc_eq List-nil-con x = refl
-snoc_eq (List-cons-con t xs) x = ap (λ rest. project.tree-Node t ∷ rest) (snoc_eq xs x)
 
 abbrev VecCode : Coded (Vec Node)
 VecCode = Vec-coded ⦃cα = Node-coded⦄
 
 abbrev append : Vec Node → Node → Computation (Vec Node) ⦃cα = VecCode⦄
 append = Vec-push ⦃cα = Node-coded⦄
-
-append_eq : (v : Vec Node) (x : Node) → count (len v) ≤ limit →
-    Returns VecCode (λ w. view (nodes w)) (append v x) (view (nodes v) ++ [ project.tree-Node x ])
-append_eq v x small =
-    let xs = nodes v in
-    let eq = Vec-len_val Node Node-coded v in
-    let room : List-length xs < Usize-max = grind only (small, max32, max64, eq) in
-    let bound = Nat-le_of_ble-eq_true (suc (List-length xs)) Usize-max (ble_of_le room) in
-    let ys = snoc xs x in
-    let r = complete VecCode (append v x) (λ w. Eqᵖ (LeanList Node) (nodes w) ys)
-        (Vec-push_spec Node Node-coded v x (record { out = bound.out })) in
-    let exact = ≡ᵖ_elim (LeanList Node) (List-coded ⦃cα = Node-coded⦄) (nodes r.0) ys r.2 in
-    (r.0, r.1, snoc_eq xs x ∙ ap view (sym exact))
 
 abbrev pub IdResult : Type 0
 IdResult = Returned Word ParseError
@@ -159,7 +167,7 @@ Push old new node r = (t : Tree) (x : Node) → old ≡ project.tree-Tree t → 
 
 index : (old : rt.tree-Tree) (t : Tree) → old ≡ project.tree-Tree t → length old.nodes ≡ count (len t.nodes)
 index old t same =
-    ap (λ z. length z.nodes) same ∙ size (nodes t.nodes) ∙ sym (Vec-len_val Node Node-coded t.nodes)
+    ap (λ z. length z.nodes) same ∙ vector_size Node-coded project.tree-Node t.nodes
 
 pub push_model : (old new : rt.tree-Tree) (node : rt.tree-Node) (r : Native) →
     Evidence old new node r → Push old new node r
@@ -175,9 +183,9 @@ push_model old new node (Ok id) h t x same kind =
     let eq = index old t same in
     let small : count n ≤ limit = grind only (h.1, eq, max32) in
     let c = fits n small in
-    let r = append_eq t.nodes x small in
+    let r = append_eq Node-coded project.tree-Node t.nodes x small in
     let id_eq = h.0 ∙ eq ∙ sym c.1 in
-    let before : new ≡ record (project.tree-Tree t) { nodes = view (nodes t.nodes) ++ [ project.tree-Node x ] } =
+    let before : new ≡ record (project.tree-Tree t) { nodes = vector Node-coded project.tree-Node t.nodes ++ [ project.tree-Node x ] } =
         h.2 ∙ (λ i. record (same i) { nodes = (same i).nodes ++ [ kind i ] }) in
     let after : new ≡ project.tree-Tree (record t { nodes = r.0 }) =
         before ∙ (λ i. record (project.tree-Tree t) { nodes = r.2 i }) in

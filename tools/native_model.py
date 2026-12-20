@@ -273,7 +273,7 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans", "Arena", "Actions", "Stopped")
+               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
