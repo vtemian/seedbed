@@ -256,21 +256,25 @@ parser-statement-repeat_statement = record {
 abbrev pub parser-string-fill_lists {𝓁} : parser_frames.parser-string-fill_lists-given {𝓁, _}
 parser-string-fill_lists = record {
   loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. now.count - now.index;
 }
 
 abbrev pub parser-string-flatten_parts {𝓁} : parser_frames.parser-string-flatten_parts-given {𝓁, _}
 parser-string-flatten_parts = record {
   loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.parts - now.index;
 }
 
 abbrev pub parser-string-fold_items {𝓁} : parser_frames.parser-string-fold_items-given {𝓁, _}
 parser-string-fold_items = record {
   loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.items - now.index;
 }
 
 abbrev pub parser-string-joined_values {𝓁} : parser_frames.parser-string-joined_values-given {𝓁, _}
 parser-string-joined_values = record {
   loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.nodes - now.index;
 }
 
 abbrev pub parser-string-repeat_format_spec {𝓁} : parser_frames.parser-string-repeat_format_spec-given {𝓁, _}
@@ -306,6 +310,7 @@ parser-string-repeat_tstring_middle = record {
 abbrev pub parser-string-template_items {𝓁} : parser_frames.parser-string-template_items-given {𝓁, _}
 parser-string-template_items = record {
   loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.parts - now.index;
 }
 
 abbrev pub parser-target-repeat_del_target {𝓁} : parser_frames.parser-target-repeat_del_target-given {𝓁, _}
@@ -316,4 +321,112 @@ parser-target-repeat_del_target = record {
 abbrev pub parser-target-repeat_star_target {𝓁} : parser_frames.parser-target-repeat_star_target-given {𝓁, _}
 parser-target-repeat_star_target = record {
   loop-state = λ now. Preserves now.args.state.old now.state.old;
+}
+
+abbrev pub parser-action-has_float_mark {𝓁} : parser_frames.parser-action-has_float_mark-given {𝓁, _}
+parser-action-has_float_mark = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.end - now.index;
+}
+
+abbrev pub parser-action-list_items {𝓁} : parser_frames.parser-action-list_items-given {𝓁, _}
+parser-action-list_items = record {
+  loop-offset = λ _. Unit {0};
+  loop-offset-measure = λ now. now.count - now.offset;
+}
+
+abbrev pub parser-action-pair_defaults {𝓁} : parser_frames.parser-action-pair_defaults-given {𝓁, _}
+parser-action-pair_defaults = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.pairs - now.index;
+}
+
+abbrev pub parser-action-pair_names {𝓁} : parser_frames.parser-action-pair_names-given {𝓁, _}
+parser-action-pair_names = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.pairs - now.index;
+}
+
+abbrev pub parser-action-pair_optional_defaults {𝓁} : parser_frames.parser-action-pair_optional_defaults-given {𝓁, _}
+parser-action-pair_optional_defaults = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.pairs - now.index;
+}
+
+abbrev pub parser-action-seq_extend {𝓁} : parser_frames.parser-action-seq_extend-given {𝓁, _}
+parser-action-seq_extend = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.more - now.index;
+}
+
+abbrev pub parser-string-all_empty {𝓁} : parser_frames.parser-string-all_empty-given {𝓁, _}
+parser-string-all_empty = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.to - now.index;
+}
+
+abbrev pub parser-string-any_joined {𝓁} : parser_frames.parser-string-any_joined-given {𝓁, _}
+parser-string-any_joined = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.parts - now.index;
+}
+
+abbrev pub parser-string-continuation_end {𝓁} : parser_frames.parser-string-continuation_end-given {𝓁, _}
+parser-string-continuation_end = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.to - now.index;
+}
+
+abbrev pub parser-string-enclosing_raw {𝓁} : parser_frames.parser-string-enclosing_raw-given {𝓁, _}
+parser-string-enclosing_raw = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.index;
+}
+
+abbrev pub parser-string-last_pair_end {𝓁} : parser_frames.parser-string-last_pair_end-given {𝓁, _}
+parser-string-last_pair_end = record {
+  loop-scan = λ _. Unit {0};
+  loop-scan-measure = λ now. now.range.end - now.scan.index;
+}
+
+abbrev pub parser-string-nodes_items {𝓁} : parser_frames.parser-string-nodes_items-given {𝓁, _}
+parser-string-nodes_items = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.nodes - now.index;
+}
+
+abbrev pub parser-string-piece_count {𝓁} : parser_frames.parser-string-piece_count-given {𝓁, _}
+parser-string-piece_count = record {
+  loop-scan = λ _. Unit {0};
+  loop-scan-measure = λ now. now.range.end - now.scan.index;
+}
+
+abbrev pub parser-string-prefix_end {𝓁} : parser_frames.parser-string-prefix_end-given {𝓁, _}
+parser-string-prefix_end = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.range.end - now.index;
+}
+
+abbrev pub parser-string-prefix_has {𝓁} : parser_frames.parser-string-prefix_has-given {𝓁, _}
+parser-string-prefix_has = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.end - now.index;
+}
+
+abbrev pub parser-string-run_end_loop {𝓁} : parser_frames.parser-string-run_end_loop-given {𝓁, _}
+parser-string-run_end_loop = record {
+  loop-end = λ now. now.args.from ≤ now.end;
+  loop-end-measure = λ now. length now.items - now.end;
+}
+
+abbrev pub parser-string-text_is_empty {𝓁} : parser_frames.parser-string-text_is_empty-given {𝓁, _}
+parser-string-text_is_empty = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.range.end - now.index;
+}
+
+abbrev pub parser-string-text_pieces {𝓁} : parser_frames.parser-string-text_pieces-given {𝓁, _}
+parser-string-text_pieces = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.nodes - now.index;
 }

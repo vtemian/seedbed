@@ -25,11 +25,15 @@ struct Field {
     format: Option<NodeId>,
 }
 
-fn is_letter(byte: u8) -> bool {
+fn is_letter(byte: u8) -> bool
+    total_if { ⊤ }
+{
     matches!(byte, b'a'..=b'z' | b'A'..=b'Z')
 }
 
-fn prefix_end(source: &[u8], range: TextRange) -> usize {
+fn prefix_end(source: &[u8], range: TextRange) -> usize
+    total_if { ⊤ }
+{
     let mut index = range.start;
     while index < range.end && index < source.len() && is_letter(source[index]) {
         index += 1;
@@ -37,7 +41,9 @@ fn prefix_end(source: &[u8], range: TextRange) -> usize {
     index
 }
 
-fn prefix_has(source: &[u8], range: TextRange, lower: u8, upper: u8) -> bool {
+fn prefix_has(source: &[u8], range: TextRange, lower: u8, upper: u8) -> bool
+    total_if { ⊤ }
+{
     let end = prefix_end(source, range);
     let mut index = range.start;
     while index < end {
@@ -49,7 +55,9 @@ fn prefix_has(source: &[u8], range: TextRange, lower: u8, upper: u8) -> bool {
     false
 }
 
-fn string_kind(source: &[u8], range: TextRange) -> LiteralKind {
+fn string_kind(source: &[u8], range: TextRange) -> LiteralKind
+    total_if { ⊤ }
+{
     if prefix_has(source, range, b'b', b'B') {
         LiteralKind::Bytes
     } else {
@@ -57,7 +65,9 @@ fn string_kind(source: &[u8], range: TextRange) -> LiteralKind {
     }
 }
 
-fn content_range(source: &[u8], range: TextRange) -> TextRange {
+fn content_range(source: &[u8], range: TextRange) -> TextRange
+    total_if { ⊤ }
+{
     let open = prefix_end(source, range);
     let nothing = TextRange {
         start: range.end,
@@ -79,7 +89,9 @@ fn content_range(source: &[u8], range: TextRange) -> TextRange {
     }
 }
 
-fn continuation_width(source: &[u8], index: usize, end: usize) -> usize {
+fn continuation_width(source: &[u8], index: usize, end: usize) -> usize
+    total_if { ⊤ }
+{
     if source[index] != b'\\' || index + 1 >= end {
         return 0;
     }
@@ -97,7 +109,9 @@ fn continuation_width(source: &[u8], index: usize, end: usize) -> usize {
     }
 }
 
-fn text_is_empty(source: &[u8], range: TextRange, raw: bool) -> bool {
+fn text_is_empty(source: &[u8], range: TextRange, raw: bool) -> bool
+    total_if { ⊤ }
+{
     if range.end > source.len() {
         return false;
     }
@@ -115,20 +129,28 @@ fn text_is_empty(source: &[u8], range: TextRange, raw: bool) -> bool {
     true
 }
 
-fn plain_is_empty(source: &[u8], range: TextRange) -> bool {
+fn plain_is_empty(source: &[u8], range: TextRange) -> bool
+    total_if { ⊤ }
+{
     let raw = prefix_has(source, range, b'r', b'R');
     text_is_empty(source, content_range(source, range), raw)
 }
 
-fn is_string_start(kind: TokenKind) -> bool {
+fn is_string_start(kind: TokenKind) -> bool
+    total_if { ⊤ }
+{
     kind == TokenKind::FstringStart || kind == TokenKind::TstringStart
 }
 
-fn is_string_end(kind: TokenKind) -> bool {
+fn is_string_end(kind: TokenKind) -> bool
+    total_if { ⊤ }
+{
     kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
 }
 
-fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
+fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool
+    total_if { ⊤ }
+{
     let mut index = pos;
     let mut depth: usize = 0;
     while index > 0 && index <= state.tokens.len() {
@@ -153,6 +175,7 @@ fn room_for(
     extra: usize,
 ) -> Result<(), ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let capacity = widen(u32::MAX);
     if extra <= capacity && length <= capacity - extra {
@@ -165,6 +188,7 @@ fn room_for(
 
 fn fill_lists(state: &mut Parser, filler: NodeId, count: usize) -> Result<(), ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut index = 0;
     while index < count {
@@ -177,7 +201,9 @@ fn fill_lists(state: &mut Parser, filler: NodeId, count: usize) -> Result<(), Pa
     Ok(())
 }
 
-fn node_item(state: &Parser, node: NodeId) -> Item {
+fn node_item(state: &Parser, node: NodeId) -> Item
+    total_if { ⊤ }
+{
     match shape_of(state, node) {
         Shape::Constant(literal, unicode) => Item {
             node,
@@ -194,7 +220,9 @@ fn node_item(state: &Parser, node: NodeId) -> Item {
     }
 }
 
-fn nodes_items(state: &Parser, items: Vec<Item>, nodes: &[NodeId]) -> Vec<Item> {
+fn nodes_items(state: &Parser, items: Vec<Item>, nodes: &[NodeId]) -> Vec<Item>
+    total_if { ⊤ }
+{
     let mut items = items;
     let mut index = 0;
     while index < nodes.len() {
@@ -211,6 +239,7 @@ fn part_items(
     part: NodeId,
 ) -> Result<Vec<Item>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     match shape_of(state, part) {
         Shape::Constant(literal, unicode) => {
@@ -245,6 +274,7 @@ fn flatten_parts(
     parts: &[NodeId],
 ) -> Result<Vec<Item>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut items = Vec::new();
     let mut index = 0;
@@ -255,7 +285,10 @@ fn flatten_parts(
     Ok(items)
 }
 
-fn run_end_loop(items: &[Item], from: usize) -> usize {
+fn run_end_loop(items: &[Item], from: usize) -> usize
+    total_if { ⊤ }
+    ensures progress { from ≤ result }
+{
     let mut end = from;
     while end < items.len() && items[end].literal.is_some() {
         end += 1;
@@ -263,7 +296,10 @@ fn run_end_loop(items: &[Item], from: usize) -> usize {
     end
 }
 
-fn run_end(items: &[Item], from: usize) -> usize {
+fn run_end(items: &[Item], from: usize) -> usize
+    total_if { ⊤ }
+    ensures progress { from < result }
+{
     let end = from + 1;
     match items[from].literal {
         None => end,
@@ -271,7 +307,9 @@ fn run_end(items: &[Item], from: usize) -> usize {
     }
 }
 
-fn all_empty(items: &[Item], from: usize, to: usize) -> bool {
+fn all_empty(items: &[Item], from: usize, to: usize) -> bool
+    total_if { ⊤ }
+{
     let mut index = from;
     while index < to {
         if !items[index].empty {
@@ -290,6 +328,7 @@ fn fold_run(
     values: Vec<NodeId>,
 ) -> Result<Vec<NodeId>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut values = values;
     let first = items[from];
@@ -324,6 +363,7 @@ fn fold_run(
 
 fn fold_items(state: &mut Parser, items: &[Item]) -> Result<Vec<NodeId>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut values = Vec::new();
     let mut index = 0;
@@ -335,7 +375,9 @@ fn fold_items(state: &mut Parser, items: &[Item]) -> Result<Vec<NodeId>, ParseEr
     Ok(values)
 }
 
-fn any_joined(state: &Parser, parts: &[NodeId]) -> bool {
+fn any_joined(state: &Parser, parts: &[NodeId]) -> bool
+    total_if { ⊤ }
+{
     let mut index = 0;
     while index < parts.len() {
         match shape_of(state, parts[index]) {
@@ -347,7 +389,9 @@ fn any_joined(state: &Parser, parts: &[NodeId]) -> bool {
     false
 }
 
-fn first_constant(state: &Parser, parts: &[NodeId]) -> (LiteralKind, Option<Literal>) {
+fn first_constant(state: &Parser, parts: &[NodeId]) -> (LiteralKind, Option<Literal>)
+    total_if { ⊤ }
+{
     if parts.is_empty() {
         return (LiteralKind::Str, None);
     }
@@ -364,6 +408,7 @@ fn concatenate_constants(
     end: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if parts.len() == 1 {
         return matched(parts[0], end);
@@ -382,6 +427,7 @@ fn concatenate_strings(
     end: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !any_joined(state, parts) {
         return concatenate_constants(state, parts, pos, end);
@@ -416,7 +462,9 @@ pub(super) fn parse_string(
     matched(node, pos + 1)
 }
 
-fn unicode_marker(source: &[u8], range: TextRange) -> Option<Literal> {
+fn unicode_marker(source: &[u8], range: TextRange) -> Option<Literal>
+    total_if { ⊤ }
+{
     if range.start < source.len() && source[range.start] == b'u' {
         Some(Literal {
             range: TextRange {
@@ -457,7 +505,9 @@ pub(super) fn strings_raw(
 }
 
 #[inline]
-fn single_string(state: &Parser, pos: usize) -> bool {
+fn single_string(state: &Parser, pos: usize) -> bool
+    total_if { ⊤ }
+{
     at(state, pos, TokenKind::String)
         && !at(state, pos + 1, TokenKind::String)
         && !at(state, pos + 1, TokenKind::FstringStart)
@@ -549,6 +599,7 @@ fn template_part_items(
     part: NodeId,
 ) -> Result<Vec<Item>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let nodes = match template_list(state, part) {
         Some(list) => list_items(state, list),
@@ -560,6 +611,7 @@ fn template_part_items(
 
 fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut items = Vec::new();
     let mut index = 0;
@@ -577,6 +629,7 @@ fn concatenate_tstrings(
     end: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let items = template_items(state, parts)?;
     let values = fold_items(state, &items)?;
@@ -589,7 +642,10 @@ fn concatenate_tstrings(
     )
 }
 
-fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool) {
+fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool)
+    total_if { ⊤ }
+    ensures progress { index < end → index < result.0 }
+{
     let next = index + 1;
     if next >= end {
         return (end, named);
@@ -604,7 +660,9 @@ fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -
     (next + 1, named)
 }
 
-fn is_brace(byte: u8) -> bool {
+fn is_brace(byte: u8) -> bool
+    total_if { ⊤ }
+{
     matches!(byte, b'{' | b'}')
 }
 
@@ -615,7 +673,10 @@ struct PairScan {
     last: usize,
 }
 
-fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan {
+fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan
+    total_if { ⊤ }
+    ensures progress { scan.index < end → scan.index < result.index }
+{
     let byte = source[scan.index];
     let closes_name = byte == b'}' && scan.named;
     if closes_name {
@@ -652,7 +713,9 @@ fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan {
     }
 }
 
-fn last_pair_end(source: &[u8], range: TextRange, raw: bool) -> usize {
+fn last_pair_end(source: &[u8], range: TextRange, raw: bool) -> usize
+    total_if { ⊤ }
+{
     let mut scan = PairScan {
         index: range.start,
         named: false,
@@ -664,7 +727,9 @@ fn last_pair_end(source: &[u8], range: TextRange, raw: bool) -> usize {
     scan.last
 }
 
-fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange {
+fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange
+    total_if { ⊤ }
+{
     let last = last_pair_end(source, range, raw);
     let tail = TextRange {
         start: last,
@@ -680,7 +745,9 @@ fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange {
     }
 }
 
-fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize {
+fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize
+    total_if { ⊤ }
+{
     let mut scan = PairScan {
         index: range.start,
         named: false,
@@ -711,7 +778,9 @@ fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize {
     count
 }
 
-fn pieces_added(total: usize, extra: usize) -> usize {
+fn pieces_added(total: usize, extra: usize) -> usize
+    total_if { ⊤ }
+{
     if total >= 2 || extra >= 2 {
         return 2;
     }
@@ -719,7 +788,9 @@ fn pieces_added(total: usize, extra: usize) -> usize {
     if sum >= 2 { 2 } else { sum }
 }
 
-fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> usize {
+fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> usize
+    total_if { ⊤ }
+{
     let mut total = 0;
     let mut index = 0;
     while index < nodes.len() {
@@ -734,7 +805,9 @@ fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> us
     total
 }
 
-fn trimmed_literal(source: &[u8], literal: Literal, raw: bool) -> Option<Literal> {
+fn trimmed_literal(source: &[u8], literal: Literal, raw: bool) -> Option<Literal>
+    total_if { ⊤ }
+{
     let range = trimmed_range(source, literal.range, raw);
     if range.end == literal.range.end {
         None
@@ -753,6 +826,7 @@ fn joined_values(
     raw: bool,
 ) -> Result<Vec<NodeId>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut values = Vec::new();
     let mut index = 0;
@@ -771,6 +845,7 @@ fn node_values(
     raw: bool,
 ) -> Result<Vec<NodeId>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut values = values;
     match shape_of(state, node) {
@@ -905,7 +980,9 @@ pub(super) fn parse_fstring_replacement_field(
     build_field(source, state, pos, close, &field)
 }
 
-fn first_byte(source: &[u8], start: usize) -> u32 {
+fn first_byte(source: &[u8], start: usize) -> u32
+    total_if { ⊤ }
+{
     if start < source.len() {
         u32::from(source[start])
     } else {
@@ -913,7 +990,9 @@ fn first_byte(source: &[u8], start: usize) -> u32 {
     }
 }
 
-fn after(source: &[u8], index: usize) -> usize {
+fn after(source: &[u8], index: usize) -> usize
+    total_if { ⊤ }
+{
     if index < source.len() {
         index + 1
     } else {
@@ -921,7 +1000,9 @@ fn after(source: &[u8], index: usize) -> usize {
     }
 }
 
-fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32 {
+fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32
+    total_if { ⊤ }
+{
     match field.conversion {
         Some(name) => first_byte(source, node_start(state, name)),
         None => match field.format {
@@ -937,7 +1018,9 @@ fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32 {
     }
 }
 
-fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usize {
+fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usize
+    total_if { ⊤ }
+{
     match field.conversion {
         Some(name) => node_start(state, name),
         None => match field.format {
@@ -955,6 +1038,7 @@ fn build_field(
     field: &Field,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let conversion = conversion_code(source, state, field);
     let end = close + 1;
@@ -1160,7 +1244,9 @@ struct Template {
     close: usize,
 }
 
-fn token_end(state: &Parser, index: usize) -> usize {
+fn token_end(state: &Parser, index: usize) -> usize
+    total_if { ⊤ }
+{
     if index < state.tokens.len() {
         state.tokens[index].range.end
     } else {
@@ -1168,7 +1254,9 @@ fn token_end(state: &Parser, index: usize) -> usize {
     }
 }
 
-fn last_token_end(state: &Parser, end: usize) -> usize {
+fn last_token_end(state: &Parser, end: usize) -> usize
+    total_if { ⊤ }
+{
     if end == 0 {
         0
     } else {
@@ -1176,7 +1264,9 @@ fn last_token_end(state: &Parser, end: usize) -> usize {
     }
 }
 
-fn token_start(state: &Parser, index: usize) -> usize {
+fn token_start(state: &Parser, index: usize) -> usize
+    total_if { ⊤ }
+{
     if index < state.tokens.len() {
         state.tokens[index].range.start
     } else {
@@ -1184,7 +1274,9 @@ fn token_start(state: &Parser, index: usize) -> usize {
     }
 }
 
-fn stop_start(state: &Parser, index: usize, debug: bool) -> usize {
+fn stop_start(state: &Parser, index: usize, debug: bool) -> usize
+    total_if { ⊤ }
+{
     if !debug {
         return token_start(state, index);
     }
@@ -1195,7 +1287,9 @@ fn stop_start(state: &Parser, index: usize, debug: bool) -> usize {
     }
 }
 
-fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize {
+fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize
+    total_if { ⊤ }
+{
     if !in_comment && byte == b'\\' {
         next
     } else {
@@ -1203,7 +1297,9 @@ fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize {
     }
 }
 
-fn next_in_comment(byte: u8, in_comment: bool) -> bool {
+fn next_in_comment(byte: u8, in_comment: bool) -> bool
+    total_if { ⊤ }
+{
     if in_comment {
         byte != b'\n' && byte != b'\r'
     } else {
@@ -1211,7 +1307,9 @@ fn next_in_comment(byte: u8, in_comment: bool) -> bool {
     }
 }
 
-fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usize {
+fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usize
+    total_if { ⊤ }
+{
     let mut index = from;
     let mut found = found;
     let mut in_comment = false;
@@ -1224,7 +1322,9 @@ fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usiz
     found
 }
 
-fn field_text_end(source: &[u8], state: &Parser, value_end: usize, debug: bool) -> usize {
+fn field_text_end(source: &[u8], state: &Parser, value_end: usize, debug: bool) -> usize
+    total_if { ⊤ }
+{
     let last = last_token_end(state, value_end);
     continuation_end(source, last, stop_start(state, value_end, debug), last)
 }
@@ -1279,6 +1379,7 @@ pub(super) fn parse_tstring_replacement_field(
 
 fn build_interpolation(source: &[u8], state: &mut Parser, template: &Template) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let field = &template.field;
     let pos = template.open;
@@ -1308,6 +1409,7 @@ fn debug_pair(
     interpolation: NodeId,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let pos = template.open;
     let close = template.close;

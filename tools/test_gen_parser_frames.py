@@ -66,4 +66,5 @@ impl Rule {
         self.assertIn("parser-grow", loops)
         self.assertEqual(loops["parser-statement-repeat_statement"], "state")
         for name, loop in loops.items():
-            self.assertIn(frames.invariant(name, loop), outputs[frames.ROOT / "proofs/Invariants.antt"])
+            declaration = frames.invariant(name, loop).removesuffix("}\n")
+            self.assertIn(declaration, outputs[frames.ROOT / "proofs/Invariants.antt"])
