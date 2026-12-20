@@ -679,7 +679,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 122:4-129:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 124:4-131:5
     Visibility: public -/
 def tree.Arena.push
   (self : tree.Arena) (node : tree.Node) :
@@ -977,7 +977,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 132:4-138:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 134:4-140:5
     Visibility: public -/
 def tree.Arena.node
   (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
@@ -2525,7 +2525,7 @@ end
 @[global_simps, irreducible] def parser.file.MAX_DEPTH : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 118:4-120:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 120:4-122:5
     Visibility: public -/
 def tree.Arena.empty : Result tree.Arena := do
   ok { nodes := (alloc.vec.Vec.new tree.Node) }
@@ -3156,22 +3156,276 @@ def trace.Trace.token
     ok (some t)
   else ok none
 
+/-- [seedbed_typescript::tree::children::{impl core::clone::Clone for seedbed_typescript::tree::children::Children}::clone]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 3:9-3:14
+    Visibility: public -/
+def tree.children.Children.Insts.CoreCloneClone.clone
+  (self : tree.children.Children) : Result tree.children.Children := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::tree::children::{impl core::clone::Clone for seedbed_typescript::tree::children::Children}]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 3:9-3:14 -/
+@[reducible]
+def tree.children.Children.Insts.CoreCloneClone : core.clone.Clone
+  tree.children.Children := {
+  clone := tree.children.Children.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::tree::children::{impl core::marker::Copy for seedbed_typescript::tree::children::Children}]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 3:16-3:20 -/
+@[reducible]
+def tree.children.Children.Insts.CoreMarkerCopy : core.marker.Copy
+  tree.children.Children := {
+  cloneInst := tree.children.Children.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::tree::children::{impl core::clone::Clone for seedbed_typescript::tree::children::WalkError}::clone]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 10:9-10:14
+    Visibility: public -/
+def tree.children.WalkError.Insts.CoreCloneClone.clone
+  (self : tree.children.WalkError) : Result tree.children.WalkError := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::tree::children::{impl core::clone::Clone for seedbed_typescript::tree::children::WalkError}]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 10:9-10:14 -/
+@[reducible]
+def tree.children.WalkError.Insts.CoreCloneClone : core.clone.Clone
+  tree.children.WalkError := {
+  clone := tree.children.WalkError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::tree::children::{impl core::marker::Copy for seedbed_typescript::tree::children::WalkError}]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 10:16-10:20 -/
+@[reducible]
+def tree.children.WalkError.Insts.CoreMarkerCopy : core.marker.Copy
+  tree.children.WalkError := {
+  cloneInst := tree.children.WalkError.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::tree::children::one]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 22:0-28:1 -/
+def tree.children.one
+  (id : tree.NodeId) (index : Std.Usize) : Result tree.children.Slot := do
+  if index = 0#usize
+  then ok (tree.children.Slot.Child id)
+  else ok tree.children.Slot.Skip
+
+/-- [seedbed_typescript::tree::children::optional]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 30:0-35:1 -/
+def tree.children.optional
+  (id : Option tree.NodeId) (index : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match id with
+  | none => ok tree.children.Slot.Skip
+  | some id1 => tree.children.one id1 index
+
+/-- [seedbed_typescript::tree::children::many]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 37:0-43:1 -/
+def tree.children.many
+  (items : tree.Items) (index : Std.Usize) : Result tree.children.Slot := do
+  let i := alloc.vec.Vec.len items.values
+  if index < i
+  then
+    let ni ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
+        items.values index
+    ok (tree.children.Slot.Child ni)
+  else ok tree.children.Slot.Skip
+
+/-- [seedbed_typescript::tree::children::arguments]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 46:0-51:1 -/
+def tree.children.arguments
+  (items : Option tree.Items) (index : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match items with
+  | none => ok tree.children.Slot.Skip
+  | some items1 => tree.children.many items1 index
+
+/-- [seedbed_typescript::tree::children::single]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 53:0-58:1 -/
+def tree.children.single
+  (value : tree.NodeId) (field : Std.U8) (i : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match field with
+  | 0#uscalar => tree.children.one value i
+  | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::pair]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 60:0-66:1 -/
+def tree.children.pair
+  (first : tree.NodeId) (second : tree.NodeId) (field : Std.U8) (i : Std.Usize)
+  :
+  Result tree.children.Slot
+  := do
+  match field with
+  | 0#uscalar => tree.children.one first i
+  | 1#uscalar => tree.children.one second i
+  | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::triple]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 68:0-75:1 -/
+def tree.children.triple
+  (first : tree.NodeId) (second : tree.NodeId) (third : tree.NodeId)
+  (field : Std.U8) (i : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match field with
+  | 0#uscalar => tree.children.one first i
+  | 1#uscalar => tree.children.one second i
+  | 2#uscalar => tree.children.one third i
+  | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::slot]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-178:1 -/
+def tree.children.slot
+  (kind : tree.NodeKind) (field : Std.U8) (i : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match kind with
+  | tree.NodeKind.Identifier => ok tree.children.Slot.End
+  | tree.NodeKind.NumberKeyword => ok tree.children.Slot.End
+  | tree.NodeKind.TypeReference «name» args =>
+    match field with
+    | 0#uscalar => tree.children.one «name» i
+    | 1#uscalar => tree.children.arguments args i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.TypeParameter value => tree.children.single value field i
+  | tree.NodeKind.Parameter «name» annotation =>
+    match field with
+    | 0#uscalar => tree.children.one «name» i
+    | 1#uscalar => tree.children.optional annotation i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.NumericLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.RegularExpressionLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.ParenthesizedExpression value =>
+    tree.children.single value field i
+  | tree.NodeKind.SlashToken => ok tree.children.Slot.End
+  | tree.NodeKind.GreaterThanGreaterThanToken => ok tree.children.Slot.End
+  | tree.NodeKind.EqualsGreaterThanToken => ok tree.children.Slot.End
+  | tree.NodeKind.BinaryExpression lhs op rhs =>
+    tree.children.triple lhs op rhs field i
+  | tree.NodeKind.PropertyAccessExpression base «name» =>
+    tree.children.pair base «name» field i
+  | tree.NodeKind.CallExpression base types args =>
+    match field with
+    | 0#uscalar => tree.children.one base i
+    | 1#uscalar => tree.children.arguments types i
+    | 2#uscalar => tree.children.many args i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.ArrowFunction types params arrow body =>
+    match field with
+    | 0#uscalar => tree.children.many types i
+    | 1#uscalar => tree.children.many params i
+    | 2#uscalar => tree.children.one arrow i
+    | 3#uscalar => tree.children.one body i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.JsxSelfClosingElement tag_name types attrs =>
+    match field with
+    | 0#uscalar => tree.children.one tag_name i
+    | 1#uscalar => tree.children.arguments types i
+    | 2#uscalar => tree.children.one attrs i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.JsxAttributes properties =>
+    match field with
+    | 0#uscalar => tree.children.many properties i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.JsxAttribute base «name» =>
+    tree.children.pair base «name» field i
+  | tree.NodeKind.JsxExpression value => tree.children.single value field i
+  | tree.NodeKind.SourceFile statements end_of_file =>
+    match field with
+    | 0#uscalar => tree.children.many statements i
+    | 1#uscalar => tree.children.one end_of_file i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.EndOfFileToken => ok tree.children.Slot.End
+  | tree.NodeKind.VariableStatement value => tree.children.single value field i
+  | tree.NodeKind.VariableDeclarationList _ properties =>
+    match field with
+    | 0#uscalar => tree.children.many properties i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.VariableDeclaration «name» annotation initializer =>
+    match field with
+    | 0#uscalar => tree.children.one «name» i
+    | 1#uscalar => tree.children.optional annotation i
+    | 2#uscalar => tree.children.one initializer i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.ExpressionStatement value =>
+    tree.children.single value field i
+  | tree.NodeKind.IfStatement condition yes otherwise =>
+    match field with
+    | 0#uscalar => tree.children.one condition i
+    | 1#uscalar => tree.children.one yes i
+    | 2#uscalar => tree.children.optional otherwise i
+    | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::of]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 182:4-188:5
+    Visibility: public -/
+def tree.children.Children.of
+  (parent : tree.NodeId) : Result tree.children.Children := do
+  ok { parent, field := 0#u8, index := 0#usize }
+
+/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]: loop 0:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 194:12-209:5
+    Visibility: public -/
+@[rust_loop]
+def tree.children.Children.next_loop
+  (i : Std.Usize) (ni : tree.NodeId) (i1 : Std.U8) (node : tree.Node) :
+  Result ((core.result.Result (Option tree.NodeId) tree.children.WalkError) ×
+    tree.NodeId × Std.U8 × Std.Usize)
+  := do
+  let s ← tree.children.slot node.kind i1 i
+  match s with
+  | tree.children.Slot.Child id =>
+    if id >= ni
+    then
+      ok (core.result.Result.Err tree.children.WalkError.InvalidChild, ni, i1,
+        i)
+    else
+      let i2 ← i + 1#usize
+      ok (core.result.Result.Ok (some id), ni, i1, i2)
+  | tree.children.Slot.Skip =>
+    let i2 ← i1 + 1#u8
+    tree.children.Children.next_loop 0#usize ni i2 node
+  | tree.children.Slot.End => ok (core.result.Result.Ok none, ni, i1, i)
+partial_fixpoint
+
+/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 190:4-209:5
+    Visibility: public -/
+def tree.children.Children.next
+  (self : tree.children.Children) (arena : tree.Arena) :
+  Result ((core.result.Result (Option tree.NodeId) tree.children.WalkError) ×
+    tree.children.Children)
+  := do
+  let o ← tree.Arena.node arena self.parent
+  match o with
+  | none =>
+    ok (core.result.Result.Err tree.children.WalkError.InvalidNode, self)
+  | some node =>
+    let (r, ni, i, i1) ←
+      tree.children.Children.next_loop self.index self.parent self.field node
+    ok (r, { parent := ni, field := i, index := i1 })
+
 /-- [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 14:9-14:14
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:9-16:14
     Visibility: public -/
 def tree.NodeId.Insts.CoreCloneClone.clone
   (self : tree.NodeId) : Result tree.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 14:9-14:14 -/
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:9-16:14 -/
 @[reducible]
 def tree.NodeId.Insts.CoreCloneClone : core.clone.Clone tree.NodeId := {
   clone := tree.NodeId.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::tree::{impl core::marker::Copy for seedbed_typescript::tree::NodeId}]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 14:16-14:20 -/
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:16-16:20 -/
 @[reducible]
 def tree.NodeId.Insts.CoreMarkerCopy : core.marker.Copy tree.NodeId := {
   cloneInst := tree.NodeId.Insts.CoreCloneClone

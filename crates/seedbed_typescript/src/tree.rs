@@ -1,3 +1,5 @@
+pub(crate) mod children;
+
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
