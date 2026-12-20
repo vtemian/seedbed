@@ -1,8 +1,8 @@
 use super::match_byte;
 use super::punctuators::{Entry, tails};
 use super::run::digit;
-use crate::source::read_byte;
-use crate::token::{Mode, TokenKind};
+use crate::source::{ByteStep, read_byte};
+use crate::token::{Goal, Mode, TokenKind};
 
 type Hit = (TokenKind, usize);
 
@@ -77,6 +77,77 @@ pub fn scan_optional_chain_punctuator(bytes: &[u8], pos: usize) -> Option<usize>
 pub fn scan_division_punctuator(bytes: &[u8], pos: usize) -> Option<Hit> {
     match scan_punctuator(bytes, pos, Mode::Ts) {
         Some(hit) if hit.0 == TokenKind::Slash || hit.0 == TokenKind::SlashAssign => Some(hit),
+        Some(_) | None => None,
+    }
+}
+
+fn split_kind(goal: Goal, kind: TokenKind) -> Option<TokenKind> {
+    if !matches!(goal, Goal::Normal)
+        && (kind == TokenKind::GreaterEqual
+            || kind == TokenKind::RightShift
+            || kind == TokenKind::RightShiftAssign
+            || kind == TokenKind::UnsignedRightShift
+            || kind == TokenKind::UnsignedRightShiftAssign)
+    {
+        return Some(TokenKind::Greater);
+    }
+    if matches!(goal, Goal::TypeDelimiter) {
+        if kind == TokenKind::LeftShift {
+            return Some(TokenKind::Less);
+        }
+        if kind == TokenKind::StarAssign {
+            return Some(TokenKind::Star);
+        }
+        if kind == TokenKind::Nullish {
+            return Some(TokenKind::Question);
+        }
+    }
+    None
+}
+
+pub(super) fn contextual_after(
+    bytes: &[u8],
+    first: &ByteStep,
+    goal: Goal,
+    mode: Mode,
+) -> Option<Hit> {
+    match select(bytes, first.next, mode, tails(first.value)) {
+        None => None,
+        Some(hit) => match split_kind(goal, hit.0) {
+            Some(kind) => Some((kind, first.next)),
+            None => Some(hit),
+        },
+    }
+}
+
+#[must_use]
+pub fn scan_contextual_punctuator(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Option<Hit> {
+    match read_byte(bytes, pos) {
+        Some(first) => contextual_after(bytes, &first, goal, mode),
+        None => None,
+    }
+}
+
+#[must_use]
+pub fn scan_type_open(bytes: &[u8], pos: usize, mode: Mode) -> Option<usize> {
+    match scan_contextual_punctuator(bytes, pos, Goal::TypeDelimiter, mode) {
+        Some(hit) if hit.0 == TokenKind::Less => Some(hit.1),
+        Some(_) | None => None,
+    }
+}
+
+#[must_use]
+pub fn scan_type_close(bytes: &[u8], pos: usize) -> Option<usize> {
+    match scan_contextual_punctuator(bytes, pos, Goal::TypeDelimiter, Mode::Ts) {
+        Some(hit) if hit.0 == TokenKind::Greater => Some(hit.1),
+        Some(_) | None => None,
+    }
+}
+
+#[must_use]
+pub fn scan_type_prefix(bytes: &[u8], pos: usize) -> Option<Hit> {
+    match scan_contextual_punctuator(bytes, pos, Goal::TypeDelimiter, Mode::Ts) {
+        Some(hit) if hit.0 == TokenKind::Star || hit.0 == TokenKind::Question => Some(hit),
         Some(_) | None => None,
     }
 }

@@ -7974,6 +7974,204 @@ def scanner.punctuator.scan_division_punctuator
       then ok o
       else ok none
 
+/-- [seedbed_typescript::scanner::punctuator::split_kind]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 84:0-106:1 -/
+def scanner.punctuator.split_kind
+  (goal : token.Goal) (kind : token.TokenKind) :
+  Result (Option token.TokenKind)
+  := do
+  let b ←
+    match goal with
+    | token.Goal.Normal => ok true
+    | token.Goal.Regex => ok false
+    | token.Goal.TypeDelimiter => ok false
+    | token.Goal.JsxTag => ok false
+  if b
+  then
+    let b1 ←
+      match goal with
+      | token.Goal.Normal => ok false
+      | token.Goal.Regex => ok false
+      | token.Goal.TypeDelimiter => ok true
+      | token.Goal.JsxTag => ok false
+    if b1
+    then
+      let b2 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+          token.TokenKind.LeftShift
+      if b2
+      then ok (some token.TokenKind.Less)
+      else
+        let b3 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+            token.TokenKind.StarAssign
+        if b3
+        then ok (some token.TokenKind.Star)
+        else
+          let b4 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+              token.TokenKind.Nullish
+          if b4
+          then ok (some token.TokenKind.Question)
+          else ok none
+    else ok none
+  else
+    let b1 ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+        token.TokenKind.GreaterEqual
+    if b1
+    then ok (some token.TokenKind.Greater)
+    else
+      let b2 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+          token.TokenKind.RightShift
+      if b2
+      then ok (some token.TokenKind.Greater)
+      else
+        let b3 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+            token.TokenKind.RightShiftAssign
+        if b3
+        then ok (some token.TokenKind.Greater)
+        else
+          let b4 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+              token.TokenKind.UnsignedRightShift
+          if b4
+          then ok (some token.TokenKind.Greater)
+          else
+            let b5 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+                token.TokenKind.UnsignedRightShiftAssign
+            if b5
+            then ok (some token.TokenKind.Greater)
+            else
+              let b6 ←
+                match goal with
+                | token.Goal.Normal => ok false
+                | token.Goal.Regex => ok false
+                | token.Goal.TypeDelimiter => ok true
+                | token.Goal.JsxTag => ok false
+              if b6
+              then
+                let b7 ←
+                  token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+                    token.TokenKind.LeftShift
+                if b7
+                then ok (some token.TokenKind.Less)
+                else
+                  let b8 ←
+                    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+                      token.TokenKind.StarAssign
+                  if b8
+                  then ok (some token.TokenKind.Star)
+                  else
+                    let b9 ←
+                      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+                        token.TokenKind.Nullish
+                    if b9
+                    then ok (some token.TokenKind.Question)
+                    else ok none
+              else ok none
+
+/-- [seedbed_typescript::scanner::punctuator::contextual_after]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 108:0-121:1 -/
+def scanner.punctuator.contextual_after
+  (bytes : Slice Std.U8) (first : source.ByteStep) (goal : token.Goal)
+  (mode : token.Mode) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let s ← scanner.punctuators.tails first.value
+  let o ← scanner.punctuator.select bytes first.next mode s
+  match o with
+  | none => ok none
+  | some hit =>
+    let (tk, _) := hit
+    let o1 ← scanner.punctuator.split_kind goal tk
+    match o1 with
+    | none => ok o
+    | some kind => ok (some (kind, first.next))
+
+/-- [seedbed_typescript::scanner::punctuator::scan_contextual_punctuator]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 124:0-129:1
+    Visibility: public -/
+def scanner.punctuator.scan_contextual_punctuator
+  (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
+  (mode : token.Mode) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first => scanner.punctuator.contextual_after bytes first goal mode
+
+/-- [seedbed_typescript::scanner::punctuator::scan_type_open]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 132:0-137:1
+    Visibility: public -/
+def scanner.punctuator.scan_type_open
+  (bytes : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
+  Result (Option Std.Usize)
+  := do
+  let o ←
+    scanner.punctuator.scan_contextual_punctuator bytes pos
+      token.Goal.TypeDelimiter mode
+  match o with
+  | none => ok none
+  | some hit =>
+    let (tk, i) := hit
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+        token.TokenKind.Less
+    if b
+    then ok (some i)
+    else ok none
+
+/-- [seedbed_typescript::scanner::punctuator::scan_type_close]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 140:0-145:1
+    Visibility: public -/
+def scanner.punctuator.scan_type_close
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ←
+    scanner.punctuator.scan_contextual_punctuator bytes pos
+      token.Goal.TypeDelimiter token.Mode.Ts
+  match o with
+  | none => ok none
+  | some hit =>
+    let (tk, i) := hit
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+        token.TokenKind.Greater
+    if b
+    then ok (some i)
+    else ok none
+
+/-- [seedbed_typescript::scanner::punctuator::scan_type_prefix]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 148:0-153:1
+    Visibility: public -/
+def scanner.punctuator.scan_type_prefix
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let o ←
+    scanner.punctuator.scan_contextual_punctuator bytes pos
+      token.Goal.TypeDelimiter token.Mode.Ts
+  match o with
+  | none => ok none
+  | some hit =>
+    let (tk, _) := hit
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+        token.TokenKind.Star
+    if b
+    then ok o
+    else
+      let b1 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+          token.TokenKind.Question
+      if b1
+      then ok o
+      else ok none
+
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14
     Visibility: public -/

@@ -56,7 +56,8 @@ pub use crate::scanner::number::{
     scan_octal_integer,
 };
 pub use crate::scanner::punctuator::{
-    scan_division_punctuator, scan_optional_chain_punctuator, scan_punctuator,
+    scan_contextual_punctuator, scan_division_punctuator, scan_optional_chain_punctuator,
+    scan_punctuator, scan_type_close, scan_type_open, scan_type_prefix,
 };
 pub use crate::scanner::space::{scan_line_terminator, scan_white_space, space_run};
 pub use crate::scanner::string::{

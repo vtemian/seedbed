@@ -1,15 +1,3 @@
 concise_body.block
 type_assertion.angle
-type_close.greater
-type_close.greater_equal
-type_close.right_shift
-type_close.right_shift_assign
-type_close.unsigned_right_shift
-type_close.unsigned_right_shift_assign
-type_open.left_shift
-type_open.less
 type_parameter.constrained
-type_prefix.nullish
-type_prefix.question
-type_prefix.star
-type_prefix.star_assign
