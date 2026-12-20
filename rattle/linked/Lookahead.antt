@@ -119,7 +119,7 @@ abbrev skip : Count → Bool → Computation Count ⦃cα = index_code⦄
 skip p b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
     (UScalar-add {ty = UScalarTy-Usize-con} p one) (returned ⦃cα = index_code⦄ p)
 
-consume : (s : model.Parser) (p : Count) (k : model.TokenKind) → Seen (values s.tokens) (count p) k →
+pub consume : (s : model.Parser) (p : Count) (k : model.TokenKind) → Seen (values s.tokens) (count p) k →
     Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p one) (count p + 1)
 consume s p k seen =
     let i = count p in

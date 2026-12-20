@@ -56,22 +56,22 @@ add_model old new kind start end r range tree span push state s k p e same tag i
         state ∙ (λ t. record (same t) { arena = (b.2 t).1 }) in
     (y, path, λ t. ((b.2 t).0, final t))
 
-abbrev Match : Type 0
+abbrev pub Match : Type 0
 Match = Maybe (model.seedbed_python-parser-Hit Word)
 
-abbrev match_code : Coded Match
+abbrev pub match_code : Coded Match
 match_code = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = word_code⦄⦄
 
-abbrev Step : Type 0
+abbrev pub Step : Type 0
 Step = Returned Match model.ParseError
 
-abbrev step_code : Coded Step
+abbrev pub step_code : Coded Step
 step_code = code match_code
 
-abbrev NativeStep : Type 0
+abbrev pub NativeStep : Type 0
 NativeStep = Result (Option (rt.parser-Hit rt.tree-NodeId)) rt.error-ParseError
 
-abbrev step : Step → NativeStep
+abbrev pub step : Step → NativeStep
 step = result (project.optional (project.parser-Hit project.tree-NodeId)) project.error-ParseError
 
 abbrev wrap : ℕ → Native → NativeStep

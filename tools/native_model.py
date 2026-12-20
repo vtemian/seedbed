@@ -27,6 +27,7 @@ ROOTS = (
     ("Proofs.Parser.Factor", "end_offset_range"),
     ("Proofs.Parser.Entry", "memo_row_clone"),
     ("Proofs.Parser.Entry", "empty_tree"),
+    ("Proofs.Parser.ListFile", "parse-file-eq"),
     ("Proofs.Parser.LoopTryTotal", "parse-statements-eq_def"),
     ("Proofs.Parser.LoopTryTotal", "repeat-statement-eq_def"),
     ("SeedbedPython.FunsPart024", "repeat-statement-loop-eq_def"),
@@ -278,7 +279,7 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists")
+               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

@@ -802,6 +802,12 @@ returned ID or error and the entire parser state. The proof of
 `finish` follows that result through `?`. A match has the new ID and
 the requested end position. An error keeps its original value.
 
+`linked/Steps.antt` proves how `?` carries the updated parser through
+success and failure. `linked/FileTail.antt` applies it to the two
+`add_list` calls and `finish` at the end of `parse_file`. Given the
+call results and an end marker, the combined result agrees with
+`Proofs.Parser.ListFile.file_tail` for any body vector.
+
 `linked/Stopped.antt` follows the first iteration of the recursive
 statement loop. On a dedent or end marker with at least 65 units of
 budget, `repeat_statement` returns the input sequence and leaves the
