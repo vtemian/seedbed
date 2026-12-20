@@ -20,6 +20,10 @@ pub enum LexError {
     IdentifierAfterNumber { offset: usize },
     BigintExponent { offset: usize },
     BigintFraction { offset: usize },
+    UnterminatedString { offset: usize },
+    UnicodeOutOfRange { offset: usize },
+    LegacyOctalEscape { offset: usize },
+    NonOctalDecimalEscape { offset: usize },
 }
 
 #[derive(Clone, Copy)]

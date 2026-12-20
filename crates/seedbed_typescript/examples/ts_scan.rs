@@ -161,6 +161,10 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::IdentifierAfterNumber { offset } => ("identifierAfterNumber", offset),
         LexError::BigintExponent { offset } => ("bigintExponent", offset),
         LexError::BigintFraction { offset } => ("bigintFraction", offset),
+        LexError::UnterminatedString { offset } => ("unterminatedString", offset),
+        LexError::UnicodeOutOfRange { offset } => ("unicodeOutOfRange", offset),
+        LexError::LegacyOctalEscape { offset } => ("legacyOctalEscape", offset),
+        LexError::NonOctalDecimalEscape { offset } => ("nonOctalDecimalEscape", offset),
     }
 }
 
@@ -524,6 +528,30 @@ mod tests {
             ),
             (LexError::BigintExponent { offset: 9 }, "bigintExponent:9"),
             (LexError::BigintFraction { offset: 10 }, "bigintFraction:10"),
+        ] {
+            assert_eq!(diagnostic(error), expected);
+        }
+    }
+
+    #[test]
+    fn string_diagnostics_preserve_names_and_byte_offsets() {
+        for (error, expected) in [
+            (
+                LexError::UnterminatedString { offset: 1 },
+                "unterminatedString:1",
+            ),
+            (
+                LexError::UnicodeOutOfRange { offset: 2 },
+                "unicodeOutOfRange:2",
+            ),
+            (
+                LexError::LegacyOctalEscape { offset: 3 },
+                "legacyOctalEscape:3",
+            ),
+            (
+                LexError::NonOctalDecimalEscape { offset: 4 },
+                "nonOctalDecimalEscape:4",
+            ),
         ] {
             assert_eq!(diagnostic(error), expected);
         }
