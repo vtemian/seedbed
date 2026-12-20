@@ -153,8 +153,35 @@ x86 instructions from QEMU block traces and decoded block lengths.
 
 The 95% build used the fewest instructions on this sample. Its output
 also matched Rust on 141 token fixtures, 2,765 tree inputs and 1,870
-standard-library files. Native timings against the Rust PGO release are
-still needed to evaluate elapsed time.
+standard-library files.
+
+### Matched profile training
+
+Both compilers trained on the same 40 files from `tools/*.py` at
+`1de4d908`. To reproduce the training set, use that revision for
+`make release` and the block profiling commands above. The two Rattle
+builds used 138 call hints at `COVERAGE=95` and 170 at `COVERAGE=97`.
+Both passed the native proof checks and matched Rust on the 141 token
+fixtures, 2,765 tree inputs and 1,870 standard-library files.
+
+Each row pairs the Rust PGO release with one checked Rattle build on
+the same logical CPU of the Ryzen 5 3600. The workload is the 655 files
+above. Times are for `tokenize + parse_checked`, taking the median of
+six alternating rounds and the best of seven repetitions per round.
+
+| Coverage | CPU | Rust PGO | Rattle | Rattle / Rust |
+| ---: | ---: | ---: | ---: | ---: |
+| 95% | 2 | 79.21 ms | 83.68 ms | 1.056 |
+| 95% | 4 | 86.89 ms | 98.03 ms | 1.128 |
+| 95% | 5 | 89.66 ms | 96.23 ms | 1.073 |
+| 97% | 2 | 78.83 ms | 82.15 ms | 1.042 |
+| 97% | 4 | 92.60 ms | 96.92 ms | 1.047 |
+| 97% | 5 | 92.15 ms | 99.52 ms | 1.080 |
+
+At 97% Rattle took 4.2% to 8.0% longer end to end. Tokenization took
+7.5% to 8.7% longer. The parser ranged from 3.9% faster to 3.5% slower,
+and the check pass was 9.8% to 12.0% faster. Times varied on this shared
+host, including for the same Rust binary. Compare within each pair.
 
 ## Verification
 
