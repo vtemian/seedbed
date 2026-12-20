@@ -328,3 +328,45 @@ parser-types-parse_doc_value-returns-clause-derivation known =
         {q = known.borrow-parse_return_type.new} {x = known.if-variadic.p}
         (grind) (grind) (grind with_elements) (grind)
         ((λ equal. (known.borrow-eat-2.new, grind, grind with_elements)), grind)
+
+pub parser-types-parse_doc_path-returns-then-matches-clause-transition :
+    needs.parser-types-parse_doc_path-returns-then-matches-clause-transition-goal
+parser-types-parse_doc_path-returns-then-matches-clause-transition known =
+    rule.path-empty {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_doc_path-returns-then-not-matches-clause-transition :
+    needs.parser-types-parse_doc_path-returns-then-not-matches-clause-transition-goal
+parser-types-parse_doc_path-returns-then-not-matches-clause-transition known =
+    rule.path-space (grind) (known.borrow-bump.new, known.doc_path_end-end.result,
+          grind, grind, grind, grind) (grind with_elements) (grind)
+
+pub parser-types-parse_doc_path-returns-clause-transition :
+    needs.parser-types-parse_doc_path-returns-clause-transition-goal
+parser-types-parse_doc_path-returns-clause-transition known =
+    rule.path-ok {x = known.borrow-bump-2.new} (grind) (known.borrow-bump.new, known.doc_path_end-end.result,
+          grind, grind, grind, grind) (grind with_elements) (grind)
+
+pub parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation :
+    needs.parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation-goal
+parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation known =
+    rule.doc-invalid (grind) (grind)
+
+pub parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation known =
+    rule.doc-colon {q = known.borrow-emit.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation :
+    needs.parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation-goal
+parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation known =
+    rule.doc-item {x = known.borrow-parse_doc_path.new} known.prove (grind) (grind)
+
+pub parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation :
+    needs.parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation-goal
+parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation known =
+    rule.doc-item {x = known.borrow-parse_doc_value.new} known.prove (grind) (grind)
+
+pub parser-types-parse_doc_parameter-returns-clause-derivation :
+    needs.parser-types-parse_doc_parameter-returns-clause-derivation-goal
+parser-types-parse_doc_parameter-returns-clause-derivation known =
+    rule.doc-item {x = known.if-at-2.p} known.prove (grind) (grind)

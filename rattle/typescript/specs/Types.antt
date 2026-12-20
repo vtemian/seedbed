@@ -2,7 +2,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from native.List use set
+from native.List use set, get_or
+from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
 from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
@@ -366,3 +367,41 @@ pub data DocValue (a : Parser) : Parser → Step → Type 0 where
         Return p q (Ok tt) → (variadic ≡ true → x ≡ close (mark a) 319 q) →
         (variadic ≡ false → x ≡ q) → DocOptional (mark a) x b →
         DocValue a b (Ok tt)
+
+abbrev pub EndPath : ℕ → Type 0
+EndPath k = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 28)
+
+abbrev pub PathScan : Parser → Parser → Type 0
+PathScan a x =
+    (p : Parser) × (stop : ℕ) × Skip a p × ¬ (EndPath p.token.kind) ×
+    PathEnd p.source.now p.token.end stop × Skip (record p { token = record p.token { end = stop } }) x
+
+abbrev pub Spaced : Parser → Type 0
+Spaced x = x.end < length x.source.now × Horizontal (get_or x.source.now x.end 0)
+
+pub data DocPath (a : Parser) : Parser → Step → Type 0 where
+    path-empty : {p b : Parser} → a.token.kind ≡ 144 → Skip a p → EndPath p.token.kind →
+        b ≡ close (mark a) 320 p → DocPath a b (Ok tt)
+    path-space : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 144 → PathScan a b → Spaced b →
+        e ≡ record { code = 1005; offset = b.end } → DocPath a b (Err e)
+    path-ok : {x b : Parser} → a.token.kind ≡ 144 → PathScan a x → ¬ (Spaced x) →
+        b ≡ close (mark a) 320 x → DocPath a b (Ok tt)
+
+abbrev pub Receiver : ℕ → Type 0
+Receiver k = (k ≡ 110) ⊎ (k ≡ 105)
+
+abbrev pub DocHead : Parser → Parser → Type 0
+DocHead a p =
+    DocStart a true × (Receiver a.token.kind → (q : Parser) × Emit 80 a q × Expect 59 q p (Ok tt)) ×
+    (¬ (Receiver a.token.kind) → p ≡ a)
+
+abbrev pub DocChild : Parser → Parser → Step → Type 0
+DocChild p x r =
+    (p.token.kind ≡ 144 → DocPath p x r) × (¬ (p.token.kind ≡ 144) → DocValue p x r)
+
+pub data DocParameter (a : Parser) : Parser → Step → Type 0 where
+    doc-invalid : {b : Parser} {e : Diagnostic} → DocStart a false → Reject 1138 a b e → DocParameter a b (Err e)
+    doc-colon : {q b : Parser} {e : Diagnostic} → DocStart a true → Receiver a.token.kind →
+        Emit 80 a q → Expect 59 q b (Err e) → DocParameter a b (Err e)
+    doc-item : {p x b : Parser} {r : Step} → DocHead a p → DocChild p x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 170 x | Err _ ↦ x ] → DocParameter a b r

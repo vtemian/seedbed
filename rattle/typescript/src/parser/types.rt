@@ -801,6 +801,53 @@ fn doc_path_end(s: &[u8], start: usize) -> usize
 }
 
 #[total]
+fn parse_doc_path(p: &mut Parser) -> Step
+    requires { p.old.token.kind ≡ 144 }
+    ensures transition { ty.DocPath p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    p.bump();
+    if matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
+        p.finish(mark, JSDOC_NAMEPATH_TYPE);
+        return Ok(());
+    }
+    let end = doc_path_end(p.source, p.token.end);
+    p.token.end = end;
+    p.bump();
+    if end < p.source.len() && !matches!(p.source[end], 44 | 125) {
+        return Err(Diagnostic { code: 1005, offset: end });
+    }
+    p.finish(mark, JSDOC_NAMEPATH_TYPE);
+    Ok(())
+}
+
+#[total]
+fn parse_doc_parameter(p: &mut Parser) -> Step
+    ensures derivation { ty.DocParameter p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if !starts_doc_parameter(p) {
+        return Err(p.fail(1138));
+    }
+    let param = p.mark();
+    if p.at(THIS_KW) || p.at(NEW_KW) {
+        p.emit(IDENTIFIER);
+        p.expect(COLON)?;
+    }
+    prove! { ty.DocHead args.p.old p.old };
+    if p.at(MODULE_KW) {
+        parse_doc_path(p)?;
+    } else {
+        parse_doc_value(p)?;
+    }
+    p.finish(param, PARAMETER);
+    Ok(())
+}
+
+#[total]
 fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
     ensures form { result ≡ Ok tt → forms.Root mark 318 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -810,30 +857,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
     p.expect(OPEN_PAREN)?;
     while !matches!(p.kind(), CLOSE_PAREN | CLOSE_BRACKET | END_OF_FILE) {
         let before = p.token.start;
-        if !starts_doc_parameter(p) {
-            return Err(p.fail(1138));
-        }
-        let param = p.mark();
-        if p.at(THIS_KW) || p.at(NEW_KW) {
-            p.ident()?;
-            p.expect(COLON)?;
-        }
-        if p.at(MODULE_KW) {
-            let ty = p.mark();
-            p.bump();
-            if !matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
-                let end = doc_path_end(p.source, p.token.end);
-                p.token.end = end;
-                p.bump();
-                if end < p.source.len() && !matches!(p.source[end], 44 | 125) {
-                    return Err(Diagnostic { code: 1005, offset: end });
-                }
-            }
-            p.finish(ty, JSDOC_NAMEPATH_TYPE);
-        } else {
-            parse_doc_value(p)?;
-        }
-        p.finish(param, PARAMETER);
+        parse_doc_parameter(p)?;
         if !p.eat(COMMA) {
             break;
         }
