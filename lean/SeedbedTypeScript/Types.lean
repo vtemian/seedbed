@@ -161,12 +161,13 @@ inductive token.TokenKind where
 | Eof : token.TokenKind
 
 /-- [seedbed_typescript::tree::NodeKind]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 26:0-108:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 26:0-109:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.NodeKind where
 | Identifier : tree.NodeKind
 | NumberKeyword : tree.NodeKind
+| ThisKeyword : tree.NodeKind
 | TypeReference : tree.NodeId → Option tree.Items → tree.NodeKind
 | TypeParameter : tree.NodeId → tree.NodeKind
 | Parameter : tree.NodeId → Option tree.NodeId → tree.NodeKind
@@ -218,14 +219,14 @@ inductive tree.NodeKind where
   tree.NodeKind
 
 /-- [seedbed_typescript::tree::Node]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 110:0-113:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 111:0-114:1
     Visibility: public -/
 structure tree.Node where
   span : text.Span
   kind : tree.NodeKind
 
 /-- [seedbed_typescript::tree::Arena]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:0-117:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 116:0-118:1
     Visibility: public -/
 structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node

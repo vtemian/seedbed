@@ -21,6 +21,7 @@ def decodeKind (src : Source) (t : Table) (k : tree.NodeKind) : Option (Initial.
   let many := decodeItems src t
   match k with
   | .Identifier => some .identifier
+  | .ThisKeyword => some .thisKeyword
   | .NumberKeyword => some .numberKeyword
   | .TypeReference nameId args => do
     return .typeReference (← one nameId) (← args.mapM many)

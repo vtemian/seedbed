@@ -78,6 +78,7 @@ fn slot(kind: &NodeKind, field: u8, i: usize) -> Slot {
     match kind {
         NodeKind::Identifier
         | NodeKind::NumberKeyword
+        | NodeKind::ThisKeyword
         | NodeKind::NumericLiteral
         | NodeKind::RegularExpressionLiteral
         | NodeKind::SlashToken
@@ -105,11 +106,8 @@ fn slot(kind: &NodeKind, field: u8, i: usize) -> Slot {
             _ => Slot::End,
         },
         NodeKind::BinaryExpression { lhs, op, rhs } => triple(*lhs, *op, *rhs, field, i),
-        NodeKind::PropertyAccessExpression { base, name }
-        | NodeKind::JsxAttribute {
-            name: base,
-            value: name,
-        } => pair(*base, *name, field, i),
+        NodeKind::PropertyAccessExpression { base, name } => pair(*base, *name, field, i),
+        NodeKind::JsxAttribute { name, value } => pair(*name, *value, field, i),
         NodeKind::CallExpression { base, types, args } => match field {
             0 => one(*base, i),
             1 => arguments(types, i),

@@ -13,6 +13,7 @@ inductive Field (α : Type) where
 def Shape.project {α} : Shape α → String × List (String × Field α)
   | .identifier => ("Identifier", [("spelling", .spelling), ("value", .identifierValue)])
   | .numberKeyword => ("NumberKeyword", [])
+  | .thisKeyword => ("ThisKeyword", [])
   | .typeReference name args =>
     ("TypeReference", [("typeName", .child (some name)), ("typeArguments", .children args)])
   | .typeParameter name =>

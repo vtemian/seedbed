@@ -1,6 +1,6 @@
 use seedbed_typescript::{Arena, Items, MAX_DEPTH, Mode, Node, NodeId, NodeKind, Span, TokenKind};
 
-use super::{node_json, rule_row};
+use super::{Fields, node_json, rule_row};
 
 #[test]
 fn identifier_keeps_the_spelling_and_each_scalar_between_escapes() {
@@ -54,6 +54,30 @@ fn add(arena: &mut Arena, start: usize, stop: usize, kind: NodeKind) -> NodeId {
         })
         .ok()
         .unwrap()
+}
+
+#[test]
+fn jsx_this_is_a_keyword_as_a_tag_and_an_identifier_as_an_attribute() {
+    let src = b"<this this={1}/>";
+    let mut arena = Arena::empty();
+    let tag = add(&mut arena, 1, 5, NodeKind::ThisKeyword);
+    let name = add(&mut arena, 6, 10, NodeKind::Identifier);
+    let value = add(&mut arena, 12, 13, NodeKind::NumericLiteral);
+    let value = add(&mut arena, 11, 14, NodeKind::JsxExpression { value });
+    let attr = add(&mut arena, 6, 14, NodeKind::JsxAttribute { name, value });
+    let properties = Items {
+        span: Span { start: 5, stop: 14 },
+        values: vec![attr],
+        trailing_comma: false,
+    };
+    let attrs = add(&mut arena, 6, 14, NodeKind::JsxAttributes { properties });
+    let fields = Fields { src, arena: &arena };
+    let element = fields.element(tag, None, attrs).unwrap();
+    assert!(element.starts_with(r#"["tagName",{"kind":"ThisKeyword","span":[1,5],"fields":[]}]"#));
+    assert!(element.contains(r#"["name",{"kind":"Identifier","span":[6,10]"#));
+    assert!(fields.attribute(tag, value).is_err());
+    assert!(fields.property(name, tag).is_err());
+    assert!(fields.element(value, None, attrs).is_err());
 }
 
 #[test]

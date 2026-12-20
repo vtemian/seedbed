@@ -11,6 +11,7 @@ structure Items (α : Type) where
 inductive Shape (α : Type) where
   | identifier
   | numberKeyword
+  | thisKeyword
   | typeReference (name : α) (arguments : Option (Items α))
   | typeParameter (name : α)
   | parameter (name : α) (annotation : Option α)

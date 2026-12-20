@@ -7,8 +7,8 @@ namespace seedbed_typescript.tree.children
 open Spec.TypeScript Spec.TypeScript.Initial seedbed_typescript.parser
 
 def groups : NodeKind → List (List NodeId)
-  | .Identifier | .NumberKeyword | .NumericLiteral | .RegularExpressionLiteral | .SlashToken
-  | .GreaterThanGreaterThanToken | .EqualsGreaterThanToken | .EndOfFileToken => []
+  | .Identifier | .ThisKeyword | .NumberKeyword | .NumericLiteral | .RegularExpressionLiteral
+  | .SlashToken | .GreaterThanGreaterThanToken | .EqualsGreaterThanToken | .EndOfFileToken => []
   | .TypeParameter x | .ParenthesizedExpression x | .JsxExpression x
   | .VariableStatement x | .ExpressionStatement x => [ [x] ]
   | .TypeReference nameId args => [ [nameId], args.toList.flatMap fun xs => xs.values.val ]

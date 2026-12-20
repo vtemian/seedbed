@@ -26,6 +26,7 @@ pub struct Items {
 pub enum NodeKind {
     Identifier,
     NumberKeyword,
+    ThisKeyword,
     TypeReference {
         name: NodeId,
         arguments: Option<Items>,

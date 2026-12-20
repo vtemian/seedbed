@@ -60,7 +60,7 @@ def check.earlier
                 else ok b
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 135:4-141:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 136:4-142:5
     Visibility: public -/
 def tree.Arena.node
   (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
@@ -86,6 +86,7 @@ def check.attribute_name
     match attr.kind with
     | tree.NodeKind.Identifier => ok (core.result.Result.Ok none)
     | tree.NodeKind.NumberKeyword => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ThisKeyword => ok (core.result.Result.Ok none)
     | tree.NodeKind.TypeReference _ _ => ok (core.result.Result.Ok none)
     | tree.NodeKind.TypeParameter _ => ok (core.result.Result.Ok none)
     | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
@@ -252,6 +253,7 @@ def check.check_duplicate_jsx_attribute
     match node.kind with
     | tree.NodeKind.Identifier => ok (core.result.Result.Ok none)
     | tree.NodeKind.NumberKeyword => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ThisKeyword => ok (core.result.Result.Ok none)
     | tree.NodeKind.TypeReference _ _ => ok (core.result.Result.Ok none)
     | tree.NodeKind.TypeParameter _ => ok (core.result.Result.Ok none)
     | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
@@ -286,7 +288,7 @@ def check.check_duplicate_jsx_attribute
     | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
 
 /-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::of]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 182:4-188:5
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 180:4-186:5
     Visibility: public -/
 def tree.children.Children.of
   (parent : tree.NodeId) : Result tree.children.Children := do
@@ -389,7 +391,7 @@ def tree.children.optional
   | some id1 => tree.children.one id1 index
 
 /-- [seedbed_typescript::tree::children::slot]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-178:1 -/
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-176:1 -/
 def tree.children.slot
   (kind : tree.NodeKind) (field : Std.U8) (i : Std.Usize) :
   Result tree.children.Slot
@@ -397,6 +399,7 @@ def tree.children.slot
   match kind with
   | tree.NodeKind.Identifier => ok tree.children.Slot.End
   | tree.NodeKind.NumberKeyword => ok tree.children.Slot.End
+  | tree.NodeKind.ThisKeyword => ok tree.children.Slot.End
   | tree.NodeKind.TypeReference «name» args =>
     match field with
     | 0#uscalar => tree.children.one «name» i
@@ -442,8 +445,8 @@ def tree.children.slot
     match field with
     | 0#uscalar => tree.children.many properties i
     | _ => ok tree.children.Slot.End
-  | tree.NodeKind.JsxAttribute base «name» =>
-    tree.children.pair base «name» field i
+  | tree.NodeKind.JsxAttribute «name» value =>
+    tree.children.pair «name» value field i
   | tree.NodeKind.JsxExpression value => tree.children.single value field i
   | tree.NodeKind.SourceFile statements end_of_file =>
     match field with
@@ -472,7 +475,7 @@ def tree.children.slot
     | _ => ok tree.children.Slot.End
 
 /-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]: loop 0:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 194:12-209:5
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 192:12-207:5
     Visibility: public -/
 @[rust_loop]
 def tree.children.Children.next_loop
@@ -497,7 +500,7 @@ def tree.children.Children.next_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 190:4-209:5
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 188:4-207:5
     Visibility: public -/
 def tree.children.Children.next
   (self : tree.children.Children) (arena : tree.Arena) :
@@ -618,7 +621,7 @@ def check.check
   check.check_loop file.arena src walk none
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 121:4-123:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 122:4-124:5
     Visibility: public -/
 def tree.Arena.empty : Result tree.Arena := do
   ok { nodes := (alloc.vec.Vec.new tree.Node) }
@@ -871,7 +874,7 @@ def scanner.utf8.validate_utf8
   scanner.utf8.validate_utf8_loop pos bytes
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 125:4-132:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 126:4-133:5
     Visibility: public -/
 def tree.Arena.push
   (self : tree.Arena) (node : tree.Node) :
@@ -3481,6 +3484,7 @@ def parser.postfix.is_jsx
     match node.kind with
     | tree.NodeKind.Identifier => ok false
     | tree.NodeKind.NumberKeyword => ok false
+    | tree.NodeKind.ThisKeyword => ok false
     | tree.NodeKind.TypeReference _ _ => ok false
     | tree.NodeKind.TypeParameter _ => ok false
     | tree.NodeKind.Parameter _ _ => ok false

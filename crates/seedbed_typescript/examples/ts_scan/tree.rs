@@ -157,7 +157,11 @@ impl Fields<'_> {
     }
 
     fn element(&self, tag: NodeId, types: Option<&Items>, attrs: NodeId) -> io::Result<String> {
-        let name = name_json(self.src, self.arena, tag)?;
+        let tag = self.arena.node(tag).ok_or(io::ErrorKind::InvalidData)?;
+        if !matches!(tag.kind, NodeKind::Identifier | NodeKind::ThisKeyword) {
+            return Err(io::Error::other("expected a JSX tag name"));
+        }
+        let name = node_json(self.src, self.arena, tag)?;
         let types = optional_items(self.src, self.arena, types)?;
         let attrs = child_json(self.src, self.arena, attrs)?;
         Ok(format!(
@@ -234,6 +238,7 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
     let (kind, fields) = match &node.kind {
         NodeKind::Identifier => ("Identifier", view.identifier(node.span)?),
         NodeKind::NumberKeyword => ("NumberKeyword", String::new()),
+        NodeKind::ThisKeyword => ("ThisKeyword", String::new()),
         NodeKind::TypeReference { name, arguments } => {
             ("TypeReference", view.reference(*name, arguments.as_ref())?)
         }
