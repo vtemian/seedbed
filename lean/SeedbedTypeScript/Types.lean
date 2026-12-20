@@ -357,4 +357,26 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
+/-- [seedbed_typescript::scanner::escape::EscapeForm]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 6:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.escape.EscapeForm where
+| Fixed : scanner.escape.EscapeForm
+| Braced : scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::escape::UnicodeEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 11:0-15:1
+    Visibility: public -/
+structure scanner.escape.UnicodeEscape where
+  value : Std.U32
+  next : Std.Usize
+  form : scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::escape::HexRun]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 17:0-20:1 -/
+structure scanner.escape.HexRun where
+  value : Std.U32
+  next : Std.Usize
+
 end seedbed_typescript

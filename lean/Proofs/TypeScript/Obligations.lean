@@ -36,6 +36,8 @@ def implementations : List Implementation :=
     [⟨"white_space", by decide⟩, ⟨"line_terminator", by decide⟩, ⟨"single_line_comment", by decide⟩,
      ⟨"multi_line_comment", by decide⟩, ⟨"hashbang", by decide⟩],
     `seedbed_typescript.scanner.trivia.scan_trivia⟩,
+   ⟨.unicode_escape, [⟨"fixed", by decide⟩, ⟨"braced", by decide⟩],
+    `seedbed_typescript.scanner.escape.scan_unicode_escape⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

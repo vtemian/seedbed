@@ -34,6 +34,7 @@ pub use crate::parser::types::{
 pub use crate::parser::variable::parse_variable_statement;
 pub use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line, terminal};
 pub use crate::scanner::conflict::scan_conflict_marker;
+pub use crate::scanner::escape::{EscapeForm, UnicodeEscape, scan_unicode_escape};
 pub use crate::scanner::identifier::{is_identifier_part, is_identifier_start};
 pub use crate::scanner::space::{scan_line_terminator, scan_white_space, space_run};
 pub use crate::scanner::trivia::{scan_leading, scan_source_start, scan_trivia};

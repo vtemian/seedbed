@@ -54,6 +54,8 @@ type.reference	seedbed_typescript.parser.types.parse_type
 type_arguments.list	seedbed_typescript.parser.types.parse_type_arguments
 type_parameter.plain	seedbed_typescript.parser.types.parse_type_parameter
 type_parameters.list	seedbed_typescript.parser.types.parse_type_parameters
+unicode_escape.braced	seedbed_typescript.scanner.escape.scan_unicode_escape
+unicode_escape.fixed	seedbed_typescript.scanner.escape.scan_unicode_escape
 utf8_sequence.ascii	seedbed_typescript.scanner.utf8.scan_utf8_sequence
 utf8_sequence.four_byte	seedbed_typescript.scanner.utf8.scan_utf8_sequence
 utf8_sequence.three_byte	seedbed_typescript.scanner.utf8.scan_utf8_sequence

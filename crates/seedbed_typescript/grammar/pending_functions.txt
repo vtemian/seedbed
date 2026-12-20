@@ -5,5 +5,3 @@ identifier_start.escaped
 identifier_start.raw
 type_assertion.angle
 type_parameter.constrained
-unicode_escape.braced
-unicode_escape.fixed
