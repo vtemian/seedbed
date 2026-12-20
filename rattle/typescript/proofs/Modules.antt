@@ -277,3 +277,59 @@ pub parser-types-parse_constituent-returns-clause-derivation :
     needs.parser-types-parse_constituent-returns-clause-derivation-goal
 parser-types-parse_constituent-returns-clause-derivation known =
     joins.operand (grind) (grind)
+
+pub parser-types-parse_union-loop-p-init :
+    needs.parser-types-parse_union-loop-p-init-goal
+parser-types-parse_union-loop-p-init known =
+    (grind, grind with_elements, grind with_elements, joins.begin (grind))
+
+pub parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation :
+    needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation-goal
+parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation known =
+    joins.rejected known.loop-p.invariant.3 (grind)
+
+pub parser-types-parse_union-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_union-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_union-returns-in_err-progress-clause-derivation known =
+    joins.stalled {x = known.borrow-parse_intersection.new} known.loop-p.invariant.3
+        (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_union-loop-p-preserved :
+    needs.parser-types-parse_union-loop-p-preserved-goal
+parser-types-parse_union-loop-p-preserved known =
+    (grind, grind with_elements, grind,
+     joins.more {x = known.borrow-parse_intersection.new} known.loop-p.invariant.3 (grind) (grind) (grind))
+
+pub parser-types-parse_union-returns-clause-derivation :
+    needs.parser-types-parse_union-returns-clause-derivation-goal
+parser-types-parse_union-returns-clause-derivation known =
+    joins.done {x = known.borrow-parse_intersection.new} known.loop-p.invariant.3
+        (grind) (grind) (grind)
+
+pub parser-types-parse_intersection-loop-p-init :
+    needs.parser-types-parse_intersection-loop-p-init-goal
+parser-types-parse_intersection-loop-p-init known =
+    (grind, grind with_elements, grind with_elements, joins.begin (grind))
+
+pub parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation :
+    needs.parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation-goal
+parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation known =
+    joins.rejected known.loop-p.invariant.3 (grind)
+
+pub parser-types-parse_intersection-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_intersection-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_intersection-returns-in_err-progress-clause-derivation known =
+    joins.stalled {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3
+        (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_intersection-loop-p-preserved :
+    needs.parser-types-parse_intersection-loop-p-preserved-goal
+parser-types-parse_intersection-loop-p-preserved known =
+    (grind, grind with_elements, grind,
+     joins.more {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3 (grind) (grind) (grind))
+
+pub parser-types-parse_intersection-returns-clause-derivation :
+    needs.parser-types-parse_intersection-returns-clause-derivation-goal
+parser-types-parse_intersection-returns-clause-derivation known =
+    joins.done {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3
+        (grind) (grind) (grind)

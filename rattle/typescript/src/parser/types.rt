@@ -397,32 +397,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
         p.leave();
         return Ok(());
     } else {
-        let mut union = p.eat(BAR);
-        loop {
-            let before = p.token.start;
-            let item = p.mark();
-            let mut intersection = p.eat(AMPERSAND);
-            loop {
-                let before = p.token.start;
-                parse_constituent(p, conditional, union, intersection)?;
-                if !p.eat(AMPERSAND) {
-                    break;
-                }
-                intersection = true;
-                p.progress(before)?;
-            }
-            if intersection {
-                p.finish(item, INTERSECTION_TYPE);
-            }
-            if !p.eat(BAR) {
-                break;
-            }
-            union = true;
-            p.progress(before)?;
-        }
-        if union {
-            p.finish(mark, UNION_TYPE);
-        }
+        parse_union(p, conditional)?;
         if conditional && !p.line && p.eat(EXTENDS_KW) {
             type_expression(p, false)?;
             p.expect(QUESTION)?;
@@ -433,6 +408,54 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
         }
     }
     p.leave();
+    Ok(())
+}
+
+#[total]
+fn parse_union(p: &mut Parser, conditional: bool) -> Step
+    ensures derivation { joins.Union links.BaseType conditional p.old p.new result }
+    ensures form { result ≡ Ok tt → expr.Builds joins.UnionType p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let mut union = p.eat(BAR);
+    loop {
+        let before = p.token.start;
+        parse_intersection(p, conditional, union)?;
+        if !p.eat(BAR) {
+            break;
+        }
+        union = true;
+        p.progress(before)?;
+    }
+    if union {
+        p.finish(mark, UNION_TYPE);
+    }
+    Ok(())
+}
+
+#[total]
+fn parse_intersection(p: &mut Parser, conditional: bool, union: bool) -> Step
+    ensures derivation { joins.Intersection links.BaseType conditional union p.old p.new result }
+    ensures form { result ≡ Ok tt → expr.Builds joins.IntersectionType p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let mut intersection = p.eat(AMPERSAND);
+    loop {
+        let before = p.token.start;
+        parse_constituent(p, conditional, union, intersection)?;
+        if !p.eat(AMPERSAND) {
+            break;
+        }
+        intersection = true;
+        p.progress(before)?;
+    }
+    if intersection {
+        p.finish(mark, INTERSECTION_TYPE);
+    }
     Ok(())
 }
 

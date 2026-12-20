@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Declarations as decl
 from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
@@ -359,12 +360,22 @@ parser-types-parse_type-size p _ = (256 - p.old.depth) * 14 + 1
 abbrev pub parser-types-type_expression-size : MutValue Parser → Bool → ℕ
 parser-types-type_expression-size p _ = (256 - p.old.depth) * 14 + 0
 
-abbrev pub parser-types-type_expression {𝓁} : given.parser-types-type_expression-given {𝓁, _}
-parser-types-type_expression = record {
-  loop-p = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old);
+abbrev pub parser-types-parse_union-size : MutValue Parser → Bool → ℕ
+parser-types-parse_union-size p _ = (256 - p.old.depth) * 14 + 13
+
+abbrev pub parser-types-parse_union {𝓁} : given.parser-types-parse_union-given {𝓁, _}
+parser-types-parse_union = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old) × joins.Prefix 52 (joins.Intersection links.BaseType now.args.conditional) now.args.p.old now.union now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-p-else-function_type = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → now.item ≡ mark now.args.p.old) × (now.intersection ≡ false → mark now.p.old ≡ now.item);
-  loop-p-else-function_type-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_intersection-size : MutValue Parser → Bool → Bool → ℕ
+parser-types-parse_intersection-size p _ _ = (256 - p.old.depth) * 14 + 12
+
+abbrev pub parser-types-parse_intersection {𝓁} : given.parser-types-parse_intersection-given {𝓁, _}
+parser-types-parse_intersection = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × (now.intersection ≡ false → mark now.p.old ≡ mark now.args.p.old) × joins.Prefix 51 (joins.Constituent links.BaseType now.args.conditional now.args.union) now.args.p.old now.intersection now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
 abbrev pub parser-types-parse_constituent-size : MutValue Parser → Bool → Bool → Bool → ℕ

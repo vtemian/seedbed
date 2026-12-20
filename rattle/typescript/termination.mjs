@@ -13,8 +13,8 @@ const ranks = [
   'parse_base parse_chain',
   'parse_heritage parse_left parse_operand',
   'heritage parse_constituent parse_unary',
-  'parse_class type_declaration',
-  'parse_declaration'
+  'parse_class parse_intersection type_declaration',
+  'parse_declaration parse_union'
 ]
 const rank = new Map(ranks.flatMap((row, i) => row.split(' ').map(name => [name, i])))
 const types = { '&mut Parser': 'MutValue Parser', Mark: 'Mark', usize: 'ℕ', bool: 'Bool' }
@@ -22,7 +22,6 @@ const loopNames = {
   parse_attribute_list: ['more'],
   parse_binary: ['op'],
   parse_chain: ['constructor'],
-  type_expression: ['p', 'p-else-function_type'],
   parse_jsdoc_function: ['p', 'p-then-at'],
   heritage: ['p', 'separated']
 }
@@ -40,6 +39,7 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Links as links',
   'use Rattle.seedbed_typescript.specs.Atoms as atoms',
   'use Rattle.seedbed_typescript.specs.Types as ty',
+  'use Rattle.seedbed_typescript.specs.Unions as joins',
   'use Rattle.seedbed_typescript.specs.Signatures as sigs',
   'use Rattle.seedbed_typescript.specs.Declarations as decl',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
@@ -66,7 +66,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       const fallback = cursor === 'before' ? 'p' : cursor
       const loop = 'loop-' + (loopNames[fn]?.[i] ?? (fallback + (i && cursor === 'p' ? '-2' : '')))
       let invariant = 'now.p.old.depth ≡ now.args.p.old.depth'
-      if (['module', 'parse_binding', 'type_expression', 'parse_binary'].includes(fn)) {
+      if (['module', 'parse_binding', 'parse_binary'].includes(fn)) {
         invariant = 'now.args.p.old.depth < 256 × ' + invariant + ' + 1'
       }
       invariant += ' × Frame now.args.p.old now.p.old'
@@ -98,11 +98,12 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_tuple') invariant += ' × ty.TuplePrefix now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old × links.TypePrefix now.args.p.old now.p.old'
-      if (fn === 'type_expression') {
-        invariant += i === 0
-          ? ' × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old)'
-          : ' × (now.union ≡ false → now.item ≡ mark now.args.p.old)' +
-            ' × (now.intersection ≡ false → mark now.p.old ≡ now.item)'
+      if (fn === 'parse_union' || fn === 'parse_intersection') {
+        const [active, part] = fn === 'parse_union'
+          ? ['union', '52 (joins.Intersection links.BaseType now.args.conditional)']
+          : ['intersection', '51 (joins.Constituent links.BaseType now.args.conditional now.args.union)']
+        invariant += ' × (now.' + active + ' ≡ false → mark now.p.old ≡ mark now.args.p.old)' +
+          ' × joins.Prefix ' + part + ' now.args.p.old now.' + active + ' now.p.old'
       }
       let measure = '18446744073709551616 - now.p.token.start'
       if (cursor === 'end') measure = 'length now.p.source.now - now.end'
