@@ -22,6 +22,8 @@ verify:
 	$(PORT) dump "$(PROOFS)/implementation" --implementation
 	$(PORT) check "$(PROOFS)/implementation" "$(PROOFS)/implementation-result" \
 		--against "$(PROOFS)/reference-result"
+	$(PYTHON) ../tools/native_model.py "$(PROOFS)/implementation" "$(PROOFS)/implementation-result" \
+		--rattle "$(RATTLE)" --jobs "$(JOBS)"
 	$(PORT) dump "$(PROOFS)/shared" --module TextEq --module Transport
 	$(PORT) check "$(PROOFS)/shared" "$(PROOFS)/shared-result"
 	$(PYTHON) ../tools/compare_lean.py "$(PROOFS)/reference" "$(PROOFS)/implementation"

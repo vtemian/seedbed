@@ -222,8 +222,9 @@ make -C rattle verify
 ```
 
 The target checks both full exports in AnTT, proves the shared helper
-equivalence, compares the required statements, checks the 23 linked
-contracts and compares the optimized builds and quoted MIR. It leaves
+equivalence, compares the required statements, checks the 23 Rust
+reference contracts and the direct implementation contracts, and
+compares the optimized builds and quoted MIR. It leaves
 the results in `.tools/rattle-verification`. For another run, set `PROOFS`
 to a fresh directory. Set `RATTLE` to the compiler checkout containing
 `antt/` and `rattle/`. Paths are relative to the `rattle/` directory.
@@ -656,6 +657,25 @@ two single-variant enums translated as records. It maps vectors in order,
 preserves absent values and reconstructs the native node ID wrapper.
 These definitions let a contract compare whole values. They do not prove
 that a particular function returns the projected value.
+
+Run the direct proof with the implementation dump and its checked result.
+
+```sh
+python3.14 tools/native_model.py .tools/implementation .tools/implementation-result
+```
+
+In `linked/Results.antt`, `Agrees` quantifies over each extracted input
+that projects to the native argument. It requires the extracted computation
+to return a value whose projection equals the actual native output.
+The outer return is separate from the parser's own success or error.
+
+The first links cover `widen` and `memo_found`. They preserve the entire
+32-bit index and both fields of a cached match. Unknown and failed entries
+both yield a successful lookup with no match. The build rechecks the
+imported AnTT definitions and compares the linked and ordinary benchmarks
+byte for byte. It saves the axiom list as `implementation.verdict.axioms`.
+These links cover individual calls. A whole-file native result proof
+still requires the intervening functions.
 
 ## Comparing the two Rattle builds
 

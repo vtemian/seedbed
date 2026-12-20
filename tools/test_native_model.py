@@ -1,0 +1,47 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import native_model
+import port_runtime
+
+WIDEN = """#[total]
+fn widen(value: u32) -> usize
+    ensures { result ≡ value }
+{
+    value as usize
+}
+"""
+
+
+class ImplementationLinks(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.source = self.root / "src/parser/action.rt"
+        self.source.parent.mkdir(parents=True)
+        self.lib = self.root / "proofs/Lib.antt"
+        self.lib.parent.mkdir()
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n    other-goal\n")
+
+    def link(self):
+        native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
+
+    def test_inserts_proof_only_in_named_function(self):
+        source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"
+        source += WIDEN.replace("widen", "other") + "\n" + WIDEN
+        self.source.write_text(source)
+        self.link()
+        linked = self.source.read_text()
+        self.assertIn(WIDEN.replace("widen", "other"), linked)
+        self.assertIn("ensures model { direct.Widen value result }", linked)
+        self.assertEqual(port_runtime.erase("parser/action", source), port_runtime.erase("parser/action", linked))
+        self.assertIn("parser-action-widen-returns-clause-model-goal", self.lib.read_text())
+
+    def test_declines_a_changed_or_ambiguous_signature(self):
+        for body in [WIDEN.replace("widen", "other"), WIDEN.replace("#[total]", ""), WIDEN * 2]:
+            self.source.write_text(body)
+            with self.assertRaisesRegex(ValueError, "total definition"):
+                self.link()
+            self.assertEqual(body, self.source.read_text())
