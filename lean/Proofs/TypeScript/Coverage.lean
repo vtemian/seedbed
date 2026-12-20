@@ -26,6 +26,7 @@ import Proofs.TypeScript.Parser.NameRole
 import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.Parse
 import Proofs.TypeScript.Parser.ParseCorrect
+import Proofs.TypeScript.Parser.PlainKeywords
 import Proofs.TypeScript.Parser.PrimaryAtom
 import Proofs.TypeScript.Parser.PropertyName
 import Proofs.TypeScript.Parser.Statement
@@ -504,6 +505,13 @@ theorem coverage.end_of_file : ∀ (src : Slice U8) (s : parser.Parser) (pos : U
         (parser.file.eofReply (specSource src) (specMode s.mode) pos.val) ⦄ :=
   @parser.file.end_of_file_spec
 
+open Spec.TypeScript in
+theorem coverage.first_keyword_escape : ∀ (src : Slice U8) {a : tree.Arena}
+    {id : tree.NodeId} {v : Initial.Node} (_ : parser.Means (specSource src) a id v),
+    parser.keyword.first_keyword_escape src a id ⦃ r =>
+      r.map (·.val) = Initial.firstKeywordEscape (specSource src) v ⦄ :=
+  @parser.keyword.first_keyword_escape_spec
+
 theorem coverage.run_file : ∀ (src : Slice U8) (s : parser.Parser) (depth : Usize)
     (_ : s.log.Valid) (_ : U32.max < Usize.max),
     parser.file.run_file src s depth ⦃ r out =>
@@ -514,6 +522,16 @@ theorem coverage.run_file : ∀ (src : Slice U8) (s : parser.Parser) (depth : Us
 theorem coverage.parse : ∀ (src : Slice U8) (mode : token.Mode) (_ : U32.max < Usize.max),
     parser.file.parse src mode ⦃ r => parser.file.ParsePost src mode r ⦄ :=
   @parser.file.parse_spec
+
+open Spec.TypeScript in
+theorem coverage.syntax_keywords_plain : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max) (t : tree.Tree) (_ : parser.file.parse src mode = ok (.Ok t)),
+    ∃ root, parser.Means (specSource src) t.arena t.root root ∧
+      ∀ n ∈ root.preorder, ∀ (id : IdentifierName) (w : Word),
+        identifierName (specSource src) n.span.start = .ok (some id) →
+        lookupWord id.value = some w → n.kind.syntaxKeyword = some w.kind →
+        id.fixed = false ∧ id.braced = false :=
+  @parser.file.syntax_keywords_plain
 
 theorem coverage.trace_rebuilds_source : ∀ (src : Slice U8) (mode : token.Mode)
     (_ : U32.max < Usize.max) (t : tree.Tree) (_ : parser.file.parse src mode = ok (.Ok t)),

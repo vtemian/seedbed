@@ -279,10 +279,8 @@ through `scan` and the token trace. The ordinary goal reads `#if-x` as the priva
 identifier `#if`. The JSX tag goal reads all five bytes as one identifier. Both
 report `#1` at the hash. `make ts-scan-probes` checks all 84 words in both dialects
 after a comment and a line break, including both escape forms.
-Compiler probes check bindings and TS1260 when a production consumes an escaped
-word as a syntax keyword. Dotted properties allow escaped keywords. A JSX tag or
-attribute name containing an escape is a syntax error at the name's first byte
-(TS17021). In `<this this={1}/>` the tag is a `ThisKeyword` node and the
+A JSX tag or attribute name containing an escape is a syntax error at the name's
+first byte (TS17021). In `<this this={1}/>` the tag is a `ThisKeyword` node and the
 attribute name is an `Identifier`. Both tokens keep the `kwThis` kind.
 
 `Initial.NameRole.accepts` distinguishes ordinary names, property names and
@@ -293,6 +291,21 @@ original kind and flags. Run `make ts-generate` to update `src/name_role.rs`.
 kind. `make ts-words` compares the roles with compiler parses of each word.
 The Rust generator and the tree comparison tools read the same role flags from
 `tools/typescript/Tokens.lean`.
+
+A type annotation can use `if<T>` as a reference. At the start of each type
+argument, `Initial.typeArgument` excludes reserved words used as reference names.
+`Box<if<T>>` and `Box<T, class>` fail this check. `Box<type, as>` passes.
+
+After parsing through EOF, `Initial.finishFile` checks reachable nodes in preorder.
+The first escaped syntax keyword (`const`, `if` or the primitive type `number`)
+produces `syntaxError` at the keyword's first byte (TS1260). The spelling
+`n\u0075mber` is legal as a binding or dotted property. Dotted properties also
+allow escaped reserved words such as `obj.\u0069f`. On well-formed trees,
+`first_keyword_escape_spec` proves that Rust reports the same optional byte
+offset as Lean's `firstKeywordEscape`. For a successful Rust parse,
+`syntax_keywords_plain` proves that when an identifier at a reachable node's
+start spells its syntax keyword, both escape flags are false.
+Run `make ts-ast ONLY=keyword` for the keyword escape fixtures.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
