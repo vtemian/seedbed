@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Parser.EndOfFile
 import Proofs.TypeScript.Parser.File
+import Proofs.TypeScript.Parser.KeywordEscape
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.file
@@ -41,7 +42,13 @@ theorem run_file_spec (src : Slice U8) (s : Parser) (depth : Usize)
   unfold Means at hend
   unfold ItemsRel at hlist
   simp
-  apply Parser.parser_node_body _ _ _ _ _ h32 vu
-  simp [decodeNode, decodeKind, specSpan, hlist, hend, heof.bounds.2]
+  let file := Node.mk ⟨0, eof.span.stop.val⟩ (.sourceFile xs last)
+  apply Parser.parser_child (specSource src) _ _ _ file h32 vu
+  · simp [decodeNode, decodeKind, specSpan, hlist, hend, heof.bounds.2, file]
+  · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+  intro id w _ vw _ hfile
+  simp
+  step with keyword.first_keyword_escape_spec src hfile as ⟨pos, hp⟩
+  cases pos <;> simp [Post, finishFile, ← hp, NodeRel, specSpan, Node.span, vw, hfile, file]
 
 end seedbed_typescript.parser.file

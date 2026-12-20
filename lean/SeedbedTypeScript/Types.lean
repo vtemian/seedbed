@@ -375,7 +375,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 98:0-102:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 99:0-103:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -383,7 +383,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 63:0-66:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:0-67:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -476,7 +476,7 @@ structure scanner.escape.UnicodeEscape where
   form : scanner.escape.EscapeForm
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 23:0-26:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:0-27:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -492,7 +492,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 68:0-71:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 69:0-72:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span

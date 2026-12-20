@@ -19,7 +19,7 @@ theorem parse_eq (src : Source) (mode : Mode) (depth : Nat) :
       | none =>
         bindReply (cutReply 0 (run grammar src depth .file ⟨mode⟩ 0)) fun stmts q =>
         bindReply (eofReply src mode q) fun eof stop =>
-        .hit (.mk ⟨0, stop⟩ (.sourceFile stmts eof)) stop {} := by
+        finishFile src (.mk ⟨0, stop⟩ (.sourceFile stmts eof)) stop {} := by
   unfold Initial.parse runFile
   cases validateUtf8 src 0 <;> try rfl
   cases run grammar src depth .file ⟨mode⟩ 0 with
@@ -28,8 +28,8 @@ theorem parse_eq (src : Source) (mode : Mode) (depth : Nat) :
     cases hs : scan src q .normal mode with
     | error => simp [bindReply, cutReply, eofReply, hs]
     | ok t =>
-      by_cases he : t.kind = .eof <;>
-        simp [bindReply, cutReply, eofReply, hs, he, Derivation.append]
+      by_cases he : t.kind = .eof <;> simp [bindReply, cutReply, eofReply, hs, he, finishFile]
+      split <;> simp [Derivation.append]
 
 theorem parse_ne_miss (src : Source) (mode : Mode) (depth : Nat) :
     Initial.parse src mode depth ≠ .fail .miss := by
@@ -44,6 +44,7 @@ theorem parse_ne_miss (src : Source) (mode : Mode) (depth : Nat) :
     · simp
     · split <;> simp
   · intro eof stop
-    simp
+    unfold finishFile
+    split <;> simp
 
 end seedbed_typescript.parser.file

@@ -72,7 +72,11 @@ theorem fuel_enough (src : Source) (mode : Mode) (depth : Nat) (hd : fuel src �
     simp only
     cases scan src q .normal mode with
     | error => trivial
-    | ok t => by_cases ht : t.kind = .eof <;> simp [ht, Finished]
+    | ok t =>
+      by_cases ht : t.kind = .eof
+      · simp [ht, finishFile]
+        split <;> trivial
+      · simp [ht, Finished]
 
 def parseFile (src : Source) (mode : Mode) : Reply Node :=
   parse src mode (fuel src)

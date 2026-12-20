@@ -1,6 +1,7 @@
 import Spec.TypeScript.Rules.Expressions
 import Spec.TypeScript.EvalDepth
 import Spec.TypeScript.EvalTrace
+import Spec.TypeScript.KeywordEscape
 import Spec.TypeScript.Lexical.Utf8
 
 namespace Spec.TypeScript.Initial
@@ -40,6 +41,11 @@ def grammar : Grammar Value
   | .variable_statement => some variableStatement
   | r => expressionGrammar r
 
+def finishFile (src : Source) (file : Node) (stop : Nat) (trace : Derivation) : Reply Node :=
+  match firstKeywordEscape src file with
+  | some pos => .fail (.syntaxError pos)
+  | none => .hit file stop trace
+
 def parse (src : Source) (mode : Mode) (depth : Nat) : Reply Node :=
   match validateUtf8 src 0 with
   | some d => .fail (.lexical d)
@@ -48,12 +54,12 @@ def parse (src : Source) (mode : Mode) (depth : Nat) : Reply Node :=
     | .fail reason => .fail reason
     | .hit (statements, eof) next trace =>
       let file := Node.mk ⟨0, next⟩ (.sourceFile statements (.mk eof.span .endOfFileToken))
-      .hit file next trace
+      finishFile src file next trace
 
 variable {src : Source} {mode : Mode} {depth : Nat} {tree : Node} {next : Nat} {trace : Derivation}
 
-theorem parse_trace (h : parse src mode depth = .hit tree next trace) :
-    next = src.length ∧ tree.span = ⟨0, src.length⟩ ∧
+private theorem parse_success (h : parse src mode depth = .hit tree next trace) :
+    firstKeywordEscape src tree = none ∧ next = src.length ∧ tree.span = ⟨0, src.length⟩ ∧
     replay src 0 (trace.tokens.map Token.goal) mode = some trace.tokens := by
   rw [parse] at h
   split at h
@@ -62,8 +68,21 @@ theorem parse_trace (h : parse src mode depth = .hit tree next trace) :
   · contradiction
   next statements eof stop logged hr =>
     obtain ⟨he, _, ht⟩ := runFile_replay hr
-    cases h
-    exact ⟨he, congrArg (Span.mk 0) he, ht⟩
+    simp only [finishFile] at h
+    split at h
+    · contradiction
+    next hk =>
+      cases h
+      exact ⟨hk, he, congrArg (Span.mk 0) he, ht⟩
+
+theorem parse_no_keyword_escape (h : parse src mode depth = .hit tree next trace) :
+    firstKeywordEscape src tree = none :=
+  (parse_success h).1
+
+theorem parse_trace (h : parse src mode depth = .hit tree next trace) :
+    next = src.length ∧ tree.span = ⟨0, src.length⟩ ∧
+    replay src 0 (trace.tokens.map Token.goal) mode = some trace.tokens :=
+  (parse_success h).2
 
 theorem parse_rebuild (h : parse src mode depth = .hit tree next trace) :
     Spec.TypeScript.rebuild src trace.tokens = src :=
