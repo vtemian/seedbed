@@ -292,8 +292,8 @@ a copy of the dump directory, the same Rattle revision as above, Python
 3.14 and Cargo. The dump records the hashes of the Rust library, grammar,
 Lean sources, proof adapters and export tools. Checking rejects missing,
 changed or added inputs. Regenerate older dumps without this inventory.
-Use fresh directories
-for each dump and result. Run these commands from the repository root.
+Use fresh directories for each dump and result. Run these commands from
+the repository root.
 
 ```sh
 (cd .tools/rattle/antt && cargo build --locked --release -p antt -p antt-core)
@@ -308,6 +308,16 @@ both libraries with the specialized grammar in the dump directory. Set
 requires every theorem in `theorems.txt`, the specification of every
 reachable parser rule and `tokenize_then_parse_checked_correct`.
 The checker looks for these theorems again in the generated AnTT terms.
+Both full exports also give the anonymous Lean examples names in the
+temporary sources. The checker requires proof terms for each of the 472
+examples. For lexical examples involving UTF-8 literals, Lean rewrites
+the round trip through a string with `String.toList_ofList` before
+evaluating the original proposition. The column limit example uses
+definitional equality to avoid deciding equality on two large numbers.
+Run the examples separately with
+`dump .tools/example-proofs --examples` and
+`check .tools/example-proofs .tools/example-result`.
+
 To limit memory use, the driver splits the large `SeedbedPython.Funs` module
 at declaration boundaries and updates its importers. Each signature and
 proof term stays intact. The original drafts remain in `out/unsplit`.
@@ -330,7 +340,7 @@ run writes the checked statements and their assumptions to `statements`.
 
 Use `dump .tools/lexer-proofs --lexical` followed by
 `check .tools/lexer-proofs .tools/lexer-result` to check the tokenizer,
-its lexical specification and the examples. This includes
+its lexical specification and the named lexical theorems. This includes
 `Proofs.Lexical.Lines.tokenize_correct`, which relates the Rust tokenizer's
 result, including errors, to `Spec.Lexical.tokens` for inputs satisfying
 `2 * source.length + 2 ≤ Usize.max`. For dumps that depend on the identifier

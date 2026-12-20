@@ -16,6 +16,7 @@ from pathlib import Path
 import check_grammar
 import link_rattle
 import port_chunks
+import port_examples
 import port_grammar
 import port_replay
 import port_runtime
@@ -204,6 +205,8 @@ def all_sources(specialized):
         text = specialized.get(module)
         if text is None:
             text = LEAN.joinpath(*module.split(".")).with_suffix(".lean").read_text()
+        if module.startswith("Spec."):
+            text, _ = port_examples.named(module, text)
         sources[module] = port_specialize.rewrite(module, text)
     return sources
 
@@ -233,10 +236,12 @@ def compile_implementation(folder, compiler, env):
         )
 
 
-def compile_grammar(folder, lean, env, complete, implementation=False):
+def compile_grammar(folder, lean, env, complete, implementation=False, examples_only=False):
     sources, iso = port_grammar.grammar(LEAN)
     if complete:
         sources = all_sources(sources)
+        if examples_only:
+            sources = {m: text for m, text in sources.items() if m.startswith("Spec.")}
     source = folder / "grammar"
     source.mkdir()
     (source / "Iso.lean").write_text(iso)
@@ -278,7 +283,8 @@ def export_terms(tools, folder, options, args):
                     check=True,
                 )
         if args.grammar or args.specialize:
-            compile_grammar(folder, lean, model, complete=args.specialize, implementation=args.implementation)
+            compile_grammar(folder, lean, model, complete=args.specialize,
+                            implementation=args.implementation, examples_only=args.examples)
         for prefix in PREFIXES:
             options.extend(["-k", prefix])
         subprocess.run(
@@ -320,11 +326,20 @@ def check_coverage(roots, required=None):
         raise SystemExit("missing required proofs: " + ", ".join(sorted(missing)))
 
 
-def check_draft(draft, names, modules):
+def check_examples(roots, modules):
+    examples = port_examples.inventory(LEAN)
+    required = {name for mod, names in examples.items() if not modules or mod in modules for name in names}
+    check_coverage(roots, required)
+
+
+def check_draft(draft, names, modules, specialized=False):
     if names:
         check_coverage(set(port_chunks.theorem_names(draft, None)), names)
-    elif not modules:
-        check_coverage(set(port_chunks.theorem_names(draft)))
+    elif not modules or specialized:
+        roots = set(port_chunks.theorem_names(draft))
+        if not modules:
+            check_coverage(roots)
+        check_examples(roots, modules)
     elif modules == ["TextEq", "Transport"]:
         check_coverage(set(port_chunks.theorem_names(draft, modules)), {
             "seedbed_python.text_is_eq_same_text",
@@ -340,8 +355,11 @@ def export_proofs(args, tools, options):
     check_sources(sources)
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
-    if not args.module and not args.theorem:
-        check_coverage(set((folder / "roots.txt").read_text().splitlines()))
+    if not args.theorem and args.specialize:
+        roots = set((folder / "roots.txt").read_text().splitlines())
+        if not args.module:
+            check_coverage(roots)
+        check_examples(roots, args.module)
     manifest = {
         "grammar": args.grammar or args.specialize,
         "modules": args.module,
@@ -364,6 +382,9 @@ def select_scope(args):
         args.module = port_grammar.MODULES
     if args.lexical:
         args.module = lexical_modules()
+    if args.examples:
+        args.module = list(port_examples.inventory(LEAN))
+        args.specialize = True
     if not (args.module or args.theorem):
         args.specialize = True
     if args.specialize and args.module in ADAPTERS:
@@ -443,7 +464,7 @@ def check(args, tools):
     if manifest.get("grammar"):
         port_chunks.split(draft)
         env.setdefault("BATCH_MB", "24")
-    check_draft(draft, names, manifest["modules"])
+    check_draft(draft, names, manifest["modules"], manifest["grammar"])
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
@@ -473,6 +494,7 @@ def main():
         "--lexical", action="store_true", help="check the tokenizer and lexical rules"
     )
     scope.add_argument("--grammar", action="store_true", help="check the smaller grammar subset")
+    scope.add_argument("--examples", action="store_true", help="export the specification examples")
     scope.add_argument("--native", action="store_true", help="export the models for --link")
     scope.add_argument("--module", action="append", default=[])
     scope.add_argument("--theorem", action="append", default=[])

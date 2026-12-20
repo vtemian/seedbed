@@ -133,7 +133,7 @@ class SpecializedProofs(unittest.TestCase):
 
     def scope(self, **changes):
         args = Namespace(
-            module=[], theorem=[], lexical=False, grammar=False, native=False, specialize=False
+            module=[], theorem=[], lexical=False, grammar=False, native=False, specialize=False, examples=False
         )
         vars(args).update(changes)
         options = port.select_scope(args)
@@ -153,6 +153,9 @@ class SpecializedProofs(unittest.TestCase):
         port.build_modules(sources, lambda name: None, 2)
 
     def test_subset_and_named_exports(self):
+        args, _ = self.scope(examples=True)
+        self.assertTrue(args.specialize)
+        self.assertIn("Spec.Lexical.TokenExamples", args.module)
         args, _ = self.scope(grammar=True)
         self.assertEqual(args.module, port_grammar.MODULES)
         self.assertFalse(args.specialize)
