@@ -244,6 +244,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Lexical.StringCharacter, `seedbed_typescript.coverage.scan_string_character⟩,
    ⟨none, `seedbed_typescript.scanner.string.replay_string_unit_spec,
     `Proofs.TypeScript.Lexical.StringReplay, `seedbed_typescript.coverage.replay_string_unit⟩,
+   ⟨some (.whole .string_literal), `seedbed_typescript.scanner.string.scan_string_literal_spec,
+    `Proofs.TypeScript.Lexical.StringLiteral, `seedbed_typescript.coverage.scan_string_literal⟩,
    ⟨none, `seedbed_typescript.scanner.scan_correct, `Proofs.TypeScript.Lexical.Scan,
     `seedbed_typescript.coverage.scan_correct⟩,
    ⟨none, `seedbed_typescript.scanner.scan_line_break_iff, `Proofs.TypeScript.Lexical.ScanBreak,

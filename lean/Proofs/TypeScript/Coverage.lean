@@ -23,6 +23,7 @@ import Proofs.TypeScript.Lexical.Start
 import Proofs.TypeScript.Lexical.StringCharacter
 import Proofs.TypeScript.Lexical.StringEscape
 import Proofs.TypeScript.Lexical.StringHex
+import Proofs.TypeScript.Lexical.StringLiteral
 import Proofs.TypeScript.Lexical.StringReplay
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
@@ -272,6 +273,11 @@ theorem coverage.replay_string_unit :
         (Spec.TypeScript.replayStringUnit (specSource src) pos.val stop.val
           (scanner.string.specQuote quote)).map (fun u => (u.units, u.next)) ⦄ :=
   @scanner.string.replay_string_unit_spec
+
+theorem coverage.scan_string_literal : ∀ (src : Slice U8) (pos : Usize),
+    scanner.string.scan_string_literal src pos ⦃ r =>
+      scanner.string.StringPost src r (Spec.TypeScript.stringLiteral (specSource src) pos.val) ⦄ :=
+  @scanner.string.scan_string_literal_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
