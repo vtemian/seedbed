@@ -20,8 +20,10 @@ import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.Lexical.ScanTerminator
 import Proofs.TypeScript.Lexical.Start
+import Proofs.TypeScript.Lexical.StringCharacter
 import Proofs.TypeScript.Lexical.StringEscape
 import Proofs.TypeScript.Lexical.StringHex
+import Proofs.TypeScript.Lexical.StringReplay
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -255,6 +257,21 @@ theorem coverage.scan_escape_sequence : ∀ (src : Slice U8) (pos : Usize),
       specLex (Option.map scanner.string_escape.specUnit) r =
         Spec.TypeScript.escapeSequence (specSource src) pos.val ⦄ :=
   @scanner.string_escape.scan_escape_sequence_spec
+
+theorem coverage.scan_string_character :
+    ∀ (src : Slice U8) (pos : Usize) (quote : scanner.string.StringQuote),
+    scanner.string.scan_string_character src pos quote ⦃ r =>
+      specLex (Option.map scanner.string_escape.specUnit) r =
+        Spec.TypeScript.stringCharacter (specSource src) pos.val (scanner.string.specQuote quote) ⦄ :=
+  @scanner.string.scan_string_character_spec
+
+theorem coverage.replay_string_unit :
+    ∀ (src : Slice U8) (pos stop : Usize) (quote : scanner.string.StringQuote),
+    scanner.string.replay_string_unit src pos stop quote ⦃ r =>
+      r.map scanner.string.specDecoded =
+        (Spec.TypeScript.replayStringUnit (specSource src) pos.val stop.val
+          (scanner.string.specQuote quote)).map (fun u => (u.units, u.next)) ⦄ :=
+  @scanner.string.replay_string_unit_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>

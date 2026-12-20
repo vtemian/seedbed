@@ -1,7 +1,4 @@
 concise_body.block
-string_character.continuation
-string_character.escaped
-string_character.raw
 string_literal.double
 string_literal.single
 type_assertion.angle
