@@ -127,13 +127,31 @@ for (const name of ['identifier.ts', 'identifier.tsx']) {
   const next = scanner(name, '𐐀\\u0020x')
   assert.deepEqual(next(), { kind: k.Identifier, span: [8, 12], raw: '𐐀', value: '𐐀', flags: 0, errors: [] })
   assert.deepEqual(next().errors, [[1127, 12, 12]])
-  const file = parse(name, 'obj.\\u0069f; const \\u0061s = 0; obj.default;')
+  const file = parse(name, 'obj.\\u0069f; const \\u0061s = 0; obj.default; ' +
+    'const \\u006eumber: \\u{69}f<T> = numbe\\u{72};')
   assert.deepEqual(file.parseDiagnostics, [])
   assert.equal(file.statements[0].expression.name.text, 'if')
   assert.equal(file.statements[1].declarationList.declarations[0].name.text, 'as')
   assert.equal(file.statements[2].expression.name.text, 'default')
+  const decl = file.statements[3].declarationList.declarations[0]
+  assert.deepEqual([decl.name.text, decl.type.typeName.text, decl.initializer.text],
+    ['number', 'if', 'number'])
   assert.equal(parse(name, 'const \\u0069f = 1;').parseDiagnostics[0].code, 1389)
-  assert.equal(parse(name, 'c\\u006fnst x = 1;').parseDiagnostics[0].code, 1260)
+  for (const [text, ...spans] of [
+    ['\\u0069f (x) x;', [8, 15]],
+    ['i\\u{0066} (x) x;', [8, 17]],
+    ['c\\u006fnst x = 1;', [8, 18]],
+    ['cons\\u{74} x = 1;', [8, 18]],
+    ['const x: \\u006eumber = 1;', [17, 28]],
+    ['f<numbe\\u{72}>(x);', [10, 21]],
+    ['<T,>(x: \\u{6e}umber) => x;', [16, 27]],
+    ['\\u0063onst x: numbe\\u{72} = 1;', [8, 18], [22, 33]],
+  ]) {
+    const source = parse(name, '/*🍐*/' + text)
+    const view = sourceView(source)
+    assert.deepEqual(source.parseDiagnostics.map(d => [d.code, ...view.diagnostic(d)]),
+      spans.map(span => [1260, ...span]), text)
+  }
 
   const fields = parse(name, 'class C { #default; #\\u0069f; #\\u{10400}; }')
   assert.deepEqual(fields.parseDiagnostics, [])
