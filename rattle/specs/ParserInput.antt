@@ -8,7 +8,7 @@ from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, length, refl,
     ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_python.specs.Memo use Initial, Valid, initial_valid
-from native.List use get_elem?, take
+from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append, take
 from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-some, filter_map-cons-none
 from std.Path use ap, ◌∙◌
 from std.Logic use ◌↔◌
@@ -142,3 +142,38 @@ skipped xs i t found skip =
       ap (λ rest. filtered front ++ rest)
         (filter_map-cons-none select t [] (ap (λ (b : Bool). cond b (Some t) None) skip) ∙ start) ∙
       append-nil (filtered front)
+
+abbrev pub eof : ℕ → Token
+eof end = record { kind = EndOfFile; range = record { start = end; end = end } }
+
+abbrev pub Completed : List Token → ℕ → Type 0
+Completed xs end = (prefix : List Token) × (xs ≡ prefix ++ [ eof end ])
+
+pub filtered_eof : (xs : List Token) (end : ℕ) →
+    filtered (xs ++ [ eof end ]) ≡ filtered xs ++ [ eof end ]
+filtered_eof xs end =
+    let t = eof end in
+    filter_map-append select xs [ t ] ∙
+      ap (λ rest. filtered xs ++ rest)
+        (filter_map-cons-some select t [] {b = t} refl ∙ ap (λ rest. t ∷ rest) start)
+
+pub completed_end : (xs : List Token) (end : ℕ) → Completed xs end →
+    get_elem? (filtered xs) (length (filtered xs) - 1) ≡ Some (eof end)
+completed_end xs end done =
+    let t = eof end in
+    let ys = filtered done.0 in
+    let same = ap filtered done.1 ∙ filtered_eof done.0 end in
+    let size = length-append ys [ t ] in
+    let last = get_or-append_right ys [ t ] t (length ys) (grind) in
+    grind only (same, size, last, get_elem?-eq-get_or (ys ++ [ t ]) t)
+
+pub completed_ready : (xs : List Token) (end : ℕ) → Completed xs end →
+    length (filtered xs) ≤ 1431655765 → Ready xs
+completed_ready xs end done room = (room, grind only (completed_end xs end done))
+
+abbrev pub Prepared : List Token → ℕ → Result Parser ParseError → Type 0
+Prepared xs end result = elim result [
+  | Ok state ↦ Valid state.memo ×
+      (get_elem? state.tokens (length state.tokens - 1) ≡ Some (eof end))
+  | Err e ↦ 1431655765 < length (filtered xs) × (e ≡ TooLarge)
+]

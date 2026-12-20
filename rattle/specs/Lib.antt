@@ -9,6 +9,8 @@ pub mod SourceText
 pub mod Statements
 pub mod Utf8
 
+pub from Rattle.seedbed_python.specs.ParserInput use Completed
+
 pub from Rattle.seedbed_python.specs.Declaration use Ready as EncodingReady, Encoding, Initial as InitialLexer
 
 from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌, ◌≤◌

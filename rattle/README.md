@@ -279,6 +279,14 @@ The filter and `start_parser` terminate on every input. Successful setup
 gives an empty tree and a valid initial memo table with one row per
 retained token.
 
+On success, `tokenize` returns a list ending with an EOF token whose
+start and end are the source length. `completed_end` proves that this
+exact token remains last after filtering. The `completed` contract on
+`start_parser` uses that result. For a list from the tokenizer, setup
+either returns a valid memo table and tokens with that EOF or reports
+`TooLarge` above the limit. The contract does not require the caller to
+supply a nonempty source.
+
 The contracts for `parse`, `parse_rule` and `parse_checked` guarantee
 termination with `TooLarge` above 1,431,655,765 retained tokens. Within
 that limit, an empty list or a last retained token other than EOF

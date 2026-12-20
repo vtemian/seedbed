@@ -9,6 +9,8 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal,
+    parser-start_parser-returns-clause-completed-goal,
     lexer-tokenize-returns-in_err-state-clause-declaration-goal,
     lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal, lexer-tokenize-returns-clause-declaration-goal,
     lexer-encoding-declared_name-loop-pos-preserved-goal,
@@ -36,8 +38,8 @@ from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.IntDigits use count
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
-from Rattle.seedbed_python.specs.Memo use write_preserves
-from Rattle.seedbed_python.specs.ParserInput use start, kept, skipped, loopIdx
+from Rattle.seedbed_python.specs.Memo use initial_valid, write_preserves
+from Rattle.seedbed_python.specs.ParserInput use completed_end, completed_ready, start, kept, skipped, loopIdx
 from RattleGenerated.Prelude use inl, inr, Ok, Err
 from native.List use get_elem?-eq-none, take_of_length-le
 from std.List use append-nil, append_assoc
@@ -45,6 +47,17 @@ from std.Path use subst
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed {𝓁} :
+    parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal {𝓁}
+parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed known = λ end done.
+    absurd (grind (completed_ready known.args.tokens.now end done (grind)))
+
+pub parser-start_parser-returns-clause-completed {𝓁} : parser-start_parser-returns-clause-completed-goal {𝓁}
+parser-start_parser-returns-clause-completed known = λ end done.
+    (initial_valid known.len-count.result known.empty_memo-memo.result (grind)
+        known.empty_memo-memo.ensures.value,
+     grind only (known.significant_tokens-significant.ensures.value, completed_end known.args.tokens.now end done))
 
 pub parser-memo_put-returns-clause-frame {𝓁} : parser-memo_put-returns-clause-frame-goal {𝓁}
 parser-memo_put-returns-clause-frame known =

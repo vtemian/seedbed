@@ -157,6 +157,9 @@ pub struct RuleMatch {
 
 #[total]
 fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
+    ensures completed {
+        (end : ℕ) → input.Completed tokens.now end → input.Prepared tokens.now end result
+    }
     ensures {
         elim result [
           | Ok state ↦ input.Started tokens.now state

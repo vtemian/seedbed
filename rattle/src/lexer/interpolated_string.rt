@@ -90,12 +90,16 @@ fn with_part(context: Context, depth: usize, fields: usize, part: Part) -> Conte
     next
 }
 
-fn unterminated(context: Context) -> LexError {
+#[total]
+fn unterminated(context: Context) -> LexError
+    ensures { result ≡ types.UnexpectedByte context.opening }
+{
     LexError::UnexpectedByte {
         offset: context.opening,
     }
 }
 
+#[total]
 pub(crate) fn top(state: &Lexer) -> Option<Context> {
     let level = state.context_levels;
     if level == 0 || level > state.contexts.len() {
@@ -156,6 +160,7 @@ fn at_field_level(context: Context, depth: usize) -> Option<Context> {
     }
 }
 
+#[total]
 pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError> {
     match top(state) {
         Some(context) => Err(unterminated(context)),

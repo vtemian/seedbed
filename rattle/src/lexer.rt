@@ -49,6 +49,12 @@ struct Lexer {
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
     total_if { ¬ (source_text.Valid source.now 0 (length source.now) × specs.EncodingReady source.now) }
     panics_only_if { source_text.Valid source.now 0 (length source.now) × specs.EncodingReady source.now }
+    ensures eof {
+        elim result [
+          | Ok tokens ↦ specs.Completed tokens (length source.now)
+          | Err _ ↦ ⊤
+        ]
+    }
     ensures declaration {
         source_text.Valid source.now 0 (length source.now) →
             (e : types.error-LexError) → specs.Encoding source.now (Err e) → result ≡ Err e
@@ -407,6 +413,7 @@ fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError
     Ok(())
 }
 
+#[total]
 fn ends_inside_a_line(source: &[u8]) -> bool {
     let len = source.len();
     let text_start = if has_byte_order_mark(source) {
@@ -417,7 +424,16 @@ fn ends_inside_a_line(source: &[u8]) -> bool {
     len > text_start && !is_line_end(source[len - 1])
 }
 
-fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError> {
+fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
+    total_if { ⊤ }
+    panics_only_if { length state.outer_indents < state.levels }
+    ensures {
+        elim result [
+          | Ok tokens ↦ specs.Completed tokens (length source.now) × specs.Retained state.tokens tokens
+          | Err _ ↦ ⊤
+        ]
+    }
+{
     let end = source.len();
     strings_closed(&state)?;
     if state.depth > 0 {
