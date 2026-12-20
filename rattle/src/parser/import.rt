@@ -49,6 +49,7 @@ pub(super) fn parse_import_from(
     import_from_dots(source, state, pos, budget)
 }
 
+#[total]
 fn skip_dots(state: &Parser, pos: usize, count: usize) -> Result<(usize, usize), ParseError> {
     let mut at_pos = pos;
     let mut dots = count;
@@ -68,6 +69,7 @@ fn skip_dots(state: &Parser, pos: usize, count: usize) -> Result<(usize, usize),
     }
 }
 
+#[total]
 fn level_of(count: usize) -> Result<u32, ParseError> {
     let Ok(level) = u32::try_from(count) else {
         return Err(ParseError::TooLarge);
@@ -190,6 +192,7 @@ fn targets_plain(
     Ok(Some(names))
 }
 
+#[total]
 fn targets_star(state: &mut Parser, pos: usize) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -228,6 +231,7 @@ pub(super) fn parse_import_from_as_names(
     matched(sequence.items, sequence.end)
 }
 
+#[total]
 fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -344,6 +348,7 @@ fn dotted_name_extend(
     dotted_name_node(state, pos, left.end + 2)
 }
 
+#[total]
 fn dotted_name_first(state: &mut Parser, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -353,6 +358,7 @@ fn dotted_name_first(state: &mut Parser, pos: usize) -> Step<NodeId>
     dotted_name_node(state, pos, pos + 1)
 }
 
+#[total]
 fn dotted_name_node(state: &mut Parser, pos: usize, end: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {

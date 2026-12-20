@@ -327,6 +327,7 @@ enum Singleton {
     False,
 }
 
+#[total]
 fn complex_token(which: Complex) -> TokenKind {
     match which {
         Complex::Add => TokenKind::Plus,
@@ -334,6 +335,7 @@ fn complex_token(which: Complex) -> TokenKind {
     }
 }
 
+#[total]
 fn complex_operator(which: Complex) -> Operator {
     match which {
         Complex::Add => Operator::Add,
@@ -341,6 +343,7 @@ fn complex_operator(which: Complex) -> Operator {
     }
 }
 
+#[total]
 fn singleton_token(which: Singleton) -> TokenKind {
     match which {
         Singleton::None => TokenKind::KwNone,
@@ -349,6 +352,7 @@ fn singleton_token(which: Singleton) -> TokenKind {
     }
 }
 
+#[total]
 fn singleton_kind(which: Singleton) -> LiteralKind {
     match which {
         Singleton::None => LiteralKind::None,
@@ -389,6 +393,7 @@ pub(super) fn parse_literal_pattern(
     match_singleton(state, pos, Singleton::False)
 }
 
+#[total]
 fn match_value(state: &mut Parser, pos: usize, value: &Hit<NodeId>) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -396,6 +401,7 @@ fn match_value(state: &mut Parser, pos: usize, value: &Hit<NodeId>) -> Step<Node
     finish(state, kind, pos, value.end)
 }
 
+#[total]
 fn match_singleton(state: &mut Parser, pos: usize, which: Singleton) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -476,6 +482,7 @@ fn literal_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize)
     parse_strings(source, state, pos, budget)
 }
 
+#[total]
 fn constant_singleton(state: &mut Parser, pos: usize, which: Singleton) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -544,6 +551,7 @@ pub(super) fn parse_signed_number(
     negated_number(source, state, pos)
 }
 
+#[total]
 fn negated_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -557,6 +565,7 @@ fn negated_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>
     negate(state, pos, &number)
 }
 
+#[total]
 fn negate(state: &mut Parser, pos: usize, operand: &Hit<NodeId>) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -660,6 +669,7 @@ pub(super) fn parse_pattern_capture_target(
     matched(name, pos + 1)
 }
 
+#[total]
 fn followed_by_pattern_stop(state: &Parser, pos: usize) -> bool {
     at(state, pos, TokenKind::Dot)
         || at(state, pos, TokenKind::Lpar)
@@ -1006,6 +1016,7 @@ pub(super) fn parse_mapping_pattern(
     mapping_items_only(source, state, pos, budget)
 }
 
+#[total]
 fn no_arguments() -> ClassArguments {
     ClassArguments {
         patterns: Vec::new(),
@@ -1013,6 +1024,7 @@ fn no_arguments() -> ClassArguments {
     }
 }
 
+#[total]
 fn empty_pairs() -> (Vec<Option<NodeId>>, Vec<NodeId>) {
     (Vec::new(), Vec::new())
 }
@@ -1078,6 +1090,7 @@ fn mapping_items_only(
     mapping_node(state, pos, end + 1, &items.value, None)
 }
 
+#[total]
 fn mapping_node(
     state: &mut Parser,
     pos: usize,
@@ -1098,6 +1111,7 @@ fn mapping_node(
     finish(state, kind, pos, end)
 }
 
+#[total]
 fn present_nodes(items: &[Option<NodeId>]) -> Vec<NodeId> {
     let mut found = Vec::new();
     let mut index = 0;
@@ -1383,6 +1397,7 @@ struct ClassArguments {
     keywords: (Vec<Option<NodeId>>, Vec<NodeId>),
 }
 
+#[total]
 fn class_node(
     state: &mut Parser,
     pos: usize,
@@ -1405,6 +1420,7 @@ fn class_node(
     finish(state, kind, pos, end)
 }
 
+#[total]
 fn keyword_ranges(state: &Parser, keys: &[Option<NodeId>]) -> Vec<TextRange> {
     let mut ranges = Vec::new();
     let mut index = 0;

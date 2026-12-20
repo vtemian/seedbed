@@ -359,6 +359,36 @@ parser-action-seq_extend = record {
   loop-index-measure = λ now. length now.more - now.index;
 }
 
+abbrev pub parser-import-skip_dots {𝓁} : parser_frames.parser-import-skip_dots-given {𝓁, _}
+parser-import-skip_dots = record {
+  loop-state = λ _. Unit {0};
+  loop-state-measure = λ now. 18446744073709551616 - now.at_pos;
+}
+
+abbrev pub parser-pattern-keyword_ranges {𝓁} : parser_frames.parser-pattern-keyword_ranges-given {𝓁, _}
+parser-pattern-keyword_ranges = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.keys - now.index;
+}
+
+abbrev pub parser-pattern-present_nodes {𝓁} : parser_frames.parser-pattern-present_nodes-given {𝓁, _}
+parser-pattern-present_nodes = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub parser-statement-no_assignment_marker {𝓁} : parser_frames.parser-statement-no_assignment_marker-given {𝓁, _}
+parser-statement-no_assignment_marker = record {
+  loop-i = λ now. now.args.pos ≤ now.i;
+  loop-i-measure = λ now. length now.state.tokens - now.i;
+}
+
+abbrev pub parser-statement-repeat_name {𝓁} : parser_frames.parser-statement-repeat_name-given {𝓁, _}
+parser-statement-repeat_name = record {
+  loop-state = λ _. Unit {0};
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
 abbrev pub parser-string-all_empty {𝓁} : parser_frames.parser-string-all_empty-given {𝓁, _}
 parser-string-all_empty = record {
   loop-index = λ _. Unit {0};

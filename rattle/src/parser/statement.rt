@@ -105,6 +105,7 @@ enum Statements {
     Many(Vec<NodeId>),
 }
 
+#[total]
 fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>> {
     let Some(hit) = found? else {
         return no_match();
@@ -369,6 +370,7 @@ fn expression_statement(
     )
 }
 
+#[total]
 fn starts_keyword_statement(state: &Parser, pos: usize, which: KeywordStatement) -> bool {
     match which {
         KeywordStatement::Return => at(state, pos, TokenKind::KwReturn),
@@ -808,6 +810,7 @@ struct GatheredNames {
     end: usize,
 }
 
+#[total]
 fn gathered_names(state: &mut Parser, pos: usize) -> Result<Option<GatheredNames>, ParseError>
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -827,6 +830,7 @@ fn gathered_names(state: &mut Parser, pos: usize) -> Result<Option<GatheredNames
     }))
 }
 
+#[total]
 fn repeat_name(state: &Parser, sequence: NameSequence) -> NameSequence {
     let mut sequence = sequence;
     loop {
@@ -857,6 +861,7 @@ pub(super) fn parse_annotated_rhs(
     parse_star_expressions(source, state, pos, budget)
 }
 
+#[total]
 pub(super) fn parse_augassign(
     _source: &[u8],
     state: &mut Parser,
@@ -907,6 +912,7 @@ pub(super) fn parse_augassign(
     no_match()
 }
 
+#[total]
 fn assignment_marker(kind: TokenKind) -> bool {
     matches!(
         kind,
@@ -928,6 +934,7 @@ fn assignment_marker(kind: TokenKind) -> bool {
     )
 }
 
+#[total]
 fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
     if budget <= 600 {
         return false;

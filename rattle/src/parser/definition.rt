@@ -187,6 +187,7 @@ fn function_returns(source: &[u8], state: &mut Parser, pos: usize, budget: usize
     parse_expression(source, state, pos + 1, budget)
 }
 
+#[total]
 fn finish_function(
     state: &mut Parser,
     parts: &FunctionParts,
@@ -337,11 +338,13 @@ fn class_arguments(
     matched(class_arguments_of(arguments), after + 1)
 }
 
+#[total]
 fn class_arguments_of(arguments: (Vec<NodeId>, Vec<NodeId>)) -> ClassArguments {
     let (bases, keywords) = arguments;
     ClassArguments { bases, keywords }
 }
 
+#[total]
 fn finish_class(
     state: &mut Parser,
     parts: &ClassParts,
