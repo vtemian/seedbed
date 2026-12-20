@@ -830,6 +830,11 @@ pub parser-types-parse_type-returns-clause-grammar :
 parser-types-parse_type-returns-clause-grammar known =
     joins.scoped {x = known.borrow-type_expression.new} known.type_expression-parsed.ensures.derivation known.end-p
 
+pub parser-types-parse_type-returns-clause-run :
+    needs.parser-types-parse_type-returns-clause-run-goal
+parser-types-parse_type-returns-clause-run known =
+    links.checked-type (parser-types-parse_type-returns-clause-grammar known)
+
 pub parser-types-type_expression-returns-in_err-enter-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-enter-clause-derivation-goal
 parser-types-type_expression-returns-in_err-enter-clause-derivation known =

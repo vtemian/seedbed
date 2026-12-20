@@ -356,6 +356,7 @@ pub(super) fn alias_type(p: &mut Parser) -> Step
 pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.EntryMode conditional p.old p.new result }
     ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
+    ensures run { links.Run (links.typed conditional p.old p.new result) }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

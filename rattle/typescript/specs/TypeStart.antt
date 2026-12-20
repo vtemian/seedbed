@@ -1,18 +1,18 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Types use Missing, MissingResult, Rejected, EntryMode, enter
-from Rattle.seedbed_typescript.specs.Links use BaseType
+from Rattle.seedbed_typescript.specs.Links use BaseSyntax, BaseType, type-syntax
 use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from RattleGenerated.Prelude use Bool, ℕ, false, true, Ok, Err, inl, inr, ◌≡◌
 
-reject-base : {a b : Parser} {r : Step} → BaseType a b r → Missing a.token.kind → Rejected a b r
+reject-base : {a b : Parser} {r : Step} → BaseSyntax a b r → Missing a.token.kind → Rejected a b r
 reject-base d (inl eof) = let bad = d.0.3.5 eof in grind only (bad, eof)
 reject-base d (inr invalid) = let bad = d.0.9 invalid.0 in grind only (bad, invalid)
 
-no-postfix : {a b : Parser} → m.Postfix BaseType a b → Missing a.token.kind → ⊥
+no-postfix : {a b : Parser} → m.Postfix BaseSyntax a b → Missing a.token.kind → ⊥
 no-postfix (m.atom-type _ base) h = let bad = reject-base base h in grind only (bad)
 no-postfix (m.suffix-type pre _ _) h = no-postfix pre h
 
@@ -22,7 +22,7 @@ no-infer (m.infer-constraint k _ _ _) h = grind only (h, k)
 no-infer (m.infer-finish k _ _ _ _) h = grind only (h, k)
 
 reject-operand : {mode : Bool} {a b : Parser} {r : Step} →
-    m.OperandParse BaseType mode a b r → Missing a.token.kind → Rejected a b r
+    m.OperandParse BaseSyntax mode a b r → Missing a.token.kind → Rejected a b r
 reject-operand (m.operator-limit k _ _ _) h = absurd (grind only (h, k))
 reject-operand (m.operator-error k _ _ _) h = absurd (grind only (h, k))
 reject-operand (m.operator-type k _ _ _ _ _) h = absurd (grind only (h, k))
@@ -33,7 +33,7 @@ reject-operand (m.suffix-stalled pre _ _ _) h = absurd (no-postfix pre h)
 reject-operand (m.suffix-end pre _) h = absurd (no-postfix pre h)
 
 reject-first : {mode : Bool} {a b : Parser} {r : Step} →
-    Missing a.token.kind → joins.Constituent BaseType mode false false a b r → Rejected a b r
+    Missing a.token.kind → joins.Constituent BaseSyntax mode false false a b r → Rejected a b r
 reject-first h (joins.probe-error guard _ _) = absurd (grind only (guard))
 reject-first h (joins.function guard _ _ _) = absurd (grind only (guard))
 reject-first h (joins.constructor guard _ _ _ _) = absurd (grind only (guard))
@@ -61,10 +61,10 @@ reject-list other fail (joins.done {x = x} pre item _ _) =
     let bad = fail x (Ok tt) (rw (← first.0) (rw (← first.1) item)) in absurd (grind only (bad))
 
 reject-union : {mode : Bool} {a b : Parser} {r : Step} →
-    Missing a.token.kind → joins.Union BaseType mode a b r → Rejected a b r
+    Missing a.token.kind → joins.Union BaseSyntax mode a b r → Rejected a b r
 reject-union {mode} h d =
-    reject-list {op = 52} {kind = 193} {part = joins.Intersection BaseType mode} (grind)
-        (λ b r inner. reject-list {op = 51} {kind = 194} {part = joins.Constituent BaseType mode false}
+    reject-list {op = 52} {kind = 193} {part = joins.Intersection BaseSyntax mode} (grind)
+        (λ b r inner. reject-list {op = 51} {kind = 194} {part = joins.Constituent BaseSyntax mode false}
             (grind) (λ x t item. reject-first h item) inner) d
 
 no-function : {a : Parser} → Missing a.token.kind → predict.Function a true → ⊥
@@ -87,22 +87,26 @@ no-callable h (sigs.callable-return params _ _) = no-head h params.1.1
 no-callable h (sigs.callable-type params _ _ _ _) = no-head h params.1.1
 
 no-success : {mode : Bool} {a b : Parser} →
-    Missing a.token.kind → joins.Head BaseType mode a b → ⊥
+    Missing a.token.kind → joins.Head BaseSyntax mode a b → ⊥
 no-success h head = let bad = reject-union h head.1 in grind only (bad)
+
+pub syntax-missing : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseSyntax (joins.body mode) a b r → MissingResult a b r
+syntax-missing (joins.exhausted full _ _) room h = absurd (grind only (full, room))
+syntax-missing (joins.binding-error _ _ k _) room h = absurd (grind only (h, k))
+syntax-missing (joins.signature _ sig) room h = absurd (no-callable h sig)
+syntax-missing (joins.invalid-union _ u) room h = reject-union h u
+syntax-missing (joins.plain head _ _) room h = absurd (no-success h head)
+syntax-missing (joins.invalid-bound bound _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.question bound _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.then-type bound _ _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.colon bound _ _ _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.else-type bound _ _ _ _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.conditional bound _ _ _ _ _ _) room h = absurd (no-success h bound.1)
 
 pub missing-result : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Derive BaseType (joins.body mode) a b r → MissingResult a b r
-missing-result (joins.exhausted full _ _) room h = absurd (grind only (full, room))
-missing-result (joins.binding-error _ _ k _) room h = absurd (grind only (h, k))
-missing-result (joins.signature _ sig) room h = absurd (no-callable h sig)
-missing-result (joins.invalid-union _ u) room h = reject-union h u
-missing-result (joins.plain head _ _) room h = absurd (no-success h head)
-missing-result (joins.invalid-bound bound _) room h = absurd (no-success h bound.1)
-missing-result (joins.question bound _ _) room h = absurd (no-success h bound.1)
-missing-result (joins.then-type bound _ _ _) room h = absurd (no-success h bound.1)
-missing-result (joins.colon bound _ _ _ _) room h = absurd (no-success h bound.1)
-missing-result (joins.else-type bound _ _ _ _ _) room h = absurd (no-success h bound.1)
-missing-result (joins.conditional bound _ _ _ _ _ _) room h = absurd (no-success h bound.1)
+missing-result d = syntax-missing (type-syntax d)
 
 pub missing-never-succeeds : {mode : Bool} {a b : Parser} →
     Missing a.token.kind → EntryMode mode a b (Ok tt) → ⊥

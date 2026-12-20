@@ -10,6 +10,7 @@ use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Modules as modules
 use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.Unions as joins
 from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Classes as classes
@@ -21,6 +22,7 @@ from native.List use get_or
 from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
+    typed : Bool → Parser → Parser → Step → Goal
     jsx-element : Parser → Parser → Step → Goal
     template : Bool → Parser → Parser → Step → Goal
     seq : Bool → Parser → Parser → Step → Goal
@@ -114,7 +116,39 @@ pub data Dispatch (a : Parser) : Parser → Step → Type 0 where
         e ≡ cond (eqb p.token.start a.token.start) record { code = 1128; offset = a.token.start }
             record { code = 1146; offset = p.end } → Dispatch a p (Err e)
 
+abbrev pub TypeClause : Type 1
+TypeClause = Parser → Parser → Step → Type 0
+
+abbrev pub Core : TypeClause → (Mark → TypeClause) → TypeClause
+Core opts obj a b r =
+    let m = mark a in
+    Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
+    ty.Asserts m a b r × modules.NamedBase opts m a b r × obj m a b r ×
+    (a.token.kind ≡ 23 → ty.Tuple m a b r) × ty.Grouping m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
+    ty.InvalidBase a b r × (a.token.kind ≡ 16 → Template ty.Entry 205 false 204 m a b r)
+
+pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
+    bang-depth : {m : Mark} {a p b : Parser} {e : Diagnostic} → Skip a p → 256 ≤ p.depth →
+        b ≡ p → e ≡ issue p.token 2321 → Bang base m a b (Err e)
+    bang-child : {m : Mark} {a p x b : Parser} {r : Step} → Skip a p → p.depth < 256 →
+        base (enter p) x r → (p.token.kind ≡ 54 → Bang base (mark (enter p)) (enter p) x r) →
+        b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
+        Bang base m a b r
+
+abbrev pub ObjectSyntax : Mark → TypeClause
+ObjectSyntax m a b r = a.token.kind ≡ 19 →
+    (predict.Mapped a true × methods.Mapped m a b r) ⊎
+    (predict.Mapped a false × (x : Parser) × methods.TypeBody a x r ×
+        b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ])
+
+abbrev pub Atomic : TypeClause
+Atomic = Core modules.Options ObjectSyntax
+
+abbrev pub BaseSyntax : TypeClause
+BaseSyntax a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
+
 abbrev pub Local : Goal → Type 0
+Local (typed mode a b r) = joins.Derive BaseSyntax (joins.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
 Local (seq done a b r) = expr.Sequence done a b r
@@ -873,6 +907,7 @@ DispatchCalls (decl-list {p} {x} _ _ _ _ _) = one (variables false p x (Ok tt))
 DispatchCalls (missing-declaration _ _ _) = empty
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (typed _ _ _ _) d g = ⊥
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
 Needs (seq _ _ _ _) d g = Children d g
@@ -1433,21 +1468,11 @@ pub options-close : {a x y z b : Parser} {more : Bool} {r : Step} →
     modules.Delimiter y more z → Expect 20 z b r → Options a b r
 options-close head attrs comma right = (modules.options-close head attrs.0 comma right, attrs.1)
 
-abbrev pub CoreType : Parser → Parser → Step → Type 0
-CoreType a b r =
-    let m = mark a in
-    Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
-    ty.Asserts m a b r × modules.NamedBase Options m a b r × ObjectType m a b r ×
-    (a.token.kind ≡ 23 → ty.Tuple m a b r) × ty.Grouping m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
-    ty.InvalidBase a b r × (a.token.kind ≡ 16 → Template ty.Entry 205 false 204 m a b r)
+abbrev pub CoreType : TypeClause
+CoreType = Core Options ObjectType
 
-pub data NonNull : Mark → Parser → Parser → Step → Type 0 where
-    bang-depth : {m : Mark} {a p b : Parser} {e : Diagnostic} → Skip a p → 256 ≤ p.depth →
-        b ≡ p → e ≡ issue p.token 2321 → NonNull m a b (Err e)
-    bang-child : {m : Mark} {a p x b : Parser} {r : Step} → Skip a p → p.depth < 256 →
-        CoreType (enter p) x r → (p.token.kind ≡ 54 → NonNull (mark (enter p)) (enter p) x r) →
-        b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
-        NonNull m a b r
+abbrev pub NonNull : Mark → TypeClause
+NonNull = Bang CoreType
 
 abbrev pub BaseType : Parser → Parser → Step → Type 0
 BaseType a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
@@ -1566,3 +1591,123 @@ checked-iteration d calls = node d (supply (IterationCalls d) calls)
 pub checked-jump : {m : Mark} {a b : Parser} {r : Step} →
     (d : forms.Jump m a b r) → ((g : Goal) → JumpChild d g → Run g) → Run (jump m a b r)
 checked-jump d calls = node d calls
+
+import-syntax : {a z : Parser} {query : Bool} →
+    modules.ImportSource Options a query z → modules.ImportSource modules.Options a query z
+import-syntax (y, arg, inl plain) = (y, arg, inl plain)
+import-syntax (y, arg, inr (q, comma, skip, opts)) = (y, arg, inr (q, comma, skip, opts.0))
+
+source-syntax : {a y : Parser} {query imported : Bool} →
+    modules.ReferenceSource Options a query imported y → modules.ReferenceSource modules.Options a query imported y
+source-syntax (inl plain) = inl plain
+source-syntax (inr (h, z, src, closed)) = inr (h, z, import-syntax src, closed)
+
+base-syntax : {a b : Parser} {query imported : Bool} →
+    modules.ReferenceBase Options a query imported b → modules.ReferenceBase modules.Options a query imported b
+base-syntax (y, src, name) = (y, source-syntax src, name)
+
+reference-syntax : {m : Mark} {a b : Parser} {r : Step} →
+    modules.Reference Options m a b r → modules.Reference modules.Options m a b r
+reference-syntax (modules.import-open start bad) = modules.import-open start bad
+reference-syntax (modules.import-type start opened bad) = modules.import-type start opened bad
+reference-syntax (modules.import-options arg comma skip opts) = modules.import-options arg comma skip opts.0
+reference-syntax (modules.import-close src bad) = modules.import-close (import-syntax src) bad
+reference-syntax (modules.reference-name src bad) = modules.reference-name (source-syntax src) bad
+reference-syntax (modules.reference-args pre head bad) = modules.reference-args (base-syntax pre) head bad
+reference-syntax (modules.reference-end pre tail eq) = modules.reference-end (base-syntax pre) tail eq
+
+named-syntax : {m : Mark} {a b : Parser} {r : Step} →
+    modules.NamedBase Options m a b r → modules.NamedBase modules.Options m a b r
+named-syntax d =
+    ((λ word. reference-syntax (d.0 word)), d.1,
+     (λ prim other. let n = d.2 prim other in (n.0, n.1, (λ dot. reference-syntax (n.2 dot)), n.3)),
+     (λ asserts. let n = d.3 asserts in (n.0, n.1, n.2, λ small. reference-syntax (n.3 small))), d.4, d.5)
+
+object-syntax : {m : Mark} {a b : Parser} {r : Step} → ObjectType m a b r → ObjectSyntax m a b r
+object-syntax d h = elim (d h) [
+    | inl mapped ↦ inl (mapped.0, mapped.1.0)
+    | inr ordinary ↦ inr (ordinary.0, ordinary.1, ordinary.2.0, ordinary.3)
+  ]
+
+core-syntax : {a b : Parser} {r : Step} → CoreType a b r → Atomic a b r
+core-syntax d = (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, d.5, d.6, d.7, d.8, d.9, d.10)
+
+bang-syntax : {m : Mark} {a b : Parser} {r : Step} → NonNull m a b r → Bang Atomic m a b r
+bang-syntax (bang-depth skip full same reason) = bang-depth skip full same reason
+bang-syntax (bang-child skip room d more end) =
+    bang-child skip room (core-syntax d) (λ h. bang-syntax (more h)) end
+
+pub syntax-base : {a b : Parser} {r : Step} → BaseType a b r → BaseSyntax a b r
+syntax-base d = (core-syntax d.0, λ h. bang-syntax (d.1 h))
+
+postfix-syntax : {a b : Parser} → modules.Postfix BaseType a b → modules.Postfix BaseSyntax a b
+postfix-syntax (modules.atom-type head d) = modules.atom-type head (syntax-base d)
+postfix-syntax (modules.suffix-type pre more step) = modules.suffix-type (postfix-syntax pre) more step
+
+operand-syntax : {mode : Bool} {a b : Parser} {r : Step} →
+    modules.OperandParse BaseType mode a b r → modules.OperandParse BaseSyntax mode a b r
+operand-syntax (modules.operator-limit k skip full issue) = modules.operator-limit k skip full issue
+operand-syntax (modules.operator-error k skip room d) = modules.operator-error k skip room (operand-syntax d)
+operand-syntax (modules.operator-type k skip room d depth end) =
+    modules.operator-type k skip room (operand-syntax d) depth end
+operand-syntax (modules.inferred d) = modules.inferred d
+operand-syntax (modules.base-error head d) = modules.base-error head (syntax-base d)
+operand-syntax (modules.suffix-error pre k d) = modules.suffix-error (postfix-syntax pre) k d
+operand-syntax (modules.suffix-stalled pre more stop issue) =
+    modules.suffix-stalled (postfix-syntax pre) more stop issue
+operand-syntax (modules.suffix-end pre k) = modules.suffix-end (postfix-syntax pre) k
+
+constituent-syntax : {mode union inter : Bool} {a b : Parser} {r : Step} →
+    joins.Constituent BaseType mode union inter a b r → joins.Constituent BaseSyntax mode union inter a b r
+constituent-syntax (joins.probe-error guard d eq) = joins.probe-error guard d eq
+constituent-syntax (joins.function guard fn eq issue) = joins.function guard fn eq issue
+constituent-syntax (joins.constructor guard fn ctor eq issue) = joins.constructor guard fn ctor eq issue
+constituent-syntax (joins.operand head d) = joins.operand head (operand-syntax d)
+
+abbrev Transfer : (Bool → TypeClause) → (Bool → TypeClause) → Type 0
+Transfer part out = (active : Bool) (a b : Parser) (r : Step) → part active a b r → out active a b r
+
+prefix-syntax : {op : ℕ} {part out : Bool → TypeClause} {a b : Parser} {active : Bool} →
+    Transfer part out → joins.Prefix op part a active b → joins.Prefix op out a active b
+prefix-syntax convert (joins.begin head) = joins.begin head
+prefix-syntax convert (joins.more pre item sep step) =
+    joins.more (prefix-syntax convert pre) (convert _ _ _ _ item) sep step
+
+list-syntax : {op kind : ℕ} {part out : Bool → TypeClause} {a b : Parser} {r : Step} →
+    Transfer part out → joins.Separated op kind part a b r → joins.Separated op kind out a b r
+list-syntax convert (joins.rejected pre item) = joins.rejected (prefix-syntax convert pre) (convert _ _ _ _ item)
+list-syntax convert (joins.stalled pre item sep stop issue) =
+    joins.stalled (prefix-syntax convert pre) (convert _ _ _ _ item) sep stop issue
+list-syntax convert (joins.done pre item stop eq) =
+    joins.done (prefix-syntax convert pre) (convert _ _ _ _ item) stop eq
+
+union-syntax : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Union BaseType mode a b r → joins.Union BaseSyntax mode a b r
+union-syntax d = list-syntax (λ _ _ _ _ inner. list-syntax (λ _ _ _ _ item. constituent-syntax item) inner) d
+
+head-syntax : {mode : Bool} {a p : Parser} → joins.Head BaseType mode a p → joins.Head BaseSyntax mode a p
+head-syntax h = (h.0, union-syntax h.1)
+
+bound-syntax : {mode : Bool} {a q : Parser} → joins.Bound BaseType mode a q → joins.Bound BaseSyntax mode a q
+bound-syntax h = (h.0, head-syntax h.1, h.2, h.3)
+
+pub type-syntax : {phase : joins.Phase} {a b : Parser} {r : Step} →
+    joins.Derive BaseType phase a b r → joins.Derive BaseSyntax phase a b r
+type-syntax (joins.scoped d eq) = joins.scoped (type-syntax d) eq
+type-syntax (joins.exhausted full eq issue) = joins.exhausted full eq issue
+type-syntax (joins.binding-error room ctor d eq) = joins.binding-error room ctor d eq
+type-syntax (joins.signature room d) = joins.signature room d
+type-syntax (joins.invalid-union ordinary d) = joins.invalid-union ordinary (union-syntax d)
+type-syntax (joins.plain head stop eq) = joins.plain (head-syntax head) stop eq
+type-syntax (joins.invalid-bound h d) = joins.invalid-bound (bound-syntax h) (type-syntax d)
+type-syntax (joins.question h d q) = joins.question (bound-syntax h) (type-syntax d) q
+type-syntax (joins.then-type h d q t) = joins.then-type (bound-syntax h) (type-syntax d) q (type-syntax t)
+type-syntax (joins.colon h d q t c) = joins.colon (bound-syntax h) (type-syntax d) q (type-syntax t) c
+type-syntax (joins.else-type h d q t c f) =
+    joins.else-type (bound-syntax h) (type-syntax d) q (type-syntax t) c (type-syntax f)
+type-syntax (joins.conditional h d q t c f eq) =
+    joins.conditional (bound-syntax h) (type-syntax d) q (type-syntax t) c (type-syntax f) eq
+
+pub checked-type : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.entry mode) a b r → Run (typed mode a b r)
+checked-type d = node (type-syntax d) (λ g impossible. absurd impossible)
