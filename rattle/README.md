@@ -304,6 +304,14 @@ and success ends just after the matching one or three closing quotes.
 byte literals and uses the canonical UTF-8 decoder in text literals.
 A final backslash reports the opening quote.
 
+For f-strings and t-strings, the contracts distinguish literal text,
+fields and both kinds of format specifications. They check the start,
+middle and end token kinds, quote tests, doubled braces, context stack
+updates and the errors at 149 active strings or three active fields.
+Each successful text step advances the lexer. Within the text scan,
+each successful character step ends within the input, including escapes
+and UTF-8. These bounds do not specify the full token sequence.
+
 `operator` agrees with a longest-first search of the 38 spellings in
 `specs/Operators.antt`. A test checks the table against `Spec.Lexical.OP`
 after excluding brackets, colons and exclamation marks, which have

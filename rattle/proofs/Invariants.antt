@@ -300,6 +300,12 @@ lexer-string-scan_triple = record {
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 
+abbrev pub lexer-interpolated_string-scan_text {𝓁} : parser_frames.lexer-interpolated_string-scan_text-given {𝓁, _}
+lexer-interpolated_string-scan_text = record {
+  loop-pos = λ now. now.args.start ≤ now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
 lexer-cursor-scan_blanks = record {
   loop-pos = λ now. BlankPrefix now.source.now now.args.start now.pos;
