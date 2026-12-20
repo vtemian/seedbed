@@ -1069,7 +1069,7 @@ def trace.Trace.push
     ok (core.result.Result.Ok (), { slots := v, live := i1 })
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 29:0-60:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 31:0-62:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -1241,7 +1241,7 @@ def scanner.run.scan_run
   scanner.run.scan_run_loop pos bytes run
 
 /-- [seedbed_typescript::scanner::simple_regex]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 152:0-167:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 154:0-169:1 -/
 def scanner.simple_regex
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -1265,7 +1265,7 @@ def scanner.simple_regex
         else ok (core.result.Result.Err (error.LexError.UnterminatedRegex pos))
 
 /-- [seedbed_typescript::scanner::match_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 124:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 126:0-131:1 -/
 def scanner.match_byte
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
   Result (Option Std.Usize)
@@ -1278,7 +1278,7 @@ def scanner.match_byte
               else ok none
 
 /-- [seedbed_typescript::scanner::punctuation]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 111:0-122:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 113:0-124:1 -/
 def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   match byte with
   | 40#uscalar => ok (some token.TokenKind.LeftParen)
@@ -1291,7 +1291,7 @@ def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   | _ => ok none
 
 /-- [seedbed_typescript::scanner::symbol]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 169:0-203:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 171:0-205:1 -/
 def scanner.symbol
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (goal : token.Goal) (mode : token.Mode) :
@@ -3058,7 +3058,7 @@ def scanner.number.scan_numeric_literal
         error.LexError) residual
 
 /-- [seedbed_typescript::scanner::number_or_dot]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 137:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 139:0-152:1 -/
 def scanner.number_or_dot
   (bytes : Slice Std.U8) (pos : Std.Usize) (next : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -3075,7 +3075,7 @@ def scanner.number_or_dot
   | core.result.Result.Err error => ok (core.result.Result.Err error)
 
 /-- [seedbed_typescript::scanner::number_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 133:0-135:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 135:0-137:1 -/
 def scanner.number_lead (byte : Std.U8) : Result Bool := do
   let b ← scanner.run.digit byte
   if b
@@ -3574,7 +3574,7 @@ def scanner.string.scan_string_literal
       { fixed := false, braced := false, hex := false }
 
 /-- [seedbed_typescript::scanner::string_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 100:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 102:0-111:1 -/
 def scanner.string_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
@@ -3596,7 +3596,7 @@ def scanner.string_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::string_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 96:0-98:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 98:0-100:1 -/
 def scanner.string_lead (byte : Std.U8) : Result Bool := do
   if byte = 39#u8
   then ok true
@@ -3773,7 +3773,7 @@ def scanner.keyword.lookup_word
     scanner.keyword.lookup s key
 
 /-- [seedbed_typescript::scanner::name_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 68:0-80:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 70:0-82:1 -/
 def scanner.name_kind
   (id : scanner.name.IdentifierName) (hash : Bool) (jsx : Bool) :
   Result token.TokenKind
@@ -3791,7 +3791,7 @@ def scanner.name_kind
                 ok kind
 
 /-- [seedbed_typescript::scanner::name_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 82:0-94:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 84:0-96:1 -/
 def scanner.name_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (jsx : Bool) :
@@ -3817,7 +3817,7 @@ def scanner.name_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::name_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 64:0-66:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 66:0-68:1 -/
 def scanner.name_lead (byte : Std.U8) : Result Bool := do
   let b ← scanner.run.name_start byte
   if b
@@ -3830,7 +3830,7 @@ def scanner.name_lead (byte : Std.U8) : Result Bool := do
          else ok (byte >= 128#u8)
 
 /-- [seedbed_typescript::scanner::lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 205:0-225:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 207:0-227:1 -/
 def scanner.lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -4222,7 +4222,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 227:0-240:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 229:0-242:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -7535,6 +7535,444 @@ def scanner.number.scan_bigint
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       (Option scanner.number.NumericLiteral) (core.convert.FromSame
       error.LexError) residual
+
+/-- [seedbed_typescript::scanner::punctuator::permitted]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 9:0-20:1 -/
+def scanner.punctuator.permitted
+  (bytes : Slice Std.U8) (stop : Std.Usize) (mode : token.Mode)
+  (kind : token.TokenKind) :
+  Result Bool
+  := do
+  let b ←
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+      token.TokenKind.QuestionDot
+  if b
+  then
+    let o ← source.read_byte bytes stop
+    match o with
+    | none => ok true
+    | some following => let b1 ← scanner.run.digit following.value
+                        ok (¬ b1)
+  else
+    let b1 ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+        token.TokenKind.LessSlash
+    if b1
+    then
+      let b2 ←
+        match mode with
+        | token.Mode.Ts => ok false
+        | token.Mode.Tsx => ok true
+      if b2
+      then
+        let o ← scanner.match_byte bytes stop 42#u8
+        ok (core.option.Option.is_none o)
+      else ok false
+    else ok true
+
+/-- [seedbed_typescript::scanner::punctuator::match_tail]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 23:0-40:1 -/
+def scanner.punctuator.match_tail
+  (bytes : Slice Std.U8) (next : Std.Usize)
+  (entry : (token.TokenKind × Std.U8 × Std.U8 × Std.U8)) :
+  Result (Option Std.Usize)
+  := do
+  let (_, i, i1, i2) := entry
+  if i = 0#u8
+  then ok (some next)
+  else
+    let o ← scanner.match_byte bytes next i
+    match o with
+    | none => ok none
+    | some a =>
+      if i1 = 0#u8
+      then ok o
+      else
+        let o1 ← scanner.match_byte bytes a i1
+        match o1 with
+        | none => ok none
+        | some b => if i2 = 0#u8
+                    then ok o1
+                    else scanner.match_byte bytes b i2
+
+/-- [seedbed_typescript::scanner::punctuator::candidate]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 42:0-47:1 -/
+def scanner.punctuator.candidate
+  (bytes : Slice Std.U8) (next : Std.Usize) (mode : token.Mode)
+  (entry : (token.TokenKind × Std.U8 × Std.U8 × Std.U8)) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let o ← scanner.punctuator.match_tail bytes next entry
+  match o with
+  | none => ok none
+  | some stop =>
+    let (tk, _, _, _) := entry
+    let b ← scanner.punctuator.permitted bytes stop mode tk
+    if b
+    then ok (some (tk, stop))
+    else ok none
+
+/-- [seedbed_typescript::scanner::punctuator::select]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 51:4-58:1 -/
+@[rust_loop]
+def scanner.punctuator.select_loop
+  (bytes : Slice Std.U8) (next : Std.Usize) (mode : token.Mode)
+  (entries : Slice (token.TokenKind × Std.U8 × Std.U8 × Std.U8))
+  (i : Std.Usize) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let i1 := Slice.len entries
+  if i < i1
+  then
+    let t ← Slice.index_usize entries i
+    let o ← scanner.punctuator.candidate bytes next mode t
+    match o with
+    | none =>
+      let i2 ← i + 1#usize
+      scanner.punctuator.select_loop bytes next mode entries i2
+    | some _ => ok o
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::punctuator::select]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 49:0-58:1 -/
+@[reducible]
+def scanner.punctuator.select
+  (bytes : Slice Std.U8) (next : Std.Usize) (mode : token.Mode)
+  (entries : Slice (token.TokenKind × Std.U8 × Std.U8 × Std.U8)) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  scanner.punctuator.select_loop bytes next mode entries 0#usize
+
+/-- [seedbed_typescript::scanner::punctuators::EMPTY]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 36:0-36:29 -/
+@[global_simps, irreducible]
+def scanner.punctuators.EMPTY
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 0#usize :=
+  Std.Array.empty (token.TokenKind × Std.U8 × Std.U8 × Std.U8)
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_126]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 123:0-123:60 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_126
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.Tilde, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_125]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 122:0-122:65 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_125
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.RightBrace, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_124]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 116:0-121:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_124
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 4#usize :=
+  Array.make 4#usize [
+    (token.TokenKind.LogicalOrAssign, 124#u8, 61#u8, 0#u8),
+    (token.TokenKind.LogicalOr, 124#u8, 0#u8, 0#u8),
+    (token.TokenKind.BarAssign, 61#u8, 0#u8, 0#u8), (token.TokenKind.Bar, 0#u8,
+    0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_123]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 115:0-115:64 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_123
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.LeftBrace, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_94]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 111:0-114:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_94
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 2#usize :=
+  Array.make 2#usize [
+    (token.TokenKind.CaretAssign, 61#u8, 0#u8, 0#u8), (token.TokenKind.Caret,
+    0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_93]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 110:0-110:66 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_93
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.RightBracket, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_91]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 109:0-109:65 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_91
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.LeftBracket, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_64]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 108:0-108:56 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_64
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.At, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_63]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 102:0-107:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_63
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 4#usize :=
+  Array.make 4#usize [
+    (token.TokenKind.NullishAssign, 63#u8, 61#u8, 0#u8),
+    (token.TokenKind.QuestionDot, 46#u8, 0#u8, 0#u8), (token.TokenKind.Nullish,
+    63#u8, 0#u8, 0#u8), (token.TokenKind.Question, 0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_62]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 94:0-101:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_62
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 6#usize :=
+  Array.make 6#usize [
+    (token.TokenKind.UnsignedRightShiftAssign, 62#u8, 62#u8, 61#u8),
+    (token.TokenKind.UnsignedRightShift, 62#u8, 62#u8, 0#u8),
+    (token.TokenKind.RightShiftAssign, 62#u8, 61#u8, 0#u8),
+    (token.TokenKind.GreaterEqual, 61#u8, 0#u8, 0#u8),
+    (token.TokenKind.RightShift, 62#u8, 0#u8, 0#u8), (token.TokenKind.Greater,
+    0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_61]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 88:0-93:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_61
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 4#usize :=
+  Array.make 4#usize [
+    (token.TokenKind.StrictEqual, 61#u8, 61#u8, 0#u8),
+    (token.TokenKind.EqualEqual, 61#u8, 0#u8, 0#u8), (token.TokenKind.Arrow,
+    62#u8, 0#u8, 0#u8), (token.TokenKind.Equal, 0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_60]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 81:0-87:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_60
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 5#usize :=
+  Array.make 5#usize [
+    (token.TokenKind.LeftShiftAssign, 60#u8, 61#u8, 0#u8),
+    (token.TokenKind.LessSlash, 47#u8, 0#u8, 0#u8), (token.TokenKind.LessEqual,
+    61#u8, 0#u8, 0#u8), (token.TokenKind.LeftShift, 60#u8, 0#u8, 0#u8),
+    (token.TokenKind.Less, 0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_59]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 80:0-80:63 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_59
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.Semicolon, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_58]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 79:0-79:59 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_58
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.Colon, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_47]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 75:0-78:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_47
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 2#usize :=
+  Array.make 2#usize [
+    (token.TokenKind.SlashAssign, 61#u8, 0#u8, 0#u8), (token.TokenKind.Slash,
+    0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_46]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 71:0-74:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_46
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 2#usize :=
+  Array.make 2#usize [
+    (token.TokenKind.Ellipsis, 46#u8, 46#u8, 0#u8), (token.TokenKind.Dot, 0#u8,
+    0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_45]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 66:0-70:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_45
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 3#usize :=
+  Array.make 3#usize [
+    (token.TokenKind.Decrement, 45#u8, 0#u8, 0#u8),
+    (token.TokenKind.MinusAssign, 61#u8, 0#u8, 0#u8), (token.TokenKind.Minus,
+    0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_44]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 65:0-65:59 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_44
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.Comma, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_43]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 60:0-64:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_43
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 3#usize :=
+  Array.make 3#usize [
+    (token.TokenKind.Increment, 43#u8, 0#u8, 0#u8),
+    (token.TokenKind.PlusAssign, 61#u8, 0#u8, 0#u8), (token.TokenKind.Plus,
+    0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_42]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 54:0-59:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_42
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 4#usize :=
+  Array.make 4#usize [
+    (token.TokenKind.PowerAssign, 42#u8, 61#u8, 0#u8), (token.TokenKind.Power,
+    42#u8, 0#u8, 0#u8), (token.TokenKind.StarAssign, 61#u8, 0#u8, 0#u8),
+    (token.TokenKind.Star, 0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_41]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 53:0-53:64 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_41
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.RightParen, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_40]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 52:0-52:63 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_40
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 1#usize :=
+  Array.make 1#usize [ (token.TokenKind.LeftParen, 0#u8, 0#u8, 0#u8) ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_38]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 46:0-51:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_38
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 4#usize :=
+  Array.make 4#usize [
+    (token.TokenKind.LogicalAndAssign, 38#u8, 61#u8, 0#u8),
+    (token.TokenKind.LogicalAnd, 38#u8, 0#u8, 0#u8),
+    (token.TokenKind.AmpersandAssign, 61#u8, 0#u8, 0#u8),
+    (token.TokenKind.Ampersand, 0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_37]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 42:0-45:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_37
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 2#usize :=
+  Array.make 2#usize [
+    (token.TokenKind.PercentAssign, 61#u8, 0#u8, 0#u8),
+    (token.TokenKind.Percent, 0#u8, 0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::TAILS_33]
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 37:0-41:2 -/
+@[global_simps, irreducible]
+def scanner.punctuators.TAILS_33
+  : Array (token.TokenKind × Std.U8 × Std.U8 × Std.U8) 3#usize :=
+  Array.make 3#usize [
+    (token.TokenKind.StrictNotEqual, 61#u8, 61#u8, 0#u8),
+    (token.TokenKind.NotEqual, 61#u8, 0#u8, 0#u8), (token.TokenKind.Bang, 0#u8,
+    0#u8, 0#u8)
+    ]
+
+/-- [seedbed_typescript::scanner::punctuators::tails]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuators.rs', lines 5:0-34:1 -/
+def scanner.punctuators.tails
+  (first : Std.U8) :
+  Result (Slice (token.TokenKind × Std.U8 × Std.U8 × Std.U8))
+  := do
+  match first with
+  | 33#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_33)
+  | 37#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_37)
+  | 38#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_38)
+  | 40#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_40)
+  | 41#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_41)
+  | 42#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_42)
+  | 43#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_43)
+  | 44#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_44)
+  | 45#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_45)
+  | 46#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_46)
+  | 47#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_47)
+  | 58#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_58)
+  | 59#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_59)
+  | 60#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_60)
+  | 61#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_61)
+  | 62#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_62)
+  | 63#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_63)
+  | 64#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_64)
+  | 91#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_91)
+  | 93#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_93)
+  | 94#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_94)
+  | 123#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_123)
+  | 124#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_124)
+  | 125#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_125)
+  | 126#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_126)
+  | _ => ok (Array.to_slice scanner.punctuators.EMPTY)
+
+/-- [seedbed_typescript::scanner::punctuator::scan_punctuator]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 61:0-66:1
+    Visibility: public -/
+def scanner.punctuator.scan_punctuator
+  (bytes : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first =>
+    let s ← scanner.punctuators.tails first.value
+    scanner.punctuator.select bytes first.next mode s
+
+/-- [seedbed_typescript::scanner::punctuator::scan_optional_chain_punctuator]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 69:0-74:1
+    Visibility: public -/
+def scanner.punctuator.scan_optional_chain_punctuator
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← scanner.punctuator.scan_punctuator bytes pos token.Mode.Ts
+  match o with
+  | none => ok none
+  | some hit =>
+    let (tk, i) := hit
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+        token.TokenKind.QuestionDot
+    if b
+    then ok (some i)
+    else ok none
+
+/-- [seedbed_typescript::scanner::punctuator::scan_division_punctuator]:
+    Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 77:0-82:1
+    Visibility: public -/
+def scanner.punctuator.scan_division_punctuator
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  let o ← scanner.punctuator.scan_punctuator bytes pos token.Mode.Ts
+  match o with
+  | none => ok none
+  | some hit =>
+    let (tk, _) := hit
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+        token.TokenKind.Slash
+    if b
+    then ok o
+    else
+      let b1 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tk
+          token.TokenKind.SlashAssign
+      if b1
+      then ok o
+      else ok none
 
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14

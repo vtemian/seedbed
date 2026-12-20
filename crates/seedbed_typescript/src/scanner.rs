@@ -6,6 +6,8 @@ pub(crate) mod identifier;
 pub(crate) mod keyword;
 pub(crate) mod name;
 pub(crate) mod number;
+pub(crate) mod punctuator;
+mod punctuators;
 mod run;
 pub(crate) mod space;
 pub(crate) mod string;

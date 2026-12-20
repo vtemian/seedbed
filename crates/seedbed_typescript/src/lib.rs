@@ -55,6 +55,9 @@ pub use crate::scanner::number::{
     NumericLiteral, scan_bigint, scan_binary_integer, scan_hex_integer, scan_numeric_literal,
     scan_octal_integer,
 };
+pub use crate::scanner::punctuator::{
+    scan_division_punctuator, scan_optional_chain_punctuator, scan_punctuator,
+};
 pub use crate::scanner::space::{scan_line_terminator, scan_white_space, space_run};
 pub use crate::scanner::string::{
     DecodedUnit, StringFlags, StringLiteral, StringQuote, Utf16Units, replay_string_unit,

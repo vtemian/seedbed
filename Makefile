@@ -7,6 +7,7 @@ AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
+                crates/seedbed_typescript/src/scanner/punctuators.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
 
@@ -97,6 +98,7 @@ ts-inventory: tools
 ts-generate: ts-inventory ts-lexical
 	node tools/typescript/audit.mjs --write
 	node tools/typescript/gen_tokens.mjs
+	node tools/typescript/gen_punctuation.mjs
 	node tools/typescript/gen_unicode.mjs
 	node tools/typescript/gen_words.mjs
 
