@@ -2,6 +2,7 @@ from Prim.Native.Nat use ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
+use Rattle.seedbed_typescript.specs.Loops as loops
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted
 from Rattle.seedbed_typescript.specs.Declarations use Head, Variable, Variables as VariableList
 from RattleGenerated.Prelude use
@@ -31,6 +32,9 @@ abbrev pub Invalid : ℕ → Type 0
 Invalid k =
     (k ≡ 20) ⊎ (k ≡ 22) ⊎ (24 ≤ k × k ≤ 26) ⊎ (k ≡ 29) ⊎ (k ≡ 84) ⊎
     (k ≡ 85) ⊎ (k ≡ 90) ⊎ (k ≡ 93) ⊎ (k ≡ 98)
+
+abbrev pub BodyError : ℕ → ℕ
+BodyError k = cond (eqb k 85) 1005 (cond (eqb k 98) 1005 1109)
 
 abbrev pub Start : Parser → Parser → Step → Type 0
 Start a b r =
@@ -155,6 +159,7 @@ pub data Form : Type 0 where
     protected : Form
     handled : Form
     handler : Mark → Form
+    iteration : Mark → Form
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
     dispatch : {a b : Parser} {r : Step} →
@@ -162,6 +167,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         (a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r) →
         (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r) →
         (a.token.kind ≡ 113 → a.depth < 256 → Derive (handler (mark a)) (enter a) (child b r) r) →
+        (a.token.kind ≡ 99 → a.depth < 256 → Derive (iteration (mark a)) (enter a) (child b r) r) →
         Derive statement a b r
     opening : {a b : Parser} → Expect 19 a b (Ok tt) → Derive prefix a b (Ok tt)
     append : {a b c : Parser} → Derive prefix a b (Ok tt) → More b →
@@ -221,11 +227,23 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     finalized : {m : Mark} {a q x y b : Parser} {r : Step} → Derive handled a q (Ok tt) →
         Expect 98 q x (Ok tt) → Derive block x y r → Finish m 259 y b r → Derive (handler m) a b r
 
+    for-error : {m : Mark} {a b : Parser} {e : Diagnostic} →
+        loops.Error a b e → Derive (iteration m) a b (Err e)
+    for-close : {m : Mark} {k : ℕ} {a x b : Parser} {e : Diagnostic} →
+        loops.Header a x k → loops.Close a x b (Err e) → Derive (iteration m) a b (Err e)
+    for-missing : {m : Mark} {k : ℕ} {a x b : Parser} {e : Diagnostic} →
+        loops.Header a x k → loops.Close a x b (Ok tt) → Invalid b.token.kind →
+        e ≡ issue b.token (BodyError b.token.kind) → Derive (iteration m) a b (Err e)
+    for-body : {m : Mark} {k : ℕ} {a x y z b : Parser} {r : Step} →
+        loops.Header a x k → loops.Close a x y (Ok tt) → ¬ (Invalid y.token.kind) → Derive statement y z r →
+        Finish m k z b r → Derive (iteration m) a b r
+
 abbrev pub Nested : Parser → Parser → Step → Type 0
 Nested a b r =
     (a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r) ×
     (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r) ×
-    (a.token.kind ≡ 113 → a.depth < 256 → Derive (handler (mark a)) (enter a) (child b r) r)
+    (a.token.kind ≡ 113 → a.depth < 256 → Derive (handler (mark a)) (enter a) (child b r) r) ×
+    (a.token.kind ≡ 99 → a.depth < 256 → Derive (iteration (mark a)) (enter a) (child b r) r)
 
 pub checked : {a b : Parser} {r : Step} → Outcome a b r → Nested a b r → Derive statement a b r
-checked outcome nested = dispatch outcome nested.0 nested.1 nested.2
+checked outcome nested = dispatch outcome nested.0 nested.1 nested.2 nested.3

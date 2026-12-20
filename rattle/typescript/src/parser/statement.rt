@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Loops as loops };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
@@ -274,14 +275,30 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn required_body_error(kind: usize) -> usize
+    ensures prediction {
+        (¬ (result ≡ 0) → forms.Invalid kind × result ≡ forms.BodyError kind) ×
+        (result ≡ 0 → ¬ (forms.Invalid kind))
+    }
+{
+    match kind {
+        CATCH_KW | FINALLY_KW => 1005,
+        DOT | QUESTION_DOT | DOT_DOT_DOT | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET
+        | ELSE_KW | CASE_KW | DEFAULT_KW => 1109,
+        _ => 0,
+    }
+}
+
+#[total]
 fn parse_for(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Span mark p.new × 249 ≤ (forms.last p.new).kind × (forms.last p.new).kind ≤ 251 }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.bump();
-    p.take(AWAIT_KW);
+    let awaited = p.take(AWAIT_KW);
     p.expect(OPEN_PAREN)?;
     let saved = p.no_in;
     p.no_in = true;
@@ -290,7 +307,11 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
     } else if !p.at(SEMICOLON) {
         parse_sequence(p)?;
     }
-    p.no_in = saved;
+    p.no_in = false;
+    prove! { loops.Prefix args.p.old awaited p.old };
+    if awaited && !p.at(OF_KW) {
+        return Err(p.fail(1005));
+    }
     let kind = if p.eat(OF_KW) {
         parse_expr(p)?;
         FOR_OF_STATEMENT
@@ -299,7 +320,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
         FOR_IN_STATEMENT
     } else {
         p.expect(SEMICOLON)?;
-        if !p.at(SEMICOLON) {
+        if !matches!(p.kind(), SEMICOLON | CLOSE_PAREN) {
             parse_sequence(p)?;
         }
         p.expect(SEMICOLON)?;
@@ -308,7 +329,14 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
         }
         FOR_STATEMENT
     };
+    prove! { loops.Header args.p.old p.old kind };
+    prove! { grammar.Frame args.p.old p.old };
+    p.no_in = saved;
     p.expect(CLOSE_PAREN)?;
+    let error = required_body_error(p.kind());
+    if error != 0 {
+        return Err(p.fail(error));
+    }
     parse_statement(p)?;
     p.finish(mark, kind);
     Ok(())

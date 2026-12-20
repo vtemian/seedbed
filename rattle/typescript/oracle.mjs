@@ -270,6 +270,33 @@ function generatedFixtures(test) {
     example('pattern-object-in', 'for (const {x = k in obj} of xs) {}', 0)
     example('pattern-array-bad', 'function f([this]) {}', 1)
     example('pattern-object-bad', 'function f({default}) {}', 1)
+    const init = ['x', 'obj.x', 'let y', 'var z', 'const {a}', 'using x', 'await using x',
+      'const [x]', '(x in y)', 'let a: A', 'x, y']
+    for (const [async, head] of ['for', 'for await'].entries()) {
+      for (const [i, start] of init.entries()) {
+        for (const [j, end] of [' of xs', ' in obj', ';;', ';', ' of a in b', ' of a, b'].entries()) {
+          const invalid = j === 3 || j === 5 || async && (j === 1 || j === 2)
+          example('loop-' + async + '-' + i + '-' + j, head + ' (' + start + end + ') {}', Number(invalid))
+        }
+      }
+    }
+    const goodLoops = [
+      'for (;;) break;', 'for (; a in b; i++,j++) {}', 'for (let x = 0; x < 5; x++) for (k in obj) f(k)',
+      'for (const x = function(){ for (k in x in y) {} };;) {}',
+      'for (const x = function(){ for (k of x in y) {} };;) {}',
+      'for (const x = function(){ for (;a in b;i = x in y) {} };;) {}'
+    ]
+    const badLoops = [
+      'for {}', 'for await {}', 'for (let x=; ; ) {}', 'for (x + ; ; ) {}', 'for (; ) {}',
+      'for await (;;) {}', 'for (x in ) {}', 'for (x of ) {}', 'for (;x+; ) {}', 'for (;x;i+) {}',
+      'for (;;) }', 'for (;;) {', 'for (x in obj) try {}', 'for (x of xs) { let #p; }'
+    ]
+    for (const [status, cases] of [goodLoops, badLoops].entries()) {
+      cases.forEach((value, i) => example('loop-body-' + status + '-' + i, value, status))
+    }
+    for (const [i, token] of [')', ']', '.', '?.', '...', 'else', 'case', 'default', 'catch', 'finally'].entries()) {
+      example('missing-loop-body-' + i, 'for (;;) ' + token, 1)
+    }
     const starters = [
       'let in x;', 'let instanceof T;', 'let\nclass A {}', 'using in x;', 'using instanceof T;',
       'using\nclass A {}', 'using\n[x] = y;', 'using[x] = y;', 'using {x} = y;', 'let\n[x] = y;',
