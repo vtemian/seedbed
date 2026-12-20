@@ -332,7 +332,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-13:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-23:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -346,9 +346,19 @@ inductive error.LexError where
 | ConflictMarker : Std.Usize → error.LexError
 | UnexpectedEndOfText : Std.Usize → error.LexError
 | UnterminatedUnicodeEscape : Std.Usize → error.LexError
+| NumericSeparator : Std.Usize → error.LexError
+| ConsecutiveNumericSeparators : Std.Usize → error.LexError
+| DigitExpected : Std.Usize → error.LexError
+| BinaryDigitExpected : Std.Usize → error.LexError
+| OctalDigitExpected : Std.Usize → error.LexError
+| HexDigitExpected : Std.Usize → error.LexError
+| LegacyOctal : Std.Usize → error.LexError
+| IdentifierAfterNumber : Std.Usize → error.LexError
+| BigintExponent : Std.Usize → error.LexError
+| BigintFraction : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 16:0-22:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 26:0-32:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where

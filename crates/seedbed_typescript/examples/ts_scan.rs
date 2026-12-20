@@ -144,6 +144,18 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::ConflictMarker { offset } => ("conflictMarker", offset),
         LexError::UnexpectedEndOfText { offset } => ("unexpectedEndOfText", offset),
         LexError::UnterminatedUnicodeEscape { offset } => ("unterminatedUnicodeEscape", offset),
+        LexError::NumericSeparator { offset } => ("numericSeparator", offset),
+        LexError::ConsecutiveNumericSeparators { offset } => {
+            ("consecutiveNumericSeparators", offset)
+        }
+        LexError::DigitExpected { offset } => ("digitExpected", offset),
+        LexError::BinaryDigitExpected { offset } => ("binaryDigitExpected", offset),
+        LexError::OctalDigitExpected { offset } => ("octalDigitExpected", offset),
+        LexError::HexDigitExpected { offset } => ("hexDigitExpected", offset),
+        LexError::LegacyOctal { offset } => ("legacyOctal", offset),
+        LexError::IdentifierAfterNumber { offset } => ("identifierAfterNumber", offset),
+        LexError::BigintExponent { offset } => ("bigintExponent", offset),
+        LexError::BigintFraction { offset } => ("bigintFraction", offset),
     }
 }
 
@@ -379,8 +391,44 @@ fn main() -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Goal, Mode, scan, scan_row};
+    use super::{Goal, LexError, Mode, diagnostic, scan, scan_row};
     use seedbed_typescript::TokenFlags;
+
+    #[test]
+    fn numeric_diagnostics_preserve_names_and_byte_offsets() {
+        for (error, expected) in [
+            (
+                LexError::NumericSeparator { offset: 1 },
+                "numericSeparator:1",
+            ),
+            (
+                LexError::ConsecutiveNumericSeparators { offset: 2 },
+                "consecutiveNumericSeparators:2",
+            ),
+            (LexError::DigitExpected { offset: 3 }, "digitExpected:3"),
+            (
+                LexError::BinaryDigitExpected { offset: 4 },
+                "binaryDigitExpected:4",
+            ),
+            (
+                LexError::OctalDigitExpected { offset: 5 },
+                "octalDigitExpected:5",
+            ),
+            (
+                LexError::HexDigitExpected { offset: 6 },
+                "hexDigitExpected:6",
+            ),
+            (LexError::LegacyOctal { offset: 7 }, "legacyOctal:7"),
+            (
+                LexError::IdentifierAfterNumber { offset: 8 },
+                "identifierAfterNumber:8",
+            ),
+            (LexError::BigintExponent { offset: 9 }, "bigintExponent:9"),
+            (LexError::BigintFraction { offset: 10 }, "bigintFraction:10"),
+        ] {
+            assert_eq!(diagnostic(error), expected);
+        }
+    }
 
     #[test]
     fn scan_row_appends_both_escape_flags_only_for_escaped_tokens() {

@@ -10,6 +10,16 @@ pub enum LexError {
     ConflictMarker { offset: usize },
     UnexpectedEndOfText { offset: usize },
     UnterminatedUnicodeEscape { offset: usize },
+    NumericSeparator { offset: usize },
+    ConsecutiveNumericSeparators { offset: usize },
+    DigitExpected { offset: usize },
+    BinaryDigitExpected { offset: usize },
+    OctalDigitExpected { offset: usize },
+    HexDigitExpected { offset: usize },
+    LegacyOctal { offset: usize },
+    IdentifierAfterNumber { offset: usize },
+    BigintExponent { offset: usize },
+    BigintFraction { offset: usize },
 }
 
 #[derive(Clone, Copy)]

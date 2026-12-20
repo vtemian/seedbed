@@ -28,6 +28,20 @@ def specLexError : error.LexError → Spec.TypeScript.Diagnostic
   | .ConflictMarker offset => ⟨.conflictMarker, offset.val⟩
   | .UnexpectedEndOfText offset => ⟨.unexpectedEndOfText, offset.val⟩
   | .UnterminatedUnicodeEscape offset => ⟨.unterminatedUnicodeEscape, offset.val⟩
+  | .NumericSeparator offset => ⟨.numericSeparator, offset.val⟩
+  | .ConsecutiveNumericSeparators offset => ⟨.consecutiveNumericSeparators, offset.val⟩
+  | .DigitExpected offset => ⟨.digitExpected, offset.val⟩
+  | .BinaryDigitExpected offset => ⟨.binaryDigitExpected, offset.val⟩
+  | .OctalDigitExpected offset => ⟨.octalDigitExpected, offset.val⟩
+  | .HexDigitExpected offset => ⟨.hexDigitExpected, offset.val⟩
+  | .LegacyOctal offset => ⟨.legacyOctal, offset.val⟩
+  | .IdentifierAfterNumber offset => ⟨.identifierAfterNumber, offset.val⟩
+  | .BigintExponent offset => ⟨.bigintExponent, offset.val⟩
+  | .BigintFraction offset => ⟨.bigintFraction, offset.val⟩
+
+theorem specLexError_injective : Function.Injective specLexError := by
+  intro a b
+  cases a <;> cases b <;> simp [specLexError, UScalar.eq_equiv]
 
 def specLex {α β : Type} (f : α → β) :
     core.result.Result α error.LexError → Except Spec.TypeScript.Diagnostic β
