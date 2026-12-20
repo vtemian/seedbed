@@ -112,6 +112,10 @@ fn expression_statement(p: &mut Parser) -> Step
         p.finish(mark, LABELED_STATEMENT);
     } else {
         if name && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
+            if head == DECLARE_KW {
+                p.finish(mark, EXPRESSION_STATEMENT);
+                return Ok(());
+            }
             return Err(name_error(p, head, mark.start));
         }
         p.semi()?;

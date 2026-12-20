@@ -172,11 +172,24 @@ pub parser-statement-expression_statement-returns-in_err-required_statement-clau
 parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-in_err-required_statement-clause-run known)
 
+pub parser-statement-expression_statement-returns-then-head-eq138-clause-run :
+    needs.parser-statement-expression_statement-returns-then-head-eq138-clause-run-goal
+parser-statement-expression_statement-returns-then-head-eq138-clause-run known =
+    links.node (rules.standalone-declare {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }}
+        (known.borrow-parse_sequence.new, grind, grind with_elements, grind)
+        (grind with_elements) (grind) (grind))
+        (λ g eq. rw eq (grind))
+
+pub parser-statement-expression_statement-returns-then-head-eq138-clause-derivation :
+    needs.parser-statement-expression_statement-returns-then-head-eq138-clause-derivation-goal
+parser-statement-expression_statement-returns-then-head-eq138-clause-derivation known =
+    links.project (parser-statement-expression_statement-returns-then-head-eq138-clause-run known)
+
 pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run :
     needs.parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run-goal
 parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run known =
     links.node (rules.bad-name (known.borrow-parse_sequence.new, grind, grind with_elements, grind)
-        (grind with_elements) (grind))
+        (grind with_elements) (grind) (grind))
         (λ g eq. rw eq (grind))
 
 pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation :

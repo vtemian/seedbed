@@ -288,8 +288,10 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Sequence true record a { no_in = false } b (Err e) → Derive expression a b (Err e)
     labeled : {a p q x b : Parser} {r : Step} → Evaluated a p → LabelHead p → Skip p q →
         Derive required q x r → Finish (mark a) 257 x b r → Derive expression a b r
+    standalone-declare : {a p b : Parser} → Evaluated a p → UnterminatedName p →
+        a.token.kind ≡ 138 → b ≡ close (mark a) 245 p → Derive expression a b (Ok tt)
     bad-name : {a b : Parser} {e : Diagnostic} → Evaluated a b → UnterminatedName b →
-        e ≡ nameError a.token.kind a.token.start b → Derive expression a b (Err e)
+        ¬ (a.token.kind ≡ 138) → e ≡ nameError a.token.kind a.token.start b → Derive expression a b (Err e)
     bare : {a p x b : Parser} {r : Step} → Evaluated a p → ¬ (LabelHead p) → ¬ (UnterminatedName p) →
         Semicolon p x r → Finish (mark a) 245 x b r → Derive expression a b r
 

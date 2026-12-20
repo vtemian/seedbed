@@ -570,6 +570,12 @@ function generatedFixtures(test) {
         example('global-follower-' + i + '-' + j, 'global' + gap + end, Number(bad))
       }
     }
+    for (const [i, body] of ['1;', '1n;', '"text";', '#x;', '{}', '@d class C {}', '();', '[k];', '!: x;', ': y;', '= 1;', '<T>();', '=> y;', ';'].entries()) {
+      for (const [j, gap] of [' ', '/*x*/', '\n', '/*\n*/'].entries()) {
+        const bad = i === 8
+        example('declare-end-' + i + '-' + j, 'declare' + gap + body, Number(bad))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
