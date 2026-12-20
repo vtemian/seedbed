@@ -98,6 +98,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Lexical.Utf8, `seedbed_typescript.coverage.scan_utf8_sequence⟩,
    ⟨some (.whole .source_character), `seedbed_typescript.scanner.utf8.scan_source_character_spec,
     `Proofs.TypeScript.Lexical.ReadCharacter, `seedbed_typescript.coverage.scan_source_character⟩,
+   ⟨some (.whole .source_start), `seedbed_typescript.scanner.trivia.scan_source_start_spec,
+    `Proofs.TypeScript.Lexical.Start, `seedbed_typescript.coverage.scan_source_start⟩,
    ⟨none, `seedbed_typescript.scanner.utf8.validate_utf8_spec,
     `Proofs.TypeScript.Lexical.Validate, `seedbed_typescript.coverage.validate_utf8⟩,
    ⟨some (.whole .white_space), `seedbed_typescript.scanner.space.scan_white_space_spec,

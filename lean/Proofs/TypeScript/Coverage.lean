@@ -4,6 +4,7 @@ import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.Lexical.ScanTerminator
+import Proofs.TypeScript.Lexical.Start
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -48,6 +49,11 @@ theorem coverage.scan_source_character : ∀ (src : Slice U8) (pos : Usize),
     scanner.utf8.scan_source_character src pos ⦃ r =>
       scanner.utf8.specCharacter r = Spec.TypeScript.sourceCharacter (specSource src) pos.val ⦄ :=
   @scanner.utf8.scan_source_character_spec
+
+theorem coverage.scan_source_start : ∀ (src : Slice U8) (pos : Usize),
+    scanner.trivia.scan_source_start src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = Spec.TypeScript.sourceStart (specSource src) pos.val ⦄ :=
+  @scanner.trivia.scan_source_start_spec
 
 theorem coverage.validate_utf8 : ∀ (src : Slice U8) (pos : Usize),
     scanner.utf8.validate_utf8 src pos ⦃ r =>

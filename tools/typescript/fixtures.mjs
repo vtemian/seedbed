@@ -113,7 +113,7 @@ export function treeCases(table, sources, alternatives, only = '') {
       assert.equal(bounds.length, 2, line)
       assert.ok(offset(bounds[0], bytes) <= offset(bounds[1], bytes), line)
     } else {
-      assert.match(expected, /^(syntaxError|unterminatedRegex|unterminatedComment|leadingZero)@[0-9]+$/)
+      assert.match(expected, /^(syntaxError|unterminatedRegex|unterminatedComment|leadingZero|misplacedHashbang)@[0-9]+$/)
       offset(expected.split('@')[1], bytes)
       assert.match(diagnostic, /^[1-9][0-9]*$/)
       code = Number(diagnostic)
