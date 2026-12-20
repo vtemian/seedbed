@@ -168,8 +168,11 @@ An integer followed immediately by a dot is still unsupported.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
-Rust still handles only the ASCII class. `lineTerminatorCodes` lists the four single
-terminators LF, CR, LS and PS. `lineTerminatorSequence` also matches CRLF and takes
+Lean's `spaceCursor` and Rust's `space_run` implement that same rule in leading trivia.
+U+0085 keeps type arguments on the same line. LS and PS break the line even inside a
+block comment. `make ts-ast ONLY=space` exercises these cases.
+`lineTerminatorCodes` lists the four single terminators LF, CR, LS and PS.
+`lineTerminatorSequence` also matches CRLF and takes
 the longest match, so CRLF counts as one sequence.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from

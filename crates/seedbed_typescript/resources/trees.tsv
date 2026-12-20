@@ -16,6 +16,8 @@ ast/file/file__4.tsx	tsx	file.elements	0:162	-
 ast/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	15:21	-
 ast/jsx/jsx_self_closing_element__1.tsx	tsx	jsx_self_closing_element.tag	12:36	-
 ast/regex/primary_expression__1.ts	ts	primary_expression.regex	7:12	-
+ast/space/file__1.ts	ts	file.elements	0:24	-
+ast/space/file__2.tsx	tsx	file.elements	0:24	-
 ast/statement/statement__1.tsx	tsx	statement.if	0:28	-
 ast/statement/statement__2.ts	ts	statement.expression	0:14	-
 ast/statement/variable_statement__1.ts	ts	variable_statement.const	0:47	-
@@ -28,6 +30,8 @@ reject/binary/left_hand_side__1.tsx	tsx	left_hand_side.call	syntaxError@8	1005
 reject/file/file__3.ts	ts	file.elements	syntaxError@13	1128
 reject/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@12	1005
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161
+reject/space/type_arguments__1.ts	ts	type_arguments.list	syntaxError@12	1109
+reject/space/type_arguments__2.tsx	tsx	type_arguments.list	syntaxError@12	17008
 reject/statement/statement__3.tsx	tsx	statement.if	syntaxError@13	1109
 reject/statement/statement__4.ts	ts	statement.expression	syntaxError@10	1005
 reject/statement/variable_statement__2.ts	ts	variable_statement.const	syntaxError@35	1109

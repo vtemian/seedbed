@@ -62,8 +62,17 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   probe('if (ok) /x/g.test(s);', [7, 'normal'], [7, 'regex'])
   probe('Box<number>>', [4, 'normal'], [10, 'typeDelimiter'], [10, 'normal'])
   probe('<a-b/>', [1, 'normal'], [1, 'jsxTag'], [4, 'jsxTag'], [5, 'jsxTag'])
+  const spaces = []
+  for (let cp = 0; cp <= 0x10ffff; cp++) {
+    if (ts.isWhiteSpaceSingleLine(cp)) spaces.push(String.fromCodePoint(cp))
+  }
+  assert.equal(spaces.length, 23)
   for (const suffix of ['ts', 'tsx']) {
     for (const [text, pos, target] of [
+      ...spaces.map(space => [`x;${space}x`, 2]),
+      ['x;\u0085\u00a0\u0085\u200bx', 2, 'identifier@11:12'],
+      ['x;\u0085/**/\u0085\u2028\u0085\t\u2029x', 2, 'identifier@19:20'],
+      ['x; \u0085\u0085', 2, 'eof@7:7'],
       ['0', 0, 'integer@0:1'],
       ['109', 0, 'integer@0:3'],
       ['00', 0, 'error:leadingZero@0'],
