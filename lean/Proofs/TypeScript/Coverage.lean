@@ -16,7 +16,7 @@ import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
 import Proofs.TypeScript.Parser.Variable
 import Proofs.TypeScript.Parser.Whole
-import Proofs.TypeScript.Tree.Children
+import Proofs.TypeScript.Tree.Walk
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -71,6 +71,18 @@ theorem coverage.children_next : ∀ {src : Source} {a : tree.Arena} {c : Childr
     (_ : Children.Cursor src a c xs),
     Children.next c a ⦃ r out => Children.Advance src a c.parent xs r out ⦄ :=
   @Children.children_next_spec
+
+open Spec.TypeScript tree.walk in
+theorem coverage.walk_from_root : ∀ {src : Source} {a : tree.Arena} {p : tree.NodeId}
+    {v : Initial.Node} (_ : parser.Means src a p v),
+    Walk.from_root p ⦃ out => Walk.Ready src a out v.events ⦄ :=
+  @Walk.walk_from_root_spec
+
+open Spec.TypeScript tree.walk in
+theorem coverage.walk_next : ∀ {src : Source} {a : tree.Arena} {w : Walk} {es : List Initial.Event}
+    (_ : Walk.Ready src a w es),
+    Walk.next w a ⦃ r out => Walk.Step src a es r out ⦄ :=
+  @Walk.walk_next_spec
 
 open trace.Trace in
 theorem coverage.trace_empty : trace.Trace.empty ⦃ t => Valid t ∧ t.live.val = 0 ∧ tokens t = [] ⦄ :=
