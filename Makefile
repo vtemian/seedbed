@@ -27,6 +27,7 @@ clippy:
 test:
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
+	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 core:
 	$(PYTHON) tools/check_core.py

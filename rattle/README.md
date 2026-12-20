@@ -199,7 +199,9 @@ The repository's `make generate` also refreshes these four files.
 
 The ordinary Rattle build checks the contracts written here. The separate
 implementation run below checks whole-file correctness on the shared source.
-Keep running `make check` at the repository root for the Rust reference.
+The repository root's `make check` runs the Rust reference checks and the
+Python tests for the proof tools and benchmark. Run the Linux build,
+comparisons and both AnTT kernels separately.
 
 ## Extracting the Rattle library
 
