@@ -178,6 +178,20 @@ The parser accepts `NumericLiteral` tokens
 under its original `primary_expression.integer` ID. The `primary_expression.bigint`
 alternative produces a separate `BigIntLiteral` leaf and preserves the raw spelling.
 
+The compiler probes in `tools/typescript/probe_punctuation.mjs` exercise all 61 fixed
+punctuation spellings. Ordinary scanning treats a backtick as a template opener and
+`#` as a private name prefix. Only TSX joins `</`, and the ordinary scanner leaves
+the slash for a block comment in `</*`. A decimal digit immediately after `?.`
+leaves the dot for the number.
+
+In a type, the compiler can take one byte of `<<`, `*=` or `??` and leave the rest
+for a fresh scan. The `*=` rescan reports `EqualsToken` for the raw `*` in
+`let x:*=1;`. The compiler's `getChildren()` can omit that byte and the first
+byte of the other two splits. Compare scanner ranges and the enclosing type nodes
+as in `tools/typescript/probe_type_splits.mjs`. Each type close in
+`let x:A<B<C<T>>>=v;` consumes a single `>`. Expression lookahead can instead
+rescan a whole shift or comparison operator.
+
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
 Lean's `spaceCursor` and Rust's `space_run` implement that same rule in leading trivia.

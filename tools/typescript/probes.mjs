@@ -8,10 +8,12 @@ import './probe_mixed.mjs'
 import './probe_nodes.mjs'
 import './probe_number.mjs'
 import './probe_number_suffix.mjs'
+import './probe_punctuation.mjs'
 import './probe_source.mjs'
 import './probe_string.mjs'
 import './probe_string_errors.mjs'
 import './probe_trivia.mjs'
+import './probe_type_splits.mjs'
 
 function locations(diagnostics) {
   return diagnostics
