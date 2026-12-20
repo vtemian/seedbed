@@ -1,10 +1,10 @@
 import Lean.Elab.Tactic.Basic
-import Spec.TypeScript.Lexical.Line
+import Spec.TypeScript.Lexical.Space
 
 namespace Spec.TypeScript
 
 inductive Rule where
-  | source_character | utf8_sequence | line_terminator_sequence
+  | source_character | utf8_sequence | white_space | line_terminator | line_terminator_sequence
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -28,6 +28,8 @@ def group (owner : Nat) (modes : Modes) (labels : List String) : List Entry :=
 def Rule.alts : Rule → List Entry
   | .source_character => group 7 .both ["scalar"]
   | .utf8_sequence => group 7 .both ["ascii", "two_byte", "three_byte", "four_byte"]
+  | .white_space => group 7 .both ["ascii", "unicode"]
+  | .line_terminator => group 7 .both (lineTerminatorCodes.map Prod.fst)
   | .line_terminator_sequence => group 7 .both (lineTerminators.map Prod.fst)
   | .file => group 18 .both ["elements"]
   | .statement =>

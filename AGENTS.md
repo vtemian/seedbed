@@ -134,8 +134,9 @@ the defining module and the allowed assumptions.
 The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. Five line endings, five UTF-8 alternatives and the duplicate JSX attribute
-check bring the inventory to 46 alternatives across 25 rules.
+three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
+tracks 52 alternatives across 27 rules, including the lexical rules and the duplicate
+JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
 token trace including goals and leading trivia. Delimited lists have an outer range
@@ -164,8 +165,13 @@ The translated Rust `scan` agrees with `Initial.scan` at every byte offset for b
 and all four lexical goals. This covers leading trivia, ASCII names, three keywords,
 decimal integers, simple regular expressions and the punctuation of the initial grammar.
 An integer followed immediately by a dot is still unsupported.
-`Spec.TypeScript.lineTerminators` supplies the five line endings and their byte sequences.
-The longest match determines the exclusive end.
+
+Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
+and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
+Rust still handles only the ASCII class. `lineTerminatorCodes` lists the four single
+terminators LF, CR, LS and PS. `lineTerminatorSequence` also matches CRLF and takes
+the longest match, so CRLF counts as one sequence.
+
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,

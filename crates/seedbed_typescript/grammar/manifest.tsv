@@ -14,6 +14,10 @@ jsx_self_closing_element.tag	tsx	61	initial	jsxTag.less,jsxTag.identifier,jsxTag
 left_hand_side.call	ts,tsx	26	initial	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen
 left_hand_side.primary	ts,tsx	27	initial	guard:primary_expression
 left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.identifier,guard:many:normal.kwNumber,guard:many:normal.kwConst,guard:many:normal.kwIf
+line_terminator.cr	ts,tsx	7	lexical	-
+line_terminator.lf	ts,tsx	7	lexical	-
+line_terminator.ls	ts,tsx	7	lexical	-
+line_terminator.ps	ts,tsx	7	lexical	-
 line_terminator_sequence.cr	ts,tsx	7	lexical	-
 line_terminator_sequence.crlf	ts,tsx	7	lexical	-
 line_terminator_sequence.lf	ts,tsx	7	lexical	-
@@ -45,3 +49,5 @@ utf8_sequence.four_byte	ts,tsx	7	lexical	-
 utf8_sequence.three_byte	ts,tsx	7	lexical	-
 utf8_sequence.two_byte	ts,tsx	7	lexical	-
 variable_statement.const	ts,tsx	35	initial	normal.kwConst,cut:normal.identifier,cut:normal.kwNumber,annotation,cut:normal.equal,cut:expression,cut:normal.semicolon
+white_space.ascii	ts,tsx	7	lexical	-
+white_space.unicode	ts,tsx	7	lexical	-

@@ -1,5 +1,4 @@
 import Spec.TypeScript.Inventory
-import Spec.TypeScript.Lexical.Utf8
 
 namespace Spec.TypeScript
 
@@ -33,31 +32,49 @@ private def sequenceSamples : List (Alternative .utf8_sequence × Source) :=
    (⟨"three_byte", by decide⟩, [0xE2, 0x80, 0xA8]),
    (⟨"four_byte", by decide⟩, [0xF4, 0x8F, 0xBF, 0xBF])]
 
-private def linePatterns : List (Alternative .line_terminator_sequence × Source) :=
-  lineTerminators.attach.map fun p =>
-    (⟨p.val.1, by
-      simp only [Rule.alts, group, List.map_map]
-      exact List.mem_map.mpr ⟨p.val, p.property, rfl⟩⟩, p.val.2)
+private def spaceCase (src : Source) (pos : Nat) :
+    Option (Alternative .white_space × Nat) := do
+  let stop ← whiteSpace src pos
+  let label : Alternative .white_space :=
+    if stop = pos + 1 then ⟨"ascii", by decide⟩ else ⟨"unicode", by decide⟩
+  return (label, stop)
 
-private def lineCase (src : Source) (pos : Nat) :
-    Option (Alternative .line_terminator_sequence × Nat) := do
-  let stop ← lineTerminatorSequence src pos
-  let (label, _) ← linePatterns.find? fun p => matchBytes src pos p.2 == some stop
+private def linePatterns {α : Type} (r : Rule) (rows : List (String × α)) (bytes : α → Source)
+    (h : r.alts = group 7 .both (rows.map Prod.fst)) : List (Alternative r × Source) :=
+  rows.attach.map fun p =>
+    (⟨p.val.1, by
+      simp only [h, group, List.map_map]
+      exact List.mem_map.mpr ⟨p.val, p.property, rfl⟩⟩, bytes p.val.2)
+
+private def singles := linePatterns .line_terminator lineTerminatorCodes Lexical.utf8 rfl
+
+private def sequences := linePatterns .line_terminator_sequence lineTerminators id rfl
+
+private def lineCase {r : Rule} (patterns : List (Alternative r × Source))
+    (read : Source → Nat → Option Nat) (src : Source) (pos : Nat) :
+    Option (Alternative r × Nat) := do
+  let stop ← read src pos
+  let (label, _) ← patterns.find? fun p => matchBytes src pos p.2 == some stop
   return (label, stop)
 
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
    ⟨.utf8_sequence, sequenceCase, sequenceSamples, by decide +kernel⟩,
-   ⟨.line_terminator_sequence, lineCase, linePatterns, by decide +kernel⟩]
+   ⟨.white_space, spaceCase,
+     [(⟨"ascii", by decide⟩, [9]), (⟨"unicode", by decide⟩, Lexical.utf8 0x200B)], by decide +kernel⟩,
+   ⟨.line_terminator, lineCase singles lineTerminator, singles, by decide +kernel⟩,
+   ⟨.line_terminator_sequence, lineCase sequences lineTerminatorSequence, sequences, by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)
 
 theorem lexicalAlternatives_unique : lexicalAlternatives.Nodup := by decide +kernel
 
-example : (lineCase [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) = some ("crlf", 3) :=
-  by decide +kernel
+example : (lineCase singles lineTerminator [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) =
+    some ("cr", 2) := by decide +kernel
+example : (lineCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) =
+    some ("crlf", 3) := by decide +kernel
 
 example : lexicalBodies.all (fun b => b.samples.all (fun (label, src) =>
     b.run (0xFF :: src ++ [0xFF]) 1 == some (label, 1 + src.length))) = true := by decide +kernel

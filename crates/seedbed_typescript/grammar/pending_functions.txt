@@ -1,3 +1,9 @@
 concise_body.block
+line_terminator.cr
+line_terminator.lf
+line_terminator.ls
+line_terminator.ps
 type_assertion.angle
 type_parameter.constrained
+white_space.ascii
+white_space.unicode

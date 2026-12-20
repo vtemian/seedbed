@@ -4,6 +4,12 @@ ts_utf8_ascii	sys.ts#readFile	ts,tsx	7	utf8_sequence.ascii
 ts_utf8_two_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.two_byte
 ts_utf8_three_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.three_byte
 ts_utf8_four_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.four_byte
+ts_white_space_ascii	scanner.ts#isWhiteSpaceSingleLine	ts,tsx	7	white_space.ascii
+ts_white_space_unicode	scanner.ts#isWhiteSpaceSingleLine	ts,tsx	7	white_space.unicode
+ts_line_terminator_lf	scanner.ts#isLineBreak	ts,tsx	7	line_terminator.lf
+ts_line_terminator_cr	scanner.ts#isLineBreak	ts,tsx	7	line_terminator.cr
+ts_line_terminator_ls	scanner.ts#isLineBreak	ts,tsx	7	line_terminator.ls
+ts_line_terminator_ps	scanner.ts#isLineBreak	ts,tsx	7	line_terminator.ps
 ts_line_feed	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.lf
 ts_carriage_return	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.cr
 ts_carriage_return_line_feed	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.crlf
