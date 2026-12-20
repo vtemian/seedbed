@@ -19,6 +19,7 @@ theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Cal
       split
       next h =>
         have ht := scan_progress hs h.2
+        try split; · trivial
         exact ⟨Nat.le_of_lt ht.1, ht.2, fun _ => ht.1⟩
       · trivial
   case ref s =>

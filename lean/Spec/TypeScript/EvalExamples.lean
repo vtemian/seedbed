@@ -62,6 +62,21 @@ example : probe "\\u{61}s" (.name .normal .ordinary) =
 example : probe "#if-x/" (.name .jsxTag .property) .tsx =
     matched ⟨.identifier, ⟨0, 5⟩, [], .jsxTag, .plain⟩ := by decide +kernel
 
+example : probe " th\\u0069s/" (.name .jsxTag .property) .tsx =
+    .fail (.syntaxError 1) := by decide +kernel
+
+example : probe "  x-\\u{61}=" (.name .jsxTag .property) .tsx =
+    .fail (.syntaxError 2) := by decide +kernel
+
+example : probe "#\\u0061/" (.name .jsxTag .property) .tsx =
+    .fail (.syntaxError 0) := by decide +kernel
+
+example : probe "\\u0061" (.attempt (.name .jsxTag .property)) .tsx =
+    .fail .miss := by decide +kernel
+
+example : probe "\\u0061" (.name .normal .property) .tsx =
+    matched ⟨.identifier, ⟨0, 6⟩, [], .normal, ⟨true, false⟩⟩ := by decide +kernel
+
 example : probe "#if" (.name .normal .property) = .fail .miss := by decide +kernel
 
 example : probe "Box<T>" (.name .normal .genericType) =

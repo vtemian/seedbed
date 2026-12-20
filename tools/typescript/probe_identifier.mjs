@@ -158,11 +158,14 @@ for (const [text, expected] of [['<#x-y/>', '#x-y'], ['<x #a/>', '#a']]) {
   assert.deepEqual([name.kind, name.text], [k.Identifier, expected])
 }
 
-for (const [text, start] of [
-  ['<\\u0061/>;', 1], ['<a \\u{78}={1}/>;', 3], ['<a x={1} \\u0078={2}/>;', 9],
+for (const [text, start, length] of [
+  ['<\\u0061/>;', 1, 6], ['<a \\u{78}={1}/>;', 3, 6], ['<a x={1} \\u0078={2}/>;', 9, 6],
+  ['<th\\u0069s/>;', 1, 9], ['<x th\\u0069s={1}/>;', 3, 9],
+  ['<x-\\u{61}/>;', 1, 8], ['<x x-\\u{61}={1}/>;', 3, 8],
+  ['<#\\u0061/>;', 1, 7], ['<x #\\u0061={1}/>;', 3, 7],
 ]) {
   const file = parse('identifier.tsx', text)
-  assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start, d.length]), [[17021, start, 6]])
+  assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start, d.length]), [[17021, start, length]])
 }
 const duplicate = parse('identifier.tsx', '<a x={1} x={2}/>;')
 assert.deepEqual(duplicate.parseDiagnostics, [])

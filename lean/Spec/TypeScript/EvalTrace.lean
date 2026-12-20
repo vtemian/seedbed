@@ -38,7 +38,10 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
     · contradiction
     next t hs =>
       split at h
-      next hh => cases h; exact .one hs hh.2
+      next hh =>
+        try split at h; · contradiction
+        cases h
+        exact .one hs hh.2
       · contradiction
   case ref r => exact hv r c p hp a q trace h
   case seq _ _ il ir =>
