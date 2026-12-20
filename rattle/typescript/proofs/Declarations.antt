@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Declarations as rule
+use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Prediction as predict
@@ -322,3 +323,94 @@ parser-declaration-enumeration-loop-p-preserved known =
     (grind, grind with_elements,
         (rule.enum-next {q = known.borrow-parse_property_name.new} {x = known.borrow-initializer.new} {y = known.borrow-finish.new}
             known.loop-p.invariant.2.0 (grind) (grind) (grind), (known.loop-p.invariant.2.1, grind)))
+
+pub parser-declaration-module-returns-in_err-enter-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-enter-clause-derivation-goal
+parser-declaration-module-returns-in_err-enter-clause-derivation known =
+    links.checked-module (forms.module-depth (grind) (grind)) tt
+
+pub parser-declaration-module-returns-in_err-identifier_name-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-identifier_name-clause-derivation-goal
+parser-declaration-module-returns-in_err-identifier_name-clause-derivation known =
+    links.checked-module (forms.module-name (grind)) tt
+
+pub parser-declaration-module-returns-in_err-context_identifier-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-context_identifier-clause-derivation-goal
+parser-declaration-module-returns-in_err-context_identifier-clause-derivation known =
+    links.checked-module (forms.module-name (grind)) tt
+
+pub parser-declaration-module-returns-in_err-module-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-module-clause-derivation-goal
+parser-declaration-module-returns-in_err-module-clause-derivation known =
+    links.checked-module (forms.dotted {p = known.if-kind-eq25.p} {q = known.borrow-eat.new}
+        {x = known.borrow-module.new} (grind) (grind) (grind)) (grind)
+
+pub parser-declaration-module-returns-then-eat-clause-derivation :
+    needs.parser-declaration-module-returns-then-eat-clause-derivation-goal
+parser-declaration-module-returns-then-eat-clause-derivation known =
+    links.checked-module (forms.dotted {p = known.if-kind-eq25.p} {q = known.borrow-eat.new}
+        {x = known.borrow-module.new} (grind) (grind) (grind)) (grind)
+
+pub parser-declaration-module-returns-in_err-semi-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-semi-clause-derivation-goal
+parser-declaration-module-returns-in_err-semi-clause-derivation known =
+    links.checked-module (forms.ambient-end {p = known.if-kind-eq25.p} {x = known.borrow-semi.new}
+        (grind) (grind) (grind) (grind)) tt
+
+pub parser-declaration-module-returns-then-not-at-clause-derivation :
+    needs.parser-declaration-module-returns-then-not-at-clause-derivation-goal
+parser-declaration-module-returns-then-not-at-clause-derivation known =
+    links.checked-module (forms.ambient-end {p = known.if-kind-eq25.p} {x = known.borrow-semi.new}
+        (grind) (grind) (grind) (grind)) tt
+
+pub parser-declaration-module-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-expect-clause-derivation-goal
+parser-declaration-module-returns-in_err-expect-clause-derivation known =
+    links.checked-module (forms.module-open {p = known.if-kind-eq25.p}
+        (known.after-if-kind-eq162.ambient, grind, grind, grind) (grind)) tt
+
+pub parser-declaration-module-returns-in_err-parse_statement-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-parse_statement-clause-derivation-goal
+parser-declaration-module-returns-in_err-parse_statement-clause-derivation known =
+    let head = known.loop-p.invariant.3 in
+    links.checked-module (forms.module-error head.1 (links.project head.3) (grind)
+        (forms.checked (grind with_elements) (grind))) (head.3, links.select (forms.checked (grind with_elements) (grind)) (grind))
+
+pub parser-declaration-module-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-progress-clause-derivation-goal
+parser-declaration-module-returns-in_err-progress-clause-derivation known =
+    let head = known.loop-p.invariant.3 in
+    links.checked-module (forms.module-stalled head.1 (links.project head.3) (grind)
+        (forms.checked (grind with_elements) (grind)) (grind) (grind)) (head.3, links.select (forms.checked (grind with_elements) (grind)) (grind))
+
+pub parser-declaration-module-returns-in_err-expect-2-clause-derivation :
+    needs.parser-declaration-module-returns-in_err-expect-2-clause-derivation-goal
+parser-declaration-module-returns-in_err-expect-2-clause-derivation known =
+    let head = known.loop-p.invariant.3 in
+    links.checked-module (forms.module-close {q = known.borrow-expect-2.new} head.1 (links.project head.3)
+        (grind) (grind) (grind)) head.3
+
+pub parser-declaration-module-returns-clause-derivation :
+    needs.parser-declaration-module-returns-clause-derivation-goal
+parser-declaration-module-returns-clause-derivation known =
+    let head = known.loop-p.invariant.3 in
+    links.checked-module (forms.module-close {q = known.borrow-expect-2.new} head.1 (links.project head.3)
+        (grind) (grind) (grind)) head.3
+
+pub parser-declaration-module-loop-p-init :
+    needs.parser-declaration-module-loop-p-init-goal
+parser-declaration-module-loop-p-init known =
+    (grind, grind, grind with_elements,
+        (known.if-kind-eq25.p, (known.after-if-kind-eq162.ambient, grind, grind, grind), grind,
+            links.node (forms.opening (grind)) (λ _ h. elim h [ ])))
+
+pub parser-declaration-module-loop-p-preserved :
+    needs.parser-declaration-module-loop-p-preserved-goal
+parser-declaration-module-loop-p-preserved known =
+    let head = known.loop-p.invariant.3 in
+    (grind, grind, grind with_elements, (head.0, head.1, head.2,
+        links.node (forms.append (links.project head.3) (grind) (forms.checked (grind with_elements) (grind)) (grind))
+            (λ g needed. elim needed [
+              | inl previous ↦ rw previous head.3
+              | inr child ↦ rw child (links.select (forms.checked (grind with_elements) (grind)) (grind))
+            ])))

@@ -21,6 +21,7 @@ pub data Goal : Type 0 where
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
+    namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
     class : Mark → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
     initialize : Parser → Parser → Step → Goal
@@ -46,6 +47,7 @@ Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
+Local (namespace-body m k a b r) = forms.Module m k a b r
 Local (class m expr exported a b r) = classes.Class m expr exported a b r
 Local (decorated-class a b r) = methods.Decorated a b r
 Local (initialize a b r) = sigs.Initializer a b r
@@ -375,12 +377,25 @@ EnumCalls (decl.enum-comma {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre)
 EnumCalls (decl.enum-stalled {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
 EnumCalls (decl.enum-end pre _ _ _) = EnumPrefixCalls pre
 
+abbrev pub ModuleCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → forms.Module m k a b r → Calls
+ModuleCalls (forms.module-depth _ _) = empty
+ModuleCalls (forms.module-name _) = empty
+ModuleCalls (forms.dotted {q} {x} {r} _ _ _) = one (namespace-body (mark q) 25 q x r)
+ModuleCalls (forms.ambient-end _ _ _ _) = empty
+ModuleCalls (forms.module-open _ _) = empty
+ModuleCalls (forms.module-error {p} {x} {b} {e} _ _ _ _) =
+    both (one (prefix p x)) (one (statement x b (Err e)))
+ModuleCalls (forms.module-stalled {p} {x} {b} _ _ _ _ _ _) =
+    both (one (prefix p x)) (one (statement x b (Ok tt)))
+ModuleCalls (forms.module-close {p} {x} _ _ _ _ _) = one (prefix p x)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
 Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
 Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
 Needs (initialize a b r) d g = Need (InitCalls {a = a} {b = b} {r = r} d) g
@@ -684,3 +699,13 @@ EnumPrefix a b = (d : decl.EnumPrefix a b) × Satisfied (EnumPrefixCalls d)
 
 abbrev pub Enum : Mark → Parser → Parser → Step → Type 0
 Enum m a b r = (d : decl.Enum m a b r) × Satisfied (EnumCalls d)
+
+abbrev pub ModulePrefix : ℕ → Parser → Mark → Parser → Type 0
+ModulePrefix k a body x = (p : Parser) × forms.ModuleBody k a p × body ≡ mark p × Run (prefix p x)
+
+abbrev pub Module : Mark → ℕ → Parser → Parser → Step → Type 0
+Module m k a b r = Run (namespace-body m k a b r)
+
+pub checked-module : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    (d : forms.Module m k a b r) → Satisfied (ModuleCalls d) → Module m k a b r
+checked-module d calls = node d (supply (ModuleCalls d) calls)

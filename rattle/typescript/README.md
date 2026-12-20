@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 4,292 | 3,517 | 7,809/7,809 | 7,809/7,809 |
+| Fixtures and generated cases | 4,369 | 3,646 | 8,015/8,015 | 8,015/8,015 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 4,719 | 4,126 | 8,845/8,845 | 8,845/8,845 |
+| Total | 4,796 | 4,255 | 9,051/9,051 | 9,051/9,051 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -268,6 +268,12 @@ async functions and generators. The binary at `9810ec58` disagreed on 220.
 The 413 meta-property cases exercise all keywords, private names,
 missing names and ordinary private property access after a meta-property.
 The binary at `50f288aa` disagreed on 40.
+The 192 namespace and module cases cover ambient modules, dotted names,
+missing blocks, nested statements and contextual names. The binary at
+`b9f232d3` disagreed on 64. Removing `Intl` from the ambient namespace
+in `lib.esnext.intl.d.ts` caught a regression in the first version of
+this change. Another 14 cases now distinguish 1437 after `declare`,
+1128 at an export and 1003 after decorators.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -391,6 +397,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Heritage clauses](proofs/Atoms.antt) | Each clause starts with `extends` or `implements`. Both loop invariants retain the expression runs of all preceding bases and any failure. A comma determines whether another element is possible. Invalid followers require 1109 when an element could start and 1005 when a separator was missing, subject to lexical error priority. A clause node includes its last comma. A stalled item or clause requires a failed progress check |
 | [Class fields](specs/Methods.antt) | Only a nonoptional field can take a same-line definite assignment marker. The annotation precedes an initializer with the async, generator and no-in flags cleared. A successful initializer restores all three flags. The terminator checks misplaced decorators, calls, missing separators and insertion. Only success appends the property node. The field proof requires a recursive initializer run, with an assignment run starting just after the equals sign whenever it is present. Spelling suggestions and some keyword-specific diagnostics differ from the compiler |
 | [Class member prediction](specs/Prediction.antt) | A finite lookahead skips modifiers until a definite class modifier or a different token appears. The rule tests the next name and its follower, including the line break that permits semicolon insertion. It handles decorators, empty members, generators, computed names, getters and setters. This establishes the lookahead decision |
+| [Modules](specs/Statements.antt) | Named modules and namespaces require a contextual first identifier, an IdentifierName at each dot and a final block. A dotted component needs its own module run with a fresh mark and depth check. A string after `module` or a global augmentation allows a block or a semicolon, including insertion. A block requires runs for every nested statement, including a failed last one. Success closes the module block at the opening brace and the declaration at the supplied mark. Selection of the initial declaration remains open |
 | [Enums](specs/Declarations.antt) | The enum name needs a contextual identifier. The member list clears the async, generator and no-in flags and restores the incoming flags before the closing brace. Each advancing step requires a property name run, an initializer run, a node starting at the member mark and a comma or list end. An invalid start gives 1132 and a missing separator gives 1357, subject to scanner errors. The derivation retains all earlier runs on failure. Declaration dispatch still needs to require the enum derivation |
 | [Classes](specs/Classes.antt) | A class requires the keyword, optional binding name, generic parameters, heritage clauses, opening brace, an advancing list of member derivations and closing brace. An `implements` followed by an identifier, private name or keyword starts a clause. Export enables await after the type parameters. Success restores the incoming await flag and closes a declaration or expression at the caller's mark. Failure records the stage and corresponding error. Class expressions with or without decorators retain the heritage and member runs through the file proof on linked expression paths. Escaped keywords, module reparsing and declaration dispatch remain open |
 | [Class member dispatch](specs/Classes.antt) | Invalid starts give 1068, subject to scanner errors. Empty members consume a semicolon. Other members need a modifier list and the selected rule for a static block, index signature, accessor, constructor, method or field, or a failure along that path. Static blocks enable await and clear the generator flag. Constructors clear both flags for parameters and bodies. In `class C { "constructor"() {} }` the parser still emits a method where TypeScript emits a constructor. The member run includes the computed name and its bracketed sequence, the field or method run, and the block run for a static block, as applicable. The class prefix retains every run through the next member and both exits |
@@ -497,6 +504,8 @@ loop preservation and the member error and progress error proofs.
 Starting an enum member at the declaration mark broke preservation and
 the two error proofs that require a completed member. Emitting the
 original token kind for a meta-property name broke its transition proof.
+Emitting an ordinary block instead of a module block broke the proof
+for a completed module.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -574,8 +583,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.882 | 23.107 | 0.737 | 22.720 | 47.113 | 378.018 |
-| 2 | 13.801 | 23.510 | 0.725 | 24.041 | 58.672 | 442.305 |
+| 1 | 8.821 | 16.210 | 0.600 | 16.479 | 39.076 | 292.579 |
+| 2 | 8.802 | 16.235 | 0.593 | 16.517 | 39.138 | 302.047 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -595,6 +604,10 @@ The label proof uses the current generator and async flags. The parser
 does not yet revisit earlier statements in a file later identified as a
 module. For example, it accepts `break await; export {};`, where TypeScript
 reports 1003 at byte 6.
+
+For `declare namespace\n{}`, TypeScript uses semicolon insertion and
+accepts three statements. This parser still expects a namespace name and
+reports 1437 at the brace.
 
 A modifier can require further lookahead. For example, `export type;` passes
 the single-token start test. This parser then reports 1003 at byte 11,

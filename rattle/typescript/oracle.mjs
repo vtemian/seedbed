@@ -447,6 +447,32 @@ function generatedFixtures(test) {
       missing.forEach((v, j) => example('meta-missing-' + i + '-' + j, head + v, 1))
     }
     example('private-after-meta', 'x = import.meta.#p; y = new.target.#p;', 0)
+    for (const [i, head] of [
+      'module ', 'namespace ', 'declare module ', 'declare namespace ', 'export module ', 'export namespace '
+    ].entries()) {
+      const blocks = ['A {}', 'A.B {}', 'A.default {}', 'A.\nC {}', 'A.#private {}', 'A.B.C {}',
+        'A { const x = f(); }', 'A { namespace B { { f(); } } }', 'A { class C {} }', 'A { } ;']
+      const bad = ['A;', 'A', 'A.B;', 'A.B', 'A.B.C;', 'A."x" {}', 'A.{}', 'A.   ', 'A..Z {}',
+        'A. ;', 'A {', 'A { f( }', 'A { { x }', 'A { try {} }', 'A { class if {} }', 'A { default: }']
+      blocks.forEach((v, j) => example('module-block-' + i + '-' + j, head + v, 0))
+      bad.forEach((v, j) => example('module-error-' + i + '-' + j, head + v, 1))
+    }
+    for (const [i, head] of ['module ', 'declare module ', 'export module '].entries()) {
+      const valid = ['"m";', '"m"', '"m" {}', '"m" { class A {} }', '"m"\nmodule "z";']
+      const bad = ['"m".B {}', '"m"."a";', '"m" x', '"m" {', '"m" { const x = ; }']
+      valid.forEach((v, j) => example('ambient-' + i + '-' + j, head + v, 0))
+      bad.forEach((v, j) => example('ambient-error-' + i + '-' + j, head + v, 1))
+    }
+    example('global-block', 'global { class C {} }', 0)
+    example('global-augmentation', 'declare global { namespace A.B { type T = number; } }', 0)
+    example('decorated-module-name', '@d namespace if {}', 1)
+    example('decorated-namespace-private', '@d namespace #a {}', 1)
+    example('declared-namespace-string', 'declare namespace "m" {}', 1)
+    example('exported-namespace-string', 'export namespace "m" {}', 1)
+    for (const word of ['module', 'namespace']) {
+      const prefixes = ['declare ', 'export ', 'export declare ', '@d ', '@d export ', 'export @d ', '@d declare ']
+      prefixes.forEach((head, i) => example('missing-' + word + '-' + i, head + word + ' {}', 1))
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

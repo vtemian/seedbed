@@ -23,6 +23,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
     let mut asynchronous = false;
     let mut exported = false;
     let mut defaulted = false;
+    let mut decorated = false;
     loop {
         let before = p.token.start;
         match p.kind() {
@@ -56,7 +57,10 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
                 p.leaf();
             }
             CONST_KW if p.nth(1) == ENUM_KW => p.leaf(),
-            AT => decorator(p)?,
+            AT => {
+                decorated = true;
+                decorator(p)?;
+            }
             _ => break,
         }
         p.progress(before)?;
@@ -74,10 +78,17 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
         INTERFACE_KW | TYPE_KW => type_declaration(p, mark),
         ENUM_KW => enumeration(p, mark),
         NAMESPACE_KW | MODULE_KW | GLOBAL_KW => {
-            if !p.at(GLOBAL_KW) {
+            let kind = p.kind();
+            if kind != GLOBAL_KW {
                 p.bump();
+                if !decorated && p.at(OPEN_BRACE) {
+                    if exported {
+                        return Err(Diagnostic { code: 1128, offset: mark.start });
+                    }
+                    return Err(p.fail(1437));
+                }
             }
-            module(p, mark)
+            module(p, mark, kind)
         }
         _ => Err(Diagnostic { code: 1128, offset: mark.start }),
     }
@@ -148,34 +159,47 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
-fn module(p: &mut Parser, mark: Mark) -> Step
+fn module(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    requires { (kind ≡ 25) ⊎ (kind ≡ 144) ⊎ (kind ≡ 145) ⊎ (kind ≡ 162 × p.old.token.kind ≡ 162) }
+    ensures derivation { links.Module mark kind p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 268 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
-    if !p.take(STRING_LITERAL) {
-        if p.at(OPEN_BRACE) {
-            return Err(p.fail(1437));
-        }
-        p.ident()?;
+    let external = kind == MODULE_KW && p.at(STRING_LITERAL);
+    let ambient = kind == GLOBAL_KW || external;
+    if kind == DOT {
+        identifier_name(p)?;
+    } else if external {
+        p.leaf();
+    } else {
+        context_identifier(p)?;
+    }
+    prove! { forms.ModuleHeading kind args.p.old ambient p.old };
+    if !ambient && p.eat(DOT) {
+        let nested = p.mark();
+        module(p, nested, DOT)?;
+        p.finish(mark, MODULE_DECLARATION);
+        p.leave();
+        return Ok(());
+    }
+    if ambient && !p.at(OPEN_BRACE) {
+        p.semi()?;
+        p.finish(mark, MODULE_DECLARATION);
+        p.leave();
+        return Ok(());
     }
     let body = p.mark();
-    if p.eat(DOT) {
-        let nested = p.mark();
-        module(p, nested)?;
-    } else if p.eat(OPEN_BRACE) {
-        while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
-            let before = p.token.start;
-            parse_statement(p, false)?;
-            p.progress(before)?;
-        }
-        p.expect(CLOSE_BRACE)?;
-        p.finish(body, MODULE_BLOCK);
-    } else {
-        p.semi()?;
+    p.expect(OPEN_BRACE)?;
+    while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
+        let before = p.token.start;
+        parse_statement(p, false)?;
+        p.progress(before)?;
     }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(body, MODULE_BLOCK);
     p.finish(mark, MODULE_DECLARATION);
     p.leave();
     Ok(())
