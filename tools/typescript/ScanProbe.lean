@@ -3,6 +3,7 @@ import Spec.TypeScript.Lexical.KeywordToken
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Punctuator
+import Spec.TypeScript.Lexical.RegexpLiteralValid
 import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.StringFlags
 import Spec.TypeScript.Lexical.StringReplay
@@ -162,6 +163,25 @@ def stringsQuery (fields : List String) : IO String := do
     return s!"{s.span.start}:{s.span.stop}:{s.quote.byte}:" ++
       s!"{flags.fixed.toNat}:{flags.braced.toNat}:{flags.hex.toNat}:{units}"
 
+def regexQuery (fields : List String) : IO String := do
+  let rule :: start :: rest := fields | throw (IO.userError "Missing regex rule or origin")
+  let some origin := decimal start | throw (IO.userError "Expected a decimal regex origin")
+  let (pos, src) ← positionAndBytes rest
+  match rule with
+  | "literal" =>
+    match regexpLiteral src pos with
+    | .ok none => return "none"
+    | .error d => return diagnostic d
+    | .ok (some r) =>
+      unless r.spans.flatMap (·.bytes src) == r.span.bytes src do
+        throw (IO.userError "Regex spans did not rebuild the literal")
+      return s!"{r.span.start}:{r.close}:{r.span.stop}"
+  | "body" => return readerField toString ((regexpBody src origin pos).map some)
+  | "flags" => return readerField toString ((regexpFlags src pos).map some)
+  | "class" => return readerField toString (regexpClass src origin pos)
+  | "escape" => return readerField toString (regexpEscape src origin pos)
+  | _ => throw (IO.userError s!"Unknown regex rule {rule}")
+
 private def punctuatorField : Option PunctuatorHit → String
   | some (kind, stop) => s!"{kind.name}:{stop}"
   | none => "none"
@@ -198,7 +218,8 @@ def main (args : List String) : IO Unit := do
     | ["decimal"] => pure decimalQuery
     | ["numbers"] => pure numbersQuery
     | ["strings"] => pure stringsQuery
+    | ["regex"] => pure regexQuery
     | _ => throw (IO.userError
-        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers or strings")
+        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers, strings or regex")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))
