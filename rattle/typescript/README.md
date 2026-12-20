@@ -95,15 +95,13 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `f93dac70`.
-
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 6,443 | 5,037 | 11,480/11,480 | 11,480/11,480 |
+| Fixtures and generated cases | 6,569 | 5,197 | 11,766/11,766 | 11,766/11,766 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 6,870 | 5,646 | 12,516/12,516 | 12,516/12,516 |
+| Total | 6,996 | 5,806 | 12,802/12,802 | 12,802/12,802 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -346,6 +344,10 @@ modifiers across newlines, missing arrows, return predicates and invalid
 parameters. The 153 constituent cases test unparenthesized function
 and constructor types, leading operators, mixed precedence and gaps
 between an operator and the next token.
+The 133 conditional cases cover nesting in both branches, constrained
+inference, missing delimiters, and line breaks before `extends`. In
+`type T = infer R extends X ? ;` the question mark belongs to the
+constraint as a nullable suffix.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -458,6 +460,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Type expression](specs/Unions.antt) | Type entry and the expression body have one recursive derivation. After the depth check an expression requires either a callable or an ordinary union derivation. A conditional requires the enabled mode, no intervening line break and `extends`. The bound needs a recursive body with conditionals disabled. After the question mark and colon both branches require recursive entries with conditionals enabled. Every failure follows the same prefix up to the failed child or delimiter. Success appends a ConditionalType over the entire check and branches. Signature children, index types and inferred bounds still use weaker type contracts |
 | [Union and intersection lists](specs/Unions.antt) | A union is a bar-separated list of intersections. An intersection is an ampersand-separated list of guarded operands. Both can take a leading separator. Each subsequent separator commits an element and requires progress. Success takes a final element and wraps the whole list exactly when a separator was present. Failure needs a failed element or a stalled step after a separator |
 | [Union and intersection constituents](specs/Unions.antt) | After a separator the grammar requires negative function and constructor lookahead before an operand. An unparenthesized signature gives 1385 or 1386 after a union separator and 1387 or 1388 after an intersection separator, at the end of the preceding token. Other cases require an operand derivation |
 | [Function and constructor types](specs/Signatures.antt) | When depth permits, type dispatch requires a callable derivation or negative constructor and function lookahead. A constructor takes an optional abstract modifier and requires `new`. Both kinds need generic and parameter lists in the incoming conditional mode, then an arrow and a return type or predicate. Return types allow conditionals. Failures preserve the rejected child or delimiter. Success appends the chosen node with the original mark and restores the depth |
@@ -644,6 +647,8 @@ Using the next token start for 1385 through 1388 broke both proofs of
 the diagnostic offset.
 Using a bar for the leading and repeated intersection separators broke
 the prefix, progress error and final element proofs.
+Allowing another conditional at the top level of the bound broke six
+recursive proofs, covering a failed bound through the successful node.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
@@ -725,8 +730,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.943 | 17.509 | 0.608 | 17.824 | 38.926 | 298.347 |
-| 2 | 8.974 | 17.594 | 0.610 | 17.862 | 39.304 | 297.715 |
+| 1 | 8.917 | 17.724 | 0.607 | 18.092 | 39.119 | 293.075 |
+| 2 | 8.891 | 17.766 | 0.612 | 18.115 | 38.940 | 301.068 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

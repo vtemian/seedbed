@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
@@ -791,35 +792,93 @@ parser-declaration-type_declaration-returns-clause-derivation known =
     let body = links.type-body-result known.parse_type_body.ensures.derivation known.in_ok-parse_type_body.is in
     (method.interface-declaration (grind) known.prove-2 bases.0 body.0 (grind), (bases.1, body.1))
 
-pub parser-types-type_expression-returns-in_err-expect-clause-nested :
-    needs.parser-types-type_expression-returns-in_err-expect-clause-nested-goal
-parser-types-type_expression-returns-in_err-expect-clause-nested known =
-    λ _. inl (rule.missing-new {z = known.borrow-take.new} (grind) (grind) (grind))
+pub parser-types-type_expression-returns-in_err-expect-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-expect-clause-derivation-goal
+parser-types-type_expression-returns-in_err-expect-clause-derivation known =
+    joins.signature (grind) (rule.missing-new {z = known.borrow-take.new} (grind) (grind) (grind))
 
-pub parser-types-type_expression-returns-in_err-parse_type_parameters-clause-nested :
-    needs.parser-types-type_expression-returns-in_err-parse_type_parameters-clause-nested-goal
-parser-types-type_expression-returns-in_err-parse_type_parameters-clause-nested known =
-    λ _. inl (rule.callable-generics known.prove (grind))
+pub parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation-goal
+parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation known =
+    joins.signature (grind) (rule.callable-generics known.prove (grind))
 
-pub parser-types-type_expression-returns-in_err-parse_parameters-clause-nested :
-    needs.parser-types-type_expression-returns-in_err-parse_parameters-clause-nested-goal
-parser-types-type_expression-returns-in_err-parse_parameters-clause-nested known =
-    λ _. inl (rule.callable-parameters known.prove-then-function_type (grind))
+pub parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation-goal
+parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation known =
+    joins.signature (grind) (rule.callable-parameters known.prove-then-function_type (grind))
 
-pub parser-types-type_expression-returns-in_err-expect-2-clause-nested :
-    needs.parser-types-type_expression-returns-in_err-expect-2-clause-nested-goal
-parser-types-type_expression-returns-in_err-expect-2-clause-nested known =
-    λ _. inl (rule.missing-arrow known.prove-then-function_type-2 (grind))
+pub parser-types-type_expression-returns-in_err-expect-2-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-expect-2-clause-derivation-goal
+parser-types-type_expression-returns-in_err-expect-2-clause-derivation known =
+    joins.signature (grind) (rule.missing-arrow known.prove-then-function_type-2 (grind))
 
-pub parser-types-type_expression-returns-in_err-parse_return_type-clause-nested :
-    needs.parser-types-type_expression-returns-in_err-parse_return_type-clause-nested-goal
-parser-types-type_expression-returns-in_err-parse_return_type-clause-nested known =
-    λ _. inl (rule.callable-return {y = known.borrow-expect-then-function_type.new}
+pub parser-types-type_expression-returns-in_err-parse_return_type-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-parse_return_type-clause-derivation-goal
+parser-types-type_expression-returns-in_err-parse_return_type-clause-derivation known =
+    joins.signature (grind) (rule.callable-return {y = known.borrow-expect-then-function_type.new}
         known.prove-then-function_type-2 (grind) (grind))
 
-pub parser-types-type_expression-returns-then-function_type-clause-nested :
-    needs.parser-types-type_expression-returns-then-function_type-clause-nested-goal
-parser-types-type_expression-returns-then-function_type-clause-nested known =
-    λ _. inl (rule.callable-type {y = known.borrow-expect-then-function_type.new}
+pub parser-types-type_expression-returns-then-function_type-clause-derivation :
+    needs.parser-types-type_expression-returns-then-function_type-clause-derivation-goal
+parser-types-type_expression-returns-then-function_type-clause-derivation known =
+    joins.signature (grind) (rule.callable-type {y = known.borrow-expect-then-function_type.new}
         {z = known.borrow-parse_return_type.new} known.prove-then-function_type-2
         (grind) (grind) (grind) (grind))
+
+pub parser-types-parse_type-returns-clause-grammar :
+    needs.parser-types-parse_type-returns-clause-grammar-goal
+parser-types-parse_type-returns-clause-grammar known =
+    joins.scoped {x = known.borrow-type_expression.new} known.type_expression-parsed.ensures.derivation known.end-p
+
+pub parser-types-type_expression-returns-in_err-enter-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-enter-clause-derivation-goal
+parser-types-type_expression-returns-in_err-enter-clause-derivation known =
+    joins.exhausted (grind) (grind) (grind)
+
+pub parser-types-type_expression-returns-in_err-parse_union-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-parse_union-clause-derivation-goal
+parser-types-type_expression-returns-in_err-parse_union-clause-derivation known =
+    joins.invalid-union (grind) (grind)
+
+pub parser-types-type_expression-returns-in_err-type_expression-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-type_expression-clause-derivation-goal
+parser-types-type_expression-returns-in_err-type_expression-clause-derivation known =
+    joins.invalid-bound known.prove-then-eat (grind)
+
+pub parser-types-type_expression-returns-in_err-expect-3-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-expect-3-clause-derivation-goal
+parser-types-type_expression-returns-in_err-expect-3-clause-derivation known =
+    joins.question {x = known.borrow-type_expression.new}
+        known.prove-then-eat (grind) (grind)
+
+pub parser-types-type_expression-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-parse_type-clause-derivation-goal
+parser-types-type_expression-returns-in_err-parse_type-clause-derivation known =
+    joins.then-type {x = known.borrow-type_expression.new} {y = known.borrow-expect-then-eat.new}
+        known.prove-then-eat (grind) (grind) (grind)
+
+pub parser-types-type_expression-returns-in_err-expect-4-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-expect-4-clause-derivation-goal
+parser-types-type_expression-returns-in_err-expect-4-clause-derivation known =
+    joins.colon {x = known.borrow-type_expression.new} {y = known.borrow-expect-then-eat.new}
+        {t = known.borrow-parse_type.new}
+        known.prove-then-eat (grind) (grind) (grind) (grind)
+
+pub parser-types-type_expression-returns-in_err-parse_type-2-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-parse_type-2-clause-derivation-goal
+parser-types-type_expression-returns-in_err-parse_type-2-clause-derivation known =
+    joins.else-type {x = known.borrow-type_expression.new} {y = known.borrow-expect-then-eat.new}
+        {t = known.borrow-parse_type.new} {u = known.borrow-expect-then-eat-2.new}
+        known.prove-then-eat (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-type_expression-returns-then-eat-clause-derivation :
+    needs.parser-types-type_expression-returns-then-eat-clause-derivation-goal
+parser-types-type_expression-returns-then-eat-clause-derivation known =
+    joins.conditional {x = known.borrow-type_expression.new} {y = known.borrow-expect-then-eat.new}
+        {t = known.borrow-parse_type.new} {u = known.borrow-expect-then-eat-2.new} {f = known.borrow-parse_type-then-eat.new}
+        known.prove-then-eat (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-type_expression-returns-clause-derivation :
+    needs.parser-types-type_expression-returns-clause-derivation-goal
+parser-types-type_expression-returns-clause-derivation known =
+    joins.plain known.prove-else-function_type (grind) (grind)

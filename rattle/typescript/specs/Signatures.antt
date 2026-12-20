@@ -426,8 +426,3 @@ pub data Callable (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
     callable-type : {ctor : Bool} {x y z b : Parser} → CallableParameters mode ctor a x →
         Expect 39 x y (Ok tt) → Return y z (Ok tt) → z.depth ≡ a.depth →
         b ≡ record (close (mark a) (cond ctor 186 185) z) { depth = a.depth - 1 } → Callable mode a b (Ok tt)
-
-abbrev pub TypeChoice : Bool → Parser → Parser → Step → Type 0
-TypeChoice mode a b r = a.depth < 256 →
-    let p = enter a in
-    Callable mode p b r ⊎ (Constructor p false × Function p false)

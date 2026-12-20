@@ -789,6 +789,21 @@ function generatedFixtures(test) {
           Number(j >= 11 && j !== 15 || (i > 0 && j >= 6 && j < 11)))
       }
     }
+    const typeChecks = ['T', 'T | U', 'T & U | X', 'keyof T', '(T extends U ? A : B)', 'T[]', '[T]', 'typeof X', 'infer R']
+    const typeBranches = ['extends X ? Y : Z', 'extends X ? A extends B ? C : D : E',
+      'extends X ? A : B extends Y ? C : D', 'extends (X extends A ? B : C) ? D : E',
+      'extends infer U extends X ? U : T', 'extends X ? () => Y : new () => Z',
+      'extends', 'extends X', 'extends X ? ', 'extends X ? Y', 'extends X ? Y :',
+      'extends X ? : Z', 'extends X ? Y ; Z', 'extends X extends Y ? A : B ? X : Z']
+    for (const [i, check] of typeChecks.entries()) {
+      for (const [j, tail] of typeBranches.entries()) {
+        example('conditional-' + i + '-' + j, 'type T = ' + check + ' ' + tail + ';',
+          Number(j >= 6 && !(i === 8 && (j === 7 || j === 8))))
+      }
+    }
+    for (const [i, gap] of [' ', '\n', '\r', '/*c*/', '/*\n*/', '\u2028', '\u2029'].entries()) {
+      example('conditional-gap-' + i, 'type T = X' + gap + 'extends Y ? T : U;', Number(i !== 0 && i !== 3))
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

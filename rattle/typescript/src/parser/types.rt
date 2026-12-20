@@ -345,6 +345,7 @@ pub(super) fn alias_type(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.EntryMode conditional p.old p.new result }
+    ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -363,7 +364,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn type_expression(p: &mut Parser, conditional: bool) -> Step
     ensures start { ty.Dispatch p.old p.new result }
-    ensures nested { sigs.TypeChoice conditional p.old p.new result }
+    ensures derivation { joins.Derive links.BaseType (joins.body conditional) p.old p.new result }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new ×
           (conditional ≡ false → ¬ ((forms.last p.new).kind ≡ 195))
@@ -398,13 +399,17 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
         return Ok(());
     } else {
         parse_union(p, conditional)?;
+        prove! { joins.Head links.BaseType conditional args.p.old p.old };
         if conditional && !p.line && p.eat(EXTENDS_KW) {
+            prove! { joins.Bound links.BaseType conditional args.p.old p.old };
             type_expression(p, false)?;
             p.expect(QUESTION)?;
             parse_type(p, true)?;
             p.expect(COLON)?;
             parse_type(p, true)?;
             p.finish(mark, CONDITIONAL_TYPE);
+            p.leave();
+            return Ok(());
         }
     }
     p.leave();
