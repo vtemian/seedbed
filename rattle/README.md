@@ -254,6 +254,15 @@ when some inclusive range contains the code point. The loop invariant
 in `specs/Names.antt` keeps every possible match inside the search window.
 The search proof assumes the ordering of the selected XID table.
 
+On any starting byte, `lex_number` terminates without a panic. It
+advances within the source or reports `UnexpectedByte` between the
+start and EOF. In `specs/Numbers.antt`, a radix scan consumes the longest
+run of digits in its base. The group scan also accepts underscores
+followed by a digit and reports the first offending underscore. The
+leading-zero check accepts only zeros and underscores. The number
+boundary proof distinguishes the whole words `and`, `else`, `for`, `not`
+and `or` from the prefixes `if`, `in` and `is`.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

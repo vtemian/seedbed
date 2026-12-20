@@ -1,0 +1,68 @@
+from Rattle.core.specs.Text.Char use is_ascii_alphanumeric, is_ascii_digit
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, UnexpectedByte, lexer-number-Radix as Radix, Binary, Octal, Decimal, Hex
+from Rattle.seedbed_python.specs.Keywords use codes
+from Rattle.seedbed_python.specs.ParserInput use SamePrefix
+from RattleGenerated.Prelude use
+    Bool, List, Err, None, Ok, Option, Result, Some, cond, eqb, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+abbrev pub starts : List ℕ → ℕ → Bool
+starts s i = is_ascii_digit (get_or s i 0) ||
+    (eqb (get_or s i 0) 46 && is_ascii_digit (get_or s (i + 1) 0))
+
+abbrev pub hex : ℕ → Bool
+hex b = is_ascii_digit b || (ltb 64 b && ltb b 71) || (ltb 96 b && ltb b 103)
+
+abbrev pub base : ℕ → Option Radix
+base b = cond (eqb b 66 || eqb b 98) (Some Binary)
+    (cond (eqb b 79 || eqb b 111) (Some Octal)
+      (cond (eqb b 88 || eqb b 120) (Some Hex) None))
+
+abbrev pub digit : Radix → ℕ → Bool
+digit Binary b = eqb b 48 || eqb b 49
+digit Octal b = ltb 47 b && ltb b 56
+digit Decimal b = is_ascii_digit b
+digit Hex b = hex b
+
+abbrev pub Digits : List ℕ → Radix → ℕ → ℕ → Type 0
+Digits s r start stop = start ≤ stop × stop ≤ length s ×
+    ((i : ℕ) → start ≤ i → i < stop → digit r (get_or s i 0) ≡ true)
+
+abbrev pub GroupPrefix : List ℕ → Radix → ℕ → ℕ → Type 0
+GroupPrefix s r start stop = start ≤ stop × stop ≤ length s ×
+    (stop < length s → digit r (get_or s stop 0) ≡ false) ×
+    ((i : ℕ) → start ≤ i → i < stop → (digit r (get_or s i 0) ≡ true) ⊎
+      ((get_or s i 0 ≡ 95) × i + 1 < stop × (digit r (get_or s (i + 1) 0) ≡ true)))
+
+abbrev pub Groups : List ℕ → Radix → ℕ → Result ℕ LexError → Type 0
+Groups s r start res = elim res [
+  | Ok stop ↦ GroupPrefix s r start stop × ¬ (get_or s stop 0 ≡ 95)
+  | Err e ↦ (i : ℕ) × GroupPrefix s r start i × (get_or s i 0 ≡ 95) ×
+      (digit r (get_or s (i + 1) 0) ≡ false) × (e ≡ UnexpectedByte i)
+]
+
+abbrev pub Zeros : List ℕ → ℕ → ℕ → Type 0
+Zeros s start stop = (i : ℕ) → start ≤ i → i < stop →
+    (get_or s i 0 ≡ 48) ⊎ (get_or s i 0 ≡ 95)
+
+abbrev pub Matches : List ℕ → ℕ → List ℕ → Type 0
+Matches s start word = start + length word ≤ length s × SamePrefix s start word (length word)
+
+abbrev pub Delimiter : List ℕ → ℕ → Type 0
+Delimiter s i = (is_ascii_alphanumeric (get_or s i 0) || eqb (get_or s i 0) 95) ≡ false
+
+abbrev pub Word : List ℕ → ℕ → List ℕ → Type 0
+Word s i word = Matches s i word × get_or s (i + length word) 0 < 128 × Delimiter s (i + length word)
+
+abbrev pub Keyword : List ℕ → ℕ → Type 0
+Keyword s i = Word s i (codes "and") ⊎ Word s i (codes "else") ⊎ Word s i (codes "for") ⊎
+    Word s i (codes "not") ⊎ Word s i (codes "or") ⊎ Matches s i (codes "if") ⊎
+    Matches s i (codes "in") ⊎ Matches s i (codes "is")
+
+abbrev pub Span : List ℕ → ℕ → ℕ → Result ℕ LexError → Type 0
+Span s start least res = elim res [
+  | Ok stop ↦ least ≤ stop × stop ≤ length s
+  | Err e ↦ (i : ℕ) × start ≤ i × i ≤ length s × (e ≡ UnexpectedByte i)
+]

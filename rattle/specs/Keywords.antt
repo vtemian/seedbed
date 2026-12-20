@@ -16,7 +16,7 @@ from std.List use List, [], ◌∷◌
 from std.Logic use ◌↔◌, ◌⊎◌
 from std.Path use refl, ◌≡◌
 
-abbrev codes : String → List ℕ
+abbrev pub codes : String → List ℕ
 codes empty = []
 codes (cons c rest) = code c ∷ codes rest
 

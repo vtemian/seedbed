@@ -12,6 +12,7 @@ from Rattle.seedbed_python.crate.given use
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Names use Window
+from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
@@ -253,6 +254,31 @@ abbrev pub lexer-name-in_ranges {𝓁} : parser_frames.lexer-name-in_ranges-give
 lexer-name-in_ranges = record {
   loop-low = λ now. Window now.ranges.now now.args.code now.low now.high;
   loop-low-measure = λ now. now.high - now.low;
+}
+
+abbrev pub lexer-number-scan_radix {𝓁} : parser_frames.lexer-number-scan_radix-given {𝓁, _}
+lexer-number-scan_radix = record {
+  loop-pos = λ now. Digits now.source.now now.args.radix now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-number-scan_groups {𝓁} : parser_frames.lexer-number-scan_groups-given {𝓁, _}
+lexer-number-scan_groups = record {
+  loop-pos = λ now. GroupPrefix now.source.now now.args.radix now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-number-only_zeros {𝓁} : parser_frames.lexer-number-only_zeros-given {𝓁, _}
+lexer-number-only_zeros = record {
+  loop-pos = λ now. now.args.start ≤ now.pos × Zeros now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub lexer-number-starts_with {𝓁} : parser_frames.lexer-number-starts_with-given {𝓁, _}
+lexer-number-starts_with = record {
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      SamePrefix now.source.now now.args.pos now.word.now now.index;
+  loop-index-measure = λ now. length now.word - now.index;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
