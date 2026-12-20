@@ -17,6 +17,7 @@ pub mod Modules
 pub mod Quoted
 pub mod Jsx
 pub mod Identifier
+pub mod Keywords
 pub mod Sequences
 pub mod Signatures
 pub mod Switch

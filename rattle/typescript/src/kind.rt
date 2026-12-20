@@ -322,8 +322,11 @@ pub const JSDOC_FUNCTION_TYPE: usize = 318;
 pub const JSDOC_VARIADIC_TYPE: usize = 319;
 pub const JSDOC_NAMEPATH_TYPE: usize = 320;
 
+ghost { use Rattle.seedbed_typescript.specs.Keywords as keywords };
+
 #[total]
 pub(crate) fn keyword(word: &[u8]) -> usize
+    ensures spelling { keywords.Classify word.now result }
     ensures { 80 ≤ result × result ≤ 166 }
 {
     match word {

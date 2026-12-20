@@ -22,13 +22,69 @@ for (const [label, value] of Object.entries(ts.SyntaxKind)) {
     .replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()
 }
 const kinds = names.map((name, i) => `pub const ${name}: usize = ${i};`)
-kinds.push('', '#[total]', 'pub(crate) fn keyword(word: &[u8]) -> usize',
+kinds.push('', 'ghost { use Rattle.seedbed_typescript.specs.Keywords as keywords };', '',
+  '#[total]', 'pub(crate) fn keyword(word: &[u8]) -> usize',
+  '    ensures spelling { keywords.Classify word.now result }',
   '    ensures { 80 ≤ result × result ≤ 166 }', '{', '    match word {')
 for (let i = ts.SyntaxKind.FirstKeyword; i <= ts.SyntaxKind.LastKeyword; i++) {
   kinds.push(`        b"${ts.tokenToString(i)}" => return ${names[i]},`)
 }
 kinds.push('        _ => IDENTIFIER,', '    }', '}')
 save('kind', kinds)
+
+const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
+if (keywords.length !== 84 || keywords.some(([, kind], i) => kind !== 83 + i)) {
+  throw Error('Expected the 84 keyword kinds of TypeScript 5.9.3')
+}
+
+output('specs/Keywords.antt', [
+  'from native.List use get_or',
+  'from RattleGenerated.Prelude use List, ℕ, length, ◌≡◌', '',
+  'pub data Spelling (word : List ℕ) : ℕ → Type 0 where',
+  ...keywords.flatMap(([text, kind]) => {
+    const bytes = Array.from(text, (c, i) => `get_or word ${i} 0 ≡ ${c.charCodeAt(0)}`)
+    return [`    kw-${text} : (length word ≡ ${text.length} ×`,
+      `        ${bytes.join(' × ')}) → Spelling word ${kind}`]
+  }),
+  '',
+  'pub data Classify (word : List ℕ) : ℕ → Type 0 where',
+  '    hit : {k : ℕ} → Spelling word k → Classify word k',
+  '    miss : ((k : ℕ) → Spelling word k → ⊥) → Classify word 80'
+])
+
+const keywordProof = [
+  'from RattleGenerated.Prelude use ThisTarget',
+  'mod Keywords {𝓁} ⦃this_target : ThisTarget⦄ where',
+  'use Rattle.seedbed_typescript.crate.needs {𝓁} as needs',
+  'use Rattle.seedbed_typescript.specs.Keywords as rule',
+  'from Rattle.core.specs.Lemmas.Auto use with_elements'
+]
+const goals = new Map()
+const lengths = new Set()
+function fresh(base) {
+  const count = (goals.get(base) ?? 0) + 1
+  goals.set(base, count)
+  return count === 1 ? base : base + '-' + count
+}
+
+const misses = []
+for (const [i, [text]] of keywords.entries()) {
+  const final = text.charCodeAt(text.length - 1)
+  const suffix = fresh('then-word-eq' + final)
+  const goal = `kind-keyword-returns-${suffix}-clause-spelling`
+  keywordProof.push('', `pub ${goal} :`, `    needs.${goal}-goal`,
+    `${goal} known = rule.hit (rule.kw-${text} (grind with_elements))`)
+  const prior = lengths.has(text.length) ? '-else-len-eq' + keywords[i - 1][0].length : ''
+  lengths.add(text.length)
+  const rejected = fresh('not-then-len-eq' + text.length + prior)
+  misses.push(`      | rule.kw-${text} exact ↦ grind only (known.${rejected}, exact, with_elements)`)
+}
+
+keywordProof.push('', 'pub kind-keyword-returns-clause-spelling :',
+  '    needs.kind-keyword-returns-clause-spelling-goal',
+  'kind-keyword-returns-clause-spelling known =',
+  '    rule.miss (λ k h. elim h as (λ k _. ⊥) [', ...misses, '    ])')
+output('proofs/Keywords.antt', keywordProof)
 
 const operators = new Map()
 for (let i = ts.SyntaxKind.FirstPunctuation; i <= ts.SyntaxKind.LastPunctuation; i++) {

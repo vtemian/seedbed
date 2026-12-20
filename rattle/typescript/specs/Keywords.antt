@@ -1,0 +1,176 @@
+from native.List use get_or
+from RattleGenerated.Prelude use List, ℕ, length, ◌≡◌
+
+pub data Spelling (word : List ℕ) : ℕ → Type 0 where
+    kw-break : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 98 × get_or word 1 0 ≡ 114 × get_or word 2 0 ≡ 101 × get_or word 3 0 ≡ 97 × get_or word 4 0 ≡ 107) → Spelling word 83
+    kw-case : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 99 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 115 × get_or word 3 0 ≡ 101) → Spelling word 84
+    kw-catch : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 99 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 99 × get_or word 4 0 ≡ 104) → Spelling word 85
+    kw-class : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 99 × get_or word 1 0 ≡ 108 × get_or word 2 0 ≡ 97 × get_or word 3 0 ≡ 115 × get_or word 4 0 ≡ 115) → Spelling word 86
+    kw-const : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 99 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 110 × get_or word 3 0 ≡ 115 × get_or word 4 0 ≡ 116) → Spelling word 87
+    kw-continue : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 99 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 110 × get_or word 3 0 ≡ 116 × get_or word 4 0 ≡ 105 × get_or word 5 0 ≡ 110 × get_or word 6 0 ≡ 117 × get_or word 7 0 ≡ 101) → Spelling word 88
+    kw-debugger : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 100 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 98 × get_or word 3 0 ≡ 117 × get_or word 4 0 ≡ 103 × get_or word 5 0 ≡ 103 × get_or word 6 0 ≡ 101 × get_or word 7 0 ≡ 114) → Spelling word 89
+    kw-default : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 100 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 102 × get_or word 3 0 ≡ 97 × get_or word 4 0 ≡ 117 × get_or word 5 0 ≡ 108 × get_or word 6 0 ≡ 116) → Spelling word 90
+    kw-delete : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 100 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 108 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 116 × get_or word 5 0 ≡ 101) → Spelling word 91
+    kw-do : (length word ≡ 2 ×
+        get_or word 0 0 ≡ 100 × get_or word 1 0 ≡ 111) → Spelling word 92
+    kw-else : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 101 × get_or word 1 0 ≡ 108 × get_or word 2 0 ≡ 115 × get_or word 3 0 ≡ 101) → Spelling word 93
+    kw-enum : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 101 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 117 × get_or word 3 0 ≡ 109) → Spelling word 94
+    kw-export : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 101 × get_or word 1 0 ≡ 120 × get_or word 2 0 ≡ 112 × get_or word 3 0 ≡ 111 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 116) → Spelling word 95
+    kw-extends : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 101 × get_or word 1 0 ≡ 120 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 110 × get_or word 5 0 ≡ 100 × get_or word 6 0 ≡ 115) → Spelling word 96
+    kw-false : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 102 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 108 × get_or word 3 0 ≡ 115 × get_or word 4 0 ≡ 101) → Spelling word 97
+    kw-finally : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 102 × get_or word 1 0 ≡ 105 × get_or word 2 0 ≡ 110 × get_or word 3 0 ≡ 97 × get_or word 4 0 ≡ 108 × get_or word 5 0 ≡ 108 × get_or word 6 0 ≡ 121) → Spelling word 98
+    kw-for : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 102 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 114) → Spelling word 99
+    kw-function : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 102 × get_or word 1 0 ≡ 117 × get_or word 2 0 ≡ 110 × get_or word 3 0 ≡ 99 × get_or word 4 0 ≡ 116 × get_or word 5 0 ≡ 105 × get_or word 6 0 ≡ 111 × get_or word 7 0 ≡ 110) → Spelling word 100
+    kw-if : (length word ≡ 2 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 102) → Spelling word 101
+    kw-import : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 109 × get_or word 2 0 ≡ 112 × get_or word 3 0 ≡ 111 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 116) → Spelling word 102
+    kw-in : (length word ≡ 2 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 110) → Spelling word 103
+    kw-instanceof : (length word ≡ 10 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 115 × get_or word 3 0 ≡ 116 × get_or word 4 0 ≡ 97 × get_or word 5 0 ≡ 110 × get_or word 6 0 ≡ 99 × get_or word 7 0 ≡ 101 × get_or word 8 0 ≡ 111 × get_or word 9 0 ≡ 102) → Spelling word 104
+    kw-new : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 110 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 119) → Spelling word 105
+    kw-null : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 110 × get_or word 1 0 ≡ 117 × get_or word 2 0 ≡ 108 × get_or word 3 0 ≡ 108) → Spelling word 106
+    kw-return : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 114 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 117 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 110) → Spelling word 107
+    kw-super : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 117 × get_or word 2 0 ≡ 112 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114) → Spelling word 108
+    kw-switch : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 119 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 116 × get_or word 4 0 ≡ 99 × get_or word 5 0 ≡ 104) → Spelling word 109
+    kw-this : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 116 × get_or word 1 0 ≡ 104 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 115) → Spelling word 110
+    kw-throw : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 116 × get_or word 1 0 ≡ 104 × get_or word 2 0 ≡ 114 × get_or word 3 0 ≡ 111 × get_or word 4 0 ≡ 119) → Spelling word 111
+    kw-true : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 116 × get_or word 1 0 ≡ 114 × get_or word 2 0 ≡ 117 × get_or word 3 0 ≡ 101) → Spelling word 112
+    kw-try : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 116 × get_or word 1 0 ≡ 114 × get_or word 2 0 ≡ 121) → Spelling word 113
+    kw-typeof : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 116 × get_or word 1 0 ≡ 121 × get_or word 2 0 ≡ 112 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 111 × get_or word 5 0 ≡ 102) → Spelling word 114
+    kw-var : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 118 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 114) → Spelling word 115
+    kw-void : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 118 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 100) → Spelling word 116
+    kw-while : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 119 × get_or word 1 0 ≡ 104 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 108 × get_or word 4 0 ≡ 101) → Spelling word 117
+    kw-with : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 119 × get_or word 1 0 ≡ 105 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 104) → Spelling word 118
+    kw-implements : (length word ≡ 10 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 109 × get_or word 2 0 ≡ 112 × get_or word 3 0 ≡ 108 × get_or word 4 0 ≡ 101 × get_or word 5 0 ≡ 109 × get_or word 6 0 ≡ 101 × get_or word 7 0 ≡ 110 × get_or word 8 0 ≡ 116 × get_or word 9 0 ≡ 115) → Spelling word 119
+    kw-interface : (length word ≡ 9 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 102 × get_or word 6 0 ≡ 97 × get_or word 7 0 ≡ 99 × get_or word 8 0 ≡ 101) → Spelling word 120
+    kw-let : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 108 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 116) → Spelling word 121
+    kw-package : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 112 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 99 × get_or word 3 0 ≡ 107 × get_or word 4 0 ≡ 97 × get_or word 5 0 ≡ 103 × get_or word 6 0 ≡ 101) → Spelling word 122
+    kw-private : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 112 × get_or word 1 0 ≡ 114 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 118 × get_or word 4 0 ≡ 97 × get_or word 5 0 ≡ 116 × get_or word 6 0 ≡ 101) → Spelling word 123
+    kw-protected : (length word ≡ 9 ×
+        get_or word 0 0 ≡ 112 × get_or word 1 0 ≡ 114 × get_or word 2 0 ≡ 111 × get_or word 3 0 ≡ 116 × get_or word 4 0 ≡ 101 × get_or word 5 0 ≡ 99 × get_or word 6 0 ≡ 116 × get_or word 7 0 ≡ 101 × get_or word 8 0 ≡ 100) → Spelling word 124
+    kw-public : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 112 × get_or word 1 0 ≡ 117 × get_or word 2 0 ≡ 98 × get_or word 3 0 ≡ 108 × get_or word 4 0 ≡ 105 × get_or word 5 0 ≡ 99) → Spelling word 125
+    kw-static : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 116 × get_or word 2 0 ≡ 97 × get_or word 3 0 ≡ 116 × get_or word 4 0 ≡ 105 × get_or word 5 0 ≡ 99) → Spelling word 126
+    kw-yield : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 121 × get_or word 1 0 ≡ 105 × get_or word 2 0 ≡ 101 × get_or word 3 0 ≡ 108 × get_or word 4 0 ≡ 100) → Spelling word 127
+    kw-abstract : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 98 × get_or word 2 0 ≡ 115 × get_or word 3 0 ≡ 116 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 97 × get_or word 6 0 ≡ 99 × get_or word 7 0 ≡ 116) → Spelling word 128
+    kw-accessor : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 99 × get_or word 2 0 ≡ 99 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 115 × get_or word 5 0 ≡ 115 × get_or word 6 0 ≡ 111 × get_or word 7 0 ≡ 114) → Spelling word 129
+    kw-as : (length word ≡ 2 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 115) → Spelling word 130
+    kw-asserts : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 115 × get_or word 2 0 ≡ 115 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 116 × get_or word 6 0 ≡ 115) → Spelling word 131
+    kw-assert : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 115 × get_or word 2 0 ≡ 115 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 116) → Spelling word 132
+    kw-any : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 121) → Spelling word 133
+    kw-async : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 115 × get_or word 2 0 ≡ 121 × get_or word 3 0 ≡ 110 × get_or word 4 0 ≡ 99) → Spelling word 134
+    kw-await : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 97 × get_or word 1 0 ≡ 119 × get_or word 2 0 ≡ 97 × get_or word 3 0 ≡ 105 × get_or word 4 0 ≡ 116) → Spelling word 135
+    kw-boolean : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 98 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 111 × get_or word 3 0 ≡ 108 × get_or word 4 0 ≡ 101 × get_or word 5 0 ≡ 97 × get_or word 6 0 ≡ 110) → Spelling word 136
+    kw-constructor : (length word ≡ 11 ×
+        get_or word 0 0 ≡ 99 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 110 × get_or word 3 0 ≡ 115 × get_or word 4 0 ≡ 116 × get_or word 5 0 ≡ 114 × get_or word 6 0 ≡ 117 × get_or word 7 0 ≡ 99 × get_or word 8 0 ≡ 116 × get_or word 9 0 ≡ 111 × get_or word 10 0 ≡ 114) → Spelling word 137
+    kw-declare : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 100 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 99 × get_or word 3 0 ≡ 108 × get_or word 4 0 ≡ 97 × get_or word 5 0 ≡ 114 × get_or word 6 0 ≡ 101) → Spelling word 138
+    kw-get : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 103 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 116) → Spelling word 139
+    kw-infer : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 102 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114) → Spelling word 140
+    kw-intrinsic : (length word ≡ 9 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 114 × get_or word 4 0 ≡ 105 × get_or word 5 0 ≡ 110 × get_or word 6 0 ≡ 115 × get_or word 7 0 ≡ 105 × get_or word 8 0 ≡ 99) → Spelling word 141
+    kw-is : (length word ≡ 2 ×
+        get_or word 0 0 ≡ 105 × get_or word 1 0 ≡ 115) → Spelling word 142
+    kw-keyof : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 107 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 121 × get_or word 3 0 ≡ 111 × get_or word 4 0 ≡ 102) → Spelling word 143
+    kw-module : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 109 × get_or word 1 0 ≡ 111 × get_or word 2 0 ≡ 100 × get_or word 3 0 ≡ 117 × get_or word 4 0 ≡ 108 × get_or word 5 0 ≡ 101) → Spelling word 144
+    kw-namespace : (length word ≡ 9 ×
+        get_or word 0 0 ≡ 110 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 109 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 115 × get_or word 5 0 ≡ 112 × get_or word 6 0 ≡ 97 × get_or word 7 0 ≡ 99 × get_or word 8 0 ≡ 101) → Spelling word 145
+    kw-never : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 110 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 118 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114) → Spelling word 146
+    kw-out : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 111 × get_or word 1 0 ≡ 117 × get_or word 2 0 ≡ 116) → Spelling word 147
+    kw-readonly : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 114 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 97 × get_or word 3 0 ≡ 100 × get_or word 4 0 ≡ 111 × get_or word 5 0 ≡ 110 × get_or word 6 0 ≡ 108 × get_or word 7 0 ≡ 121) → Spelling word 148
+    kw-require : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 114 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 113 × get_or word 3 0 ≡ 117 × get_or word 4 0 ≡ 105 × get_or word 5 0 ≡ 114 × get_or word 6 0 ≡ 101) → Spelling word 149
+    kw-number : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 110 × get_or word 1 0 ≡ 117 × get_or word 2 0 ≡ 109 × get_or word 3 0 ≡ 98 × get_or word 4 0 ≡ 101 × get_or word 5 0 ≡ 114) → Spelling word 150
+    kw-object : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 111 × get_or word 1 0 ≡ 98 × get_or word 2 0 ≡ 106 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 99 × get_or word 5 0 ≡ 116) → Spelling word 151
+    kw-satisfies : (length word ≡ 9 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 97 × get_or word 2 0 ≡ 116 × get_or word 3 0 ≡ 105 × get_or word 4 0 ≡ 115 × get_or word 5 0 ≡ 102 × get_or word 6 0 ≡ 105 × get_or word 7 0 ≡ 101 × get_or word 8 0 ≡ 115) → Spelling word 152
+    kw-set : (length word ≡ 3 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 116) → Spelling word 153
+    kw-string : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 116 × get_or word 2 0 ≡ 114 × get_or word 3 0 ≡ 105 × get_or word 4 0 ≡ 110 × get_or word 5 0 ≡ 103) → Spelling word 154
+    kw-symbol : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 115 × get_or word 1 0 ≡ 121 × get_or word 2 0 ≡ 109 × get_or word 3 0 ≡ 98 × get_or word 4 0 ≡ 111 × get_or word 5 0 ≡ 108) → Spelling word 155
+    kw-type : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 116 × get_or word 1 0 ≡ 121 × get_or word 2 0 ≡ 112 × get_or word 3 0 ≡ 101) → Spelling word 156
+    kw-undefined : (length word ≡ 9 ×
+        get_or word 0 0 ≡ 117 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 100 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 102 × get_or word 5 0 ≡ 105 × get_or word 6 0 ≡ 110 × get_or word 7 0 ≡ 101 × get_or word 8 0 ≡ 100) → Spelling word 157
+    kw-unique : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 117 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 113 × get_or word 4 0 ≡ 117 × get_or word 5 0 ≡ 101) → Spelling word 158
+    kw-unknown : (length word ≡ 7 ×
+        get_or word 0 0 ≡ 117 × get_or word 1 0 ≡ 110 × get_or word 2 0 ≡ 107 × get_or word 3 0 ≡ 110 × get_or word 4 0 ≡ 111 × get_or word 5 0 ≡ 119 × get_or word 6 0 ≡ 110) → Spelling word 159
+    kw-using : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 117 × get_or word 1 0 ≡ 115 × get_or word 2 0 ≡ 105 × get_or word 3 0 ≡ 110 × get_or word 4 0 ≡ 103) → Spelling word 160
+    kw-from : (length word ≡ 4 ×
+        get_or word 0 0 ≡ 102 × get_or word 1 0 ≡ 114 × get_or word 2 0 ≡ 111 × get_or word 3 0 ≡ 109) → Spelling word 161
+    kw-global : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 103 × get_or word 1 0 ≡ 108 × get_or word 2 0 ≡ 111 × get_or word 3 0 ≡ 98 × get_or word 4 0 ≡ 97 × get_or word 5 0 ≡ 108) → Spelling word 162
+    kw-bigint : (length word ≡ 6 ×
+        get_or word 0 0 ≡ 98 × get_or word 1 0 ≡ 105 × get_or word 2 0 ≡ 103 × get_or word 3 0 ≡ 105 × get_or word 4 0 ≡ 110 × get_or word 5 0 ≡ 116) → Spelling word 163
+    kw-override : (length word ≡ 8 ×
+        get_or word 0 0 ≡ 111 × get_or word 1 0 ≡ 118 × get_or word 2 0 ≡ 101 × get_or word 3 0 ≡ 114 × get_or word 4 0 ≡ 114 × get_or word 5 0 ≡ 105 × get_or word 6 0 ≡ 100 × get_or word 7 0 ≡ 101) → Spelling word 164
+    kw-of : (length word ≡ 2 ×
+        get_or word 0 0 ≡ 111 × get_or word 1 0 ≡ 102) → Spelling word 165
+    kw-defer : (length word ≡ 5 ×
+        get_or word 0 0 ≡ 100 × get_or word 1 0 ≡ 101 × get_or word 2 0 ≡ 102 × get_or word 3 0 ≡ 101 × get_or word 4 0 ≡ 114) → Spelling word 166
+
+pub data Classify (word : List ℕ) : ℕ → Type 0 where
+    hit : {k : ℕ} → Spelling word k → Classify word k
+    miss : ((k : ℕ) → Spelling word k → ⊥) → Classify word 80
