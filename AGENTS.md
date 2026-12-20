@@ -46,6 +46,7 @@ make ts-scan      # compare scanner fixtures at the requested byte and lexical g
 make ts-tree-probes # exercise tree projection and committed token traces
 make ts-ast       # compare trees and parse errors across Rust, Lean and TypeScript
 make ts-checks    # compare checked files, near misses and diagnostic suppression
+make ts-limits    # compare valid files at and just beyond the Rust depth limit
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -91,7 +92,8 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast` and `ts-checks`.
+`make check` includes `ts-line`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
 The last command runs both the accepting and rejecting TSX files.
@@ -110,6 +112,13 @@ type mismatches alone do not make a file syntactically invalid.
 result with the cases in `checks/cases.tsv`. Each refusal records the UTF-8 byte range
 of the first duplicate name. The Rust error points to the start of that range.
 The unfiltered run also checks that compiler diagnostic suppression leaves our answer unchanged.
+
+`make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
+`limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
+one grammar alternative. Selecting either file runs the pair. Both programs must match
+the compiler's tree with full Lean fuel. At Rust's `MAX_DEPTH`, Lean and both Rust
+entry points must accept the smaller program and report exhaustion on the larger one.
+Keep resource failures out of `reject/`.
 
 Write the independent specification in `lean/Spec/TypeScript/` first. Bridge the generated
 Rust definitions to it in `lean/Proofs/TypeScript/`. The first operation, `read_byte`, returns
