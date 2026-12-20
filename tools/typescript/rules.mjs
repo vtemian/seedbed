@@ -197,6 +197,7 @@ export function compareRules(rows, alternatives) {
   assert.equal(lines.pop(), '', 'Rust rule probe missing final newline')
   assert.equal(lines.length, rows.length, 'Rust rule result count')
   for (const [i, row] of rows.entries()) checkRule(row, lines[i])
-  const noun = rows.length === 1 ? 'result' : 'results'
-  console.log(`Compared ${rows.length} rule ${noun} between Rust, Lean and TypeScript`)
+  const count = rows.filter(row => row.parts.length).length
+  const noun = count === 1 ? 'result' : 'results'
+  if (count) console.log(`Compared ${count} rule ${noun} between Rust, Lean and TypeScript`)
 }

@@ -44,17 +44,21 @@ fn name(kind: TokenKind) -> &'static str {
     }
 }
 
+fn lex_error(error: LexError) -> (&'static str, usize) {
+    match error {
+        LexError::InvalidPosition { offset } => ("invalidPosition", offset),
+        LexError::UnexpectedByte { offset } => ("unexpectedByte", offset),
+        LexError::UnterminatedComment { offset } => ("unterminatedComment", offset),
+        LexError::UnterminatedRegex { offset } => ("unterminatedRegex", offset),
+        LexError::LeadingZero { offset } => ("leadingZero", offset),
+    }
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
         Err(error) => {
-            let (kind, offset) = match error {
-                LexError::InvalidPosition { offset } => ("invalidPosition", offset),
-                LexError::UnexpectedByte { offset } => ("unexpectedByte", offset),
-                LexError::UnterminatedComment { offset } => ("unterminatedComment", offset),
-                LexError::UnterminatedRegex { offset } => ("unterminatedRegex", offset),
-                LexError::LeadingZero { offset } => ("leadingZero", offset),
-            };
+            let (kind, offset) = lex_error(*error);
             return Ok(["error", kind, &offset.to_string()].join("\t"));
         }
     };

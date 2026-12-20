@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { checkCoverage, checkTree, leanTrees } from './compare_tree.mjs'
+import { checkCoverage, checkTree, fileRow, leanTrees } from './compare_tree.mjs'
 import { ruleInvocations } from './invocations.mjs'
 import { parse } from './oracle.mjs'
 import { checkRule, ruleRows } from './rules.mjs'
@@ -89,6 +89,18 @@ function checkElements(mode, text, result) {
   checkRule(row, output)
   const eof = result.trace.at(-1).join('\t')
   assert.throws(() => checkRule(row, output + '\x1f' + eof), /Rust rule mismatch/)
+  const full = fileRow(fixture, result)
+  assert.equal(full.input, [mode, 'run_file', 0, ...fixture.bytes].join(' '))
+  assert.deepEqual(full.parts, [])
+  const line = (tree, tokens) => [JSON.stringify(tree), ...tokens].join('\x1f')
+  const tokens = result.trace.map(pair => pair.join('\t'))
+  checkRule(full, line(result.tree, tokens))
+  const badEof = structuredClone(result.tree)
+  Object.fromEntries(badEof.fields).endOfFileToken.span[1]++
+  for (const bad of [line(result.tree, tokens.slice(0, -1)), line(result.tree, [...tokens, eof]),
+    line(badEof, tokens)]) {
+    assert.throws(() => checkRule(full, bad), /Rust rule mismatch/)
+  }
   for (const mark of [[id, 1, 1], [id, 0, stop ? 0 : 1], ['statement.expression', 0, 0]]) {
     assert.throws(() => ruleRows(fixture, { ...result, marks: [mark] }), assert.AssertionError)
   }
@@ -186,6 +198,10 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
     assert.ok(file.parseDiagnostics.some(d => d.code === code), text)
     assert.throws(() => projectTree(file), /Cannot project a recovered tree/)
     assert.deepEqual(result, { error, offset }, text)
+    const row = fileRow({ path: file.fileName, mode, bytes: Buffer.from(text) }, result)
+    checkRule(row, JSON.stringify({ error, offset }))
+    const badOffset = JSON.stringify({ error, offset: offset + 1 })
+    assert.throws(() => checkRule(row, badOffset), /Rust rule mismatch/)
     if (text === bare) {
       const alternative = 'arrow_function.generic'
       const fixture = { path: 'reject/arrow/arrow_function__1.tsx', mode, bytes: Buffer.from(text),

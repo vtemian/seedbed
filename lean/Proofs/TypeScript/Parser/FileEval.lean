@@ -7,7 +7,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 def elements (pos : Nat) (vs : List Node) (stop : Nat) : Initial.Items Node :=
   ⟨⟨pos, stop⟩, vs, false⟩
 
-theorem run_file (src : Source) (ctx : Context) (depth pos : Nat) :
+theorem run_elements (src : Source) (ctx : Context) (depth pos : Nat) :
     run grammar src (depth + 1) .file ctx pos =
       markReply .file "elements" pos (gatherReply (elements pos) []
         (gather (run grammar src depth .statement ctx) pos (src.length - pos + 1))) := by

@@ -2,12 +2,13 @@ use std::fmt::Write;
 use std::io;
 
 use seedbed_typescript::{
-    Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, TokenKind,
-    Trace, parse_annotation, parse_arrow_function, parse_assignment_expression, parse_concise_body,
-    parse_conditional_expression, parse_expression, parse_file, parse_jsx_attribute,
-    parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
-    parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
-    parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
+    Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, ParseError, Parsed, Parser, Span,
+    TokenKind, Trace, parse_annotation, parse_arrow_function, parse_assignment_expression,
+    parse_concise_body, parse_conditional_expression, parse_expression, parse_file,
+    parse_jsx_attribute, parse_jsx_self_closing_element, parse_left_hand_side,
+    parse_multiplicative, parse_parameter_list, parse_primary_expression, parse_shift,
+    parse_statement, parse_type, parse_type_arguments, parse_type_parameter, parse_type_parameters,
+    parse_variable_statement,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -352,7 +353,29 @@ fn parsed_json(src: &[u8], arena: &Arena, parsed: &Parsed) -> io::Result<String>
     node_json(src, arena, root)
 }
 
+fn run_file(src: &[u8], mode: Mode) -> io::Result<String> {
+    let (kind, offset) = match seedbed_typescript::parse(src, mode) {
+        Ok(tree) => {
+            let mut row = child_json(src, &tree.arena, tree.root)?;
+            append_trace(&mut row, &tree.log)?;
+            return Ok(row);
+        }
+        Err(ParseError::SyntaxError { offset }) => ("syntaxError", offset),
+        Err(ParseError::Lexical(error)) => super::lex_error(error),
+        Err(ParseError::Miss) => return Err(io::Error::other("whole-file parser missed")),
+        Err(ParseError::Exhausted) => return Err(io::Error::other("parser depth exhausted")),
+        Err(ParseError::TooLarge) => return Err(io::Error::other("parser capacity exceeded")),
+    };
+    Ok(format!(r#"{{"error":"{kind}","offset":{offset}}}"#))
+}
+
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
+    if rule == "run_file" {
+        if pos != 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return run_file(src, mode);
+    }
     let mut parser = Parser::empty(mode);
     let mut row = match rule {
         "file" => {

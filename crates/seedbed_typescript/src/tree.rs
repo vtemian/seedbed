@@ -3,6 +3,13 @@ use alloc::vec::Vec;
 use crate::error::ParseError;
 use crate::text::Span;
 use crate::token::TokenKind;
+use crate::trace::Trace;
+
+pub struct Tree {
+    pub root: NodeId,
+    pub arena: Arena,
+    pub log: Trace,
+}
 
 #[derive(Clone, Copy)]
 pub struct NodeId(usize);

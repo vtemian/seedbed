@@ -91,7 +91,7 @@ theorem parse_file_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
   next =>
     step as ⟨d, hd⟩
     have he : depth.val = d.val + 1 := by scalar_tac
-    rw [he, run_file]
+    rw [he, run_elements]
     apply Post.tagged
     apply WP.spec_bind (loop_spec src d pos h32 _ s (alloc.vec.Vec.new _) pos []
       h (by simp) (Nat.lt_succ_self _) (Nat.zero_le _) rfl)

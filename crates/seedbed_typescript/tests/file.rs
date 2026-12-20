@@ -2,9 +2,9 @@
 mod tests {
     use seedbed_typescript::LexError::{InvalidPosition, UnterminatedComment};
     use seedbed_typescript::Mode::{Ts, Tsx};
-    use seedbed_typescript::NodeKind::ExpressionStatement;
+    use seedbed_typescript::NodeKind::{EndOfFileToken, ExpressionStatement, SourceFile};
     use seedbed_typescript::ParseError::{Exhausted, Lexical, SyntaxError};
-    use seedbed_typescript::{Parser, parse_file};
+    use seedbed_typescript::{Goal, Parser, TokenKind, parse, parse_file};
 
     #[test]
     fn empty_and_trivia_only_files_leave_eof_for_the_caller() {
@@ -70,5 +70,71 @@ mod tests {
             assert!(matches!(node.kind, ExpressionStatement { .. }));
             assert_eq!((node.span.start, node.span.stop), (2 * i, 2 * i + 2));
         }
+    }
+
+    #[test]
+    fn source_file_includes_trailing_trivia_and_exactly_one_eof() {
+        let cases = [
+            ("", Ts, 0, 0, 0),
+            ("/* empty */", Tsx, 0, 0, 0),
+            (" x; y;// tail", Ts, 6, 2, 4),
+            (" <Box/>;\n", Tsx, 8, 1, 5),
+        ];
+        for (src, mode, stop, count, tokens) in cases {
+            let tree = parse(src.as_bytes(), mode).ok().unwrap();
+            let root = tree.arena.node(tree.root).unwrap();
+            assert_eq!((root.span.start, root.span.stop), (0, src.len()));
+            let SourceFile {
+                statements,
+                end_of_file,
+            } = &root.kind
+            else {
+                panic!("expected a source file");
+            };
+            assert_eq!((statements.span.start, statements.span.stop), (0, stop));
+            assert_eq!(statements.values.len(), count);
+            assert!(!statements.trailing_comma);
+            let end = tree.arena.node(*end_of_file).unwrap();
+            assert!(matches!(end.kind, EndOfFileToken));
+            assert_eq!((end.span.start, end.span.stop), (src.len(), src.len()));
+            assert_eq!(tree.log.checkpoint(), tokens + 1);
+            for i in 0..tokens {
+                assert!(tree.log.token(i).unwrap().kind != TokenKind::Eof);
+            }
+            let eof = tree.log.token(tokens).unwrap();
+            assert!(matches!(eof.kind, TokenKind::Eof));
+            assert!(matches!(eof.goal, Goal::Normal));
+            assert_eq!((eof.span.start, eof.span.stop), (src.len(), src.len()));
+            if stop == src.len() {
+                assert!(eof.leading.is_empty());
+            } else {
+                assert_eq!(eof.leading.len(), 1);
+                let span = eof.leading[0].span;
+                assert_eq!((span.start, span.stop), (stop, src.len()));
+            }
+        }
+    }
+
+    #[test]
+    fn trailing_tokens_report_their_start_but_cuts_keep_their_own_offsets() {
+        let src = "x; /* π */ )";
+        assert!(matches!(
+            parse(src.as_bytes(), Ts),
+            Err(SyntaxError { offset }) if offset == src.len() - 1
+        ));
+        assert!(matches!(
+            parse(b"x; if /* gap */ x;", Tsx),
+            Err(SyntaxError { offset: 5 })
+        ));
+        assert!(matches!(
+            parse(b"x; /*", Ts),
+            Err(Lexical(UnterminatedComment { offset: 5 }))
+        ));
+    }
+
+    #[test]
+    fn deep_groups_exhaust_the_default_budget() {
+        let src = format!("{}x{};", "(".repeat(100), ")".repeat(100));
+        assert!(matches!(parse(src.as_bytes(), Ts), Err(Exhausted)));
     }
 }

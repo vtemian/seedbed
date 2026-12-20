@@ -84,6 +84,13 @@ export function checkTree(fixture, result, alternatives) {
   assert.ok(matched, `Missing committed ${alternative} at ${expected}`)
 }
 
+export function fileRow({ path, mode, bytes }, result) {
+  const input = [mode, 'run_file', 0, ...bytes].join(' ')
+  const row = { label: `${path} (${mode}) run_file`, mode, id: 'run_file', parts: [], input }
+  if ('error' in result) return { ...row, tree: result, trace: [] }
+  return { ...row, tree: result.tree, trace: result.trace }
+}
+
 export function checkCoverage(files, results, alternatives) {
   const missing = new Set()
   for (const [id, modes] of alternatives) {
@@ -106,6 +113,7 @@ if (import.meta.main) {
   for (const [i, fixture] of files.entries()) {
     try {
       checkTree(fixture, results[i], alternatives)
+      rows.push(fileRow(fixture, results[i]))
       if (fixture.code === null) rows.push(...ruleRows(fixture, results[i]))
     } catch (cause) {
       const only = fixture.path.split('/').slice(1).join('/').split('.')[0]
@@ -118,5 +126,7 @@ if (import.meta.main) {
     const count = checkCoverage(files, results, alternatives)
     console.log(`Accepted files exercise ${count} combinations of grammar alternative and dialect`)
   }
-  console.log(`Compared ${files.length} tree fixtures between Lean and TypeScript`)
+  const rejected = files.filter(f => f.code !== null).length
+  const noun = files.length === 1 ? 'file' : 'files'
+  console.log(`Compared ${files.length} whole ${noun} across Rust, Lean and TypeScript (${rejected} rejected)`)
 }

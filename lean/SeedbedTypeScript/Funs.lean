@@ -679,7 +679,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:4-122:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 122:4-129:5
     Visibility: public -/
 def tree.Arena.push
   (self : tree.Arena) (node : tree.Node) :
@@ -977,7 +977,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 125:4-131:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 132:4-138:5
     Visibility: public -/
 def tree.Arena.node
   (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
@@ -2520,6 +2520,30 @@ partial_fixpoint
 
 end
 
+/-- [seedbed_typescript::parser::file::MAX_DEPTH]
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 11:0-11:28 -/
+@[global_simps, irreducible] def parser.file.MAX_DEPTH : Std.Usize := 64#usize
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 118:4-120:5
+    Visibility: public -/
+def tree.Arena.empty : Result tree.Arena := do
+  ok { nodes := (alloc.vec.Vec.new tree.Node) }
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::empty]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 13:4-18:5
+    Visibility: public -/
+def trace.Trace.empty : Result trace.Trace := do
+  ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
+
+/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 105:4-111:5
+    Visibility: public -/
+def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
+  let t ← trace.Trace.empty
+  let a ← tree.Arena.empty
+  ok { mode, log := t, arena := a }
+
 /-- [seedbed_typescript::parser::variable::parse_variable_statement]:
     Source: 'crates/seedbed_typescript/src/parser/variable.rs', lines 9:0-60:1
     Visibility: public -/
@@ -2775,7 +2799,7 @@ partial_fixpoint
 end
 
 /-- [seedbed_typescript::parser::file::parse_file]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 21:4-36:5
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 63:4-78:5
     Visibility: public -/
 @[rust_loop]
 def parser.file.parse_file_loop
@@ -2794,7 +2818,7 @@ def parser.file.parse_file_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::file::parse_file]:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 9:0-37:1
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 51:0-79:1
     Visibility: public -/
 def parser.file.parse_file
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -2819,6 +2843,94 @@ def parser.file.parse_file
       ok (core.result.Result.Err error.ParseError.Exhausted, state1)
     | error.ParseError.TooLarge =>
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:22-33:31 -/
+@[reducible]
+impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
+  token.TokenKind token.TokenKind := {
+  eq := token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind
+}
+
+/-- [seedbed_typescript::parser::file::end_of_file]:
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 38:0-49:1 -/
+def parser.file.end_of_file
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  let r ← scanner.scan src pos token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok item =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind item.kind
+        token.TokenKind.Eof
+    if b
+    then
+      ok (core.result.Result.Err (error.ParseError.SyntaxError
+        item.span.start), state)
+    else
+      let (r1, t) ← trace.Trace.push state.log item
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        parser.Parser.node { state with log := t } item.span
+          tree.NodeKind.EndOfFileToken
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.Parsed (core.convert.FromSame error.ParseError) residual
+        ok (r2, { state with log := t })
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::file::run_file]:
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 23:0-36:1 -/
+def parser.file.run_file
+  (src : Slice Std.U8) (state : parser.Parser) (depth : Std.Usize) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ← parser.file.parse_file src state 0#usize depth
+  let r1 ← error.cut r 0#usize
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r2, state2) ← parser.file.end_of_file src state1 val.span.stop
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      parser.Parser.node state2 { val1.span with start := 0#usize }
+        (tree.NodeKind.SourceFile val val1.id)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r3 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.Parsed (core.convert.FromSame error.ParseError) residual
+      ok (r3, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r2 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Parsed (core.convert.FromSame error.ParseError) residual
+    ok (r2, state1)
+
+/-- [seedbed_typescript::parser::file::parse]:
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 13:0-21:1
+    Visibility: public -/
+def parser.file.parse
+  (src : Slice Std.U8) (mode : token.Mode) :
+  Result (core.result.Result tree.Tree error.ParseError)
+  := do
+  let state ← parser.Parser.empty mode
+  let (r, state1) ← parser.file.run_file src state parser.file.MAX_DEPTH
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    ok (core.result.Result.Ok
+      { root := val.id, arena := state1.arena, log := state1.log })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      tree.Tree (core.convert.FromSame error.ParseError) residual
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 21:9-21:14
@@ -2863,26 +2975,6 @@ def parser.Parsed.Insts.CoreCloneClone : core.clone.Clone parser.Parsed := {
 def parser.Parsed.Insts.CoreMarkerCopy : core.marker.Copy parser.Parsed := {
   cloneInst := parser.Parsed.Insts.CoreCloneClone
 }
-
-/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 111:4-113:5
-    Visibility: public -/
-def tree.Arena.empty : Result tree.Arena := do
-  ok { nodes := (alloc.vec.Vec.new tree.Node) }
-
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::empty]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 13:4-18:5
-    Visibility: public -/
-def trace.Trace.empty : Result trace.Trace := do
-  ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
-
-/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 105:4-111:5
-    Visibility: public -/
-def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
-  let t ← trace.Trace.empty
-  let a ← tree.Arena.empty
-  ok { mode, log := t, arena := a }
 
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14
@@ -3037,14 +3129,6 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
   cloneInst := token.TokenKind.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:22-33:31 -/
-@[reducible]
-def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
-  token.TokenKind token.TokenKind := {
-  eq := token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
-}
-
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::StructuralPartialEq for seedbed_typescript::token::TokenKind}]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 33:22-33:31 -/
 @[reducible]
@@ -3073,21 +3157,21 @@ def trace.Trace.token
   else ok none
 
 /-- [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:9-7:14
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 14:9-14:14
     Visibility: public -/
 def tree.NodeId.Insts.CoreCloneClone.clone
   (self : tree.NodeId) : Result tree.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:9-7:14 -/
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 14:9-14:14 -/
 @[reducible]
 def tree.NodeId.Insts.CoreCloneClone : core.clone.Clone tree.NodeId := {
   clone := tree.NodeId.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::tree::{impl core::marker::Copy for seedbed_typescript::tree::NodeId}]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:16-7:20 -/
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 14:16-14:20 -/
 @[reducible]
 def tree.NodeId.Insts.CoreMarkerCopy : core.marker.Copy tree.NodeId := {
   cloneInst := tree.NodeId.Insts.CoreCloneClone
