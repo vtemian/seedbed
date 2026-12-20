@@ -1,15 +1,9 @@
+import Spec.TypeScript.Lexical.Ascii
 import Spec.TypeScript.Lexical.Leading
 
 namespace Spec.TypeScript.Initial
 
 def ascii (text : String) : Source := text.toList.map Char.toNat
-
-def nameStart (b : Nat) : Bool :=
-  b == 36 || b == 95 || (65 ≤ b && b ≤ 90) || (97 ≤ b && b ≤ 122)
-
-def digit (b : Nat) : Bool := 48 ≤ b && b ≤ 57
-
-def namePart (b : Nat) : Bool := nameStart b || digit b
 
 def wordKind (word : Source) : TokenKind :=
   if word = ascii "const" then .kwConst

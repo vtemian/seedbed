@@ -42,6 +42,7 @@ make ts-grammar # check specification imports, compiler sources, inventory and p
 make ts-generate # regenerate the TypeScript manifest, implementations and theorem list from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
+make ts-unicode  # compare identifier starts and continuations over all Unicode code points
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -93,7 +94,7 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-utf8`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -214,6 +215,11 @@ To reproduce the import from the original file, run
 `python3.14 tools/typescript/import_unicode.py DerivedCoreProperties.txt | diff -u lean/Spec/TypeScript/Lexical/UnicodeData.lean -`.
 The importer checks the file's SHA-256 digest before emitting Lean. Normal builds use
 the committed Lean lists and need no copy of the upstream file.
+
+`identifierStartCode` adds `$` and `_` to `ID_Start`. `identifierPartCode` adds `$` to
+`ID_Continue`, which already includes `_`, ZWNJ and ZWJ. Lean proves the ASCII branches
+give the same answers as these definitions. `make ts-unicode` checks both classes
+against the compiler's ordinary ESNext identifier predicates at every code point.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
