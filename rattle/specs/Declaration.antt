@@ -1,0 +1,50 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Text.Char use is_ascii_alphanumeric
+from Rattle.seedbed_python.types use
+    lexer-encoding-Run as Run, LineBlank, SpaceOrTab, EncodingName, LineText
+from native.List use get_or, length
+from std.Bool use Bool, false, true
+from std.List use List
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub Either : ℕ → ℕ → ℕ → Type 0
+Either b x y = (b ≡ x) ⊎ (b ≡ y)
+
+abbrev pub Matches : Run → ℕ → Type 0
+Matches LineBlank b = Either b 32 9 ⊎ (b ≡ 12)
+Matches SpaceOrTab b = Either b 32 9
+Matches EncodingName b = (is_ascii_alphanumeric b ≡ true) ⊎ (b ≡ 95) ⊎ Either b 45 46
+Matches LineText b = ¬ (b ≡ 10)
+
+abbrev pub Prefix : List ℕ → Run → ℕ → ℕ → Type 0
+Prefix s r start end = start ≤ end × end ≤ length s ×
+    ((i : ℕ) → start ≤ i → i < end → Matches r (get_or s i 0))
+
+abbrev pub Scanned : List ℕ → Run → ℕ → ℕ → Type 0
+Scanned s r start end =
+    Prefix s r start end × (end < length s → ¬ Matches r (get_or s end 0))
+
+abbrev pub Utf : List ℕ → ℕ → Type 0
+Utf source i =
+    Either (get_or source i 0) 117 85 × Either (get_or source (i + 1) 0) 116 84 ×
+    Either (get_or source (i + 2) 0) 102 70
+
+abbrev pub Normal : List ℕ → ℕ → ℕ → Type 0
+Normal source i end =
+    i + 5 ≤ end × Utf source i × Either (get_or source (i + 3) 0) 45 95 ×
+    (get_or source (i + 4) 0 ≡ 56) × ((end ≡ i + 5) ⊎ Either (get_or source (i + 5) 0) 45 95)
+
+abbrev pub Alias : List ℕ → ℕ → ℕ → Type 0
+Alias source i end = (end ≡ i + 4) × Utf source i × (get_or source (i + 3) 0 ≡ 56)
+
+abbrev pub Accepted : List ℕ → ℕ → ℕ → Bool → Type 0
+Accepted source i end bom = Normal source i end ⊎ ((bom ≡ false) × Alias source i end)
+
+abbrev pub Coding : List ℕ → ℕ → Type 0
+Coding source i =
+    i + 7 ≤ length source ×
+    (get_or source i 0 ≡ 99) × (get_or source (i + 1) 0 ≡ 111) ×
+    (get_or source (i + 2) 0 ≡ 100) × (get_or source (i + 3) 0 ≡ 105) ×
+    (get_or source (i + 4) 0 ≡ 110) × (get_or source (i + 5) 0 ≡ 103) ×
+    Either (get_or source (i + 6) 0) 58 61

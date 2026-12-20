@@ -1,3 +1,4 @@
+pub mod Declaration
 pub mod Future
 pub mod IntDigits
 pub mod Lines

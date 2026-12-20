@@ -209,6 +209,15 @@ NUL-free UTF-8. On any source that fails this condition, `tokenize` is
 total, cannot panic and returns the first text error. The native contract
 leaves termination on valid text open.
 
+The encoding declaration checker terminates without panicking for every
+start within the source. `specs/Declaration.antt` defines the four runs
+of bytes it scans, the lowercase `coding:` and `coding=` markers, and
+the case-insensitive UTF-8 spellings. Each scan consumes a maximal run.
+The short spelling `utf8` requires the absence of a byte order mark.
+An error is `UnsupportedEncoding` at the start of a nonempty encoding
+name that fails the spelling test. This contract leaves the selection
+between multiple declarations open.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and
