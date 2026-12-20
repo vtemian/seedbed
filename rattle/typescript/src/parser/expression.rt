@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
@@ -98,6 +99,7 @@ fn contextual_operand(p: &mut Parser) -> bool
 
 #[total]
 fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
+    ensures derivation { arrow.Probe p.old p.new result }
     ensures rollback { result ≡ Ok None → p.new ≡ p.old }
     ensures form { result ≡ Ok None → grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
@@ -117,8 +119,13 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
             return Ok(None);
         }
     }
-    let definite = p.at(OPEN_PAREN)
-        && (p.nth(1) == DOT_DOT_DOT || (p.nth(1) == CLOSE_PAREN && p.nth(2) == OPEN_BRACE));
+    prove! { arrow.Prefix args.p.old p.old asynchronous };
+    let definite = if p.at(OPEN_PAREN) {
+        let next = p.nth(1);
+        next == DOT_DOT_DOT || (next == CLOSE_PAREN && p.nth(2) == OPEN_BRACE)
+    } else {
+        false
+    };
     let ok = if p.at(LESS_THAN) || p.at(OPEN_PAREN) {
         arrow_signature(p).is_ok()
     } else if matches!(p.kind(), IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
@@ -131,6 +138,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
     } else {
         false
     };
+    prove! { arrow.Attempt args.p.old p.old asynchronous definite ok };
     if ok && p.take(EQUALS_GREATER_THAN) {
         return Ok(Some(asynchronous));
     }
@@ -143,6 +151,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
 
 #[total]
 fn arrow_signature(p: &mut Parser) -> Step
+    ensures derivation { arrow.Signature p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

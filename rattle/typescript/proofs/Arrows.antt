@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Arrows {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Arrows as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr, ◌≡◌
+
+pub parser-expression-arrow_signature-returns-then-nth-eq32-clause-derivation :
+    needs.parser-expression-arrow_signature-returns-then-nth-eq32-clause-derivation-goal
+parser-expression-arrow_signature-returns-then-nth-eq32-clause-derivation known =
+    rule.jsx (grind) (grind)
+
+pub parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation :
+    needs.parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
+parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation known =
+    rule.generic-error (grind) (grind with_elements)
+
+pub parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation :
+    needs.parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation-goal
+parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation known =
+    rule.parameter-error {p = known.borrow-parse_type_parameters.new} (grind) (grind with_elements) (grind)
+
+pub parser-expression-arrow_signature-returns-clause-derivation :
+    needs.parser-expression-arrow_signature-returns-clause-derivation-goal
+parser-expression-arrow_signature-returns-clause-derivation known =
+    rule.returned {p = known.borrow-parse_type_parameters.new} {q = known.borrow-parse_parameters.new}
+        (grind) (grind with_elements) (grind) (grind)
+
+pub parser-expression-arrow_start-returns-then-nth-ne39-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-nth-ne39-clause-derivation-goal
+parser-expression-arrow_start-returns-then-nth-ne39-clause-derivation known =
+    rw known.end-p (rule.absent (grind))
+
+pub parser-expression-arrow_start-returns-then-line-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-line-clause-derivation-goal
+parser-expression-arrow_start-returns-then-line-clause-derivation known =
+    let same : known.args.p.new ≡ known.args.p.old = grind with_elements in
+    rw same (rule.newline {p = known.borrow-leaf.new} (grind) (grind))
+
+pub parser-expression-arrow_start-prove-2 :
+    needs.parser-expression-arrow_start-prove-2-goal
+parser-expression-arrow_start-prove-2 known =
+    (known.if-asynchronous.p, known.prove, grind, grind, grind,
+     λ plain. (grind, grind, grind with_elements, grind))
+
+pub parser-expression-arrow_start-returns-then-take-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-take-clause-derivation-goal
+parser-expression-arrow_start-returns-then-take-clause-derivation known =
+    rule.commit {x = known.after-if-at-2.p} {sure = known.if-at-2.definite} (grind) (grind) (grind)
+
+pub parser-expression-arrow_start-returns-then-definite-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-definite-clause-derivation-goal
+parser-expression-arrow_start-returns-then-definite-clause-derivation known =
+    rule.missing {async = known.after-if-at.asynchronous} (grind) (grind) (grind)

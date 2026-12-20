@@ -29,8 +29,8 @@ parse_class	pending	-	Class name, parameters, heritage, body and member loop
 class_member	pending	-	Class member dispatch, signatures and static blocks
 parse_sequence	composition	derivation=Expressions.Sequence	Assignment operands, including the reasons for their failure
 parse_expr	pending	-	Yield, arrow, conditional and assignment alternatives
-arrow_start	pending	-	Speculative signatures, commitment and diagnostics
-arrow_signature	pending	-	TSX disambiguation, generics, parameters and return annotation
+arrow_start	composition	derivation=Arrows.Probe	Generic and annotation bodies, parameter defaults and full TSX ambiguity
+arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and return type bodies, full TSX lookahead
 parse_arrow	pending	-	Arrow body grammar and async context
 parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Left-hand-side operands and types after as and satisfies
 parse_unary	composition	derivation=Unary.Derive	Left-hand-side operands and the type in angle assertions

@@ -148,6 +148,22 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    const arrowHeads = [
+      '()', '(x)', '(x = 0)', '(x?)', '(...a)', '(...a:T[])', '([x])', '(this:T)', '(a,b)',
+      '(x): T', '<T>(x:T)', 'x', 'async'
+    ]
+    for (const [mode, prefix] of ['', 'async '].entries()) {
+      arrowHeads.forEach((head, i) => {
+        for (const [body, tail] of ['=>x;', '=>{}', '=>'].entries()) {
+          example('arrow-' + mode + '-' + i + '-' + body, 'const f = ' + prefix + head + tail, Number(body === 2))
+        }
+      })
+      for (const [i, head] of ['()', '(...a)', '(...a:T[])'].entries()) {
+        example('arrow-brace-' + mode + '-' + i, 'const f = ' + prefix + head + '{}', 1)
+      }
+    }
+    const declined = ['(x)', '(x = 0)', '(a,b)', 'async(x)', 'async\n(x)', 'async<T>(x)', 'async\n(x)=>x']
+    declined.forEach((rhs, i) => example('arrow-decline-' + i, 'const f = ' + rhs + ';', Number(i === 6)))
     const contexts = [
       ['async', 'async function f()', 'await'],
       ['generator', 'function* f()', 'yield'],

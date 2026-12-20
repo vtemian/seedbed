@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Arguments
+pub mod Arrows
 pub mod Blocks
 pub mod Binary
 pub mod Bindings
@@ -32,6 +33,8 @@ from RattleGenerated.Prelude use
 
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
+use Rattle.seedbed_typescript.specs.Arrows as arrow
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-clause-frame-goal, parser-expression-type_args-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
@@ -259,6 +262,12 @@ pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expres
 parser-expression-arrow_start-returns-clause-rollback known = λ _.
     let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-clause-frame known) (grind with_elements) in
     grind with_elements
+
+pub parser-expression-arrow_start-returns-clause-derivation {𝓁} :
+    parser-expression-arrow_start-returns-clause-derivation-goal {𝓁}
+parser-expression-arrow_start-returns-clause-derivation known =
+    rw (parser-expression-arrow_start-returns-clause-rollback known (grind))
+        (arrow.rollback known.prove-2 (grind))
 
 pub parser-expression-type_args-returns-clause-rollback {𝓁} : parser-expression-type_args-returns-clause-rollback-goal {𝓁}
 parser-expression-type_args-returns-clause-rollback known = λ _.
