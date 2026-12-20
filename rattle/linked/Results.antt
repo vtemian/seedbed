@@ -6,12 +6,20 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-R
 from ml.Aeneas.Std.Scalar.Casts use UScalar-cast, U32-cast-Usize_val_eq
 from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalar-coded, UScalarTy-U32-con, UScalarTy-Usize-con
 from ml.Base.Iter use Coded
+from ml.Base.Data use Bool, Bool-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
+from ml.Proofs.Parser.Basic use is_layout_spec
+from ml.Proofs.Parser.FileRust use seedbed_python-parser-is_significant_eq
+from ml.SeedbedPython.FunsPart023 use is_significant
+from ml.Spec.Actions use Spec-is_layout_kind, Spec-is_significant
 use ml.SeedbedPython.Types as model
 use ml.SeedbedPython.FunsPart001 as impl
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.ParserInput use layout, significant
 from RattleGenerated.Prelude use Ok, Err, Result, Option
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
@@ -83,3 +91,37 @@ memo_case (model.Memo-matched-con node end) =
 
 pub memo_found : (x : rt.parser-Memo) (y : NativeStep) → y ≡ Ok (found x) → MemoFound x y
 memo_found = transport step_code project.parser-Memo step impl.memo_found (λ x. Ok (found x)) memo_case
+
+abbrev pub Layout : rt.token-TokenKind → Bool → Type 0
+Layout = Agrees Bool-coded project.token-TokenKind (λ b. b) impl.is_layout
+
+layout_kind : (m : model.TokenKind) → layout (project.token-TokenKind m) ≡ Spec-is_layout_kind m
+layout_kind model.TokenKind-end_of_file-con = refl
+layout_kind model.TokenKind-newline-con = refl
+layout_kind model.TokenKind-indent-con = refl
+layout_kind model.TokenKind-dedent-con = refl
+layout_kind _ = refl
+
+pub layout_model : (x : rt.token-TokenKind) (y : Bool) → y ≡ layout x → Layout x y
+layout_model x y eq m same =
+    let b = Spec-is_layout_kind m in
+    let r = complete Bool-coded (impl.is_layout m) (λ v. Eqᵖ Bool v b) (is_layout_spec m) in
+    (r.0, r.1, eq ∙ ap layout same ∙ layout_kind m ∙ sym (≡ᵖ_elim Bool Bool-coded r.0 b r.2))
+
+abbrev pub Significant : rt.token-TokenKind → Bool → Type 0
+Significant = Agrees Bool-coded project.token-TokenKind (λ b. b) is_significant
+
+abbrev keep : model.TokenKind → Bool
+keep m = Spec-is_significant (record { kind = m; start = 0; stop = 0 })
+
+significant_kind : (m : model.TokenKind) → significant (project.token-TokenKind m) ≡ keep m
+significant_kind model.TokenKind-comment-con = refl
+significant_kind model.TokenKind-non_logical_newline-con = refl
+significant_kind model.TokenKind-byte_order_mark-con = refl
+significant_kind _ = refl
+
+pub significant_model : (x : rt.token-TokenKind) (y : Bool) → y ≡ significant x → Significant x y
+significant_model x y eq m same =
+    let r = complete Bool-coded (is_significant m) (λ v. Eqᵖ Bool v (keep m))
+        (seedbed_python-parser-is_significant_eq m) in
+    (r.0, r.1, eq ∙ ap significant same ∙ significant_kind m ∙ sym (≡ᵖ_elim Bool Bool-coded r.0 (keep m) r.2))

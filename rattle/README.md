@@ -679,6 +679,18 @@ constructor AnTT checks that the extracted computation returns the
 specified value. Rattle proves that the native match produces its
 projection. This includes the absence of a second comparison token.
 
+`linked/Computation.antt` recovers the returned value and its postcondition
+from an extracted weakest precondition proof. The proof rules out
+divergence and effects. The native `is_layout` and `is_significant`
+contracts use this result with the ported parser theorems and check
+the projections on all 99 token kinds.
+
+`tools/native_deps.py` follows the declarations referenced by those
+theorems. Before selecting them it reconstructs each source module
+from the draft and compares it with the module in the checked tree.
+This keeps the native proof build small enough to run alongside the
+compiler without changing any proof terms.
+
 The build rechecks the imported AnTT definitions, compares the executable
 tokens with the extraction inputs and checks that all quoted MIR modules
 and the optimized benchmark are byte-identical between the linked and
