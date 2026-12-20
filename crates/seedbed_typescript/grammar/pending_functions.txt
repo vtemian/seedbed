@@ -2,7 +2,6 @@ bigint.binary
 bigint.decimal
 bigint.hex
 bigint.octal
-binary_integer.prefix
 concise_body.block
 decimal_integer.nonzero
 decimal_integer.zero
@@ -11,7 +10,6 @@ exponent.plus
 exponent.unsigned
 fraction.digits
 fraction.dot
-hex_integer.prefix
 legacy_integer.decimal
 legacy_integer.octal
 numeric_literal.bigint
@@ -20,6 +18,5 @@ numeric_literal.decimal
 numeric_literal.hex
 numeric_literal.leading_dot
 numeric_literal.octal
-octal_integer.prefix
 type_assertion.angle
 type_parameter.constrained

@@ -38,5 +38,5 @@ for (const raw of cases) {
 }
 for (const raw of ['', '0', '0n', '0q1', '1xA', ' 0b1']) add(raw, 0, ['none', 'none', 'none'])
 
-compareProbeRows('prefixed', rows, { leanOnly: true })
+compareProbeRows('prefixed', rows)
 console.log('Compared binary, octal and hex integer readers on ' + rows.length + ' inputs')

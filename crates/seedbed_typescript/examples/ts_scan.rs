@@ -11,10 +11,10 @@ use seedbed_typescript::Radix::{Binary, Decimal, Hex, Octal};
 use seedbed_typescript::{
     DigitRun, EscapeForm, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token,
     TokenKind, TriviaKind, WordClass, WordHit, is_identifier_part, is_identifier_start,
-    replay_unit, scan, scan_contextual_word, scan_digits, scan_identifier_name,
-    scan_identifier_part, scan_identifier_start, scan_jsx_identifier, scan_keyword,
-    scan_line_terminator_sequence, scan_private_identifier, scan_source_character,
-    scan_unicode_escape, scan_utf8_sequence, validate_utf8,
+    replay_unit, scan, scan_binary_integer, scan_contextual_word, scan_digits, scan_hex_integer,
+    scan_identifier_name, scan_identifier_part, scan_identifier_start, scan_jsx_identifier,
+    scan_keyword, scan_line_terminator_sequence, scan_octal_integer, scan_private_identifier,
+    scan_source_character, scan_unicode_escape, scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -290,6 +290,12 @@ fn digits_row(bytes: &[u8], pos: usize) -> String {
         .join("\t")
 }
 
+fn prefixed_row(bytes: &[u8], pos: usize) -> String {
+    [scan_binary_integer, scan_octal_integer, scan_hex_integer]
+        .map(|reader| digit_field(&reader(bytes, pos)))
+        .join("\t")
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -355,11 +361,12 @@ fn main() -> io::Result<()> {
     let unit = env::args_os().skip(1).eq(["unit"]);
     let names = env::args_os().skip(1).eq(["names"]);
     let digits = env::args_os().skip(1).eq(["digits"]);
+    let prefixed = env::args_os().skip(1).eq(["prefixed"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
-    if !(scan_mode || rule || utf8 || unit || names || digits || line_mode) {
+    if !(scan_mode || rule || utf8 || unit || names || digits || prefixed || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -399,6 +406,8 @@ fn main() -> io::Result<()> {
             names_row(&bytes, pos)?
         } else if digits {
             digits_row(&bytes, pos)
+        } else if prefixed {
+            prefixed_row(&bytes, pos)
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

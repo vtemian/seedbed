@@ -47,6 +47,7 @@ pub use crate::scanner::name::{
     IdentifierName, NameInfo, replay_unit, scan_identifier_name, scan_jsx_identifier,
     scan_private_identifier,
 };
+pub use crate::scanner::number::{scan_binary_integer, scan_hex_integer, scan_octal_integer};
 pub use crate::scanner::space::{scan_line_terminator, scan_white_space, space_run};
 pub use crate::scanner::trivia::{scan_leading, scan_source_start, scan_trivia};
 pub use crate::scanner::utf8::{

@@ -3,6 +3,7 @@ annotation.colon	seedbed_typescript.parser.types.parse_annotation
 arrow_function.generic	seedbed_typescript.parser.expression.parse_arrow_function
 assignment_expression.arrow	seedbed_typescript.parser.expression.parse_assignment_expression
 assignment_expression.conditional	seedbed_typescript.parser.expression.parse_assignment_expression
+binary_integer.prefix	seedbed_typescript.scanner.number.scan_binary_integer
 concise_body.expression	seedbed_typescript.parser.expression.parse_concise_body
 conditional_expression.binary	seedbed_typescript.parser.expression.parse_conditional_expression
 conflict_marker.base	seedbed_typescript.scanner.conflict.scan_conflict_marker
@@ -53,6 +54,7 @@ digits.separated	seedbed_typescript.scanner.digits.scan_digits
 duplicate_jsx_attribute.repeated_name	seedbed_typescript.check.check_duplicate_jsx_attribute
 expression.assignment	seedbed_typescript.parser.expression.parse_expression
 file.elements	seedbed_typescript.parser.file.parse_file
+hex_integer.prefix	seedbed_typescript.scanner.number.scan_hex_integer
 identifier_name.sequence	seedbed_typescript.scanner.name.scan_identifier_name
 identifier_part.escaped	seedbed_typescript.scanner.identifier.scan_identifier_part
 identifier_part.raw	seedbed_typescript.scanner.identifier.scan_identifier_part
@@ -122,6 +124,7 @@ line_terminator_sequence.ps	seedbed_typescript.scanner.scan_line_terminator_sequ
 multi_line_comment.block	seedbed_typescript.scanner.trivia.scan_multi_line_comment
 multiplicative.divide	seedbed_typescript.parser.binary.parse_multiplicative
 multiplicative.operand	seedbed_typescript.parser.binary.parse_multiplicative
+octal_integer.prefix	seedbed_typescript.scanner.number.scan_octal_integer
 parameter_list.parameters	seedbed_typescript.parser.types.parse_parameter_list
 primary_expression.group	seedbed_typescript.parser.postfix.parse_primary_expression
 primary_expression.integer	seedbed_typescript.parser.postfix.parse_primary_expression
