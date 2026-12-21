@@ -270,6 +270,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("pop_indent known.args.state.old known.loop-state.state known.borrow-restore_indent.new", proof)
         self.assertIn("known.restore_indent.ensures.model known.push.ensures.model", proof)
 
+    def test_dedent_exit_compares_both_tab_counts_and_the_returned_state(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.dedents(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { dedents.Exact state.old state.new column at result }", linked)
+        proof = self.lib.read_text()
+        for path in ("-then-tab_to_eight-tab_to_eight", "-then-tab_as_one-tab_as_one", ""):
+            self.assertIn(f"lexer-indentation-lex_dedents-returns{path}-clause-model known = "
+                          "dedent_model known.args.state.old known.args.state.new known.args.column known.args.at _ "
+                          "known.loop-state.state known.loop-state.invariant.0", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

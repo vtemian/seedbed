@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.LineStart", "usize_bne"),
     ("SeedbedPython.FunsPart024", "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
     ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
@@ -528,6 +529,14 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def dedents(target):
+    signature = "pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Result<(), LexError>"
+    paths(target, "lexer/indentation", "lex_dedents", signature, "Dedents", "Exact", "dedent_model",
+          ("-then-tab_to_eight-tab_to_eight", "-then-tab_as_one-tab_as_one"),
+          ("state.old", "state.new", "column", "at"), recursive=True,
+          witnesses=("loop-state.state", "loop-state.invariant.0"))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -572,7 +581,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop")
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -620,6 +629,7 @@ def prepare(folder, result, target):
     contexts(target)
     restore_indent(target)
     dedent_loop(target)
+    dedents(target)
     emission(target)
     comments(target)
     newlines(target)

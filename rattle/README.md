@@ -874,6 +874,13 @@ EOF by setting the token limit below the modeled `usize` maximum.
 The bound accounts for one token per saved column and one extra
 reset if the column is still positive at level zero.
 
+`linked/Dedents.antt` checks the exit of `lex_dedents` under the same
+stack and token bounds. A mismatch with tabs expanded to eight-column
+stops reports `InconsistentDedent`. If those columns agree, a mismatch
+with each tab counted once reports `InconsistentTabs`. Both errors use
+the requested byte offset. The state comparison includes the emitted
+tokens on success and on both error paths.
+
 `linked/Contexts.antt` compares `top` with the head of the reversed
 live prefix of the interpolation stack. A zero level or a level past
 the backing array returns no context. The `strings_closed` proof uses
