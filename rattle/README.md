@@ -775,6 +775,14 @@ against `decodeSlot` for every slot. End values 4,294,967,295 and
 4,294,967,294 represent an unused slot and a cached miss respectively.
 Smaller values retain the node ID and widen the end without loss.
 
+`linked/MemoRead.antt` connects `memo_get` to `memo_get_exact` for
+every table, position and rule. The first two slots come from the row
+itself. The other twelve use the row's one-based index into the extra
+vector. Zero and out-of-range indices both give the logical empty row.
+The result is `Unknown` past the last token row. The proof does not
+require a valid table. The linked copy exposes the existing `ReadsRow`
+and `ReadsSlot` definitions so the proof can use them directly.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the

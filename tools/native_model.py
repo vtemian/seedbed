@@ -241,6 +241,17 @@ def memo_slots(target):
           "MemoSlots", "Decode", "memo_decode_model", (), ("slot",))
 
 
+def memo_read(target):
+    file = target / "specs/Memo.antt"
+    text = file.read_text()
+    for name in ("ReadsSlot", "ReadsRow"):
+        text = link.replace_once(text, f"abbrev {name} :", f"abbrev pub {name} :")
+    file.write_text(text)
+    paths(target, "parser", "memo_get", "fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo",
+          "MemoRead", "Get", "memo_get_model", ("-then-pos-len", "-then-index-lt2", "-then-extra-len"),
+          ("state.now", "pos", "rule"), evidence="(grind default_tactic, grind default_tactic)")
+
+
 def start_parser(target):
     paths(target, "parser", "start_parser", "fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>",
           "Setup", "Start", "start_model", ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file"))
@@ -1378,7 +1389,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots")
+               "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1390,6 +1401,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
     memo_slots(target)
+    memo_read(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",
              "Significant", "significant_model")
