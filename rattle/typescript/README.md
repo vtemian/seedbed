@@ -1010,6 +1010,13 @@ ends, its first diagnostic and the text node or error. This includes
 merge markers and precedence of an unclosed tag at end of input.
 Swapping diagnostics 1381 and 1382 failed the scanner proof.
 
+[JsxChildProof](specs/JsxChildProof.antt) compares the full run of
+children up to the closing slash, an error or exhaustion of input.
+The loop measures the end of consumed text. It uses the recursive
+element and expression results and preserves a depth-limit error when
+a missing tag could otherwise take priority. Changing the exempt code
+from 2321 to 2322 failed both branches of the diagnostic proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
