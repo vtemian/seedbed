@@ -43,15 +43,15 @@ payload_model n v lo value x same =
     let eq = ≡ᵖ_elim ℕ ℕ_coded (Nat-add (word r.0) 128) (byte x) r.2 in
     (r.0, r.1, cancel v (word r.0) (value ∙ same ∙ sym eq ∙ Nat-add_native (word r.0) 128))
 
-abbrev Predicate : Type 1
+abbrev pub Predicate : Type 1
 Predicate = (p : Ω) × (q : Type 0) × (El p ↔ q)
 
-abbrev le : ℕ → ℕ → Predicate
+abbrev pub le : ℕ → ℕ → Predicate
 le a b = (Nat-Leᵖ a b, a ≤ b,
     (λ h. le_of_ble a b (Nat-ble-eq_true_of_le a b (record { out = h })),
      λ h. (Nat-le_of_ble-eq_true a b (ble_of_le h)).out))
 
-abbrev both : Predicate → Predicate → Predicate
+abbrev pub both : Predicate → Predicate → Predicate
 both a b = (Andᵖ a.0 b.0, a.1 × b.1,
     (λ h. (a.2.0 (∧ᵖ_left a.0 b.0 h), b.2.0 (∧ᵖ_right a.0 b.0 h)),
      λ h. ∧ᵖ_intro a.0 b.0 (a.2.1 h.0) (b.2.1 h.1)))

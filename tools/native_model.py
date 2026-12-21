@@ -256,6 +256,16 @@ def lookahead(target):
               (), ("state.now", "pos", "kind"))
 
 
+def soft_words(target):
+    paths(target, "parser", "same_text",
+          "pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool",
+          "SoftWords", "Same", "same_model", ("-then-source-word", "-then-sub-len"),
+          ("source.now", "range", "word.now"))
+    paths(target, "parser", "at_soft_keyword",
+          "fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool",
+          "SoftWords", "Soft", "soft_model", (), ("source.now", "state.now", "pos", "word.now"))
+
+
 def spans(target):
     paths(target, "parser", "last_solid_end", "fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize",
           "Spans", "Last", "last_model", (), ("state.now", "end", "start"), reuse=True)
@@ -873,7 +883,7 @@ def prepare(folder, result, target):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
-               "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants")
+               "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -897,6 +907,7 @@ def prepare(folder, result, target):
     public_parsers(target)
     depth(target)
     lookahead(target)
+    soft_words(target)
     spans(target)
     arena(target)
     actions(target)

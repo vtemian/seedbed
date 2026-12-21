@@ -1151,6 +1151,13 @@ advance by one on a match, with room in the index type. On a miss,
 `optional` stays in place and `forced` returns `InvalidSyntax` with
 the exact offset. Both cases include positions past the token list.
 
+`linked/SoftWords.antt` connects `same_text` to `same_text_iff`
+for arbitrary source bytes, ranges and words. It compares both range
+bounds, the width and every byte, including the distinction between
+a missing byte and zero. The `at_soft_keyword` proof checks the name
+test first and compares the spelling at the indexed token's range
+only when that test succeeds.
+
 `linked/Conditions.antt` proves how lookahead results combine under
 short-circuit evaluation, negation and budget checks. The generated
 proofs in `Guards.antt` use these rules for `followed_by_pattern_stop`,

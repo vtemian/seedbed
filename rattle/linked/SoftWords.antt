@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.SliceDef use Slice-val
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, Iffᵖ, Allᵖ, Impᵖ, ≡ᵖ_elim, ≡ᵖ_intro, ↔ᵖ_mp, ↔ᵖ_mpr, ∀ᵖ_intro, ∀ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-sub
+from ml.Base.NatLaws use Nat-sub_native
+from ml.Init.GetElem use List-get?internal
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as nil, Option-some-con as some,
+    List-length, Nat-Ltᵖ
+from ml.Proofs.Parser.SoftKw use same_text_iff
+from ml.SeedbedPython.FunsPart001 use same_text, at_soft-keyword
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Items use lookup, access, vector_item
+from Rattle.seedbed_python.specs.Lookahead use Test, settle, done
+from Rattle.seedbed_python.specs.ParserInput use SameText, SoftKeyword
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Spelling use sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from Rattle.seedbed_python.specs.Utf8Bytes use Predicate, le, both
+from RattleGenerated.Prelude use List, Option
+from native.List use length, get_elem?, get_elem?-eq-none
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev get : Bytes → ℕ → Maybe Byte
+get xs i = List-get?internal ⦃cα = byte_code⦄ (Slice-val ⦃cα = byte_code⦄ xs) i
+
+abbrev read : Maybe Byte → Option ℕ
+read = project.optional byte
+
+inject : (x y : Maybe Byte) → read x ≡ read y → x ≡ y
+inject nil nil _ = refl
+inject nil (some y) h = absurd (grind only h)
+inject (some x) nil h = absurd (grind only h)
+inject (some x) (some y) h = ap some (UScalar-eq_of_val_eq UScalarTy-U8-con x y (grind only h))
+
+item : (xs : Bytes) (i : ℕ) → get_elem? (source xs) i ≡ read (get xs i)
+item xs i = ap (λ s. get_elem? s i) (raw xs) ∙ lookup byte_code byte (Slice-val ⦃cα = byte_code⦄ xs) i
+
+abbrev pair : Bytes → Bytes → ℕ → ℕ → Predicate
+pair xs ys start i =
+    let x = get xs (Nat-add start i) in
+    let y = get ys i in
+    let a = ap (get xs) (sum start i) in
+    let b = item xs (start + i) ∙ ap read (sym a) in
+    let c = item ys i in
+    (Eqᵖ (Maybe Byte) x y, get_elem? (source xs) (start + i) ≡ get_elem? (source ys) i,
+        (λ h. b ∙ ap read (≡ᵖ_elim (Maybe Byte) (Option-coded ⦃cα = byte_code⦄) x y h) ∙ sym c,
+         λ h. ≡ᵖ_intro (Maybe Byte) x y (inject x y (sym b ∙ h ∙ c))))
+
+abbrev prefix : ℕ → (ℕ → Predicate) → Predicate
+prefix n p =
+    let q = λ (i : ℕ). Impᵖ (Nat-Ltᵖ i n) (p i).0 in
+    (Allᵖ ℕ q, (i : ℕ) → i < n → (p i).1,
+        (λ h i lt. (p i).2.0 (∀ᵖ_elim (El (Nat-Ltᵖ i n)) (λ _. (p i).0) (∀ᵖ_elim ℕ q h i) (to_lt i n lt)),
+         λ h. ∀ᵖ_intro ℕ q (λ i. ∀ᵖ_intro (El (Nat-Ltᵖ i n)) (λ _. (p i).0)
+            (λ lt. (p i).2.1 (h i (from_lt i n lt))))))
+
+abbrev width : ℕ → ℕ → ℕ → Predicate
+width i j n = (Eqᵖ ℕ (Nat-sub j i) n, j - i ≡ n,
+    (λ h. sym (Nat-sub_native j i) ∙ ≡ᵖ_elim ℕ ℕ_coded (Nat-sub j i) n h,
+     λ h. ≡ᵖ_intro ℕ (Nat-sub j i) n (Nat-sub_native j i ∙ h)))
+
+pub compare : (xs : Bytes) (span : model.TextRange) (ys : Bytes) →
+    Test (same_text xs span ys) (SameText (source xs) (project.text-TextRange span) (source ys))
+compare xs span ys =
+    let i = count span.start in
+    let j = count span.end in
+    let m = length (source xs) in
+    let n = length (source ys) in
+    let len = λ (s : Bytes). ap length (raw s) ∙ size byte (Slice-val ⦃cα = byte_code⦄ s) in
+    let q = λ (a b : ℕ). both (le i j) (both (le j a) (both (width i j b) (prefix b (pair xs ys i)))) in
+    let p = q (List-length (Slice-val ⦃cα = byte_code⦄ xs)) (List-length (Slice-val ⦃cα = byte_code⦄ ys)) in
+    let r = complete Bool-coded (same_text xs span ys) (λ b. Iffᵖ (Eqᵖ Bool b true) p.0) (same_text_iff xs span ys) in
+    let eq : (q m n).1 ≡ p.1 = λ u. (q (len xs u) (len ys u)).1 in
+    let same : (q m n).1 ↔ SameText (source xs) (project.text-TextRange span) (source ys) =
+        (λ h. (h.0, h.1.0, h.1.1.0, h.1.1.1), λ h. (h.0, (h.1, (h.2, h.3)))) in
+    let t = Eqᵖ Bool r.0 true in
+    let path = subst (λ P. P ↔ SameText (source xs) (project.text-TextRange span) (source ys)) eq same in
+    (r.0, r.1,
+        (λ h. path.0 (p.2.0 (↔ᵖ_mp t p.0 r.2 (≡ᵖ_intro Bool r.0 true h))),
+         λ h. ≡ᵖ_elim Bool Bool-coded r.0 true (↔ᵖ_mpr t p.0 r.2 (p.2.1 (path.1 h)))))
+
+abbrev pub Same : List ℕ → rt.text-TextRange → List ℕ → Bool → Type 0
+Same xs span ys b = (s : Bytes) (r : model.TextRange) (w : Bytes) →
+    xs ≡ source s → span ≡ project.text-TextRange r → ys ≡ source w →
+    Returns Bool-coded (λ v. v) (same_text s r w) b
+
+pub same_model : (xs : List ℕ) (span : rt.text-TextRange) (ys : List ℕ) (b : Bool) →
+    ((b ≡ true) ↔ SameText xs span ys) → Same xs span ys b
+same_model xs span ys b h s r w left range right =
+    settle (compare s r w) b (subst (λ P. (b ≡ true) ↔ P) (λ u. SameText (left u) (range u) (right u)) h)
+
+abbrev pub Soft : List ℕ → rt.parser-Parser → ℕ → List ℕ → Bool → Type 0
+Soft xs old i ys b = (s : Bytes) (state : model.Parser) (p : Count) (w : Bytes) →
+    xs ≡ source s → old ≡ project.parser-Parser state → i ≡ count p → ys ≡ source w →
+    Returns Bool-coded (λ v. v) (at_soft-keyword s state p w) b
+
+pub soft_model : (xs : List ℕ) (old : rt.parser-Parser) (i : ℕ) (ys : List ℕ) (b : Bool) →
+    ((b ≡ true) ↔ SoftKeyword xs old.tokens i ys) → Soft xs old i ys b
+soft_model xs old i ys b h s state p w left same pos right =
+    let ts = (project.parser-Parser state).tokens in
+    let at = subst (λ P. (b ≡ true) ↔ P) (λ u. SoftKeyword (left u) (same u).tokens (pos u) (right u)) h in
+    let c = model.Token-coded in
+    let yes = bind ⦃cα = c⦄ ⦃cβ = Bool-coded⦄ (access c state.tokens p) (λ t. same_text s t.range w) in
+    pick Bool-coded state p model.TokenKind-name-con yes (done false) (λ v. v) b
+        (λ seen.
+          let inside : count p < length ts = grind only (get_elem?-eq-none, seen) in
+          let a = vector_item c project.token-Token state.tokens p inside in
+          let r = settle (compare s a.0.range w) b (grind only (seen, a.2, at)) in
+          (r.0, follow c Bool-coded _ a.0 _ r.0 a.1 r.1, r.2))
+        (λ absent. (false, refl, grind only (at, absent)))

@@ -34,6 +34,20 @@ class ImplementationLinks(unittest.TestCase):
     def link(self):
         native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
 
+    def test_soft_words_link_the_whole_span_and_all_three_comparison_exits(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.soft_words(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+        self.assertIn("softwords.Same source.now range word.now result", linked)
+        self.assertIn("softwords.Soft source.now state.now pos word.now result", linked)
+        proof = self.lib.read_text()
+        for suffix in ("-then-source-word", "-then-sub-len", ""):
+            self.assertIn(f"parser-same_text-returns{suffix}-clause-model known = same_model", proof)
+        self.assertIn("parser-at_soft_keyword-returns-clause-model known = soft_model", proof)
+
     def test_keyword_rules_link_every_return_and_keep_the_original_contracts(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
