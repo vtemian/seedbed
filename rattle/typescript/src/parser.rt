@@ -27,6 +27,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
+ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -612,6 +613,7 @@ fn file(p: &mut Parser) -> Step
 #[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
+    ensures exhaustion { budget.Limit source.now result }
     ensures verdict { program.Reading source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
@@ -816,6 +818,27 @@ mod tests {
     fn speculative_constituent_depth() {
         constituent_depth(b"type F = T | ([x = ", 1385);
         constituent_depth(b"type F = T & ([x = ", 1387);
+    }
+
+    #[test]
+    fn block_depth_boundary() {
+        let mut balanced = Vec::new();
+        let mut extra = Vec::new();
+        while balanced.len() < 256 {
+            balanced.push(b'{');
+            extra.push(b'{');
+        }
+        while balanced.len() < 512 {
+            balanced.push(b'}');
+        }
+        assert!(parse(&balanced, false).is_ok());
+        assert!(crate::parse_checked(&balanced, true).is_ok());
+        extra.push(b'{');
+        assert!(matches!(parse(&extra, true), Err(e) if e.code == 2321 && e.offset == 256));
+        assert!(matches!(crate::parse_checked(&extra, false), Err(e) if e.code == 2321 && e.offset == 256));
+        extra.push(255);
+        assert!(matches!(parse(&extra, false), Err(e) if e.code == 2321 && e.offset == 256));
+        assert!(matches!(crate::parse_checked(&extra, true), Err(e) if e.code == 2321 && e.offset == 256));
     }
 
     #[test]

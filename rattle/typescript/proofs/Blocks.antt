@@ -3,6 +3,7 @@ mod Blocks {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Statements as rules
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Depth as budget
 from RattleGenerated.Prelude use inl, inr
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -81,3 +82,18 @@ pub parser-statement-parse_block-returns-in_err-expect-2-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-expect-2-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-expect-2-clause-derivation known =
     links.project (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
+
+pub parser-parse-returns-in-Some-clause-exhaustion :
+    needs.parser-parse-returns-in-Some-clause-exhaustion-goal
+parser-parse-returns-in-Some-clause-exhaustion known =
+    budget.forced {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in_err-result-clause-exhaustion :
+    needs.parser-parse-returns-in_err-result-clause-exhaustion-goal
+parser-parse-returns-in_err-result-clause-exhaustion known =
+    budget.forced {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-exhaustion :
+    needs.parser-parse-returns-clause-exhaustion-goal
+parser-parse-returns-clause-exhaustion known =
+    budget.forced {tsx = known.args.tsx} (grind with_elements)

@@ -1,12 +1,13 @@
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, Following, scanned, octal
 from Rattle.seedbed_typescript.specs.File use Initial
+use Rattle.seedbed_typescript.specs.File as file
 use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Links as links
 from native.List use get_or
 from Prim.Native.Nat use zero, suc
-from RattleGenerated.Prelude use List, ℕ, Bool, false, None, Ok, Err, length, ◌+◌, ◌<◌, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, Bool, false, None, Ok, Err, inl, inr, length, ◌+◌, ◌<◌, ◌≡◌
 
 abbrev pub Brace : List ℕ → ℕ → Type 0
 Brace s i = i < length s × get_or s i 0 ≡ 123
@@ -117,3 +118,34 @@ linked zero here room run =
 linked {a} (suc n) here room run =
     let body = (links.project run).1.0 here.0.0 (grind only (room)) in
     unwind (block {a = enter a} (statement n) here (grind only (room)) body)
+
+unchanged : {a p : Parser} → At 0 256 a → a.depth ≡ 0 → file.Prefix a p → p ≡ a
+unchanged here start file.empty = grind
+unchanged here start (file.snoc pre done _) =
+    let same = unchanged here start pre in
+    let bad = linked 256 here (grind only (start)) (rw same at done.1) in
+    absurd (grind only (bad.0))
+
+failed : {a b : Parser} {r : Step} →
+    At 0 256 a → a.depth ≡ 0 → file.File a b r → Exhaustion 256 b r
+failed {r = Ok _} here start (_, pre, end) =
+    let same = unchanged here start pre in
+    absurd (grind only (same, end.0, here.0.0))
+failed {r = Err _} here start (_, pre, (_, inl run)) =
+    let same = unchanged here start pre in
+    linked 256 here (grind only (start)) (rw same at run)
+failed {r = Err _} here start (_, pre, (_, inr (done, _, _))) =
+    let same = unchanged here start pre in
+    let bad = linked 256 here (grind only (start)) (rw same at done.1) in
+    absurd (grind only (bad.0))
+
+abbrev pub Limit : List ℕ → file.Output → Type 0
+Limit s result = Braces s 0 257 → result ≡ Err record { code = 2321; offset = 256 }
+
+pub forced : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Limit s result
+forced (a, b, status, init, steps, report) bytes =
+    let hit = failed {a = a} {b = b} {r = status} (initial {n = 256} bytes init) init.5 steps in
+    grind only (hit, report)
+
+pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Limit s result
+checked (raw, parsed, finish) bytes = let hit = forced parsed bytes in grind only (hit, finish)

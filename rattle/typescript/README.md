@@ -504,6 +504,15 @@ remaining budget. A completed inner statement would contradict the
 induction hypothesis. Moving the diagnostic forward by one byte broke
 both base cases. The theorem covers both statement modes.
 
+Both public parsers have an `exhaustion` postcondition. Every byte
+string starting with 257 consecutive opening braces gives diagnostic
+2321 at byte 256 in TS and TSX. [Depth.forced](specs/Depth.antt)
+rules out any completed statement, successful file, stalled loop or
+earlier lexical error on that prefix. [Depth.checked](specs/Depth.antt)
+shows that the check pass cannot change this result. The boundary test
+also accepts 256 balanced blocks. The acceptance side is a test result.
+The proof of rejection allows arbitrary trailing bytes.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
