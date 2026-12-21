@@ -97,7 +97,7 @@ parse_index_type	composition	derivation=Links.Index	Recursive type required in t
 infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
 parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Grammar.Template	Reference and template child types, scanner determinism and JSDoc trivia
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Grammar.Template	Template child types, scanner determinism and JSDoc trivia
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode
@@ -105,7 +105,7 @@ parse_jsdoc_function	composition	derivation=Types.DocFunction	Child type derivat
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
 entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments
-parse_reference	composition	derivation=Modules.Reference	Recursive type child semantics and dispatch to the reference fallback
+parse_reference	composition	derivation=Modules.Reference	Nested type and signature rules, source consistency of qualified names and angle rescans
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	composition	derivation=Grammar.Template	Child type derivations and consistency of the input head with the source
 parse_tuple	composition	derivation=Links.Tuple	Deterministic lookahead and the meaning of nested type leaves

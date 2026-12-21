@@ -114,63 +114,76 @@ Optional k p consumed q = (p.token.kind ≡ k × consumed ≡ true × Skip p q) 
 abbrev pub ReferenceStart : Parser → Bool → Bool → Parser → Type 0
 ReferenceStart a query imported x = (p : Parser) × Optional 114 a query p × Optional 102 p imported x
 
-abbrev pub ImportArgument : Parser → Bool → Parser → Type 0
-ImportArgument a query y = (x p : Parser) × ReferenceStart a query true x ×
-    Expect 21 x p (Ok tt) × Entry p y (Ok tt)
+pub data RefPart : Type 0 where
+    parameter : RefPart
+    options : RefPart
+    arguments : RefPart
 
-abbrev pub ImportSource : (Parser → Parser → Step → Type 0) → Parser → Bool → Parser → Type 0
-ImportSource opts a query b = (y : Parser) × ImportArgument a query y ×
-    ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × opts q b (Ok tt)))
+abbrev pub RefRule : Type 1
+RefRule = RefPart → Parser → Parser → Step → Type 0
 
-abbrev pub ReferenceSource : (Parser → Parser → Step → Type 0) → Parser → Bool → Bool → Parser → Type 0
-ReferenceSource opts a query imported b =
+abbrev pub RefSyntax : RefRule
+RefSyntax parameter = Entry
+RefSyntax options = Options
+RefSyntax arguments = Arguments
+
+abbrev pub ImportArgument : RefRule → Parser → Bool → Parser → Type 0
+ImportArgument refs a query y = (x p : Parser) × ReferenceStart a query true x ×
+    Expect 21 x p (Ok tt) × refs parameter p y (Ok tt)
+
+abbrev pub ImportSource : RefRule → Parser → Bool → Parser → Type 0
+ImportSource refs a query b = (y : Parser) × ImportArgument refs a query y ×
+    ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × refs options q b (Ok tt)))
+
+abbrev pub ReferenceSource : RefRule → Parser → Bool → Bool → Parser → Type 0
+ReferenceSource refs a query imported b =
     (imported ≡ false × ReferenceStart a query false b) ⊎
-    (imported ≡ true × (z : Parser) × ImportSource opts a query z × Expect 22 z b (Ok tt))
+    (imported ≡ true × (z : Parser) × ImportSource refs a query z × Expect 22 z b (Ok tt))
 
 abbrev pub ReferenceName : Bool → Bool → Parser → Parser → Step → Type 0
 ReferenceName query imported y b r =
     let missing = cond imported 1110 (cond query 1003 1110) in
     (q : Parser) × ((imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Dot y q)) × Entity false missing q b r
 
-abbrev pub ReferenceBase : (Parser → Parser → Step → Type 0) → Parser → Bool → Bool → Parser → Type 0
-ReferenceBase opts a query imported b = (y : Parser) × ReferenceSource opts a query imported y ×
+abbrev pub ReferenceBase : RefRule → Parser → Bool → Bool → Parser → Type 0
+ReferenceBase refs a query imported b = (y : Parser) × ReferenceSource refs a query imported y ×
     ((imported ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query imported y b (Ok tt))
 
 abbrev pub HasArguments : Bool → Bool → Parser → Type 0
 HasArguments query imported p = p.line ≡ false ×
     ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((imported ≡ true) ⊎ (query ≡ false))))
 
-abbrev pub ReferenceTail : Bool → Bool → Parser → Parser → Type 0
-ReferenceTail query imported p x =
-    (¬ (HasArguments query imported p) × x ≡ p) ⊎ (HasArguments query imported p × Arguments p x (Ok tt))
+abbrev pub ReferenceTail : RefRule → Bool → Bool → Parser → Parser → Type 0
+ReferenceTail refs query imported p x =
+    (¬ (HasArguments query imported p) × x ≡ p) ⊎ (HasArguments query imported p × refs arguments p x (Ok tt))
 
-pub data Reference (opts : Parser → Parser → Step → Type 0) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+pub data Reference (refs : RefRule) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     import-open : {query : Bool} {x b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
-        Expect 21 x b (Err e) → Reference opts m a b (Err e)
+        Expect 21 x b (Err e) → Reference refs m a b (Err e)
     import-type : {query : Bool} {x p b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
-        Expect 21 x p (Ok tt) → Entry p b (Err e) → Reference opts m a b (Err e)
-    import-options : {query : Bool} {y q b : Parser} {e : Diagnostic} → ImportArgument a query y →
-        y.token.kind ≡ 28 → Skip y q → opts q b (Err e) → Reference opts m a b (Err e)
-    import-close : {query : Bool} {z b : Parser} {e : Diagnostic} → ImportSource opts a query z →
-        Expect 22 z b (Err e) → Reference opts m a b (Err e)
+        Expect 21 x p (Ok tt) → refs parameter p b (Err e) → Reference refs m a b (Err e)
+    import-options : {query : Bool} {y q b : Parser} {e : Diagnostic} → ImportArgument refs a query y →
+        y.token.kind ≡ 28 → Skip y q → refs options q b (Err e) → Reference refs m a b (Err e)
+    import-close : {query : Bool} {z b : Parser} {e : Diagnostic} → ImportSource refs a query z →
+        Expect 22 z b (Err e) → Reference refs m a b (Err e)
     reference-name : {query imported : Bool} {y b : Parser} {e : Diagnostic} →
-        ReferenceSource opts a query imported y → ReferenceName query imported y b (Err e) →
-        Reference opts m a b (Err e)
+        ReferenceSource refs a query imported y → ReferenceName query imported y b (Err e) →
+        Reference refs m a b (Err e)
     reference-args : {query imported : Bool} {p b : Parser} {e : Diagnostic} →
-        ReferenceBase opts a query imported p → HasArguments query imported p → Arguments p b (Err e) →
-        Reference opts m a b (Err e)
-    reference-end : {query imported : Bool} {p x b : Parser} → ReferenceBase opts a query imported p →
-        ReferenceTail query imported p x → b ≡ close m (cond imported 206 (cond query 187 184)) x →
-        Reference opts m a b (Ok tt)
+        ReferenceBase refs a query imported p → HasArguments query imported p → refs arguments p b (Err e) →
+        Reference refs m a b (Err e)
+    reference-end : {query imported : Bool} {p x b : Parser} → ReferenceBase refs a query imported p →
+        ReferenceTail refs query imported p x → b ≡ close m (cond imported 206 (cond query 187 184)) x →
+        Reference refs m a b (Ok tt)
 
 abbrev pub ReferenceWord : ℕ → Type 0
 ReferenceWord k = 80 ≤ k × ¬ (Primitive k) × ¬ (k ≡ 97) × ¬ (k ≡ 100) × ¬ (k ≡ 106) ×
     ¬ (k ≡ 110) × ¬ (k ≡ 112) × ¬ (k ≡ 131)
 
-abbrev pub NamedBase : (Parser → Parser → Step → Type 0) → Mark → Parser → Parser → Step → Type 0
-NamedBase opts m a b r =
+abbrev pub NamedBase : RefRule → Mark → Parser → Parser → Step → Type 0
+NamedBase refs m a b r =
     let k = a.token.kind in
-    let ref = Reference opts m a b r in
+    let ref = Reference refs m a b r in
     (ReferenceWord k → ref) ×
     (k ≡ 116 → Emit 116 a b × r ≡ Ok tt) ×
     (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×

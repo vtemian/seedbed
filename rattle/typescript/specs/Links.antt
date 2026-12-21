@@ -122,11 +122,11 @@ pub data Dispatch (a : Parser) : Parser → Step → Type 0 where
 abbrev pub TypeClause : Type 1
 TypeClause = Parser → Parser → Step → Type 0
 
-abbrev pub Core : TypeClause → (Mark → TypeClause) → (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
-Core opts obj tuple group a b r =
+abbrev pub Core : modules.RefRule → (Mark → TypeClause) → (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
+Core refs obj tuple group a b r =
     let m = mark a in
     Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
-    ty.Asserts m a b r × modules.NamedBase opts m a b r × obj m a b r ×
+    ty.Asserts m a b r × modules.NamedBase refs m a b r × obj m a b r ×
     (a.token.kind ≡ 23 → tuple m a b r) × group m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
     ty.InvalidBase a b r × (a.token.kind ≡ 16 → Template ty.Entry 205 false 204 m a b r)
 
@@ -148,7 +148,7 @@ abbrev pub ObjectSyntax : Mark → TypeClause
 ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer methods.Mapped methods.TypeBody m a b r
 
 abbrev pub Atomic : TypeClause
-Atomic = Core modules.Options ObjectSyntax ty.Tuple ty.Grouping
+Atomic = Core modules.RefSyntax ObjectSyntax ty.Tuple ty.Grouping
 
 abbrev pub BaseSyntax : modules.Rule
 BaseSyntax (modules.inference mode) a b r = modules.Infer mode a b r
@@ -994,27 +994,33 @@ OptionsCalls (modules.options-colon _ _) = empty
 OptionsCalls (modules.options-list _ attrs) = AttributeCalls attrs
 OptionsCalls (modules.options-close _ attrs _ _) = AttributeCalls attrs
 
-abbrev ImportTypeCalls : {a z : Parser} {query : Bool} → modules.ImportSource modules.Options a query z → Calls
-ImportTypeCalls (_, _, inl _) = empty
-ImportTypeCalls (_, _, inr d) = OptionsCalls d.3
+abbrev ParameterCall : {a y : Parser} {query : Bool} → modules.ImportArgument modules.RefSyntax a query y → Calls
+ParameterCall {y} d = one (typed true d.1 y (Ok tt))
+
+abbrev ImportTypeCalls : {a z : Parser} {query : Bool} → modules.ImportSource modules.RefSyntax a query z → Calls
+ImportTypeCalls (_, arg, inl _) = ParameterCall arg
+ImportTypeCalls (_, arg, inr d) = both (ParameterCall arg) (OptionsCalls d.3)
 
 abbrev ReferenceSourceCalls : {a y : Parser} {query imported : Bool} →
-    modules.ReferenceSource modules.Options a query imported y → Calls
+    modules.ReferenceSource modules.RefSyntax a query imported y → Calls
 ReferenceSourceCalls (inl _) = empty
 ReferenceSourceCalls (inr d) = ImportTypeCalls d.2
 
 abbrev ReferenceCalls : {m : Mark} {a b : Parser} {r : Step} →
-    modules.Reference modules.Options m a b r → Calls
+    modules.Reference modules.RefSyntax m a b r → Calls
 ReferenceCalls (modules.import-open _ _) = empty
-ReferenceCalls (modules.import-type _ _ _) = empty
-ReferenceCalls (modules.import-options _ _ _ d) = OptionsCalls d
+ReferenceCalls (modules.import-type {p} {b} {e} _ _ _) = one (typed true p b (Err e))
+ReferenceCalls (modules.import-options arg _ _ d) = both (ParameterCall arg) (OptionsCalls d)
 ReferenceCalls (modules.import-close src _) = ImportTypeCalls src
 ReferenceCalls (modules.reference-name src _) = ReferenceSourceCalls src
-ReferenceCalls (modules.reference-args pre _ _) = ReferenceSourceCalls pre.1
-ReferenceCalls (modules.reference-end pre _ _) = ReferenceSourceCalls pre.1
+ReferenceCalls (modules.reference-args {p} {b} {e} pre _ _) =
+    both (ReferenceSourceCalls pre.1) (one (type-arguments p b (Err e)))
+ReferenceCalls (modules.reference-end pre (inl _) _) = ReferenceSourceCalls pre.1
+ReferenceCalls (modules.reference-end {p} {x} pre (inr _) _) =
+    both (ReferenceSourceCalls pre.1) (one (type-arguments p x (Ok tt)))
 
 abbrev NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
-    modules.NamedBase modules.Options m a b r → Calls
+    modules.NamedBase modules.RefSyntax m a b r → Calls
 NamedCalls {a} d =
     let k = a.token.kind in
     both (provided (modules.ReferenceWord k) (λ word. ReferenceCalls (d.0 word)))
@@ -1733,8 +1739,13 @@ Grouping m a b r =
     (a.token.kind ≡ 21 → (d : ty.Parenthesized m a b r) × Satisfied (ParenCalls d)) ×
     (a.token.kind ≡ 110 → (d : ty.ThisType m a b r) × Satisfied (ThisCalls d))
 
+abbrev pub RefType : modules.RefRule
+RefType modules.parameter a b r = ty.Entry a b r × Run (typed true a b r)
+RefType modules.options a b r = Options a b r
+RefType modules.arguments a b r = ty.Arguments a b r × Run (type-arguments a b r)
+
 abbrev pub CoreType : TypeClause
-CoreType = Core Options ObjectType Tuple Grouping
+CoreType = Core RefType ObjectType Tuple Grouping
 
 abbrev pub NonNull : Mark → TypeClause
 NonNull = Bang CoreType
@@ -1872,32 +1883,38 @@ pub checked-jump : {m : Mark} {a b : Parser} {r : Step} →
     (d : forms.Jump m a b r) → ((g : Goal) → JumpChild d g → Run g) → Run (jump m a b r)
 checked-jump d calls = node d calls
 
+parameter-syntax : {a y : Parser} {query : Bool} →
+    modules.ImportArgument RefType a query y → modules.ImportArgument modules.RefSyntax a query y
+parameter-syntax d = (d.0, d.1, d.2, d.3, d.4.0)
+
 import-syntax : {a z : Parser} {query : Bool} →
-    modules.ImportSource Options a query z → modules.ImportSource modules.Options a query z
-import-syntax (y, arg, inl plain) = (y, arg, inl plain)
-import-syntax (y, arg, inr (q, comma, skip, opts)) = (y, arg, inr (q, comma, skip, opts.0))
+    modules.ImportSource RefType a query z → modules.ImportSource modules.RefSyntax a query z
+import-syntax (y, arg, inl plain) = (y, parameter-syntax arg, inl plain)
+import-syntax (y, arg, inr (q, comma, skip, opts)) = (y, parameter-syntax arg, inr (q, comma, skip, opts.0))
 
 source-syntax : {a y : Parser} {query imported : Bool} →
-    modules.ReferenceSource Options a query imported y → modules.ReferenceSource modules.Options a query imported y
+    modules.ReferenceSource RefType a query imported y → modules.ReferenceSource modules.RefSyntax a query imported y
 source-syntax (inl plain) = inl plain
 source-syntax (inr (h, z, src, closed)) = inr (h, z, import-syntax src, closed)
 
 base-syntax : {a b : Parser} {query imported : Bool} →
-    modules.ReferenceBase Options a query imported b → modules.ReferenceBase modules.Options a query imported b
+    modules.ReferenceBase RefType a query imported b → modules.ReferenceBase modules.RefSyntax a query imported b
 base-syntax (y, src, name) = (y, source-syntax src, name)
 
 reference-syntax : {m : Mark} {a b : Parser} {r : Step} →
-    modules.Reference Options m a b r → modules.Reference modules.Options m a b r
+    modules.Reference RefType m a b r → modules.Reference modules.RefSyntax m a b r
 reference-syntax (modules.import-open start bad) = modules.import-open start bad
-reference-syntax (modules.import-type start opened bad) = modules.import-type start opened bad
-reference-syntax (modules.import-options arg comma skip opts) = modules.import-options arg comma skip opts.0
+reference-syntax (modules.import-type start opened bad) = modules.import-type start opened bad.0
+reference-syntax (modules.import-options arg comma skip opts) = modules.import-options (parameter-syntax arg) comma skip opts.0
 reference-syntax (modules.import-close src bad) = modules.import-close (import-syntax src) bad
 reference-syntax (modules.reference-name src bad) = modules.reference-name (source-syntax src) bad
-reference-syntax (modules.reference-args pre head bad) = modules.reference-args (base-syntax pre) head bad
-reference-syntax (modules.reference-end pre tail eq) = modules.reference-end (base-syntax pre) tail eq
+reference-syntax (modules.reference-args pre head bad) = modules.reference-args (base-syntax pre) head bad.0
+reference-syntax (modules.reference-end pre (inl plain) eq) = modules.reference-end (base-syntax pre) (inl plain) eq
+reference-syntax (modules.reference-end pre (inr tail) eq) =
+    modules.reference-end (base-syntax pre) (inr (tail.0, tail.1.0)) eq
 
 named-syntax : {m : Mark} {a b : Parser} {r : Step} →
-    modules.NamedBase Options m a b r → modules.NamedBase modules.Options m a b r
+    modules.NamedBase RefType m a b r → modules.NamedBase modules.RefSyntax m a b r
 named-syntax d =
     ((λ word. reference-syntax (d.0 word)), d.1,
      (λ prim other. let n = d.2 prim other in (n.0, n.1, (λ dot. reference-syntax (n.2 dot)), n.3)),
@@ -1997,30 +2014,31 @@ type-syntax (joins.conditional h d q t c f eq) =
     joins.conditional (bound-syntax h) (type-syntax d) q (type-syntax t) c (type-syntax f) eq
 
 import-children : {a z : Parser} {query : Bool} →
-    (d : modules.ImportSource Options a query z) → Satisfied (ImportTypeCalls (import-syntax d))
-unfolding import-syntax
-import-children (_, _, inl _) = tt
-import-children (_, _, inr (_, _, _, opts)) = opts.1
+    (d : modules.ImportSource RefType a query z) → Satisfied (ImportTypeCalls (import-syntax d))
+unfolding import-syntax parameter-syntax
+import-children (_, arg, inl _) = arg.4.1
+import-children (_, arg, inr (_, _, _, opts)) = (arg.4.1, opts.1)
 
 source-children : {a y : Parser} {query imported : Bool} →
-    (d : modules.ReferenceSource Options a query imported y) → Satisfied (ReferenceSourceCalls (source-syntax d))
+    (d : modules.ReferenceSource RefType a query imported y) → Satisfied (ReferenceSourceCalls (source-syntax d))
 unfolding source-syntax
 source-children (inl _) = tt
 source-children (inr (_, _, src, _)) = import-children src
 
 reference-children : {m : Mark} {a b : Parser} {r : Step} →
-    (d : modules.Reference Options m a b r) → Satisfied (ReferenceCalls (reference-syntax d))
-unfolding reference-syntax base-syntax
+    (d : modules.Reference RefType m a b r) → Satisfied (ReferenceCalls (reference-syntax d))
+unfolding reference-syntax base-syntax parameter-syntax
 reference-children (modules.import-open _ _) = tt
-reference-children (modules.import-type _ _ _) = tt
-reference-children (modules.import-options _ _ _ d) = d.1
+reference-children (modules.import-type _ _ d) = d.1
+reference-children (modules.import-options arg _ _ d) = (arg.4.1, d.1)
 reference-children (modules.import-close src _) = import-children src
 reference-children (modules.reference-name src _) = source-children src
-reference-children (modules.reference-args (_, src, _) _ _) = source-children src
-reference-children (modules.reference-end (_, src, _) _ _) = source-children src
+reference-children (modules.reference-args (_, src, _) _ d) = (source-children src, d.1)
+reference-children (modules.reference-end (_, src, _) (inl _) _) = source-children src
+reference-children (modules.reference-end (_, src, _) (inr tail) _) = (source-children src, tail.1.1)
 
 named-children : {m : Mark} {a b : Parser} {r : Step} →
-    (d : modules.NamedBase Options m a b r) → Satisfied (NamedCalls (named-syntax d))
+    (d : modules.NamedBase RefType m a b r) → Satisfied (NamedCalls (named-syntax d))
 unfolding named-syntax
 named-children d = (λ h. reference-children (d.0 h),
     (λ h dot. reference-children ((d.2 h.0 h.1).2 dot), λ h small. reference-children ((d.3 h).3 small)))
