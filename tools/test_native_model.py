@@ -179,6 +179,28 @@ class ImplementationLinks(unittest.TestCase):
                 body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
                 self.assertEqual("known.add_number.ensures.model" in body, not suffix)
 
+    def test_signed_rules_negate_only_the_successful_operand_after_minus(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.signed_numbers(self.root)
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", source.read_text()).split())
+        proof = self.lib.read_text()
+        for fn, first, second in (
+            ("negated_number", (), ("-in_err-found", "-else-found", "")),
+            ("parse_signed_real_number", ("-in_err-budget", "-in_err-found", "-in-Some"),
+             ("-in_err-found-2", "-else-found", "")),
+        ):
+            for suffix in (*first, "-then-not-at", *second):
+                clause = f"pattern-{fn}-returns{suffix}-clause-model known = "
+                body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual("known.negate.ensures.model" in body, not suffix)
+                self.assertEqual("known.add_number-found.ensures.model" in body, not first and suffix in second)
+                self.assertEqual("known.parse_real_number-found-2.ensures.model" in body,
+                                 bool(first) and suffix in second)
+        self.assertEqual(proof.count("known.negated_number.ensures.model"), 1)
+
     def test_name_actions_use_the_range_and_push_before_reporting_a_conversion(self):
         for module in ("action", "string"):
             path = f"src/parser/{module}.rt"

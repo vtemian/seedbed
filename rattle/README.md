@@ -1185,6 +1185,13 @@ token at this stage. Their extracted definitions agree, so AnTT can
 reuse the same proof across the two native rules. This compares the
 entire parser state on a miss, a successful append or an error.
 
+`linked/SignedNumbers.antt` compares `parse_signed_number` and
+`parse_signed_real_number` at every position and depth. The first
+checks the next token directly. The second tries a real number and
+retries after a minus only if the first call missed. Both paths
+through `negate` build a unary minus around the returned operand ID
+and preserve its end position. The new node starts at the minus.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

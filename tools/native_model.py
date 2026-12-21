@@ -911,7 +911,7 @@ def pattern_nodes(target):
               tuple(key for key in evidence if key), args, evidence=evidence)
 
 
-def choice_evidence(first, second):
+def choice_evidence(first, fallback):
     head = f"""(known.borrow-{first}.new, known.{first}-found.result,
         known.{first}-found.ensures.model, """
     return {
@@ -919,7 +919,7 @@ def choice_evidence(first, second):
         grind default_tactic, grind default_tactic))""",
         "-in-Some": head + """inr (inl (known.in-Some.field-0, grind default_tactic,
         grind default_tactic, grind default_tactic)))""",
-        "": head + f"inr (inr (grind default_tactic, known.{second}.ensures.model)))",
+        "": head + f"inr (inr (grind default_tactic, {fallback})))",
     }
 
 
@@ -934,11 +934,59 @@ def depth_evidence(child):
 def star_pattern(target):
     args = ("source.now", "state.old", "state.new", "pos", "budget")
     for fn, model, proof, evidence in (
-        ("star_pattern_raw", "Raw", "star_choice", choice_evidence("star_capture", "star_wildcard")),
+        ("star_pattern_raw", "Raw", "star_choice", choice_evidence("star_capture", "known.star_wildcard.ensures.model")),
         ("parse_star_pattern", "Star", "star_rule", depth_evidence("star_pattern_raw")),
     ):
         paths(target, "parser/pattern", fn, pattern_signature(fn), "Choices", model, proof,
               tuple(key for key in evidence if key), args, evidence=evidence)
+
+
+def hit_outcomes(finish, repeat=False):
+    err = "in_err-found-2" if repeat else "in_err-found"
+    hit = "in-Some-found" if repeat else "in-Some"
+    return {
+        f"-{err}": f"inl (known.{err}.field-0, grind default_tactic, grind default_tactic, grind default_tactic)",
+        "-else-found": "inr (inl (grind default_tactic, (grind default_tactic)))",
+        "": f"inr (inr (known.{hit}.field-0, grind default_tactic, {finish}))",
+    }
+
+
+def signed_numbers(target):
+    args = ("source.now", "state.old", "state.new", "pos")
+    paths(target, "parser/pattern", "negate",
+          "fn negate(state: &mut Parser, pos: usize, operand: &Hit<NodeId>) -> Step<NodeId>",
+          "SignedNumbers", "Negate", "negate_model", (), (*args[1:], "operand.now"),
+          evidence="known.finish.ensures.model")
+    finish = "known.negate.ensures.model"
+    negated = {"-then-not-at": "(grind default_tactic)"}
+    for suffix, outcome in hit_outcomes(finish).items():
+        negated[suffix] = f"""((λ _. (known.borrow-add_number.new, known.add_number-found.result,
+        (grind default_tactic, known.add_number-found.ensures.model), {outcome})), grind default_tactic)"""
+    paths(target, "parser/pattern", "negated_number",
+          "fn negated_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>",
+          "SignedNumbers", "Negated", "negated_model", tuple(k for k in negated if k), args, evidence=negated)
+    signed = {
+        "-in_err-descend": "(grind default_tactic)",
+        "-then-at": """(grind default_tactic, λ _. ((λ _. (grind default_tactic,
+        known.add_number.ensures.model)), grind default_tactic))""",
+        "": "(grind default_tactic, λ _. (grind default_tactic, λ _. known.negated_number.ensures.model))",
+    }
+    real = "parse_real_number"
+    choices = choice_evidence(real, "inr (grind default_tactic)")
+    choices["-then-not-at"] = choices.pop("")
+    for suffix, outcome in hit_outcomes(finish, repeat=True).items():
+        retry = f"""inl (grind default_tactic, (known.borrow-parse_real_number-2.new,
+        known.parse_real_number-found-2.result, known.parse_real_number-found-2.ensures.model, {outcome}))"""
+        choices[suffix] = choice_evidence(real, retry)[""]
+    signed_real = {"-in_err-budget": "(grind default_tactic)"}
+    for suffix, choice in choices.items():
+        signed_real[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {choice}))"
+    for fn, model, proof, evidence in (
+        ("parse_signed_number", "Signed", "signed_model", signed),
+        ("parse_signed_real_number", "SignedReal", "signed_real_model", signed_real),
+    ):
+        paths(target, "parser/pattern", fn, pattern_signature(fn), "SignedNumbers", model, proof,
+              tuple(k for k in evidence if k), (*args, "budget"), evidence=evidence)
 
 
 def wildcard(target):
@@ -1073,7 +1121,7 @@ def prepare(folder, result, target):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
-               "FloatMark", "NumericKind", "NumberNodes")
+               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1121,6 +1169,7 @@ def prepare(folder, result, target):
     float_mark(target)
     numeric_kind(target)
     numbers(target)
+    signed_numbers(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
