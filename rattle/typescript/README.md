@@ -658,6 +658,15 @@ annotations and defaults through both parenthesized and bracketed
 lists. Fixing conditional types to enabled for every parameter
 broke agreement with the caller’s mode.
 
+[CopyProof](specs/CopyProof.antt) proves that `append_nodes` has a
+unique result and output vector for any destination and source.
+Success is equivalent to every source node having a subtree start
+at or before its own index. If the destination already satisfies
+this property, it retains it on both success and failure. Allowing
+a copied node to refer one position forward broke the proof of the
+first failure. Showing that all parsed constraints obey the index
+bound is a separate obligation.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
