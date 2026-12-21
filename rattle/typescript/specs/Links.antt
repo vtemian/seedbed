@@ -43,6 +43,9 @@ pub data Goal : Type 0 where
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
+    decoration : Parser → Parser → Step → Goal
+    modifiers : Bool → Parser → Parser → Result Bool Diagnostic → Goal
+    summary : Bool → Parser → Parser → Result Flags Diagnostic → Goal
     declaration : Parser → Parser → Step → Goal
     import-statement : Mark → Parser → Parser → Step → Goal
     export-statement : Mark → Parser → Parser → Step → Goal
@@ -190,6 +193,9 @@ Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
+Local (decoration a b r) = sigs.Decorator a b r
+Local (modifiers member a b r) = sigs.Modifiers member a b r
+Local (summary member a b r) = sigs.Summary member a b r
 Local (declaration a b r) = Dispatch a b r
 Local (import-statement m a b r) = modules.Import m a b r
 Local (export-statement m a b r) = modules.Export m a b r
@@ -1126,6 +1132,31 @@ TypeDeclarationCalls (methods.interface-bases {p} _ h parents) =
 TypeDeclarationCalls (methods.interface-declaration {p} _ h parents body _) =
     both (one (type-parameters true h.0 p (Ok tt))) (both (HeritageCalls parents) (TypeBodyCalls body))
 
+abbrev pub DecoratorCalls : {a b : Parser} {r : Step} → sigs.Decorator a b r → Calls
+DecoratorCalls (sigs.too-deep _ _ _) = empty
+DecoratorCalls (sigs.operand-error {p} {b} {e} _ _) = one (chain false false true p b (Err e))
+DecoratorCalls (sigs.decorated {p} {x} _ _ _) = one (chain false false true p x (Ok tt))
+
+abbrev DecoratorStep : Parser → Parser → Calls
+DecoratorStep a b = guarded a.token.kind 60 (λ _. one (decoration a b (Ok tt)))
+
+abbrev pub ModifierPrefixCalls : {member : Bool} {a p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
+    sigs.ModifierPrefix member a p phase seen f → Calls
+ModifierPrefixCalls sigs.begin = empty
+ModifierPrefixCalls (sigs.applied {p} {q} pre _ _ _) = both (ModifierPrefixCalls pre) (DecoratorStep p q)
+
+abbrev pub ModifierCalls : {member : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    sigs.Modifiers member a b r → Calls
+ModifierCalls (sigs.exhausted pre _) = ModifierPrefixCalls pre
+ModifierCalls (sigs.decorator-error {p} {b} {e} pre _ _) =
+    both (ModifierPrefixCalls pre) (one (decoration p b (Err e)))
+ModifierCalls (sigs.stalled-modifier {p} {b} pre _ _ _) = both (ModifierPrefixCalls pre) (DecoratorStep p b)
+
+abbrev pub SummaryCalls : {member : Bool} {a b : Parser} {r : Result Flags Diagnostic} →
+    sigs.Summary member a b r → Calls
+SummaryCalls {r = Ok _} d = ModifierPrefixCalls d.2
+SummaryCalls {r = Err _} d = ModifierCalls d
+
 abbrev pub DispatchCalls : {a b : Parser} {r : Step} → Dispatch a b r → Calls
 DispatchCalls (bad-modifiers _) = empty
 DispatchCalls {a} (decl-export {p} {b} {f} {r} _ _) = one (export-statement (mark a) p b r)
@@ -1466,6 +1497,9 @@ Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (decoration _ _ _) d g = Need (DecoratorCalls d) g
+Needs (modifiers _ _ _ _) d g = Need (ModifierCalls d) g
+Needs (summary member a b r) d g = Need (SummaryCalls {member = member} {a = a} {b = b} {r = r} d) g
 Needs (declaration _ _ _) d g = Need (DispatchCalls d) g
 Needs (import-statement _ _ _ _) d g = Need (ImportCalls d) g
 Needs (export-statement _ _ _ _) d g = Need (ExportCalls d) g
@@ -2333,6 +2367,41 @@ Export m a b r = Run (export-statement m a b r)
 pub checked-export : {m : Mark} {a b : Parser} {r : Step} →
     (d : modules.Export m a b r) → Satisfied (ExportCalls d) → Export m a b r
 checked-export d calls = node d (supply (ExportCalls d) calls)
+
+abbrev pub Decorator : Parser → Parser → Step → Type 0
+Decorator a b r = sigs.Decorator a b r × Run (decoration a b r)
+
+pub checked-decorator : {a b : Parser} {r : Step} →
+    (d : sigs.Decorator a b r) → Satisfied (DecoratorCalls d) → Decorator a b r
+checked-decorator d calls = (d, node d (supply (DecoratorCalls d) calls))
+
+abbrev pub ModifierPrefix : Bool → Parser → Parser → ℕ → Bool → Flags → Type 0
+ModifierPrefix member a p phase seen f =
+    (pre : sigs.ModifierPrefix member a p phase seen f) × Satisfied (ModifierPrefixCalls pre)
+
+abbrev pub Summary : Bool → Parser → Parser → Result Flags Diagnostic → Type 0
+Summary member a b r = sigs.Summary member a b r × Run (summary member a b r)
+
+pub scanned : {member seen : Bool} {a b : Parser} {phase : ℕ} {f : Flags} →
+    ModifierPrefix member a b phase seen f → sigs.EndModifiers member b phase seen → Summary member a b (Ok f)
+scanned {member} {seen} {a} {b} {phase} {f} pre stop =
+    let d : sigs.Summary member a b (Ok f) = (phase, seen, pre.0, stop) in
+    (d, node d (supply (ModifierPrefixCalls pre.0) pre.1))
+
+pub failed-scan : {member : Bool} {a b : Parser} {e : Diagnostic} →
+    (d : sigs.Modifiers member a b (Err e)) → Satisfied (ModifierCalls d) → Summary member a b (Err e)
+failed-scan d calls = (d, node d (supply (ModifierCalls d) calls))
+
+abbrev pub ModifierList : Bool → Parser → Parser → Result Bool Diagnostic → Type 0
+ModifierList member a b r = sigs.Modifiers member a b r × Run (modifiers member a b r)
+
+pub listed : {member : Bool} {a b : Parser} {f : Flags} →
+    Summary member a b (Ok f) → ModifierList member a b (Ok f.asynchronous)
+listed (d, node h calls) = (sigs.exhausted d.2 d.3, node (sigs.exhausted h.2 h.3) calls)
+
+pub failed-list : {member : Bool} {a b : Parser} {e : Diagnostic} →
+    Summary member a b (Err e) → ModifierList member a b (Err e)
+failed-list (d, node h calls) = (d, node h calls)
 
 abbrev pub Declaration : Parser → Parser → Step → Type 0
 Declaration a b r = Run (declaration a b r)

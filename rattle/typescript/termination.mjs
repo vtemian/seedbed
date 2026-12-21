@@ -91,7 +91,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       }
       if (fn === 'parse_variables') invariant += ' × links.VariablePrefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × links.Binding sigs.items now.args.p.old now.p.old (Ok tt)'
-      if (fn === 'scan_modifiers') invariant += ' × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated)'
+      if (fn === 'scan_modifiers') invariant += ' × links.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated)'
       if (fn === 'parse_parameters') invariant += ' × links.ParameterPrefix now.args.bracket now.args.conditional now.args.p.old now.p.old'
       if (fn === 'parse_type_parameters') invariant += ' × links.GenericListPrefix now.args.conditional now.args.p.old now.p.old'
       if (fn === 'parse_jsdoc_function') invariant += ' × links.DocPrefix now.args.p.old now.p.old'

@@ -175,7 +175,7 @@ fn module(p: &mut Parser, mark: Mark, kind: usize) -> Step
 #[total]
 fn decorator(p: &mut Parser) -> Step
     requires { p.old.token.kind ≡ 60 }
-    ensures derivation { sigs.Decorator p.old p.new result }
+    ensures derivation { links.Decorator p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -305,7 +305,7 @@ struct ModifierFlags {
 
 #[total]
 fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnostic>
-    ensures derivation { sigs.Summary member p.old p.new result }
+    ensures derivation { links.Summary member p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {
@@ -344,7 +344,7 @@ fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnos
 
 #[total]
 pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diagnostic>
-    ensures derivation { sigs.Modifiers member p.old p.new result }
+    ensures derivation { links.ModifierList member p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {

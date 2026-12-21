@@ -84,7 +84,7 @@ parser-declaration-scan_modifiers-size p _ = (256 - p.old.depth) * 14 + 1
 
 abbrev pub parser-declaration-scan_modifiers {𝓁} : given.parser-declaration-scan_modifiers-given {𝓁, _}
 parser-declaration-scan_modifiers = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated);
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated);
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

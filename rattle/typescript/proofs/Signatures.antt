@@ -173,44 +173,48 @@ parser-declaration-parse_parameter-returns-clause-derivation known =
 pub parser-declaration-scan_modifiers-loop-p-init :
     needs.parser-declaration-scan_modifiers-loop-p-init-goal
 parser-declaration-scan_modifiers-loop-p-init known =
-    (grind, grind with_elements, rule.begin)
+    (grind, grind with_elements, (rule.begin, tt))
 
 pub parser-declaration-scan_modifiers-returns-in_err-decorator-clause-derivation :
     needs.parser-declaration-scan_modifiers-returns-in_err-decorator-clause-derivation-goal
 parser-declaration-scan_modifiers-returns-in_err-decorator-clause-derivation known =
-    rule.decorator-error known.loop-p.invariant.2 (grind) (grind)
+    let pre = known.loop-p.invariant.2 in
+    links.failed-scan (rule.decorator-error pre.0 (grind) (grind)) (pre.1, grind)
 
 pub parser-declaration-scan_modifiers-returns-in_err-progress-clause-derivation :
     needs.parser-declaration-scan_modifiers-returns-in_err-progress-clause-derivation-goal
 parser-declaration-scan_modifiers-returns-in_err-progress-clause-derivation known =
-    rule.stalled-modifier {next = known.if-at-then-at.phase} {static = known.if-at-then-at.seen}
-        known.loop-p.invariant.2 (grind) (grind) (grind)
+    let pre = known.loop-p.invariant.2 in
+    links.failed-scan (rule.stalled-modifier {next = known.if-at-then-at.phase} {static = known.if-at-then-at.seen}
+        pre.0 (grind) (grind) (grind)) (pre.1, λ at. grind with_elements)
 
 pub parser-declaration-scan_modifiers-loop-p-preserved :
     needs.parser-declaration-scan_modifiers-loop-p-preserved-goal
 parser-declaration-scan_modifiers-loop-p-preserved known =
-    (grind, grind with_elements, rule.applied known.loop-p.invariant.2 (grind) (grind) (grind))
+    let pre = known.loop-p.invariant.2 in
+    (grind, grind with_elements, (rule.applied pre.0 (grind) (grind) (grind),
+        (pre.1, λ at. grind with_elements)))
 
 pub parser-declaration-scan_modifiers-returns-clause-derivation :
     needs.parser-declaration-scan_modifiers-returns-clause-derivation-goal
 parser-declaration-scan_modifiers-returns-clause-derivation known =
-    (known.loop-p.phase, known.loop-p.seen, grind, grind)
+    links.scanned {seen = known.loop-p.seen} {phase = known.loop-p.phase} (grind with_elements) (grind)
 
 pub parser-declaration-decorator-returns-in_err-enter-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-enter-clause-derivation-goal
 parser-declaration-decorator-returns-in_err-enter-clause-derivation known =
-    rule.too-deep (grind) (grind) (grind)
+    links.checked-decorator (rule.too-deep (grind) (grind) (grind)) tt
 
 pub parser-declaration-decorator-returns-in_err-parse_left-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-parse_left-clause-derivation-goal
 parser-declaration-decorator-returns-in_err-parse_left-clause-derivation known =
-    rule.operand-error {p = known.borrow-bump.new} (grind) (grind with_elements)
+    links.checked-decorator (rule.operand-error {p = known.borrow-bump.new} (grind) (grind with_elements)) (grind with_elements)
 
 pub parser-declaration-decorator-returns-clause-derivation :
     needs.parser-declaration-decorator-returns-clause-derivation-goal
 parser-declaration-decorator-returns-clause-derivation known =
-    rule.decorated {p = known.borrow-bump.new} {x = known.borrow-parse_left.new}
-        (grind) (grind with_elements) (grind)
+    links.checked-decorator (rule.decorated {p = known.borrow-bump.new} {x = known.borrow-parse_left.new}
+        (grind) (grind with_elements) (grind)) (grind with_elements)
 
 pub parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation :
     needs.parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation-goal
@@ -946,9 +950,12 @@ parser-types-type_expression-returns-clause-derivation known =
 pub parser-declaration-parse_modifiers-returns-clause-derivation :
     needs.parser-declaration-parse_modifiers-returns-clause-derivation-goal
 parser-declaration-parse_modifiers-returns-clause-derivation known =
-    let summary : rule.Summary known.args.member known.args.p.old known.args.p.new (Ok known.in_ok-flags.field-0) =
-        grind with_elements in
-    rule.exhausted summary.2 summary.3
+    links.listed {f = known.in_ok-flags.field-0} (grind with_elements)
+
+pub parser-declaration-parse_modifiers-returns-in_err-flags-clause-derivation :
+    needs.parser-declaration-parse_modifiers-returns-in_err-flags-clause-derivation-goal
+parser-declaration-parse_modifiers-returns-in_err-flags-clause-derivation known =
+    links.failed-list (grind)
 
 pub parser-types-type_expression-returns-in_err-function_type-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-function_type-clause-derivation-goal
