@@ -25,8 +25,11 @@ pub data Forest (s : List ℕ) : ℕ → ℕ → List Node → ℕ → List Node
 abbrev pub File : List ℕ → ℕ → List Node → Type 0
 File s f ys = Forest s f 0 [] (length s) ys
 
+abbrev pub finish-at : ℕ → ℕ → List Node → List Node
+finish-at start size ys = (ys ++ [ node 1 size size ys ]) ++ [ node 308 start size [] ]
+
 abbrev pub finish : ℕ → List Node → List Node
-finish size ys = (ys ++ [ node 1 size size ys ]) ++ [ node 308 0 size [] ]
+finish = finish-at 0
 
 pub more : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
     Forest s f i xs j ys → Forest s (suc f) i xs j ys
@@ -49,7 +52,7 @@ pub example : File [ 59, 123, 59, 123, 125, 125 ] 2
 example =
     semi (grind) (brace (grind) (semi (grind) (brace (grind) empty (grind) empty)) (grind) empty)
 
-abbrev Simple : ℕ → List Node → Type 0
+abbrev pub Simple : ℕ → List Node → Type 0
 Simple size xs = (i : ℕ) (n : Node) → i < length xs → get_elem? xs i ≡ some n →
     tree.Span size i n × ¬ (n.kind ≡ 227)
 
@@ -60,7 +63,7 @@ earlier xs x {i} {n} lt found =
     grind only (found, get_or-append xs [ x ] n i lt,
         get_elem?-eq-get_or xs n lt, get_elem?-eq-get_or (xs ++ [ x ]) n bound)
 
-push : {size : ℕ} {xs : List Node} {x : Node} →
+pub push : {size : ℕ} {xs : List Node} {x : Node} →
     Simple size xs → tree.Span size (length xs) x → ¬ (x.kind ≡ 227) → Simple size (xs ++ [ x ])
 push {xs} {x} good span kind i n lt lookup =
     let cases : (i < length xs) ⊎ (length xs ≤ i) = grind in
@@ -81,18 +84,21 @@ shape (brace _ inside r tail) good =
     let end = shape tail (push mid.2 (grind only (mid.0, mid.1, r.0)) (grind)) in
     (grind only (mid.0, end.0), grind only (mid.1, end.1, with_elements), end.2)
 
-pub valid : {s : List ℕ} {f : ℕ} {ys : List Node} →
-    File s f ys → tree.File (finish (length s) ys) (length s)
-valid {s} {ys} d =
-    let body = (shape d (λ i n lt _. absurd (grind only (lt, with_elements)))).2 in
-    let eof = push {x = node 1 (length s) (length s) ys} body (grind) (grind) in
-    let root = push {x = node 308 0 (length s) []} eof (grind with_elements) (grind) in
+pub valid-at : {size start : ℕ} {ys : List Node} →
+    start ≤ size → Simple size ys → tree.File (finish-at start size ys) size
+valid-at {size} {start} {ys} lt body =
+    let eof = push {x = node 1 size size ys} body (grind) (grind) in
+    let root = push {x = node 308 start size []} eof (grind only (lt, with_elements)) (grind) in
     (grind with_elements, λ i n lt lookup.
         let safe = root i n lt lookup in (safe.0, λ bad. absurd (safe.1 bad)),
         λ x y last previous.
-          let found = earlier (ys ++ [ node 1 (length s) (length s) ys ]) (node 308 0 (length s) [])
+          let found = earlier (ys ++ [ node 1 size size ys ]) (node 308 start size [])
               (grind with_elements) previous in
           grind only (last, found, with_elements))
+
+pub valid : {s : List ℕ} {f : ℕ} {ys : List Node} →
+    File s f ys → tree.File (finish (length s) ys) (length s)
+valid d = valid-at (grind) (shape d (λ i n lt _. absurd (grind only (lt, with_elements)))).2
 
 abbrev pub Stop : List ℕ → ℕ → Type 0
 Stop s i = (i ≡ length s) ⊎ Byte s i 125

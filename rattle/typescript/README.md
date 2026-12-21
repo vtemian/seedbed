@@ -572,6 +572,19 @@ numbers of siblings. It excludes both a failed statement and a stalled
 iteration of the file loop. Moving the file root start to byte one broke
 the proof at EOF. The result is limited to this grammar fragment.
 
+[StatementGrammar](specs/StatementGrammar.antt) extends the independent
+grammar to significant tokens. It allows trivia, empty statements,
+nested blocks and bare `break`, `continue`, `debugger` and `return`.
+An explicit semicolon belongs to the preceding jump even after a
+line break. Otherwise a line break, closing brace or EOF permits
+insertion and the node ends at the keyword. Allowing insertion before
+a semicolon by excluding commas instead broke `terminator-unique`.
+The file root starts at the first significant token and ends at the
+source length. `stable` proves that every larger budget preserves the
+derivation and any successful budget gives the same tree. `valid`
+proves the structural check for the resulting file. These are properties
+of the grammar alone.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
