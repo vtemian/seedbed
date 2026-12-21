@@ -1419,20 +1419,24 @@ AnnotationCalls mode returned a b r d = guarded a.token.kind 59 (λ h.
         (provided (returned ≡ false) (λ _. one (typed mode entry.0 b r))))
 
 abbrev ParameterCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.ParameterRun mode a b r → Calls
-ParameterCalls (sigs.modifier-error _) = empty
-ParameterCalls (sigs.modified-this _ _ _) = empty
-ParameterCalls {mode} (sigs.this-error {x} {b} {e} _ _ _ _) = one (annotation mode false x b (Err e))
-ParameterCalls {mode} (sigs.this-parameter {x} {y} _ _ _ _ _) = one (annotation mode false x y (Ok tt))
-ParameterCalls (sigs.forbidden _ _) = empty
-ParameterCalls (sigs.target-error {p} {b} {e} _ _) = one (destructure sigs.target p b (Err e))
+ParameterCalls {a = a} (sigs.modifier-error {b} {e} _) = one (modifiers false a b (Err e))
+ParameterCalls (sigs.modified-this head _ _) = ModifiedCalls head.0
+ParameterCalls {mode} (sigs.this-error {x} {b} {e} head _ _ _) =
+    both (ModifiedCalls head.0) (one (annotation mode false x b (Err e)))
+ParameterCalls {mode} (sigs.this-parameter {x} {y} head _ _ _ _) =
+    both (ModifiedCalls head.0) (one (annotation mode false x y (Ok tt)))
+ParameterCalls (sigs.forbidden rest _) = ModifiedCalls rest.1
+ParameterCalls (sigs.target-error {p} {b} {e} rest _) =
+    both (ModifiedCalls rest.1) (one (destructure sigs.target p b (Err e)))
 ParameterCalls {mode} (sigs.annotation-error {y} {b} {e} name _) =
-    both (one (destructure sigs.target name.0 name.1 (Ok tt))) (one (annotation mode false y b (Err e)))
+    both (ModifiedCalls name.2.1)
+        (both (one (destructure sigs.target name.0 name.1 (Ok tt))) (one (annotation mode false y b (Err e))))
 ParameterCalls {mode} (sigs.default-error {y} {z} {b} {e} name _ _) =
-    both (one (destructure sigs.target name.0 name.1 (Ok tt)))
-        (both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e))))
+    both (ModifiedCalls name.2.1) (both (one (destructure sigs.target name.0 name.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e)))))
 ParameterCalls {mode} (sigs.named {y} {z} {u} name _ _ _) =
-    both (one (destructure sigs.target name.0 name.1 (Ok tt)))
-        (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt))))
+    both (ModifiedCalls name.2.1) (both (one (destructure sigs.target name.0 name.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))))
 
 abbrev ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → sigs.Prefix bracket mode a b → Calls
 ParameterPrefixCalls (sigs.left _) = empty
@@ -1622,6 +1626,9 @@ pub checked-template : {tagged : Bool} {a b : Parser} {r : Step} →
     (d : Template Substituted 240 tagged 229 (mark a) a b r) → Satisfied (TemplateCalls d) →
     ExpressionTemplate tagged a b r
 checked-template d calls = node d (supply (TemplateCalls d) calls)
+
+abbrev pub Modified : Parser → Parser → Type 0
+Modified a p = (d : sigs.Modified a p) × Satisfied (ModifiedCalls d)
 
 abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
 Parameter mode a b r = sigs.ParameterRun mode a b r × Run (parameter mode a b r)

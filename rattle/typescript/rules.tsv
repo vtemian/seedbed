@@ -25,7 +25,7 @@ parse_property_name	composition	derivation=Links.PropertyName	Nested type and de
 initializer	composition	derivation=Links.Initializer	Recursive operand alternatives outside linked dispatch and caller flags
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	Nested expression grammar and computed property rescans
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	Nested expression grammar and computed property rescans
-parse_parameter	composition	derivation=Links.Parameter	Decorators, nested expression and type completeness
+parse_parameter	composition	derivation=Links.Parameter	Parameter prediction and uniqueness of nested expressions and types
 parse_parameters	composition	derivation=Links.Parameters	Decorator children and contextual scans within individual parameters
 parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch
 parse_method	composition	derivation=Links.Method	Header uniqueness, decorator expressions and caller flags

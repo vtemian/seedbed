@@ -551,6 +551,7 @@ fn parse_parameter(p: &mut Parser, conditional: bool) -> Step
     let mark = p.mark();
     let start = p.end;
     parse_modifiers(p, false)?;
+    prove! { links.Modified args.p.old p.old };
     if p.at(THIS_KW) {
         if p.nodes.len() != mark.first {
             return Err(Diagnostic { code: 1433, offset: start });
