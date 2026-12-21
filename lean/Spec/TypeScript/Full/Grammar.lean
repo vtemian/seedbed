@@ -64,6 +64,7 @@ def grammar : Grammar Value
   | .logical_or => some logicalOr
   | .conditional_expression => some conditionalExpression
   | .assignment_expression => some assignmentExpression
+  | .assignment_operator => some assignmentOperator
   | .expression => some expression
   | _ => none
 

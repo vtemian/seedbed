@@ -38,6 +38,37 @@ example : (match parse "a,b?c:d" with
         tr.marks.contains ⟨.conditional_expression, "ternary", 3, 7⟩
     | _ => false) = true := by decide +kernel
 
+example : walk "a=b+=c" =
+    [(.binaryExpression, ⟨0, 6⟩), (.identifier, ⟨0, 1⟩), (.equalsToken, ⟨1, 2⟩),
+     (.binaryExpression, ⟨2, 6⟩), (.identifier, ⟨2, 3⟩), (.plusEqualsToken, ⟨3, 5⟩),
+     (.identifier, ⟨5, 6⟩)] := by decide +kernel
+
+example : walk "a=b,c=d" =
+    [(.binaryExpression, ⟨0, 7⟩), (.binaryExpression, ⟨0, 3⟩),
+     (.identifier, ⟨0, 1⟩), (.equalsToken, ⟨1, 2⟩), (.identifier, ⟨2, 3⟩),
+     (.commaToken, ⟨3, 4⟩), (.binaryExpression, ⟨4, 7⟩),
+     (.identifier, ⟨4, 5⟩), (.equalsToken, ⟨5, 6⟩), (.identifier, ⟨6, 7⟩)] := by decide +kernel
+
+example : walk "a=b?c=d:e" =
+    [(.binaryExpression, ⟨0, 9⟩), (.identifier, ⟨0, 1⟩), (.equalsToken, ⟨1, 2⟩),
+     (.conditionalExpression, ⟨2, 9⟩), (.identifier, ⟨2, 3⟩), (.questionToken, ⟨3, 4⟩),
+     (.binaryExpression, ⟨4, 7⟩), (.identifier, ⟨4, 5⟩), (.equalsToken, ⟨5, 6⟩),
+     (.identifier, ⟨6, 7⟩), (.colonToken, ⟨7, 8⟩), (.identifier, ⟨8, 9⟩)] := by decide +kernel
+
+example : walk "1=x" =
+    [(.binaryExpression, ⟨0, 3⟩), (.numericLiteral, ⟨0, 1⟩),
+     (.equalsToken, ⟨1, 2⟩), (.identifier, ⟨2, 3⟩)] := by decide +kernel
+
+example : (match parse "(x)\n += y" (.root .tsx) with
+    | .hit n 9 tr => n.kind == .binaryExpression &&
+        tr.marks.contains ⟨.assignment_expression, "assign", 3, 9⟩ &&
+        tr.marks.contains ⟨.assignment_operator, "plus", 3, 7⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "a+b=c" with
+    | .hit n 3 _ => n.kind == .binaryExpression
+    | _ => false) = true := by decide +kernel
+
 private def restricted (text : String) : Option (Nat × List Bool) :=
   match parse text ⟨.tsx, { allowIn := false, decorator := true }⟩ with
   | .fail _ => none
@@ -60,5 +91,6 @@ example : errorAt "a," 2 := by decide +kernel
 example : errorAt "a?" 2 := by decide +kernel
 example : errorAt "a?b" 3 := by decide +kernel
 example : errorAt "a?b:" 4 := by decide +kernel
+example : errorAt "a=" 2 := by decide +kernel
 
 end Spec.TypeScript.Full.ExpressionExamples

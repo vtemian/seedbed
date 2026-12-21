@@ -149,10 +149,10 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 87 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 104 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, simple property names, binary expressions,
-grouping, comma expressions and conditionals. Ten alternatives have both
+grouping, comma expressions, assignments and conditionals. Ten alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 417 alternatives across 105 rules, including the lexical rules and the duplicate
@@ -810,6 +810,17 @@ parentheses and the true arm of a conditional permit `in`. The false arm
 retains the outer restriction. Both arms call `assignment_expression`,
 so `a?b:c?d:e` nests the second conditional in the false arm.
 The direct probes compare these expressions in TS, TSX and declaration files.
+
+`Full.assignmentExpression` tries an assignment suffix only when the
+head's kind passes `Kind.isLeftHandSide`. This is a raw parse decision.
+For example, `1 = b` parses and needs a later target check. In `a+b=c`
+the expression ends before `=`. A recognized operator commits to a
+recursive assignment on the right. `assignment_hit` proves that a
+successful parse either stops on a disabled or absent operator or uses
+that recursive result as the right child. The tree probes compare all 16 × 16
+ordered pairs in each dialect and check the head predicate on every
+kind in the tree schema. Each suffix has its own mark through the right
+operand and a nested operator mark ending at the token boundary.
 
 The `keywordToken` field of a `MetaProperty` is a scalar constrained to
 `kwNew` or `kwImport`. The name is its only child. In `new.#x` the compiler

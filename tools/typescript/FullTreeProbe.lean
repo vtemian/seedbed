@@ -144,9 +144,10 @@ private def markJson (m : Initial.Mark) : Json :=
   let rule := catalogue.2[m.rule.ctorIdx]'(by cases m.rule <;> decide)
   .arr #[.str (rule ++ "." ++ m.label), toJson m.start, toJson m.stop]
 
-private def binaryPairs : IO (Array Json) := do
+private def binaryPairs (assign : Bool) : IO (Array Json) := do
   let mut cases := #[]
-  let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
+  let entries := if assign then assignmentOps else BinaryOp.all.takeWhile (· != .comma)
+  let ops ← entries.mapM operatorText
   for ext in ["ts", "tsx"] do
     for first in ops do
       for second in ops do
@@ -155,7 +156,10 @@ private def binaryPairs : IO (Array Json) := do
         let ctx := Initial.Context.forFile kind false
         let text := s!"a {first} b {second} c"
         let src := Initial.ascii text
-        let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .logical_or ctx 0
+        let run := Initial.run grammar src (ranks.fuel src)
+        let parsed : Initial.Reply Node :=
+          if assign then run .assignment_expression ctx 0 else run .logical_or ctx 0
+        let .hit n stop tr := parsed
           | throw (IO.userError s!"Expected binary expression in {text}")
         unless stop == src.length do throw (IO.userError s!"Incomplete expression in {text}")
         let trace := tr.tokens.map fun t => (t.goal.name, t.row)
@@ -169,11 +173,14 @@ private def expressionCases : IO (Array Json) := do
   for ext in ["ts", "tsx", "d.ts"] do
     for loop in [false, true] do
       let texts := if loop then
-          ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g"]
+          ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g",
+           "a = b ? c in d : e"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
-           "/*π*/ ((a /*2*/ , b)) /*a*/ ? c /*b*/ : d", "a ? /x/g : /y/u", "a?.3:0"]
+           "/*π*/ ((a /*2*/ , b)) /*a*/ ? c /*b*/ : d", "a ? /x/g : /y/u", "a?.3:0",
+           "a=b=c,d", "a??=b?c=d:e=f", "1 = b", "/x/ = b", "(a+b) = b",
+           "a\n >>>= b", "a /*x*/ =\n b += c", "\\u0079ield = x"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -343,5 +350,7 @@ def main : IO Unit := do
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
     ("names", .arr (← nameCases)), ("keywords", .arr (← nodeCases "keyword" keywordSites)),
     ("atoms", .arr (← nodeCases "atom" atomSites)), ("operators", .arr (← operatorCases)),
-    ("pairs", .arr (← binaryPairs)), ("expressions", .arr (← expressionCases)),
+    ("leftHandSides", toJson ((kinds.filter Kind.isLeftHandSide).map Kind.name)),
+    ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
+    ("expressions", .arr (← expressionCases)),
     ("contexts", toJson contexts)]).compress

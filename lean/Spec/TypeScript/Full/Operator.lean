@@ -76,9 +76,12 @@ def node (ctx : Context) (op : BinaryOp) (span : Span) : Node :=
 
 end BinaryOp
 
-def Node.binary (ctx : Context) (left : Node) (op : BinaryOp) (span : Span) (right : Node) : Node :=
+def Node.binaryWithToken (ctx : Context) (left operator right : Node) : Node :=
   .inContext ctx ⟨left.span.start, right.span.stop⟩ .binaryExpression
-    (.child left (.child (op.node ctx span) (.child right .nil)))
+    (.child left (.child operator (.child right .nil)))
+
+def Node.binary (ctx : Context) (left : Node) (op : BinaryOp) (span : Span) (right : Node) : Node :=
+  binaryWithToken ctx left (op.node ctx span) right
 
 theorem Node.binary_children (ctx : Context) (left : Node) (op : BinaryOp) (span : Span) (right : Node) :
     (binary ctx left op span right).children = [left, op.node ctx span, right] := rfl

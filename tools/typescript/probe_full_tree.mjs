@@ -10,7 +10,9 @@ const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-const { schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions } = JSON.parse(output)
+const {
+  schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
+} = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -33,12 +35,15 @@ function compareIndicator(file, indicator) {
 for (const sample of cases) compareIndicator(compare(sample), sample.indicator)
 
 const k = ts.SyntaxKind
+const expectedHeads = [...layouts.keys()].filter(name => ts.isLeftHandSideExpression({ kind: k[name] }))
+assert.deepEqual(leftHandSides.toSorted(), expectedHeads.toSorted())
 const binaryKinds = Array.from({ length: k.Count }, (_, kind) => kind)
   .filter(kind => ts.isBinaryOperatorToken({ kind }))
 assert.equal(binaryKinds.length, 42)
 
 function compareBinary({ name, text, tree, trace }, count) {
   const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
   assert.ok(!file.isDeclarationFile && file.statements.length === 1, name)
   const [stmt] = file.statements
   assert.ok(ts.isExpressionStatement(stmt) && ts.isBinaryExpression(stmt.expression), text)
@@ -72,7 +77,8 @@ const suffixes = {
 const infix = binaryKinds.filter(kind => ts.getBinaryOperatorPrecedence(kind) > 0).map(ts.tokenToString)
 assert.equal(infix.length, 25)
 assert.deepEqual(new Set(Object.keys(suffixes)), new Set(infix))
-const missingPairs = new Set(infix.flatMap(a => infix.flatMap(b => [`${a} ${b}.ts`, `${a} ${b}.tsx`])))
+const pairKeys = ops => new Set(ops.flatMap(a => ops.flatMap(b => [`${a} ${b}.ts`, `${a} ${b}.tsx`])))
+const missingPairs = pairKeys(infix)
 for (const sample of pairs) {
   const { node, view, ext } = compareBinary(sample, 5)
   const ordered = ts.isBinaryExpression(node.left) ? [node.left, node] : [node, node.right]
@@ -84,6 +90,34 @@ for (const sample of pairs) {
 }
 assert.equal(missingPairs.size, 0, `Missing operator pairs for ${[...missingPairs].join(', ')}`)
 
+const assignmentOps = binaryKinds.filter(ts.isAssignmentOperator).map(ts.tokenToString)
+assert.equal(assignmentOps.length, 16)
+const missingAssignments = pairKeys(assignmentOps)
+for (const sample of assignments) {
+  const { node, view, ext } = compareBinary(sample, 5)
+  assert.ok(ts.isBinaryExpression(node.right), sample.text)
+  const ordered = [node, node.right]
+  const key = ordered.map(n => view.raw(n.operatorToken)).join(' ') + ext
+  assert.ok(missingAssignments.delete(key), `Unexpected or repeated assignment pair ${key}`)
+  const expected = ordered.flatMap(({ operatorToken: op, right }) => {
+    const start = view.offset(op.getFullStart())
+    const id = tokenName(op.kind).replace(/Assign$/, '').replace(/[A-Z]/g, c => '_' + c.toLowerCase())
+    return [
+      ['assignment_expression.assign', start, view.offset(right.end)],
+      ['assignment_operator.' + id, start, view.offset(op.end)],
+    ]
+  })
+  assert.deepEqual(sample.marks, expected, sample.text)
+}
+assert.equal(missingAssignments.size, 0, `Missing assignments for ${[...missingAssignments].join(', ')}`)
+
+for (const [text, code, start] of [
+  ['a+b=c', 1005, 3], ['a?b:c+d=e', 1005, 7], ['a=', 1109, 2], ['a=b=', 1109, 4], ['a>>>=', 1109, 5],
+]) {
+  const file = parse('assignment.ts', text)
+  assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start]), [[code, start]], text)
+}
+
 const expressionMarks = new Map([
   [k.ParenthesizedExpression, 'primary_expression.group'],
   [k.CommaToken, 'expression.comma'],
@@ -93,6 +127,7 @@ const expressionIds = new Set(expressionMarks.values())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
   const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
   const [stmt] = file.statements
   assert.equal(typeof loop, 'boolean', text)
   assert.equal(file.statements.length, 1, text)
@@ -370,4 +405,5 @@ for (const [index, key, value] of [
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
-  `${expressions.length} expressions and ${contexts.length} contexts, rejected ${mutations} mutations`)
+  `${assignments.length} assignments, ${expressions.length} expressions and ` +
+  `${contexts.length} contexts, rejected ${mutations} mutations`)

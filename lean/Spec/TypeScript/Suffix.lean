@@ -40,6 +40,37 @@ theorem suffix_requests_skip (charge : Cost.Charge) {x q first}
 
 end
 
+section
+variable {α β : Type} {Out : Rule → Type} {r : Rule}
+  {src : Source} {call : Call Out} {ctx : Context} {pos stop : Nat} {tr : Derivation}
+  {allow : Context → α → Bool} {head : Form Out r α} {tail : Form Out r β} {x : α} {y : β}
+
+theorem eval_suffix_some :
+    eval src call ctx pos (.suffix allow head tail) = .hit (x, some y) stop tr ↔
+      ∃ q first rest, eval src call ctx pos head = .hit x q first ∧ allow ctx x = true ∧
+        eval src call ctx q tail = .hit y stop rest ∧ tr = first.append rest := by
+  rw [eval]
+  cases eval src call ctx pos head with
+  | fail => simp
+  | hit v q first =>
+    cases h : allow ctx v <;> cases ht : eval src call ctx q tail with
+    | fail reason => cases reason <;> simp [h, ht, and_assoc] <;> grind
+    | hit => simp [h, ht, and_assoc] <;> grind
+
+theorem eval_suffix_none :
+    eval src call ctx pos (.suffix allow head tail) = .hit (x, none) stop tr ↔
+      eval src call ctx pos head = .hit x stop tr ∧
+        (allow ctx x = false ∨ eval src call ctx stop tail = .fail .miss) := by
+  rw [eval]
+  cases eval src call ctx pos head with
+  | fail => simp
+  | hit v q first =>
+    cases h : allow ctx v <;> cases ht : eval src call ctx q tail with
+    | fail reason => cases reason <;> simp [h, ht, and_assoc] <;> grind
+    | hit => simp [h, ht, and_assoc] <;> grind
+
+end
+
 namespace SuffixExamples
 
 private abbrev Tokens (_ : Rule) := Token
