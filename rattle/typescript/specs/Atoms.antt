@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use TypeList, Later, Continue, Wrap, Member, Tail, probe-error
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use arguments-error, tagged, new-optional, new-property, constructor
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use call, missing, dot, instantiate, stop
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use Primary, literal, super, super-error, import-target, meta, dynamic
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use depth, construct, group, collection, function, decorated, class
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use template, regex, reserved, name, invalid
@@ -15,62 +18,6 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
 from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Primary as PrimaryKind, Lead, Left, Assignment
-
-abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
-TypeList heritage applied a p =
-    let forced = heritage ≡ true × a.token.kind ≡ 30 in
-    (forced → applied ≡ true × Arguments a p (Ok tt)) ×
-    (¬ forced → Speculate heritage a p (Ok applied))
-
-abbrev pub Later : Parser → Type 0
-Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)
-
-abbrev pub Continue : Type 0
-Continue = Result Bool Diagnostic
-
-abbrev pub Wrap : (Parser → Parser → Step → Type 0) → Mark → ℕ → Parser → Parser → Continue → Type 0
-Wrap child m k a b answer = elim answer [
-    | Ok more ↦ more ≡ true × (x : Parser) × child a x (Ok tt) × b ≡ close m k x
-    | Err e ↦ child a b (Err e)
-  ]
-
-abbrev pub Member : Parser → Bool → Type 0
-Member p result =
-    (p.token.kind ≡ 29 → (n : ℕ) × Nth p 1 n × ((result ≡ true) ↔ (80 ≤ n))) ×
-    (¬ (p.token.kind ≡ 29) → ((result ≡ true) ↔ (p.token.kind ≡ 25)))
-
-pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser → Continue → Type 0 where
-    probe-error : {b : Parser} {e : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
-        Speculate heritage a b (Err e) → Tail m ctor heritage optional a b (Err e)
-    arguments-error : {b : Parser} {e : Diagnostic} → heritage ≡ true → a.token.kind ≡ 30 →
-        Arguments a b (Err e) → Tail m ctor heritage optional a b (Err e)
-    tagged : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
-        Tag p → Wrap Body m 216 p b r → Tail m ctor heritage optional a b r
-    new-optional : {b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a b →
-        ctor ≡ true → b.token.kind ≡ 29 → e ≡ issue b.token 1209 → Tail m ctor heritage optional a b (Err e)
-    new-property : {b : Parser} {e : Diagnostic} → TypeList heritage true a b →
-        ctor ≡ true → b.token.kind ≡ 25 → e ≡ record { code = 1477; offset = a.token.start } →
-        Tail m ctor heritage optional a b (Err e)
-    constructor : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
-        ¬ (Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) → ¬ (args ≡ true × p.token.kind ≡ 25) →
-        (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
-        (p.token.kind ≡ 21 → elim r [
-            | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
-            | Err e ↦ Items 22 p b (Err e)
-        ]) → Tail m ctor heritage optional a b r
-    call : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
-        ctor ≡ false → p.token.kind ≡ 21 → Wrap (Items 22) m 214 p b r → Tail m ctor heritage optional a b r
-    missing : {p b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a p →
-        ctor ≡ false → Later p → optional ≡ true →
-        Reject (cond args 1005 1003) p b e → Tail m ctor heritage optional a b (Err e)
-    dot : {b : Parser} {e : Diagnostic} → TypeList heritage true a b → Later b →
-        ctor ≡ false → optional ≡ false → heritage ≡ false → Member b true →
-        e ≡ record { code = 1477; offset = a.token.start } → Tail m ctor heritage optional a b (Err e)
-    instantiate : {p b : Parser} → TypeList heritage true a p → Later p → ctor ≡ false →
-        optional ≡ false → heritage ≡ false → Member p false →
-        b ≡ close m 234 p → Tail m ctor heritage optional a b (Ok true)
-    stop : {b : Parser} {args : Bool} → TypeList heritage args a b → Later b → ctor ≡ false →
-        optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional a b (Ok false)
 
 abbrev pub Question : Bool → Parser → Bool → Parser → Type 0
 Question ctor p opt q =

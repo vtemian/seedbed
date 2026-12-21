@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use NewCalls, CallArguments, TaggedCalls, TypeCall, TailCalls
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use PrimaryCalls
 pub from Rattle.seedbed_typescript.specs.ItemRules 256 use ElementCalls, PrefixCalls, ListCalls, GroupCalls
 pub from Rattle.seedbed_typescript.specs.TypeForms 256 use ParenCalls, ThisCalls, NullableCalls, IndexCalls
@@ -641,45 +642,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub NewCalls : {a b : Parser} → (r : atoms.Continue) →
-    (a.token.kind ≡ 21 → elim r [
-        | Ok more ↦ more ≡ false × atoms.Items 22 a b (Ok tt)
-        | Err e ↦ atoms.Items 22 a b (Err e)
-    ]) → Calls
-NewCalls {a} (Ok _) items = guarded a.token.kind 21 (λ h. ListCalls (items h).1)
-NewCalls {a} (Err _) items = guarded a.token.kind 21 (λ h. ListCalls (items h))
-
-abbrev pub CallArguments : {m : Mark} {a b : Parser} → (r : atoms.Continue) →
-    atoms.Wrap (atoms.Items 22) m 214 a b r → Calls
-CallArguments (Ok _) wrap = ListCalls wrap.2
-CallArguments (Err _) items = ListCalls items
-
-abbrev pub TaggedCalls : {m : Mark} {a b : Parser} → (r : atoms.Continue) →
-    atoms.Wrap atoms.Body m 216 a b r → Calls
-TaggedCalls {m} {a} (Ok _) wrap = one (template true a wrap.1 (Ok tt))
-TaggedCalls {m} {a} {b} (Err e) _ = one (template true a b (Err e))
-
-abbrev pub TypeCall : Bool → Bool → Parser → Parser → Goal
-TypeCall heritage applied a p =
-    cond (heritage && eqb a.token.kind 30) (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied))
-
-abbrev pub TailCalls : {m : Mark} {ctor heritage optional : Bool} {a b : Parser} {r : atoms.Continue} →
-    atoms.Tail m ctor heritage optional a b r → Calls
-TailCalls {heritage} {a} (atoms.probe-error {b} {e} _ _) = one (probe heritage a b (Err e))
-TailCalls {a} (atoms.arguments-error {b} {e} _ _ _) = one (type-arguments a b (Err e))
-TailCalls {m} {heritage} {a} (atoms.tagged {p} {b} {args} {r} _ _ wrap) =
-    both (one (TypeCall heritage args a p)) (TaggedCalls {m = m} {a = p} {b = b} r wrap)
-TailCalls {heritage} {a} (atoms.new-optional {b} {args} _ _ _ _) = one (TypeCall heritage args a b)
-TailCalls {heritage} {a} (atoms.new-property {b} _ _ _ _) = one (TypeCall heritage true a b)
-TailCalls {heritage} {a} (atoms.constructor {p} {b} {args} {r} _ _ _ _ _ _ items) =
-    both (one (TypeCall heritage args a p)) (NewCalls {a = p} {b = b} r items)
-TailCalls {m} {heritage} {a} (atoms.call {p} {b} {args} {r} _ _ _ wrap) =
-    both (one (TypeCall heritage args a p)) (CallArguments {m = m} {a = p} {b = b} r wrap)
-TailCalls {heritage} {a} (atoms.missing {p} {args} _ _ _ _ _) = one (TypeCall heritage args a p)
-TailCalls {heritage} {a} (atoms.dot {b} _ _ _ _ _ _ _) = one (TypeCall heritage true a b)
-TailCalls {heritage} {a} (atoms.instantiate {p} _ _ _ _ _ _ _) = one (TypeCall heritage true a p)
-TailCalls {heritage} {a} (atoms.stop {b} {args} _ _ _ _ _) = one (TypeCall heritage args a b)
 
 abbrev pub SuffixCalls : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
     atoms.Suffix m ctor heritage deco p b r → Calls

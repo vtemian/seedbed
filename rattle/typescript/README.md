@@ -609,6 +609,12 @@ primary expression alternative. The depth checks on `new` and class
 expressions still permit the same recursive calls. Dropping decorator
 context from the constructor chain broke replay.
 
+[TailReplay](specs/TailReplay.antt) transports calls, constructors and
+tagged templates. It retains the distinction between forced type
+arguments in heritage clauses and speculative ones. Constructor
+arguments require an opening parenthesis. Replacing the guarded calls
+on failure with a single unconditional call broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
