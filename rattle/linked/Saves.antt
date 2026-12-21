@@ -1,0 +1,61 @@
+from Prim.Native.Nat use ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.SeedbedPython.FunsPart023 use save_indent, save_context
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Item,
+    seedbed_python-lexer-interpolated_string-Context-coded as ctx
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.Results use Agrees, Returns
+from Rattle.seedbed_python.specs.Stack use put, stored, increment
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev indent : rt.lexer-Lexer → rt.lexer-Lexer
+indent old = record old {
+    levels = old.levels + 1;
+    outer_indents = put old.outer_indents old.levels old.indent
+}
+
+unfoldable pub Indent : rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Indent = Agrees model.Lexer-coded project.lexer-Lexer project.lexer-Lexer save_indent
+
+pub save_indent_model : (old new : rt.lexer-Lexer) → old.levels < 99 → new ≡ indent old → Indent old new
+unfolding Indent
+save_indent_model old new small eq s same =
+    let bound : count s.levels < 99 = grind only (small, same) in
+    let a = model.Column-coded in
+    let r = stored a project.lexer-indentation-Column s.outer_indents s.levels s.indent
+        (grind only (bound, max64)) in
+    let n = increment s.levels (grind only (bound, max64)) in
+    (record s { outer_indents = r.0; levels = n.0 },
+        follow (Vec-coded ⦃cα = a⦄) model.Lexer-coded _ r.0 _ _ r.1
+            (follow index_code model.Lexer-coded _ n.0 _ _ n.1 refl),
+        eq ∙ ap indent same ∙ (λ i. record (project.lexer-Lexer s) { outer_indents = r.2 i; levels = n.2 i }))
+
+abbrev push : rt.lexer-Lexer → rt.lexer-interpolated_string-Context → rt.lexer-Lexer
+push old c = record old {
+    context_levels = old.context_levels + 1;
+    contexts = put old.contexts old.context_levels c
+}
+
+unfoldable pub Context : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-interpolated_string-Context → Type 0
+Context old new c = (s : model.Lexer) (x : Item) → old ≡ project.lexer-Lexer s →
+    c ≡ project.lexer-interpolated_string-Context x →
+    Returns model.Lexer-coded project.lexer-Lexer (save_context s x) new
+
+pub save_context_model : (old new : rt.lexer-Lexer) (c : rt.lexer-interpolated_string-Context) →
+    old.context_levels < 149 → new ≡ push old c → Context old new c
+unfolding Context
+save_context_model old new c small eq s x same item =
+    let bound : count s.context_levels < 149 = grind only (small, same) in
+    let r = stored ctx project.lexer-interpolated_string-Context s.contexts s.context_levels x
+        (grind only (bound, max64)) in
+    let n = increment s.context_levels (grind only (bound, max64)) in
+    (record s { contexts = r.0; context_levels = n.0 },
+        follow (Vec-coded ⦃cα = ctx⦄) model.Lexer-coded _ r.0 _ _ r.1
+            (follow index_code model.Lexer-coded _ n.0 _ _ n.1 refl),
+        eq ∙ (λ i. push (same i) (item i)) ∙
+            (λ i. record (project.lexer-Lexer s) { contexts = r.2 i; context_levels = n.2 i }))

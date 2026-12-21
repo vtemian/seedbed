@@ -512,6 +512,15 @@ def contexts(target):
           evidence="(known.top.result, known.top.ensures.model, grind default_tactic)")
 
 
+def save_stacks(target):
+    paths(target, "lexer/indentation", "save_indent", "fn save_indent(state: &mut Lexer)",
+          "Saves", "Indent", "save_indent_model", (), ("state.old", "state.new"), unit=True,
+          witnesses=("requires",))
+    paths(target, "lexer/interpolated_string", "save_context", "fn save_context(state: &mut Lexer, context: Context)",
+          "Saves", "Context", "save_context_model", (), ("state.old", "state.new", "context"), unit=True,
+          witnesses=("requires",))
+
+
 def restore_indent(target):
     paths(target, "lexer/indentation", "restore_indent", "fn restore_indent(state: &mut Lexer)",
           "Restore", "Restore", "restore_model", ("-then-levels-eq0",), ("state.old", "state.new"),
@@ -630,7 +639,7 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks")
+               "Trace", "TextContext", "Blanks", "Stack", "Saves")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -676,6 +685,7 @@ def prepare(folder, result, target):
     lexer_start(target)
     implicit_line(target)
     contexts(target)
+    save_stacks(target)
     restore_indent(target)
     dedent_loop(target)
     dedents(target)

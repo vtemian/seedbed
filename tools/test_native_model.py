@@ -275,6 +275,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("text_model known.args.state.now _ (known.top.result, known.top.ensures.model,", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_saving_indent_and_context_matches_the_whole_state(self):
+        (self.root / "src/lexer").mkdir()
+        stacks = [("indentation", "Indent", "save_indent", ""),
+                  ("interpolated_string", "Context", "save_context", " context")]
+        for file, *_ in stacks:
+            path = f"src/lexer/{file}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.save_stacks(self.root)
+        proof = self.lib.read_text()
+        for file, clause, name, extra in stacks:
+            path = f"src/lexer/{file}.rt"
+            source = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertIn(f"ensures model {{ saves.{clause} state.old state.new{extra} }}", linked)
+            suffix = " known.args.context" if extra else ""
+            self.assertIn(f"{name}_model known.args.state.old known.args.state.new{suffix} known.requires", proof)
+            self.assertEqual(port_runtime.erase(f"lexer/{file}", source).split(),
+                             port_runtime.erase(f"lexer/{file}", linked).split())
+
     def test_restoring_indentation_covers_the_base_and_stacked_columns(self):
         name = "lexer/indentation"
         target = self.root / f"src/{name}.rt"

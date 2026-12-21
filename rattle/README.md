@@ -889,6 +889,14 @@ A backslash must be followed by a newline and at least one more byte.
 Both failure cases report the backslash's offset. The proof recovers
 the exact extracted return value from `scan_blanks_eq`.
 
+`linked/Stack.antt` checks the two ways to save a stack entry. Inside
+the backing vector, the extracted mutable index returns a function
+that writes the new value at the selected slot. Otherwise the vector
+grows by one element. `linked/Saves.antt` uses that proof for both
+`save_indent` and `save_context`. Under their existing depth limits
+of 99 and 149 respectively, all eleven lexer fields agree, including
+the contents of slots above the new stack depth.
+
 `linked/Restore.antt` compares all fields after `restore_indent`
 whenever the indentation level fits in the backing array. At level
 zero the column resets to zero. At a positive level the proof checks
