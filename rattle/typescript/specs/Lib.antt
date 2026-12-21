@@ -113,4 +113,5 @@ pub mod TypeSignatureProof
 pub mod TypeMemberProof
 pub mod TypeBodyProof
 pub mod TypeDeclarationProof
+pub mod DeclarationProof
 pub mod Induction

@@ -875,6 +875,13 @@ Interfaces use the heritage and body proofs. Aliases distinguish
 when needed. Reversing the Rattle dot test changed the generated
 goal name and left both alias value branches unproved.
 
+[DeclarationProof](specs/DeclarationProof.antt) discharges declaration
+dispatch. The modifier result fixes the cursor and flags. The token
+there selects one of nine branches, including the missing declaration
+diagnostic. Namespace errors distinguish exported, decorated and
+global forms. Swapping the async and default flags passed to the
+Rattle function parser broke the child run proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
