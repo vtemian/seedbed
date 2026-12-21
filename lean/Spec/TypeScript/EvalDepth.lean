@@ -28,7 +28,7 @@ theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
     (ctx : Context) (pos : Nat) (term : Form Out owner α) :
     Stable (eval src call ctx pos term) (eval src call' ctx pos term) := by
   induction term generalizing ctx pos with
-  | here | peek | tok | name => exact .inr rfl
+  | here | context | peek | tok | name => exact .inr rfl
   | ref r => exact h r ctx pos
   | within scope _ ih => exact ih (ctx.enter scope) pos
   | many a ih => exact gather_stable (ih ctx) pos _

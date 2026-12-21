@@ -12,6 +12,7 @@ def enabled (r : Rule) (a : Alternative r) (ctx : Context) : Bool :=
 
 inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | here : Form Out owner Nat
+  | context : Form Out owner Context
   | peek (goal : Goal) : Form Out owner Token
   | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
   | name (goal : Goal) (role : NameRole) : Form Out owner Token
@@ -26,6 +27,10 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | attempt {α} (a : Form Out owner α) : Form Out owner α
   | cut {α} (a : Form Out owner α) : Form Out owner α
   | many {α} (a : Form Out owner α) : Form Out owner (List α)
+
+def Form.mapWithContext {Out owner α β} (build : Context → α → β) (a : Form Out owner α) :
+    Form Out owner β :=
+  .map (fun (ctx, x) => build ctx x) (.seq .context a)
 
 abbrev Grammar.body (Out : Rule → Type) (r : Rule) := Form Out r (Out r)
 
