@@ -950,6 +950,11 @@ and bracket lookahead, including the contextual name and `in`.
 It then compares the selected body and wrapper. Searching for
 `as` in place of `in` in Rattle broke the prediction proof.
 
+[TupleProof](specs/TupleProof.antt) compares the tuple label and
+rest lookahead, names, colons, element types and separators. It
+checks when a postfix nullable node becomes an optional element.
+Rewriting that node to a rest element in Rattle broke the proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
