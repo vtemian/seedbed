@@ -492,6 +492,9 @@ The Rust generator and the tree comparison tools read the same role flags from
 A type annotation can use `if<T>` as a reference. At the start of each type
 argument, `Initial.typeArgument` excludes reserved words used as reference names.
 `Box<if<T>>` and `Box<T, class>` fail this check. `Box<type, as>` passes.
+`typeArgumentName` checks `await` and `yield` in the caller's context before
+`within .type` clears both restrictions. An async generator accepts
+`f<Box<await,yield>>(x)` but rejects `f<await>(x)` and `f<yield>(x)`.
 
 After parsing through EOF, `Initial.finishFile` checks reachable nodes in preorder.
 The first escaped syntax keyword (`const`, `if` or the primitive type `number`)
@@ -614,10 +617,24 @@ pinned profile. Only the nonambient files change from a call to an await express
 top-level await. The initial Rust entry points still take the two scanner modes.
 
 `Context.root` is the script context used by the initial parser proofs.
-`Context.forFile` also accepts an external module indicator. Keep the
-original `FileKind` for later suffix checks. `Context.enter` changes the
+`Context.forFile` takes the external module indicator and starts with
+the await flag clear. Keep the original `FileKind` for later suffix checks.
+`Context.enter` changes the
 flags for a nested production and preserves the scanner mode and module
 indicator. The outer context remains available when the production returns.
+
+`Initial.AwaitCursor` retains original statements or selects a second pass in
+await context. In an external, nonambient file, a possible top-level await
+starts a reparse unless the statement already has await context. Resume
+at the next unflagged statement when a new statement ends at its start,
+including leading trivia. On overshoot advance the target once and continue
+reparsing. In `await(x);y;export {};` only the first statement changes context.
+In `await\nx;y;export {};` all three final statements do.
+
+`make ts-file-kinds` compares the cursor with two compiler parses per file.
+The first disables module detection. The second uses the pinned profile.
+The probe supplies the first pass marks and final statement ends in bytes.
+The full grammar still needs to produce those marks and boundaries itself.
 
 The compiler probes in `tools/typescript/probe_context.mjs` exercise
 function signatures, arrow bodies, class members, conditional expressions

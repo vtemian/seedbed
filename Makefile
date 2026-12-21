@@ -155,8 +155,9 @@ ts-scan: ts-lexical ts-scan-driver
 	node tools/typescript/compare_scan.mjs --fixtures
 
 ts-file-kinds: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.FileKind
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Await
 	node tools/typescript/compare_file_kinds.mjs
+	node tools/typescript/compare_await.mjs
 
 ts-projection: tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Checked Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Replay
