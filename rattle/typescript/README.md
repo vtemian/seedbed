@@ -955,6 +955,8 @@ rest lookahead, names, colons, element types and separators. It
 checks when a postfix nullable node becomes an optional element.
 Rewriting that node to a rest element in Rattle broke the proof.
 
+[DocFunctionProof](specs/DocFunctionProof.antt) proves agreement for JSDoc function types given the parameter and annotation calls. It includes the opening and closing parentheses, stalled lists, failed parameters and the final function type span. Changing the required closing parenthesis to a bracket failed the implementation proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

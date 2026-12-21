@@ -126,4 +126,5 @@ pub mod TypeRecursionProof
 pub mod MappedProof
 pub mod ObjectTypeProof
 pub mod TupleProof
+pub mod DocFunctionProof
 pub mod Induction
