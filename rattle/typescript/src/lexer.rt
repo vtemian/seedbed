@@ -9,6 +9,7 @@ use crate::punctuation::punctuation;
 ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
 ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
 ghost { use Rattle.seedbed_typescript.specs.Comments as comments };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -166,7 +167,7 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token
         result.start ≡ i × (i < length s.now →
           i < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1))
     }
-    ensures spelling { lexeme.Raw s.now i result }
+    ensures spelling { raw.Exact s.now i result }
     ensures eof { length s.now ≤ i → result.end ≡ i × result.kind ≡ 1 }
 {
     if i >= s.len() {

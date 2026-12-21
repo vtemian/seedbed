@@ -19,6 +19,7 @@ pub mod Lexeme
 pub mod Maximal
 pub mod Whitespace
 pub mod Comments
+pub mod RawProof
 pub mod Names
 pub mod Grammar
 pub mod Prediction

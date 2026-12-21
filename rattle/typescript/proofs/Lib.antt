@@ -29,6 +29,11 @@ from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, 
 
 use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Whitespace as ws
+use Rattle.seedbed_typescript.specs.RawProof as raw
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-marker-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-kind-eq0-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
     lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
@@ -141,19 +146,19 @@ lexer-tokenize-loop-i-preserved known =
     (step.1, rw known.push.ensures.value
       (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2),
       rw known.push.ensures.value
-        (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling (grind with_elements)))
+        (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling.0 (grind with_elements)))
 
 pub parser-significant-loop-t-init {𝓁} : parser-significant-loop-t-init-goal {𝓁}
 parser-significant-loop-t-init known = (grind, grind, scan.empty)
 
 pub parser-significant-loop-t-preserved {𝓁} : parser-significant-loop-t-preserved-goal {𝓁}
 parser-significant-loop-t-preserved known =
-    (grind, grind with_elements, scan.skip known.loop-t.invariant.2 known.scan-t.ensures.spelling
+    (grind, grind with_elements, scan.skip known.loop-t.invariant.2 known.scan-t.ensures.spelling.0
         (grind) (grind) (grind) (grind))
 
 pub parser-significant-returns-then-code-ne0-clause-trace {𝓁} : parser-significant-returns-then-code-ne0-clause-trace-goal {𝓁}
 parser-significant-returns-then-code-ne0-clause-trace known =
-    scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling (grind with_elements)
+    scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements)
 
 statement-roots : {initial stop : Parser} → program.Prefix initial stop →
     (nodes : List Node) → Preserves stop.nodes nodes →
@@ -461,8 +466,20 @@ lexer-space-returns-clause-trace known =
 pub lexer-scan-returns-then-kind-eq0-clause-spelling {𝓁} :
     lexer-scan-returns-then-kind-eq0-clause-spelling-goal {𝓁}
 lexer-scan-returns-then-kind-eq0-clause-spelling known =
-    (grind, grind, λ lt.
+    raw.exact (grind, grind, λ lt.
         (grind, grind, grind, grind default_tactic, grind default_tactic, grind default_tactic,
          grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic,
          λ number. absurd (grind default_tactic), grind default_tactic, grind default_tactic,
          grind default_tactic, grind default_tactic))
+
+pub lexer-scan-returns-then-matches-clause-spelling {𝓁} : lexer-scan-returns-then-matches-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-matches-clause-spelling known = raw.exact (grind default_tactic)
+
+pub lexer-scan-returns-then-b-eq35-clause-spelling {𝓁} : lexer-scan-returns-then-b-eq35-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-b-eq35-clause-spelling known = raw.exact (grind default_tactic)
+
+pub lexer-scan-returns-then-marker-clause-spelling {𝓁} : lexer-scan-returns-then-marker-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-marker-clause-spelling known = raw.exact (grind default_tactic)
+
+pub lexer-scan-returns-clause-spelling {𝓁} : lexer-scan-returns-clause-spelling-goal {𝓁}
+lexer-scan-returns-clause-spelling known = raw.exact (grind default_tactic)

@@ -586,8 +586,16 @@ the first line terminator. A base or separator section stops at the
 next distinct separator or closing marker. Either may run to EOF.
 The [uniqueness proof](specs/Comments.antt) shows that any two raw
 derivations at a marker give identical tokens. Removing the requirement
-to stop at a valid boundary before EOF broke the proof. Other token
-categories still need their own uniqueness proofs.
+to stop at a valid boundary before EOF broke the proof.
+
+[RawProof](specs/RawProof.antt) combines the token-specific proofs at
+every byte, including positions at or beyond EOF. The scanner returns a
+derivation and agrees with every derivation on kind, start, end, diagnostic
+and offset. For a non-ASCII byte that begins no line break, the length of
+the maximal whitespace run decides whether to scan a name. If two raw
+tokens differed, neither a marker nor any other special case could apply.
+The punctuation table would then force equality. Removing the EOF offset
+requirement broke the proof. Contextual rescans have separate rules.
 
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
@@ -1046,8 +1054,7 @@ a cast type to start on its operator broke loop preservation.
 The [type entry proof](specs/TypeStart.antt) excludes the empty type
 before the closing angle in `<>[]`. Both parsers report 1110 at that angle.
 Valid starts still need stronger results. For example the entry relation
-alone can refuse an ordinary type name with no lexical issue. Raw numeric scans require a
-complete derivation. Uniqueness beyond radix prefixes still needs proof.
+alone can refuse an ordinary type name with no lexical issue.
 Nested type derivations, context-sensitive rescans and source-to-tree
 uniqueness remain open.
 
