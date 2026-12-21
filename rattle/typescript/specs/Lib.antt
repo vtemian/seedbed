@@ -71,4 +71,5 @@ pub mod VariableProof
 pub mod VariableListProof
 pub mod ReturnProof
 pub mod ArgumentProof
+pub mod ProbeProof
 pub mod Induction

@@ -615,6 +615,12 @@ parameters from receivers and values. The proof checks splitting
 `<<` before the opening angle. Preserving just the token on the
 path without a split broke the state comparison.
 
+[ProbeProof](specs/ProbeProof.antt) compares speculative type arguments
+in heritage and expression contexts. It checks the following token,
+including lookahead after `import`. Exhaustion propagates. An ordinary
+rejection restores the full state before the attempt. Restoring just
+the previous end offset broke agreement.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

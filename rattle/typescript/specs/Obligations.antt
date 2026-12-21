@@ -19,7 +19,7 @@ Proved false _ = ⊤
 Proved true conclusion = conclusion
 
 abbrev pub Contract : Goal → Bool → Type 0
-Contract (links.probe heritage a b r) _ = Unique (links.probe heritage) a b r
+Contract (links.probe heritage a b r) mode = Proved mode (Unique (links.probe heritage) a b r)
 Contract (links.doc-value a b r) mode = Proved mode (Fixed links.doc-value a b r)
 Contract (links.doc-parameter a b r) mode = Proved mode (Fixed links.doc-parameter a b r)
 Contract (links.arrow-signature a b r) _ = Fixed links.arrow-signature a b r
