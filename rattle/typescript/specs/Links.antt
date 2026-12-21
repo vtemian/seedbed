@@ -1261,16 +1261,22 @@ ParametersCalls (sigs.stop pre _ _) = ParameterPrefixCalls pre
 ParametersCalls {mode} (sigs.final {p} {x} pre _ _ _) =
     both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
 
+abbrev CallableHeadCalls : {ctor : Bool} {a p : Parser} → sigs.CallableHead ctor a p → Calls
+CallableHeadCalls (inl _) = empty
+CallableHeadCalls (inr h) = FunctionTestCalls h.2.0
+
+abbrev CallableParamCalls : {mode ctor : Bool} {a x : Parser} → sigs.CallableParameters mode ctor a x → Calls
+CallableParamCalls {mode} {x = x} h =
+    both (CallableHeadCalls h.1.1) (one (parameters false mode h.0 x (Ok tt)))
+
 abbrev CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
 CallableCalls (sigs.missing-new _ _ _) = empty
-CallableCalls (sigs.callable-generics _ _) = empty
-CallableCalls {mode} (sigs.callable-parameters {q} {b} {e} _ _) =
-    one (parameters false mode q b (Err e))
-CallableCalls {mode} (sigs.missing-arrow {x} h _) = one (parameters false mode h.0 x (Ok tt))
-CallableCalls {mode} (sigs.callable-return {x} h _ d) =
-    both (one (parameters false mode h.0 x (Ok tt))) (ReturnCalls d)
-CallableCalls {mode} (sigs.callable-type {x} h _ d _ _) =
-    both (one (parameters false mode h.0 x (Ok tt))) (ReturnCalls d)
+CallableCalls (sigs.callable-generics h _) = CallableHeadCalls h
+CallableCalls {mode} (sigs.callable-parameters {q} {b} {e} h _) =
+    both (CallableHeadCalls h.1) (one (parameters false mode q b (Err e)))
+CallableCalls (sigs.missing-arrow h _) = CallableParamCalls h
+CallableCalls (sigs.callable-return h _ d) = both (CallableParamCalls h) (ReturnCalls d)
+CallableCalls (sigs.callable-type h _ d _ _) = both (CallableParamCalls h) (ReturnCalls d)
 
 abbrev pub TypeCalls : {phase : joins.Phase} {a b : Parser} {r : Step} →
     joins.Derive BaseSyntax phase a b r → Calls
@@ -1393,9 +1399,16 @@ pub checked-parameters : {bracket mode : Bool} {a b : Parser} {r : Step} →
     (d : sigs.ParametersIn bracket mode a b r) → Satisfied (ParametersCalls d) → Parameters bracket mode a b r
 checked-parameters d calls = (d, node d (supply (ParametersCalls d) calls))
 
+abbrev pub CallableHead : Bool → Parser → Parser → Type 0
+CallableHead ctor a p = (h : sigs.CallableHead ctor a p) × Satisfied (CallableHeadCalls h)
+
+abbrev pub CallableGenerics : Bool → Bool → Parser → Parser → Type 0
+CallableGenerics mode ctor a q =
+    (h : sigs.CallableGenerics mode ctor a q) × Satisfied (CallableHeadCalls h.1)
+
 abbrev pub CallableParameters : Bool → Bool → Parser → Parser → Type 0
 CallableParameters mode ctor a x =
-    (h : sigs.CallableParameters mode ctor a x) × Run (parameters false mode h.0 x (Ok tt))
+    (h : sigs.CallableParameters mode ctor a x) × Satisfied (CallableParamCalls h)
 
 abbrev pub Initializer : Parser → Parser → Step → Type 0
 Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)
@@ -2021,6 +2034,14 @@ FunctionProbe a answer = (d : sigs.FunctionProbe a answer) × Satisfied (Functio
 
 abbrev pub FailedBinding : Parser → Diagnostic → Type 0
 FailedBinding a e = (d : sigs.FailedBinding a e) × Satisfied (FailedTestCalls {a = a} {e = e} d)
+
+pub checked-callable-head : {ctor : Bool} {a p : Parser} →
+    (ctor ≡ true → ty.Constructor a true × (z : Parser) × gram.Take 128 a z × Expect 105 z p (Ok tt)) →
+    (ctor ≡ false → ty.Constructor a false × FunctionProbe a true × p ≡ a) → CallableHead ctor a p
+checked-callable-head {ctor = true} c _ =
+    let yes = c (grind) in (inl (grind, yes.0, yes.1, yes.2, yes.3), tt)
+checked-callable-head {ctor = false} _ f =
+    let yes = f (grind) in (inr (grind, yes.0, yes.1.0, yes.2), yes.1.1)
 
 abbrev pub BaseType : modules.Rule
 BaseType (modules.callable mode) a b r = (d : sigs.Callable mode a b r) × Satisfied (CallableCalls d)

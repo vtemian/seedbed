@@ -809,12 +809,13 @@ parser-types-type_expression-returns-in_err-expect-clause-derivation known =
 pub parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation known =
-    joins.signature (grind) (rule.callable-generics known.prove (grind), tt)
+    joins.signature (grind) (rule.callable-generics known.prove.0 (grind), known.prove.1)
 
 pub parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation-goal
 parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation known =
-    joins.signature (grind) (rule.callable-parameters known.prove-then-function_type (grind), grind)
+    joins.signature (grind) (rule.callable-parameters known.prove-then-function_type.0 (grind),
+        (known.prove-then-function_type.1, grind))
 
 pub parser-types-type_expression-returns-in_err-expect-2-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-expect-2-clause-derivation-goal
@@ -914,4 +915,15 @@ parser-types-type_expression-returns-in_err-function_type-clause-derivation know
 pub parser-types-type_expression-prove-then-function_type-2 :
     needs.parser-types-type_expression-prove-then-function_type-2-goal
 parser-types-type_expression-prove-then-function_type-2 known =
-    ((known.borrow-parse_type_parameters.new, known.prove-then-function_type, grind), grind)
+    ((known.borrow-parse_type_parameters.new, known.prove-then-function_type.0, grind),
+        (known.prove-then-function_type.1, grind))
+
+pub parser-types-type_expression-prove :
+    needs.parser-types-type_expression-prove-goal
+parser-types-type_expression-prove known =
+    links.checked-callable-head (grind) (grind)
+
+pub parser-types-type_expression-prove-then-function_type :
+    needs.parser-types-type_expression-prove-then-function_type-goal
+parser-types-type_expression-prove-then-function_type known =
+    ((known.if-constructor-then-function_type.p, known.prove.0, grind), known.prove.1)
