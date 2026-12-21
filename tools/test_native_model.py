@@ -51,6 +51,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_lookahead_rules_link_depth_errors_and_keep_the_existing_result_checks(self):
+        rules = {"definition": "parse_func_type_comment", "target": "parse_t_lookahead"}
+        for module in rules:
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.lookahead_rules(self.root)
+        proof = self.lib.read_text()
+        for module, name in rules.items():
+            path = f"src/parser/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+            self.assertEqual(linked.count("ensures "), original.count("ensures ") + 1)
+            for suffix in ("-in_err-descend", ""):
+                self.assertIn(f"parser-{module}-{name}-returns{suffix}-clause-model known =", proof)
+        self.assertIn("parse_t_lookahead-returns-then-at-clause-model known = look_model", proof)
+
     def test_augassign_checks_every_preceding_miss_and_the_matching_row(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()

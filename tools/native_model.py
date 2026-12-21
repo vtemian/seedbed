@@ -703,6 +703,21 @@ def keyword_rules(target):
               branches, ("state.old", "state.new", "pos", "budget"), evidence=evidence)
 
 
+def lookahead_rules(target):
+    for module, name, item, model, proof, branches in (
+        ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
+        ("target", "parse_t_lookahead", "()", "Look", "look_model", ("-then-at",)),
+    ):
+        signature = f"""pub(super) fn {name}(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<{item}>"""
+        paths(target, f"parser/{module}", name, signature, "LookaheadRules", model, proof,
+              ("-in_err-descend", *branches), ("state.old", "state.new", "pos", "budget"))
+
+
 def augassign(target):
     signature = """pub(super) fn parse_augassign(
     _source: &[u8],
@@ -858,7 +873,7 @@ def prepare(folder, result, target):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
-               "TokenChoice", "KeywordRules", "Augassign", "SingleNode", "Constants")
+               "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -893,6 +908,7 @@ def prepare(folder, result, target):
     native_file.attach(target)
     native_file.public(target)
     keyword_rules(target)
+    lookahead_rules(target)
     augassign(target)
     single_node(target)
     constants(target)

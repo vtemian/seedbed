@@ -3,6 +3,7 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as succe
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option-none-con
 from ml.Proofs.Parser.KeywordStep use keyword_rule, runtime_pass, runtime_break, runtime_continue
 from ml.SeedbedPython.FunsPart001 use descend, parse-pass_stmt, parse_break_stmt, parse_continue_stmt,
@@ -15,6 +16,7 @@ from Rattle.seedbed_python.specs.Actions use state_code, update, follow, Step, s
     Finish, finish_model, add_model
 from Rattle.seedbed_python.specs.Arena use push_model
 from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Lookahead use consume
 from Rattle.seedbed_python.specs.ParserInput use begin
@@ -24,7 +26,7 @@ from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, resume, branch
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, pick
-from RattleGenerated.Prelude use Ok, Err, None, Some, length
+from RattleGenerated.Prelude use Result, Ok, Err, None, Some, length
 from native.Decide use dec_lt
 from native.List use get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
@@ -42,16 +44,17 @@ abbrev pub Exact : Rule → Parser → Parser → ℕ → ℕ → NativeStep →
 Exact f old new i b r = (src : Bytes) (s : model.Parser) (p d : Count) →
     old ≡ project.parser-Parser s → i ≡ count p → b ≡ count d → Agrees match_code hit (f src s p d) r new
 
-abbrev pub guarded : model.Parser → Count → Count → Run match_code → Run match_code
-guarded s p d body = bind ⦃cα = depth.code⦄ ⦃cβ = state_code step_code⦄ (descend s p d)
-    (λ v. resume index_code match_code (λ _ _. body) (v, s))
+abbrev pub enter : {A : Type 0} (a : Coded A) → model.Parser → Count → Count → (Count → Run a) → Run a
+enter a s p d body = bind ⦃cα = depth.code⦄ ⦃cβ = state_code (code a)⦄ (descend s p d)
+    (λ v. resume index_code a (λ n _. body n) (v, s))
 
-pub gate : (s : model.Parser) (p d : Count) (body : Run match_code) (r : NativeStep) (new : Parser) →
+pub with_depth : {A X : Type 0} (c : Coded A) (f : A → X) (s : model.Parser) (p d : Count) (body : Count → Run c)
+    (r : Result X rt.error-ParseError) (new : Parser) →
     (count d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin (project.parser-Parser s).tokens (count p)))) ×
         (new ≡ project.parser-Parser s)) →
-    (0 < count d → Agrees match_code hit body r new) → Agrees match_code hit (guarded s p d body) r new
+    ((n : Count) → count n + 1 ≡ count d → Agrees c f (body n) r new) → Agrees c f (enter c s p d body) r new
 unfolding depth.Descend
-gate s p d body r new exhausted next =
+with_depth c f s p d body r new exhausted next =
     let old = project.parser-Parser s in
     let pos = count p in
     let budget = count d in
@@ -64,11 +67,21 @@ gate s p d body r new exhausted next =
               (Err e, depth.descend_model old pos budget _ (grind only stop, refl), exhausted (grind only stop))
         ] in
     let a = result.1 s p d refl refl refl in
-    let k = λ (_ : Count) (_ : model.Parser). body in
-    let q = branch index_code match_code k count hit old new r left a.0 s refl
-        (subst (Passed left r new old) a.2 result.2) (λ v u same h. next (grind only h)) in
-    (q.0, advance depth.code (state_code step_code) (descend s p d) a.0 (λ v. resume index_code match_code k (v, s))
+    let k = λ (n : Count) (_ : model.Parser). body n in
+    let q = branch index_code c k count f old new r left a.0 s refl
+        (subst (Passed left r new old) a.2 result.2) (λ v _ _ h. next v h) in
+    (q.0, advance depth.code (state_code (code c)) (descend s p d) a.0 (λ v. resume index_code c k (v, s))
         a.1 ∙ q.1, q.2)
+
+abbrev pub guarded : model.Parser → Count → Count → Run match_code → Run match_code
+guarded s p d body = enter match_code s p d (λ _. body)
+
+pub gate : (s : model.Parser) (p d : Count) (body : Run match_code) (r : NativeStep) (new : Parser) →
+    (count d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin (project.parser-Parser s).tokens (count p)))) ×
+        (new ≡ project.parser-Parser s)) →
+    (0 < count d → Agrees match_code hit body r new) → Agrees match_code hit (guarded s p d body) r new
+gate s p d body r new exhausted next =
+    with_depth match_code hit s p d (λ _. body) r new exhausted (λ _ h. next (grind only h))
 
 append : (old new : Parser) (kind : rt.tree-NodeKind) (i : ℕ) (t : rt.token-Token) (r : NativeStep) →
     get_elem? old.tokens i ≡ Some t →

@@ -1108,6 +1108,13 @@ the end of the table. The proof checks the selected operator and
 the position immediately after it, or a miss without consumption.
 All fourteen paths leave the parser state unchanged.
 
+`linked/LookaheadRules.antt` checks `parse_func_type_comment` and
+`parse_t_lookahead` at every token position and depth. With budget
+left, the first returns no match. The second matches a left parenthesis,
+left bracket or dot and advances exactly one token on a match.
+At zero budget both return `TooDeep` at the extracted start offset.
+Every return leaves the entire parser state unchanged.
+
 `linked/SingleNode.antt` connects `dotted_name_first` and
 `match_singleton` to the same token test and checked increment.
 On a miss both leave the parser untouched. On a hit the first
