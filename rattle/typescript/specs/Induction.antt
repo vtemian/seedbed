@@ -10,6 +10,7 @@ use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
 use Rattle.seedbed_typescript.specs.SequenceProof as commas
 use Rattle.seedbed_typescript.specs.DispatchProof as dispatch
 use Rattle.seedbed_typescript.specs.BodyProof as bodies
+use Rattle.seedbed_typescript.specs.Composition as composition
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -104,7 +105,7 @@ step (links.function _ _ _ _ _ _ _ _) = λ _ _ h. h
 step (links.property _ _ _) = λ _ _ h. h
 step (links.operand _ _ _) = λ _ _ h. h
 step (links.expression a b r) = bodies.expression a b r
-step (links.condition _ _ _) = λ _ _ h. h
+step (links.condition a b r) = composition.condition a b r
 step (links.iteration _ _ _ _) = λ _ _ h. h
 step (links.jump m a b r) = λ d next _. jump-step d (λ p x t h. next (links.seq true p x t) h)
 step (links.selection _ _ _ _) = λ _ _ h. h

@@ -547,6 +547,14 @@ sequence with `in` enabled, restores the outer mode and distinguishes
 labels, standalone `declare`, missing separators and ordinary statements.
 Disabling `in` on the label path broke the proof.
 
+[Composition.bind](specs/Composition.antt) composes two agreement
+proofs for consecutive operations. Failure of the first skips the
+second. Success fixes the intermediate parser state for both runs.
+Conditions use this result twice, for the opening parenthesis, the
+sequence with `in` enabled and the closing parenthesis in the original
+context. Letting a successful first call end the composition with an
+error broke the proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
