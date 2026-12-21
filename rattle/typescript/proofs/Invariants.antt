@@ -21,7 +21,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, Modifier
 from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
-from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, Pending
+from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, Pending, LiteralRun
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
 from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
@@ -41,7 +41,7 @@ from Rattle.seedbed_typescript.crate.given use parser-previous_character-given, 
 from Rattle.seedbed_typescript.crate.given use
     name-decode-given, name-escaped-given, name-word-given, name-name-given
 from Rattle.seedbed_typescript.crate.given use
-    literal-digits-given, literal-escape-given, literal-number-given, literal-quoted-given
+    literal-single_unit-given, literal-digits-given, literal-escape-given, literal-number-given, literal-quoted-given
 
 from Rattle.seedbed_typescript.crate.given use
     parser-context-parse_regex-given, parser-context-tag_name-given, parser-statement-parse_specifiers-given
@@ -127,6 +127,12 @@ name-name = record {
       NamePrefix now.s.now now.first now.i now.code now.offset now.escape ×
       (now.first ≡ now.i → now.code ≡ 0 × now.offset ≡ 0 × now.escape ≡ false);
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-single_unit {𝓁} : literal-single_unit-given {𝓁, _}
+literal-single_unit = record {
+  loop-i = λ now. now.i ≤ now.end × LiteralRun now.s.now (now.args.start + 1) now.i;
+  loop-i-measure = λ now. now.end - now.i;
 }
 
 abbrev pub literal-digits {𝓁} : literal-digits-given {𝓁, _}

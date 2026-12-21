@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 268 |
+| Total with postcondition | 269 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 268 |
+| All | 269 |
 
 ## Grammar obligations
 
@@ -47,7 +47,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/literal.rt](src/literal.rt)
 
-**Total with postcondition** — `flag`, `digit`, `digits`, `prefixed`, `numeric_tail`, `number`, `escape`, `quoted`
+**Total with postcondition** — `flag`, `digit`, `digits`, `prefixed`, `single_unit`, `numeric_tail`, `number`, `escape`, `quoted`
 
 ## [src/name.rt](src/name.rt)
 

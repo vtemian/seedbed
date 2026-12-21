@@ -2,9 +2,10 @@
 
 use crate::ascii::{byte_at, is_start, scan_digits};
 use crate::kind::*;
-use crate::name::name;
+use crate::name::{escaped, name};
 use crate::Token;
 
+ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Quoted as rule };
 ghost { use Rattle.seedbed_typescript.specs.Numbers as numbers };
 
@@ -79,6 +80,25 @@ fn prefixed(s: &[u8], start: usize, base: u8, missing: usize) -> Token
 }
 
 #[total]
+fn single_unit(s: &[u8], start: usize, end: usize) -> bool
+    requires { start < end × end ≤ length s.now × get_or s.now start 0 ≡ 110 }
+    ensures width { numbers.Single s.now start end result }
+{
+    if end == start + 1 {
+        return true;
+    }
+    let mut i = start + 1;
+    while i < end && s[i] != b'\\' {
+        i += 1;
+    }
+    if i == end || byte_at(s, i + 2) != b'{' {
+        return false;
+    }
+    let (c, width, issue) = escaped(s, i);
+    issue == 0 && c < 65536 && i + width == end
+}
+
+#[total]
 fn numeric_tail(s: &[u8], start: usize, i: usize, kind: usize, scientific: bool, prior: Issue) -> Token
     requires { start < i × i ≤ length s.now }
     ensures suffix { numbers.Suffix s.now start i kind scientific prior.code prior.offset result }
@@ -88,7 +108,7 @@ fn numeric_tail(s: &[u8], start: usize, i: usize, kind: usize, scientific: bool,
     let mut t = prior;
     if b == b'n' {
         let suffix = name(s, i);
-        if suffix.end == i + 1 {
+        if single_unit(s, i, suffix.end) {
             return Token::bad(kind, start, suffix.end, if scientific { 1352 } else { 1353 }, start);
         }
         flag(&mut t, 1351, i);

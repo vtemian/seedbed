@@ -1332,6 +1332,12 @@ function generatedFixtures(test, recovery = false) {
       '1a\\u{61;', '1.2n\\u{61;', '1π\\u{61', '1nq\\u{61', '1e+nn;', '1_n;', '1_.2n;',
       '1e+n;', '1.0_e2n;', '0_1nn;', '1_0.0_1n;', '1.2n\\u0061;'
     ].entries()) example('numeric-tail-error-' + i, text, 1)
+    for (const [j, start] of ['1.2n', '1e2n', '1nn'].entries()) {
+      for (const [i, escape] of [
+        '\\u{61}', 'xx\\u{61}', 'π\\u{61}', '\\u{1D400}', '\\u0061', '\\u{61}x', '\\u{61}\\u{62}',
+        '\\u0061\\u{62}', '\\u{61}\\u0062', '\\u{30}', '\\u{2D}', '\\u{61', '\\u{', 'x\\u{0}'
+      ].entries()) example('numeric-escape-' + j + '-' + i, start + escape + ';', 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
