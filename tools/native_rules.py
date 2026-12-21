@@ -9,7 +9,7 @@ RULES = {
     "PatternRule2": ("parse_wildcard_pattern", "parse-star-pattern", "parse_double_star-pattern"),
     "DefinitionRule": ("parse_func_type_comment",),
     "ImportRule": ("parse_import_from_as_name", "parse_import_from_as_names"),
-    "LambdaRule": ("parse-lambda-param",),
+    "LambdaRule": ("parse-lambda-param", "parse-lambda-param_no_default", "parse-lambda-kwds"),
     "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign"),
     "StringRule": ("parse-fstring-conversion",),
     "TargetRule": ("parse_t_lookahead",),
@@ -66,7 +66,10 @@ def branches(arms, match="self"):
 def evidence(owner, fn, adapter, field, model):
     part = {"parse_func_type_comment": "definition", "parse_import_from_as_names": "late"}.get(fn, "leaf")
     parsed = f"way.{fn}.ensures.model"
-    if not owner.startswith("Pattern") and fn != "parse_import_from_as_names":
+    uses_source = owner.startswith("Pattern") or fn in {
+        "parse_import_from_as_names", "parse_lambda_param_no_default", "parse_lambda_kwds",
+    }
+    if not uses_source:
         depth = "" if fn == "parse_augassign" else " depth"
         parsed = f"(λ src s p d _ same pos depth. {parsed} src s p d same pos{depth})"
     return f"""rule_call {CONVERSIONS[adapter]} {part}.{model}

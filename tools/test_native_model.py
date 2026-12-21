@@ -74,7 +74,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 20)
+        self.assertEqual(count, 22)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -186,6 +186,27 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"parse_lambda_param-returns{suffix}-clause-model known = param_model"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.add_arg.ensures.model" in body, not suffix)
+
+    def test_lambda_delimiters_keep_the_fallback_state_and_the_double_star_budget(self):
+        source = self.root / "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / "src/parser/lambda.rt").read_text()
+        source.write_text(original)
+        native_model.lambda_follow(self.root)
+        self.assertEqual(port_runtime.erase("parser/lambda", original).split(),
+                         port_runtime.erase("parser/lambda", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.in-Comma.is, way.value-is", proof)
+        self.assertIn("way.in-Colon.is, way.value-is", proof)
+        self.assertEqual(proof.count("known.follows.ensures.model"), 2)
+        for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+            clause = f"parse_lambda_param_no_default-returns{suffix}-clause-model known = plain_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.borrow-param_then.new" in body, suffix != "-in_err-budget")
+            self.assertEqual("known.param_then.ensures.model model.Follow-colon-con" in body, not suffix)
+        clause = "parse_lambda_kwds-returns-clause-model known = kwds_model"
+        body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+        self.assertIn("known.in_ok-budget.field-0", body)
+        self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
 
     def test_import_list_requires_an_advancing_first_item_before_repetition(self):
         source = self.root / "src/parser/import.rt"

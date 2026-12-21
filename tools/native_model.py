@@ -1035,9 +1035,10 @@ def pattern_nodes(target):
               tuple(key for key in evidence if key), args, evidence=evidence)
 
 
-def choice_evidence(first, fallback):
+def choice_evidence(first, fallback, proof=None):
+    checked = proof or f"known.{first}-found.ensures.model"
     head = f"""(known.borrow-{first}.new, known.{first}-found.result,
-        known.{first}-found.ensures.model, """
+        {checked}, """
     return {
         "-in_err-found": head + """inl (known.in_err-found.field-0, grind default_tactic,
         grind default_tactic, grind default_tactic))""",
@@ -1077,9 +1078,10 @@ def hit_outcomes(finish, repeat=False):
     }
 
 
-def child_call(name, finish):
+def child_call(name, finish, proof=None):
+    checked = proof or f"known.{name}-found.ensures.model"
     return {suffix: f"""(known.borrow-{name}.new, known.{name}-found.result,
-        known.{name}-found.ensures.model, {outcome})""" for suffix, outcome in hit_outcomes(finish).items()}
+        {checked}, {outcome})""" for suffix, outcome in hit_outcomes(finish).items()}
 
 
 def signed_numbers(target):
@@ -1202,6 +1204,36 @@ def lambda_param(target):
               "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
               "": "(grind default_tactic, λ _. inl (grind default_tactic, known.add_arg.ensures.model))",
           })
+
+
+def lambda_follow(target):
+    file = "parser/lambda"
+    module = "LambdaFollow"
+    paths(target, file, "width", "fn width(self) -> usize", module, "Width", "width_model", (), ("self",),
+          owner="Follow", evidence="""(elim known.match-self.branch [
+        | inl way ↦ (_, way.in-Comma.is, way.value-is)
+        | inr way ↦ (_, way.in-Colon.is, way.value-is) ])""")
+    args = ("source.now", "state.old", "state.new", "pos", "budget")
+    signature = pattern_signature("param_then").removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
+    checked = "(known.follows.result, known.follows.ensures.model, grind default_tactic, grind default_tactic)"
+    call = child_call("parse_lambda_param", dict.fromkeys(("-then-not-follows", ""), checked),
+                      "(λ src s p d _ same pos n. known.parse_lambda_param-found.ensures.model src s p d same pos n)")
+    paths(target, file, "param_then", signature, module, "Then", "param_then_model",
+          tuple(k for k in call if k), (*args, "follow"), recursive=True, evidence=call)
+    comma = "(known.param_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con refl)"
+    colon = "(known.param_then.ensures.model model.Follow-colon-con refl)"
+    plain = choice_evidence("param_then", colon, comma)
+    kwds = {"-then-not-at": "inr (grind default_tactic)",
+            "": "inl (grind default_tactic, known.parse_lambda_param_no_default.ensures.model)"}
+    for fn, model, proof, branches in (
+        ("parse_lambda_param_no_default", "Plain", "plain_model", plain),
+        ("parse_lambda_kwds", "Kwds", "kwds_model", kwds),
+    ):
+        evidence = {"-in_err-budget": "(grind default_tactic)"}
+        for suffix, term in branches.items():
+            evidence[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
+        paths(target, file, fn, pattern_signature(fn), module, model, proof, tuple(k for k in evidence if k),
+              args, recursive=True, evidence=evidence)
 
 
 def wildcard(target):
@@ -1339,7 +1371,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "ImportNames", "LambdaParam")
+               "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1398,6 +1430,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     repeat_separated(target)
     import_names(target)
     lambda_param(target)
+    lambda_follow(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)

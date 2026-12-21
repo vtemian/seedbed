@@ -1216,15 +1216,16 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 20 arms in eight dispatch groups to the
+`tools/native_rules.py` links 22 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_from_as_name`,
-`import_from_as_names`, `lambda_param` and `t_lookahead`.
+`import_from_as_names`, `lambda_param`, `lambda_param_no_default`,
+`lambda_kwds` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 20 rules through the public
+`linked/PublicRule.antt` follows the same 22 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1279,6 +1280,13 @@ from either the first name or a later item.
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an
 annotation nor a type comment. A miss leaves the parser unchanged.
+
+`linked/LambdaFollow.antt` proves that `parse_lambda_param_no_default`
+consumes a comma and leaves a colon for the enclosing rule. The colon
+alternative starts from the parser returned by the comma attempt,
+including any nodes allocated before the miss. `parse_lambda_kwds`
+consumes `**` as one token and delegates to that rule with one less
+unit of depth.
 
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
