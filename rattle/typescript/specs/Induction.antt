@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.Composition as composition
 use Rattle.seedbed_typescript.specs.FlowProof as flows
 use Rattle.seedbed_typescript.specs.HandlerProof as handlers
 use Rattle.seedbed_typescript.specs.BindingProof as bindings
+use Rattle.seedbed_typescript.specs.VariableProof as variables
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -96,11 +97,11 @@ step (links.namespace-body _ _ _ _ _) = λ _ _ h. h
 step (links.class _ _ _ _ _ _) = λ _ _ h. h
 step (links.decorated-class _ _ _) = λ _ _ h. h
 step (links.destructure part a b r) = bindings.destructure part a b r
-step (links.binding-variable _ _ _ _) = λ _ _ h. h
+step (links.binding-variable allow a b r) = variables.binding-variable allow a b r
 step (links.variable-statement _ _ _) = λ _ _ h. h
 step (links.variables _ _ _ _) = λ _ _ h. h
-step (links.initialize _ _ _) = λ _ _ h. h
-step (links.property-name _ _ _) = λ _ _ h. h
+step (links.initialize a b r) = variables.initialize a b r
+step (links.property-name a b r) = variables.property-name a b r
 step (links.field _ _ _ _ _ _ _) = λ _ _ h. h
 step (links.class-member _ _ _) = λ _ _ h. h
 step (links.method _ _ _ _ _ _ _ _ _) = λ _ _ h. h

@@ -585,6 +585,14 @@ conclusions compare the entire state and result. Allowing shorthand
 whenever the colon is absent, even for an unbindable key, broke the
 proof that shorthand and renaming are disjoint.
 
+[VariableProof](specs/VariableProof.antt) distinguishes literal and
+computed property names and checks the sequence inside brackets.
+An initializer takes an assignment exactly after an equals sign.
+For each variable, a private name fails before binding. Otherwise
+the target precedes a possible definite assignment assertion, type
+annotation and initializer. When the assertion is forbidden, requiring
+only the current token to stay unchanged broke agreement on the state.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

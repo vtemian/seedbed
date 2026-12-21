@@ -67,4 +67,5 @@ pub mod Composition
 pub mod FlowProof
 pub mod HandlerProof
 pub mod BindingProof
+pub mod VariableProof
 pub mod Induction
