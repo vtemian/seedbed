@@ -552,7 +552,7 @@ the missing-operand proof.
 calls, pairs and calls that depend on a premise. [TemplateReplay](specs/TemplateReplay.antt)
 applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
-the earlier calls on that path broke the proof. 7 of 54 steps have
+the earlier calls on that path broke the proof. 8 of 54 steps have
 this proof. The remaining steps and composition over recursive runs
 are open. This count is separate from the fixed-cap agreement proof.
 
@@ -614,6 +614,12 @@ tagged templates. It retains the distinction between forced type
 arguments in heritage clauses and speculative ones. Constructor
 arguments require an opening parenthesis. Replacing the guarded calls
 on failure with a single unconditional call broke replay.
+
+[ChainReplay](specs/ChainReplay.antt) proves the step for `chain`.
+Induction over completed suffixes keeps the original primary, each
+member access, index, non-null assertion and invocation. The final
+decision to stop may itself require a speculative call. Omitting that
+decision broke replay even when every earlier suffix was preserved.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte

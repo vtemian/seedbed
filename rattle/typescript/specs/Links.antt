@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use SuffixCalls, ChainCalls
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use NewCalls, CallArguments, TaggedCalls, TypeCall, TailCalls
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use PrimaryCalls
 pub from Rattle.seedbed_typescript.specs.ItemRules 256 use ElementCalls, PrefixCalls, ListCalls, GroupCalls
@@ -642,25 +643,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub SuffixCalls : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
-    atoms.Suffix m ctor heritage deco p b r → Calls
-SuffixCalls (atoms.optional-new _ _ _) = empty
-SuffixCalls (atoms.private _ _ _) = empty
-SuffixCalls (atoms.property _ _ _ _ _ _) = empty
-SuffixCalls (atoms.empty _ _ _ _) = empty
-SuffixCalls (atoms.index _ _ _ body _) = GroupCalls body
-SuffixCalls (atoms.non-null _ _ _ _) = empty
-SuffixCalls (atoms.continued _ tail) = TailCalls tail
-
-abbrev pub ChainCalls : {ctor heritage deco : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
-    atoms.Chain ctor heritage deco a done b r → Calls
-ChainCalls {deco} (atoms.begin atom _ _ _ _) = PrimaryCalls deco atom
-ChainCalls (atoms.more pre suffix _) = both (ChainCalls pre) (SuffixCalls suffix)
-ChainCalls {deco} (atoms.failed atom _) = PrimaryCalls deco atom
-ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suffix)
-ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
-ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
 
 abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → unary.Head a k b → Calls
 UnaryHeadCalls (unary.operator _ _ _) = empty

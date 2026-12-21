@@ -1,3 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Question, Ready, Dot, IndexStart, Bracket, Bang, Fallback, Finish
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Suffix, optional-new, private, property, empty, index, non-null
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use continued, Chain, begin, more, failed, rejected, stalled, done
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Extend, LeftSide
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use TypeList, Later, Continue, Wrap, Member, Tail, probe-error
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use arguments-error, tagged, new-optional, new-property, constructor
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use call, missing, dot, instantiate, stop
@@ -18,77 +22,6 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
 from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Primary as PrimaryKind, Lead, Left, Assignment
-
-abbrev pub Question : Bool → Parser → Bool → Parser → Type 0
-Question ctor p opt q =
-    ¬ (ctor ≡ true × p.token.kind ≡ 29) ×
-    ((opt ≡ true) ↔ (p.token.kind ≡ 29)) × Take 29 p q
-
-abbrev pub Ready : Bool → Parser → Bool → Parser → Type 0
-Ready ctor p opt q = Question ctor p opt q × ¬ (opt ≡ true × q.token.kind ≡ 81)
-
-abbrev pub Dot : Bool → Parser → Type 0
-Dot opt q = (opt ≡ false × q.token.kind ≡ 25) ⊎ (opt ≡ true × predict.Name q.token.kind)
-
-abbrev pub IndexStart : Bool → Bool → Parser → Type 0
-IndexStart deco opt q = ((opt ≡ true) ⊎ (deco ≡ false)) × q.token.kind ≡ 23
-
-abbrev pub Bracket : Bool → Bool → Parser → Parser → Type 0
-Bracket deco opt q x = ¬ (Dot opt q) × IndexStart deco opt q × Skip q x
-
-abbrev pub Bang : Bool → Parser → Type 0
-Bang opt q = opt ≡ false × q.line ≡ false × q.token.kind ≡ 54
-
-abbrev pub Fallback : Bool → Bool → Parser → Bool → Parser → Type 0
-Fallback ctor deco p opt q =
-    Ready ctor p opt q × ¬ (Dot opt q) × ¬ (IndexStart deco opt q) × ¬ (Bang opt q)
-
-abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
-Finish m k x b r = elim r [ | Ok _ ↦ b ≡ close m k x | Err _ ↦ b ≡ x ]
-
-pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser → Step → Type 0 where
-    optional-new : {b : Parser} {e : Diagnostic} → ctor ≡ true → p.token.kind ≡ 29 →
-        Reject 1209 p b e → Suffix m ctor heritage deco p b (Err e)
-    private : {q b : Parser} {e : Diagnostic} → Question ctor p true q → q.token.kind ≡ 81 →
-        Reject 18030 q b e → Suffix m ctor heritage deco p b (Err e)
-    property : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
-        Dot opt q → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) →
-        Ident x y r → Finish m 212 y b r → Suffix m ctor heritage deco p b r
-    empty : {opt : Bool} {q x b : Parser} {e : Diagnostic} → Ready ctor p opt q →
-        Bracket deco opt q x → x.token.kind ≡ 24 → Reject 1011 x b e → Suffix m ctor heritage deco p b (Err e)
-    index : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
-        Bracket deco opt q x → ¬ (x.token.kind ≡ 24) → Group 24 x y r →
-        Finish m 213 y b r → Suffix m ctor heritage deco p b r
-    non-null : {q x b : Parser} → Ready ctor p false q → Bang false q → Skip q x →
-        b ≡ close m 236 x → Suffix m ctor heritage deco p b (Ok tt)
-    continued : {opt : Bool} {q b : Parser} {r : Step} → Fallback ctor deco p opt q →
-        Tail m ctor heritage opt q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
-        Suffix m ctor heritage deco p b r
-
-pub data Chain (ctor heritage deco : Bool) (a : Parser) : Bool → Parser → Step → Type 0 where
-    begin : {b : Parser} → Primary ctor a b (Ok tt) → Frame a b → Builds PrimaryKind a b → Lead a b →
-        b.depth ≡ a.depth → Chain ctor heritage deco a false b (Ok tt)
-    more : {p b : Parser} → Chain ctor heritage deco a false p (Ok tt) →
-        Suffix (mark a) ctor heritage deco p b (Ok tt) → p.token.start < b.token.start →
-        Chain ctor heritage deco a false b (Ok tt)
-    failed : {b : Parser} {e : Diagnostic} → Primary ctor a b (Err e) → Frame a b →
-        Chain ctor heritage deco a true b (Err e)
-    rejected : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →
-        Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a true b (Err e)
-    stalled : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →
-        Suffix (mark a) ctor heritage deco p b (Ok tt) → b.token.start ≤ p.token.start →
-        e ≡ issue b.token 1128 → Chain ctor heritage deco a true b (Err e)
-    done : {p q x b : Parser} {opt : Bool} → Chain ctor heritage deco a false p (Ok tt) →
-        Fallback ctor deco p opt q → Tail (mark a) ctor heritage opt q x (Ok false) →
-        b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage deco a true b (Ok tt)
-
-abbrev pub Extend : Bool → Bool → Bool → Parser → ℕ → Parser → Type 0
-Extend ctor heritage deco a before b =
-    (p : Parser) × Chain ctor heritage deco a false p (Ok tt) × p.token.start ≡ before ×
-    Suffix (mark a) ctor heritage deco p b (Ok tt)
-
-abbrev pub LeftSide : Bool → Parser → Parser → Step → Type 0
-LeftSide deco p x r = Chain false false deco p true x r × Body p x r × (r ≡ Ok tt → Builds Left p x)
 
 abbrev pub BaseEnd : Parser → Parser → Parser → Step → Type 0
 BaseEnd a p b r =

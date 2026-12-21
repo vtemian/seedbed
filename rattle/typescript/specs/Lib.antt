@@ -75,6 +75,7 @@ pub mod AtomStart
 pub mod ItemRules
 pub mod PrimaryRules
 pub mod TailRules
+pub mod ChainRules
 pub mod Atoms
 pub mod Classes
 pub mod Modules
@@ -186,4 +187,5 @@ pub mod TypeFormReplay
 pub mod ItemReplay
 pub mod PrimaryReplay
 pub mod TailReplay
+pub mod ChainReplay
 pub mod Induction
