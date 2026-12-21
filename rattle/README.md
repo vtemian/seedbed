@@ -1208,6 +1208,14 @@ The first application is `star_pattern_raw`, which tries `star_capture`
 before `star_wildcard`. The outer `parse_star_pattern` consumes one
 unit of depth or reports the depth error before either call.
 
+`linked/RuleValues.antt` covers the eleven `from_*` functions used by
+the 199 branches of rule dispatch. Given any child result, the native
+conversion propagates the same error or miss as the extracted function.
+On a hit it preserves the end position and wraps the value in the
+corresponding `RuleValue` constructor, including both components of
+pairs and the order of every list. The proof covers conversion of a
+result. Each child parser still needs its own agreement proof.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current

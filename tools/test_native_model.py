@@ -1,3 +1,4 @@
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,6 +35,26 @@ class ImplementationLinks(unittest.TestCase):
 
     def link(self):
         native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
+
+    def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.rule_values(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+        dispatch = (native_model.link.RATTLE / "src/parser/dispatch.rt").read_text()
+        calls = re.findall(r"\bfrom_([a-z_]+)\(", dispatch)
+        self.assertEqual(len(calls), 199)
+        self.assertEqual(len(set(calls)), 11)
+        proof = self.lib.read_text()
+        for name in set(calls):
+            body = linked.split(f"fn from_{name}(", 1)[1].split("\n}", 1)[0]
+            model = name.title().replace("_", "")
+            self.assertIn(f"ensures model {{ rulevalues.{model} step result }}", body)
+            for suffix in ("-in_err-step", ""):
+                goal = f"parser-from_{name}-returns{suffix}-clause-model"
+                self.assertIn(f"{goal} known = from_{name}_model known.args.step _", proof)
 
     def test_soft_words_link_the_whole_span_and_all_three_comparison_exits(self):
         source = self.root / "src/parser.rt"

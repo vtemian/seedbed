@@ -110,6 +110,7 @@ ROOTS = (
     ("SeedbedPython.FunsPart023", "max_tokens-eq_1"),
     ("SeedbedPython.FunsPart023", "start_parser"),
     ("SeedbedPython.FunsPart024", "parse_checked"),
+    ("SeedbedPython.FunsPart024", "parse-rule"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
     ("Proofs.Parser.FileRust", "ends_with_eq"),
@@ -241,6 +242,26 @@ def public_parsers(target):
           ("-in_err-state", "-in_err-found", "-in_err-refusal"))
     paths(target, "check", "parse_checked", "pub fn parse_checked" + args, "Early", "Checked", "checked_model",
           ("-in_err-arena", "-in_err-check"))
+
+
+def rule_values(target):
+    for name, value in (
+        ("node", "NodeId"),
+        ("lookahead", "()"),
+        ("operator", "Operator"),
+        ("nodes", "Vec<NodeId>"),
+        ("comparison", "(CmpOperator, NodeId)"),
+        ("arguments", "(Vec<NodeId>, Vec<NodeId>)"),
+        ("pair", "(Option<NodeId>, NodeId)"),
+        ("pairs", "(Vec<Option<NodeId>>, Vec<NodeId>)"),
+        ("parameter", "NameDefaultPair"),
+        ("slash_defaults", "SlashWithDefault"),
+        ("star_parameters", "StarEtc"),
+    ):
+        model = name.title().replace("_", "")
+        signature = f"fn from_{name}(step: Step<{value}>) -> Step<RuleValue>"
+        paths(target, "parser", f"from_{name}", signature, "RuleValues", model, f"from_{name}_model",
+              ("-in_err-step",), ("step",))
 
 
 def depth(target):
@@ -1175,7 +1196,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
-               "KeywordLookup", "KeywordSlots")
+               "KeywordLookup", "KeywordSlots", "RuleValues")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1228,6 +1249,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     numbers(target)
     signed_numbers(target)
     complex_numbers(target)
+    rule_values(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
