@@ -695,6 +695,14 @@ original diagnostic. A larger depth gives that same reply when the
 first probe did not exhaust its budget. The initial type argument rule
 uses negative lookahead to exclude reserved reference names.
 
+`Repeated` records each advancing step and the final miss. A run with
+`n` items consumes at least `n` bytes. `Form.foldLeft` combines these items
+with a required head in source order. `Form.separated1` keeps each paired
+separator and the optional trailing separator. `Form.commaItems` records
+the list's inner byte range and controls empty lists and trailing commas
+independently. `Form.delimited` commits after the opener. Wrap it in
+`attempt` when a failed list should allow another parse.
+
 `Graph.closed g keep` checks that each selected rule has a body with
 distinct labels and every call stays in the selection. This includes calls
 inside lookahead, optional branches and retries. `Graph.run_congr` proves
@@ -708,6 +716,12 @@ child, an optional child, a list and an optional list are distinct. Store
 the list's inner byte range and trailing comma even when it contains holes.
 `Fields.child_lt` proves that every visited child is smaller than the fields
 that contain it, independently of the node kind.
+
+`Form.mapWithContext` passes the current scope to a tree action without
+changing the trace. `Node.inContext` stores the seven parser flags from
+`Flags.ofContext`. The `with` body sets `inWithStatement` even for nested
+functions. The operand of `with` keeps the enclosing scope. Optional
+chains have a separate flag and identifier escapes follow the source.
 
 `make ts-tree-probes` exports the layouts and six hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
