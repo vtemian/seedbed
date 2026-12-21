@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, ◌+◌, 
 from native.List use get_or
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space
-from Rattle.seedbed_typescript.specs.Lexeme use Raw, Comment
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Comment, NonText
 from Rattle.seedbed_typescript.specs.Tokens use line, Marker
 use Rattle.seedbed_typescript.specs.NameProof as names
 use Rattle.seedbed_typescript.specs.NumberProof as numbers
@@ -27,7 +27,12 @@ identifier {s} {i} {t} {u} a b lt zero first ordinary =
     let cases : (t.kind ≡ 5 ⊎ u.kind ≡ 5) ⊎ (¬ (t.kind ≡ 5) × ¬ (u.kind ≡ 5)) = grind in
     elim cases [
       | inl trivia ↦ white (grind only (trivia, x.0, y.0)) trivia
-      | inr name ↦ names.unique (x.1 name.0) (y.1 name.1)
+      | inr name ↦
+        let marker : NonText s i ⊎ ¬ (NonText s i) = grind in
+        elim marker [
+          | inl h ↦ grind only (a.0, b.0, (x.1 name.0).0 h, (y.1 name.1).0 h)
+          | inr n ↦ names.unique ((x.1 name.0).1 n) ((y.1 name.1).1 n)
+        ]
     ]
 
 different : {s : List ℕ} {i : ℕ} {t u : Token} →

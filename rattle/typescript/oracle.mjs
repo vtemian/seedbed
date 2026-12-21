@@ -1382,6 +1382,12 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, tag] of [...tags, ...badTags].entries()) {
       example('jsx-opener-' + i, 'x = <' + tag + ';', Number(i >= tags.length), '.tsx')
     }
+    const markerCases = ['\ufffd', '\ufffdtext', 'a;\ufffdx', '\ufeff  \ufffd\r\n', 'x; //y\n\ufffd',
+      '01;\ufffd', '\ufffc', '\ufffe', '\uffff', '\\uFFFDx']
+    markerCases.forEach((s, i) => example('nontext-error-' + i, s, 1))
+    const markerText = ['//\ufffd', '/*\ufffd*/', '"\ufffd"', '/\ufffd/', '`a${1}\ufffd`', '/x[\ufffd]/.test(s)']
+    markerText.forEach((s, i) => example('nontext-quoted-' + i, s, 0))
+    example('nontext-jsx', '<A>\ufffdx</A>', 0, '.tsx')
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

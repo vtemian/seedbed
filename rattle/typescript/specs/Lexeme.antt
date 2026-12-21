@@ -102,6 +102,9 @@ ConflictPrefix s start stop =
 abbrev pub Conflict : List ℕ → ℕ → ℕ → Type 0
 Conflict s start stop = ConflictPrefix s start stop × (stop < length s → ConflictStop s start stop)
 
+abbrev pub NonText : List ℕ → ℕ → Type 0
+NonText s i = get_or s i 0 ≡ 239 × get_or s (i + 1) 0 ≡ 191 × get_or s (i + 2) 0 ≡ 189
+
 abbrev pub Raw : List ℕ → ℕ → Token → Type 0
 Raw s i t =
     let b = get_or s i 0 in
@@ -124,8 +127,11 @@ Raw s i t =
       (numeric → Radices s i t × Legacy s i t × Number s i t × ((t.kind ≡ 9) ⊎ (t.kind ≡ 10))) ×
       (quote → Scan s i false t × ((t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18))) ×
       (ident → ¬ (b ≡ 35 × y ≡ 33) → line s i ≡ 0 →
-          ((t.kind ≡ 0) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎ (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0)) ×
-          (¬ (t.kind ≡ 5) → Name s i t)) ×
+          ((t.kind ≡ 0) ⊎ (t.kind ≡ 8) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎
+              (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0)) ×
+          (¬ (t.kind ≡ 5) →
+              (NonText s i → t.kind ≡ 8 × t.end ≡ length s × t.code ≡ 1490 × t.offset ≡ 0) ×
+              (¬ (NonText s i) → Name s i t))) ×
       (Marker s i → t.kind ≡ 7 × t.code ≡ 1185 × t.offset ≡ i × Conflict s i t.end) ×
       (¬ numeric → ¬ quote → ¬ slash → ¬ ident → line s i ≡ 0 → space b ≡ false →
           ¬ (Marker s i) → Symbol s i t))

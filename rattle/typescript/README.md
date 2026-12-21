@@ -101,6 +101,16 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The [raw scanner](src/lexer.rt) treats the three bytes of U+FFFD at a
+token boundary as a non-text marker extending to EOF. It reports 1490
+at byte zero. Substituting the current offset broke the [lexeme
+proof](specs/RawProof.antt). A malformed UTF-8 sequence can decode to the
+same scalar but does not constitute a marker. The 17 marker cases include
+neighboring code points, an escaped spelling, comments and quoted text.
+Contextual scanning permits this character in a regular expression,
+a template continuation or JSX text even when the raw scan sees a marker.
+The earlier verified binary disagreed on five first diagnostics.
+
 The last full verified run below is at `913332bb`. All 26 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
