@@ -522,6 +522,24 @@ shows that the check pass cannot change this result. The boundary test
 also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
+[Induction.resolve](specs/Induction.antt) combines local agreement
+proofs by structural induction on the runs in [Links](specs/Links.antt).
+`Visit` follows a required child of that exact derivation. `Ready`
+requires the outstanding premises at the visited calls. In `Contract`,
+`false` gives the premise and `true` the conclusion. A `Proved` case
+needs no premise at that node. Its children can still have open goals.
+On a complete rule the conclusion compares the entire parser state
+and result against any run from the same input. A partial list instead
+has to work with any legal continuation.
+
+Of 54 goal constructors, five have induction steps for agreement
+(statement, jump, block, block prefix and sequence, including both
+sequence modes). Another 47 require agreement from the caller.
+The two partial switch forms still have trivial conclusions. The
+complete switch rule remains open. Counting these cases is separate
+from counting functions, rule contracts and tests. Marking assignment
+as proved without a corresponding induction step failed verification.
+
 [FileProof.Agreement](specs/FileProof.antt) compares the actual result
 of each public parser with any other derivation of its file contract
 on the same bytes and in the same dialect. Either the results agree
