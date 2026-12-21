@@ -237,7 +237,7 @@ fn escape(s: &[u8], slash: usize, t: &mut Issue)
 
 #[total]
 pub(crate) fn quoted(s: &[u8], start: usize, tagged: bool) -> Token
-    ensures trace { rule.Scan s.now start tagged result }
+    ensures trace { quotes.Exact s.now start tagged result }
     ensures suppressed {
         tagged ≡ true → (result.code ≡ 0) ⊎ (result.code ≡ 1002) ⊎ (result.code ≡ 1126) ⊎ (result.code ≡ 1160)
     }

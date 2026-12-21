@@ -33,29 +33,34 @@ literal-quoted-loop-i-preserved known =
 pub literal-quoted-returns-then-b-quote-clause-trace :
     needs.literal-quoted-returns-then-b-quote-clause-trace-goal
 literal-quoted-returns-then-b-quote-clause-trace known =
-    rule.closed known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind)
+    quotes.exact (rule.closed known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind))
 
 pub literal-quoted-returns-then-byte_at-eq123-clause-trace :
     needs.literal-quoted-returns-then-byte_at-eq123-clause-trace-goal
 literal-quoted-returns-then-byte_at-eq123-clause-trace known =
-    rule.splice known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind)
+    quotes.exact (rule.splice known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind))
 
 pub literal-quoted-returns-then-matches-clause-trace :
     needs.literal-quoted-returns-then-matches-clause-trace-goal
 literal-quoted-returns-then-matches-clause-trace known =
-    rule.line-end known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind with_elements) (grind)
+    quotes.exact (rule.line-end known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind with_elements) (grind))
 
 pub literal-quoted-returns-then-add-len-clause-trace :
     needs.literal-quoted-returns-then-add-len-clause-trace-goal
 literal-quoted-returns-then-add-len-clause-trace known =
-    rule.dangling known.loop-i.invariant.3 (grind with_elements) (grind with_elements) (grind) (grind with_elements) (grind)
+    quotes.exact (rule.dangling known.loop-i.invariant.3 (grind with_elements) (grind with_elements) (grind) (grind with_elements) (grind))
 
 pub literal-quoted-returns-clause-trace :
     needs.literal-quoted-returns-clause-trace-goal
 literal-quoted-returns-clause-trace known =
-    rule.exhausted known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements)
+    quotes.exact (rule.exhausted known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements))
 
 pub literal-escape-returns-then-byte_at-eq123-clause-trace :
     needs.literal-escape-returns-then-byte_at-eq123-clause-trace-goal
 literal-escape-returns-then-byte_at-eq123-clause-trace known =
     quotes.issue (grind with_elements)
+
+pub literal-quoted-returns-then-start-len-clause-trace :
+    needs.literal-quoted-returns-then-start-len-clause-trace-goal
+literal-quoted-returns-then-start-len-clause-trace known =
+    quotes.exact (rule.outside (grind) (grind) (grind) (grind))
