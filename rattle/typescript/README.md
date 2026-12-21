@@ -802,6 +802,12 @@ Given agreement on the value expressions, the first failure or
 completed list is unique. Using the list kind for an individual
 attribute failed the proof at the delimiter.
 
+[SourceProof](specs/SourceProof.antt) distinguishes string module
+names from expression sources and checks whether `with` or `assert`
+on the same line starts an attribute list. It also compares the
+outer braces, key and optional comma of import-type options. Treating
+a string module name as an identifier failed the emission proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
