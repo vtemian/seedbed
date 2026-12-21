@@ -50,22 +50,22 @@ target dispatch.introduced _ _ _ h = h
 target dispatch.evaluated _ _ _ h = h
 
 prefix : (a b : Parser) → Advance (links.prefix a b)
-prefix _ _ (forms.opening start) _ _ _ _ rest = blocks.begin start rest
-prefix a _ (forms.append {b = p} {c} _ more _ lt) next _ b r rest =
-    next (links.prefix a p) (inl refl) b r (blocks.next more
+prefix _ _ (forms.opening start) _ _ _ _ _ rest = blocks.begin start rest
+prefix a _ (forms.append {b = p} {c} _ more _ lt) next _ k b r rest =
+    next (links.prefix a p) (inl refl) k b r (blocks.next more
         (next (links.statement false p c (Ok tt)) (inr refl)) lt rest)
 
 block : (a b : Parser) (r : Step) → Advance (links.block a b r)
 block a _ _ (forms.closing {b = p} _ k d root) next _ =
-    blocks.determined (next (links.prefix a p) refl _ _ (blocks.stop (λ h. h.0 k) d root))
+    blocks.determined (next (links.prefix a p) refl 242 _ _ (blocks.stop (λ h. h.0 k) d root))
 block _ _ _ (forms.missing-open d) _ _ = blocks.determined (blocks.error d)
 block a _ _ (forms.missing-close {b = p} _ k d) next _ =
-    blocks.determined (next (links.prefix a p) refl _ _ (blocks.stop (λ h. h.1 k) d refl))
+    blocks.determined (next (links.prefix a p) refl 242 _ _ (blocks.stop (λ h. h.1 k) d refl))
 block a _ _ (forms.rejected {b = p} {c} {e} _ more _) next _ =
-    blocks.determined (next (links.prefix a p) (inl refl) _ _
+    blocks.determined (next (links.prefix a p) (inl refl) 242 _ _
         (blocks.fail more (next (links.statement false p c (Err e)) (inr refl))))
 block a _ _ (forms.stalled {b = p} {c} _ more _ le e) next _ =
-    blocks.determined (next (links.prefix a p) (inl refl) _ _
+    blocks.determined (next (links.prefix a p) (inl refl) 242 _ _
         (blocks.stuck more (next (links.statement false p c (Ok tt)) (inr refl)) le e))
 
 sequence : (full : Bool) (a b : Parser) (r : Step) → Advance (links.seq full a b r)
