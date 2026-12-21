@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use digit
+use Rattle.seedbed_typescript.specs.Ascii as ascii
+use Rattle.seedbed_typescript.specs.Numbers as rule
+
+fast-bound : {s : List ℕ} {start base i j : ℕ} →
+    rule.Fast s start base i → rule.Fast s start base j → i ≤ j
+fast-bound {base = base} left right =
+    let decimal : base ≡ 10 ⊎ ¬ (base ≡ 10) = grind in
+    elim decimal [
+      | inl ten ↦ grind only (ascii.unique {test = digit} (left.0 ten) (right.0 ten))
+      | inr other ↦ grind only (left.1 other, right.1 other)
+    ]
+
+fast-before : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos : ℕ} →
+    rule.Fast s start base i → rule.Prefix s start base after initial offset j code pos → i ≤ j
+fast-before a (rule.fast b) = fast-bound a b
+fast-before a (rule.more pre _ _) = grind only (fast-before a pre)
+
+prefix-bound : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    rule.Digits s start base after initial offset j d q → i ≤ j
+prefix-bound (rule.fast a) b = fast-before a b.0
+prefix-bound (rule.more pre room step) b =
+    let le = prefix-bound pre b in grind only (le, room, step, b.1)
+
+prefix-unique : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    rule.Prefix s start base after initial offset j d q → i ≡ j → code ≡ d × pos ≡ q
+prefix-unique (rule.fast _) (rule.fast _) _ = (refl, refl)
+prefix-unique (rule.fast a) (rule.more pre _ _) eq = absurd (grind only (fast-before a pre, eq))
+prefix-unique (rule.more pre _ _) (rule.fast b) eq = absurd (grind only (fast-before b pre, eq))
+prefix-unique (rule.more pre _ a) (rule.more other _ b) eq =
+    let same = prefix-unique pre other (grind only (eq)) in grind only (eq, same, a, b)
+
+pub digits-unique : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Digits s start base after initial offset i code pos →
+    rule.Digits s start base after initial offset j d q → i ≡ j × code ≡ d × pos ≡ q
+digits-unique {i = i} {j = j} a b =
+    let eq : i ≡ j = grind only (prefix-bound a.0 b, prefix-bound b.0 a) in
+    let same = prefix-unique a.0 b.0 eq in (eq, same.0, same.1)
+
+pub prefixed-unique : {s : List ℕ} {start base missing : ℕ} {t u : Token} →
+    rule.Prefixed s start base missing t → rule.Prefixed s start base missing u → t ≡ u
+prefixed-unique a b =
+    let same = digits-unique a.3 b.3 in
+    grind only (same, a.4, b.4, a.5, b.5, a.6, b.6, a.7, b.7, a.8, b.8)
+
+octal-before : {s : List ℕ} {start i j : ℕ} →
+    rule.Octal s start i → rule.Octal s start j → i ≤ j
+octal-before {j = j} a b = grind only (a.0.2 j b.0.0, a.0.1, b.0.0, b.1)
+
+pub octal-unique : {s : List ℕ} {start i j : ℕ} →
+    rule.Octal s start i → rule.Octal s start j → i ≡ j
+octal-unique a b = grind only (octal-before a b, octal-before b a)
+
+whole-unique : {s : List ℕ} {start : ℕ} {legacy dot other : Bool} {i j code pos d q : ℕ} →
+    rule.Whole s start legacy dot i code pos → rule.Whole s start legacy other j d q →
+    dot ≡ other × i ≡ j × code ≡ d × pos ≡ q
+whole-unique {legacy = legacy} {dot} {other} a b =
+    let same : dot ≡ other = grind only (a.1, b.1) in
+    let zero : legacy ≡ true ⊎ legacy ≡ false = grind in
+    let point : dot ≡ true ⊎ dot ≡ false = grind in
+    elim zero [
+      | inl present ↦
+        let x = a.3 present in
+        let y = b.3 present in
+        let stop = octal-unique x.1 y.1 in
+        (same, ascii.unique {test = digit} x.3 (rw stop y.3), grind only (x.4, y.4), grind only (x.5, y.5))
+      | inr plain ↦ elim point [
+          | inl present ↦ grind only (same, a.4 plain present, b.4 plain (grind only (present, same)))
+          | inr absent ↦ grind only (same, digits-unique (a.5 plain absent) (b.5 plain (grind only (absent, same))))
+        ]
+    ]
+
+decimal : {s : List ℕ} {a b c p d q i j x y u v : ℕ} →
+    rule.Digits s a 10 false c p i x y → rule.Digits s b 10 false d q j u v →
+    a ≡ b × c ≡ d × p ≡ q → i ≡ j × x ≡ u × y ≡ v
+decimal {s} {a} {c = c} {p} {j = j} {u = u} {v} left right same =
+    let run : rule.Digits s a 10 false c p j u v = grind only (same, right) in
+    digits-unique left run
+
+fraction-unique : {s : List ℕ} {start : ℕ} {legacy f g : Bool} {i j code pos d q : ℕ} →
+    rule.Fraction s start legacy f i code pos → rule.Fraction s start legacy g j d q →
+    f ≡ g × i ≡ j × code ≡ d × pos ≡ q
+fraction-unique {f = f} {g} a b =
+    let body = whole-unique a.4 b.4 in
+    let same : f ≡ g = grind only (body, a.5, b.5) in
+    let point : f ≡ true ⊎ f ≡ false = grind in
+    elim point [
+      | inl present ↦ grind only (same, decimal (a.6 present) (b.6 (grind only (present, same))) (grind only (body)))
+      | inr absent ↦ grind only (same, body, a.7 absent, b.7 (grind only (absent, same)))
+    ]
+
+pub power-unique : {s : List ℕ} {start : ℕ} {legacy f g e h : Bool} {i j code pos d q : ℕ} →
+    rule.Power s start legacy f e i code pos → rule.Power s start legacy g h j d q →
+    f ≡ g × e ≡ h × i ≡ j × code ≡ d × pos ≡ q
+power-unique {e = e} {h} a b =
+    let body = fraction-unique a.3 b.3 in
+    let same : e ≡ h = grind only (body, a.4, b.4) in
+    let power : e ≡ true ⊎ e ≡ false = grind in
+    elim power [
+      | inl present ↦
+        let x = a.6 present in
+        let y = b.6 (grind only (present, same)) in
+        let run = decimal x.2 y.2 (grind only (body)) in
+        grind only (same, body, run, x.3, x.4, y.3, y.4)
+      | inr absent ↦ grind only (same, body, a.5 absent, b.5 (grind only (absent, same)))
+    ]
