@@ -7,6 +7,7 @@ import Proofs.TypeScript.Lexical.Escape
 import Proofs.TypeScript.Lexical.Exponent
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
+import Proofs.TypeScript.Lexical.JsxBoundary
 import Proofs.TypeScript.Lexical.Keyword
 import Proofs.TypeScript.Lexical.LegacyEscape
 import Proofs.TypeScript.Lexical.LegacyInteger
@@ -427,6 +428,29 @@ theorem coverage.scan_template_tail : ∀ (src : Slice U8) (pos : Usize) (tagged
       scanner.template.TemplatePost src r
         (Spec.TypeScript.templateTail (specSource src) pos.val tagged) ⦄ :=
   @scanner.template.scan_template_tail_spec
+
+theorem coverage.scan_jsx_attribute_string : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_attribute_string src pos ⦃ r =>
+      specLex (Option.map specSpan) r = Spec.TypeScript.jsxAttributeString (specSource src) pos.val ⦄ :=
+  @scanner.jsx.scan_jsx_attribute_string_spec
+
+theorem coverage.jsx_attribute_bytes : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_attribute_string src pos ⦃ r => ∀ span, r = .Ok (some span) →
+      ∃ q : Spec.TypeScript.StringQuote, ∃ body : Spec.TypeScript.Source, q.byte ∉ body ∧
+        (specSpan span).bytes (specSource src) = q.byte :: (body ++ [q.byte]) ⦄ :=
+  @scanner.jsx.jsx_attribute_bytes
+
+theorem coverage.jsx_attribute_error : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_attribute_string src pos ⦃ r => ∀ e, r = .Err e →
+      specLexError e = ⟨.unterminatedString, (specSource src).length⟩ ∧
+      ∃ q start, Spec.TypeScript.stringStart (specSource src) pos.val = some (q, start) ∧
+        q.byte ∉ (specSource src).drop start ⦄ :=
+  @scanner.jsx.jsx_attribute_error
+
+theorem coverage.scan_jsx_delimiter : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_delimiter src pos ⦃ r =>
+      r.map specLexeme = Spec.TypeScript.jsxDelimiter (specSource src) pos.val ⦄ :=
+  @scanner.jsx.scan_jsx_delimiter_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
