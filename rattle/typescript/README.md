@@ -1039,6 +1039,12 @@ outer `in` mode and errors. It takes agreement of property and
 operand calls. Moving an omitted expression to the next comma's
 start failed the node proof.
 
+[PrimaryChoice](specs/PrimaryChoice.antt) proves that two primary
+expression derivations choose the same alternative. This includes
+`import` and `new` lookahead, constructor restrictions, depth,
+`async function` on one line and reserved words. Changing the
+lookahead after `async` to `class` failed the derivation check.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
