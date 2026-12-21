@@ -961,6 +961,8 @@ Rewriting that node to a rest element in Rattle broke the proof.
 
 [PredicateProof](specs/PredicateProof.antt) proves agreement for assertion subjects, optional `is` types, line-sensitive `this` predicates and parenthesized types using agreement for the enclosed type. Changing the private identifier diagnostic from 18016 to 1003 failed the subject proof.
 
+[NamedProof](specs/NamedProof.antt) resolves the named type alternatives using lookahead and the same-line test for `asserts`. Its cases include `void`, qualified primitive names, the two meanings of `function` and ordinary references. Replacing the dot test with a colon broke both primitive and reference returns in `parse_base`.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

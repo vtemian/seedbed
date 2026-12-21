@@ -1297,7 +1297,7 @@ DocFunctionCalls (ty.doc-no-close items _) = DocListCalls items
 DocFunctionCalls (ty.doc-result {p} {q} {x} {r = r} items _ _ _) =
     both (DocListCalls items) (one (annotation true true q x r))
 
-abbrev NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
+abbrev pub NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
     modules.NamedBase modules.NamedSyntax m a b r → Calls
 NamedCalls {a} d =
     let k = a.token.kind in
