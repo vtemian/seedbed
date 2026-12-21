@@ -28,6 +28,7 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
 
 use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.Whitespace as ws
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-kind-eq0-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
     lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
@@ -461,16 +462,16 @@ lexer-space-loop-i-preserved known =
 
 pub lexer-space-returns-then-i-start-clause-trace {𝓁} : lexer-space-returns-then-i-start-clause-trace-goal {𝓁}
 lexer-space-returns-then-i-start-clause-trace known =
-    rw known.if-i-start.is (scan.next-line (grind with_elements) (grind))
+    ws.exact (rw known.if-i-start.is (scan.next-line (grind with_elements) (grind)))
 
 pub lexer-space-returns-then-not-wide_space-clause-trace {𝓁} : lexer-space-returns-then-not-wide_space-clause-trace-goal {𝓁}
 lexer-space-returns-then-not-wide_space-clause-trace known =
-    scan.unicode-end {c = known.decode-c.result.0} {w = known.decode-c.result.1}
-        known.loop-i.invariant.4 (grind with_elements) (grind with_elements) (grind) (grind)
+    ws.exact (scan.unicode-end {c = known.decode-c.result.0} {w = known.decode-c.result.1}
+        known.loop-i.invariant.4 (grind with_elements) (grind with_elements) (grind) (grind))
 
 pub lexer-space-returns-clause-trace {𝓁} : lexer-space-returns-clause-trace-goal {𝓁}
 lexer-space-returns-clause-trace known =
-    scan.ascii-end known.loop-i.invariant.4 (grind with_elements)
+    ws.exact (scan.ascii-end known.loop-i.invariant.4 (grind with_elements))
 
 pub lexer-scan-returns-then-kind-eq0-clause-spelling {𝓁} :
     lexer-scan-returns-then-kind-eq0-clause-spelling-goal {𝓁}

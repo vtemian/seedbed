@@ -9,6 +9,7 @@ use crate::punctuation::punctuation;
 ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[derive(Clone, Copy)]
@@ -64,7 +65,7 @@ pub(crate) fn wide_space(c: u32) -> bool
 fn space(s: &[u8], start: usize) -> usize
     requires { start ≤ length s.now }
     ensures { start ≤ result × result ≤ length s.now }
-    ensures trace { lexeme.Space s.now start result }
+    ensures trace { ws.Exact s.now start result }
     ensures first {
         let b = get_or s.now start 0 in
         (start < length s.now → ascii.space b ≡ true → start < result) ×

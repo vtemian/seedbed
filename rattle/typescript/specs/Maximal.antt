@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌
+
+pub data Path (step : ℕ → ℕ → Type 0) (halt : ℕ → Type 0) (last : ℕ) : ℕ → Type 0 where
+    done : halt last → Path step halt last last
+    more : {i j : ℕ} → step i j → Path step halt last j → Path step halt last i
+
+pub unique : {step : ℕ → ℕ → Type 0} {halt : ℕ → Type 0} →
+    ((i j k : ℕ) → step i j → step i k → j ≡ k) → ((i j : ℕ) → halt i → step i j → ⊥) →
+    {x y i : ℕ} → Path step halt x i → Path step halt y i → x ≡ y
+unique _ _ (done _) (done _) = grind
+unique _ disjoint {i = i} (done h) (more {j = j} d _) = absurd (disjoint i j h d)
+unique _ disjoint {i = i} (more {j = j} d _) (done h) = absurd (disjoint i j h d)
+unique same disjoint {i = i} (more {j = j} a p) (more {j = k} b q) =
+    unique same disjoint p (rw (same i j k a b) q)
