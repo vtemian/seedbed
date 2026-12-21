@@ -888,6 +888,12 @@ signatures, names and destructuring after modifiers. A failed
 binding gives a negative answer unless the child hit the depth
 limit. Replacing 2321 with 1131 in Rattle broke the probe proof.
 
+[CallableProof](specs/CallableProof.antt) follows the type parameters,
+parameters, arrow and return type of a callable type. It compares
+the optional `abstract`, required `new`, output node and depth change
+for constructors. Emitting a function type for a constructor in
+Rattle broke the derivation and dispatch checks.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
