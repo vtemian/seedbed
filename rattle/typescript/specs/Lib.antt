@@ -120,4 +120,5 @@ pub mod SeparatedProof
 pub mod UnionProof
 pub mod InferProof
 pub mod TypeSuffixProof
+pub mod TypeOperandProof
 pub mod Induction

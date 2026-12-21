@@ -919,6 +919,12 @@ nullable, array and indexed-access outcomes. It requires the linked
 index type run when the bracket contains a type. Emitting an array
 for indexed access in Rattle broke the node comparison.
 
+[TypeOperandProof](specs/TypeOperandProof.antt) reduces operand
+agreement to agreement on atomic types. It follows recursive
+operators through depth exhaustion and child errors, separates
+`infer` and compares the entire suffix loop. Emitting an infer
+node for an operator in Rattle broke the derivation and root checks.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

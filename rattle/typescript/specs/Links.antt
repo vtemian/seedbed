@@ -1343,7 +1343,7 @@ BangCalls (bang-depth _ _ _ _) = empty
 BangCalls (bang-child {m} {a} {p} _ _ d more _) =
     both (AtomicCalls d) (guarded p.token.kind 54 (λ h. BangCalls (more h)))
 
-abbrev BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
+abbrev pub BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
 BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))
 
 abbrev pub IndexCalls : {m : Mark} {a b : Parser} {r : Step} → ty.TypeIndex m a b r → Calls
@@ -1351,7 +1351,7 @@ IndexCalls (ty.array-type _ _ _ _ _) = empty
 IndexCalls (ty.bad-index {p} {b} {e} _ _ _ _) = one (typed true p b (Err e))
 IndexCalls (ty.indexed {p} {q} _ _ _ _ _ _) = one (typed true p q (Ok tt))
 
-abbrev PostfixTypeCalls : {a b : Parser} → modules.Postfix BaseSyntax a b → Calls
+abbrev pub PostfixTypeCalls : {a b : Parser} → modules.Postfix BaseSyntax a b → Calls
 PostfixTypeCalls (modules.atom-type _ d) = BasicCalls d
 PostfixTypeCalls (modules.suffix-type pre (inl _) _) = PostfixTypeCalls pre
 PostfixTypeCalls (modules.suffix-type pre (inr d) _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
