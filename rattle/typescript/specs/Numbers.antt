@@ -1,9 +1,43 @@
-from RattleGenerated.Prelude use Bool, List, ℕ, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use Bool, List, ℕ, length, ◌⊎◌, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Quoted use Notice
 from Rattle.seedbed_typescript.specs.Identifier use Name, LiteralRun, Escape
-from Rattle.seedbed_typescript.specs.Ascii use start_char
+from Rattle.seedbed_typescript.specs.Ascii use start_char, End, digit
+
+abbrev pub Digit : ℕ → ℕ → Type 0
+Digit base b =
+    (48 ≤ b × b ≤ 57 × b < 48 + base) ⊎
+    (65 ≤ b × b ≤ 70 × b < 55 + base) ⊎
+    (97 ≤ b × b ≤ 102 × b < 87 + base)
+
+abbrev pub Fast : List ℕ → ℕ → ℕ → ℕ → Type 0
+Fast s start base i =
+    (base ≡ 10 → End digit s start i) × (¬ (base ≡ 10) → i ≡ start)
+
+abbrev pub Separator : ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Separator start base after i next code pos kept at =
+    let leading = i ≡ start × after ≡ false in
+    let invalid = leading ⊎ (¬ (next ≡ 95) × ¬ (Digit base next)) in
+    (invalid → Notice code pos 6188 i kept at) ×
+    (¬ invalid → next ≡ 95 → Notice code pos 6189 (i + 1) kept at) ×
+    (¬ invalid → ¬ (next ≡ 95) → kept ≡ code × at ≡ pos)
+
+abbrev pub Move : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Move s start base after i code pos kept at =
+    let b = get_or s i 0 in
+    (Digit base b × kept ≡ code × at ≡ pos) ⊎
+    (b ≡ 95 × Separator start base after i (get_or s (i + 1) 0) code pos kept at)
+
+pub data Prefix (s : List ℕ) (start base : ℕ) (after : Bool) (initial offset : ℕ) : ℕ → ℕ → ℕ → Type 0 where
+    fast : {j : ℕ} → Fast s start base j → Prefix s start base after initial offset j initial offset
+    more : {i c at d pos : ℕ} → Prefix s start base after initial offset i c at → i < length s →
+        Move s start base after i c at d pos → Prefix s start base after initial offset (i + 1) d pos
+
+abbrev pub Digits : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Digits s start base after initial offset stop code pos =
+    Prefix s start base after initial offset stop code pos ×
+    (stop < length s → ¬ (Digit base (get_or s stop 0)) × ¬ (get_or s stop 0 ≡ 95))
 
 abbrev pub Follower : ℕ → ℕ → ℕ → Bool → Token → Type 0
 Follower i code pos identifier t =

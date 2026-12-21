@@ -42,7 +42,8 @@ pub(crate) fn digit(b: u8) -> u8
 
 #[total]
 fn digits(s: &[u8], start: usize, base: u8, after_digit: bool, t: &mut Issue) -> usize
-    requires { start ≤ length s.now }
+    requires { start ≤ length s.now × base ≤ 16 }
+    ensures trace { numbers.Digits s.now start base after_digit t.old.code t.old.offset result t.new.code t.new.offset }
     ensures { start ≤ result × result ≤ length s.now }
 {
     let mut i = if base == 10 { scan_digits(s, start) } else { start };
@@ -64,7 +65,7 @@ fn digits(s: &[u8], start: usize, base: u8, after_digit: bool, t: &mut Issue) ->
 
 #[total]
 fn prefixed(s: &[u8], start: usize, base: u8, missing: usize) -> Token
-    requires { start + 2 ≤ length s.now }
+    requires { start + 2 ≤ length s.now × base ≤ 16 }
     ensures category { (result.kind ≡ 9) ⊎ (result.kind ≡ 10) }
     ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
 {

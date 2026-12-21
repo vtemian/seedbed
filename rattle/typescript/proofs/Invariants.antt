@@ -27,6 +27,7 @@ from Rattle.seedbed_typescript.specs.Atoms use Pattern
 from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
 from Rattle.seedbed_typescript.crate.given use parser-context-plain_name-given
 from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix, EscapeDigits
+from Rattle.seedbed_typescript.specs.Numbers use Prefix as DigitPrefix
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
@@ -137,7 +138,9 @@ literal-single_unit = record {
 
 abbrev pub literal-digits {𝓁} : literal-digits-given {𝓁, _}
 literal-digits = record {
-  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      DigitPrefix now.s.now now.args.start now.args.base now.args.after_digit
+          now.args.t.old.code now.args.t.old.offset now.i now.t.old.code now.t.old.offset;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

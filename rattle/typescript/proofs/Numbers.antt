@@ -1,0 +1,15 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Numbers as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub literal-digits-loop-i-init :
+    needs.literal-digits-loop-i-init-goal
+literal-digits-loop-i-init known =
+    (grind, grind, rule.fast (grind with_elements))
+
+pub literal-digits-loop-i-preserved :
+    needs.literal-digits-loop-i-preserved-goal
+literal-digits-loop-i-preserved known =
+    (grind, grind, rw known.i.is (rule.more known.loop-i.invariant.2 (grind) (grind with_elements)))
