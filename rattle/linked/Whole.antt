@@ -18,6 +18,7 @@ from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
 from Rattle.seedbed_python.specs.CheckedEmpty use Checked
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
+use Rattle.seedbed_python.specs.CommentLines as lines
 from Rattle.seedbed_python.specs.Declaration use Ready
 from Rattle.seedbed_python.specs.Inputs use view, values
 from Rattle.seedbed_python.specs.Lexical use Correct, expected, realize
@@ -168,11 +169,12 @@ abbrev pub Public : List ℕ → Native → Type 0
 Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
     (¬ (Valid xs 0 (length xs) × Ready xs) → 2 * length xs + 2 ≤ Usize-max → r ≡ expected xs) ×
     (Bare xs → File src r) × (Covered xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src) ×
-    (Single xs → File src r)
+    (Single xs → File src r) × (lines.Lines xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src)
 
 pub attach : (xs : List ℕ) (r : Native) → Octets xs → length xs < 18446744073709551616 → Outcome xs r → Public xs r
 unfolding Correct
 attach xs r bytes fits h =
     let s = input xs bytes fits in
     (h, s.0, s.1, (λ bad. (early xs r h bad).1 s.0 s.1), chain xs r s.0 s.1 h,
-        verify xs r s.0 s.1 h, single xs r s.0 s.1 h)
+        verify xs r s.0 s.1 h, single xs r s.0 s.1 h,
+        λ quiet. verify xs r s.0 s.1 h (lines.covered xs quiet))

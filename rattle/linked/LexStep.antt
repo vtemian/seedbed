@@ -40,11 +40,11 @@ Match xs old new r = Fits old → Covered xs old → (src : Bytes) (s : model.Le
     xs ≡ source src → old ≡ project.lexer-Lexer s → OnReturn code view (lex_step src s) (r, new)
 
 abbrev pub Step : List ℕ → State → State → checked.Native → Type 0
-Step xs old new r = Chosen xs old × Match xs old new r
+Step xs old new r = Chosen xs old × Match xs old new r × (mode old ≡ None → ordinary.Direct xs old new r)
 
 abbrev Cases : List ℕ → State → State → checked.Native → contexts.Native → Type 0
 Cases xs old new r v = ((c : rt.lexer-interpolated_string-Context) × (v ≡ Some c)) ⊎
-    ((v ≡ None) × ordinary.Lex xs old new r)
+    ((v ≡ None) × ordinary.Checked xs old new r)
 
 absent : (v : Maybe Context) → None ≡ contexts.view v → v ≡ none
 absent none h = refl
@@ -57,10 +57,13 @@ lex_step_model xs old new r v text h =
     let pick : Chosen xs old = λ src s same state z path.
         let q = split ctx code (text_context s) (select src s) z path in
         (q.0, sym text.0 ∙ text.1 s state q.0 q.1, q.1, q.2) in
-    (pick, λ fits ready src s same state z path.
+    (pick, (λ fits ready src s same state z path.
         let a = pick src s same state z path in
         let route = absent a.0 (sym ready.0 ∙ a.1) in
         elim h [
           | inl other ↦ absurd (grind only (other.1, text.0, ready.0))
-          | inr run ↦ run.1 fits ready.1 src s same state z (sym (ap (select src s) route) ∙ a.3)
+          | inr run ↦ run.1.0 fits ready.1 src s same state z (sym (ap (select src s) route) ∙ a.3)
+        ]), λ plain. elim h [
+          | inl other ↦ absurd (grind only (other.1, text.0, plain))
+          | inr run ↦ run.1.1
         ])

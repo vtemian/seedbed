@@ -841,6 +841,17 @@ state for the next iteration. An error stops the loop with that
 error. At EOF the proof calls `finish` on the matched state.
 The public contract compares the whole result on every such return.
 
+`linked/CommentLines.antt` proves coverage by induction on that
+history for any number of comment and blank lines. After an optional
+BOM, each nonempty line must start with `#`. The source condition
+tests the first byte and the byte following each line ending, if
+present. It allows CR, LF and CRLF, arbitrary comment bodies and a
+final comment without a line ending. Horizontal padding before a
+comment or line ending is outside this condition. The proof keeps
+both indentation columns, bracket depth and context depth at zero.
+Filtering the tokens emitted by any prefix of the loop gives the
+empty list.
+
 `linked/Lexical.antt` uses `tokenize_correct` to obtain a concrete
 extracted return for every source where twice the byte count plus
 two fits in `usize`. On covered sources, the native result therefore

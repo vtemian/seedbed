@@ -40,7 +40,7 @@ from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 abbrev State : Type 0
 State = rt.lexer-Lexer
 
-abbrev clear : State → State
+abbrev pub clear : State → State
 clear s = record s { at_line_start = false }
 
 abbrev reset : model.Lexer → model.Lexer
@@ -67,9 +67,9 @@ pub unmoved : (xs : List ℕ) (old mid : State) → Special xs old.pos → Prefi
 unmoved xs old mid special (inl run) = (run.1.1 (grind only special)).0
 unmoved xs old mid special (inr skip) = skip.1
 
-pub stop_here : (xs : List ℕ) (i j : ℕ) → Special xs i → ReadsBlanks xs i (Ok j) → j ≡ i
+pub stop_here : (xs : List ℕ) (i : ℕ) (v : blanks.Native) → Special xs i → ReadsBlanks xs i v → v ≡ Ok i
 unfolding between_tokens
-stop_here xs i j special read =
+stop_here xs i v special read =
     let eq = read (suc (length xs)) (grind) in
     grind only (eq, special)
 
@@ -77,7 +77,7 @@ pub special_covered : (xs : List ℕ) (s : State) → Special xs s.pos → Cover
 special_covered xs s special mid prefix j read inside =
     let eq = unmoved xs s mid special prefix in
     let h : Special xs mid.pos = grind only (eq, special) in
-    let pos = stop_here xs mid.pos j h read in
+    let pos = stop_here xs mid.pos (Ok j) h read in
     (get_or xs j 0, get_elem?-eq-get_or xs 0 inside, grind only (pos, h))
 
 abbrev answer : Op → State → checked.Native → Type 0
@@ -178,9 +178,9 @@ unfoldable pub Lex : List ℕ → State → State → checked.Native → Type 0
 Lex xs old new r = Fits old → Covered xs old → (src : Bytes) (s : model.Lexer) →
     xs ≡ source src → old ≡ project.lexer-Lexer s → answer (lex_code src s) new r
 
-pub code_model : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Lex xs old new r
+compare : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Lex xs old new r
 unfolding Lex start.Lex
-code_model xs old new r h fits ready src s same state z path =
+compare xs old new r h fits ready src s same state z path =
     let a = before src s in
     let b = rest src (reset s) in
     let eq : lex_code src s ≡ cond (active old) a b = choose src s s.at_line_start refl ∙
@@ -212,3 +212,25 @@ code_model xs old new r h fits ready src s same state z path =
                 resume xs (clear mid) new r src (reset s) same (ap clear (skip.1 ∙ state)) can good.2 z (sym p ∙ path)
           ]
     ]
+
+abbrev pub Direct : List ℕ → State → State → checked.Native → Type 0
+Direct xs old new r = old.pos < length xs → Special xs old.pos → trivia.Effect xs (clear old) new r
+
+direct : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Direct xs old new r
+direct xs old new r (inl bad) inside special =
+    absurd (grind only (bad.2.1 (grind only special)).1)
+direct xs old new r (inr good) inside special =
+    let eq = unmoved xs old good.0 special good.1 in
+    let a = subst (λ s. Remainder xs (clear s) new r) eq good.2 in
+    let pos = stop_here xs old.pos a.0 special a.2.0 in
+    let out = subst (Ending xs (clear old) new r) pos a.2.1 in
+    elim out [
+      | inl more ↦ more.1.1 special
+      | inr stop ↦ absurd (grind only (inside, stop.0))
+    ]
+
+abbrev pub Checked : List ℕ → State → State → checked.Native → Type 0
+Checked xs old new r = Lex xs old new r × Direct xs old new r
+
+pub code_model : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Checked xs old new r
+code_model xs old new r h = (compare xs old new r h, direct xs old new r h)

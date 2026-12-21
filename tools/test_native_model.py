@@ -497,7 +497,7 @@ class ImplementationLinks(unittest.TestCase):
         native_model.lex_token(self.root)
         native_model.lex_code(self.root)
         linked = lexer.read_text()
-        self.assertIn("ensures model { code.Lex source.now state.old state.new result }", linked)
+        self.assertIn("ensures model { code.Checked source.now state.old state.new result }", linked)
         proof = self.lib.read_text()
         for path in ("-in_err-lex_line_start", "-in_err-pos", ""):
             self.assertIn(f"lexer-lex_code-returns{path}-clause-model known = code_model", proof)

@@ -745,7 +745,7 @@ def lex_code(target):
             ]))))""",
     }
     paths(target, "lexer", "lex_code", "fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
-          "Code", "Lex", "code_model", ("-in_err-lex_line_start", "-in_err-pos"),
+          "Code", "Checked", "code_model", ("-in_err-lex_line_start", "-in_err-pos"),
           ("source.now", "state.old", "state.new"), evidence=evidence)
 
 
@@ -778,7 +778,7 @@ def prepare(folder, result, target):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop")
+               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
