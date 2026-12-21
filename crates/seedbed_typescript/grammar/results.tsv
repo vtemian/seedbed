@@ -56,6 +56,7 @@ primary_expression	node
 private_identifier	lexical
 private_name	node
 property_identifier	node
+property_name	node
 punctuator	lexical
 regexp_body	lexical
 regexp_class	lexical

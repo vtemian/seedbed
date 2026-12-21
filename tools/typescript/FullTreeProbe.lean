@@ -172,16 +172,35 @@ private def keywordSites : List NodeSite :=
     ["import.meta", "import.\\u{6d}eta", "import.meta<T>", "import.defer('m')", "import.#x",
      "import /*a*/ . /*b*/ meta.url", "import.m\\u0065ta", "import.#meta", "import.Meta"]⟩]
 
-private def keywordCases : IO (Array Json) := do
+private def atomSites : List NodeSite :=
+  let names := ["π", "__key", "𐐀", "\\u{78}", "x", "let", "async", "yield", "await"]
+  let keys := wordTable.map Word.text ++ "\\u0069f" :: names
+  let hashes := ["#x", "#if", "#__key", "#𐐀", "#\\u{61}"]
+  let numbers := ["0x1_F", ".25", "12e3"]
+  let bigints := ["0b1_1n", "42n"]
+  let strings := ["'\\uD800'", "\"π\\u{1F350}\""]
+  let literals := ["null", "true", "false", "/=x/g", "/[/]\\/b/i"] ++ numbers ++ bigints ++ strings
+  [⟨.primary_expression, ⟨"literal", by decide⟩, id, "return", ";", literals⟩,
+   ⟨.primary_expression, ⟨"name", by decide⟩, id, "return", ";", names⟩,
+   ⟨.primary_expression, ⟨"private", by decide⟩, id, "return", ";", hashes⟩,
+   ⟨.primary_expression, ⟨"this", by decide⟩, id, "return", ";", ["this"]⟩,
+   ⟨.primary_expression, ⟨"super", by decide⟩, id, "new", "();", ["super"]⟩,
+   ⟨.property_name, ⟨"name", by decide⟩, id, "({", ":0})", keys⟩,
+   ⟨.property_name, ⟨"private", by decide⟩, id, "({", ":0})", hashes⟩,
+   ⟨.property_name, ⟨"number", by decide⟩, id, "({", ":0})", numbers⟩,
+   ⟨.property_name, ⟨"bigint", by decide⟩, id, "({", ":0})", bigints⟩,
+   ⟨.property_name, ⟨"string", by decide⟩, id, "({", ":0})", strings⟩]
+
+private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
-    for site in keywordSites do
+    for site in subjects do
       let rule := catalogue.2[site.rule.ctorIdx]'(by cases site.rule <;> decide)
       let pos := site.before.toUTF8.size
       for word in site.words do
         let text := site.before ++ " /*🍐*/ " ++ word ++ site.after
         let src := Spec.Lexical.utf8_text text
-        let name := s!"keyword{cases.size}.{ext}"
+        let name := s!"{group}{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let ctx := Initial.Context.forFile kind false
         let .hit value stop tr := Initial.run grammar src (ranks.fuel src) site.rule ctx pos
@@ -243,5 +262,6 @@ def main : IO Unit := do
       let name := s!"literal{literals.size}.{ext}"
       literals := literals.push (← literalFile name text label)
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
-    ("names", .arr (← nameCases)), ("keywords", .arr (← keywordCases)),
+    ("names", .arr (← nameCases)), ("keywords", .arr (← nodeCases "keyword" keywordSites)),
+    ("atoms", .arr (← nodeCases "atom" atomSites)),
     ("contexts", toJson contexts)]).compress

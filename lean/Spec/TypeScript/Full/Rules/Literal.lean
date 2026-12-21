@@ -17,14 +17,21 @@ def Leaf.form {Out r} (leaf : Leaf r) (goal : Goal) : Form Out r Node :=
 def leafChoices {Out r} (xs : List (Leaf r)) (fallback : Form Out r Node) : Form Out r Node :=
   xs.foldr (fun leaf rest => .choice (leaf.form .normal) rest) fallback
 
+def numericLeaf {r} (label : Alternative r) : Leaf r :=
+  ⟨label, .numericLiteral, .numericLiteral, fun _ => .derived (.derived .nil)⟩
+
+def bigintLeaf {r} (label : Alternative r) : Leaf r :=
+  ⟨label, .bigIntLiteral, .bigIntLiteral, fun _ => .derived .nil⟩
+
+def stringLeaf {r} (label : Alternative r) : Leaf r :=
+  ⟨label, .stringLiteral, .stringLiteral, fun t => .derived (.derived (.flag t.flags.braced .nil))⟩
+
 def ordinaryLiterals : List (Leaf .literal) :=
   [⟨⟨"null", by decide⟩, .kwNull, .nullKeyword, fun _ => .nil⟩,
    ⟨⟨"true", by decide⟩, .kwTrue, .trueKeyword, fun _ => .nil⟩,
    ⟨⟨"false", by decide⟩, .kwFalse, .falseKeyword, fun _ => .nil⟩,
-   ⟨⟨"number", by decide⟩, .numericLiteral, .numericLiteral, fun _ => .derived (.derived .nil)⟩,
-   ⟨⟨"bigint", by decide⟩, .bigIntLiteral, .bigIntLiteral, fun _ => .derived .nil⟩,
-   ⟨⟨"string", by decide⟩, .stringLiteral, .stringLiteral,
-     fun t => .derived (.derived (.flag t.flags.braced .nil))⟩]
+   numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,
+   stringLeaf ⟨"string", by decide⟩]
 
 def regexLeaf : Leaf .literal :=
   ⟨⟨"regex", by decide⟩, .regex, .regularExpressionLiteral, fun _ => .derived .nil⟩

@@ -304,6 +304,15 @@ ts_string_expression	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expressi
 ts_regex_literal	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.regex
 ts_parenthesized_expression	parser.ts#parseParenthesizedExpression	ts,tsx	22	primary_expression.group
 tsx_jsx_expression	parser.ts#parseUpdateExpression	tsx	61	primary_expression.jsx
+ts_primary_expression_literal	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.literal
+ts_primary_expression_private	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.private
+ts_primary_expression_this	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.this
+ts_primary_expression_super	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.super
+ts_property_name_identifier	parser.ts#parsePropertyNameWorker	ts,tsx	23	property_name.name
+ts_property_name_private	parser.ts#parsePropertyNameWorker	ts,tsx	23	property_name.private
+ts_property_name_number	parser.ts#parsePropertyNameWorker	ts,tsx	23	property_name.number
+ts_property_name_bigint	parser.ts#parsePropertyNameWorker	ts,tsx	23	property_name.bigint
+ts_property_name_string	parser.ts#parsePropertyNameWorker	ts,tsx	23	property_name.string
 ts_literal_null	parser.ts#parseTokenNode	ts,tsx	22	literal.null
 ts_literal_true	parser.ts#parseTokenNode	ts,tsx	22	literal.true
 ts_literal_false	parser.ts#parseTokenNode	ts,tsx	22	literal.false

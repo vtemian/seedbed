@@ -28,6 +28,7 @@ inductive Rule where
   | literal
   | identifier_reference | binding_identifier | label_identifier | property_identifier | private_name
   | this_expression | super_keyword | super_expression | import_head | identifier_or_keyword | meta_property
+  | property_name
   deriving DecidableEq
 
 inductive Modes where
@@ -121,7 +122,9 @@ def Rule.alts : Rule → List Entry
   | .multiplicative => group 30 .both ["operand", "divide"]
   | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call"]
   | .primary_expression =>
-      group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"]
+      group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"] ++
+      group 22 .both ["literal", "private", "this", "super"]
+  | .property_name => group 23 .both ["name", "private", "number", "bigint", "string"]
   | .literal => group 22 .both ["null", "true", "false", "number", "bigint", "string", "regex"]
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier =>
       group 22 .both ["name"]

@@ -9,7 +9,7 @@ const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
-const { schema, cases, contexts, literals, names, keywords } = JSON.parse(output)
+const { schema, cases, contexts, literals, names, keywords, atoms } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -114,6 +114,51 @@ const roles = new Map([
 ])
 const words = new Set(Array.from({ length: k.LastKeyword - k.FirstKeyword + 1 },
   (_, i) => ts.tokenToString(k.FirstKeyword + i)))
+
+function compareLeaf(file, node, tree, trace) {
+  assert.deepEqual(projectFull(file, layouts, node), tree, file.text)
+  compareTrace(file, trace, node)
+  const goal = node.kind === k.RegularExpressionLiteral ? 'regex' : 'normal'
+  assert.deepEqual(trace.map(([g]) => g), [goal], file.text)
+}
+
+const atomKinds = new Map([
+  ['primary_expression.name', [k.Identifier]], ['primary_expression.private', [k.PrivateIdentifier]],
+  ['primary_expression.literal', [...literalKinds.values()]], ['primary_expression.this', [k.ThisKeyword]],
+  ['primary_expression.super', [k.SuperKeyword]],
+  ['property_name.name', [k.Identifier]], ['property_name.private', [k.PrivateIdentifier]],
+  ['property_name.number', [k.NumericLiteral]], ['property_name.bigint', [k.BigIntLiteral]],
+  ['property_name.string', [k.StringLiteral]],
+])
+const missingAtoms = new Set([...atomKinds.keys(), ...words].flatMap(id => [id + '.ts', id + '.tsx']))
+for (const { name, text, rule, label, tree, trace, indicator } of atoms) {
+  const file = parse(name, text)
+  compareIndicator(file, indicator)
+  assert.equal(file.statements.length, 1, text)
+  const [stmt] = file.statements
+  const id = rule + '.' + label
+  let node
+  if (rule === 'property_name') {
+    const obj = stmt.expression.expression
+    assert.ok(ts.isObjectLiteralExpression(obj) && obj.properties.length === 1, text)
+    node = obj.properties[0].name
+  } else if (label === 'super') {
+    assert.ok(ts.isNewExpression(stmt.expression), text)
+    node = stmt.expression.expression
+  } else {
+    assert.ok(ts.isReturnStatement(stmt), text)
+    node = stmt.expression
+  }
+  assert.ok(atomKinds.get(id)?.includes(node?.kind), `${id} in ${text}`)
+  compareLeaf(file, node, tree, trace)
+  if (!file.isDeclarationFile) {
+    const ext = name.slice(name.lastIndexOf('.'))
+    missingAtoms.delete(id + ext)
+    if (id === 'property_name.name') missingAtoms.delete(sourceView(file).raw(node) + ext)
+  }
+}
+assert.equal(missingAtoms.size, 0, `Missing atom comparisons for ${[...missingAtoms].join(', ')}`)
+
 const coverage = new Map()
 for (const { name, text, context, rule, word, tree, trace } of names) {
   const file = parse(name, text)
@@ -129,9 +174,7 @@ for (const { name, text, context, rule, word, tree, trace } of names) {
   if (privateName) assert.ok(hit, text)
   if (hit) {
     assert.equal(sourceView(file).raw(node), word, text)
-    assert.deepEqual(projectFull(file, layouts, node), tree, text)
-    compareTrace(file, trace, node)
-    assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)
+    compareLeaf(file, node, tree, trace)
   } else {
     assert.equal(tree, null, text)
     assert.deepEqual(trace, [], text)
@@ -229,4 +272,4 @@ for (const [index, key, value] of [
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
-  `${keywords.length} keywords and ${contexts.length} contexts, rejected ${mutations} mutations`)
+  `${keywords.length} keywords, ${atoms.length} atoms and ${contexts.length} contexts, rejected ${mutations} mutations`)

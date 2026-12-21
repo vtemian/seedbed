@@ -149,11 +149,12 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines eight more alternatives for
-semicolons, seven for literals, five for names and eleven for keyword
-expressions and meta-properties.
+three lists. `Spec.TypeScript.Full.grammar` defines 41 alternatives.
+These cover semicolons, literals, names, keyword expressions, meta-properties,
+primary expression atoms and simple property names. Both grammars use
+`primary_expression.name`.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 337 alternatives across 91 rules, including the lexical rules and the duplicate
+tracks 346 alternatives across 92 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -772,7 +773,7 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and thirteen hand-built Lean trees
+`make ts-tree-probes` exports the layouts and fourteen hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
@@ -791,6 +792,13 @@ The source file's two import flags are parser hints. For example,
 enclosing rule. After `import.` or `new.` the grammar commits to an
 `identifier_or_keyword`. A private name here produces an identifier node.
 Validate the spelling of a meta-property separately after parsing.
+
+`Full.primaryExpression` delegates literals to the `literal` rule.
+`Full.propertyName` shares the numeric, BigInt and string actions and
+accepts all 84 word tokens as identifiers. The same `true` token gives
+a `TrueKeyword` in `return true` and an `Identifier` in `({true: 0})`.
+Only the primary rule tries the regex goal. The direct probes compare
+the selected subtree and its token with leading trivia.
 
 The literal array compares all seven leaf kinds in one file. Preserve the
 raw number and BigInt spellings. The compiler normalizes their text, so

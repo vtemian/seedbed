@@ -1,5 +1,5 @@
 import Spec.TypeScript.Closed
-import Spec.TypeScript.Full.Rules.Keywords
+import Spec.TypeScript.Full.Rules.Atoms
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
@@ -46,12 +46,15 @@ def grammar : Grammar Value
   | .import_head => some importHead
   | .identifier_or_keyword => some identifierOrKeyword
   | .meta_property => some metaProperty
+  | .primary_expression => some primaryExpression
+  | .property_name => some propertyName
   | _ => none
 
 def ranks : Ranks where
   rank := fun
     | .do_while_terminator => 2
     | .terminator | .super_expression | .identifier_or_keyword => 1
+    | .primary_expression | .property_name => 1
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator => false
