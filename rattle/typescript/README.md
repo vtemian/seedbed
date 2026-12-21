@@ -1024,6 +1024,14 @@ element and the lookahead used for errors in generic arguments.
 Changing the mismatched tag code from 17002 to 17015 in Rattle
 failed two implementation obligations.
 
+[JsxElementProof](specs/JsxElementProof.antt) supplies the
+`jsx-element` induction step. It joins the depth check, tags,
+optional type arguments, attributes, children and closing syntax
+for fragments, self-closing and paired elements. It compares
+the entire state and result, with recursive calls supplied by the
+induction. Swapping the offsets for missing fragment and element
+closers in the parser broke four implementation obligations.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

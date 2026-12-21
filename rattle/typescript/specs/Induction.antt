@@ -40,6 +40,7 @@ use Rattle.seedbed_typescript.specs.ImportProof as imports
 use Rattle.seedbed_typescript.specs.ExportProof as exports
 use Rattle.seedbed_typescript.specs.DeclarationProof as declarations
 use Rattle.seedbed_typescript.specs.TypeProof as types
+use Rattle.seedbed_typescript.specs.JsxElementProof as elements
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -104,7 +105,7 @@ step (links.parameter mode a b r) = params.parameter mode a b r
 step (links.parameters bracket mode a b r) = params.parameters bracket mode a b r
 step (links.annotation mode returned a b r) = returns.annotation mode returned a b r
 step (links.typed mode a b r) = types.typed mode a b r
-step (links.jsx-element _ _ _) = λ _ _ h. h
+step (links.jsx-element a b r) = elements.jsx-element a b r
 step (links.template tagged a b r) = templates.template tagged a b r
 step (links.seq done a b r) = sequence done a b r
 step (links.arrow m async a b r) = assignments.arrow m async a b r

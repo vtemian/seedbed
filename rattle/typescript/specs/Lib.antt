@@ -142,4 +142,5 @@ pub mod JsxAttributeProof
 pub mod JsxTextProof
 pub mod JsxChildProof
 pub mod JsxEndProof
+pub mod JsxElementProof
 pub mod Induction
