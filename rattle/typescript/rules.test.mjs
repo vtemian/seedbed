@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { agreement, declared, inventory } from './rules.mjs'
+import { agreement, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -87,4 +87,22 @@ test('the induction inventory requires every linked goal and step', () => {
   assert.throws(() => agreement(links, proof.replace('step (links.seq', 'step (links.extra')), /Unknown agreement/)
   assert.throws(() => agreement(links, proof.replace(/^step .*prefix.*$/m, '')), /Missing induction/)
   assert.throws(() => agreement(links, proof + 'step (links.prefix _ _) = f'), /Duplicate induction/)
+})
+
+test('budget replay counts public steps separately from fixed-budget agreement', () => {
+  const source = `pub lift : {lo hi : ℕ} {full : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (seq full a b r) (Children lo) (Children hi)
+lift h d ok = body h d ok
+`
+  const scan = (code, lib = 'pub mod ExampleReplay') =>
+    replay(['seq', 'prefix'], path => path === 'specs/Lib.antt' ? lib : code)
+  const report = scan(source)
+  assert.deepEqual(report.pending, ['prefix'])
+  assert.deepEqual(report.steps.get('seq'), { module: 'ExampleReplay', fn: 'lift' })
+  assert.equal(scan(source, 'pub mod Example').steps.size, 0)
+  assert.equal(scan(source.replace('pub ', '')).steps.size, 0)
+  assert.throws(() => scan(source.replace('full a', 'true a')), /Restricted/)
+  assert.throws(() => scan(source.replace('seq', 'other')), /Review replay/)
+  assert.throws(() => scan(source.replace('lo ≤ hi', 'hi ≤ lo')), /Review replay/)
+  assert.throws(() => scan(source + source), /Duplicate replay/)
 })

@@ -552,9 +552,9 @@ the missing-operand proof.
 calls, pairs and calls that depend on a premise. [TemplateReplay](specs/TemplateReplay.antt)
 applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
-the earlier calls on that path broke the proof. 8 of 54 steps have
-this proof. The remaining steps and composition over recursive runs
-are open. This count is separate from the fixed-cap agreement proof.
+the earlier calls on that path broke the proof. The [replay inventory](CONTRACTS.md#replay-at-larger-depth-budgets)
+tracks the remaining steps separately from fixed-cap agreement.
+Composition over recursive runs remains open.
 
 [PredictionReplay](specs/PredictionReplay.antt) transports a function-type
 lookahead answer to every larger cap. It retains a binding attempt even

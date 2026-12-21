@@ -127,3 +127,22 @@ export function agreement(
   }
   return groups
 }
+
+export function replay(names, load = read) {
+  const pending = new Set(names)
+  const steps = new Map()
+  const modules = load('specs/Lib.antt').matchAll(/^pub mod (\w+Replay)$/gm)
+  for (const [, module] of modules) {
+    const body = load('specs/' + module + '.antt')
+    for (const [, fn, signature] of body.matchAll(/^pub ([\w-]+) : ([^\n]+(?:\n +[^\n]+)*)/gm)) {
+      if (!/\bLift\b/.test(signature)) continue
+      const step = /lo ≤ hi →\s+Lift \(([\w-]+) ([\w -]+)\)/.exec(signature)
+      if (!step || !names.includes(step[1])) throw Error('Review replay step ' + module + '.' + fn)
+      const [, name, args] = step
+      if (/\b(true|false|\d+|_)\b/.test(args)) throw Error('Restricted replay step ' + name)
+      if (!pending.delete(name)) throw Error('Duplicate replay step ' + name)
+      steps.set(name, { module, fn })
+    }
+  }
+  return { steps, pending: [...pending] }
+}

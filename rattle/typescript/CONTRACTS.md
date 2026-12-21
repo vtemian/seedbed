@@ -49,6 +49,27 @@ the proof terms. The two sequence modes count as one constructor.
 
 **Trivial conclusion** — None
 
+## Replay at larger depth budgets
+
+Each public [Lift](specs/Replay.antt) declaration below concerns one ordinary result
+and its child calls. The inventory reads signatures in registered replay modules.
+AnTT checks each proof. The counts do not establish replay of an entire file.
+
+| Local step | Proof |
+| --- | --- |
+| `seq` | [ExpressionReplay.lift](specs/ExpressionReplay.antt) |
+| `template` | [TemplateReplay.lift](specs/TemplateReplay.antt) |
+| `type-arguments` | [ArgumentReplay.list](specs/ArgumentReplay.antt) |
+| `probe` | [ArgumentReplay.speculate](specs/ArgumentReplay.antt) |
+| `annotation` | [AnnotationReplay.lift](specs/AnnotationReplay.antt) |
+| `doc-value` | [DocReplay.value](specs/DocReplay.antt) |
+| `doc-parameter` | [DocReplay.parameter](specs/DocReplay.antt) |
+| `chain` | [ChainReplay.lift](specs/ChainReplay.antt) |
+
+**Declared** 8 of 54
+
+**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+
 ## [src/ascii.rt](src/ascii.rt)
 
 **Total with postcondition** — `byte_at`, `is_start`, `is_part`, `is_space`, `scan_part`, `scan_digits`, `scan_space`, `newline`

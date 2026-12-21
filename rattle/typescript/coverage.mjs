@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { agreement, inventory } from './rules.mjs'
+import { agreement, inventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -51,6 +51,7 @@ if (counts[2] || counts[3]) throw Error('Every library function must be total')
 const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
 const goals = agreement()
+const { steps, pending } = replay(Object.values(goals).flat())
 const rows = [
   ['Induction step', goals.step],
   ['Agreement still required', goals.premise],
@@ -82,6 +83,15 @@ const report = [
   ...rows.map(([group, names]) => '| ' + group + ' | ' + names.length + ' |'),
   '| All | ' + rows.flatMap(([, names]) => names).length + ' |', '',
   ...rows.flatMap(([group, names]) => ['**' + group + '** — ' + (names.map(quote).join(', ') || 'None'), '']),
+  '## Replay at larger depth budgets', '',
+  'Each public [Lift](specs/Replay.antt) declaration below concerns one ordinary result',
+  'and its child calls. The inventory reads signatures in registered replay modules.',
+  'AnTT checks each proof. The counts do not establish replay of an entire file.', '',
+  '| Local step | Proof |', '| --- | --- |',
+  ...[...steps].map(([name, { module, fn }]) =>
+    '| ' + quote(name) + ' | [' + module + '.' + fn + '](specs/' + module + '.antt) |'),
+  '', '**Declared** ' + steps.size + ' of ' + (steps.size + pending.length), '',
+  '**Pending** ' + (pending.map(quote).join(', ') || 'None'), '',
   ...sections
 ].join('\n')
 
