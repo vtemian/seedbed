@@ -1326,10 +1326,10 @@ NullableCalls (ty.empty-question _ _) = empty
 NullableCalls (ty.unknown-type _ _ _) = empty
 NullableCalls (ty.nullable-type {p} {x} {r = r} _ _ _ _) = one (typed true p x r)
 
-abbrev Question : Parser → Type 0
+abbrev pub Question : Parser → Type 0
 Question a = (a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61)
 
-abbrev AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
+abbrev pub AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
 AtomicCalls {a} {b} {r} d =
     both (both (NamedCalls d.3) (both (guarded a.token.kind 16 (λ h. TypeTemplateCalls (d.10 h)))
             (provided (Question a) (λ h. NullableCalls (d.8.1 h)))))

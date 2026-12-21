@@ -965,6 +965,8 @@ Rewriting that node to a rest element in Rattle broke the proof.
 
 [LiteralTypeProof](specs/LiteralTypeProof.antt) proves agreement for negative numeric types, wildcard types and nullable or unknown types. It uses the one-byte boundary for splitting `*=` and `??` and assumes agreement for the recursive nullable operand. Resuming at the end of the question token instead failed three implementation obligations.
 
+[AtomicProof](specs/AtomicProof.antt) combines the alternatives for every starting token except `!`. It separates end of file from invalid starts and includes the ordinary, rescanned, object, tuple, template and named type branches. Moving the end-of-file diagnostic from the preceding token end to the end-of-file token start failed the implementation proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

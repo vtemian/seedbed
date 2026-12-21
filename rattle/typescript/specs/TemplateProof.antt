@@ -15,7 +15,7 @@ use Rattle.seedbed_typescript.specs.QuoteProof as quotes
 use Rattle.seedbed_typescript.specs.LoopProof as loops
 use Rattle.seedbed_typescript.specs.Movement as move
 
-token : (tagged : Bool) (a : Parser) {b c : Parser} → TemplateToken tagged a b → TemplateToken tagged a c → b ≡ c
+pub token : (tagged : Bool) (a : Parser) {b c : Parser} → TemplateToken tagged a b → TemplateToken tagged a c → b ≡ c
 token tagged a {c = c} l u =
     let retry = tagged ≡ true × ¬ (a.token.code ≡ 0) in
     let cases : retry ⊎ ¬ retry = grind in
