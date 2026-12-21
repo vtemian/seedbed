@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use ElementCalls, PrefixCalls, ListCalls, GroupCalls
 pub from Rattle.seedbed_typescript.specs.TypeForms 256 use ParenCalls, ThisCalls, NullableCalls, IndexCalls
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameterCalls, TupleValueCalls, TupleMemberCalls
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TuplePrefixCalls, TupleCalls
@@ -341,27 +342,6 @@ PropertyCalls {a} (methods.shorthand {p} {x} {r} item _ init _ _) =
     both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (init h).0 x r)))
 PropertyCalls {a} (methods.missing-colon item _) = KeyCalls {a = a} item.1
 PropertyCalls {a} (methods.value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand q x r))
-
-abbrev pub ElementCalls : {k : ℕ} {p b : Parser} {r : Step} → atoms.Element k p b r → Calls
-ElementCalls (atoms.bad-start _ _ _) = empty
-ElementCalls {p} {b} {r} (atoms.object _ _ _) = one (property p b r)
-ElementCalls (atoms.hole _ _ _ _) = empty
-ElementCalls {r} (atoms.spread {q} {x} _ _ _ _ _ _) = one (operand q x r)
-ElementCalls {p} {b} {r} (atoms.value _ _ _ _ _) = one (operand p b r)
-
-abbrev pub PrefixCalls : {k : ℕ} {a p : Parser} → atoms.Prefix k a p → Calls
-PrefixCalls (atoms.open-list _ _) = empty
-PrefixCalls (atoms.next-item pre item _ _) = both (PrefixCalls pre) (ElementCalls item)
-
-abbrev pub ListCalls : {k : ℕ} {a b : Parser} {r : Step} → atoms.Items k a b r → Calls
-ListCalls (atoms.ended pre _ _) = PrefixCalls pre
-ListCalls (atoms.final-item pre item _ _) = both (PrefixCalls pre) (ElementCalls item)
-ListCalls (atoms.failed-item pre item) = both (PrefixCalls pre) (ElementCalls item)
-ListCalls (atoms.stalled-item pre item _ _ _) = both (PrefixCalls pre) (ElementCalls item)
-
-abbrev pub GroupCalls : {k : ℕ} {a b : Parser} {r : Step} → expr.Group k a b r → Calls
-GroupCalls {a} (expr.bad-sequence {b} {e} _) = one (seq true (record a { no_in = false }) b (Err e))
-GroupCalls {a} (expr.grouped {x} _ _) = one (seq true (record a { no_in = false }) x (Ok tt))
 
 abbrev pub TestCalls : {a b : Parser} {r : Step} → forms.Condition a b r → Calls
 TestCalls (forms.left-error _) = empty

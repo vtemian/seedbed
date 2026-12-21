@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use Body, Element, bad-start, object, hole, spread, value, Comma, Prefix
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use open-list, next-item, Added, Closing, Items, ended, final-item
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use failed-item, stalled-item
 pub from Rattle.seedbed_typescript.specs.AtomStart use Peek, Leaf, Super, Import, Constructor, Name, Unsupported, End
 pub from Rattle.seedbed_typescript.specs.AtomStart use Delimiters, Tag, RegexMove, Pattern, slash, byte, Regex, outside
 pub from Rattle.seedbed_typescript.specs.AtomStart use unterminated, closed, Slash, JsxStart, ObjectStart, ExpressionStart
@@ -9,43 +12,6 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
 from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Primary as PrimaryKind, Lead, Left, Assignment
-
-abbrev pub Body : Parser → Parser → Step → Type 0
-Body p q r = Frame p q × (r ≡ Ok tt → q.depth ≡ p.depth)
-
-pub data Element (k : ℕ) (p : Parser) : Parser → Step → Type 0 where
-    bad-start : {b : Parser} {e : Diagnostic} → Inside k p → ItemStart k p false →
-        Reject (Code k) p b e → Element k p b (Err e)
-    object : {b : Parser} {r : Step} → Allowed k p → k ≡ 20 → Body p b r → Element k p b r
-    hole : {b : Parser} → Allowed k p → k ≡ 24 → p.token.kind ≡ 28 →
-        b ≡ close (record (mark p) { start = p.end }) 233 p → Element k p b (Ok tt)
-    spread : {q x b : Parser} {r : Step} → Allowed k p → ¬ (k ≡ 20) → p.token.kind ≡ 26 →
-        Skip p q → Assignment q x r → End p 231 x b r → Element k p b r
-    value : {b : Parser} {r : Step} → Allowed k p → ¬ (k ≡ 20) →
-        ¬ (p.token.kind ≡ 28) → ¬ (p.token.kind ≡ 26) → Assignment p b r → Element k p b r
-
-abbrev pub Comma : Parser → Parser → Type 0
-Comma x b = x.token.kind ≡ 28 × Skip x b
-
-pub data Prefix (k : ℕ) (a : Parser) : Parser → Type 0 where
-    open-list : {p : Parser} → Opens k a →
-        Skip (cond (eqb k 22) (record a { no_in = false }) a) p → Prefix k a p
-    next-item : {p x b : Parser} → Prefix k a p → Element k p x (Ok tt) →
-        Comma x b → p.token.start < b.token.start → Prefix k a b
-
-abbrev pub Added : ℕ → Parser → ℕ → Parser → Type 0
-Added k a before x = (p : Parser) × Prefix k a p × before ≡ p.token.start × Element k p x (Ok tt)
-
-abbrev pub Closing : ℕ → Parser → Parser → Parser → Step → Type 0
-Closing k a x b r = Expect k (record x { no_in = a.no_in }) b r
-
-pub data Items (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
-    ended : {p b : Parser} {r : Step} → Prefix k a p → ¬ (Inside k p) → Closing k a p b r → Items k a b r
-    final-item : {p x b : Parser} {r : Step} → Prefix k a p → Element k p x (Ok tt) →
-        ¬ (x.token.kind ≡ 28) → Closing k a x b r → Items k a b r
-    failed-item : {p b : Parser} {e : Diagnostic} → Prefix k a p → Element k p b (Err e) → Items k a b (Err e)
-    stalled-item : {p x b : Parser} {e : Diagnostic} → Prefix k a p → Element k p x (Ok tt) →
-        Comma x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Items k a b (Err e)
 
 pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
     literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary ctor a b (Ok tt)

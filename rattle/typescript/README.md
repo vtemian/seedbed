@@ -598,6 +598,12 @@ and nullable types, `this` predicates, arrays and indexed access.
 Only the indexed form needs an inner type call. Adding that obligation
 to the array branch broke the proof.
 
+[ItemReplay](specs/ItemReplay.antt) transports groups, arguments,
+array elements and object properties. This preserves holes and
+distinguishes property calls from expression calls, including spread
+operands. Keeping only the last failed item lost the earlier calls and
+broke the list proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

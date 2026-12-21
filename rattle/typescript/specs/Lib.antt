@@ -72,6 +72,7 @@ pub mod Arrows
 pub mod Assignments
 pub mod Links
 pub mod AtomStart
+pub mod ItemRules
 pub mod Atoms
 pub mod Classes
 pub mod Modules
@@ -180,4 +181,5 @@ pub mod AnnotationReplay
 pub mod DocReplay
 pub mod TupleReplay
 pub mod TypeFormReplay
+pub mod ItemReplay
 pub mod Induction
