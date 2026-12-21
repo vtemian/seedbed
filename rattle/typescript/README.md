@@ -851,6 +851,12 @@ It tracks whether `static` has appeared and distinguishes emitting
 nodes from lookahead. Testing for `type` instead of a repeated
 `static` in Rattle broke the proof.
 
+[TypeSignatureProof](specs/TypeSignatureProof.antt) connects generics,
+parameters, return annotations and accessor bodies to their linked
+runs. It compares early errors, the member terminator and restored
+contexts. Testing for an opening brace in place of the forbidden
+arrow in Rattle broke the proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

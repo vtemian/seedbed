@@ -109,4 +109,5 @@ pub mod ExportBindingProof
 pub mod ExportProof
 pub mod EnumProof
 pub mod ModifierPath
+pub mod TypeSignatureProof
 pub mod Induction
