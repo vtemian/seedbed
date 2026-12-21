@@ -293,6 +293,8 @@ def memo_access(target):
 
 
 def cached_calls(target):
+    paths(target, "parser", "stop_growth", "fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool",
+          "StopGrowth", "Stop", "stop_model", ("-then-end-pos",), ("state.now", "rule", "pos", "end"))
     for function, model, branches in (("memoized", "Simple", ("-in_err-found",)), ("left_recursive", "Left", ())):
         signature = f"""fn {function}(
     source: &[u8],
@@ -1444,7 +1446,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
-               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached")
+               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

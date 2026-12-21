@@ -814,6 +814,11 @@ same branch, then checks the exact answer and unchanged parser state.
 An `Unknown` entry runs a new parse or starts the growth loop. Those
 paths need separate proofs.
 
+`linked/StopGrowth.antt` checks the stopping decision for every rule,
+position and candidate end. Only a primary expression with an end
+different from the start can stop early. A following dot, opening
+parenthesis or opening square bracket keeps the loop going.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the

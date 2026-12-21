@@ -105,6 +105,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("#[inline(always)]\nfn memoized(", linked)
         self.assertIn("#[inline]\nfn left_recursive(", linked)
         self.assertEqual(linked.count("use Rattle.seedbed_python.specs.Cached as cached"), 1)
+        self.assertIn("ensures model { stopgrowth.Stop state.now rule pos end result }", linked)
+        for suffix in ("-then-end-pos", ""):
+            clause = f"parser-stop_growth-returns{suffix}-clause-model known = stop_model"
+            self.assertIn(clause + " known.args.state.now known.args.rule known.args.pos known.args.end _",
+                          self.lib.read_text())
         for function, model, suffix in (("memoized", "Simple", "-in_err-found"), ("memoized", "Simple", ""),
                                         ("left_recursive", "Left", "")):
             self.assertIn(f"cached.{model} source.now state.old state.new pos budget rule result", linked)
