@@ -1216,6 +1216,13 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
+`tools/native_rules.py` links 17 arms in six dispatch groups to the
+extracted group methods. The proof composes the child's parser state
+and result with the conversion actually used in that arm. It covers
+ten pattern rules, the three keyword statements, `augassign`,
+`func_type_comment`, `fstring_conversion` and `t_lookahead`.
+The contracts impose no agreement condition on other arms.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current

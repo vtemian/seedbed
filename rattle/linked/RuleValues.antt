@@ -1,3 +1,4 @@
+from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
 from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
 from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
@@ -7,6 +8,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-b
 from ml.Base.Data use Prod-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con, PUnit-coded
+from ml.Proofs.Parser.KvBase use PairFnT
 from ml.SeedbedPython.FunsPart001 use matched, seedbed_python-parser-no_match' as miss
 from ml.SeedbedPython.FunsPart023 use from_node, from_nodes, from_pairs
 from ml.SeedbedPython.FunsPart024 use from_lookahead, from_operator, from_parameter, from_slash-defaults,
@@ -16,12 +18,13 @@ from ml.SeedbedPython.Types use closed-4c3c02e4a4fe as Found, closed-c5df1833842
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Actions use follow, state_code
 from Rattle.seedbed_python.specs.Arena use word_code, vector
-from Rattle.seedbed_python.specs.Early use flow
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Early use flow, code
 from Rattle.seedbed_python.specs.Results use Agrees, Returns, result, transport, Word
 from RattleGenerated.Prelude use Result, Ok, Err, Option, Some, None, List
-from std.Path use refl, ◌≡◌
+from std.Path use refl, subst, sym, ◌≡◌
 
 abbrev Step : Type 0 → Type 0
 Step X = Result (Option (rt.parser-Hit X)) rt.error-ParseError
@@ -32,7 +35,7 @@ Input A = Returned (Maybe (model.seedbed_python-parser-Hit A)) model.ParseError
 abbrev view : {A X : Type 0} → (A → X) → Input A → Step X
 view f = result (project.optional (project.parser-Hit f)) project.error-ParseError
 
-abbrev Out : Type 0
+abbrev pub Out : Type 0
 Out = Step rt.parser-RuleValue
 
 abbrev output : Answer → Out
@@ -175,3 +178,43 @@ Pairs = Link (pair (vector key_code key) ids) from_pairs
 pub from_pairs_model : Maps (both rt.parser-RuleValue.Pairs) Pairs
 from_pairs_model = certify (product (Vec-coded ⦃cα = key_code⦄) ids_code) (pair (vector key_code key) ids)
     (both model.RuleValue-pairs-con) (both rt.parser-RuleValue.Pairs) (λ _. refl)
+
+abbrev pub Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Domain : Type 1
+Domain = List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+
+abbrev pub Free : Domain
+Free _ _ _ _ _ _ = Unit {0}
+
+abbrev pub Call : PairFnT model.RuleValue ⦃cT = model.RuleValue-coded⦄ → Domain
+Call = Model model.RuleValue-coded project.parser-RuleValue
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (op : Input A → Run) (child : PairFnT A ⦃cT = a⦄) where
+  abbrev c_step : Coded (Input A)
+  c_step = code (Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = a⦄⦄)
+
+  abbrev finish : Input A × model.Parser → model.closed-0b0de682a308
+  finish pair = bind ⦃cα = answer_code⦄ ⦃cβ = state_code answer_code⦄ (op pair.0)
+      (λ v. returned ⦃cα = state_code answer_code⦄ (v, pair.1))
+
+  abbrev lift : PairFnT model.RuleValue ⦃cT = model.RuleValue-coded⦄
+  lift src s p d = bind ⦃cα = state_code c_step⦄ ⦃cβ = state_code answer_code⦄ (child src s p d) finish
+
+  pub dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (v : Step X) (r : Out) →
+      Model a f child xs old new i d v → Link f op v r → Call lift xs old new i d r
+  dispatch xs old new i d v r parsed linked src s p depth bytes same pos budget =
+      let a = parsed src s p depth bytes same pos budget in
+      let b = linked a.0.0 (λ u. (a.2 u).0) in
+      let c = state_code answer_code in
+      ((b.0, a.0.1), follow (state_code c_step) c (child src s p depth) a.0 finish _ a.1
+          (follow answer_code c (op a.0.0) b.0 _ _ b.1 refl), λ u. (b.2 u, (a.2 u).1))
+
+abbrev pub Cases : {K : Type 0} → (K → Domain) → Type 0
+Cases {K} rule = (k : K) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((arm : K) × (v : Out) × (k ≡ arm) × (r ≡ v) × rule arm xs old new i d v) → rule k xs old new i d r
+
+pub select : {K : Type 0} (rule : K → Domain) → Cases rule
+select rule k xs old new i d r h =
+    subst (λ u. u) (λ u. rule (sym h.2 u) xs old new i d (sym h.3 u)) h.4

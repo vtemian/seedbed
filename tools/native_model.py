@@ -16,6 +16,7 @@ import native_file
 import native_guards
 import native_keywords
 import native_lists
+import native_rules
 import native_types
 import native_xid
 import port_chunks
@@ -201,6 +202,8 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
         header = f"impl {owner} {{\n"
         if start not in text:
             text = link.replace_once(text, header, start + header)
+        if header + anchor in text:
+            anchor = header + anchor
         function = f"impl-{owner}-{function}"
     elif "#[inline]\n" + anchor in text:
         anchor = "#[inline]\n" + anchor
@@ -1203,7 +1206,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable"))
+                       "ByteResults", "DispatchTable", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -1250,6 +1253,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     signed_numbers(target)
     complex_numbers(target)
     rule_values(target)
+    native_rules.attach(target, paths)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

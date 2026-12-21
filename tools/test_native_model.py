@@ -10,6 +10,7 @@ import native_guards
 import native_keywords
 import native_lists
 import native_model
+import native_rules
 import native_xid
 import port_runtime
 
@@ -55,6 +56,39 @@ class ImplementationLinks(unittest.TestCase):
             for suffix in ("-in_err-step", ""):
                 goal = f"parser-from_{name}-returns{suffix}-clause-model"
                 self.assertIn(f"{goal} known = from_{name}_model known.args.step _", proof)
+
+    def test_dispatch_uses_the_child_state_and_the_conversion_for_each_covered_arm(self):
+        source = self.root / "src/parser/dispatch.rt"
+        original = (native_model.link.RATTLE / "src/parser/dispatch.rt").read_text()
+        source.write_text(original)
+        specs = self.root / "specs"
+        specs.mkdir()
+        native_rules.attach(self.root, native_model.paths)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/dispatch", original).split(),
+                         port_runtime.erase("parser/dispatch", linked).split())
+        proof = self.lib.read_text()
+        models = (specs / "RuleCalls.antt").read_text()
+        self.assertEqual(models.count(" = Call ("), 17)
+        self.assertEqual(proof.count("rule_call "), 17)
+        for owner, names in native_rules.RULES.items():
+            block = linked.split(f"impl {owner} {{", 1)[1].split("\n}", 1)[0]
+            self.assertIn(f"ensures model {{ rulecalls.{owner} self source.now state.old state.new pos budget", block)
+            body = proof.split(f"known = select_{owner} ", 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(body.count("way.value-is"), block.count("Self::"))
+            for name in names:
+                self.assertIn(f"way.{name.replace('-', '_')}.ensures.model", body)
+        self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
+        self.assertIn("way.from_operator.ensures.model", proof)
+        self.assertIn("way.from_lookahead.ensures.model", proof)
+
+    def test_dispatch_rejects_transposed_parser_calls(self):
+        source = self.root / "src/parser/dispatch.rt"
+        original = (native_model.link.RATTLE / "src/parser/dispatch.rt").read_text()
+        source.write_text(re.sub("parse_(real|imaginary)_number", lambda m:
+            "parse_real_number" if m[1] == "imaginary" else "parse_imaginary_number", original))
+        with self.assertRaisesRegex(ValueError, "RealNumber calls parse_imaginary_number"):
+            native_rules.attach(self.root, native_model.paths)
 
     def test_soft_words_link_the_whole_span_and_all_three_comparison_exits(self):
         source = self.root / "src/parser.rt"
