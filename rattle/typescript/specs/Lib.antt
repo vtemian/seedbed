@@ -118,4 +118,5 @@ pub mod FunctionProbeProof
 pub mod CallableProof
 pub mod SeparatedProof
 pub mod UnionProof
+pub mod InferProof
 pub mod Induction

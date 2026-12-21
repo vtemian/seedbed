@@ -907,6 +907,12 @@ agreement including the guarded lookahead and errors 1385 through
 1388. Replacing the intersection code 1387 with 1385 in Rattle
 failed the constituent proof.
 
+[InferProof](specs/InferProof.antt) compares the name, optional
+constraint, rollback and both output wrappers of an `infer` type.
+It uses the constraint child even when the parser discards its
+result. Testing for a colon instead of a question mark in Rattle
+broke both successful constraint branches.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
