@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, true, false, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Leading, empty, skip, Look, found
+from Rattle.seedbed_typescript.specs.Tokens use SingleLine
+use Rattle.seedbed_typescript.specs.RawProof as raw
+
+abbrev Visible : Token → Type 0
+Visible t = t.code ≡ 0 → (t.kind < 2) ⊎ (8 < t.kind)
+
+abbrev Trivia : List ℕ → Token → Bool → Bool → Type 0
+Trivia s t old new =
+    2 ≤ t.kind × t.kind ≤ 8 × t.code ≡ 0 ×
+    ((new ≡ true) ↔ ((old ≡ true) ⊎ (t.kind ≡ 4) ⊎ (t.kind ≡ 3 × ¬ (SingleLine s t.start t.end))))
+
+data Read (s : List ℕ) (out : Token) (line : Bool) : ℕ → Bool → Type 0 where
+    stop : {i : ℕ} {old : Bool} → Raw s i out → Visible out → old ≡ line → Read s out line i old
+    more : {i : ℕ} {old new : Bool} {t : Token} →
+        Raw s i t → Trivia s t old new → Read s out line t.end new → Read s out line i old
+
+rewind : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} →
+    Leading s start i old → Read s t line i old → Read s t line start false
+rewind empty r = r
+rewind (skip pre d lo hi clean next) r =
+    rewind pre (more d (lo, hi, clean, rw d.0 next) r)
+
+read : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} →
+    Look s start t line → Read s t line start false
+read (found pre d sig) = rewind pre (stop d sig.6 refl)
+
+same-read : {s : List ℕ} {t u : Token} {a b : Bool} {i : ℕ} {old : Bool} →
+    Read s t a i old → Read s u b i old → t ≡ u × a ≡ b
+same-read (stop x _ p) (stop y _ q) = (raw.unique x y, grind only (p, q))
+same-read (stop x visible _) (more y trivia _) = absurd (grind only (raw.unique x y, visible, trivia))
+same-read (more x trivia _) (stop y visible _) = absurd (grind only (raw.unique x y, visible, trivia))
+same-read {s} {u = u} {b = b} (more {new = m} {t} x h p) (more y k q) =
+    let tail : Read s u b t.end m = grind only (raw.unique x y, h.3, k.3, q) in
+    same-read p tail
+
+pub unique : {s : List ℕ} {i : ℕ} {t u : Token} {a b : Bool} →
+    Look s i t a → Look s i u b → t ≡ u × a ≡ b
+unique left right = same-read (read left) (read right)
+
+abbrev pub Exact : List ℕ → ℕ → Token → Bool → Type 0
+Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b)
+
+pub exact : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} → Look s i t a → Exact s i t a
+exact d = (d, λ _ _ other. unique d other)

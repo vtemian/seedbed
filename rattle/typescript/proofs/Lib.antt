@@ -31,6 +31,7 @@ use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Whitespace as ws
 use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.TokenProof as tokenProof
+use Rattle.seedbed_typescript.specs.LookProof as look
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
@@ -163,7 +164,7 @@ parser-significant-loop-t-preserved known =
 
 pub parser-significant-returns-then-code-ne0-clause-trace {𝓁} : parser-significant-returns-then-code-ne0-clause-trace-goal {𝓁}
 parser-significant-returns-then-code-ne0-clause-trace known =
-    scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements)
+    look.exact (scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements))
 
 statement-roots : {initial stop : Parser} → program.Prefix initial stop →
     (nodes : List Node) → Preserves stop.nodes nodes →
@@ -277,7 +278,7 @@ parser-impl-Parser-a-nth-loop-count-init known = (grind, grind, grind, predict.h
 pub parser-impl-Parser-a-nth-loop-count-preserved {𝓁} : parser-impl-Parser-a-nth-loop-count-preserved-goal {𝓁}
 parser-impl-Parser-a-nth-loop-count-preserved known =
     (grind, grind, grind with_elements,
-       rw known.count.is (predict.next known.loop-count.invariant.3 known.significant-token.ensures.trace))
+       rw known.count.is (predict.next known.loop-count.invariant.3 known.significant-token.ensures.trace.0))
 
 pub parser-expression-contextual_operand-returns-clause-prediction {𝓁} :
     parser-expression-contextual_operand-returns-clause-prediction-goal {𝓁}
@@ -348,7 +349,7 @@ parser-types-starts_argument-loop-token-init known = (predict.start, grind)
 pub parser-types-starts_argument-loop-token-preserved {𝓁} :
     parser-types-starts_argument-loop-token-preserved-goal {𝓁}
 parser-types-starts_argument-loop-token-preserved known =
-    (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.significant-token.ensures.trace, grind)
+    (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.significant-token.ensures.trace.0, grind)
 
 pub parser-expression-type_args-returns-then-code-eq2321-clause-run {𝓁} :
     parser-expression-type_args-returns-then-code-eq2321-clause-run-goal {𝓁}

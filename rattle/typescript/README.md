@@ -603,6 +603,11 @@ through the shorter one’s end byte. At equal end bytes their token lists
 are equal. The public tokenizer requires the unique full trace followed by
 one EOF token. Letting the loop take a step at EOF broke the conversion.
 
+[LookProof](specs/LookProof.antt) shows that the parser’s significant
+token and newline flag are unique from any starting byte. Only clean
+trivia may be skipped. An erroneous comment or conflict marker stays
+visible. Inverting the line test for block comments broke the loop proof.
+
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The

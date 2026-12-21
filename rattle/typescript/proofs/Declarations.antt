@@ -171,7 +171,7 @@ parser-declaration-class_start-loop-token-init known =
 pub parser-declaration-class_start-loop-token-preserved :
     needs.parser-declaration-class_start-loop-token-preserved-goal
 parser-declaration-class_start-loop-token-preserved known =
-    predict.skip-modifier known.loop-token.invariant (grind) (grind) known.significant-next.ensures.trace
+    predict.skip-modifier known.loop-token.invariant (grind) (grind) known.significant-next.ensures.trace.0
 
 pub parser-declaration-class_member-returns-then-not-class_start-clause-derivation :
     needs.parser-declaration-class_member-returns-then-not-class_start-clause-derivation-goal

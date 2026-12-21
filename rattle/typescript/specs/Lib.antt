@@ -21,6 +21,7 @@ pub mod Whitespace
 pub mod Comments
 pub mod RawProof
 pub mod TokenProof
+pub mod LookProof
 pub mod Names
 pub mod Grammar
 pub mod Prediction

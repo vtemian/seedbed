@@ -20,6 +20,7 @@ use statement::*;
 use types::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.LookProof as look };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
@@ -135,7 +136,7 @@ fn previous_character(s: &[u8], end: usize) -> usize
 
 #[total]
 fn significant(s: &[u8], start: usize) -> (Token, bool)
-    ensures trace { lexeme.Look s.now start result.0 result.1 }
+    ensures trace { look.Exact s.now start result.0 result.1 }
     ensures { stream.Significant (length s.now) start result.0 }
 {
     let mut i = start;
