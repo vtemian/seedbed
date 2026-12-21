@@ -657,6 +657,15 @@ for a rule, keep its fully qualified name, defining module and witness. Keep eac
 body, implementation and typed proof are present. The comparison with HEAD detects dropped
 alternatives, removed modes, lost source mappings and previously completed work reopened as pending.
 
+The parser stages in `manifest.tsv` are `initial` for the first verified
+grammar, `full` for a body in the expanding specification, and `shared`
+when both grammars define the same alternative. A shared row separates
+the initial and full edge lists with `|`, in that order. Each grammar
+must resolve its own calls in every supported dialect. Adding a body to
+one grammar preserves the other's coverage. The Rust fixture suites
+select the initial grammar, including shared alternatives. Implementation
+and proof coverage come from their own ledgers.
+
 `Spec.TypeScript.Initial.resultKind` assigns a result to each rule. Its
 `denote` function determines the return type of `Grammar.body Value r`.
 Use `action` to build a result from the typed children of an alternative.

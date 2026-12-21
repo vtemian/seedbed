@@ -5,7 +5,10 @@ import { compilerAnchors } from './anchors.mjs'
 import { scannerGoals } from './scanner.mjs'
 
 const compilerPhases = new Map([
-  ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'initial'], ['checker.ts', 'check'],
+  ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'parser'], ['checker.ts', 'check'],
+])
+const parserBodies = new Map([
+  ['initial', ['initial']], ['full', ['full']], ['shared', ['initial', 'full']],
 ])
 
 function rows(text, header) {
@@ -48,13 +51,13 @@ export function auditResults(manifest, text) {
     unseen.delete(rule)
     const kind = results.get(rule)
     if (body === 'pending') continue
-    assert.ok(body === 'initial' ? parserResults.has(kind) : body === kind,
+    assert.ok(parserBodies.has(body) ? parserResults.has(kind) : body === kind,
       `Wrong result kind ${kind} for ${id} in ${body}`)
   }
   assert.equal(unseen.size, 0, `Unexpected results for ${[...unseen].join(', ')}`)
 }
 
-function checkEdges(id, modes, edges, rules) {
+function checkEdges(id, modes, edges, rules, grammar) {
   for (const edge of edges.split(',')) {
     const parts = edge.split(':')
     const target = parts.pop()
@@ -70,7 +73,7 @@ function checkEdges(id, modes, edges, rules) {
     const supported = rules.get(target)
     assert.ok(supported, `Unknown rule ${target} in ${id}`)
     for (const mode of modes.split(',')) {
-      assert.ok(supported.has(mode), `Missing ${mode} body for ${target} in ${id}`)
+      assert.ok(supported[grammar].has(mode), `Missing ${mode} body for ${target} in ${id} (${grammar})`)
     }
   }
 }
@@ -79,6 +82,7 @@ export function audit(manifest, sources, anchors) {
   const alternatives = new Map()
   const rules = new Map()
   const phases = new Map()
+  const calls = []
   const entries = rows(manifest, 'id\tmodes\towner\tbody\tedges')
   let previous = ''
   for (const [id, modes, owner, body, edges] of entries) {
@@ -87,22 +91,29 @@ export function audit(manifest, sources, anchors) {
     previous = id
     assert.ok(['ts', 'tsx', 'ts,tsx'].includes(modes), id)
     assert.match(owner, /^(?:[1-9]|[1-7][0-9]|80)$/)
-    alternatives.set(id, { modes, owner, body })
+    const grammars = parserBodies.get(body)
+    const phase = grammars ? 'parser' : body
+    alternatives.set(id, { modes, owner, phase })
     const [rule] = id.split('.')
-    if (!rules.has(rule)) rules.set(rule, new Set())
-    if (body === 'initial') {
-      for (const mode of modes.split(',')) rules.get(rule).add(mode)
+    if (!rules.has(rule)) rules.set(rule, { initial: new Set(), full: new Set() })
+    if (grammars) {
+      const lists = edges.split('|')
+      assert.equal(lists.length, grammars.length, `Invalid grammar edges for ${id}`)
+      for (const [i, grammar] of grammars.entries()) {
+        for (const mode of modes.split(',')) rules.get(rule)[grammar].add(mode)
+        calls.push({ id, modes, edges: lists[i], grammar })
+      }
     } else {
       assert.ok(['pending', 'lexical', 'check'].includes(body), `Invalid body for ${id}`)
       assert.equal(edges, '-', `Unexpected edges for ${id}`)
     }
-    if (body !== 'pending') {
-      if (!phases.has(rule)) phases.set(rule, body)
-      assert.equal(phases.get(rule), body, `Mixed phases for ${rule}`)
+    if (phase !== 'pending') {
+      if (!phases.has(rule)) phases.set(rule, phase)
+      assert.equal(phases.get(rule), phase, `Mixed phases for ${rule}`)
     }
   }
-  for (const [id, modes, , body, edges] of entries) {
-    if (body === 'initial') checkEdges(id, modes, edges, rules)
+  for (const { id, modes, edges, grammar } of calls) {
+    checkEdges(id, modes, edges, rules, grammar)
   }
   const missing = new Set(alternatives.keys())
   for (const [source, anchor, modes, owner, id] of rows(sources, 'source\tanchor\tmodes\towner\tid')) {
@@ -112,8 +123,8 @@ export function audit(manifest, sources, anchors) {
     const entry = alternatives.get(id)
     assert.equal(modes, entry.modes, source)
     assert.equal(owner, entry.owner, source)
-    if (entry.body !== 'pending') {
-      assert.equal(compilerPhases.get(anchor.split('#')[0]), entry.body, `Wrong phase for ${source}`)
+    if (entry.phase !== 'pending') {
+      assert.equal(compilerPhases.get(anchor.split('#')[0]), entry.phase, `Wrong phase for ${source}`)
     }
     missing.delete(id)
   }

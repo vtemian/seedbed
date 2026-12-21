@@ -103,3 +103,33 @@ for (const edge of ['', '-', 'file,', ',file', 'file,,file', 'other:file', 'look
   'BAD', 'unknown.identifier', 'normal.', 'regex.Regex', 'normal.identifier.extra']) {
   assert.throws(() => check(initial(edge), row), /Invalid .*edge/)
 }
+
+const full = edges => initial(edges).replace('initial', 'full')
+const shared = edges => initial(edges).replace('initial', 'shared')
+for (const body of [full('normal.identifier'), shared('normal.identifier|normal.peek')]) {
+  assert.deepEqual(check(body, row), { rules: 1, alternatives: 1 })
+  assert.throws(() => check(body, lineSource.replace('line_terminator_sequence.lf', 'file.elements')),
+    /Wrong phase/)
+  assert.throws(() => check(body + 'file.other\tts,tsx\t70\tcheck\t-\n', row), /Mixed phases/)
+  for (const kind of ['node', 'items', 'delimited']) auditResults(body, resultHeader + `file\t${kind}\n`)
+  for (const kind of ['lexical', 'check']) {
+    assert.throws(() => auditResults(body, resultHeader + `file\t${kind}\n`), /Wrong result kind/)
+  }
+}
+for (const edges of ['file', 'file|', '|file', 'file||file', 'file|file|file', 'file|-', '-|file',
+  'file|unknown.identifier', 'many:|file']) {
+  assert.throws(() => check(shared(edges), row), /Invalid .*edge/)
+}
+for (const body of [initial, full]) assert.throws(() => check(body('file|file'), row), /Invalid .*edge/)
+
+const fullTargets = targets.replaceAll('initial', 'full')
+const mixedTargets = targets.replace('initial', 'full')
+const sharedTargets = targets.replaceAll(/\tinitial\t(.+)/g, '\tshared\t$1|$1')
+const count = { rules: 2, alternatives: 3 }
+assert.deepEqual(check(shared('look:statement|normal.identifier') + targets, sources), count)
+assert.deepEqual(check(shared('normal.identifier|cut:statement') + fullTargets, sources), count)
+assert.deepEqual(check(shared('statement|look:statement') + sharedTargets, sources), count)
+assert.throws(() => check(shared('statement|statement') + targets, sources), /Missing ts body.*full/)
+assert.throws(() => check(shared('statement|statement') + fullTargets, sources), /Missing ts body.*initial/)
+assert.throws(() => check(initial('statement') + mixedTargets, sources), /Missing ts body.*initial/)
+assert.throws(() => check(full('statement') + mixedTargets, sources), /Missing tsx body.*full/)

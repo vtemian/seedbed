@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import { checkNesting } from './compare_limits.mjs'
-import { checkCases, limitCases, scanCases, treeCases } from './fixtures.mjs'
+import { alternativesFor, checkCases, limitCases, scanCases, treeCases } from './fixtures.mjs'
 import { scannerDiagnostics } from './scanner.mjs'
+
+const catalog = 'id\tmodes\towner\tbody\tedges\n' +
+  'atom.a\tts\t22\tinitial\tnormal.identifier\n' +
+  'atom.b\tts,tsx\t22\tshared\tnormal.kwTrue|normal.kwTrue\n' +
+  'atom.c\ttsx\t22\tfull\tjsxTag.identifier\n' +
+  'atom.d\ttsx\t22\tpending\t-\n'
+const shared = ['atom.b', ['ts', 'tsx']]
+assert.deepEqual([...alternativesFor(catalog, 'initial')], [['atom.a', ['ts']], shared])
+assert.deepEqual([...alternativesFor(catalog, 'full')], [shared, ['atom.c', ['tsx']]])
+assert.equal(alternativesFor(catalog, 'initial', 'full', 'pending').size, 4)
+assert.equal(alternativesFor(catalog, 'check').size, 0)
 
 const alternatives = new Map([
   ['primary_expression.name', ['ts', 'tsx']],

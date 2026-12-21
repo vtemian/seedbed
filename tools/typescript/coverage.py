@@ -22,7 +22,12 @@ FILES = (
     *(f"pending_{stage}.txt" for stage in STAGES),
 )
 PREFIXES = {"scanner": "scan_", "parser": "parse_", "check": "check_"}
-MODULES = {"lexical": "scanner", "initial": "parser", "check": "check"}
+PARSER_STAGES = {
+    "initial": frozenset({"initial"}),
+    "full": frozenset({"full"}),
+    "shared": frozenset({"initial", "full"}),
+}
+MODULES = {"lexical": "scanner", "check": "check", **dict.fromkeys(PARSER_STAGES, "parser")}
 
 
 @dataclass
@@ -32,6 +37,7 @@ class Snapshot:
     pending: dict[str, list[str]]
     theorems: frozenset[str] = frozenset()
     specified: dict[str, str] = field(default_factory=dict)
+    parser_stages: dict[str, frozenset[str]] = field(default_factory=dict)
 
 
 def snapshot(files: dict[str, str]) -> Snapshot:
@@ -49,6 +55,7 @@ def snapshot(files: dict[str, str]) -> Snapshot:
         },
         theorem_rows(modes, files["theorems.txt"], specified) if "theorems.txt" in files else frozenset(),
         specified,
+        {row["id"]: PARSER_STAGES[row["body"]] for row in manifest if row.get("body") in PARSER_STAGES},
     )
 
 
@@ -219,6 +226,9 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
         for key, modes in prior.modes.items():
             if not modes <= current.modes.get(key, set()):
                 errors.append(f"Lost alternative or mode for {key}")
+        for key, stages in prior.parser_stages.items():
+            for stage in sorted(stages - current.parser_stages.get(key, frozenset())):
+                errors.append(f"Lost {stage} parser body for {key}")
         for source, key in prior.sources.items():
             if current.sources.get(source) != key:
                 errors.append(f"Lost source mapping {source} to {key}")

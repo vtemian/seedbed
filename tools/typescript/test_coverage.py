@@ -127,13 +127,52 @@ class ManifestTests(unittest.TestCase):
         "pending_proofs.txt": f"{JSX}\n{NAME}\n",
     }
 
-    def test_only_specification_advances_for_initial_body(self) -> None:
-        current = snapshot(self.files)
+    def parser_snapshot(self, status: str) -> Snapshot:
+        manifest = self.files["manifest.tsv"].replace("initial", status)
+        return snapshot({**self.files, "manifest.tsv": manifest})
+
+    def test_only_specification_advances_for_parser_bodies(self) -> None:
+        for status in ("initial", "full", "shared"):
+            with self.subTest(status=status):
+                current = self.parser_snapshot(status)
+                done = completed(current, self.ledger, {self.line})
+                self.assertEqual(current.specified[NAME], "parser")
+                self.assertEqual(done["spec"], {self.line, NAME})
+                self.assertEqual(done["functions"], {self.line})
+                self.assertEqual(done["proofs"], {self.line})
+                self.assertEqual(check(current, done), [])
+
+    def test_parser_stages_can_grow_without_losing_existing_bodies(self) -> None:
+        for before, after, lost in [
+            ("initial", "shared", []), ("full", "shared", []), ("shared", "shared", []),
+            ("initial", "full", ["initial"]), ("full", "initial", ["full"]),
+            ("shared", "initial", ["full"]), ("shared", "full", ["initial"]),
+            ("shared", "lexical", ["full", "initial"]), ("full", "check", ["full"]),
+        ]:
+            with self.subTest(before=before, after=after):
+                prior = self.parser_snapshot(before)
+                current = self.parser_snapshot(after)
+                done = completed(current, self.ledger, {self.line})
+                expected = [f"Lost {stage} parser body for {NAME}" for stage in lost]
+                self.assertEqual(check(current, done, prior), expected)
+
+    def test_sibling_cannot_replace_a_full_body(self) -> None:
+        prior = self.parser_snapshot("shared")
+        manifest = self.files["manifest.tsv"].replace("pending\t-", "full\tjsxTag.identifier")
+        current = snapshot({**self.files, "manifest.tsv": manifest, "pending_spec.txt": ""})
         done = completed(current, self.ledger, {self.line})
-        self.assertEqual(done["spec"], {self.line, NAME})
-        self.assertEqual(done["functions"], {self.line})
-        self.assertEqual(done["proofs"], {self.line})
         self.assertEqual(check(current, done), [])
+        self.assertEqual(check(current, done, prior), [f"Lost full parser body for {NAME}"])
+
+    def test_reopening_shared_body_loses_both_parser_stages(self) -> None:
+        prior = self.parser_snapshot("shared")
+        current = self.parser_snapshot("pending")
+        current.pending["spec"].append(NAME)
+        done = completed(current, self.ledger, {self.line})
+        self.assertEqual(check(current, done, prior), [
+            f"Reopened spec entry {NAME}", f"Lost full parser body for {NAME}",
+            f"Lost initial parser body for {NAME}",
+        ])
 
     def test_check_stages_advance_independently(self) -> None:
         key = "duplicate_jsx_attribute.repeated_name"
@@ -159,6 +198,7 @@ class ManifestTests(unittest.TestCase):
         for body, module, prefix in [
             ("check", "parser", "parse"), ("check", "scanner", "scan"),
             ("initial", "check", "check"), ("lexical", "check", "check"),
+            ("full", "scanner", "scan"), ("shared", "check", "check"),
         ]:
             manifest = f"id\tmodes\towner\tbody\tedges\nlabels.name\ttsx\t70\t{body}\t-\n"
             files = {"manifest.tsv": manifest, "sources.tsv": "source\tid\n"}

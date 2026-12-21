@@ -88,23 +88,43 @@ example : sample (r := .expression) ⟨"assignment", by decide⟩
     (.within (.classBody true) (.look (.within (.functionBody .ordinary) (.tok .normal .identifier)))) =
     some ["scope(classBodyExported):look:scope(functionBodyOrdinary):normal.identifier"] := by decide +kernel
 
+private def parserEntry {r : Rule} (label : String) (initial full : Info r) : String × String :=
+  let early := edgesFor label initial
+  let late := edgesFor label full
+  match early, late with
+  | [], [] => ("pending", "-")
+  | _, [] => ("initial", String.intercalate "," early)
+  | [], _ => ("full", String.intercalate "," late)
+  | _, _ => ("shared", String.intercalate "," early ++ "|" ++ String.intercalate "," late)
+
+private def accessInfo (target : Target) : Info .left_hand_side :=
+  let label : Spec.TypeScript.Alternative .left_hand_side := ⟨"property", by decide⟩
+  ⟨[label], [⟨label, [], target⟩]⟩
+
+example : parserEntry "property" (accessInfo (.tok .normal .dot)) (accessInfo (.peek .normal)) =
+    ("shared", "normal.dot|normal.peek") := by decide +kernel
+example : parserEntry "property" {} (accessInfo (.ref .type)) =
+    ("full", "type") := by decide +kernel
+example : parserEntry "call" {} (accessInfo (.ref .type)) =
+    ("pending", "-") := by decide +kernel
+
+private def describeGrammar {Out} (g : Grammar Out) (rule : Rule) : IO (Info rule) :=
+  match Graph.describe g rule with
+  | .error message => throw (IO.userError s!"{ruleName rule} {message}")
+  | .ok info => pure info
+
 def main : IO Unit := do
   let mut rows := []
   for (key, rule) in inventory do
-    let info ← match Graph.describe grammar rule with
-      | .error message => throw (IO.userError s!"{ruleName rule} {message}")
-      | .ok info => pure info
+    let initial ← describeGrammar grammar rule
     for a in rule.alts do
-      let edges := edgesFor a.label info
+      let (stage, calls) := parserEntry a.label initial {}
       let checked := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
       let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
-      let parsed := info.labels.any fun label => label.val == a.label
+      let parsed := stage != "pending"
       if checked && (parsed || lexical) || parsed && lexical then
         throw (IO.userError s!"Multiple phases for {key}.{a.label}")
-      let status := if checked then "check"
-        else if lexical then "lexical"
-        else if parsed then "initial" else "pending"
-      let calls := if edges.isEmpty then "-" else String.intercalate "," edges
+      let status := if checked then "check" else if lexical then "lexical" else stage
       rows := s!"{key}.{a.label}\t{modesText a.modes}\t{a.owner}\t{status}\t{calls}" :: rows
   IO.println "id\tmodes\towner\tbody\tedges"
   for row in rows.mergeSort do IO.println row

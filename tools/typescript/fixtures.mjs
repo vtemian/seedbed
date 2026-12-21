@@ -58,20 +58,25 @@ function suitePaths(directory) {
   return paths
 }
 
-function inventory(...bodies) {
-  const catalog = readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8')
+export function alternativesFor(catalog, ...bodies) {
   const alternatives = new Map()
+  const stages = new Set(bodies)
+  if (stages.has('initial') || stages.has('full')) stages.add('shared')
   for (const row of catalog.trimEnd().split('\n').slice(1)) {
     const [id, modes, , body] = row.split('\t')
-    if (bodies.includes(body)) alternatives.set(id, modes.split(','))
+    if (stages.has(body)) alternatives.set(id, modes.split(','))
   }
   return alternatives
+}
+
+function inventory(...bodies) {
+  return alternativesFor(readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8'), ...bodies)
 }
 
 export function scannerFixtures(only) {
   const directory = join(root, 'resources/scan')
   const paths = suitePaths(directory).filter(path => path !== 'cases.tsv')
-  const alternatives = inventory('lexical', 'initial', 'pending')
+  const alternatives = inventory('lexical', 'initial', 'full', 'pending')
   const cases = scanCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), paths, alternatives, only)
   return Array.from(cases, ([path, requests]) => ({
     path, bytes: readFileSync(join(directory, path)), requests,
