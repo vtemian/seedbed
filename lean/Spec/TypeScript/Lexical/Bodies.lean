@@ -3,6 +3,7 @@ import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Punctuator
 import Spec.TypeScript.Lexical.RegexpLiteral
 import Spec.TypeScript.Lexical.StringLiteral
+import Spec.TypeScript.Lexical.TemplatePiece
 import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
@@ -242,6 +243,28 @@ private def regexpLiteralCase (src : Source) (pos : Nat) :
     if lit.span.stop = lit.close + 1 then ⟨"bare", by decide⟩ else ⟨"flagged", by decide⟩
   return (label, lit.span.stop)
 
+private def templateEscapeCase (src : Source) (pos : Nat) :
+    Option (Alternative .template_escape × Nat) := do
+  let .ok (some u) := templateEscape src pos true | none
+  let label : Alternative .template_escape ← match u with
+    | .invalid _ _ => some ⟨"invalid", by decide⟩
+    | .decoded ch => match ch.kind with
+      | .raw => none
+      | .simple => some ⟨"simple", by decide⟩
+      | .identity => some ⟨"identity", by decide⟩
+      | .hex => some ⟨"hex", by decide⟩
+      | .fixed => some ⟨"fixed", by decide⟩
+      | .braced => some ⟨"braced", by decide⟩
+      | .continuation => some ⟨"continuation", by decide⟩
+  return (label, u.next)
+
+private def templateCase {r : Rule} (read : Source → Nat → Bool → TemplateLiteralResult)
+    (src : Source) (pos : Nat) : Option (Alternative r × Nat) := do
+  let .ok (some t) := read src pos true | none
+  let kind := if t.flags.issue.isSome then "invalid_escape" else "valid"
+  let label ← r.choices.find? fun a => a.val == kind
+  return (label, t.span.stop)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -355,7 +378,27 @@ def lexicalBodies : List LexicalBody :=
      [(⟨"identifier_parts", by decide⟩, Lexical.utf8_text "g0π")], by decide +kernel⟩,
    ⟨.regexp_literal, regexpLiteralCase,
      [(⟨"bare", by decide⟩, Lexical.utf8_text "/=x/"),
-      (⟨"flagged", by decide⟩, Lexical.utf8_text "/[/]/gi")], by decide +kernel⟩]
+      (⟨"flagged", by decide⟩, Lexical.utf8_text "/[/]/gi")], by decide +kernel⟩,
+   ⟨.template_escape, templateEscapeCase,
+     [(⟨"simple", by decide⟩, Lexical.utf8_text "\\n"),
+      (⟨"identity", by decide⟩, Lexical.utf8_text "\\`"),
+      (⟨"hex", by decide⟩, Lexical.utf8_text "\\x61"),
+      (⟨"fixed", by decide⟩, Lexical.utf8_text "\\uD800"),
+      (⟨"braced", by decide⟩, Lexical.utf8_text "\\u{1F350}"),
+      (⟨"continuation", by decide⟩, [92, 13, 10]),
+      (⟨"invalid", by decide⟩, Lexical.utf8_text "\\u{110000}")], by decide +kernel⟩,
+   ⟨.no_substitution_template, templateCase noSubstitutionTemplate,
+     [(⟨"valid", by decide⟩, Lexical.utf8_text "`\\${a}`"),
+      (⟨"invalid_escape", by decide⟩, Lexical.utf8_text "`\\377`")], by decide +kernel⟩,
+   ⟨.template_head, templateCase templateHead,
+     [(⟨"valid", by decide⟩, Lexical.utf8_text "`\\u0061${"),
+      (⟨"invalid_escape", by decide⟩, Lexical.utf8_text "`\\x1${")], by decide +kernel⟩,
+   ⟨.template_middle, templateCase templateMiddle,
+     [(⟨"valid", by decide⟩, Lexical.utf8_text "}\r\n${"),
+      (⟨"invalid_escape", by decide⟩, Lexical.utf8_text "}\\8${")], by decide +kernel⟩,
+   ⟨.template_tail, templateCase templateTail,
+     [(⟨"valid", by decide⟩, Lexical.utf8_text "}🍐`"),
+      (⟨"invalid_escape", by decide⟩, Lexical.utf8_text "}\\u{}`")], by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)

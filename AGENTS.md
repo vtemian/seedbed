@@ -146,7 +146,7 @@ The parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 284 alternatives across 67 rules, including the lexical rules and the duplicate
+tracks 299 alternatives across 72 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -245,6 +245,15 @@ first byte of a middle or tail. A comment before that brace is leading trivia.
 The same text after it belongs to the literal. Each fragment keeps its raw
 line endings. The cooked value turns CR and CRLF into LF and removes escaped
 line endings.
+
+Lean's `templateLiteral` reads from a backtick or a continuation brace.
+The first scan at a backtick defers malformed escapes until a delimiter is found.
+An untagged continuation reports the first error immediately. In a tagged
+template, `templateEscape` keeps the offending bytes and `TemplateLiteral.flags`
+records the first issue. `templateLiteral_replay` reconstructs the cooked UTF-16
+units from the body range. `templateLiteral_braces` proves that each brace
+delimiting a substitution belongs to exactly one fragment when the surrounding
+ranges cover the rest of the source.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.

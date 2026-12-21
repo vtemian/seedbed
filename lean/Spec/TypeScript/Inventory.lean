@@ -16,6 +16,7 @@ inductive Rule where
   | line_continuation | legacy_escape | hex_escape | escape_sequence | string_character | string_literal
   | punctuator | optional_chain_punctuator | division_punctuator | type_open | type_close | type_prefix
   | regexp_escape | regexp_class | regexp_body | regexp_flags | regexp_literal
+  | template_escape | no_substitution_template | template_head | template_middle | template_tail
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -89,6 +90,10 @@ def Rule.alts : Rule → List Entry
   | .regexp_body => group 12 .both ["sequence"]
   | .regexp_flags => group 12 .both ["identifier_parts"]
   | .regexp_literal => group 12 .both ["bare", "flagged"]
+  | .template_escape =>
+      group 13 .both ["simple", "identity", "hex", "fixed", "braced", "continuation", "invalid"]
+  | .no_substitution_template | .template_head | .template_middle | .template_tail =>
+      group 13 .both ["valid", "invalid_escape"]
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
