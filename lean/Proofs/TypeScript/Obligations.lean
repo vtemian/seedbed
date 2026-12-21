@@ -1,3 +1,5 @@
+import Spec.TypeScript.Grammar
+import Spec.TypeScript.Graph
 import Spec.TypeScript.Inventory
 
 namespace Proofs.TypeScript
@@ -198,6 +200,11 @@ theorem implementations_valid :
 inductive ProofScope where
   | whole (rule : Spec.TypeScript.Rule)
   | selected (rule : Spec.TypeScript.Rule) (choices : List (Spec.TypeScript.Alternative rule))
+
+def ProofScope.initial (r : Spec.TypeScript.Rule) : ProofScope :=
+  .selected r (match Spec.TypeScript.Initial.Graph.describe Spec.TypeScript.Initial.grammar r with
+    | .ok info => info.labels
+    | .error _ => [])
 
 def ProofScope.rule : ProofScope → Spec.TypeScript.Rule
   | .whole r | .selected r _ => r
@@ -404,12 +411,12 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.parser_node⟩,
    ⟨none, `seedbed_typescript.parser.Parser.parser_ident_spec, `Proofs.TypeScript.Parser.Identifier,
     `seedbed_typescript.coverage.parser_ident⟩,
-   ⟨some (.selected .type_parameter [⟨"plain", by decide⟩]),
+   ⟨some (.initial .type_parameter),
     `seedbed_typescript.parser.types.parse_type_parameter_spec, `Proofs.TypeScript.Parser.TypeParameter,
     `seedbed_typescript.coverage.parse_type_parameter⟩,
    ⟨none, `seedbed_typescript.parser.Parser.parser_take_spec, `Proofs.TypeScript.Parser.Take,
     `seedbed_typescript.coverage.parser_take⟩,
-   ⟨some (.whole .type_parameters), `seedbed_typescript.parser.types.parse_type_parameters_spec,
+   ⟨some (.initial .type_parameters), `seedbed_typescript.parser.types.parse_type_parameters_spec,
     `Proofs.TypeScript.Parser.TypeParameters, `seedbed_typescript.coverage.parse_type_parameters⟩,
    ⟨none, `seedbed_typescript.token.Token.preceding_line_break_spec,
     `Proofs.TypeScript.Lexical.LineBreak, `seedbed_typescript.coverage.preceding_line_break⟩,
@@ -417,13 +424,13 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.NameRole, `seedbed_typescript.coverage.accepts⟩,
    ⟨none, `seedbed_typescript.parser.look_same_line_spec, `Proofs.TypeScript.Parser.Look,
     `seedbed_typescript.coverage.look_same_line⟩,
-   ⟨some (.whole .type), `seedbed_typescript.parser.types.parse_type_spec,
+   ⟨some (.initial .type), `seedbed_typescript.parser.types.parse_type_spec,
     `Proofs.TypeScript.Parser.Types, `seedbed_typescript.coverage.parse_type⟩,
-   ⟨some (.whole .type_arguments), `seedbed_typescript.parser.types.parse_type_arguments_spec,
+   ⟨some (.initial .type_arguments), `seedbed_typescript.parser.types.parse_type_arguments_spec,
     `Proofs.TypeScript.Parser.Types, `seedbed_typescript.coverage.parse_type_arguments⟩,
-   ⟨some (.whole .annotation), `seedbed_typescript.parser.types.parse_annotation_spec,
+   ⟨some (.initial .annotation), `seedbed_typescript.parser.types.parse_annotation_spec,
     `Proofs.TypeScript.Parser.Annotation, `seedbed_typescript.coverage.parse_annotation⟩,
-   ⟨some (.whole .parameter_list), `seedbed_typescript.parser.types.parse_parameter_list_spec,
+   ⟨some (.initial .parameter_list), `seedbed_typescript.parser.types.parse_parameter_list_spec,
     `Proofs.TypeScript.Parser.ParameterList, `seedbed_typescript.coverage.parse_parameter_list⟩,
    ⟨none, `seedbed_typescript.parser.cut_spec, `Proofs.TypeScript.Parser.Cut,
     `seedbed_typescript.coverage.cut⟩,
@@ -435,39 +442,39 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.primary_atom⟩,
    ⟨none, `seedbed_typescript.parser.atom.property_name_spec, `Proofs.TypeScript.Parser.PropertyName,
     `seedbed_typescript.coverage.property_name⟩,
-   ⟨some (.whole .expression), `seedbed_typescript.parser.expression.parse_expression_spec,
+   ⟨some (.initial .expression), `seedbed_typescript.parser.expression.parse_expression_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_expression⟩,
-   ⟨some (.whole .conditional_expression),
+   ⟨some (.initial .conditional_expression),
     `seedbed_typescript.parser.expression.parse_conditional_expression_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_conditional_expression⟩,
-   ⟨some (.whole .assignment_expression),
+   ⟨some (.initial .assignment_expression),
     `seedbed_typescript.parser.expression.parse_assignment_expression_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_assignment_expression⟩,
-   ⟨some (.selected .concise_body [⟨"expression", by decide⟩]),
+   ⟨some (.initial .concise_body),
     `seedbed_typescript.parser.expression.parse_concise_body_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_concise_body⟩,
-   ⟨some (.whole .arrow_function), `seedbed_typescript.parser.expression.parse_arrow_function_spec,
+   ⟨some (.initial .arrow_function), `seedbed_typescript.parser.expression.parse_arrow_function_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_arrow_function⟩,
-   ⟨some (.whole .shift), `seedbed_typescript.parser.binary.parse_shift_spec,
+   ⟨some (.initial .shift), `seedbed_typescript.parser.binary.parse_shift_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_shift⟩,
-   ⟨some (.whole .multiplicative), `seedbed_typescript.parser.binary.parse_multiplicative_spec,
+   ⟨some (.initial .multiplicative), `seedbed_typescript.parser.binary.parse_multiplicative_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_multiplicative⟩,
-   ⟨some (.whole .primary_expression),
+   ⟨some (.initial .primary_expression),
     `seedbed_typescript.parser.postfix.parse_primary_expression_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_primary_expression⟩,
-   ⟨some (.whole .left_hand_side), `seedbed_typescript.parser.postfix.parse_left_hand_side_spec,
+   ⟨some (.initial .left_hand_side), `seedbed_typescript.parser.postfix.parse_left_hand_side_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_left_hand_side⟩,
-   ⟨some (.whole .jsx_attribute), `seedbed_typescript.parser.jsx.parse_jsx_attribute_spec,
+   ⟨some (.initial .jsx_attribute), `seedbed_typescript.parser.jsx.parse_jsx_attribute_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_jsx_attribute⟩,
-   ⟨some (.whole .jsx_self_closing_element),
+   ⟨some (.initial .jsx_self_closing_element),
     `seedbed_typescript.parser.jsx.parse_jsx_self_closing_element_spec,
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_jsx_self_closing_element⟩,
-   ⟨some (.whole .variable_statement),
+   ⟨some (.initial .variable_statement),
     `seedbed_typescript.parser.«variable».parse_variable_statement_spec,
     `Proofs.TypeScript.Parser.Variable, `seedbed_typescript.coverage.parse_variable_statement⟩,
-   ⟨some (.whole .statement), `seedbed_typescript.parser.statement.parse_statement_spec,
+   ⟨some (.initial .statement), `seedbed_typescript.parser.statement.parse_statement_spec,
     `Proofs.TypeScript.Parser.Statement, `seedbed_typescript.coverage.parse_statement⟩,
-   ⟨some (.whole .file), `seedbed_typescript.parser.file.parse_file_spec,
+   ⟨some (.initial .file), `seedbed_typescript.parser.file.parse_file_spec,
     `Proofs.TypeScript.Parser.File, `seedbed_typescript.coverage.parse_file⟩,
    ⟨none, `seedbed_typescript.parser.file.end_of_file_spec,
     `Proofs.TypeScript.Parser.EndOfFile, `seedbed_typescript.coverage.end_of_file⟩,

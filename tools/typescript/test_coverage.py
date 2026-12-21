@@ -127,9 +127,16 @@ class ManifestTests(unittest.TestCase):
         "pending_proofs.txt": f"{JSX}\n{NAME}\n",
     }
 
-    def parser_snapshot(self, status: str) -> Snapshot:
-        manifest = self.files["manifest.tsv"].replace("initial", status)
-        return snapshot({**self.files, "manifest.tsv": manifest})
+    def parser_snapshot(self, status: str, proof: str = "") -> Snapshot:
+        files = {**self.files, "theorems.txt": self.ledger + proof}
+        files["manifest.tsv"] = files["manifest.tsv"].replace("initial", status)
+        if status == "shared":
+            files["manifest.tsv"] = files["manifest.tsv"].replace(
+                "normal.identifier", "normal.identifier|normal.identifier"
+            )
+            for stage in ("functions", "proofs"):
+                files[f"pending_{stage}.txt"] += f"full/{NAME}\n"
+        return snapshot(files)
 
     def test_only_specification_advances_for_parser_bodies(self) -> None:
         for status in ("initial", "full", "shared"):
@@ -141,6 +148,59 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(done["functions"], {self.line})
                 self.assertEqual(done["proofs"], {self.line})
                 self.assertEqual(check(current, done), [])
+
+    def test_initial_certificate_and_function_leave_shared_full_body_pending(self) -> None:
+        proof = (
+            f"{NAME}\t{PRIMARY}_spec\tProofs.TypeScript.Parser.Primary\t"
+            "seedbed_typescript.coverage.parse_primary_expression\n"
+        )
+        prior = self.parser_snapshot("initial", proof)
+        current = self.parser_snapshot("shared", proof)
+        registry = ImplementationTests.header + ImplementationTests.row
+        functions = implemented(registry, {PRIMARY}, specified=current.specified)
+        for stage in ("functions", "proofs"):
+            prior.pending[stage].remove(NAME)
+            current.pending[stage].remove(NAME)
+        done = completed(current, self.ledger + proof, functions | {self.line})
+        self.assertEqual(done, {stage: {self.line, NAME} for stage in STAGES})
+        self.assertEqual(check(prior, done), [])
+        self.assertEqual(check(current, done, prior), [])
+        for stage in ("functions", "proofs"):
+            current.pending[stage].remove(f"full/{NAME}")
+            self.assertEqual(check(current, done, prior), [f"Missing pending {stage} entry full/{NAME}"])
+            current.pending[stage].append(f"full/{NAME}")
+        current.pending["spec"].append(f"full/{NAME}")
+        self.assertEqual(check(current, done, prior), [f"Unknown or completed spec entry full/{NAME}"])
+
+    def test_sharing_cannot_reopen_initial_function(self) -> None:
+        prior = self.parser_snapshot("initial")
+        prior.pending["functions"].remove(NAME)
+        current = self.parser_snapshot("shared")
+        done = completed(current, self.ledger, {self.line})
+        self.assertEqual(check(current, done, prior), [f"Reopened functions entry {NAME}"])
+
+    def test_sharing_keeps_existing_full_work_under_its_qualified_id(self) -> None:
+        for before in ("full", "shared"):
+            prior = self.parser_snapshot(before)
+            current = self.parser_snapshot("shared")
+            done = completed(current, self.ledger, {self.line})
+            for stage in ("functions", "proofs"):
+                prior.pending[stage].remove(NAME if before == "full" else f"full/{NAME}")
+            self.assertEqual(check(current, done, prior), [
+                f"Reopened functions entry full/{NAME}", f"Reopened proofs entry full/{NAME}",
+            ])
+            for stage in ("functions", "proofs"):
+                current.pending[stage].remove(f"full/{NAME}")
+                done[stage].add(f"full/{NAME}")
+            self.assertEqual(check(current, done, prior), [])
+
+    def test_qualified_entries_are_exclusive_to_shared_bodies(self) -> None:
+        for status in ("initial", "full", "shared"):
+            current = self.parser_snapshot(status)
+            current.pending["functions"].append(f"full/{NAME}")
+            done = completed(current, self.ledger, {self.line})
+            reason = "Duplicate pending" if status == "shared" else "Unknown or completed"
+            self.assertEqual(check(current, done), [f"{reason} functions entry full/{NAME}"])
 
     def test_parser_stages_can_grow_without_losing_existing_bodies(self) -> None:
         for before, after, lost in [

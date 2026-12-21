@@ -695,8 +695,12 @@ when both grammars define the same alternative. A shared row separates
 the initial and full edge lists with `|`, in that order. Each grammar
 must resolve its own calls in every supported dialect. Adding a body to
 one grammar preserves the other's coverage. The Rust fixture suites
-select the initial grammar, including shared alternatives. Implementation
-and proof coverage come from their own ledgers.
+select the initial grammar, including shared alternatives. `ProofScope.initial`
+uses the alternative labels from `Initial.grammar` for the parser theorems.
+On a shared row, keep the original ID for the initial parser. Track the
+full parser separately as `full/<id>` in `pending_functions.txt` and
+`pending_proofs.txt`. A full-only row uses its plain ID. The specification
+and compiler source lists always use plain IDs.
 
 `Spec.TypeScript.Initial.resultKind` assigns a result to each rule. Its
 `denote` function determines the return type of `Grammar.body Value r`.

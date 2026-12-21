@@ -39,6 +39,16 @@ class Snapshot:
     specified: dict[str, str] = field(default_factory=dict)
     parser_stages: dict[str, frozenset[str]] = field(default_factory=dict)
 
+    def targets(self, stage: str, keys: set[str]) -> set[str]:
+        if stage == "spec":
+            return keys
+        return keys | {f"full/{key}" for key in keys if self.parser_stages.get(key) == PARSER_STAGES["shared"]}
+
+    def identity(self, stage: str, key: str) -> str:
+        if stage != "spec" and self.parser_stages.get(key) == PARSER_STAGES["full"]:
+            return f"full/{key}"
+        return key
+
 
 def snapshot(files: dict[str, str]) -> Snapshot:
     manifest = list(csv.DictReader(files["manifest.tsv"].splitlines(), delimiter="\t"))
@@ -199,6 +209,8 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
     errors = []
     available = set(current.modes)
     for stage in STAGES:
+        if stage == "functions":
+            available = current.targets(stage, available)
         done = completed[stage]
         for key in sorted(done - available):
             errors.append(f"{stage} has no prerequisite for {key}")
@@ -207,7 +219,7 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
             errors.append(f"Missing pending_{stage}.txt")
             continue
         entries = current.pending[stage]
-        expected = current.modes.keys() - done
+        expected = current.targets(stage, set(current.modes)) - done
         for key, count in Counter(entries).items():
             if count > 1:
                 errors.append(f"Duplicate pending {stage} entry {key}")
@@ -216,9 +228,11 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
         for key in sorted(expected.difference(entries)):
             errors.append(f"Missing pending {stage} entry {key}")
         if prior and prior.pending:
-            previously_done = set(prior.modes).difference(prior.pending[stage])
-            for key in sorted(previously_done.intersection(entries)):
-                errors.append(f"Reopened {stage} entry {key}")
+            finished = prior.targets(stage, set(prior.modes)).difference(prior.pending[stage])
+            previously_done = {prior.identity(stage, key) for key in finished}
+            for key in sorted(set(entries)):
+                if current.identity(stage, key) in previously_done:
+                    errors.append(f"Reopened {stage} entry {key}")
     if prior:
         helpers = {"-\t" + row.partition("\t")[2] for row in current.theorems}
         for theorem in sorted(prior.theorems - current.theorems - helpers):
@@ -251,7 +265,7 @@ def main() -> int:
         print(error, file=sys.stderr)
     if not errors:
         counts = ", ".join(f"{len(current.pending[stage])} {stage}" for stage in STAGES)
-        print(f"Pending TypeScript alternatives — {counts}")
+        print(f"Pending TypeScript obligations — {counts}")
     return int(bool(errors))
 
 
