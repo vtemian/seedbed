@@ -16,6 +16,7 @@ def resultText : ResultKind → String
   | .node => "node"
   | .items => "items"
   | .delimited => "delimited"
+  | .terminator => "terminator"
   | .lexical => "lexical"
   | .check => "check"
 

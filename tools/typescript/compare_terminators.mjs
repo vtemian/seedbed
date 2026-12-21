@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { diagnostics, parse, ts } from './oracle.mjs'
+import { sourceView } from './source.mjs'
+
+const cases = []
+const k = ts.SyntaxKind
+
+for (const mode of ['ts', 'tsx']) {
+  function probe(head, tail = '', site = 'statement', missing = false) {
+    const text = head + tail
+    const file = parse('terminator.' + mode, text)
+    const view = sourceView(file)
+    const pos = view.offset(head.length)
+    const input = [mode, site, pos, text].join('|')
+    const errors = file.parseDiagnostics.map(d => [d.code, d.start, d.messageText])
+    assert.deepEqual(errors, missing ? [[1005, ts.skipTrivia(text, head.length), "';' expected."]] : [], text)
+    const first = file.statements[0]
+    const block = ts.isFunctionDeclaration(first) ? first.body : first
+    const node = ts.isBlock(block) ? block.statements[0] : block
+    assert.equal(ts.isDoStatement(node), site === 'doWhile', text)
+    assert.equal(ts.isForStatement(node), site === 'forHeader', text)
+    const semi = node.getChildren(file).find(t => t.kind === k.SemicolonToken && t.pos === head.length)
+    if (site === 'forHeader') {
+      assert.ok(node.initializer.end === head.length || node.condition.end === head.length, text)
+      assert.equal(Boolean(semi), !missing, text)
+    } else {
+      assert.equal(node.end, semi?.end ?? head.length, text)
+      if (ts.isExpressionStatement(node)) assert.equal(node.expression.end, head.length, text)
+    }
+    if (missing) assert.ok(!semi, text)
+    const expected = semi ? 'written@' + view.span(semi).join(':') : missing ? 'miss' : 'inserted@' + pos
+    cases.push({ input, expected })
+    return file
+  }
+
+  for (const gap of ['', ' ', ' /*🍐*/ ', ' // trailing']) probe('π()', gap)
+  probe('{π()', ' /*🍐*/ }')
+  probe('π()', ';')
+  probe('π()', ' /*🍐*/ ; y()')
+  for (const gap of [' ', ' /*🍐*/ ', '\u0085']) probe('π()', gap + 'y()', 'statement', true)
+  for (const line of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+    for (const gap of [line, '/*🍐' + line + '*/', '//🍐' + line]) {
+      probe('π()', gap + 'y()')
+      probe('π()', gap + '; y()')
+      const file = probe('function f(){ return', gap + '1; }')
+      assert.equal(file.statements[0].body.statements[0].expression, undefined)
+    }
+  }
+
+  for (const tail of ['', ' x;', ' /*🍐*/ x;', '\n++x;', ' /*🍐*/ ; x;']) {
+    probe('do {} while (0)', tail, 'doWhile')
+  }
+  for (const gap of [' ', '\n', ' /*🍐\u2029*/ ']) {
+    probe('for (π', gap + '; y; z) {}', 'forHeader')
+    probe('for (π; y', gap + '; z) {}', 'forHeader')
+    probe('for (π', gap + 'y; z) {}', 'forHeader', true)
+    probe('for (π; y', gap + 'z) {}', 'forHeader', true)
+  }
+  for (const head of ['for (π', 'for (π; y']) probe(head, '', 'forHeader', true)
+
+  for (const [head, kind] of [
+    ['a\n(b)', k.CallExpression], ['a\n[b]', k.ElementAccessExpression], ['a\n/hi/g', k.BinaryExpression],
+  ]) {
+    const file = probe(head, ';')
+    assert.equal(file.statements.length, 1)
+    assert.equal(file.statements[0].expression.kind, kind)
+  }
+  for (const tail of ['\n++b;', '/*\r*/!b;']) {
+    assert.equal(probe('a', tail).statements[1].expression.kind, k.PrefixUnaryExpression)
+  }
+  const thrown = probe('throw', '/*🍐\n*/1;')
+  assert.deepEqual(sourceView(thrown).span(thrown.statements[0].expression), [5, 5])
+  const arrow = probe('(x)/*🍐\r*/=>x', ';')
+  assert.equal(arrow.statements[0].expression.kind, k.ArrowFunction)
+  for (const [file, issue] of [[thrown, [1142, 5, 5]], [arrow, [1200, 12, 14]]]) {
+    const { syntactic, later } = diagnostics(file)
+    assert.deepEqual(syntactic, [])
+    const view = sourceView(file)
+    assert.deepEqual(later.map(d => [d.code, ...view.diagnostic(d)]), [issue])
+  }
+}
+
+const output = execFileSync('env', [
+  '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
+  'lake', 'env', 'lean', '--run', '../tools/typescript/Terminators.lean', ...cases.map(c => c.input),
+], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
+const lines = output.split(/\r?\n/)
+assert.equal(lines.pop(), '', 'Missing final newline')
+assert.equal(lines.length, cases.length, 'Terminator decision count')
+for (const [i, { input, expected }] of cases.entries()) assert.equal(lines[i], expected, JSON.stringify(input))
+console.log('Lean and TypeScript agree on ' + cases.length + ' semicolon decisions')

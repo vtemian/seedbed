@@ -1,4 +1,5 @@
 import Spec.TypeScript.Form
+import Spec.TypeScript.Terminator
 
 namespace Spec.TypeScript.Initial
 
@@ -56,14 +57,17 @@ structure Delimited where
   deriving Repr
 
 inductive ResultKind where
-  | node | items | delimited | lexical | check
+  | node | items | delimited | terminator | lexical | check
   deriving DecidableEq, Repr
 
-abbrev ResultKind.denote : ResultKind → Type
-  | .node => Node
-  | .items => Items Node
-  | .delimited => Delimited
+abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
+  | .node => node
+  | .items => Items node
+  | .delimited => delimited
+  | .terminator => Terminator
   | .lexical | .check => Empty
+
+abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
   | .file => .items
