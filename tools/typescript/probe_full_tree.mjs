@@ -153,6 +153,8 @@ const expressionIds = new Set([
   'property_name.computed', 'computed_name.brackets',
   'primary_expression.template', 'template_expression.literal', 'template_expression.substituted',
   'template_span.expression', 'template_span.middle', 'template_span.tail',
+  'left_hand_side.tagged', 'tagged_template.literal', 'tagged_template.substituted',
+  'tagged_template_span.expression', 'tagged_template_span.middle', 'tagged_template_span.tail',
 ].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
@@ -169,6 +171,7 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
   const view = sourceView(file)
   const expected = []
   const goals = []
+  const tagged = new Set()
   function mark(id, start, end) {
     expected.push([id, view.offset(start), view.offset(end)])
   }
@@ -212,13 +215,19 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
     } else if (ts.isComputedPropertyName(n)) {
       mark('property_name.computed', n.pos, n.end)
       mark('computed_name.brackets', n.pos, n.end)
+    } else if (ts.isTaggedTemplateExpression(n)) {
+      assert.equal(n.template.pos, n.tag.end, text)
+      tagged.add(n.template)
     } else if (ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-      mark('primary_expression.template', n.pos, n.end)
-      mark(ts.isTemplateExpression(n) ? 'template_expression.substituted' : 'template_expression.literal', n.pos, n.end)
+      mark(tagged.has(n) ? 'left_hand_side.tagged' : 'primary_expression.template', n.pos, n.end)
+      const rule = tagged.has(n) ? 'tagged_template' : 'template_expression'
+      mark(rule + (ts.isTemplateExpression(n) ? '.substituted' : '.literal'), n.pos, n.end)
     } else if (ts.isTemplateSpan(n)) {
-      mark('template_span.expression', n.expression.pos, n.expression.end)
+      const rule = tagged.has(n.parent) ? 'tagged_template_span' : 'template_span'
+      mark(rule + '.expression', n.expression.pos, n.expression.end)
     } else if (ts.isTemplateMiddleOrTemplateTail(n)) {
-      mark(n.kind === k.TemplateMiddle ? 'template_span.middle' : 'template_span.tail', n.parent.expression.end, n.end)
+      const rule = tagged.has(n.parent.parent) ? 'tagged_template_span' : 'template_span'
+      mark(rule + (n.kind === k.TemplateMiddle ? '.middle' : '.tail'), n.parent.expression.end, n.end)
     }
     const update = updateMarks.get(n.kind)
     const prefix = ts.isPrefixUnaryExpression(n.parent)
@@ -228,8 +237,10 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       const owner = ts.isParenthesizedExpression(n) ? n : n.parent
       mark(id, n.getFullStart(), owner.end)
     }
-    if (ts.isTemplateLiteralToken(n)) {
-      goals.push(ts.isTemplateMiddleOrTemplateTail(n) ? 'templateContinuation' : 'templateStart')
+    if (ts.isTemplateMiddleOrTemplateTail(n)) {
+      goals.push(tagged.has(n.parent.parent) ? 'taggedTemplateContinuation' : 'templateContinuation')
+    } else if (ts.isTemplateLiteralToken(n)) {
+      goals.push(tagged.has(n.kind === k.TemplateHead ? n.parent : n) ? 'normal' : 'templateStart')
     } else if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
     else n.getChildren(file).forEach(visit)
   }

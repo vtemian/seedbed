@@ -109,6 +109,15 @@ theorem substitutedTemplate_hit {label : Alternative r} {span : Body r Node}
       simp [Derivation.append]
     · contradiction
 
+theorem templateForm_substituted {lit label : Alternative r} {span : Body r Node}
+    (hit : eval src call ctx pos (templateForm lit label goal span) = .hit value stop tr)
+    (sub : value.kind = .templateExpression) :
+    eval src call ctx pos (substitutedTemplate label goal span) = .hit value stop tr := by
+  rcases choice_hit hit with plain | body
+  · obtain ⟨_, _, _, _, rfl, _⟩ := fragment_hit plain
+    contradiction
+  exact body
+
 theorem templateExpression_hit {d : Nat}
     (hit : run grammar src (d + 2) .template_expression ctx pos = .hit value stop tr)
     (sub : value.kind = .templateExpression) :
@@ -117,10 +126,24 @@ theorem templateExpression_hit {d : Nat}
       value = Node.template ctx head spans stop ∧ tr.tokens = head :: rest.tokens ∧
       tr.marks = ⟨.template_expression, "substituted", pos, stop⟩ :: rest.marks := by
   change eval src (run grammar src (d + 1)) ctx pos templateExpression = _ at hit
-  rcases choice_hit hit with plain | body
-  · obtain ⟨_, _, _, _, rfl, _⟩ := fragment_hit plain
-    contradiction
-  obtain ⟨head, spans, rest, hs, hk, through, h⟩ := substitutedTemplate_hit body
+  obtain ⟨head, spans, rest, hs, hk, through, h⟩ :=
+    substitutedTemplate_hit (templateForm_substituted hit sub)
   exact ⟨head, spans, rest, hs, hk, templateSpans_hit through, h⟩
+
+theorem taggedTemplate_hit {d : Nat}
+    (hit : run grammar src (d + 2) .tagged_template ctx pos = .hit value stop tr)
+    (sub : value.kind = .templateExpression) :
+    ∃ head spans rest, scan src pos .normal ctx.mode = .ok head ∧ head.kind = .templateHead ∧
+      TemplateSpans src (run grammar src d) ctx .taggedTemplateContinuation head.span.stop spans stop rest ∧
+      value = Node.template ctx head spans stop ∧ tr.tokens = head :: rest.tokens ∧
+      tr.marks = ⟨.tagged_template, "substituted", pos, stop⟩ :: rest.marks := by
+  change eval src (run grammar src (d + 1)) ctx pos taggedTemplate = _ at hit
+  obtain ⟨head, spans, rest, hs, hk, through, h⟩ :=
+    substitutedTemplate_hit (templateForm_substituted hit sub)
+  refine ⟨head, spans, rest, hs, hk, TemplateSpans.ofThrough through ?_, h⟩
+  intro p x q t step
+  have pair := eval_cut_hit.mp step
+  change eval src (run grammar src d) ctx p taggedTemplateSpan = _ at pair
+  exact templateSpanForm_hit pair
 
 end Spec.TypeScript.Full

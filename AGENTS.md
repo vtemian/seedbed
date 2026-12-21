@@ -149,9 +149,9 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 158 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 164 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, ordinary templates, arrays, objects, spreads, calls,
+primary expression atoms, ordinary and tagged templates, arrays, objects, spreads, calls,
 computed property names, binding patterns, updates, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals and yield.
 Eleven alternatives have both initial and full bodies.
@@ -162,7 +162,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors,
-tagged templates, member access, constructors and type arguments in expressions.
+member access, constructors and type arguments in expressions.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -828,6 +828,13 @@ the committed tree and trace of a substituted template contain a head,
 one expression for each middle and exactly one final expression and tail.
 Nested templates finish their own tails before the outer scan resumes.
 
+`Full.taggedTemplate` starts with the normal scanner and resumes with
+`taggedTemplateContinuation`. `taggedTemplate_hit` proves the same pairing
+of expressions and fragments under those goals. Invalid escapes survive
+in the tagged fragments. An untagged template inside a substitution
+still reports its own escape errors. A tag can follow a line break,
+another template or a call. Generic and optional tags remain pending.
+
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.
 The second belongs to the elision and also sets the trailing comma flag.
@@ -843,8 +850,9 @@ context and permit `in`, even in `for (f(x in y);;);`. The callee and
 call keep their original context. `arguments_hit` locates both
 parentheses and the inner list separately. In `f(x) (y)` the second
 suffix mark starts at the space. The second call contains the first
-call as its callee. `call_spans` and `callSuffixes_order` prove that
-the calls keep the same starting byte and end at successive closers.
+call as its callee. `access_spans` and `accessSuffixes_order` prove that
+the calls and tagged templates keep the same starting byte and end
+at successive suffix boundaries.
 
 `Full.objectLiteral` accepts property assignments, shorthand properties
 with or without defaults, and spreads. A shorthand key must be a valid

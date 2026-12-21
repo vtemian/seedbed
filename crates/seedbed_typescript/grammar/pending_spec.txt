@@ -6,7 +6,6 @@ left_hand_side.import_meta
 left_hand_side.instantiation
 left_hand_side.non_null
 left_hand_side.optional
-left_hand_side.tagged
 member_expression.element
 member_expression.instantiation
 member_expression.non_null
@@ -24,11 +23,6 @@ property_access.name
 property_access.private
 relational.as
 relational.satisfies
-tagged_template.literal
-tagged_template.substituted
-tagged_template_span.expression
-tagged_template_span.middle
-tagged_template_span.tail
 type_arguments_in_expression.binary
 type_arguments_in_expression.boundary
 type_arguments_in_expression.call

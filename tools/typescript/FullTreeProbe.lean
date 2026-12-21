@@ -188,7 +188,8 @@ private def expressionCases : IO (Array Json) := do
           ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g",
            "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]",
            "f(a in b,...c in d)", "f([x in y])(a in b)",
-           "{[x in y]: a in b,z=c in d,...(e in f)}", "`a${x in y}${b in c}`"]
+           "{[x in y]: a in b,z=c in d,...(e in f)}", "`a${x in y}${b in c}`",
+           "tag`${x in y}${b in c}`"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
@@ -216,7 +217,10 @@ private def expressionCases : IO (Array Json) := do
            "``", "`\\${x}\\``", "`🍐\r\n\\uD800`", "`${x}`", "`a${x}${y}b`",
            "/*🍐*/ `a${ /*π*/ x /*🍐*/ }b${y //π\n}c`", "`${a,b}${x=y}`",
            "`a${`b${x}c${`d`}`}e`", "`${/}/g}${{x:1}}}`",
-           "`\\u{1F350}${x}\r\n\\u{61}${y}\\uD800`", "f(`a`, [`${x}`])"]
+           "`\\u{1F350}${x}\r\n\\u{61}${y}\\uD800`", "f(`a`, [`${x}`])",
+           "tag``", "tag\n`\\8`", "`a``b`", "tag`a``b${x}`", "f()`a`(x)`${g()}`(y)",
+           "tag /*🍐*/ `\\8${ /*π*/ x /*🍐*/ }\\9${/}/g}\\8`",
+           "`a${tag`\\8${x}\\9`}b`", "tag`\\9${`a${x}b`}\\8`"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -246,7 +250,8 @@ private def expressionErrors : IO (Array Json) := do
                   ("({[]:0})", 1109), ("({if})", 1005), ("({,})", 1136)]
   let templates := [("`🍐", 1160), ("`a${x}b", 1160), ("`\\8`", 1488),
                     ("`a${x}🍐\\8${b}\\9`", 1488), ("`a${}`", 1109),
-                    ("`a${x}b${}`", 1109), ("`a${x", 1005)]
+                    ("`a${x}b${}`", 1109), ("`a${x", 1005),
+                    ("tag`\\8${`🍐\\9`}\\8`", 1488), ("tag`\\8${}`", 1109), ("tag`${x}b", 1160)]
   for ext in ["ts", "tsx"] do
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ objects ++ templates do
       let name := s!"invalidExpression{cases.size}.{ext}"

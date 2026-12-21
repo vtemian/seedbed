@@ -54,6 +54,8 @@ def grammar : Grammar Value
   | .primary_expression => some primaryExpression
   | .template_expression => some templateExpression
   | .template_span => some templateSpan
+  | .tagged_template => some taggedTemplate
+  | .tagged_template_span => some taggedTemplateSpan
   | .array_literal => some arrayLiteral
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
@@ -116,7 +118,7 @@ def ranks : Ranks where
     | .conditional_expression => 16
     | .assignment_expression => 17
     | .expression | .array_element | .argument => 18
-    | .array_elements | .template_span => 19
+    | .array_elements | .template_span | .tagged_template_span => 19
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator => false

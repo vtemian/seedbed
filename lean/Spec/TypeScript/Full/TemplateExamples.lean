@@ -42,4 +42,38 @@ example : failure "`\\8" = some (.lexical ⟨.unterminatedTemplate, 3⟩) := by 
 example : failure "`${x}\\8" = some (.lexical ⟨.nonOctalDecimalEscape, 5⟩) := by decide +kernel
 example : failure "`${x" = some (.syntaxError 4) := by decide +kernel
 
+private def expr (text : String) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 64 .expression (.root .ts) 0
+
+example : (match expr "f(x)`a``b`(y)" with
+    | .hit n 13 tr => n.preorder.map Node.kind == [.callExpression, .taggedTemplateExpression,
+        .taggedTemplateExpression, .callExpression, .identifier, .identifier,
+        .noSubstitutionTemplateLiteral, .noSubstitutionTemplateLiteral, .identifier] &&
+      tr.marks.filter (·.rule == .tagged_template) ==
+        [⟨.tagged_template, "literal", 4, 7⟩, ⟨.tagged_template, "literal", 7, 10⟩]
+    | _ => false) = true := by decide +kernel
+
+private def invalid := "tag`\\8${x}\\9${y}\\8`"
+
+private def preserved (t : Token) (expected : List Nat) : Bool :=
+  let src := Initial.ascii invalid
+  match templateLiteral src t.span.start (t.kind != .templateHead) true with
+  | .ok (some lit) => lit.span == t.span && lit.flags.issue.isSome && lit.value src == expected
+  | _ => false
+
+example : (match expr invalid with
+    | .hit n 19 ⟨[_, head, _, middle, _, tail], marks⟩ => n.kind == .taggedTemplateExpression &&
+      [head, middle, tail].map Token.goal == [.normal, .taggedTemplateContinuation,
+        .taggedTemplateContinuation] && preserved head [92, 56] && preserved middle [92, 57] &&
+      preserved tail [92, 56] && marks.contains ⟨.left_hand_side, "tagged", 3, 19⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match expr "`${tag`\\8`}`" with
+    | .hit _ 12 tr => tr.tokens.map Token.goal == [.templateStart, .normal, .normal, .templateContinuation]
+    | _ => false) = true := by decide +kernel
+
+example : (match expr "tag`${`\\8`}`" with
+    | .fail (.lexical ⟨.nonOctalDecimalEscape, 7⟩) => true
+    | _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.TemplateExamples

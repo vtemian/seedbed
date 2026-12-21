@@ -5,18 +5,25 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-theorem call_children (ctx : Context) (head : Node) (args : Delimited) :
-    (Node.call ctx head args).children = head :: args.items.values := by
-  simp [Node.call, Node.inContext, Node.children, Fields.children]
+theorem call_children (ctx : Context) (head : Node) (args : Items Node) (stop : Nat) :
+    (Suffix.apply ctx head ⟨.call args, stop⟩).children = head :: args.values := by
+  simp [Suffix.apply, Node.inContext, Node.children, Fields.children]
 
-theorem call_spans (ctx : Context) (head : Node) (args : List Delimited) :
-    (args.scanl (Node.call ctx) head).map Node.span =
-      head.span :: args.map (fun a => ⟨head.span.start, a.span.stop⟩) := by
-  induction args generalizing head with
+theorem tagged_children (ctx : Context) (head template : Node) (stop : Nat) :
+    (Suffix.apply ctx head ⟨.tagged template, stop⟩).children = [head, template] := by rfl
+
+theorem Suffix.apply_span (ctx : Context) (head : Node) (s : Suffix) :
+    (s.apply ctx head).span = ⟨head.span.start, s.stop⟩ := by
+  obtain ⟨a, stop⟩ := s
+  cases a <;> rfl
+
+theorem access_spans (ctx : Context) (head : Node) (xs : List Suffix) :
+    (xs.scanl (Suffix.apply ctx) head).map Node.span =
+      head.span :: xs.map (fun s => ⟨head.span.start, s.stop⟩) := by
+  induction xs generalizing head with
   | nil => simp
-  | cons a rest ih =>
-    rw [List.scanl_cons, List.map_cons, ih, List.map_cons]
-    rfl
+  | cons s rest ih =>
+    rw [List.scanl_cons, List.map_cons, ih, List.map_cons, Suffix.apply_span]
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {tr : Derivation} {args : Delimited}
@@ -61,14 +68,23 @@ theorem callSuffix_hit
   | zero => cases h
   | succ d => exact (arguments_hit (call := run grammar src d) h).1
 
-theorem callSuffixes_order {xs : List Delimited}
-    (steps : Repeated (fun p => eval src (run grammar src d) ctx p callSuffix) pos xs stop tr) :
-    (∀ a ∈ xs, pos < a.span.stop ∧ a.span.stop ≤ stop) ∧
-      xs.Pairwise (fun a b => a.span.stop < b.span.stop) := by
+theorem takenSuffix_hit {r : Rule} {action : Body r Access} {s : Suffix}
+    (hit : eval src call ctx pos (takenSuffix action) = .hit s stop tr) :
+    s.stop = stop ∧ eval src call ctx pos action = .hit s.access stop tr := by
+  obtain ⟨⟨a, last⟩, h, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨_, _, _, ha, he, rfl⟩ := eval_seq_hit.mp h
+  rw [eval_here] at he
+  cases he
+  exact ⟨rfl, by simpa [Derivation.append] using ha⟩
+
+theorem accessSuffixes_order {r : Rule} {action : Body r Access} {xs : List Suffix}
+    (steps : Repeated (fun p => eval src call ctx p (takenSuffix action)) pos xs stop tr) :
+    (∀ a ∈ xs, pos < a.stop ∧ a.stop ≤ stop) ∧
+      xs.Pairwise (fun a b => a.stop < b.stop) := by
   induction steps with
   | stop => simp
   | @next p a q first xs last rest step lt tail ih =>
-    obtain ⟨he, _⟩ := callSuffix_hit step
+    obtain ⟨he, _⟩ := takenSuffix_hit step
     have hq := Nat.le_trans (Nat.le_add_right q _) tail.bounds
     simp only [List.pairwise_cons, List.forall_mem_cons, he]
     exact ⟨⟨⟨lt, hq⟩, fun b hb => ⟨Nat.lt_trans lt (ih.1 b hb).1, (ih.1 b hb).2⟩⟩,
@@ -77,8 +93,8 @@ theorem callSuffixes_order {xs : List Delimited}
 theorem leftHandSide_hit {value : Node}
     (hit : run grammar src (d + 1) .left_hand_side ctx pos = .hit value stop tr) :
     ∃ head q first xs rest, eval src (run grammar src d) ctx pos leftHead = .hit head q first ∧
-      Repeated (fun p => eval src (run grammar src d) ctx p callSuffix) q xs stop rest ∧
-      value = xs.foldl (Node.call ctx) head ∧ tr = first.append rest := by
+      Repeated (fun p => eval src (run grammar src d) ctx p accessSuffix) q xs stop rest ∧
+      value = xs.foldl (Suffix.apply ctx) head ∧ tr = first.append rest := by
   change eval src (run grammar src d) ctx pos leftHandSide = _ at hit
   obtain ⟨⟨head, xs⟩, h, rfl⟩ := eval_mapWithContext_hit.mp hit
   obtain ⟨q, first, rest, hh, ht, rfl⟩ := eval_seq_hit.mp h

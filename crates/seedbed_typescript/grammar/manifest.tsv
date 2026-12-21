@@ -216,7 +216,7 @@ left_hand_side.optional	ts,tsx	27	pending	-
 left_hand_side.primary	ts,tsx	27	shared	guard:primary_expression|primary_expression
 left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.propertyName
 left_hand_side.super	ts,tsx	26	full	super_expression
-left_hand_side.tagged	ts,tsx	25	pending	-
+left_hand_side.tagged	ts,tsx	25	full	many:tagged_template
 legacy_escape.non_octal_decimal	ts,tsx	10	lexical	-
 legacy_escape.octal	ts,tsx	10	lexical	-
 legacy_integer.decimal	ts,tsx	9	lexical	-
@@ -406,11 +406,11 @@ super_expression.call	ts,tsx	22	full	super_keyword,guard:normal.peek
 super_expression.element	ts,tsx	22	full	super_keyword,cut:guard:normal.peek
 super_expression.property	ts,tsx	22	full	super_keyword,guard:normal.peek
 super_keyword.token	ts,tsx	22	full	normal.kwSuper
-tagged_template.literal	ts,tsx	25	pending	-
-tagged_template.substituted	ts,tsx	25	pending	-
-tagged_template_span.expression	ts,tsx	25	pending	-
-tagged_template_span.middle	ts,tsx	25	pending	-
-tagged_template_span.tail	ts,tsx	25	pending	-
+tagged_template.literal	ts,tsx	25	full	normal.noSubstitutionTemplateLiteral
+tagged_template.substituted	ts,tsx	25	full	normal.templateHead,through:cut:tagged_template_span
+tagged_template_span.expression	ts,tsx	25	full	scope(allowIn):expression
+tagged_template_span.middle	ts,tsx	25	full	cut:taggedTemplateContinuation.templateMiddle
+tagged_template_span.tail	ts,tsx	25	full	cut:taggedTemplateContinuation.templateTail
 template_escape.braced	ts,tsx	13	lexical	-
 template_escape.continuation	ts,tsx	13	lexical	-
 template_escape.fixed	ts,tsx	13	lexical	-

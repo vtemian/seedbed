@@ -43,4 +43,11 @@ def templateForm {r : Rule} (lit head : Alternative r) (goal : Goal) (span : Bod
 def templateExpression : Body .template_expression Node :=
   templateForm ⟨"literal", by decide⟩ ⟨"substituted", by decide⟩ .templateStart (.ref .template_span)
 
+def taggedTemplateSpan : Body .tagged_template_span Node :=
+  templateSpanForm ⟨"expression", by decide⟩ ⟨"middle", by decide⟩ ⟨"tail", by decide⟩
+    .taggedTemplateContinuation
+
+def taggedTemplate : Body .tagged_template Node :=
+  templateForm ⟨"literal", by decide⟩ ⟨"substituted", by decide⟩ .normal (.ref .tagged_template_span)
+
 end Spec.TypeScript.Full
