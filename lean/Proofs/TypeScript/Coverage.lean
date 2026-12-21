@@ -34,6 +34,7 @@ import Proofs.TypeScript.Lexical.StringLiteral
 import Proofs.TypeScript.Lexical.StringReplay
 import Proofs.TypeScript.Lexical.TemplateEscape
 import Proofs.TypeScript.Lexical.TemplateLiteral
+import Proofs.TypeScript.Lexical.TemplatePiece
 import Proofs.TypeScript.Lexical.TemplateReplay
 import Proofs.TypeScript.Lexical.TemplateStep
 import Proofs.TypeScript.Lexical.Validate
@@ -402,6 +403,30 @@ theorem coverage.scan_template_literal :
       scanner.template.TemplatePost src r
         (Spec.TypeScript.templateLiteral (specSource src) pos.val continuation tagged) ⦄ :=
   @scanner.template.scan_template_literal_spec
+
+theorem coverage.scan_no_substitution_template : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_no_substitution_template src pos tagged ⦃ r =>
+      scanner.template.TemplatePost src r
+        (Spec.TypeScript.noSubstitutionTemplate (specSource src) pos.val tagged) ⦄ :=
+  @scanner.template.scan_no_substitution_template_spec
+
+theorem coverage.scan_template_head : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_template_head src pos tagged ⦃ r =>
+      scanner.template.TemplatePost src r
+        (Spec.TypeScript.templateHead (specSource src) pos.val tagged) ⦄ :=
+  @scanner.template.scan_template_head_spec
+
+theorem coverage.scan_template_middle : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_template_middle src pos tagged ⦃ r =>
+      scanner.template.TemplatePost src r
+        (Spec.TypeScript.templateMiddle (specSource src) pos.val tagged) ⦄ :=
+  @scanner.template.scan_template_middle_spec
+
+theorem coverage.scan_template_tail : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_template_tail src pos tagged ⦃ r =>
+      scanner.template.TemplatePost src r
+        (Spec.TypeScript.templateTail (specSource src) pos.val tagged) ⦄ :=
+  @scanner.template.scan_template_tail_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
