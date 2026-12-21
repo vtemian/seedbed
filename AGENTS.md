@@ -539,6 +539,12 @@ checks the suffix from that offset. Its proof identifies the first malformed seq
 after a valid prefix, including in comments.
 The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Lean rejects
 it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
+The valid UTF-8 sequence `EF BF BD` encodes U+FFFD. When this character starts an
+ordinary token the compiler reports TS1490 at byte zero, even after leading trivia.
+Lean and Rust return `nonTextFile` at zero. An escaped spelling or a failed private name
+still gives `unexpectedByte` at the backslash or hash. A literal U+FFFD is data in
+comments, strings, regex bodies, templates and JSX child text.
+Run `make ts-ast ONLY=replacement` for both accepting and rejecting files.
 `make ts-utf8` feeds decimal bytes directly to Lean and Rust and uses Python's strict decoder to check
 the first scalar, its byte width, the next offset and the first error in the whole suffix.
 It also tests malformed files in both modes through the raw and checked parsers.

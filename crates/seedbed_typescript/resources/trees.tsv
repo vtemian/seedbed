@@ -32,6 +32,8 @@ ast/number/primary_expression__4.tsx	tsx	primary_expression.integer	34:38	-
 ast/regex/primary_expression__1.ts	ts	primary_expression.regex	7:12	-
 ast/regex/primary_expression__3.ts	ts	primary_expression.regex	9:25	-
 ast/regex/primary_expression__4.tsx	tsx	primary_expression.regex	24:36	-
+ast/replacement/file__1.ts	ts	file.elements	0:24	-
+ast/replacement/file__2.tsx	tsx	file.elements	0:22	-
 ast/space/file__1.ts	ts	file.elements	0:24	-
 ast/space/file__2.tsx	tsx	file.elements	0:24	-
 ast/start/file__1.tsx	tsx	file.elements	0:16	-
@@ -67,6 +69,8 @@ reject/number/primary_expression__4.tsx	tsx	primary_expression.integer	digitExpe
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161
 reject/regex/primary_expression__3.ts	ts	primary_expression.regex	unterminatedRegex@19	1161
 reject/regex/primary_expression__4.tsx	tsx	primary_expression.regex	unterminatedRegex@6	1161
+reject/replacement/file__1.ts	ts	file.elements	nonTextFile@0	1490
+reject/replacement/file__2.tsx	tsx	file.elements	nonTextFile@0	1490
 reject/space/type_arguments__1.ts	ts	type_arguments.list	syntaxError@12	1109
 reject/space/type_arguments__2.tsx	tsx	type_arguments.list	syntaxError@12	17008
 reject/start/file__1.ts	ts	file.elements	misplacedHashbang@3	18026
