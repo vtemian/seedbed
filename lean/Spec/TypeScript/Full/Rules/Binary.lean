@@ -1,0 +1,88 @@
+import Spec.TypeScript.Fold
+import Spec.TypeScript.Full.Operator
+import Spec.TypeScript.Full.Rules.Atoms
+
+namespace Spec.TypeScript.Full
+
+open Initial (opt tok)
+
+def leftHandSide : Body .left_hand_side Node :=
+  .choice (.tag ⟨"super", by decide⟩ (.ref .super_expression))
+    (.tag ⟨"primary", by decide⟩ (.ref .primary_expression))
+
+def updateExpression : Body .update_expression Node :=
+  .tag ⟨"operand", by decide⟩ (.ref .left_hand_side)
+
+def unaryExpression : Body .unary_expression Node :=
+  .tag ⟨"update", by decide⟩ (.ref .update_expression)
+
+def exponentiationExpression : Body .exponentiation_expression Node :=
+  .mapWithContext (fun ctx (left, rest) =>
+    match rest with
+    | none => left
+    | some (t, right) => Node.binary ctx left .power t.span right)
+    (.seq (.tag ⟨"unary", by decide⟩ (.ref .unary_expression))
+      (opt (.tag ⟨"power", by decide⟩
+        (.seq (tok .power) (.cut (.ref .exponentiation_expression))))))
+
+structure Infix (r : Rule) where
+  label : Alternative r
+  op : BinaryOp
+
+def Infix.tail {r} (entry : Infix r) (operand : Body r Node) : Body r (Node → Node) :=
+  let operator := tok (r := r) (Out := Value) entry.op.token
+  let allowed := if entry.op = .kwIn then
+      .guard (fun ctx _ => ctx.flags.allowIn) operator
+    else operator
+  .tag entry.label (.mapWithContext (fun ctx (t, right) left =>
+    Node.binary ctx left entry.op t.span right) (.seq allowed (.cut operand)))
+
+def binaryLevel {r} (label : Alternative r) (operand : Body r Node)
+    (first : Infix r) (rest : List (Infix r) := []) : Body r Node :=
+  let tails := rest.foldl (fun acc op => .choice acc (op.tail operand)) (first.tail operand)
+  .foldLeft (fun left build => build left) (.tag label operand) tails
+
+def multiplicative : Body .multiplicative Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .exponentiation_expression)
+    ⟨⟨"multiply", by decide⟩, .star⟩
+    [⟨⟨"divide", by decide⟩, .slash⟩, ⟨⟨"remainder", by decide⟩, .percent⟩]
+
+def additive : Body .additive Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .multiplicative)
+    ⟨⟨"plus", by decide⟩, .plus⟩ [⟨⟨"minus", by decide⟩, .minus⟩]
+
+def shift : Body .shift Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .additive)
+    ⟨⟨"left", by decide⟩, .leftShift⟩
+    [⟨⟨"right", by decide⟩, .rightShift⟩, ⟨⟨"unsigned_right", by decide⟩, .unsignedRightShift⟩]
+
+def relational : Body .relational Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .shift)
+    ⟨⟨"less", by decide⟩, .less⟩
+    [⟨⟨"greater", by decide⟩, .greater⟩, ⟨⟨"less_equal", by decide⟩, .lessEqual⟩,
+     ⟨⟨"greater_equal", by decide⟩, .greaterEqual⟩, ⟨⟨"instanceof", by decide⟩, .kwInstanceof⟩,
+     ⟨⟨"in", by decide⟩, .kwIn⟩]
+
+def equality : Body .equality Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .relational)
+    ⟨⟨"equal", by decide⟩, .equalEqual⟩
+    [⟨⟨"not_equal", by decide⟩, .notEqual⟩, ⟨⟨"strict_equal", by decide⟩, .strictEqual⟩,
+     ⟨⟨"strict_not_equal", by decide⟩, .strictNotEqual⟩]
+
+def bitwiseAnd : Body .bitwise_and Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .equality) ⟨⟨"and", by decide⟩, .ampersand⟩
+
+def bitwiseXor : Body .bitwise_xor Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .bitwise_and) ⟨⟨"xor", by decide⟩, .caret⟩
+
+def bitwiseOr : Body .bitwise_or Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .bitwise_xor) ⟨⟨"or", by decide⟩, .bar⟩
+
+def logicalAnd : Body .logical_and Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .bitwise_or) ⟨⟨"and", by decide⟩, .logicalAnd⟩
+
+def logicalOr : Body .logical_or Node :=
+  binaryLevel ⟨"operand", by decide⟩ (.ref .logical_and)
+    ⟨⟨"or", by decide⟩, .logicalOr⟩ [⟨⟨"nullish", by decide⟩, .nullish⟩]
+
+end Spec.TypeScript.Full

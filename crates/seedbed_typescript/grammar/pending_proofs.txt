@@ -43,7 +43,12 @@ exponentiation_expression.power
 exponentiation_expression.unary
 expression.comma
 for_separator.explicit
+full/left_hand_side.primary
+full/multiplicative.divide
+full/multiplicative.operand
 full/primary_expression.name
+full/shift.operand
+full/shift.right
 identifier_or_keyword.hash
 identifier_or_keyword.name
 identifier_reference.name

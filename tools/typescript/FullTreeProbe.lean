@@ -112,14 +112,18 @@ private def treeJson (src : Source) : Node → IO Json
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
 
+private def operatorText (op : BinaryOp) : IO String := do
+  let raw := (ordinaryPunctuators.lookup op.token).map fun bytes =>
+    String.ofList (bytes.map Char.ofNat)
+  let some word := raw <|> op.token.word.map Word.text
+    | throw (IO.userError s!"Unknown operator {op.token.name}")
+  return word
+
 private def operatorCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     for op in BinaryOp.all do
-      let raw := (ordinaryPunctuators.lookup op.token).map fun bytes =>
-        String.ofList (bytes.map Char.ofNat)
-      let some word := raw <|> op.token.word.map Word.text
-        | throw (IO.userError s!"Unknown operator {op.token.name}")
+      let word ← operatorText op
       let name := s!"operator{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let ctx := Initial.Context.forFile kind false
@@ -134,6 +138,30 @@ private def operatorCases : IO (Array Json) := do
       let trace := (first.tokens ++ [t] ++ last.tokens).map fun x => (x.goal.name, x.row)
       cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
         ("token", .str op.token.name), ("tree", ← treeJson src node), ("trace", toJson trace)])
+  return cases
+
+private def markJson (m : Initial.Mark) : Json :=
+  let rule := catalogue.2[m.rule.ctorIdx]'(by cases m.rule <;> decide)
+  .arr #[.str (rule ++ "." ++ m.label), toJson m.start, toJson m.stop]
+
+private def binaryPairs : IO (Array Json) := do
+  let mut cases := #[]
+  let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
+  for ext in ["ts", "tsx"] do
+    for first in ops do
+      for second in ops do
+        let name := s!"pair{cases.size}.{ext}"
+        let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+        let ctx := Initial.Context.forFile kind false
+        let text := s!"a {first} b {second} c"
+        let src := Initial.ascii text
+        let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .logical_or ctx 0
+          | throw (IO.userError s!"Expected binary expression in {text}")
+        unless stop == src.length do throw (IO.userError s!"Incomplete expression in {text}")
+        let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+        let tails := tr.marks.filter fun m => m.start == 1 || m.start == first.length + 4
+        cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+          ("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tails.map markJson))])
   return cases
 
 private def literalSources : List (String × String) :=
@@ -288,4 +316,4 @@ def main : IO Unit := do
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
     ("names", .arr (← nameCases)), ("keywords", .arr (← nodeCases "keyword" keywordSites)),
     ("atoms", .arr (← nodeCases "atom" atomSites)), ("operators", .arr (← operatorCases)),
-    ("contexts", toJson contexts)]).compress
+    ("pairs", .arr (← binaryPairs)), ("contexts", toJson contexts)]).compress

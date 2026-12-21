@@ -1,0 +1,56 @@
+import Spec.TypeScript.Full.Grammar
+
+namespace Spec.TypeScript.Full.BinaryExamples
+
+private def parse (text : String) (allowIn : Bool := true) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 24 .logical_or ⟨.ts, { allowIn }⟩ 0
+
+private def operatorSpan : Node → Option (Kind × Span)
+  | .mk span .binaryExpression (.child _ (.child op (.child _ .nil))) _ => some (op.kind, span)
+  | _ => none
+
+private def groups (text : String) (expected : List (Kind × Span)) : Bool :=
+  match parse text with
+  | .hit n stop _ => stop == text.length && n.preorder.filterMap operatorSpan == expected
+  | .fail _ => false
+
+example : groups "a-b-c" [(.minusToken, ⟨0, 5⟩), (.minusToken, ⟨0, 3⟩)] := by decide +kernel
+example : groups "a**b**c" [(.asteriskAsteriskToken, ⟨0, 7⟩), (.asteriskAsteriskToken, ⟨3, 7⟩)] := by
+  decide +kernel
+example : groups "a+b*c" [(.plusToken, ⟨0, 5⟩), (.asteriskToken, ⟨2, 5⟩)] := by decide +kernel
+example : groups "a*b+c" [(.plusToken, ⟨0, 5⟩), (.asteriskToken, ⟨0, 3⟩)] := by decide +kernel
+example : groups "a/b%c" [(.percentToken, ⟨0, 5⟩), (.slashToken, ⟨0, 3⟩)] := by decide +kernel
+example : groups "a<<b>>c>>>d" [(.greaterThanGreaterThanGreaterThanToken, ⟨0, 11⟩),
+    (.greaterThanGreaterThanToken, ⟨0, 7⟩), (.lessThanLessThanToken, ⟨0, 4⟩)] := by decide +kernel
+example : groups "a<b>=c" [(.greaterThanEqualsToken, ⟨0, 6⟩), (.lessThanToken, ⟨0, 3⟩)] := by decide +kernel
+example : groups "a>b<=c" [(.lessThanEqualsToken, ⟨0, 6⟩), (.greaterThanToken, ⟨0, 3⟩)] := by decide +kernel
+example : groups "#x in y instanceof Z" [(.instanceOfKeyword, ⟨0, 20⟩), (.inKeyword, ⟨0, 7⟩)] := by
+  decide +kernel
+example : groups "a==b!=c" [(.exclamationEqualsToken, ⟨0, 7⟩), (.equalsEqualsToken, ⟨0, 4⟩)] := by
+  decide +kernel
+example : groups "a===b!==c" [(.exclamationEqualsEqualsToken, ⟨0, 9⟩),
+    (.equalsEqualsEqualsToken, ⟨0, 5⟩)] := by decide +kernel
+example : groups "a&b^c|d" [(.barToken, ⟨0, 7⟩), (.caretToken, ⟨0, 5⟩),
+    (.ampersandToken, ⟨0, 3⟩)] := by decide +kernel
+example : groups "a??b||c&&d" [(.barBarToken, ⟨0, 10⟩), (.questionQuestionToken, ⟨0, 4⟩),
+    (.ampersandAmpersandToken, ⟨6, 10⟩)] := by decide +kernel
+example : groups "a||b??c" [(.questionQuestionToken, ⟨0, 7⟩), (.barBarToken, ⟨0, 4⟩)] := by decide +kernel
+
+example : (match parse "#x in y" false with
+    | .hit n 2 ⟨[t], _⟩ => n.flags.disallowIn && t.kind == .privateIdentifier
+    | _ => false) = true := by decide +kernel
+
+private def errorAt (text : String) (pos : Nat) : Bool :=
+  match parse text with
+  | .fail (.syntaxError p) => p == pos
+  | _ => false
+
+example : errorAt "a+" 2 := by decide +kernel
+example : errorAt "a**" 3 := by decide +kernel
+example : errorAt "super" 5 := by decide +kernel
+example : (match parse "super.x" with
+    | .hit n 5 ⟨[t], marks⟩ => n.kind == .superKeyword && t.kind == .kwSuper &&
+        marks.contains ⟨.left_hand_side, "super", 0, 5⟩
+    | _ => false) = true := by decide +kernel
+
+end Spec.TypeScript.Full.BinaryExamples

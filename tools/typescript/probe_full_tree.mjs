@@ -9,8 +9,8 @@ import { sourceView } from './source.mjs'
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
-], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
-const { schema, cases, contexts, literals, names, keywords, atoms, operators } = JSON.parse(output)
+], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+const { schema, cases, contexts, literals, names, keywords, atoms, operators, pairs } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -36,22 +36,53 @@ const k = ts.SyntaxKind
 const binaryKinds = Array.from({ length: k.Count }, (_, kind) => kind)
   .filter(kind => ts.isBinaryOperatorToken({ kind }))
 assert.equal(binaryKinds.length, 42)
-const missingOperators = new Set(binaryKinds.map(tokenName).flatMap(op => [op + '.ts', op + '.tsx']))
-for (const { name, text, tree, token, trace } of operators) {
+
+function compareBinary({ name, text, tree, trace }, count) {
   const file = parse(name, text)
   assert.ok(!file.isDeclarationFile && file.statements.length === 1, name)
   const [stmt] = file.statements
   assert.ok(ts.isExpressionStatement(stmt) && ts.isBinaryExpression(stmt.expression), text)
   const node = stmt.expression
-  const { kind } = node.operatorToken
-  assert.equal(token, tokenName(kind), text)
-  const key = token + name.slice(name.lastIndexOf('.'))
-  assert.ok(missingOperators.delete(key), `Unexpected or repeated operator ${key}`)
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
-  assert.deepEqual(trace.map(([goal]) => goal), ['normal', 'normal', 'normal'], text)
+  assert.deepEqual(trace.map(([goal]) => goal), Array(count).fill('normal'), text)
+  return { node, view: sourceView(file), ext: name.slice(name.lastIndexOf('.')) }
+}
+
+const missingOperators = new Set(binaryKinds.map(tokenName).flatMap(op => [op + '.ts', op + '.tsx']))
+for (const sample of operators) {
+  const { node, ext } = compareBinary(sample, 3)
+  assert.equal(sample.token, tokenName(node.operatorToken.kind), sample.text)
+  const key = sample.token + ext
+  assert.ok(missingOperators.delete(key), `Unexpected or repeated operator ${key}`)
 }
 assert.equal(missingOperators.size, 0, `Missing operators for ${[...missingOperators].join(', ')}`)
+
+const suffixes = {
+  '**': 'exponentiation_expression.power', '*': 'multiplicative.multiply',
+  '/': 'multiplicative.divide', '%': 'multiplicative.remainder',
+  '+': 'additive.plus', '-': 'additive.minus',
+  '<<': 'shift.left', '>>': 'shift.right', '>>>': 'shift.unsigned_right',
+  '<': 'relational.less', '>': 'relational.greater', '<=': 'relational.less_equal',
+  '>=': 'relational.greater_equal', in: 'relational.in', instanceof: 'relational.instanceof',
+  '==': 'equality.equal', '!=': 'equality.not_equal', '===': 'equality.strict_equal',
+  '!==': 'equality.strict_not_equal', '&': 'bitwise_and.and', '^': 'bitwise_xor.xor',
+  '|': 'bitwise_or.or', '&&': 'logical_and.and', '||': 'logical_or.or', '??': 'logical_or.nullish',
+}
+const infix = binaryKinds.filter(kind => ts.getBinaryOperatorPrecedence(kind) > 0).map(ts.tokenToString)
+assert.equal(infix.length, 25)
+assert.deepEqual(new Set(Object.keys(suffixes)), new Set(infix))
+const missingPairs = new Set(infix.flatMap(a => infix.flatMap(b => [`${a} ${b}.ts`, `${a} ${b}.tsx`])))
+for (const sample of pairs) {
+  const { node, view, ext } = compareBinary(sample, 5)
+  const ordered = ts.isBinaryExpression(node.left) ? [node.left, node] : [node, node.right]
+  const key = ordered.map(n => view.raw(n.operatorToken)).join(' ') + ext
+  assert.ok(missingPairs.delete(key), `Unexpected or repeated pair ${key}`)
+  const expected = ordered.map(({ operatorToken: op, right }) =>
+    [suffixes[view.raw(op)], view.offset(op.getFullStart()), view.offset(right.end)])
+  assert.deepEqual(sample.marks, expected, sample.text)
+}
+assert.equal(missingPairs.size, 0, `Missing operator pairs for ${[...missingPairs].join(', ')}`)
 
 const literalKinds = new Map([
   ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],
@@ -298,5 +329,5 @@ for (const [index, key, value] of [
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
-  `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators and ` +
+  `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs and ` +
   `${contexts.length} contexts, rejected ${mutations} mutations`)

@@ -1,5 +1,5 @@
 import Spec.TypeScript.Closed
-import Spec.TypeScript.Full.Rules.Atoms
+import Spec.TypeScript.Full.Rules.Binary
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
@@ -48,18 +48,45 @@ def grammar : Grammar Value
   | .meta_property => some metaProperty
   | .primary_expression => some primaryExpression
   | .property_name => some propertyName
+  | .left_hand_side => some leftHandSide
+  | .update_expression => some updateExpression
+  | .unary_expression => some unaryExpression
+  | .exponentiation_expression => some exponentiationExpression
+  | .multiplicative => some multiplicative
+  | .additive => some additive
+  | .shift => some shift
+  | .relational => some relational
+  | .equality => some equality
+  | .bitwise_and => some bitwiseAnd
+  | .bitwise_xor => some bitwiseXor
+  | .bitwise_or => some bitwiseOr
+  | .logical_and => some logicalAnd
+  | .logical_or => some logicalOr
   | _ => none
 
 def ranks : Ranks where
   rank := fun
-    | .do_while_terminator => 2
     | .terminator | .super_expression | .identifier_or_keyword => 1
     | .primary_expression | .property_name => 1
+    | .do_while_terminator | .left_hand_side => 2
+    | .update_expression => 3
+    | .unary_expression => 4
+    | .exponentiation_expression => 5
+    | .multiplicative => 6
+    | .additive => 7
+    | .shift => 8
+    | .relational => 9
+    | .equality => 10
+    | .bitwise_and => 11
+    | .bitwise_xor => 12
+    | .bitwise_or => 13
+    | .logical_and => 14
+    | .logical_or => 15
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator => false
     | _ => true
-  levels := 3
+  levels := 16
   bound := by intro r; cases r <;> decide
 
 theorem grammar_checked (r : Rule) : ranks.checked grammar r = true := by
