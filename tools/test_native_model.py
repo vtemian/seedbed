@@ -256,6 +256,20 @@ class ImplementationLinks(unittest.TestCase):
                           "restore_model known.args.state.old known.args.state.new", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_each_dedent_uses_the_restored_column_and_pushed_token(self):
+        invariants = self.root / "proofs/Invariants.antt"
+        original = (native_model.link.RATTLE / "proofs/Invariants.antt").read_text()
+        invariants.write_text(original)
+        native_model.dedent_loop(self.root)
+        linked = invariants.read_text()
+        self.assertIn("TrackDedents now.args.state.old now.state.old now.args.column now.args.at", linked)
+        self.assertIn("Dedents now.args.state.old.tokens now.state.old.tokens now.args.at", linked)
+        self.assertIn("loop-state-measure = λ now. now.state.levels + min now.state.indent.tab_to_eight 1", linked)
+        proof = self.lib.read_text()
+        self.assertIn("enter_dedents known.args.state.old known.args.column known.args.at", proof)
+        self.assertIn("pop_indent known.args.state.old known.loop-state.state known.borrow-restore_indent.new", proof)
+        self.assertIn("known.restore_indent.ensures.model known.push.ensures.model", proof)
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

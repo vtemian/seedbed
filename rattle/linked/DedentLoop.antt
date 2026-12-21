@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use Usize-max
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left
+from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, ite
+from ml.SeedbedPython.FunsPart023 use lex_dedents, lex_dedents_loop, restore_indent, seedbed_python-lexer-push as push
+from ml.SeedbedPython.FunsPart024 use lex_dedents_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Emission use Room, Push
+from Rattle.seedbed_python.specs.Restore use Fits, Restore
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use length
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev pub Reserve : ℕ → rt.lexer-Lexer → Type 0
+Reserve limit s = length s.tokens + s.levels ≤ limit ×
+    (0 < s.indent.tab_to_eight → length s.tokens + s.levels < limit)
+
+unfoldable pub TrackDedents : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → Type 0
+TrackDedents origin now col pos =
+    (limit : ℕ) → limit ≤ Usize-max → Fits origin → Reserve limit origin →
+    (s : model.Lexer) (c : model.Column) (i : Count) → origin ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → pos ≡ count i →
+    (t : model.Lexer) × (now ≡ project.lexer-Lexer t) × (lex_dedents s c i ≡ lex_dedents t c i) ×
+        Fits now × Reserve limit now
+
+pub enter_dedents : (s : rt.lexer-Lexer) (c : rt.lexer-indentation-Column) (i : ℕ) → TrackDedents s s c i
+unfolding TrackDedents
+enter_dedents s c i limit bound fits room x y j start col pos = (x, start, refl, fits, room)
+
+abbrev Run : {A : Type 0} → Coded A → Type 0
+Run {A} a = Computation A ⦃cα = a⦄
+
+abbrev emit : model.Lexer → Count → Run model.Lexer-coded
+emit s i = push s model.TokenKind-dedent-con i i
+
+abbrev iterate : {A : Type 0} (a : Coded A) → Count → (model.Lexer → Run a) → model.Lexer → Run a
+iterate a i f u = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = a⦄ (emit u i) f
+
+abbrev more : {A : Type 0} (a : Coded A) → model.Lexer → Count → (model.Lexer → Run a) → Run a
+more a s i f = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = a⦄ (restore_indent s) (iterate a i f)
+
+step : {A : Type 0} (a : Coded A) (s u t : model.Lexer) (i : Count) (n : ℕ)
+    (f : model.Lexer → Run a) (exit : Run a) (k : A → Run model.closed-ea8581e486c2) →
+    f s ≡ ite (Nat-Ltᵖ n (count s.indent.tab_to_eight)) ⦃h = Nat-dec_lt n (count s.indent.tab_to_eight)⦄
+        (more a s i f) exit →
+    n < count s.indent.tab_to_eight → restore_indent s ≡ returned ⦃cα = model.Lexer-coded⦄ u →
+    emit u i ≡ returned ⦃cα = model.Lexer-coded⦄ t →
+    bind ⦃cα = a⦄ ⦃cβ = model.closed-ea8581e486c2⦄ (f s) k ≡
+        bind ⦃cα = a⦄ ⦃cβ = model.closed-ea8581e486c2⦄ (f t) k
+step a s u t i n f exit k eq lt restored emitted =
+    let m = count s.indent.tab_to_eight in
+    let choose = ite-eq_left (Nat-Ltᵖ n m) (Nat-dec_lt n m) (to_lt n m lt)
+        (Run a) (Aeneas-Std-Result-coded ⦃cα = a⦄) (more a s i f) exit in
+    let reset = advance model.Lexer-coded a (restore_indent s) u (iterate a i f) restored in
+    let append = advance model.Lexer-coded a (emit u i) t f emitted in
+    ap (λ op. bind ⦃cα = a⦄ ⦃cβ = model.closed-ea8581e486c2⦄ op k) (eq ∙ choose ∙ reset ∙ append)
+
+pop : (s u t : model.Lexer) (c : model.Column) (i : Count) →
+    count c.tab_to_eight < count s.indent.tab_to_eight →
+    restore_indent s ≡ returned ⦃cα = model.Lexer-coded⦄ u →
+    emit u i ≡ returned ⦃cα = model.Lexer-coded⦄ t → lex_dedents s c i ≡ lex_dedents t c i
+pop s u t c i lt restored emitted =
+    step _ s u t i (count c.tab_to_eight) (λ v. lex_dedents_loop v c i) _ _
+        (lex_dedents_loop-eq_def s c i) lt restored emitted
+
+abbrev pub Change : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → Type 0
+Change s u t col = col.tab_to_eight < s.indent.tab_to_eight × (Fits s → Fits t) ×
+    (length u.tokens ≡ length s.tokens) × (length t.tokens ≡ length s.tokens + 1) ×
+    (t.levels ≡ s.levels - 1) × (s.levels ≡ 0 → t.indent.tab_to_eight ≡ 0)
+
+budget : (limit : ℕ) (s u t : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) →
+    limit ≤ Usize-max → Reserve limit s → Change s u t col → Room u × Reserve limit t
+budget limit s u t col bound room h =
+    let spare = room.1 (grind only h.0) in
+    grind only (bound, spare, h.2, h.3, h.4, h.5)
+
+pub pop_indent : (origin s u t : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (pos : ℕ) →
+    TrackDedents origin s col pos → Restore s u → Push u t rt.Dedent pos pos →
+    Change s u t col → TrackDedents origin t col pos
+unfolding TrackDedents Restore Push
+pop_indent origin s u t col pos prev restore append h limit bound fits room start c i same column at =
+    let a = prev limit bound fits room start c i same column at in
+    let b = budget limit s u t col bound a.4 h in
+    let r = restore a.3 a.0 a.1 in
+    let e = append b.0 r.0 model.TokenKind-dedent-con i i r.2 refl at at in
+    let lt : count c.tab_to_eight < count a.0.indent.tab_to_eight = grind only (h.0, column, a.1) in
+    (e.0, e.2, a.2 ∙ pop a.0 r.0 e.0 c i lt r.1 e.1, h.1 a.3, b.1)

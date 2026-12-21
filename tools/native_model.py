@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart024", "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
     ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
     ("Proofs.TokenCapacity", "token_capacity_spec"),
@@ -498,6 +499,35 @@ def restore_indent(target):
           unit=True, recursive=True)
 
 
+def dedent_loop(target):
+    module = "Rattle.seedbed_python.specs.DedentLoop"
+    file = target / "proofs/Invariants.antt"
+    old = "loop-state = λ now. Dedents now.args.state.old.tokens"
+    new = """loop-state = λ now. TrackDedents now.args.state.old now.state.old now.args.column now.args.at ×
+      Dedents now.args.state.old.tokens"""
+    file.write_text(f"from {module} use TrackDedents\n" + link.replace_once(file.read_text(), old, new))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    imports = f"from {module} use enter_dedents, pop_indent\n"
+    text = link.replace_once(lib.read_text(), needs, imports + needs)
+    proofs = {
+        "init": "enter_dedents known.args.state.old known.args.column known.args.at",
+        "preserved": """pop_indent known.args.state.old known.loop-state.state known.borrow-restore_indent.new
+        known.borrow-push.new known.args.column known.args.at known.loop-state.invariant.0
+        known.restore_indent.ensures.model known.push.ensures.model (grind default_tactic)""",
+    }
+    for ending, proof in proofs.items():
+        goal = f"lexer-indentation-lex_dedents-loop-state-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known =
+    ({proof},
+     grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic)
+"""
+    lib.write_text(text)
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -542,7 +572,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore")
+               "Implicit", "Contexts", "Restore", "DedentLoop")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -589,6 +619,7 @@ def prepare(folder, result, target):
     implicit_line(target)
     contexts(target)
     restore_indent(target)
+    dedent_loop(target)
     emission(target)
     comments(target)
     newlines(target)

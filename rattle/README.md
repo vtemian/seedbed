@@ -866,6 +866,14 @@ zero the column resets to zero. At a positive level the proof checks
 the subtraction and the vector read, including both tab counts in
 the restored column. The backing array itself stays unchanged.
 
+`linked/DedentLoop.antt` follows each iteration of `lex_dedents`.
+The proof uses the restored state as the input to the token append.
+It then checks that the remaining extracted computation gives exactly
+the same result as the original call. A caller can reserve a slot for
+EOF by setting the token limit below the modeled `usize` maximum.
+The bound accounts for one token per saved column and one extra
+reset if the column is still positive at level zero.
+
 `linked/Contexts.antt` compares `top` with the head of the reversed
 live prefix of the interpolation stack. A zero level or a level past
 the backing array returns no context. The `strings_closed` proof uses
