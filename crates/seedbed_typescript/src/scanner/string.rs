@@ -114,7 +114,7 @@ pub struct DecodedUnit {
     pub next: usize,
 }
 
-fn utf16(value: u32) -> Utf16Units {
+pub(super) fn utf16(value: u32) -> Utf16Units {
     if value < 0x1_0000 {
         return Utf16Units::Single(value);
     }

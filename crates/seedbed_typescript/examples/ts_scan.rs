@@ -216,6 +216,7 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::UnicodeOutOfRange { offset } => ("unicodeOutOfRange", offset),
         LexError::LegacyOctalEscape { offset } => ("legacyOctalEscape", offset),
         LexError::NonOctalDecimalEscape { offset } => ("nonOctalDecimalEscape", offset),
+        LexError::UnterminatedTemplate { offset } => ("unterminatedTemplate", offset),
     }
 }
 
@@ -779,6 +780,10 @@ mod tests {
             (
                 LexError::NonOctalDecimalEscape { offset: 4 },
                 "nonOctalDecimalEscape:4",
+            ),
+            (
+                LexError::UnterminatedTemplate { offset: 5 },
+                "unterminatedTemplate:5",
             ),
         ] {
             assert_eq!(diagnostic(error), expected);

@@ -382,7 +382,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-27:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-28:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -410,9 +410,10 @@ inductive error.LexError where
 | UnicodeOutOfRange : Std.Usize → error.LexError
 | LegacyOctalEscape : Std.Usize → error.LexError
 | NonOctalDecimalEscape : Std.Usize → error.LexError
+| UnterminatedTemplate : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:0-36:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 31:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
@@ -733,11 +734,38 @@ structure scanner.string.DecodedUnit where
   next : Std.Usize
 
 /-- [seedbed_typescript::scanner::template::TemplateUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 9:0-12:1
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 11:0-14:1
     Visibility: public -/
 @[discriminant isize]
 inductive scanner.template.TemplateUnit where
 | Decoded : scanner.string_escape.StringUnit → scanner.template.TemplateUnit
 | Invalid : text.Span → error.LexError → scanner.template.TemplateUnit
+
+/-- [seedbed_typescript::scanner::template::TemplateDelimiter]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 76:0-79:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateDelimiter where
+| Backtick : scanner.template.TemplateDelimiter
+| Substitution : scanner.template.TemplateDelimiter
+
+/-- [seedbed_typescript::scanner::template::TemplateStep]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 81:0-87:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateStep where
+| Finish :
+  scanner.template.TemplateDelimiter →
+  Std.Usize →
+  scanner.template.TemplateStep
+| Unit : scanner.template.TemplateUnit → scanner.template.TemplateStep
+
+/-- [seedbed_typescript::scanner::template::TemplateValue]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 132:0-135:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateValue where
+| Decoded : scanner.string.DecodedUnit → scanner.template.TemplateValue
+| Raw : text.Span → scanner.template.TemplateValue
 
 end seedbed_typescript

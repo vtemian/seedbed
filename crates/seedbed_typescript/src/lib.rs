@@ -72,7 +72,10 @@ pub use crate::scanner::string_escape::{
     LegacyEscape, LegacyEscapeKind, StringUnit, StringUnitKind, scan_escape_sequence,
     scan_hex_escape, scan_legacy_escape, scan_line_continuation,
 };
-pub use crate::scanner::template::{TemplateUnit, scan_template_escape};
+pub use crate::scanner::template::{
+    TemplateDelimiter, TemplateStep, TemplateUnit, TemplateValue, replay_template_unit,
+    scan_template_escape, scan_template_step,
+};
 pub use crate::scanner::trivia::{scan_leading, scan_source_start, scan_trivia};
 pub use crate::scanner::utf8::{
     ScalarStep, scan_source_character, scan_utf8_sequence, validate_utf8,

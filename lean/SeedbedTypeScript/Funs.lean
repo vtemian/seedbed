@@ -6547,7 +6547,7 @@ def parser.atom.primary_atom
     | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::error::cut]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 38:0-44:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 39:0-45:1
     Visibility: public -/
 def error.cut
   {T : Type _} (result : core.result.Result T error.ParseError)
@@ -7742,14 +7742,14 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
 }
 
 /-- [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}::clone]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 29:9-29:14
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:9-30:14
     Visibility: public -/
 def error.ParseError.Insts.CoreCloneClone.clone
   (self : error.ParseError) : Result error.ParseError := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 29:9-29:14 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:9-30:14 -/
 @[reducible]
 def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
   := {
@@ -7757,7 +7757,7 @@ def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
 }
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::marker::Copy for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 29:16-29:20 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:16-30:20 -/
 @[reducible]
 def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   := {
@@ -8446,7 +8446,7 @@ def scanner.string.replay_string_unit
     | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::scanner::template::template_hex_end]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 15:4-24:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 17:4-26:1 -/
 @[rust_loop]
 def scanner.template.template_hex_end_loop
   (pos : Std.Usize) (bytes : Slice Std.U8) : Result Std.Usize := do
@@ -8462,14 +8462,14 @@ def scanner.template.template_hex_end_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::template::template_hex_end]:
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 14:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 16:0-26:1 -/
 @[reducible]
 def scanner.template.template_hex_end
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   scanner.template.template_hex_end_loop pos bytes
 
 /-- [seedbed_typescript::scanner::template::template_braced_end]:
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 26:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 28:0-34:1 -/
 def scanner.template.template_braced_end
   (bytes : Slice Std.U8) (first : Std.Usize) : Result Std.Usize := do
   let last ← scanner.template.template_hex_end bytes first
@@ -8479,7 +8479,7 @@ def scanner.template.template_braced_end
   | some next => ok next
 
 /-- [seedbed_typescript::scanner::template::invalid_template_end]:
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 35:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 37:0-51:1 -/
 def scanner.template.invalid_template_end
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
   let o ← scanner.string_escape.scan_legacy_escape bytes pos
@@ -8506,7 +8506,7 @@ def scanner.template.invalid_template_end
   | some legacy => ok (some legacy.next)
 
 /-- [seedbed_typescript::scanner::template::scan_template_escape]:
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 51:0-72:1
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 53:0-74:1
     Visibility: public -/
 def scanner.template.scan_template_escape
   (bytes : Slice Std.U8) (pos : Std.Usize) (tagged : Bool) :
@@ -8531,6 +8531,120 @@ def scanner.template.scan_template_escape
         ok (core.result.Result.Ok (some (scanner.template.TemplateUnit.Invalid
           { start := pos, stop } issue)))
     else ok (core.result.Result.Err issue)
+
+/-- [seedbed_typescript::scanner::template::raw_template_character]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 89:0-107:1 -/
+def scanner.template.raw_template_character
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result scanner.template.TemplateStep error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      ok (core.result.Result.Err (error.LexError.UnterminatedTemplate pos))
+    | some step =>
+      if step.value = 13#u32
+      then
+        let o ← scanner.match_byte bytes step.next 10#u8
+        match o with
+        | none =>
+          ok (core.result.Result.Ok (scanner.template.TemplateStep.Unit
+            (scanner.template.TemplateUnit.Decoded
+            {
+              value := (some 10#u32),
+              next := step.next,
+              kind := scanner.string_escape.StringUnitKind.Raw
+            })))
+        | some «end» =>
+          ok (core.result.Result.Ok (scanner.template.TemplateStep.Unit
+            (scanner.template.TemplateUnit.Decoded
+            {
+              value := (some 10#u32),
+              next := «end»,
+              kind := scanner.string_escape.StringUnitKind.Raw
+            })))
+      else
+        ok (core.result.Result.Ok (scanner.template.TemplateStep.Unit
+          (scanner.template.TemplateUnit.Decoded
+          {
+            value := (some step.value),
+            next := step.next,
+            kind := scanner.string_escape.StringUnitKind.Raw
+          })))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      scanner.template.TemplateStep (core.convert.FromSame error.LexError)
+      residual
+
+/-- [seedbed_typescript::scanner::template::scan_template_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 109:0-130:1
+    Visibility: public -/
+def scanner.template.scan_template_step
+  (bytes : Slice Std.U8) (pos : Std.Usize) (tagged : Bool) :
+  Result (core.result.Result scanner.template.TemplateStep error.LexError)
+  := do
+  let o ← scanner.match_byte bytes pos 96#u8
+  match o with
+  | none =>
+    let o1 ← scanner.run.match_pair bytes pos 36#u8 123#u8
+    match o1 with
+    | none =>
+      let r ← scanner.template.scan_template_escape bytes pos tagged
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none => scanner.template.raw_template_character bytes pos
+        | some unit =>
+          ok (core.result.Result.Ok (scanner.template.TemplateStep.Unit unit))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          scanner.template.TemplateStep (core.convert.FromSame error.LexError)
+          residual
+    | some stop =>
+      ok (core.result.Result.Ok (scanner.template.TemplateStep.Finish
+        scanner.template.TemplateDelimiter.Substitution stop))
+  | some stop =>
+    ok (core.result.Result.Ok (scanner.template.TemplateStep.Finish
+      scanner.template.TemplateDelimiter.Backtick stop))
+
+/-- [seedbed_typescript::scanner::template::replay_template_unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 138:0-166:1
+    Visibility: public -/
+def scanner.template.replay_template_unit
+  (bytes : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option scanner.template.TemplateValue)
+  := do
+  if pos >= stop
+  then ok none
+  else
+    let r ← scanner.template.scan_template_step bytes pos true
+    match r with
+    | core.result.Result.Ok ts =>
+      match ts with
+      | scanner.template.TemplateStep.Finish _ _ => ok none
+      | scanner.template.TemplateStep.Unit unit =>
+        match unit with
+        | scanner.template.TemplateUnit.Decoded u =>
+          if u.next > stop
+          then ok none
+          else
+            match u.value with
+            | none =>
+              ok (some (scanner.template.TemplateValue.Decoded
+                { units := scanner.string.Utf16Units.Empty, next := u.next }))
+            | some value =>
+              let units ← scanner.string.utf16 value
+              ok (some (scanner.template.TemplateValue.Decoded
+                { units, next := u.next }))
+        | scanner.template.TemplateUnit.Invalid span _ =>
+          if span.stop > stop
+          then ok none
+          else ok (some (scanner.template.TemplateValue.Raw span))
+    | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14

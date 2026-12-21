@@ -24,6 +24,7 @@ pub enum LexError {
     UnicodeOutOfRange { offset: usize },
     LegacyOctalEscape { offset: usize },
     NonOctalDecimalEscape { offset: usize },
+    UnterminatedTemplate { offset: usize },
 }
 
 #[derive(Clone, Copy)]

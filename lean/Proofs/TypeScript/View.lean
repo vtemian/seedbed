@@ -42,6 +42,7 @@ def specLexError : error.LexError → Spec.TypeScript.Diagnostic
   | .UnicodeOutOfRange offset => ⟨.unicodeOutOfRange, offset.val⟩
   | .LegacyOctalEscape offset => ⟨.legacyOctalEscape, offset.val⟩
   | .NonOctalDecimalEscape offset => ⟨.nonOctalDecimalEscape, offset.val⟩
+  | .UnterminatedTemplate offset => ⟨.unterminatedTemplate, offset.val⟩
 
 theorem specLexError_injective : Function.Injective specLexError := by
   intro a b
