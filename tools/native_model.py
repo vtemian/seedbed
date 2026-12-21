@@ -687,6 +687,22 @@ def emission(target):
           witnesses=("borrow-push.new", "push.ensures.model"))
 
 
+def keyword_rules(target):
+    branches = ("-in_err-descend", "-then-pos-len", "-then-not-matches")
+    evidence = dict.fromkeys((*branches, ""), "(grind default_tactic)")
+    evidence["-then-not-matches"] = "(grind_qf)"
+    for word in ("pass", "break", "continue"):
+        function = f"parse_{word}_stmt"
+        signature = f"""pub(super) fn {function}(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId>"""
+        paths(target, "parser/statement", function, signature, "KeywordRules", word.title(), word + "_stmt_model",
+              branches, ("state.old", "state.new", "pos", "budget"), evidence=evidence)
+
+
 def comments(target):
     paths(target, "lexer/cursor", "scan_comment", "pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize",
           "Comments", "Scan", "scan_model", (), ("source.now", "start"))
@@ -782,7 +798,8 @@ def prepare(folder, result, target):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines")
+               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
+               "TokenChoice", "KeywordRules")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -816,6 +833,7 @@ def prepare(folder, result, target):
     native_lists.attach(target, paths)
     native_file.attach(target)
     native_file.public(target)
+    keyword_rules(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

@@ -1090,6 +1090,17 @@ proves that taking the iteration was impossible. At those three
 bytes `lex_line_start` therefore returns success with the entire
 state unchanged. The blank scanner stops at the same position.
 
+`linked/TokenChoice.antt` links a token test to either of two
+continuations. `linked/KeywordRules.antt` uses it for the complete
+`pass`, `break` and `continue` statement rules. Each proof starts
+from the native `Statements.Keyword` contract and the corresponding
+checked equation in `Proofs.Parser.KeywordStep`. It covers a zero
+budget, an absent or different token, a successful node append and
+the arena limit. On a hit, the range is the matched token's range.
+The comparison preserves the complete parser state on every return.
+These are individual grammar rules. The surrounding statement
+parser and the later checks need their own links.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

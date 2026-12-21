@@ -34,6 +34,23 @@ class ImplementationLinks(unittest.TestCase):
     def link(self):
         native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
 
+    def test_keyword_rules_link_every_return_and_keep_the_original_contracts(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.keyword_rules(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for word in ("pass", "break", "continue"):
+            self.assertIn(f"ensures model {{ keywordrules.{word.title()} state.old state.new pos budget result }}", linked)
+            self.assertIn(f"statements.Keyword types.Kw{word.title()} (types.Stmt types.tree-Stmt.{word.title()})", linked)
+            for path in ("-in_err-descend", "-then-pos-len", "-then-not-matches", ""):
+                self.assertIn(f"parser-statement-parse_{word}_stmt-returns{path}-clause-model known = "
+                              f"{word}_stmt_model known.args.state.old known.args.state.new known.args.pos known.args.budget _",
+                              proof)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
     def test_links_byte_reads_and_lexer_predicates(self):
         files = {
             "ascii": ("byte_at", "is_digit", "is_line_end", "is_name_start", "is_name_continue"),

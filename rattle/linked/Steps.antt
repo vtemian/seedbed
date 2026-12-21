@@ -47,7 +47,7 @@ mod _ {A B : Type 0} (a : Coded A) (b : Coded B) (k : A → model.Parser → Run
     abbrev Next : Type 0
     Next = (x : A) (s : model.Parser) → mid ≡ project.parser-Parser s → P (f x) → Agrees b g (k x s) out new
 
-    branch : (r : Returned A model.ParseError) (s : model.Parser) → mid ≡ project.parser-Parser s →
+    pub branch : (r : Returned A model.ParseError) (s : model.Parser) → mid ≡ project.parser-Parser s →
         Passed P out new mid (result f project.error-ParseError r) → Next → Agrees b g (resume (r, s)) out new
     branch (success x) s same h next =
         let q = next x s same h in

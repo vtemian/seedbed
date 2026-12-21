@@ -1,0 +1,43 @@
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use ite, inst_decidable_eq_bool
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Lookahead use probe, done
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use refl, sym, ◌≡◌
+
+abbrev pub Seen : model.Parser → Count → model.TokenKind → Type 0
+Seen s p k = Has (project.parser-Parser s).tokens (count p) (project.token-TokenKind k)
+
+mod _ {A : Type 0} (a : Coded A) (s : model.Parser) (p : Count) (k : model.TokenKind) (yes no : Run a) where
+  abbrev branch : Bool → Run a
+  branch b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ yes no
+
+  abbrev pub choose : Run a
+  choose = bind ⦃cα = Bool-coded⦄ ⦃cβ = a⦄ (at s p k) branch
+
+  mod _ {X : Type 0} (view : A → X) (x : X) where
+    selected : (b : Bool) → at s p k ≡ done b → ((b ≡ true) ↔ Seen s p k) →
+        (Seen s p k → Returns a view yes x) → (¬ Seen s p k → Returns a view no x) → Returns a view choose x
+    selected true eq iff hit miss =
+        let q = hit (iff.0 refl) in
+        (q.0, follow Bool-coded a (at s p k) true branch q.0 eq q.1, q.2)
+    selected false eq iff hit miss =
+        let q = miss (λ h. true≢false (sym (iff.1 h))) in
+        (q.0, follow Bool-coded a (at s p k) false branch q.0 eq q.1, q.2)
+
+    pub pick : (Seen s p k → Returns a view yes x) → (¬ Seen s p k → Returns a view no x) →
+        Returns a view choose x
+    pick hit miss =
+        let q = probe s p k in
+        selected q.0 q.1 q.2 hit miss
