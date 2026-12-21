@@ -196,7 +196,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("started known.args.source.now known.loop-state.state _ known.loop-state.invariant "
                       "(grind default_tactic)", proof)
         self.assertIn("finished known.args.source.now known.loop-state.state _ known.loop-state.invariant\n"
-                      "      known.finish.ensures.model (grind default_tactic)", proof)
+                      "      known.finish.ensures.model.0 (grind default_tactic)", proof)
         self.assertEqual(proof.count("known.check_text.ensures.model known.start_state-state.ensures.model"), 2)
         self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
 
@@ -427,7 +427,7 @@ class ImplementationLinks(unittest.TestCase):
         lexer.write_text(original)
         native_model.finish(self.root)
         linked = lexer.read_text()
-        self.assertIn("ensures model { finish.Exact source.now state result }", linked)
+        self.assertIn("ensures model { finish.Checked source.now state result }", linked)
         proof = self.lib.read_text()
         self.assertEqual(proof.count("finish_lexer known.args.source.now known.args.state _"), 4)
         self.assertEqual(proof.count("known.strings_closed.ensures.model"), 4)

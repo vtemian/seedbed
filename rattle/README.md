@@ -987,11 +987,13 @@ CR nor LF. The proof covers arbitrary bytes, including malformed text.
 `linked/Finish.antt` follows `finish` through an unfinished string,
 an unclosed bracket, a failed dedent or a successful EOF. String
 errors take priority over bracket errors. When both checks pass,
-the proof requires the indentation level to fit its backing array
-and space for the saved columns plus three tokens. These cover the
-optional newline, a possible level-zero reset and EOF. It compares
-the entire returned list, including any earlier tokens and the
-zero-width ranges of the final tokens.
+the proof uses an indentation level that fits its backing array.
+Given space for the saved columns plus three tokens, it establishes
+that the extracted operation returns. Those three slots cover the
+optional newline, a possible level-zero reset and EOF. For a known
+return, the proof derives space from each successful write instead.
+Both guarantees compare the entire returned list, including earlier
+tokens and the zero-width ranges of the final tokens.
 
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.

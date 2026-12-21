@@ -448,7 +448,7 @@ def token_startup(target):
       known.check_text.ensures.model known.start_state-state.ensures.model
       (grind only known.in_ok-check_text.is) (grind only known.in_err-state.is))""",
         returns + "-in_err-lex_step" + suffix: f"started {loop} (grind default_tactic)",
-        returns + suffix: f"finished {loop}\n      known.finish.ensures.model (grind default_tactic)",
+        returns + suffix: f"finished {loop}\n      known.finish.ensures.model.0 (grind default_tactic)",
     }
     for ending, proof in proofs.items():
         goal = f"lexer-tokenize-{ending}"
@@ -667,7 +667,7 @@ def finish(target):
         "": later + "\n        inr (known.borrow-push-2.new, grind default_tactic, grind default_tactic, refl))))",
     }
     paths(target, "lexer", "finish", "fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>",
-          "Finish", "Exact", "finish_lexer", tuple(branch for branch in evidence if branch), ("source.now", "state"),
+          "Finish", "Checked", "finish_lexer", tuple(branch for branch in evidence if branch), ("source.now", "state"),
           witnesses=("strings_closed.result", "strings_closed.ensures.model"), recursive=True, evidence=evidence)
 
 
