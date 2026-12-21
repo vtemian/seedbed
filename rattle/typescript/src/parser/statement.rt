@@ -2,6 +2,7 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Functional as functional };
@@ -266,6 +267,7 @@ fn starts_resource(p: &Parser, plain_for: bool) -> bool
 #[total]
 fn starts_variables(p: &mut Parser, in_for: bool) -> bool
     ensures prediction { predict.Variables in_for p.old result }
+    ensures agreement { predictions.VariableAgreement in_for p.old result }
     ensures head { result ≡ true → decl.Head p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures state { p.new ≡ p.old }

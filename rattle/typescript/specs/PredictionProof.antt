@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use Bool, true, false, cond, eqb, inl, inr, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use
+    Binding, AfterAwait, Variables, lexical, ordinary, absent, resource
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub binding : {loop : Bool} {a : Parser} {x y : Bool} →
+    Binding loop a x → Binding loop a y → x ≡ y
+binding {loop} {a} left right =
+    let need = a.token.kind ≡ 165 × loop ≡ true in
+    let cases : need ⊎ ¬ need = grind in
+    elim cases [
+      | inl h ↦
+          let l = left.0 h in
+          let r = right.0 h in
+          grind only (move.nth {p = a} l.1 r.1, l.2, r.2)
+      | inr h ↦ grind only (left.1 h, right.1 h)
+    ]
+
+after : {a p q : Parser} → AfterAwait a p → AfterAwait a q → p ≡ q
+after {a} (inl x) (inl y) = move.skip {a = a} x.1 y.1
+after (inl x) (inr y) = absurd (grind only (x.0, y.0))
+after (inr x) (inl y) = absurd (grind only (x.0, y.0))
+after (inr x) (inr y) = grind only (x.1, y.1)
+
+pub variables : {loop : Bool} {a : Parser} {x y : Bool} →
+    Variables loop a x → Variables loop a y → x ≡ y
+variables {a = a} (lexical _ t l) (lexical _ u r) = grind only (move.nth {p = a} t u, l, r)
+variables (lexical k _ _) (ordinary h _ _ _) = absurd (h k)
+variables (lexical k _ _) (absent h _ _) = absurd (grind only (k, h))
+variables (lexical k _ _) (resource h _ _ _) = absurd (grind only (k, h))
+variables (ordinary h _ _ _) (lexical k _ _) = absurd (h k)
+variables (ordinary _ _ _ l) (ordinary _ _ _ r) = grind only (l, r)
+variables (ordinary _ n m _) (absent h _ _) = absurd (grind only (n, m, h))
+variables (ordinary _ n m _) (resource h _ _ _) = absurd (grind only (n, m, h))
+variables (absent h _ _) (lexical k _ _) = absurd (grind only (k, h))
+variables (absent h _ _) (ordinary _ n m _) = absurd (grind only (n, m, h))
+variables (absent _ _ l) (absent _ _ r) = grind only (l, r)
+variables {a = a} (absent h n _) (resource d k _ _) = absurd (grind only (after {a = a} h d, n, k))
+variables (resource h _ _ _) (lexical k _ _) = absurd (grind only (k, h))
+variables (resource h _ _ _) (ordinary _ n m _) = absurd (grind only (n, m, h))
+variables {a = a} (resource d k _ _) (absent h n _) = absurd (grind only (after {a = a} h d, n, k))
+variables {loop} {a} (resource {q} {p} h _ t l) (resource {p = other} d _ u r) =
+    let same = move.skip {a = q} {c = other} t (rw (after {a = a} h d) u) in
+    binding {loop = cond (eqb a.token.kind 135) false loop} {a = p} l (rw same r)
+
+abbrev pub VariableAgreement : Bool → Parser → Bool → Type 0
+VariableAgreement loop a x = (y : Bool) → Variables loop a y → x ≡ y
+
+pub variable-agrees : {loop : Bool} {a : Parser} {x : Bool} →
+    Variables loop a x → VariableAgreement loop a x
+variable-agrees run _ other = variables run other

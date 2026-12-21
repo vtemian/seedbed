@@ -711,6 +711,14 @@ position. The `nth` contract requires a unique kind at every distance.
 At distance one this kind matches the next parser token even with the
 offset adjustment. Changing the prediction distance to two broke the proof.
 
+[PredictionProof](specs/PredictionProof.antt) shows that the actual
+`starts_variables` result is the only one admitted by the prediction
+rules for that input and loop context. The proof follows both advances
+through `await using` and the single advance through `using`. In a
+plain `for` header, `using of` starts a declaration exactly when the
+next token is `=`, `;` or `:`. Weakening that test to a one-way
+implication broke the binding proof.
+
 [TerminalProof](specs/TerminalProof.antt) proves that each of the 11
 terminal contracts in [the inventory](rules.tsv) determines the full
 next state and status, including errors, for fixed arguments. This

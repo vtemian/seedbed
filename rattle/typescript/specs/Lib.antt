@@ -56,3 +56,4 @@ pub mod Unions
 pub mod TerminalProof
 pub mod Functional
 pub mod SequenceProof
+pub mod PredictionProof

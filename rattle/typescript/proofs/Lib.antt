@@ -52,6 +52,7 @@ from Rattle.seedbed_typescript.specs.Tree use Preserves
 from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-roots-goal
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Frame, octal, scanned
+use Rattle.seedbed_typescript.specs.PredictionProof as predictions
 use Rattle.seedbed_typescript.specs.Movement as movement
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique-goal,
     parser-impl-Parser-a-bump-returns-clause-unique-goal, parser-impl-Parser-a-nth-returns-clause-prediction-goal
@@ -106,8 +107,11 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-impl-Parser-a-nth-loop-count-init-goal,
     parser-impl-Parser-a-nth-loop-count-preserved-goal,
     parser-expression-contextual_operand-returns-clause-prediction-goal,
+    parser-statement-starts_variables-returns-then-at-clause-agreement-goal,
     parser-statement-starts_variables-returns-then-at-clause-prediction-goal,
+    parser-statement-starts_variables-returns-then-not-matches-clause-agreement-goal,
     parser-statement-starts_variables-returns-then-not-matches-clause-prediction-goal,
+    parser-statement-starts_variables-returns-clause-agreement-goal,
     parser-statement-starts_variables-returns-clause-prediction-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-init-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-preserved-goal
@@ -330,6 +334,21 @@ parser-statement-starts_variables-returns-clause-prediction known =
       | inl present ↦ predict.resource {q = q} {p = known.borrow-eat-2.new} (grind) present (grind) (grind)
       | inr absent ↦ predict.absent {q = q} (grind) absent (grind)
     ]
+
+pub parser-statement-starts_variables-returns-then-at-clause-agreement {𝓁} :
+    parser-statement-starts_variables-returns-then-at-clause-agreement-goal {𝓁}
+parser-statement-starts_variables-returns-then-at-clause-agreement known =
+    predictions.variable-agrees (parser-statement-starts_variables-returns-then-at-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-then-not-matches-clause-agreement {𝓁} :
+    parser-statement-starts_variables-returns-then-not-matches-clause-agreement-goal {𝓁}
+parser-statement-starts_variables-returns-then-not-matches-clause-agreement known =
+    predictions.variable-agrees (parser-statement-starts_variables-returns-then-not-matches-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-clause-agreement {𝓁} :
+    parser-statement-starts_variables-returns-clause-agreement-goal {𝓁}
+parser-statement-starts_variables-returns-clause-agreement known =
+    predictions.variable-agrees (parser-statement-starts_variables-returns-clause-prediction known)
 
 preserved : (a b : Parser) → Frame a b → length b.nodes ≡ length a.nodes → b.nodes ≡ a.nodes
 preserved a b frame size =
