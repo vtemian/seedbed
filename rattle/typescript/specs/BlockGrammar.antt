@@ -1,4 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Node as Node
+use Rattle.seedbed_typescript.specs.ForestGrowth as growth
+use Rattle.seedbed_typescript.specs.Forest as forest
 use Rattle.seedbed_typescript.specs.Tree as tree
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Prim.Native.Nat use zero, suc
@@ -71,6 +73,21 @@ push {xs} {x} good span kind i n lt lookup =
       | inl before ↦ good i n before (earlier xs x before lookup)
       | inr last ↦ grind only (last, lt, lookup, span, kind, with_elements)
     ]
+
+pub grows : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → growth.Grows xs ys
+grows empty = growth.identity
+grows (semi {i = i} {xs = xs} _ tail) =
+    growth.compose (growth.wrap {n = node 243 i (i + 1) xs} growth.identity (grind)) (grows tail)
+grows (brace {i = i} {k} {xs = xs} _ inside _ tail) =
+    growth.compose (growth.wrap {n = node 242 i (k + 1) xs} (grows inside) (grind)) (grows tail)
+
+pub completed : {ys : List Node} → (start size : ℕ) → growth.Grows [] ys →
+    forest.Layout (finish-at start size ys) (length (finish-at start size ys))
+completed {ys} start size body =
+    let eof = growth.wrap {xs = ys} {n = node 1 size size ys} growth.identity (grind) in
+    let root = growth.wrap {xs = []} {n = node 308 start size []} (growth.compose {xs = []} {ys = ys} body eof) (grind) in
+    forest.layout root.1
 
 shape : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
     Forest s f i xs j ys → Simple (length s) xs →

@@ -1818,6 +1818,14 @@ nested interpretation. Changing only the last start to 1 cuts into the
 inner block. AnTT refutes that layout. Trying to refute the original
 layout failed. The earlier structural checker accepted both arrays.
 
+[ForestGrowth](specs/ForestGrowth.antt) proves that preserving earlier rows
+preserves their interpretation. Appending a forest and wrapping it with a
+parent compose without changing any earlier sibling. The `grows` proofs in
+[BlockGrammar](specs/BlockGrammar.antt) and [StatementGrammar](specs/StatementGrammar.antt)
+apply this to every production of the two smaller source grammars.
+`completed` appends EOF and the file root and obtains the layout of all rows.
+Starting that root at the end of the body broke the proof.
+
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
 occupies a nonempty interval ending in a statement node whose `first`

@@ -2,6 +2,7 @@ from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as No
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found
 from Rattle.seedbed_typescript.specs.BlockGrammar use node, Simple, push, finish-at, valid-at
 from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.ForestGrowth as growth
 use Rattle.seedbed_typescript.specs.Tree as tree
 use Rattle.seedbed_typescript.specs.LookProof as look
 from Prim.Native.Nat use zero, suc
@@ -128,6 +129,14 @@ leaf-span x (inl semi) =
 leaf-span x (inr jump) =
     let span = bounds x (grind only (jump.0)) in
     grind only (span, terminator-bounds jump.1 span.2)
+
+pub grows : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → growth.Grows xs ys
+grows empty = growth.identity
+grows (leaf {k = k} {xs = xs} {t = t} _ _ tail) =
+    growth.compose (growth.wrap {n = node (root t.kind) t.start k xs} growth.identity (grind)) (grows tail)
+grows (block {xs = xs} {t = t} {u} _ _ inside _ _ tail) =
+    growth.compose (growth.wrap {n = node 242 t.start u.end xs} (grows inside) (grind)) (grows tail)
 
 shape : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
     Forest s f i xs j ys → Simple (length s) xs →

@@ -33,6 +33,7 @@ pub mod FileProof
 pub mod VerdictProof
 pub mod TokenizedFile
 pub mod Depth
+pub mod ForestGrowth
 pub mod BlockGrammar
 pub mod StatementGrammar
 pub mod BlockProof
