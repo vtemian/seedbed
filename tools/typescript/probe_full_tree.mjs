@@ -149,6 +149,24 @@ reject('overload.ts', n => { n.parameters.pos++ })
 reject('attributes.tsx', n => { n.expression.attributes.properties = undefined })
 reject('text.tsx', n => { n.expression.children[0].text = ' ' })
 reject('text.tsx', n => { n.expression.children[0].containsOnlyTriviaWhiteSpaces = false })
+reject('this.ts', n => { n.expression.kind = k.SuperKeyword })
+reject('super.tsx', n => { n.expression.argumentExpression = undefined })
+reject('dynamic.ts', n => { n.expression.expression.kind = k.ThisKeyword })
+reject('dynamic.ts', n => { n.parent.flags &= ~ts.NodeFlags.PossiblyContainsDynamicImport })
+reject('target.ts', n => { n.expression.keywordToken = k.ImportKeyword })
+reject('target.ts', n => { n.expression.keywordToken = k.MetaProperty })
+reject('meta.tsx', n => { n.expression.name = undefined })
+reject('meta.tsx', n => { n.parent.flags &= ~ts.NodeFlags.PossiblyContainsImportMeta })
+reject('privateMeta.ts', n => { n.expression.name.kind = k.PrivateIdentifier })
+reject('privateMeta.ts', n => { n.expression.name.escapedText = 'a' })
+
+const privateFile = compare(fixtures.get('privateMeta.ts'))
+const privateTrace = [['normal', 'kwNew\t0\t3\t0\t'], ['normal', 'dot\t3\t4\t0\t'],
+  ['normal', 'privateIdentifier\t4\t11\t0\t\t0\t1'], ['normal', 'eof\t11\t11\t0\t']]
+compareTrace(privateFile, privateTrace)
+privateFile.statements[0].expression.name.kind = k.PrivateIdentifier
+assert.throws(() => compareTrace(privateFile, privateTrace), /Expected identifier name/)
+
 for (const [index, key, value] of [
   [0, 'kind', ts.SyntaxKind.FalseKeyword], [1, 'kind', ts.SyntaxKind.NullKeyword],
   [2, 'kind', ts.SyntaxKind.TrueKeyword], [3, 'text', '0xF_F'], [3, 'numericLiteralFlags', 0],

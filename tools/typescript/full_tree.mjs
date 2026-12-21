@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { projectKind } from './kinds.mjs'
 import { ts } from './oracle.mjs'
+import { identifierToken, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { identifierValue, literalChecker, syntaxKeys } from './tree.mjs'
 
@@ -17,6 +18,8 @@ const flagBits = Object.entries({
   awaitContext: ts.NodeFlags.AwaitContext,
   disallowConditionalTypes: ts.NodeFlags.DisallowConditionalTypesContext,
   inWithStatement: ts.NodeFlags.InWithStatement,
+  possiblyContainsDynamicImport: ts.NodeFlags.PossiblyContainsDynamicImport,
+  possiblyContainsImportMeta: ts.NodeFlags.PossiblyContainsImportMeta,
 })
 
 export function projectFlags(node, view) {
@@ -25,6 +28,9 @@ export function projectFlags(node, view) {
   for (const [name, bit] of flagBits) {
     flags[name] = Boolean(node.flags & bit)
     if (flags[name]) expected |= bit
+  }
+  if (!ts.isSourceFile(node)) {
+    assert.ok(!flags.possiblyContainsDynamicImport && !flags.possiblyContainsImportMeta)
   }
   if (ts.isIdentifier(node) && view.raw(node).includes('\\u{')) {
     expected |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
@@ -72,6 +78,7 @@ export function projectFull(file, schema, root = file) {
         assert.equal(typeof value, 'boolean', `${kind}.${name} flag`)
         return value
       }
+      if (role === 'token') return tokenName(value)
       if (role === 'absent') {
         assert.equal(value, undefined, `${kind}.${name} must be absent`)
         return null
@@ -82,7 +89,8 @@ export function projectFull(file, schema, root = file) {
       }
       const raw = view.raw(node)
       if (role === 'identifier') {
-        assert.ok((ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) && name === 'escapedText')
+        assert.equal(name, 'escapedText')
+        identifierToken(node, raw)
         const decoded = identifierValue(raw)
         assert.equal(node.text, decoded, 'Identifier value')
         assert.equal(value, ts.escapeLeadingUnderscores(decoded), 'Identifier escapedText')

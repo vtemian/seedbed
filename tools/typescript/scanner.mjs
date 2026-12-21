@@ -57,6 +57,36 @@ export function punctuationKind(id) {
   return tokens[id]
 }
 
+export function tokenName(id) {
+  assert.ok(Number.isInteger(id) && Object.hasOwn(tokens, id), `Unsupported token kind ${id}`)
+  return tokens[id]
+}
+
+function jsxName(node) {
+  let name = node
+  while (name.parent?.kind === k.PropertyAccessExpression && name.parent.expression === name) {
+    name = name.parent
+  }
+  if (name.parent?.kind === k.JsxNamespacedName) name = name.parent
+  const owner = name.parent
+  return owner?.tagName === name || (owner?.kind === k.JsxAttribute && owner.name === name)
+}
+
+export function identifierToken(node, raw) {
+  assert.ok(ts.isIdentifier(node) || ts.isPrivateIdentifier(node))
+  assert.equal(typeof node.text, 'string', 'Identifier text')
+  const hash = raw.startsWith('#')
+  assert.equal(node.text.startsWith('#'), hash, 'Identifier hash')
+  if (hash) {
+    const jsx = jsxName(node)
+    const meta = node.parent?.kind === k.MetaProperty && node.parent.name === node
+    if (jsx || meta) assert.ok(ts.isIdentifier(node), 'Expected identifier name')
+    return jsx ? k.Identifier : k.PrivateIdentifier
+  }
+  assert.ok(ts.isIdentifier(node), 'Missing hash in private name')
+  return ts.stringToToken(node.text) ?? k.Identifier
+}
+
 for (let id = k.FirstKeyword; id <= k.LastKeyword; id++) {
   const word = ts.tokenToString(id)
   tokens[id] = 'kw' + word[0].toUpperCase() + word.slice(1)
@@ -222,8 +252,9 @@ export function compareTrace(file, trace, root = file) {
 
   function visit(node) {
     if (ts.isToken(node)) {
-      const leaf = node.kind === k.Identifier ? ts.stringToToken(node.text) ?? k.Identifier : node.kind
-      consume(node.getFullStart(), tokens[leaf], view.span(node))
+      const leaf = ts.isIdentifier(node) || ts.isPrivateIdentifier(node)
+        ? identifierToken(node, view.raw(node)) : node.kind
+      consume(node.getFullStart(), tokenName(leaf), view.span(node))
       return
     }
     let from = node.pos

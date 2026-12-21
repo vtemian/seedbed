@@ -10,7 +10,7 @@ def Fields.children {α : Type} : {layout : List Slot} → Fields α layout → 
   | _, .optional x rest => x.toList ++ rest.children
   | _, .many xs rest => xs.values ++ rest.children
   | _, .optionalMany xs rest => xs.toList.flatMap Items.values ++ rest.children
-  | _, .flag _ rest | _, .derived rest => rest.children
+  | _, .token _ _ rest | _, .flag _ rest | _, .derived rest => rest.children
 
 private theorem item_lt {α : Type} [SizeOf α] {x : α} {xs : Items α} (h : x ∈ xs.values) :
     sizeOf x < sizeOf xs := by
@@ -48,7 +48,7 @@ theorem Fields.child_lt {α : Type} [SizeOf α] {layout : List Slot} {fs : Field
       have hh := item_lt hm
       grind
     · grind
-  | flag _ rest ih | derived rest ih =>
+  | token _ _ rest ih | flag _ rest ih | derived rest ih =>
     exact Nat.lt_of_lt_of_le (ih h) (by simp)
 
 def Node.children : Node → List Node

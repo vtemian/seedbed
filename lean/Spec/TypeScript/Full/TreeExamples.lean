@@ -103,14 +103,49 @@ example : walk whiteChild =
      (.jsxAttributes, ⟨2, 2⟩), (.jsxText, ⟨3, 6⟩), (.jsxClosingElement, ⟨6, 10⟩),
      (.identifier, ⟨8, 9⟩)] := by decide +kernel
 
+def thisValue : Node := .mk ⟨0, 4⟩ .thisKeyword .nil {}
+
+def superElement : Node :=
+  let base := Node.mk ⟨0, 5⟩ .superKeyword .nil {}
+  .mk ⟨0, 8⟩ .elementAccessExpression (.child base (.optional none (.child (ident 6 7) .nil))) {}
+
+def dynamicImport : Node :=
+  let base := Node.mk ⟨0, 6⟩ .importKeyword .nil {}
+  let arg := Node.mk ⟨7, 10⟩ .stringLiteral (.derived (.derived (.flag false .nil))) {}
+  .mk ⟨0, 11⟩ .callExpression
+    (.child base (.optional none (.optionalMany none (.many ⟨⟨7, 10⟩, [arg], false⟩ .nil)))) {}
+
+def newTarget : Node :=
+  .mk ⟨0, 10⟩ .metaProperty (.token .kwNew (by decide) (.child (ident 4 10) .nil)) {}
+
+def importMeta : Node :=
+  .mk ⟨0, 11⟩ .metaProperty (.token .kwImport (by decide) (.child (ident 7 11) .nil)) {}
+
+def privateMeta : Node :=
+  .mk ⟨0, 11⟩ .metaProperty (.token .kwNew (by decide) (.child (ident 4 11) .nil)) {}
+
+example : walk thisValue = [(.thisKeyword, ⟨0, 4⟩)] := by decide +kernel
+
+example : walk superElement =
+    [(.elementAccessExpression, ⟨0, 8⟩), (.superKeyword, ⟨0, 5⟩), (.identifier, ⟨6, 7⟩)] := by
+  decide +kernel
+
+example : walk dynamicImport =
+    [(.callExpression, ⟨0, 11⟩), (.importKeyword, ⟨0, 6⟩), (.stringLiteral, ⟨7, 10⟩)] := by
+  decide +kernel
+
+example : walk newTarget = [(.metaProperty, ⟨0, 10⟩), (.identifier, ⟨4, 10⟩)] := by decide +kernel
+example : walk importMeta = [(.metaProperty, ⟨0, 11⟩), (.identifier, ⟨7, 11⟩)] := by decide +kernel
+example : walk privateMeta = [(.metaProperty, ⟨0, 11⟩), (.identifier, ⟨4, 11⟩)] := by decide +kernel
+
 private def expression (e : Node) : Node :=
   .mk e.span .expressionStatement (.child e .nil) {}
 
-private def file (name text : String) (stmt : Node) : String × String × Node :=
+private def file (name text : String) (stmt : Node) (flags : Flags := {}) : String × String × Node :=
   let stop := text.toUTF8.size
   let eof := Node.mk ⟨stop, stop⟩ .endOfFileToken .nil {}
   let body := Fields.many ⟨⟨0, stmt.span.stop⟩, [stmt], false⟩ (.child eof .nil)
-  (name, text, .mk ⟨0, stop⟩ .sourceFile body {})
+  (name, text, .mk ⟨0, stop⟩ .sourceFile body flags)
 
 def files : List (String × String × Node) :=
   [file "access.ts" "a?.b!" (expression optionalAccess),
@@ -119,7 +154,13 @@ def files : List (String × String × Node) :=
    file "literals.ts" "[null,true,false,0xF_F,0b1_0n,\"\\u{1F350}\\uD800\",/=x/g]" (expression literals),
    file "overload.ts" "declare function f(x: string): void;" ambientOverload,
    file "attributes.tsx" "<A/>" (expression emptyAttributes),
-   file "text.tsx" "<A> \n </A>" (expression whiteChild)]
+   file "text.tsx" "<A> \n </A>" (expression whiteChild),
+   file "this.ts" "this" (expression thisValue),
+   file "super.tsx" "super[x]" (expression superElement),
+   file "dynamic.ts" "import(\"m\")" (expression dynamicImport) { possiblyContainsDynamicImport := true },
+   file "target.ts" "new.target" (expression newTarget),
+   file "meta.tsx" "import.meta" (expression importMeta) { possiblyContainsImportMeta := true },
+   file "privateMeta.ts" "new.#\\u{61}" (expression privateMeta)]
 
 private def probe (name text : String) (ctx : Initial.Context) : String × String × Flags :=
   (name, text, .ofContext ctx)

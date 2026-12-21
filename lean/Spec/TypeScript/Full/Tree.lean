@@ -13,6 +13,7 @@ inductive Slot where
   | optional (name : String)
   | many (name : String)
   | optionalMany (name : String)
+  | token (name : String) (choices : List TokenKind)
   | flag (name : String)
   | derived (name : String) (value : Derived)
   deriving DecidableEq, Repr
@@ -24,6 +25,8 @@ inductive Fields (α : Type) : List Slot → Type where
   | many {name tail} (v : Items α) (rest : Fields α tail) : Fields α (.many name :: tail)
   | optionalMany {name tail} (v : Option (Items α)) (rest : Fields α tail) :
       Fields α (.optionalMany name :: tail)
+  | token {name choices tail} (v : TokenKind) (h : v ∈ choices) (rest : Fields α tail) :
+      Fields α (.token name choices :: tail)
   | flag {name tail} (v : Bool) (rest : Fields α tail) : Fields α (.flag name :: tail)
   | derived {name value tail} (rest : Fields α tail) : Fields α (.derived name value :: tail)
 
@@ -32,7 +35,9 @@ inductive Kind where
   | identifier | privateIdentifier
   | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
   | nullKeyword | trueKeyword | falseKeyword
+  | thisKeyword | superKeyword | importKeyword | metaProperty
   | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
+  | elementAccessExpression | callExpression
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember
   | functionDeclaration | parameter
@@ -45,13 +50,19 @@ def Kind.layout : Kind → List Slot
   | .identifier | .privateIdentifier => [.derived "escapedText" .identifier]
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
+  | .thisKeyword | .superKeyword | .importKeyword
   | .declareKeyword | .omittedExpression => []
+  | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]
   | .bigIntLiteral => [.derived "text" .bigint]
   | .stringLiteral =>
     [.derived "text" .string, .derived "singleQuote" .absent, .flag "hasExtendedUnicodeEscape"]
   | .regularExpressionLiteral => [.derived "text" .spelling]
   | .propertyAccessExpression => [.child "expression", .optional "questionDotToken", .child "name"]
+  | .elementAccessExpression =>
+    [.child "expression", .optional "questionDotToken", .child "argumentExpression"]
+  | .callExpression =>
+    [.child "expression", .optional "questionDotToken", .optionalMany "typeArguments", .many "arguments"]
   | .arrayLiteralExpression => [.many "elements", .flag "multiLine"]
   | .typeAliasDeclaration =>
     [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .child "type"]
@@ -81,6 +92,8 @@ structure Flags where
   awaitContext : Bool := false
   disallowConditionalTypes : Bool := false
   inWithStatement : Bool := false
+  possiblyContainsDynamicImport : Bool := false
+  possiblyContainsImportMeta : Bool := false
   deriving DecidableEq, Repr
 
 def Flags.ofContext (ctx : Initial.Context) : Flags :=
@@ -122,7 +135,7 @@ def Node.flags : Node → Flags
   | .mk _ _ _ f => f
 
 def Slot.name : Slot → String
-  | .child n | .optional n | .many n | .optionalMany n | .flag n | .derived n _ => n
+  | .child n | .optional n | .many n | .optionalMany n | .token n _ | .flag n | .derived n _ => n
 
 theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
   cases k <;> decide +kernel

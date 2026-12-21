@@ -12,6 +12,7 @@ private def role : Slot → String
   | .optional _ => "optional"
   | .many _ => "many"
   | .optionalMany _ => "optionalMany"
+  | .token .. => "token"
   | .flag _ => "flag"
   | .derived _ .identifier => "identifier"
   | .derived _ .spelling => "spelling"
@@ -30,7 +31,9 @@ private def flagsJson (f : Flags) : Json := .mkObj [
   ("disallowIn", toJson f.disallowIn), ("yieldContext", toJson f.yieldContext),
   ("decorator", toJson f.decorator), ("awaitContext", toJson f.awaitContext),
   ("disallowConditionalTypes", toJson f.disallowConditionalTypes),
-  ("inWithStatement", toJson f.inWithStatement)]
+  ("inWithStatement", toJson f.inWithStatement),
+  ("possiblyContainsDynamicImport", toJson f.possiblyContainsDynamicImport),
+  ("possiblyContainsImportMeta", toJson f.possiblyContainsImportMeta)]
 
 private def spelling (src : Source) (span : Span) : IO String := do
   let bytes := ByteArray.mk ((span.bytes src).map Nat.toUInt8).toArray
@@ -89,6 +92,8 @@ private def fieldsJson (src : Source) (span : Span) :
     let v ← itemsJson xs fun x h => visit x (by simp [Fields.children, h])
     let tail ← fieldsJson src span rest fun y h => visit y (by simp [Fields.children, h])
     return (name, v) :: tail
+  | .token name _ :: _, .token k _ rest, visit => do
+    return (name, .str k.name) :: (← fieldsJson src span rest visit)
   | .flag name :: _, .flag b rest, visit => do
     return (name, .bool b) :: (← fieldsJson src span rest visit)
   | .derived name value :: _, .derived rest, visit => do

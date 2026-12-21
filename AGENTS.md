@@ -754,10 +754,17 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and seven hand-built Lean trees
+`make ts-tree-probes` exports the layouts and thirteen hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+The `keywordToken` field of a `MetaProperty` is a scalar constrained to
+`kwNew` or `kwImport`. The name is its only child. In `new.#x` the compiler
+constructs an `Identifier` node from a `PrivateIdentifier` token. A JSX tag
+or attribute starting with a hash has an identifier node and token.
+The source file's two import flags are parser hints. For example,
+`import.foo` sets `PossiblyContainsImportMeta` even in a script.
 
 The literal array compares all seven leaf kinds in one file. Preserve the
 raw number and BigInt spellings. The compiler normalizes their text, so
