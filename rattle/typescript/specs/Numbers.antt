@@ -1,0 +1,24 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Notice
+from Rattle.seedbed_typescript.specs.Identifier use Name
+from Rattle.seedbed_typescript.specs.Ascii use start_char
+
+abbrev pub Follower : ℕ → ℕ → ℕ → Bool → Token → Type 0
+Follower i code pos identifier t =
+    t.end ≡ i ×
+    (identifier ≡ true → Notice code pos 1351 i t.code t.offset) ×
+    (identifier ≡ false → t.code ≡ code × t.offset ≡ pos)
+
+abbrev pub Suffix : List ℕ → ℕ → ℕ → ℕ → Bool → ℕ → ℕ → Token → Type 0
+Suffix s start i kind scientific code pos t =
+    let b = get_or s i 0 in
+    t.kind ≡ kind × t.start ≡ start ×
+    (b ≡ 110 → (x : Token) × Name s i x ×
+        (x.end ≡ i + 1 → t.end ≡ x.end × t.code ≡ cond scientific 1352 1353 × t.offset ≡ start) ×
+        (¬ (x.end ≡ i + 1) → Follower i code pos true t)) ×
+    (¬ (b ≡ 110) → b < 128 → Follower i code pos (start_char b) t) ×
+    (128 ≤ b → (x : Token) × Name s i x ×
+        (x.kind ≡ 0 → Follower i code pos false t) ×
+        (¬ (x.kind ≡ 0) → Follower i code pos true t))

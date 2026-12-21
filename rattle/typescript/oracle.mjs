@@ -1323,6 +1323,15 @@ function generatedFixtures(test, recovery = false) {
         example('modifier-end-' + i + '-' + j, mod + ' ' + tail, Number(j !== 3 || i !== 0))
       }
     }
+    for (const [i, text] of [
+      '0n;', '1n;', '0x1n;', '0o1n;', '0b1n;', '1_000n;', '.2;', '3e4;', '0.5e+2;'
+    ].entries()) example('numeric-tail-ok-' + i, text, 0)
+    for (const [i, text] of [
+      '1nn;', '0nn;', '1_000nn;', '1nnn;', '1na;', '1e2n;', '1e2nn;', '1.e1n;', '1.2n;', '.3n;',
+      '0x1nn;', '0o1nn;', '0b1nn;', '01n;', '08n;', '1π;', '1nπ;', '1_0x;', '1n\\u0061;',
+      '1a\\u{61;', '1.2n\\u{61;', '1π\\u{61', '1nq\\u{61', '1e+nn;', '1_n;', '1_.2n;',
+      '1e+n;', '1.0_e2n;', '0_1nn;', '1_0.0_1n;', '1.2n\\u0061;'
+    ].entries()) example('numeric-tail-error-' + i, text, 1)
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
