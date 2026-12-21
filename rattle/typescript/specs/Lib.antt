@@ -28,6 +28,7 @@ pub mod Prediction
 pub mod Movement
 pub mod Statements
 pub mod File
+pub mod FileProof
 pub mod Depth
 pub mod BlockGrammar
 pub mod StatementGrammar

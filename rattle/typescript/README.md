@@ -522,6 +522,19 @@ shows that the check pass cannot change this result. The boundary test
 also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
+[FileProof.Agreement](specs/FileProof.antt) compares the actual result
+of each public parser with any other derivation of its file contract
+on the same bytes and in the same dialect. Either the results agree
+or the proof exhibits a reachable non-EOF state with two statement
+runs that disagree on the resulting parser state or status. The
+comparison establishes identical initial states from the significant
+scan and walks the matching prefix in order. It covers scanner error
+priority, failed and stalled statements, EOF emission and the structural
+check. Requiring different statuses alone broke the proof. Two
+successful steps can still disagree on advancement or on nodes.
+The `unique` corollary requires ruling out such conflicts at every
+reachable statement. This premise remains open for the full grammar.
+
 [InvalidFile.Exact](specs/InvalidFile.antt) specifies another forced
 rejection for both public parsers. After any complete sequence in
 [StatementGrammar](specs/StatementGrammar.antt) at a budget of at most

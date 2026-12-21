@@ -7,6 +7,7 @@ use Rattle.seedbed_typescript.specs.Depth as budget
 use Rattle.seedbed_typescript.specs.BlockProof as blocks
 use Rattle.seedbed_typescript.specs.StatementProof as statements
 use Rattle.seedbed_typescript.specs.InvalidFile as invalid
+use Rattle.seedbed_typescript.specs.FileProof as agreement
 from RattleGenerated.Prelude use inl, inr
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -160,3 +161,28 @@ pub check-parse_checked-returns-clause-invalid :
     needs.check-parse_checked-returns-clause-invalid-goal
 check-parse_checked-returns-clause-invalid known =
     invalid.checked {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in-Some-clause-alternatives :
+    needs.parser-parse-returns-in-Some-clause-alternatives-goal
+parser-parse-returns-in-Some-clause-alternatives known =
+    agreement.parse-agrees {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in_err-result-clause-alternatives :
+    needs.parser-parse-returns-in_err-result-clause-alternatives-goal
+parser-parse-returns-in_err-result-clause-alternatives known =
+    agreement.parse-agrees {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-alternatives :
+    needs.parser-parse-returns-clause-alternatives-goal
+parser-parse-returns-clause-alternatives known =
+    agreement.parse-agrees {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-alternatives :
+    needs.check-parse_checked-returns-clause-alternatives-goal
+check-parse_checked-returns-clause-alternatives known =
+    agreement.check-agrees {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-alternatives :
+    needs.check-parse_checked-returns-in_err-nodes-clause-alternatives-goal
+check-parse_checked-returns-in_err-nodes-clause-alternatives known =
+    agreement.check-agrees {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)

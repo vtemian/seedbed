@@ -6,6 +6,7 @@ use crate::{Diagnostic, Node, parse};
 
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
+ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
 ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
 ghost { use Rattle.seedbed_typescript.specs.StatementProof as statements };
@@ -77,6 +78,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures blocks { blocks.Agrees source.now result }
     ensures statements { statements.Agrees source.now result }
     ensures invalid { invalid.Exact source.now result }
+    ensures alternatives { agreement.Agreement program.Checked source.now tsx result }
     ensures verdict { program.Verdict source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
