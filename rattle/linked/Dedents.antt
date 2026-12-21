@@ -18,11 +18,13 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.TextCheck as checked
 from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.DedentLoop use Reserve, TrackDedents
+from Rattle.seedbed_python.specs.DedentLoop use Permit, Reserve, TrackDedents
+from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Restore use Fits
 from Rattle.seedbed_python.specs.Setup use from_lt
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use Ok, Err, eqb, cond
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact
+from RattleGenerated.Prelude use Ok, Err, eqb, cond, inl, inr
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Run : {A : Type 0} → Coded A → Type 0
@@ -96,15 +98,44 @@ Exact old new col pos r =
     (t : model.Lexer) × (v : Status) × (lex_dedents s c i ≡ done t v) ×
         (new ≡ project.lexer-Lexer t) × (r ≡ checked.view v) × Fits new × Reserve limit new
 
-pub dedent_model : (old new : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (pos : ℕ) (r : checked.Native)
+unfoldable pub Match : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Match old new col pos r =
+    Fits old → (s : model.Lexer) (c : model.Column) (i : Count) → old ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → pos ≡ count i →
+    OnReturn code view (lex_dedents s c i) (r, new)
+
+abbrev pub Checked : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Checked old new col pos r = Exact old new col pos r × Match old new col pos r
+
+abbrev Cases : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Cases now new col pos r =
+    (new ≡ now) × now.indent.tab_to_eight ≤ col.tab_to_eight × (r ≡ result now col pos)
+
+finish : (old new : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (pos : ℕ) (r : checked.Native)
     (now : rt.lexer-Lexer) → TrackDedents old now col pos →
-    (new ≡ now) × now.indent.tab_to_eight ≤ col.tab_to_eight × (r ≡ result now col pos) →
-    Exact old new col pos r
-unfolding TrackDedents Exact
-dedent_model old new col pos r now track h limit bound fits reserve s c i start column at =
-    let a = track limit bound fits reserve s c i start column at in
+    Cases now new col pos r → (limit : ℕ) → limit ≤ Usize-max → Fits old →
+    (s : model.Lexer) (c : model.Column) (i : Count) → old ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → pos ≡ count i → Permit limit old (lex_dedents s c i) →
+    (t : model.Lexer) × (v : Status) × (lex_dedents s c i ≡ done t v) ×
+        (new ≡ project.lexer-Lexer t) × (r ≡ checked.view v) × Fits new × (Reserve limit old → Reserve limit new)
+unfolding TrackDedents
+finish old new col pos r now track h limit bound fits s c i start column at permit =
+    let a = track limit bound fits s c i start column at permit in
     let end = exit a.0 c i (grind only (a.1, column, h.1)) in
     let eq : result now col pos ≡ result (project.lexer-Lexer a.0) (project.lexer-indentation-Column c) (count i) =
         λ j. result (a.1 j) (column j) (at j) in
     (a.0, end.0, a.2 ∙ end.1, h.0 ∙ a.1, h.2 ∙ eq ∙ end.2,
-        subst Fits (sym h.0) a.3, subst (Reserve limit) (sym h.0) a.4)
+        subst Fits (sym h.0) a.3, λ reserve. subst (Reserve limit) (sym h.0) (a.4 reserve))
+
+pub dedent_model : (old new : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (pos : ℕ) (r : checked.Native)
+    (now : rt.lexer-Lexer) → TrackDedents old now col pos → Cases now new col pos r → Checked old new col pos r
+unfolding Exact Match
+dedent_model old new col pos r now track h =
+    let end = finish old new col pos r now track h in
+    ((λ limit bound fits reserve s c i start column at.
+        let a = end limit bound fits s c i start column at (inl reserve) in
+        (a.0, a.1, a.2, a.3, a.4, a.5, a.6 reserve)),
+     (λ fits s c i start column at z returned_eq.
+        let a = end Usize-max (grind) fits s c i start column at (inr (z, returned_eq)) in
+        exact code view (lex_dedents s c i) (r, new)
+            ((a.1, a.0), a.2, λ j. (a.4 j, a.3 j)) z returned_eq))

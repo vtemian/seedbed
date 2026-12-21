@@ -942,8 +942,14 @@ EOF by setting the token limit below the modeled `usize` maximum.
 The bound accounts for one token per saved column and one extra
 reset if the column is still positive at level zero.
 
-`linked/Dedents.antt` checks the exit of `lex_dedents` under the same
-stack and token bounds. A mismatch with tabs expanded to eight-column
+`linked/Dedents.antt` checks the exit of `lex_dedents` in two ways.
+With a valid stack and the token bound above, it proves that the
+extracted operation returns and preserves the remaining budget.
+With just a valid stack, it proves agreement for every extracted
+return. In that case the proof splits the loop at each token append
+to recover the space needed for that iteration.
+
+A mismatch with tabs expanded to eight-column
 stops reports `InconsistentDedent`. If those columns agree, a mismatch
 with each tab counted once reports `InconsistentTabs`. Both errors use
 the requested byte offset. The state comparison includes the emitted

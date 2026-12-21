@@ -397,7 +397,7 @@ class ImplementationLinks(unittest.TestCase):
         target.write_text(original)
         native_model.dedents(self.root)
         linked = target.read_text()
-        self.assertIn("ensures model { dedents.Exact state.old state.new column at result }", linked)
+        self.assertIn("ensures model { dedents.Checked state.old state.new column at result }", linked)
         proof = self.lib.read_text()
         for path in ("-then-tab_to_eight-tab_to_eight", "-then-tab_as_one-tab_as_one", ""):
             self.assertIn(f"lexer-indentation-lex_dedents-returns{path}-clause-model known = "
