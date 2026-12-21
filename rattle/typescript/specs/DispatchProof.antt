@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
 from Rattle.seedbed_typescript.specs.Links use Branch, Call, Local, Needs, statement, node
-from Rattle.seedbed_typescript.specs.Functional use Rule, Fixed
+from Rattle.seedbed_typescript.specs.Functional use Rule, Fixed, Linked, OperandConflict, jump-conflict
 from Rattle.seedbed_typescript.specs.Statements use Misplaced, Restricted, Basic, StaticImport, AtDeclaration, Introduced, Ordinary
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Statements as forms
@@ -186,4 +186,28 @@ step {file} {a} {b} {r} d next c s (node e children) =
                 | inr shared ↦ next shared.0 (room, shared.1) (forms.child c s) s
                     (children _ (room, shared.2))
               ])
+    ]
+
+abbrev pub Dispute : Parser → Parser → Parser → Step → Step → Type 0
+Dispute p b c r s =
+    let a = enter p in
+    let x = forms.child b r in
+    let y = forms.child c s in
+    (i : Target) × Linked (rule i) a x r × Linked (rule i) a y s × ¬ (x ≡ y × r ≡ s) ×
+    (i ≡ jump → OperandConflict a)
+
+pub dispute : {file : Bool} {a b c : Parser} {r s : Step} → a.depth < 256 →
+    Linked (statement file) a b r → Linked (statement file) a c s → ¬ (b ≡ c × r ≡ s) → Dispute a b c r s
+dispute {file} {a} {b} {c} {r} {s} room (node x left) (node y right) diff =
+    let u = forms.child b r in
+    let v = forms.child c s in
+    let different : ¬ (u ≡ v × r ≡ s) = λ eq. diff (restore {b = b} {c = c} {r = r} {s = s} eq) in
+    elim (align {file = file} (x.2 room) (y.2 room)) [
+      | inl eq ↦ absurd (different eq)
+      | inr h ↦
+          let first = left (rule h.0 (enter a) u r) (room, h.1) in
+          let second = right (rule h.0 (enter a) v s) (room, h.2) in
+          (h.0, first, second, different, λ is-jump.
+              jump-conflict {m = mark a} {a = enter a} {b = u} {c = v} {r = r} {s = s}
+                  (rw is-jump at first) (rw is-jump at second) different)
     ]

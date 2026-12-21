@@ -532,7 +532,13 @@ scan and walks the matching prefix in order. It covers scanner error
 priority, failed and stalled statements, EOF emission and the structural
 check. Requiring different statuses alone broke the proof. Two
 successful steps can still disagree on advancement or on nodes.
-The `unique` corollary requires ruling out such conflicts at every
+The conflicting statement must start at depth zero. Allowing a
+successful statement to leave one extra level of depth broke this
+proof. Both statements must select the same recursive child and
+disagree on its result. If that child is a jump, it must have an
+expression operand, with two conflicting sequence runs immediately
+after the keyword. This excludes even labelled jumps. The `unique`
+corollary requires ruling out the remaining conflicts at every
 reachable statement. This premise remains open for the full grammar.
 
 [DispatchProof.step](specs/DispatchProof.antt) reduces agreement of

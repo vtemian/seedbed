@@ -102,3 +102,25 @@ jump-agrees {m} {a} {b} {r} run =
             Fixed (jump m) a b r =
         λ child. fixed-jump (x.0, x.1, x.2, x.3, x.4, child, x.6) in
     (x.0, x.1, x.2, x.3, x.4, x.5, x.6, choose, λ absent. choose (λ h. absurd (absent h)))
+
+abbrev pub Conflict : Rule → Parser → Type 0
+Conflict f a = (b c : Parser) × (r s : Step) × Linked f a b r × Linked f a c s × ¬ (b ≡ c × r ≡ s)
+
+abbrev pub OperandConflict : Parser → Type 0
+OperandConflict a = (q : Parser) × Skip a q × HasOperand (forms.jump a.token.kind) q × Conflict (seq true) q
+
+pub jump-conflict : {m : Mark} {a b c : Parser} {r s : Step} →
+    Linked (jump m) a b r → Linked (jump m) a c s → ¬ (b ≡ c × r ≡ s) → OperandConflict a
+jump-conflict {m} {a} {b} {c} {r} {s} left right diff =
+    let x = jump-agrees left in
+    let y = jump-agrees right in
+    let same = move.skip {a = a} x.3 y.3 in
+    let k = forms.jump a.token.kind in
+    let must : HasOperand k x.0 = elim (decide k x.0) [
+      | inl h ↦ h
+      | inr absent ↦ absurd (diff (x.8 absent c s right))
+    ] in
+    let conflict : ¬ (x.1 ≡ y.1 × x.2 ≡ y.2) = λ eq.
+        diff (finish {m = m} {k = k} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s}
+            x.6 (rw (eq.0, eq.1) y.6)) in
+    (x.0, x.3, must, (x.1, y.1, x.2, y.2, x.5 must, rw same (y.5 (rw (← same) must)), conflict))
