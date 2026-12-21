@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use InfixCalls, FailureCalls
 pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use UnaryHeadCalls, UnaryCalls
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseCalls, HeritageCalls
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use SuffixCalls, ChainCalls
@@ -645,24 +646,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub InfixCalls : {done : Bool} {min : ℕ} {a b : Parser} → binary.Chain done min a b → Calls
-InfixCalls (binary.first {a} {b} _) = one (unary-expression (enter a) b (Ok tt))
-InfixCalls (binary.cast pre cast _) = both (InfixCalls pre) (one (typed true cast.1 cast.2 (Ok tt)))
-InfixCalls (binary.pair {next} {rhs} {stop} pre _ _ _ _) =
-    both (InfixCalls pre) (one (precedence next rhs stop))
-InfixCalls (binary.done pre _) = InfixCalls pre
-
-abbrev pub FailureCalls : {min : ℕ} {a b : Parser} {e : Diagnostic} → binary.Failure min a b e → Calls
-FailureCalls (binary.depth _ _ _) = empty
-FailureCalls (binary.unary {a} {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
-FailureCalls (binary.type-error {rhs} {c} {e} pre _ _ _ _ _) =
-    both (InfixCalls pre) (one (typed true rhs c (Err e)))
-FailureCalls (binary.operand {next} {rhs} {c} {e} pre _ _) =
-    both (InfixCalls pre) (one (rejected-infix next rhs c e))
-FailureCalls (binary.cast-stalled pre cast _) = both (InfixCalls pre) (one (typed true cast.1 cast.2 (Ok tt)))
-FailureCalls (binary.pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
-    both (InfixCalls pre) (one (precedence next rhs stop))
 
 abbrev pub ClassPrefixCalls : {exported : Bool} {a b : Parser} → classes.Prefix exported a b → Calls
 ClassPrefixCalls (classes.open-class {x} parents _) =

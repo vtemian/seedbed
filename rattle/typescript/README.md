@@ -632,6 +632,11 @@ recursive operands and the exponentiation diagnostic. An operand failure
 still depends on the type parsed in an assertion. Dropping the calls
 from its operator broke replay.
 
+[BinaryReplay](specs/BinaryReplay.antt) covers `precedence` and
+`rejected-infix`. It keeps the operator scan, precedence threshold,
+casts, successful prefix and recursive right operand. Retaining only
+the prefix on failure lost the rejected operand and broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

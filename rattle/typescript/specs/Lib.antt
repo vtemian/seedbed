@@ -64,6 +64,7 @@ pub mod TupleRules
 pub mod TypeForms
 pub mod Types
 pub mod TypeStart
+pub mod BinaryRules
 pub mod Binary
 pub mod Signatures
 pub mod Declarations
@@ -192,4 +193,5 @@ pub mod TailReplay
 pub mod ChainReplay
 pub mod HeritageReplay
 pub mod UnaryReplay
+pub mod BinaryReplay
 pub mod Induction
