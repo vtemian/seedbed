@@ -330,6 +330,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Lexical.TemplateStep, `seedbed_typescript.coverage.scan_template_step⟩,
    ⟨none, `seedbed_typescript.scanner.template.replay_template_unit_spec,
     `Proofs.TypeScript.Lexical.TemplateReplay, `seedbed_typescript.coverage.replay_template_unit⟩,
+   ⟨none, `seedbed_typescript.scanner.template.scan_template_literal_spec,
+    `Proofs.TypeScript.Lexical.TemplateLiteral, `seedbed_typescript.coverage.scan_template_literal⟩,
    ⟨none, `seedbed_typescript.scanner.scan_correct, `Proofs.TypeScript.Lexical.Scan,
     `seedbed_typescript.coverage.scan_correct⟩,
    ⟨none, `seedbed_typescript.scanner.scan_line_break_iff, `Proofs.TypeScript.Lexical.ScanBreak,

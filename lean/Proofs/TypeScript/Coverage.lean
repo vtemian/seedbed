@@ -33,6 +33,7 @@ import Proofs.TypeScript.Lexical.StringHex
 import Proofs.TypeScript.Lexical.StringLiteral
 import Proofs.TypeScript.Lexical.StringReplay
 import Proofs.TypeScript.Lexical.TemplateEscape
+import Proofs.TypeScript.Lexical.TemplateLiteral
 import Proofs.TypeScript.Lexical.TemplateReplay
 import Proofs.TypeScript.Lexical.TemplateStep
 import Proofs.TypeScript.Lexical.Validate
@@ -394,6 +395,13 @@ theorem coverage.replay_template_unit : ∀ (src : Slice U8) (pos stop : Usize),
         (Spec.TypeScript.replayTemplateUnit (specSource src) pos.val stop.val).map
           (scanner.template.viewUnit (specSource src)) ⦄ :=
   @scanner.template.replay_template_unit_spec
+
+theorem coverage.scan_template_literal :
+    ∀ (src : Slice U8) (pos : Usize) (continuation tagged : Bool),
+    scanner.template.scan_template_literal src pos continuation tagged ⦃ r =>
+      scanner.template.TemplatePost src r
+        (Spec.TypeScript.templateLiteral (specSource src) pos.val continuation tagged) ⦄ :=
+  @scanner.template.scan_template_literal_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
