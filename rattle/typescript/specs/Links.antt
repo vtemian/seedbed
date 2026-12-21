@@ -333,11 +333,10 @@ SignatureHeader a generic q p restored x r =
         (both (one (parameters false true q p (Ok tt))) (one (annotation true true restored x r)))
 
 abbrev ArrowSignatureCalls : {a b : Parser} {r : Step} → arrows.Signature a b r → Calls
-ArrowSignatureCalls (arrows.jsx _ _) = empty
-ArrowSignatureCalls {a} (arrows.generic-error {b} {e} _ _) = one (type-parameters true a b (Err e))
-ArrowSignatureCalls {a} (arrows.parameter-error {p} {b} {e} _ _ _) =
+ArrowSignatureCalls {a} (arrows.generic-error {b} {e} _) = one (type-parameters true a b (Err e))
+ArrowSignatureCalls {a} (arrows.parameter-error {p} {b} {e} _ _) =
     both (one (type-parameters true a p (Ok tt))) (one (parameters false true p b (Err e)))
-ArrowSignatureCalls {a} (arrows.returned {p} {q} {b} {r} _ _ _ _) = SignatureHeader a p p q q b r
+ArrowSignatureCalls {a} (arrows.returned {p} {q} {b} {r} _ _ _) = SignatureHeader a p p q q b r
 
 abbrev AttemptCalls : {a x : Parser} {async sure ok : Bool} → arrows.Attempt a x async sure ok → Calls
 AttemptCalls {x = x} d = provided (arrows.Compound d.0.token.kind) (λ h. one (arrow-signature d.0 x (d.4 h).0))
@@ -345,8 +344,9 @@ AttemptCalls {x = x} d = provided (arrows.Compound d.0.token.kind) (λ h. one (a
 abbrev ArrowProbeCalls : {a b : Parser} {r : arrows.ResultOfProbe} → arrows.Probe a b r → Calls
 ArrowProbeCalls (arrows.absent _) = empty
 ArrowProbeCalls (arrows.newline _ _) = empty
+ArrowProbeCalls (arrows.jsx _ _ _ _) = empty
 ArrowProbeCalls (arrows.rejected {p} {b} {e = e} _ _ _ _) = one (arrow-signature p b (Err e))
-ArrowProbeCalls (arrows.exhausted {p} {b} {e = e} _ _ _ _ _ _) = one (arrow-signature p b (Err e))
+ArrowProbeCalls (arrows.exhausted {p} {b} {e = e} _ _ _ _ _ _ _) = one (arrow-signature p b (Err e))
 ArrowProbeCalls (arrows.rollback d _ _) = AttemptCalls d
 ArrowProbeCalls (arrows.missing d _ _ _) = AttemptCalls d
 ArrowProbeCalls (arrows.commit d _ _) = AttemptCalls d

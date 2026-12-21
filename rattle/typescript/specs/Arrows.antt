@@ -1,23 +1,33 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, Bindable, ModifierKind, ContextName
 from Rattle.seedbed_typescript.specs.Types use Annotation
 from Rattle.seedbed_typescript.specs.Signatures use Generics, Parameters
-from RattleGenerated.Prelude use Bool, ℕ, true, false, Option, None, Some, Result, Ok, Err, ◌↔◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, ℕ, true, false, ◌+◌, Option, None, Some, Result, Ok, Err, ◌↔◌, ◌≡◌, ◌⊎◌
 
-abbrev pub Ambiguous : Parser → Bool → Type 0
-Ambiguous a answer =
-    let angle = a.token.kind ≡ 30 × a.tsx ≡ true in
-    (angle → (n : ℕ) × Nth a 2 n × ((answer ≡ true) ↔ (n ≡ 32))) ×
-    (¬ angle → answer ≡ false)
+abbrev pub Angle : Parser → Type 0
+Angle p = p.tsx ≡ true × p.token.kind ≡ 30
+
+abbrev pub Separator : Parser → ℕ → Bool → Type 0
+Separator p i sure =
+    (k : ℕ) × Nth p i k ×
+    (k ≡ 96 → (next : ℕ) × Nth p (i + 1) next ×
+        ((sure ≡ true) ↔ ¬ ((next ≡ 64) ⊎ (next ≡ 32) ⊎ (next ≡ 44)))) ×
+    (¬ (k ≡ 96) → ((sure ≡ true) ↔ ((k ≡ 28) ⊎ (k ≡ 64))))
+
+abbrev pub Generic : Parser → Bool → Type 0
+Generic p sure =
+    (head : ℕ) × Nth p 1 head ×
+    (head ≡ 87 → Separator p 3 sure) ×
+    (¬ (head ≡ 87) → ContextName p head → Separator p 2 sure) ×
+    (¬ (head ≡ 87) → ¬ (ContextName p head) → sure ≡ false)
 
 pub data Signature (a : Parser) : Parser → Step → Type 0 where
-    jsx : {b : Parser} {e : Diagnostic} → Ambiguous a true → Reject 1109 a b e → Signature a b (Err e)
-    generic-error : {b : Parser} {e : Diagnostic} → Ambiguous a false →
+    generic-error : {b : Parser} {e : Diagnostic} →
         Generics a b (Err e) → Signature a b (Err e)
-    parameter-error : {p b : Parser} {e : Diagnostic} → Ambiguous a false →
+    parameter-error : {p b : Parser} {e : Diagnostic} →
         Generics a p (Ok tt) → Parameters false p b (Err e) → Signature a b (Err e)
-    returned : {p q b : Parser} {r : Step} → Ambiguous a false →
+    returned : {p q b : Parser} {r : Step} →
         Generics a p (Ok tt) → Parameters false p q (Ok tt) → Annotation true q b r → Signature a b r
 
 abbrev pub Compound : ℕ → Type 0
@@ -50,7 +60,8 @@ Typed p head tail sure =
 
 abbrev pub Definite : Parser → Bool → Type 0
 Definite p sure =
-    (¬ (p.token.kind ≡ 21) → sure ≡ false) ×
+    (Angle p → Generic p sure) ×
+    (¬ (Angle p) → ¬ (p.token.kind ≡ 21) → sure ≡ false) ×
     (p.token.kind ≡ 21 → (head : ℕ) × Nth p 1 head ×
         (head ≡ 26 → sure ≡ true) ×
         (¬ (head ≡ 26) → (tail : ℕ) × Nth p 2 tail ×
@@ -66,7 +77,7 @@ Single p x ok =
 
 abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0
 Attempt a x async sure ok =
-    (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × Definite p sure ×
+    (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × (Definite p sure × (Angle p → sure ≡ true)) ×
     (Compound p.token.kind → (r : Step) × Signature p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
         ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
     (¬ (Compound p.token.kind) → Single p x ok)
@@ -77,11 +88,13 @@ ResultOfProbe = Result (Option Bool) Diagnostic
 pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
     absent : Candidate a false → Probe a a (Ok None)
     newline : {p : Parser} → Prefix a p true → p.line ≡ true → Probe a a (Ok None)
+    jsx : {p : Parser} {async : Bool} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Angle p → Probe a a (Ok None)
     rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p true →
         Signature p b (Err e) → Probe a b (Err e)
     exhausted : {p b : Parser} {async : Bool} {e : Diagnostic} →
-        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Compound p.token.kind →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → ¬ (Angle p) → Compound p.token.kind →
         Signature p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
         sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (x.token.kind ≡ 19)) → Probe a a (Ok None)

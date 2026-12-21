@@ -201,6 +201,11 @@ Another 103 cases exercise the two remaining keyword labels, `import` and
 The 91 arrow probes cover expression and block bodies, incomplete arrows,
 single identifiers, typed parameters and returns, generics, async line
 breaks, and calls and parenthesized expressions after a rollback.
+Another 47 TSX cases distinguish generic arrows from JSX. They include
+`const` type parameters, `extends` attributes, missing arrows and JSX
+text containing 300 repetitions of `keyof `. The binary at `64d9e660`
+disagreed on 17. On the two deep cases it treated an attribute as a
+type parameter default and reported 1488 from the speculative string.
 Another 134 cases vary typed parameters, modifiers, optional parameters,
 malformed signatures, following blocks and ordinary expressions that could
 look like parameters. The binary at `eb99fef7` disagreed on 94 of them.
@@ -681,7 +686,7 @@ and initializer expressions inside it still need recursive runs.
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require recursive runs. A catch binding requires its variable run even on a failed binding, closing parenthesis or catch block |
 | [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. All conditions, including the switch discriminant, allow `in` and restore the enclosing flag before checking the closing parenthesis. Failures cover each condition, delimiter and child |
 | [Jump derivations](proofs/Jumps.antt) | Break, continue, debugger, return and throw use the label, sequence or empty operand selected by the keyword and lookahead. A line break after throw emits a zero-width identifier. Each expression operand has a sequence run, including failed expressions and successful operands followed by a missing semicolon. A successful operand requires the semicolon rule before the parent can be emitted |
-| [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. A compound signature checks the TSX angle guard, generic parameters, a parenthesized parameter list and return annotation. A compound attempt retains the signature run up to the actual position before rollback or arrow emission. This includes failed signatures. The signature in turn retains the generic list, parameter list and return annotation runs it attempted. Full TSX disambiguation remains open |
+| [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. In TSX an angle must pass the generic lookahead to commit to a signature. A negative decision restores the input without trying the signature. A compound attempt retains the signature run up to the actual position before rollback or arrow emission. This includes failed signatures. The signature in turn retains the generic list, parameter list and return annotation runs it attempted. Uniqueness of the probe remains open |
 | [Assignment derivations](specs/Assignments.antt) | Every `parse_expr` call must exhibit a depth error, a yield, an arrow probe error, an arrow function or a binary parse at minimum precedence 1 with its continuation. An arrow probe error requires a failed run. An arrow body requires a committed probe with the chosen async flag. Every binary path requires a declined probe returning to the state after depth entry, even on failure. Conditionals derive both arms recursively, allow `in` in the middle and restore the flag before the colon. An assignment checks the left root, emits the operator and parses the right operand recursively. Each outcome explains the enclosing node or propagates a specific error. Left-hand-side semantics remain partial |
 | [Arrow bodies](proofs/Assignments.antt) | The probe must commit before `parse_expr` can choose an arrow. Its body sets the chosen async flag and clears the generator flag. It rejects four statement keywords, parses a block with `in` enabled or requires another assignment derivation. Success restores all three flags and appends the arrow root. The full set of invalid starts is still open |
 | [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. A binary operand starts at minimum precedence 1 after the depth check and arrow probe. The proof follows its unary and chain runs through grouping, index expressions, nested constructors, collections, calls and assignment operands of object properties. Control conditions and bodies, switch clauses, variable lists and their initializers also require runs |
@@ -917,6 +922,7 @@ or constructor type broke both the list failure and success proofs.
 Requiring the signature to end at its initial position broke the
 arrow attempt proof. Replacing the discarded trial with a successful
 zero-width signature broke the rollback proof.
+Removing the slash exception after `extends` broke the TSX prediction proof.
 Using the next token start for 1385 through 1388 broke both proofs of
 the diagnostic offset.
 Using a bar for the leading and repeated intersection separators broke
@@ -1193,9 +1199,15 @@ now match. The parser accepts `declare namespace\n{}` with a newline before
 the brace. It reports 1128 at byte 0 for `export type;` and 1146 at byte 12
 for `class C { @d<T> [k]() {} }`.
 
-The TSX arrow guard looks for `>` two tokens past the opening angle.
-It still accepts `const f = <const T>(x:T)=>x;` in TSX, where TypeScript
-reports 17008 at byte 11.
+The TSX arrow guard requires a contextual identifier or `const` after
+`<`. After the optional `const` and one token it accepts a comma, an
+equals sign or `extends` unless followed by `=`, `>` or `/`. This fixes
+`const f = <const T>(x:T)=>x;` in a separate smoke test, with 17008 at
+byte 11. Two other probes still disagree after choosing JSX. For
+`function* f() { const g = <yield,>(x:T)=>x; }` and
+`async function f() { const g = <await,>(x:T)=>x; }` the compiler
+reports 17008 at the tag name, while the parser reports 1003 at the
+comma. These probes are outside the comparison table.
 
 For a missing closing angle before a JSX attribute name, the parser
 recognizes one case where the earlier diagnostic belongs to the tag.

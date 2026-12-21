@@ -112,6 +112,18 @@ fn contextual_operand(p: &mut Parser) -> bool
 fn definite_arrow(p: &Parser) -> bool
     ensures prediction { arrow.Definite p.now result }
 {
+    if p.tsx && p.at(LESS_THAN) {
+        let head = p.nth(1);
+        if head != CONST_KW && !context_name(p, head) {
+            return false;
+        }
+        let index = if head == CONST_KW { 3 } else { 2 };
+        let separator = p.nth(index);
+        if separator == EXTENDS_KW {
+            return !matches!(p.nth(index + 1), EQUALS | GREATER_THAN | SLASH);
+        }
+        return matches!(separator, COMMA | EQUALS);
+    }
     if !p.at(OPEN_PAREN) {
         return false;
     }
@@ -159,6 +171,10 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
     }
     prove! { arrow.Prefix args.p.old p.old asynchronous };
     let definite = definite_arrow(p);
+    if !definite && p.tsx && p.at(LESS_THAN) {
+        p.restore(point);
+        return Ok(None);
+    }
     let ok = if definite {
         arrow_signature(p)?;
         true
@@ -198,9 +214,6 @@ fn arrow_signature(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    if p.at(LESS_THAN) && p.tsx && p.nth(2) == GREATER_THAN {
-        return Err(p.fail(1109));
-    }
     parse_type_parameters(p, true)?;
     parse_parameters(p, false, true)?;
     parse_return_annotation(p)

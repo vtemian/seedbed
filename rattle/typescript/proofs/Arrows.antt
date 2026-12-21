@@ -6,30 +6,24 @@ use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, ◌≡◌
 
-pub parser-expression-arrow_signature-returns-then-nth-eq32-clause-derivation :
-    needs.parser-expression-arrow_signature-returns-then-nth-eq32-clause-derivation-goal
-parser-expression-arrow_signature-returns-then-nth-eq32-clause-derivation known =
-    links.checked-arrow-signature
-        (rule.jsx (grind) (grind)) tt
-
 pub parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation known =
     links.checked-arrow-signature
-        (rule.generic-error (grind) (grind with_elements)) (grind with_elements)
+        (rule.generic-error (grind with_elements)) (grind with_elements)
 
 pub parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation-goal
 parser-expression-arrow_signature-returns-in_err-parse_parameters-clause-derivation known =
     links.checked-arrow-signature
-        (rule.parameter-error {p = known.borrow-parse_type_parameters.new} (grind) (grind with_elements) (grind)) (grind with_elements, grind)
+        (rule.parameter-error {p = known.borrow-parse_type_parameters.new} (grind with_elements) (grind)) (grind with_elements, grind)
 
 pub parser-expression-arrow_signature-returns-clause-derivation :
     needs.parser-expression-arrow_signature-returns-clause-derivation-goal
 parser-expression-arrow_signature-returns-clause-derivation known =
     links.checked-arrow-signature
         (rule.returned {p = known.borrow-parse_type_parameters.new} {q = known.borrow-parse_parameters.new}
-            (grind) (grind with_elements) (grind) (grind)) (grind with_elements, (grind, grind))
+            (grind with_elements) (grind) (grind)) (grind with_elements, (grind, grind))
 
 pub parser-expression-arrow_start-returns-then-nth-ne39-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-nth-ne39-clause-derivation-goal
@@ -54,9 +48,9 @@ parser-expression-arrow_start-returns-then-take-clause-derivation known =
     let d = links.attempt-result known.prove-2 (grind) in
     links.checked-arrow-probe (rule.commit d.0 (grind) (grind)) d.1
 
-pub parser-expression-arrow_start-returns-then-at-clause-derivation :
-    needs.parser-expression-arrow_start-returns-then-at-clause-derivation-goal
-parser-expression-arrow_start-returns-then-at-clause-derivation known =
+pub parser-expression-arrow_start-returns-then-at-2-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-at-2-clause-derivation-goal
+parser-expression-arrow_start-returns-then-at-2-clause-derivation known =
     let d = links.attempt-result known.prove-2 (grind) in
     let same : known.args.p.new ≡ known.if-definite.p = grind in
     rw same (links.checked-arrow-probe (rule.missing d.0 (grind) (grind) (grind)) d.1)
@@ -69,4 +63,4 @@ parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivation k
 pub parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation-goal
 parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation known =
-    links.checked-arrow-probe (rule.exhausted known.prove (grind) (grind) (grind) (grind) (grind)) (grind)
+    links.checked-arrow-probe (rule.exhausted known.prove (grind) (grind) (grind) (grind) (grind) (grind)) (grind)

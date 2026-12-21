@@ -1446,6 +1446,22 @@ function generatedFixtures(test, recovery = false) {
         example('new-' + mode + '-' + name, prefix + '{ x = new ' + name + '(); }', Number(name === word))
       }
     }
+    for (const [i, tag] of ['in', 'out'].entries()) {
+      for (const n of [1, 300]) {
+        example('jsx-probe-' + i + '-' + n, 'x = <' + tag + " A='\\8'>(x: " + 'keyof '.repeat(n) + 'T)</' + tag + '>;', 0, '.tsx')
+      }
+      example('jsx-probe-block-' + i, 'x = <' + tag + " A='t'>(x){y}</" + tag + '>;', 0, '.tsx')
+    }
+    for (const [i, head] of ['T,', 'T extends object', 'T = string', 'const T,', 'const T extends {}', 'const T=string'].entries()) {
+      for (const [j, prefix] of ['', 'async '].entries()) {
+        for (const [k, end] of ['=>x', '', '=>'].entries()) {
+          example('tsx-generic-' + i + '-' + j + '-' + k, 'const f = ' + prefix + '<' + head + '>(x:T)' + end + ';', Number(k > 0), '.tsx')
+        }
+      }
+    }
+    for (const [i, body] of ['<T extends/>', '<T extends></T>', '<T extends="yes"/>', '<T>(x){y}</T>', '<const T>(x){y}</const>'].entries()) {
+      example('tsx-extends-' + i, 'const f = ' + body + ';', 0, '.tsx')
+    }
     const arrowHeads = [
       '()', '(x)', '(x = 0)', '(x?)', '(...a)', '(...a:T[])', '([x])', '(this:T)', '(a,b)',
       '(x): T', '<T>(x:T)', 'x', 'async'
