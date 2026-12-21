@@ -897,6 +897,13 @@ grows by one element. `linked/Saves.antt` uses that proof for both
 of 99 and 149 respectively, all eleven lexer fields agree, including
 the contents of slots above the new stack depth.
 
+`linked/Columns.antt` compares `advance` with `Spec.Lexical.next_column`
+and the width check that precedes it. A tab rounds one count to the
+next multiple of eight and increments the other by one. Form feed
+resets both counts unless a column was already too wide. The proof
+of `final_column` checks both dimensions after a line continuation,
+including the case where the saved column is zero.
+
 `linked/Indent.antt` follows every return from `lex_indent`. At
 99 levels it reports `TooManyIndentLevels`. Below that limit the
 one-column tab comparison can still give `InconsistentTabs`. Both

@@ -294,6 +294,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(f"lexer/{file}", source).split(),
                              port_runtime.erase(f"lexer/{file}", linked).split())
 
+    def test_indent_columns_cover_width_errors_form_feed_and_joined_lines(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.columns(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { columns.Advance column byte pos result }", linked)
+        self.assertIn("ensures model { columns.Final scan result }", linked)
+        proof = self.lib.read_text()
+        for branch in ("-then-tab_as_one-gt2147483647", "-then-byte-eq12", ""):
+            self.assertIn(f"advance-returns{branch}-clause-model known = advance_model", proof)
+        self.assertIn("final_column-returns-clause-model known = final_model known.args.scan", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_indent_uses_the_saved_stack_and_push_only_on_success(self):
         name = "lexer/indentation"
         target = self.root / f"src/{name}.rt"

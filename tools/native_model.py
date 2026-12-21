@@ -521,6 +521,15 @@ def save_stacks(target):
           witnesses=("requires",))
 
 
+def columns(target):
+    file = "lexer/indentation"
+    paths(target, file, "advance", "fn advance(column: Column, byte: u8, pos: usize) -> Result<Column, LexError>",
+          "Columns", "Advance", "advance_model", ("-then-tab_as_one-gt2147483647", "-then-byte-eq12"),
+          ("column", "byte", "pos"))
+    paths(target, file, "final_column", "fn final_column(scan: Scan) -> Column",
+          "Columns", "Final", "final_model", (), ("scan",))
+
+
 def indent(target):
     signature = "fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>"
     cases = {
@@ -651,7 +660,7 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent")
+               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -698,6 +707,7 @@ def prepare(folder, result, target):
     implicit_line(target)
     contexts(target)
     save_stacks(target)
+    columns(target)
     indent(target)
     restore_indent(target)
     dedent_loop(target)
