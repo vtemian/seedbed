@@ -8,6 +8,7 @@ use crate::Token;
 ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Quoted as rule };
 ghost { use Rattle.seedbed_typescript.specs.Numbers as numbers };
+ghost { use Rattle.seedbed_typescript.specs.NumberProof as numeric };
 
 struct Issue {
     code: usize,
@@ -127,7 +128,7 @@ fn numeric_tail(s: &[u8], start: usize, i: usize, kind: usize, scientific: bool,
 #[total]
 pub(crate) fn number(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
-    ensures scan { numbers.Scan s.now start result }
+    ensures scan { numeric.Exact s.now start result }
     ensures radix { numbers.Radices s.now start result }
     ensures legacy { numbers.Legacy s.now start result }
     ensures category { (result.kind ≡ 9) ⊎ (result.kind ≡ 10) }

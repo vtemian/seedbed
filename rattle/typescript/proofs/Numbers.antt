@@ -5,7 +5,7 @@ use Rattle.seedbed_typescript.specs.Numbers as rule
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Raw
-from Rattle.seedbed_typescript.specs.NumberProof use prefixed-unique
+from Rattle.seedbed_typescript.specs.NumberProof use prefixed-unique, exact
 
 pub literal-digits-loop-i-init :
     needs.literal-digits-loop-i-init-goal
@@ -49,17 +49,17 @@ radix-unique {s} {start} {base} {missing} head a b =
 pub literal-number-returns-in_120-clause-scan :
     needs.literal-number-returns-in_120-clause-scan-goal
 literal-number-returns-in_120-clause-scan known =
-    rule.radixed (grind with_elements) known.prefixed.ensures.prefix
+    exact (rule.radixed (grind with_elements) known.prefixed.ensures.prefix)
 
 pub literal-number-returns-in_111-clause-scan :
     needs.literal-number-returns-in_111-clause-scan-goal
 literal-number-returns-in_111-clause-scan known =
-    rule.radixed (grind with_elements) known.prefixed-in_111.ensures.prefix
+    exact (rule.radixed (grind with_elements) known.prefixed-in_111.ensures.prefix)
 
 pub literal-number-returns-in_98-clause-scan :
     needs.literal-number-returns-in_98-clause-scan-goal
 literal-number-returns-in_98-clause-scan known =
-    rule.radixed (grind with_elements) known.prefixed-in_98.ensures.prefix
+    exact (rule.radixed (grind with_elements) known.prefixed-in_98.ensures.prefix)
 
 pub literal-number-prove-3 :
     needs.literal-number-prove-3-goal
@@ -74,14 +74,14 @@ literal-number-prove-3 known =
 pub literal-number-returns-then-legacy-clause-scan :
     needs.literal-number-returns-then-legacy-clause-scan-goal
 literal-number-returns-then-legacy-clause-scan known =
-    rule.leading {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
+    exact (rule.leading {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
         {code = known.if-exponent.t.code} {pos = known.if-exponent.t.offset}
-        (grind only (known.prove-3, known.if-legacy-2, known.bad-then-legacy.ensures)) (grind) (grind) (grind) (grind)
+        (grind only (known.prove-3, known.if-legacy-2, known.bad-then-legacy.ensures)) (grind) (grind) (grind) (grind))
 
 pub literal-number-returns-clause-scan :
     needs.literal-number-returns-clause-scan-goal
 literal-number-returns-clause-scan known =
-    rule.ordinary {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
+    exact (rule.ordinary {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
         {i = known.if-exponent.i} {code = known.if-exponent.t.code} {pos = known.if-exponent.t.offset}
         (grind only (known.prove-3, known.if-legacy-2))
-        (grind only (known.after-if-not-fraction.branch, known.after-if-exponent.branch, known.numeric_tail.ensures.suffix))
+        (grind only (known.after-if-not-fraction.branch, known.after-if-exponent.branch, known.numeric_tail.ensures.suffix)))
