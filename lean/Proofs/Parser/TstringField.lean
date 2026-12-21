@@ -12,7 +12,8 @@ theorem ti_field_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
   intro seeds s pos he hfit hg hp hml hm hms
   refine raw_of_alt toks src seeds .tstring_replacement_field _ x pos s _ (fun n => ?_) hg hml hm hms
     (last_spec toks src seeds pos x _ _ _ 0 _
-      (ti_field_alt hr.1 toks src seeds pos x _ (by scalar_tac) hfit he hr hA hC hF))
+      (AltSpec.mono (Q := tiFieldQ src toks pos) toks src seeds pos _ x _ _ (fun _ _ _ h => h.1)
+        (ti_field_alt hr.1 toks src seeds pos x _ (by scalar_tac) hfit he hr hA hC hF)))
   rw [chain_run _ _ .tstring_replacement_field pos.val [] tiFieldAlt (ti_field_not_leftRec)
     (ti_field_body) n]
   rfl

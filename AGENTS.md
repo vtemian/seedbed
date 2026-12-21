@@ -69,12 +69,8 @@ pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 `file` (without the `invalid_*` rules) has a `parse_<rule>` function and a `parse_<rule>_spec`
 theorem, or is listed in `pending_functions.txt` or `pending_proofs.txt` in the same folder (both are empty now). A rule
 must leave a list when it is done, and `theorems.txt` names the top-level theorems that must stay.
-Use CPython 3.14.7 as `python3.14` for fixture comparisons. Both CI jobs that
-compare trees read `tools/python-oracle-version`. CPython 3.14.10 preserves
-trailing whitespace in t-string interpolation text, changing the expected
-range for 50 fixtures. For example, the expression in `t"{x }"` spans bytes
-3..4 on 3.14.7 and 3..5 on 3.14.10. See the [CPython changelog](https://docs.python.org/3.14/whatsnew/changelog.html)
-entry for gh-154719. Review the grammar, proofs and fixtures together when
+Use CPython 3.14.10 as `python3.14` for fixture comparisons. Both CI jobs that
+compare trees read `tools/python-oracle-version`. Review the grammar, proofs and fixtures together when
 updating the oracle. The benchmark and release packaging jobs only use
 Python as a build tool or corpus source and can follow the 3.14 series.
 
@@ -427,16 +423,20 @@ belong to a later file of the table).
   calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings`
   memoises the complete run, including any repeated `tstring` calls. With more than 32 units
   left after descending, a single plain string goes directly to `parse_string`. An adjacent
-  plain string or f-string still requires the full run. A replacement field of a
-  t-string is an `Interpolation` node (`value`, `str` the range of the expression text, from after the `{` to the end of the last token of the
-  expression, or to just after the last backslash continuation (outside a comment) between that token and the
-  token that ends the expression (`=`'s successor, `!`, `:` or `}`), `=` included then, as CPython does,
-  `conversion`, `format_spec`) where an f-string has a `FormattedValue`; a t-string is a
+  plain string or f-string still requires the full run. A t-string replacement field
+  stores an `Interpolation` with `value`, `str`, `conversion` and `format_spec`. Its `str`
+  range starts immediately after `{` and ends at the start of the first token after
+  `annotated_rhs` (`=`, `!`, `:` or `}`). This preserves trailing whitespace as in
+  [CPython 3.14.10](https://docs.python.org/3.14/whatsnew/changelog.html) (gh-154719).
+  In `t"{x = }"`, `str` spans bytes 3..5 and the separate debug constant spans 3..7.
+  An f-string field uses a `FormattedValue`. A t-string is a
   `TemplateStr` of `Constant` and `Interpolation` values, and a `strings` run of t-strings is one
   `TemplateStr` that concatenates the parts. The format specification of an interpolation is a
   `JoinedStr`, except that a specification holding a single text piece with an escape such as
   `{x:\N{DIGIT ONE}a}` is a bare `Constant`, as in CPython. `Means` checks an `Interpolation`'s
-  value, conversion and specification but not its `str` range. The f-string version
+  value, conversion and specification. `parse_tstring_replacement_field_text` proves
+  the stored `str` range at the rule's return, including the interpolation inside a debug
+  `JoinedStr`. This is a byte range proof. Decoding the text is separate. The f-string version
   `f"{x:\N{DIGIT ONE}a}"` still gives a `JoinedStr` where CPython gives a bare `Constant` (Known
   differences). Every
   rule returns a `NodeId`: `fstring_conversion` the `Name` node of the conversion character,
@@ -2030,7 +2030,7 @@ may stay in `Spec` namespaces for dot notation.
   one per alternative, and `crates/seedbed_python/resources/reject/<group>/<rule>__<n>.py` for
   input the rule must refuse. There are no expected files: CPython is the oracle at every run.
   Write the fixtures first, see `make ast ONLY=<group>/<rule>` fail, then write the rule. There
-  are 1897 files under `resources/ast` (26 groups) and 868 under `resources/reject` (25 groups);
+  are 1900 files under `resources/ast` (26 groups) and 868 under `resources/reject` (25 groups);
   `resources/tokens` holds 67 files and `resources/tokens_reject` 74.
 - `make ast` builds `examples/tree.rs` and runs `tools/diff_ast.py`. The example prints the tree
   one node per line, indented two spaces a level, each line `label: value`: the root is labelled
@@ -2481,7 +2481,7 @@ dropping the results. They exclude I/O, linting and type inference.
 The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
 
 - All 199 rules of CPython 3.14's `python.gram` (the ones reachable from `file`, without the `invalid_*`
-  rules) have a Rust function and a proved `parse_<rule>_spec` (199 names in `theorems.txt`, which has 262
+  rules) have a Rust function and a proved `parse_<rule>_spec` (199 names in `theorems.txt`, which has 263
   names in all). `pending_functions.txt` and `pending_proofs.txt` are empty. The specification is the single
   grammar `Spec.pythonGrammar`.
 - Whole-file theorems: `tokenize_correct`, `parse_file_correct`, `tokenize_then_parse_correct`,
@@ -2491,7 +2491,7 @@ The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
 - Tested against CPython: `make tokens` and `make ast` on the fixtures, `make corpus-tokens` and
   `make corpus-ast` on the 1870 files of python3.14's standard library. `make corpus-ast` through
   `parse_checked`: 1863 files give the same tree as `ast.parse`, 4 are refused by both, 3 are refused by
-  design (not UTF-8), 0 differ. `make ast`: 1897 fixtures match `ast.parse` and 868 reject fixtures are
+  design (not UTF-8), 0 differ. `make ast`: 1900 fixtures match `ast.parse` and 868 reject fixtures are
   refused by both.
 - Speed, build cost and sizes: see Speed and Proof cost.
 
