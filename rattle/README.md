@@ -769,6 +769,12 @@ The links for `widen` and `memo_found` preserve the entire
 32-bit index and both fields of a cached match. Unknown and failed entries
 both yield a successful lookup with no match.
 
+`linked/MemoSlots.antt` connects `memo_index` to the ordinal of
+each of the fourteen extracted rules. It also checks `decode_memo`
+against `decodeSlot` for every slot. End values 4,294,967,295 and
+4,294,967,294 represent an unused slot and a cached miss respectively.
+Smaller values retain the node ID and widen the end without loss.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the

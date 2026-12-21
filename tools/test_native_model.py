@@ -37,6 +37,20 @@ class ImplementationLinks(unittest.TestCase):
     def link(self):
         native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
 
+    def test_memo_slots_preserve_native_contracts_and_use_extracted_operations(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.memo_slots(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+        self.assertIn("ensures slot { result ≡ memo.index rule }", linked)
+        self.assertIn("ensures { memo.Decodes slot result }", linked)
+        for fn, model, arg in (("memo_index", "Index", "rule"), ("decode_memo", "Decode", "slot")):
+            self.assertIn(f"ensures model {{ memoslots.{model} {arg} result }}", linked)
+            self.assertIn(f"parser-{fn}-returns-clause-model known = memo_{model.lower()}_model known.args.{arg} _",
+                          self.lib.read_text())
+
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
