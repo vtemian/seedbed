@@ -23,6 +23,7 @@ import Proofs.TypeScript.Lexical.RegexpClass
 import Proofs.TypeScript.Lexical.RegexpFlags
 import Proofs.TypeScript.Lexical.RegexpLiteral
 import Proofs.TypeScript.Lexical.RegexpText
+import Proofs.TypeScript.Lexical.Resume
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
@@ -41,6 +42,7 @@ import Proofs.TypeScript.Lexical.TemplateReplay
 import Proofs.TypeScript.Lexical.TemplateStep
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.Parser.Adjacent
 import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
 import Proofs.TypeScript.Parser.CallHead
@@ -486,6 +488,11 @@ theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token
       specScan r = Spec.TypeScript.Initial.scan (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ :=
   @scanner.scan_correct
 
+theorem coverage.scan_jsx_resume : ∀ (src : Slice U8) (pos : Usize) (mode : token.Mode),
+    scanner.scan src pos .JsxChild mode ⦃ r => ∀ t, r = .Ok t →
+      t.span.start = pos ∧ t.leading.val = [] ⦄ :=
+  @scanner.scan_jsx_resume
+
 open Spec.TypeScript in
 theorem coverage.scan_line_break_iff :
     ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
@@ -854,6 +861,13 @@ theorem coverage.trace_rebuilds_source : ∀ (src : Slice U8) (mode : token.Mode
     (_ : U32.max < Usize.max) (t : tree.Tree) (_ : parser.file.parse src mode = ok (.Ok t)),
     Spec.TypeScript.rebuild (specSource src) (t.log.tokens.map specToken) = specSource src :=
   @parser.file.trace_rebuilds_source
+
+theorem coverage.trace_adjacent : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max) (t : tree.Tree) (_ : parser.file.parse src mode = ok (.Ok t))
+    (pre rest : List token.Token) (a b : token.Token) (_ : t.log.tokens = pre ++ a :: b :: rest),
+    a.kind ≠ .Eof ∧ scanner.scan src a.span.stop b.goal mode = ok (.Ok b) ∧
+      (b.goal = .JsxChild → b.span.start = a.span.stop ∧ b.leading.val = []) :=
+  @parser.file.trace_adjacent
 
 theorem coverage.malformed_utf8 : ∀ (src : Slice U8) (mode : token.Mode) (pos : Nat),
     Spec.TypeScript.Utf8Prefix (specSource src) 0 pos →
