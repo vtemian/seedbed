@@ -588,6 +588,11 @@ fails, including rest markers, receivers and optional wrappers.
 A module path skips the ordinary value call. Requiring it on that
 branch broke replay.
 
+[TupleReplay](specs/TupleReplay.antt) transports tuple types and mapped
+parameters. This includes the optional node rewrite, the constraint after
+`in`, and the type calls from every element before a failure. A rest
+element can fail, so claiming it always succeeded broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

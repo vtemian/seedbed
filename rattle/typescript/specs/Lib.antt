@@ -59,6 +59,7 @@ pub mod EntryReplay
 pub mod TypeArguments
 pub mod AnnotationRules
 pub mod DocRules
+pub mod TupleRules
 pub mod Types
 pub mod TypeStart
 pub mod Binary
@@ -175,4 +176,5 @@ pub mod ChainProof
 pub mod ArgumentReplay
 pub mod AnnotationReplay
 pub mod DocReplay
+pub mod TupleReplay
 pub mod Induction

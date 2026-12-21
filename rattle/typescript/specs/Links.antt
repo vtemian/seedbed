@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameterCalls, TupleValueCalls, TupleMemberCalls
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TuplePrefixCalls, TupleCalls
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocParameterCalls
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
@@ -914,11 +916,6 @@ GenericListCalls (sigs.stalled-list pre item _ _ _) = both (GenericPrefixCalls p
 GenericListCalls (sigs.closed-list pre _ _) = GenericPrefixCalls pre
 GenericListCalls (sigs.last-parameter pre item _ _) = both (GenericPrefixCalls pre) (GenericTailCalls item.4)
 
-abbrev pub MappedParameterCalls : {a b : Parser} {r : Step} → ty.MappedParameter a b r → Calls
-MappedParameterCalls (ty.bad-name _) = empty
-MappedParameterCalls (ty.missing-in _ _) = empty
-MappedParameterCalls (ty.constraint {q = q} {x} {r = r} _ _ _ _) = one (typed true q x r)
-
 abbrev pub MappingCalls : {a x : Parser} → methods.Mapping a x → Calls
 MappingCalls d = MappedParameterCalls d.6
 
@@ -1096,28 +1093,6 @@ abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
-
-abbrev pub TupleValueCalls : {a b : Parser} {r : Step} → ty.TupleValue a b r → Calls
-TupleValueCalls (ty.rest {p} {x} {b} {r} _ _ _ _) = one (typed true p x r)
-TupleValueCalls {a} (ty.element-error {b} {e} _ _) = one (typed true a b (Err e))
-TupleValueCalls {a} (ty.element {x} _ _ _) = one (typed true a x (Ok tt))
-
-abbrev pub TupleMemberCalls : {a b : Parser} {r : Step} → ty.TupleMember a b r → Calls
-TupleMemberCalls (ty.bad-start _ _) = empty
-TupleMemberCalls (ty.unnamed _ _ value) = TupleValueCalls value
-TupleMemberCalls (ty.bad-label _ _) = empty
-TupleMemberCalls (ty.bad-colon _ _ _ _) = empty
-TupleMemberCalls (ty.named _ value _) = TupleValueCalls value
-
-abbrev pub TuplePrefixCalls : {a b : Parser} → ty.TuplePrefix a b → Calls
-TuplePrefixCalls (ty.tuple-open _ _) = empty
-TuplePrefixCalls (ty.tuple-more pre _ item _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
-
-abbrev pub TupleCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Tuple m a b r → Calls
-TupleCalls (ty.tuple-error pre _ item) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
-TupleCalls (ty.tuple-stalled pre _ item _ _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
-TupleCalls (ty.tuple-end pre _ _) = TuplePrefixCalls pre
-TupleCalls (ty.tuple-final pre _ item _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
 
 abbrev pub ParenCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Parenthesized m a b r → Calls
 ParenCalls (ty.missing-inner {p} {b} {e} _ _) = one (typed true p b (Err e))

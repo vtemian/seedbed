@@ -1,3 +1,9 @@
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameter, bad-name, missing-in, constraint, OptionalRoot
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use OptionalItem, TupleValue, rest, element-error, element, TupleLabel
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use Named, TupleHeading, TupleMember, bad-start, unnamed, bad-label
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use bad-colon, named, TupleEnd, TuplePrefix, tuple-open, tuple-more
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use tuple-final
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use Start, DocStart, DocRest, DocOptional, DocValue, missing-value
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use parameter-value, EndPath, PathScan, Spaced, DocPath, path-empty
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use path-space, path-ok, Receiver, DocHead, DocChild, DocParameter
@@ -27,77 +33,6 @@ MappedModifier k a b r =
     let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
     (sign → (p : Parser) × Emit a.token.kind a p × Expect k p b r) ×
     (¬ sign → Take k a b × r ≡ Ok tt)
-
-pub data MappedParameter (a : Parser) : Parser → Step → Type 0 where
-    bad-name : {b : Parser} {e : Diagnostic} → IdentifierName a b (Err e) → MappedParameter a b (Err e)
-    missing-in : {p b : Parser} {e : Diagnostic} → IdentifierName a p (Ok tt) →
-        Expect 103 p b (Err e) → MappedParameter a b (Err e)
-    constraint : {p q x b : Parser} {r : Step} → IdentifierName a p (Ok tt) → Expect 103 p q (Ok tt) →
-        Entry q x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 169 x | Err _ ↦ x ] → MappedParameter a b r
-
-abbrev pub OptionalRoot : Parser → Parser → Type 0
-OptionalRoot a x = ¬ (a.token.kind ≡ 58) × ¬ (a.token.kind ≡ 61) × (last x).kind ≡ 315
-
-abbrev pub OptionalItem : Parser → Parser → Parser → Type 0
-OptionalItem a x b =
-    (OptionalRoot a x → b ≡ record x {
-        nodes = set x.nodes (length x.nodes - 1) (record (last x) { kind = 191 })
-    }) × (¬ (OptionalRoot a x) → b ≡ x)
-
-pub data TupleValue (a : Parser) : Parser → Step → Type 0 where
-    rest : {p x b : Parser} {r : Step} → a.token.kind ≡ 26 → Skip a p → Entry p x r →
-        b ≡ elim r [ | Ok _ ↦ close (mark a) 192 x | Err _ ↦ x ] → TupleValue a b r
-    element-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
-        Entry a b (Err e) → TupleValue a b (Err e)
-    element : {x b : Parser} → ¬ (a.token.kind ≡ 26) → Entry a x (Ok tt) →
-        OptionalItem a x b → TupleValue a b (Ok tt)
-
-abbrev pub TupleLabel : Parser → Bool → Type 0
-TupleLabel a answer =
-    let i = cond (eqb a.token.kind 26) 1 0 in
-    (k : ℕ) × Nth a i k × (k < 80 → answer ≡ false) ×
-    (80 ≤ k → (n : ℕ) × Nth a (i + 1) n ×
-        (¬ (n ≡ 58) → ((answer ≡ true) ↔ (n ≡ 59))) ×
-        (n ≡ 58 → (u : ℕ) × Nth a (i + 2) u × ((answer ≡ true) ↔ (u ≡ 59))))
-
-abbrev pub Named : Parser → Parser → Type 0
-Named a p = Argument a true × TupleLabel a true × Take 26 a p
-
-abbrev pub TupleHeading : Parser → Parser → Type 0
-TupleHeading a x = (p q y : Parser) × Named a p × IdentifierName p q (Ok tt) × Take 58 q y × Expect 59 y x (Ok tt)
-
-pub data TupleMember (a : Parser) : Parser → Step → Type 0 where
-    bad-start : {b : Parser} {e : Diagnostic} → Argument a false → Reject 1110 a b e → TupleMember a b (Err e)
-    unnamed : {b : Parser} {r : Step} → Argument a true → TupleLabel a false →
-        TupleValue a b r → TupleMember a b r
-    bad-label : {p b : Parser} {e : Diagnostic} → Named a p → IdentifierName p b (Err e) → TupleMember a b (Err e)
-    bad-colon : {p q y b : Parser} {e : Diagnostic} → Named a p → IdentifierName p q (Ok tt) →
-        Take 58 q y → Expect 59 y b (Err e) → TupleMember a b (Err e)
-    named : {x y b : Parser} {r : Step} → TupleHeading a x → TupleValue x y r →
-        b ≡ elim r [ | Ok _ ↦ close (mark a) 203 y | Err _ ↦ y ] → TupleMember a b r
-
-abbrev pub TupleEnd : Parser → Type 0
-TupleEnd p = (p.token.kind ≡ 24) ⊎ (p.token.kind ≡ 1)
-
-pub data TuplePrefix (a : Parser) : Parser → Type 0 where
-    tuple-open : {p : Parser} → a.token.kind ≡ 23 → Skip a p → TuplePrefix a p
-    tuple-more : {p x b : Parser} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
-        Separator x b → p.token.start < b.token.start → TuplePrefix a b
-
-abbrev pub TupleClose : Mark → Parser → Parser → Step → Type 0
-TupleClose m p b r = (q : Parser) × Expect 24 p q r ×
-    b ≡ elim r [ | Ok _ ↦ close m 190 q | Err _ ↦ q ]
-
-pub data Tuple (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    tuple-error : {p b : Parser} {e : Diagnostic} → TuplePrefix a p → ¬ (TupleEnd p) →
-        TupleMember p b (Err e) → Tuple m a b (Err e)
-    tuple-stalled : {p x b : Parser} {e : Diagnostic} → TuplePrefix a p → ¬ (TupleEnd p) →
-        TupleMember p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
-        Tuple m a b (Err e)
-    tuple-end : {p b : Parser} {r : Step} → TuplePrefix a p → TupleEnd p →
-        TupleClose m p b r → Tuple m a b r
-    tuple-final : {p x b : Parser} {r : Step} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
-        ¬ (x.token.kind ≡ 28) → TupleClose m x b r → Tuple m a b r
 
 abbrev pub Suffix : Parser → ℕ → Type 0
 Suffix p answer =
