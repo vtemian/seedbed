@@ -20,7 +20,7 @@ use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
-from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
@@ -300,26 +300,32 @@ Need (both x y) g = Need x g ⊎ Need y g
 Need (provided p f) g = (h : p) × Need (f h) g
 Need (unless k n child) g = ¬ (k ≡ n) × Need child g
 
+abbrev Declined : Parser → Calls → Calls
+Declined a calls = both (one (arrow-probe (enter a) (enter a) (Ok None))) calls
+
 abbrev pub Assignment : {a b : Parser} {r : Step} →
     assign.Derive assign.assignment a b r → Calls
 Assignment (assign.depth _ _) = empty
 Assignment (assign.bare-yield _ _ _) = empty
 Assignment (assign.yielded {q} {x} {r} _ _ _ _ _) = one (operand q x r)
-Assignment (assign.probe-error _ _) = empty
+Assignment (assign.probe-error {a} {b} {e} _ _) = one (arrow-probe (enter a) b (Err e))
 Assignment (assign.lambda {a} {q} {b} {async} {r} _ _ _) =
-    one (arrow (mark a) async q (forms.child b r) r)
-Assignment (assign.infix-error {a} {b} {e} _ _) = one (rejected-infix 1 (enter a) b e)
-Assignment (assign.plain {a} {p} _ _ _ _) = one (precedence 1 (enter a) p)
-Assignment (assign.invalid {a} {p} _ _ _ _) = one (precedence 1 (enter a) p)
+    both (one (arrow-probe (enter a) q (Ok (Some async)))) (one (arrow (mark a) async q (forms.child b r) r))
+Assignment (assign.infix-error {a} {b} {e} _ _) =
+    Declined a (one (rejected-infix 1 (enter a) b e))
+Assignment (assign.plain {a} {p} _ _ _ _) =
+    Declined a (one (precedence 1 (enter a) p))
+Assignment (assign.invalid {a} {p} _ _ _ _) =
+    Declined a (one (precedence 1 (enter a) p))
 Assignment (assign.assign {a} {p} {q} {x} {r} _ _ _ _ _ _) =
-    both (one (precedence 1 (enter a) p)) (one (operand q x r))
+    Declined a (both (one (precedence 1 (enter a) p)) (one (operand q x r)))
 Assignment (assign.true-error {a} {p} {q} {b} {e} _ _) =
-    both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) b (Err e)))
+    Declined a (both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) b (Err e))))
 Assignment (assign.missing-colon {a} {p} {q} {x} _ _ _ _) =
-    both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) x (Ok tt)))
+    Declined a (both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) x (Ok tt))))
 Assignment (assign.conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
-    both (one (precedence 1 (enter a) p))
-        (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r)))
+    Declined a (both (one (precedence 1 (enter a) p))
+            (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r))))
 
 abbrev SignatureHeader : Parser → Parser → Parser → Parser → Parser → Parser → Step → Calls
 SignatureHeader a generic q p restored x r =

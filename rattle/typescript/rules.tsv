@@ -35,7 +35,7 @@ field_end	terminal	transition=Methods.FieldEnd	Scanner lookahead, spelling sugge
 parse_field	composition	derivation=Links.ClassField	Nested type completeness, declaration expressions and caller-supplied name and optional marker
 class_member	composition	derivation=Links.Member	Quoted constructors, decorators and binding patterns
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Declaration bodies, class decorators, type arguments and contextual rescans
-parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, signatures and contextual rescans
+parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield, TSX lookahead, operand uniqueness and contextual rescans
 arrow_start	composition	derivation=Links.ArrowProbe	Full TSX disambiguation and uniqueness of signature attempts
 arrow_signature	composition	derivation=Links.ArrowSignature	Full TSX lookahead and uniqueness of compound signatures
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
