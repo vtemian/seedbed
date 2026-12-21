@@ -47,6 +47,7 @@ make corpus-ast     # compare trees with ast.parse on the python3.14 standard li
 make release    # native profile-guided release of the library and executables
 make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
+make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
 ```
 
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
@@ -2100,6 +2101,28 @@ The release workflow runs on a manual dispatch or a `v*` tag. It gates native bu
 Linux ARM64 and Windows x86-64. The workflow retains a tar archive per host in Actions.
 
 ## Speed
+
+Save the reference executable after `make release` before rebuilding in the same checkout.
+
+```sh
+cp "target/pgo/$(rustc --print host-tuple)/release/examples/bench" target/reference-bench
+make bench-compare BASELINE=target/reference-bench
+```
+
+This rebuilds the candidate with PGO. It times both orders over the Python standard
+library with seven repetitions per block. Acceptance, byte and token totals must agree.
+Review the median for each stage. The command fails if all 14 candidate end-to-end
+times exceed the slowest reference time. Overlap alone cannot establish equal speed.
+Rerun on a quiet machine and review any consistent slowdown before merging.
+
+On Linux with Valgrind, add `DHAT=1` to the comparison. The profiler measures
+`ast.py`, `tokenize.py`, `collections/__init__.py` and `json/decoder.py` from the
+same interpreter in both builds. Subtracting zero repetitions from one removes
+startup and input selection. The remaining work includes all four benchmark stages,
+their setup, timing and output. More allocated bytes or blocks fail the comparison.
+Instruction counts are reported for review. The ordinary Rust tests also bound
+type sizes and retained buffer capacity and exercise source ranges and checked
+parsing under byte mutations and truncation.
 
 `make bench` runs `make release` and passes its `bench` executable to `tools/bench.py`.
 `make bench-baseline` runs the same script on a plain release build. Both are separate

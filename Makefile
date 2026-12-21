@@ -6,7 +6,7 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle
 
 check: toolchain ts-oracle format clippy test core grammar generated tokens ast verify
@@ -24,6 +24,7 @@ clippy:
 test:
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
+	PYTHONPATH=tools $(PYTHON) -m unittest discover -s tools/perf
 
 core:
 	$(PYTHON) tools/check_core.py
@@ -62,6 +63,11 @@ release: toolchain
 
 bench: release
 	$(PYTHON) tools/bench.py --binary target/pgo/$$(rustc --print host-tuple)/release/examples/bench
+
+bench-compare: toolchain
+	@test -n "$(BASELINE)" || { echo "set BASELINE to the reference bench executable"; exit 1; }
+	$(MAKE) release
+	PYTHONPATH=tools $(PYTHON) tools/perf/compare.py "$(BASELINE)" "target/pgo/$$(rustc --print host-tuple)/release/examples/bench" $(if $(filter 1,$(DHAT)),--dhat)
 
 bench-baseline:
 	cargo build --quiet --release --locked --package seedbed_python --example bench
