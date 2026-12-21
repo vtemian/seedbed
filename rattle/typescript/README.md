@@ -630,6 +630,13 @@ Allowing any smaller minimum broke agreement. [LoopProof](specs/LoopProof.antt)
 compares the two loops through normal termination, errors, stalled steps
 and further iterations.
 
+[UnaryProof](specs/UnaryProof.antt) shows that the operator kind is
+fixed by the current token, async and TSX flags and any lookahead
+after `await`. It includes the type inside an angle-bracket assertion,
+postfix updates on the same line and the diagnostic for a prefix
+expression before exponentiation. Weakening the exponent check broke
+the exclusion of success at `**`.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

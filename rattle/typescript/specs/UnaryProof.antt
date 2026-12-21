@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, enter, depth-limit
+from Rattle.seedbed_typescript.specs.Prediction use Operand
+from Rattle.seedbed_typescript.specs.Unary use Choose, Start, Postfix, Power, Derive
+from Rattle.seedbed_typescript.specs.Links use Goal, Need, Needs, node, typed, chain, UnaryHeadCalls
+from Rattle.seedbed_typescript.specs.Obligations use Advance
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Unary as op
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub operand : {a : Parser} {x y : Bool} → Operand a x → Operand a y → x ≡ y
+operand {a} {y = y} x z = bit {y = y} x.2 (rw (move.skip {a = a} x.1 z.1) z.2)
+
+abbrev Await : Parser → ℕ → Type 0
+Await a k = (k ≡ 224 × Operand a true) ⊎ (k ≡ 0 × Operand a false)
+
+await : {a : Parser} {k l : ℕ} → Await a k → Await a l → k ≡ l
+await (inl x) (inl y) = grind only (x.0, y.0)
+await (inr x) (inr y) = grind only (x.0, y.0)
+await {a} (inl x) (inr y) = absurd (grind only (operand {a = a} x.1 y.1))
+await {a} (inr x) (inl y) = absurd (grind only (operand {a = a} x.1 y.1))
+
+pub choose : {a : Parser} {k l : ℕ} → Choose a k → Choose a l → k ≡ l
+choose {a} {k} {l} x y =
+    let special : a.token.kind ≡ 135 → a.in_async ≡ false → k ≡ l =
+        λ h g. await {a = a} (x.4 h g) (y.4 h g) in
+    grind only (special, x.0, x.1, x.2, x.3, x.5, x.6, x.7, y.0, y.1, y.2, y.3, y.5, y.6, y.7)
+
+abbrev Post : Parser → Clause
+Post a _ p b r = r ≡ Ok tt ×
+    ((¬ (Postfix p) × b ≡ p) ⊎ (Postfix p × (x : Parser) × Skip p x × b ≡ close (mark a) 226 x))
+
+post : (a : Parser) → Agrees (Post a)
+post _ _ _ _ _ _ (u, inl x) (v, inl y) = grind only (u, v, x.1, y.1)
+post _ _ _ _ _ _ (_, inl x) (_, inr y) = absurd (x.0 y.0)
+post _ _ _ _ _ _ (_, inr x) (_, inl y) = absurd (y.0 x.0)
+post _ p _ _ _ _ (u, inr x) (v, inr y) = grind only (u, v, move.skip {a = p} x.2 y.2, x.3, y.3)
+
+abbrev Base : Parser → Clause
+Base a = Then (Call (chain false false false)) (Post a)
+
+base : (a : Parser) → Agrees (Base a)
+base a = bind {f = Call (chain false false false)} {g = Post a} (λ _ _ j _ z h d. h j z d) (post a)
+
+abbrev Assertion : Clause
+Assertion = Then (Token 30) (Then (Call (typed true)) (Token 32))
+
+assertion : Agrees Assertion
+assertion = bind {f = Token 30} {g = Then (Call (typed true)) (Token 32)} (token 30)
+    (bind {f = Call (typed true)} {g = Token 32} (λ _ _ j _ z h d. h j z d) (token 32))
+
+abbrev Head : ℕ → Clause
+Head k mode p b r =
+    (¬ (k ≡ 217) × Skip p b × r ≡ Ok tt) ⊎ (k ≡ 217 × Assertion mode p b r)
+
+head : (k : ℕ) → Agrees (Head k)
+head _ p _ _ _ _ (inl x) (inl y) = (move.skip {a = p} x.1 y.1, grind only (x.2, y.2))
+head _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.0)
+head _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.0)
+head _ p b c r s (inr x) (inr y) = assertion p b c r s x.1 y.1
+
+abbrev End : Parser → ℕ → Clause
+End a k _ x b r =
+    (Power a x × b ≡ x × r ≡ Err record { code = cond (eqb k 217) 17007 17006; offset = a.token.start }) ⊎
+    (¬ (Power a x) × b ≡ record (close (mark a) k x) { depth = x.depth - 1 } × r ≡ Ok tt)
+
+end : (a : Parser) (k : ℕ) → Agrees (End a k)
+end _ _ _ _ _ _ _ x y = grind only (x, y)
+
+abbrev Prefix : Parser → ℕ → Clause
+Prefix a k = Then (Head k) (Then (Call links.unary-expression) (End a k))
+
+prefix : (a : Parser) (k : ℕ) → Agrees (Prefix a k)
+prefix a k = bind {f = Head k} {g = Then (Call links.unary-expression) (End a k)} (head k)
+    (bind {f = Call links.unary-expression} {g = End a k} (λ _ _ j _ z h d. h j z d) (end a k))
+
+abbrev Plan : Clause
+Plan mode a b r =
+    (Choose a 0 × Base a mode a b r) ⊎
+    ((k : ℕ) × Choose a k × ¬ (k ≡ 0) × 256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    ((k : ℕ) × Start a k × Prefix a k mode (enter a) b r)
+
+agree : Agrees Plan
+agree a b c r s (inl x) (inl y) = base a a b c r s x.1 y.1
+agree a _ _ _ _ (inl x) (inr (inl y)) = absurd (y.2 (choose {a = a} y.1 x.0))
+agree a _ _ _ _ (inl x) (inr (inr y)) = absurd (y.1.1 (choose {a = a} y.1.0 x.0))
+agree a _ _ _ _ (inr (inl x)) (inl y) = absurd (x.2 (choose {a = a} x.1 y.0))
+agree a _ _ _ _ (inr (inr x)) (inl y) = absurd (x.1.1 (choose {a = a} x.1.0 y.0))
+agree _ _ _ _ _ (inr (inl x)) (inr (inl y)) = grind only (x.4, x.5, y.4, y.5)
+agree _ _ _ _ _ (inr (inl x)) (inr (inr y)) = absurd (grind only (x.3, y.1.2))
+agree _ _ _ _ _ (inr (inr x)) (inr (inl y)) = absurd (grind only (x.1.2, y.3))
+agree a b c r s (inr (inr x)) (inr (inr y)) =
+    prefix a x.0 (enter a) b c r s x.2 (rw (choose {a = a} x.1.0 y.1.0) y.2)
+
+first : (mode : Bool) {a u : Parser} {k : ℕ} → (d : op.Head a k u) →
+    ((g : Goal) → Need (UnaryHeadCalls d) g → Evidence mode g) → Start a k × Head k mode (enter a) u (Ok tt)
+first _ (op.operator h k step) _ = (h, inl (k, step, refl))
+first _ (op.assertion h left _ right) child = (h, inr (refl, next left (next (child _ refl) right)))
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Derive a b r) →
+    ((g : Goal) → Needs (links.unary-expression a b r) d g → Evidence mode g) → Plan mode a b r
+plan _ (op.left-error h _) child = inl (h, stop (child _ refl))
+plan _ (op.bare d h) child = inl (d.0, next (child _ refl) (refl, inl (h, refl)))
+plan _ (op.postfix {y = y} d h step eq) child = inl (d.0, next (child _ refl) (refl, inr (h, y, step, eq)))
+plan _ (op.depth {k = k} d h ge eq e) _ = inr (inl (k, d, h, ge, eq, grind only (e)))
+plan _ (op.type-error h left _) child = inr (inr (217, h, stop (inr (refl, next left (stop (child _ refl))))))
+plan _ (op.greater-error h left _ right) child =
+    inr (inr (217, h, stop (inr (refl, next left (next (child _ refl) right)))))
+plan mode (op.operand-error {k = k} d _) child =
+    let h = first mode d (λ g req. child g (inl req)) in
+    inr (inr (k, h.0, next h.1 (stop (child _ (inr refl)))))
+plan mode (op.exponent {k = k} d _ power err) child =
+    let h = first mode d (λ g req. child g (inl req)) in
+    inr (inr (k, h.0, next h.1 (next (child _ (inr refl)) (inl (power, refl, grind only (err))))))
+plan mode (op.prefix {k = k} d _ absent eq) child =
+    let h = first mode d (λ g req. child g (inl req)) in
+    inr (inr (k, h.0, next h.1 (next (child _ (inr refl)) (inr (absent, eq, refl)))))
+
+pub unary-expression : (a b : Parser) (r : Step) → Advance (links.unary-expression a b r)
+unary-expression a b r d child _ c s (node y other) = agree a b c r s (plan true d child) (plan false y other)

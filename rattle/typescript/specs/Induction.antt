@@ -20,6 +20,7 @@ use Rattle.seedbed_typescript.specs.ReturnProof as returns
 use Rattle.seedbed_typescript.specs.ArgumentProof as arguments
 use Rattle.seedbed_typescript.specs.ProbeProof as probes
 use Rattle.seedbed_typescript.specs.InfixProof as infixes
+use Rattle.seedbed_typescript.specs.UnaryProof as unary
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -90,7 +91,7 @@ step (links.seq done a b r) = sequence done a b r
 step (links.arrow _ _ _ _ _) = λ _ _ h. h
 step (links.precedence min a b) = infixes.precedence min a b
 step (links.rejected-infix min a b e) = infixes.rejected-infix min a b e
-step (links.unary-expression _ _ _) = λ _ _ h. h
+step (links.unary-expression a b r) = unary.unary-expression a b r
 step (links.chain _ _ _ _ _ _) = λ _ _ h. h
 step (links.decoration _ _ _) = λ _ _ h. h
 step (links.modifiers _ _ _ _) = λ _ _ h. h
