@@ -572,3 +572,8 @@ pub parser-context-parse_regex-returns-clause-derivation :
     needs.parser-context-parse_regex-returns-clause-derivation-goal
 parser-context-parse_regex-returns-clause-derivation known =
     rule.unterminated known.loop-i.invariant.1 (grind) (grind) (grind)
+
+pub parser-context-template_token-returns-clause-direct :
+    needs.parser-context-template_token-returns-clause-direct-goal
+parser-context-template_token-returns-clause-direct known =
+    gram.template-emit {a = known.args.p.old} (grind with_elements)

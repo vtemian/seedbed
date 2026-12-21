@@ -3,9 +3,10 @@ from Rattle.seedbed_typescript.types use
 from native.List use get_or
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
-    List, ℕ, Bool, true, false, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
+    List, ℕ, Bool, true, false, inl, inr, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Quoted use Scan
+use Rattle.seedbed_typescript.specs.QuoteProof as quotes
 from Rattle.seedbed_typescript.specs.Tokens use Significant, Previous
 from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
 
@@ -164,6 +165,28 @@ TemplateToken tagged a b =
     (¬ retry → Emit t.kind a b) ×
     (retry → (u : Token) × Scan a.source.now t.start true u ×
       Emit t.kind (record a { token = record t { code = u.code; offset = u.offset } }) b)
+
+abbrev pub TemplateEmission : Bool → Parser → Parser → Type 0
+TemplateEmission tagged a b =
+    Scan a.source.now a.token.start false a.token →
+    (t : Token) × Scan a.source.now a.token.start tagged t × Emit t.kind (record a { token = t }) b
+
+pub template-emit : {tagged : Bool} {a b : Parser} → TemplateToken tagged a b → TemplateEmission tagged a b
+template-emit {tagged} {a} d original =
+    let modes : (tagged ≡ false) ⊎ (tagged ≡ true) = grind in
+    elim modes [
+      | inl plain ↦ (a.token, rw plain original, d.0 (grind only (plain)))
+      | inr tag ↦
+        let issues : (a.token.code ≡ 0) ⊎ ¬ (a.token.code ≡ 0) = grind in
+        elim issues [
+          | inl clean ↦ (a.token, rw tag (quotes.clean-tag original clean), d.0 (grind only (clean)))
+          | inr bad ↦
+            let x = d.1 (tag, bad) in
+            let shape = quotes.compare-scans original x.1 in
+            let eq : x.0 ≡ record a.token { code = x.0.code; offset = x.0.offset } = grind only (shape) in
+            (x.0, rw tag x.1, grind only (shape.2, eq, x.2))
+        ]
+    ]
 
 abbrev pub TemplateIssue : Token → Diagnostic → Type 0
 TemplateIssue t e =
