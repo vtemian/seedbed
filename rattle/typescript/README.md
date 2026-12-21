@@ -832,6 +832,13 @@ alias. It accounts for the required `from` and the error after a final
 `as`. Moving that error from the end of `as` to the start of the EOF
 token in Rattle broke the proof.
 
+[ExportProof](specs/ExportProof.antt) discharges the export statement
+induction step for assignments, global names, local lists and
+re-exports. It follows expression and source children, distinguishes
+the three output kinds and restores the incoming async context only
+after the semicolon succeeds. Forcing async mode on return in Rattle
+failed the derivation and context checks.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
