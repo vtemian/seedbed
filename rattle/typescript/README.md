@@ -845,6 +845,12 @@ name and initializer runs. Missing separators, bad starts and stalled
 iterations have separate outcomes. Substituting error 1132 for the
 missing-comma error 1357 in Rattle failed the member proof.
 
+[ModifierPath](specs/ModifierPath.antt) proves that signature
+modifiers stop at a unique cursor and node list in each mode.
+It tracks whether `static` has appeared and distinguishes emitting
+nodes from lookahead. Testing for `type` instead of a repeated
+`static` in Rattle broke the proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
