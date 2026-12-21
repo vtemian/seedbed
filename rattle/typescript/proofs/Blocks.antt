@@ -11,7 +11,8 @@ use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
 use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
-from RattleGenerated.Prelude use inl, inr
+use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
+from RattleGenerated.Prelude use inl, inr, length
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_block-loop-p-init : needs.parser-statement-parse_block-loop-p-init-goal
@@ -261,3 +262,9 @@ pub check-parse_checked-returns-in_err-nodes-clause-pipeline :
 check-parse_checked-returns-in_err-nodes-clause-pipeline known =
     pipeline.join {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
         (check-parse_checked-returns-in_err-nodes-clause-correct known)
+
+pub check-parse_checked-returns-clause-interpreted :
+    needs.check-parse_checked-returns-clause-interpreted-goal
+check-parse_checked-returns-clause-interpreted known =
+    λ xs eq. meaning.decode {xs = xs} {size = length known.args.source.now}
+        (grind with_elements) (grind with_elements)

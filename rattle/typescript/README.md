@@ -14,7 +14,7 @@ depth limit. Its recursive agreement proof covers all 54 linked goals.
 
 Rust/Lean parity remains open. This result leaves the language coverage of
 the grammar, stability under more depth, contextual scanner correspondence
-and recursive interpretation of the flat tree to check separately. Known
+and per-production tree semantics to check separately. Known
 compiler differences appear below. Use trusted inputs only.
 
 ## Reproduce
@@ -1841,6 +1841,16 @@ comparison to reject equality failed the loop and return proofs.
 The public regression test checks `{{;}}` before and after corrupting the
 outer block's subtree start. The check concerns row boundaries. It
 does not require that every child span fit inside its parent's span.
+
+[TreeMeaning.decode](specs/TreeMeaning.antt) constructs the recursive
+view guaranteed by the `interpreted` postcondition of `parse_checked`.
+The only root is a source file. Its children are statements followed by
+a childless EOF at the source length. The proof builds the statements
+from left to right, using the checked layout for each statement's children.
+Uniqueness covers every nested kind, child order and byte range. Changing
+the expected source-file kind from 308 to 307 broke the proof. This view
+describes the checked output. It does not independently classify each
+child's role within its production.
 
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
