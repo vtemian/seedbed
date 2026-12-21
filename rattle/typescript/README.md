@@ -1017,6 +1017,13 @@ element and expression results and preserves a depth-limit error when
 a missing tag could otherwise take priority. Changing the exempt code
 from 2321 to 2322 failed both branches of the diagnostic proof.
 
+[JsxEndProof](specs/JsxEndProof.antt) proves agreement for
+closing tags and fragments, including the comparison of node
+kinds and identifier spellings. It covers the end of a paired
+element and the lookahead used for errors in generic arguments.
+Changing the mismatched tag code from 17002 to 17015 in Rattle
+failed two implementation obligations.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
