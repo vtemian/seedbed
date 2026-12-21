@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-push
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
+    Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalar-h_bounds, UScalarTy-Usize-con, UScalarTy-num_bits,
+    Usize-max, Usize-max_def, Usize-num_bits_def
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-pow, Nat-sub
+from ml.Base.NatLaws use Nat-sub_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con, Option-some-con, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart023 use repeat_separated_loop
+from ml.SeedbedPython.FunsPart024 use separated_item, repeat_separated_loop-eq_def
+from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as run_code,
+    closed-577731720f25 as result_code, closed-a64d2708cecf as Answer
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, Step, follow
+from Rattle.seedbed_python.specs.Arena use word_code, vector, vector_size, append_room
+from Rattle.seedbed_python.specs.ChildNode use Found
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use flow
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use length
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+count_le : (x : Count) → count x ≤ Usize-max
+count_le x =
+    let t = UScalarTy-Usize-con in
+    let n = Nat-pow 2 (UScalarTy-num_bits t) in
+    let h = from_lt (count x) n (UScalar-h_bounds t x).out in
+    let m : Usize-max ≡ n - 1 = Usize-max_def ∙ (λ i. Nat-sub (Nat-pow 2 (Usize-num_bits_def i)) 1) ∙
+        Nat-sub_native n 1 in
+    grind only (h, m)
+
+abbrev ids : Vec Word → List rt.tree-NodeId
+ids = vector word_code project.tree-NodeId
+
+abbrev vec_code : Coded (Vec Word)
+vec_code = Vec-coded ⦃cα = word_code⦄
+
+abbrev computation : Coded Run
+computation = Aeneas-Std-Result-coded ⦃cα = run_code⦄
+
+mod _ (src : Bytes) (s : model.Parser) (d : Count) (k : model.Separated) (q : model.Sequence)
+    (t : model.Parser) where
+  abbrev start : Run
+  start = repeat_separated_loop src s d k q
+
+  abbrev stop : Run
+  stop = returned ⦃cα = run_code⦄ (success q, t)
+
+  abbrev resume : Found → Vec Word → Run
+  resume h v = repeat_separated_loop src t d k record { items = v; end = h.end }
+
+  abbrev push : Found → Run
+  push h = bind ⦃cα = vec_code⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = word_code⦄ q.items h.value) (resume h)
+
+  abbrev check : Found → Run
+  check h = ite (Nat-Ltᵖ (count q.end) (count h.end)) ⦃h = Nat-dec_lt (count q.end) (count h.end)⦄ (push h) stop
+
+  abbrev called : Step → Type 0
+  called r = separated_item src s q.end d k ≡ returned ⦃cα = state_code step_code⦄ (r, t)
+
+  pub failed : (e : model.ParseError) → called (failure e) → start ≡ returned ⦃cα = run_code⦄ (failure e, t)
+  failed e eq = repeat_separated_loop-eq_def src s d k q ∙
+      follow (state_code step_code) run_code _ _ _ _ eq
+          (follow (flow match_code) run_code _ (ControlFlow-break-con (failure e)) _ _ refl
+            (advance result_code run_code _ (failure e) _
+              (bind_tc_ok model.ParseError model.ParseError-coded Answer result_code e
+                (λ v. returned ⦃cα = result_code⦄ (failure v)))))
+
+  pub missed : called (success Option-none-con) → start ≡ stop
+  missed eq = repeat_separated_loop-eq_def src s d k q ∙
+      follow (state_code step_code) run_code _ _ _ _ eq
+          (follow (flow match_code) run_code _ (ControlFlow-continue-con Option-none-con) _ _ refl refl)
+
+  found : (h : Found) → called (success (Option-some-con h)) → start ≡ check h
+  found h eq = repeat_separated_loop-eq_def src s d k q ∙
+      advance (state_code step_code) run_code _ _ _ eq ∙
+      advance (flow match_code) run_code _ (ControlFlow-continue-con (Option-some-con h)) _ refl
+
+  pub stalled : (h : Found) → called (success (Option-some-con h)) → count h.end ≤ count q.end → start ≡ stop
+  stalled h eq le =
+      let i = count q.end in
+      let j = count h.end in
+      found h eq ∙ ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+          (λ p. absurd (grind only (le, from_lt i j p))) Run computation (push h) stop
+
+  pub grow : (h : Found) → called (success (Option-some-con h)) →
+      length (ids q.items) ≤ count q.end → count q.end < count h.end →
+      (v : Vec Word) × (ids q.items ++ [ project.tree-NodeId h.value ] ≡ ids v) × (start ≡ resume h v)
+  grow h eq small more =
+      let i = count q.end in
+      let j = count h.end in
+      let a = append_room word_code project.tree-NodeId q.items h.value
+          (grind only (small, more, vector_size word_code project.tree-NodeId q.items, count_le h.end)) in
+      (a.0, a.2, found h eq ∙ ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j more)
+          Run computation (push h) stop ∙ advance vec_code run_code _ a.0 (resume h) a.1)

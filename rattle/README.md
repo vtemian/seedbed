@@ -1251,6 +1251,13 @@ child starts one token later with the original depth budget.
 The successful separator test currently has a child proof for
 `CommaImportFromAsName`, including a miss or error from that child.
 
+`linked/RepeatStep.antt` proves one iteration of the extracted loop
+for all twelve variants. An error, a miss and a hit that does not
+advance all retain the parser state returned by the child. An advancing
+hit appends exactly one node and resumes at its end. If the sequence
+length is bounded by the current position, the larger end fits in a
+machine word and leaves room for that append.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
