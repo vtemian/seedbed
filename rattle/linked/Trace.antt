@@ -1,0 +1,58 @@
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind, bind_tc_ok, bind_tc_div, bind_tc_vis, div_not_ok, vis_not_ok,
+    MatchResult-ok-inj, Result-match, Result-match-ok
+from ml.Base.Iter use Coded
+from Rattle.seedbed_python.specs.Computation use cases
+from Rattle.seedbed_python.specs.Results use Returns
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Run : {A : Type 0} → Coded A → Type 0
+Run {A} a = Computation A ⦃cα = a⦄
+
+pub split : {A B : Type 0} (a : Coded A) (b : Coded B) (m : Run a) (k : A → Run b) (z : B) →
+    bind ⦃cα = a⦄ ⦃cβ = b⦄ m k ≡ returned ⦃cα = b⦄ z →
+    (x : A) × (m ≡ returned ⦃cα = a⦄ x) × (k x ≡ returned ⦃cα = b⦄ z)
+split {A} {B} a b m k z =
+    let r = returned ⦃cα = b⦄ z in
+    cases a (λ t. bind ⦃cα = a⦄ ⦃cβ = b⦄ t k ≡ r →
+        (x : A) × (t ≡ returned ⦃cα = a⦄ x) × (k x ≡ r)) m
+        (λ x h. (x, refl, sym (bind_tc_ok A a B b x k) ∙ h))
+        (λ h. absurd (div_not_ok B b z (sym (bind_tc_div A a B b k) ∙ h)))
+        (λ e t h. absurd (vis_not_ok B b z e (λ u. bind ⦃cα = a⦄ ⦃cβ = b⦄ (t u) k)
+            (sym (bind_tc_vis A a B b e t k) ∙ h)))
+
+pub unique : {A : Type 0} (a : Coded A) (x y : A) → returned ⦃cα = a⦄ x ≡ returned ⦃cα = a⦄ y → x ≡ y
+unique {A} a x y eq = MatchResult-ok-inj A a x y
+    (sym (Result-match-ok A a x) ∙ ap (Result-match ⦃cα = a⦄) eq ∙ Result-match-ok A a y)
+
+abbrev pub OnReturn : {A X : Type 0} (a : Coded A) → (A → X) → Run a → X → Type 0
+OnReturn {A} a f m v = (x : A) → m ≡ returned ⦃cα = a⦄ x → v ≡ f x
+
+pub exact : {A X : Type 0} (a : Coded A) (f : A → X) (m : Run a) (v : X) →
+    Returns a f m v → OnReturn a f m v
+exact a f m v h x eq = h.2 ∙ ap f (unique a h.0 x (sym h.1 ∙ eq))
+
+abbrev pub Trace : Type 0 → Type 1
+Trace X = (X → Type 0) → Type 0
+
+abbrev pub Links : {A X : Type 0} (a : Coded A) → (A → X) → Run a → Trace X → Type 1
+Links {A} {X} a f m t = (P : X → Type 0) → t P → (x : A) → m ≡ returned ⦃cα = a⦄ x → P (f x)
+
+abbrev pub Call : {X : Type 0} → (X → Type 0) → Trace X
+Call {X} R P = (v : X) × R v × P v
+
+pub call : {A X : Type 0} (a : Coded A) (f : A → X) (m : Run a) (R : X → Type 0) →
+    ((v : X) → R v → OnReturn a f m v) → Links a f m (Call R)
+call a f m R agree P h x eq = subst P (agree h.0 h.1 x eq) h.2
+
+pub pure : {A X : Type 0} (a : Coded A) (f : A → X) (x : A) →
+    Links a f (returned ⦃cα = a⦄ x) (λ P. P (f x))
+pure a f x P h y e = subst (λ v. P (f v)) (unique a x y e) h
+
+pub chain : {A B X Y : Type 0} (a : Coded A) (b : Coded B) (f : A → X) (g : B → Y)
+    (m : Run a) (k : A → Run b) (t : Trace X) (u : X → Trace Y) →
+    Links a f m t → ((x : A) → Links b g (k x) (u (f x))) →
+    Links b g (bind ⦃cα = a⦄ ⦃cβ = b⦄ m k) (λ P. t (λ v. u v P))
+chain a b f g m k t u l j P h z eq =
+    let q = split a b m k z eq in
+    j q.0 P (l (λ v. u v P) h q.0 q.1) z q.2

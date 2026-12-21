@@ -909,6 +909,15 @@ the backing array returns no context. The `strings_closed` proof uses
 this result to identify the exact opening byte of the innermost
 unfinished string, even when the array still holds older entries.
 
+`linked/TextContext.antt` follows the native call to `top` and the
+conditional call to `outside_field`. Both implementations select code
+for an empty stack or a replacement field. Text, format specifications
+and resumed specifications keep the exact context. The proof uses
+`linked/Trace.antt` to split any successful extracted computation at
+a bind and pass the intermediate value through the native contracts.
+This proves agreement whenever the extracted computation returns.
+Termination of the extracted tokenizer is a separate obligation.
+
 `linked/Implicit.antt` compares `ends_inside_a_line` with the extracted
 implicit terminator test. It returns true exactly when the source has
 at least one byte after the optional BOM and its final byte is neither

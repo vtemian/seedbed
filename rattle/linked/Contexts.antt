@@ -38,10 +38,10 @@ from native.Decide use dec_le
 from native.List use get_elem?, get_elem?-eq-none
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev Native : Type 0
+abbrev pub Native : Type 0
 Native = Option rt.lexer-interpolated_string-Context
 
-abbrev view : Maybe Context → Native
+abbrev pub view : Maybe Context → Native
 view = project.optional project.lexer-interpolated_string-Context
 
 abbrev pub current : rt.lexer-Lexer → Native

@@ -268,9 +268,11 @@ class ImplementationLinks(unittest.TestCase):
         linked = target.read_text()
         self.assertIn("ensures model { contexts.Top state.now result }", linked)
         self.assertIn("ensures model { contexts.Closed state.now result }", linked)
+        self.assertIn("ensures model { textcontext.Text state.now result }", linked)
         proof = self.lib.read_text()
         self.assertEqual(proof.count("context_model known.args.state.now _"), 2)
         self.assertIn("strings_closed_model known.args.state.now _ known.top.result known.top.ensures.model", proof)
+        self.assertIn("text_model known.args.state.now _ (known.top.result, known.top.ensures.model,", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
     def test_restoring_indentation_covers_the_base_and_stacked_columns(self):

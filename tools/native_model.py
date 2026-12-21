@@ -507,6 +507,9 @@ def contexts(target):
     paths(target, file, "strings_closed", "pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError>",
           "Contexts", "Closed", "strings_closed_model", (), ("state.now",),
           witnesses=("top.result", "top.ensures.model"))
+    paths(target, file, "text_context", "pub(crate) fn text_context(state: &Lexer) -> Option<Context>",
+          "TextContext", "Text", "text_model", (), ("state.now",),
+          evidence="(known.top.result, known.top.ensures.model, grind default_tactic)")
 
 
 def restore_indent(target):
@@ -622,7 +625,8 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole")
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
+               "Trace", "TextContext")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
