@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.Modules use
+    EntityHead, EntityRight, Dot, EntityPrefix, Entity, simple, qualified, head-error, dot-angle,
+    right-error, entity-stalled, entity-end
+from Rattle.seedbed_typescript.specs.Atoms use Continue
+from Rattle.seedbed_typescript.specs.Composition use Clause, Then, stop, next, bind
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique, entity-head, entity-right
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev result : Step → Continue
+result (Ok _) = Ok true
+result (Err e) = Err e
+
+abbrev wrap : Mark → Parser → Step → Parser
+wrap m x (Ok _) = close m 167 x
+wrap _ x (Err _) = x
+
+abbrev Right : Bool → Mark → Parser → Parser → Continue → Type 0
+Right strict m p b r =
+    (p.token.kind ≡ 30 × b ≡ p × r ≡ Ok false) ⊎
+    (¬ (p.token.kind ≡ 30) × (x : Parser) × (t : Step) × EntityRight strict p x t × b ≡ wrap m x t × r ≡ result t)
+
+right : (strict : Bool) (m : Mark) {p b c : Parser} {r s : Continue} →
+    Right strict m p b r → Right strict m p c s → b ≡ c × r ≡ s
+right _ _ (inl l) (inl u) = grind only (l, u)
+right _ _ (inl l) (inr u) = absurd (u.0 l.0)
+right _ _ (inr l) (inl u) = absurd (l.0 u.0)
+right strict _ {p} (inr l) (inr u) =
+    grind only (entity-right strict p l.1 u.1 l.2 u.2 l.3 u.3, l.4, u.4, l.5, u.5)
+
+abbrev Part : Bool → Mark → Action
+Part strict m _ p b r =
+    (¬ (p.token.kind ≡ 25) × b ≡ p × r ≡ Ok false) ⊎
+    ((q : Parser) × Dot p q × Right strict m q b r)
+
+same : (strict : Bool) (m : Mark) → Same (Part strict m)
+same _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+same _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+same _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+same strict m p _ c _ s (inr l) (inr u) =
+    right strict m {c = c} {s = s} l.2 (rw (move.skip {a = p} l.1.1 u.1.1) u.2)
+
+abbrev Head : Bool → ℕ → Clause
+Head strict missing _ = EntityHead strict missing
+
+abbrev Plan : Bool → ℕ → Clause
+Plan strict missing mode a = Then (Head strict missing) (Loop (Part strict (mark a))) mode a
+
+prefix : (mode : Bool) {strict : Bool} {missing : ℕ} {a p b : Parser} {r : Step} →
+    EntityPrefix strict missing a p → Loop (Part strict (mark a)) mode p b r → Plan strict missing mode a b r
+prefix _ (simple h) tail = next h tail
+prefix mode (qualified {q = q} {x} pre d eq lt) tail =
+    prefix mode pre (loops.next (inr (q, d.0, inr (d.1, x, Ok tt, d.2, eq, refl))) lt tail)
+
+plan : (mode : Bool) {strict : Bool} {missing : ℕ} {a b : Parser} {r : Step} →
+    Entity strict missing a b r → Plan strict missing mode a b r
+plan _ (head-error h) = stop h
+plan mode (dot-angle {b = b} pre d k) =
+    prefix mode pre (loops.done (inr (b, d, inl (k, refl, refl))))
+plan mode (right-error {q = q} {b} {e} pre d n h) =
+    prefix mode pre (loops.fail (inr (q, d, inr (n, b, Err e, h, refl, refl))))
+plan mode (entity-stalled {q = q} {x} pre d eq le e) =
+    prefix mode pre (loops.stuck (inr (q, d.0, inr (d.1, x, Ok tt, d.2, eq, refl))) le e)
+plan mode (entity-end pre n) = prefix mode pre (loops.done (inl (n, refl, refl)))
+
+pub unique : (strict : Bool) (missing : ℕ) → Unique (Entity strict missing)
+unique strict missing a b c r s l u =
+    bind {f = Head strict missing} {g = Loop (Part strict (mark a))} (entity-head strict missing)
+        (loops.agree {action = Part strict (mark a)} (same strict (mark a)))
+        a b c r s (plan true l) (plan false u)

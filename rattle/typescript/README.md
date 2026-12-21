@@ -782,6 +782,12 @@ on success and the distinction between class expressions and
 declarations. Interchanging the two root kinds failed at the closing
 brace.
 
+[EntityProof](specs/EntityProof.antt) proves uniqueness for the qualified
+names used by import aliases and type references. It covers both
+identifier modes, the caller's missing-name code, the stop after a dot
+before `<`, errors on the right of a dot and every completed qualification.
+Using node kind 166 in place of QualifiedName (167) broke the loop proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
