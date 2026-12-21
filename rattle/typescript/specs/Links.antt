@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.TemplateRules 256 use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
 pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
 pub from Rattle.seedbed_typescript.specs.Goals use Goal,
     probe, doc-value, doc-parameter, arrow-signature, arrow-probe, type-parameters, type-arguments, parameter, parameters,
@@ -30,10 +31,6 @@ use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-
-abbrev pub Substituted : Parser → Parser → Step → Type 0
-Substituted a b r =
-    (x : Parser) × expr.Sequence true (record a { no_in = false }) x r × b ≡ record x { no_in = a.no_in }
 
 abbrev pub Branch : Bool → Parser → Parser → Step → Type 0
 Branch file a b r = forms.Specialized file a b r ⊎ forms.Ordinary a
@@ -989,26 +986,6 @@ ModuleCalls (forms.module-error {p} {x} {b} {e} _ _ _ _) =
 ModuleCalls (forms.module-stalled {p} {x} {b} _ _ _ _ _ _) =
     both (one (prefix p x)) (one (statement false x b (Ok tt)))
 ModuleCalls (forms.module-close {p} {x} _ _ _ _ _) = one (prefix p x)
-
-abbrev pub SubstitutionCalls : {a b : Parser} {r : Step} → Substituted a b r → Calls
-SubstitutionCalls {a} {b} {r} d = one (seq true (record a { no_in = false }) d.0 r)
-
-abbrev pub SpanCalls : {tagged : Bool} {a p : Parser} → gram.TemplatePrefix Substituted 240 tagged a p → Calls
-SpanCalls (gram.template-head _ _) = empty
-SpanCalls (gram.template-more {p} {x} pre d _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
-
-abbrev pub TemplateCalls : {tagged : Bool} {a b : Parser} {r : Step} →
-    Template Substituted 240 tagged 229 (mark a) a b r → Calls
-TemplateCalls (gram.template-simple _ _ _) = empty
-TemplateCalls (gram.template-error {p} {b} {e} pre d) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = b} {r = Err e} d)
-TemplateCalls (gram.template-brace {p} {b} pre d _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = b} {r = Ok tt} d)
-TemplateCalls (gram.template-stalled {p} {x} pre d _ _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
-TemplateCalls (gram.template-tail {p} {x} pre d _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
 
 abbrev pub AttributeSteps : {a : Parser} {more : Bool} {b : Parser} → modules.Prefix a more b → Calls
 AttributeSteps (modules.first _) = empty

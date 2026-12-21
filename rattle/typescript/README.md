@@ -546,7 +546,14 @@ needed before and have an ordinary result. The latter condition makes
 it possible to repeat the step recursively. [ExpressionReplay.lift](specs/ExpressionReplay.antt)
 proves this for `seq`, including a missing first operand and failure
 after a comma. Replacing the operand exclusion of 2321 with 1005 broke
-the missing-operand proof. The remaining 53 steps and their composition
+the missing-operand proof.
+
+[CallReplay](specs/CallReplay.antt) composes this condition for individual
+calls, pairs and calls that depend on a premise. [TemplateReplay](specs/TemplateReplay.antt)
+applies it to `template`. The induction retains every earlier substitution
+and its sequence call, even if the last substitution fails. Omitting
+the earlier calls on that path broke the proof. Two of 54 steps have
+this proof. The remaining steps and composition over recursive runs
 are open. This count is separate from the fixed-cap agreement proof.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion

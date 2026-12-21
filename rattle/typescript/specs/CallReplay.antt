@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use inl, inr, ℕ
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, empty, one, both, provided, unless
+from Rattle.seedbed_typescript.specs.Replay use Keep, Ordinary
+
+pub data Carries (old new : Calls) : Type 0 where
+    holds : Keep (Need old) (Need new) → Carries old new
+
+pub read : {old new : Calls} → Carries old new → Keep (Need old) (Need new)
+read (holds d) = d
+
+pub none : Carries empty empty
+none = holds (λ _ h. elim h [ ])
+
+pub same : {child : Goal} → Ordinary child → Carries (one child) (one child)
+same ordinary = holds (λ _ eq. (eq, rw eq ordinary))
+
+pub join : {a b c d : Calls} → Carries a c → Carries b d → Carries (both a b) (both c d)
+join left right = holds λ g h. elim h [
+    | inl l ↦ let x = read left g l in (inl x.0, x.1)
+    | inr r ↦ let y = read right g r in (inr y.0, y.1)
+  ]
+
+pub guard : {p : Type 0} {x y : p → Calls} →
+    ((h : p) → Carries (x h) (y h)) → Carries (provided p x) (provided p y)
+guard f = holds λ g h. let x = read (f h.0) g h.1 in ((h.0, x.0), x.1)
+
+pub except : {k n : ℕ} {a b : Calls} → Carries a b → Carries (unless k n a) (unless k n b)
+except d = holds λ g h. let x = read d g h.1 in ((h.0, x.0), x.1)
