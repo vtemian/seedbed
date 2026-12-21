@@ -724,6 +724,28 @@ def lex_token(target):
           witnesses=("element-source.value", "requires", "element-source.is"), evidence=evidence)
 
 
+def lex_code(target):
+    head = """(inr (known.after-if-at_line_start.state,
+        elim known.after-if-at_line_start.branch [
+          | inl line ↦ inl (grind only (line.if-at_line_start.is, line.if-depth-eq0.is),
+              grind only (line.state-is, line.in_ok-lex_line_start.is, line.lex_line_start.ensures.model))
+          | inr skip ↦ inr (grind only skip.not-then-at_line_start.branch, grind only skip.state-is)
+        ], """
+    evidence = {
+        "-in_err-lex_line_start": """(inl (known.in_err-lex_line_start.field-0,
+        grind default_tactic, grind default_tactic, refl))""",
+        "-in_err-pos": head + "(Err known.in_err-pos.field-0, grind default_tactic, grind default_tactic)))",
+        "": head + """(Ok known.in_ok-pos.field-0, grind default_tactic,
+            (grind default_tactic, elim known.if-pos-len.branch [
+              | inl more ↦ inl (grind default_tactic, grind only (more.lex_token.ensures.model, more.value-is))
+              | inr stop ↦ inr (grind default_tactic)
+            ]))))""",
+    }
+    paths(target, "lexer", "lex_code", "fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
+          "Code", "Lex", "code_model", ("-in_err-lex_line_start", "-in_err-pos"),
+          ("source.now", "state.old", "state.new"), evidence=evidence)
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
@@ -743,7 +765,7 @@ def prepare(folder, result, target):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch", "Trivia")
+               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -803,6 +825,7 @@ def prepare(folder, result, target):
     comments(target)
     newlines(target)
     lex_token(target)
+    lex_code(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

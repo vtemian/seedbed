@@ -1032,6 +1032,15 @@ updated state. It derives space for the token from the extracted
 write. The other paths through `lex_token` prove that the byte is
 outside these three cases.
 
+`linked/Code.antt` follows `lex_code` through the line-start check,
+the blank scan and the final bounds test. The proof checks which
+state survives each error. On success it clears the line-start flag
+before scanning blanks, then stops at EOF or calls `lex_token` at
+the scanned byte. Its `Covered` condition uses the blank scanner's
+specification after the optional indentation step. Any in-bounds
+stop must currently be a hash, CR or LF. The comparison also needs
+the initial indentation stack to be in bounds.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

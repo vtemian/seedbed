@@ -488,6 +488,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("line.lex_newline.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
+    def test_lex_code_composes_line_start_blank_scan_and_optional_dispatch(self):
+        lexer = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(original)
+        native_model.lex_token(self.root)
+        native_model.lex_code(self.root)
+        linked = lexer.read_text()
+        self.assertIn("ensures model { code.Lex source.now state.old state.new result }", linked)
+        proof = self.lib.read_text()
+        for path in ("-in_err-lex_line_start", "-in_err-pos", ""):
+            self.assertIn(f"lexer-lex_code-returns{path}-clause-model known = code_model", proof)
+        self.assertEqual(proof.count("elim known.after-if-at_line_start.branch"), 2)
+        self.assertEqual(proof.count("line.lex_line_start.ensures.model"), 2)
+        self.assertIn("more.lex_token.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
+
     def test_newline_proof_uses_width_depth_and_appended_token(self):
         (self.root / "src/lexer").mkdir()
         for file in ("lexer", "lexer/cursor"):
