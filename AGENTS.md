@@ -149,9 +149,9 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 121 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 128 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, simple property names, updates, unary and binary expressions,
+primary expression atoms, arrays, spreads, simple property names, updates, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals and yield. Ten alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -160,7 +160,7 @@ JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for arrays, objects, bindings,
+The inventory includes pending alternatives for objects, bindings,
 templates and argument lists. Array and binding elements can be
 elisions. Call arguments cannot. The `array_elements` and `property_list`
 results contain the inner list. The `arguments` result also retains the
@@ -798,6 +798,15 @@ chains have a separate flag and identifier escapes follow the source.
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+`Full.arrayLiteral` takes its `multiLine` flag from the token immediately
+after the opening bracket. In `[x,,]` the first comma separates entries.
+The second belongs to the elision and also sets the trailing comma flag.
+`elision_comma` proves that the node has zero width before any trivia
+while its mark and token trace extend through that comma. `arrayItems_order`
+proves that children occur in source order inside the list, provided each
+child's span lies within the bytes its rule consumed. Array members and
+spread operands inherit the enclosing restriction on `in`.
 
 `Full.BinaryOp` pairs each of the 42 binary operator tokens with a
 distinct tree kind, including assignment and comma. The probe scans

@@ -7,11 +7,11 @@ argument.assignment	ts,tsx	26	pending	-
 argument.spread	ts,tsx	26	pending	-
 arguments.parentheses	ts,tsx	26	pending	-
 array_binding_pattern.brackets	ts,tsx	24	pending	-
-array_element.assignment	ts,tsx	23	pending	-
-array_element.elision	ts,tsx	23	pending	-
-array_element.spread	ts,tsx	23	pending	-
-array_elements.list	ts,tsx	23	pending	-
-array_literal.brackets	ts,tsx	23	pending	-
+array_element.assignment	ts,tsx	23	full	assignment_expression
+array_element.elision	ts,tsx	23	full	normal.comma
+array_element.spread	ts,tsx	23	full	spread_element
+array_elements.list	ts,tsx	23	full	many:array_element,many:suffix:cut:normal.comma,many:suffix:cut:look:normal.rightBracket
+array_literal.brackets	ts,tsx	23	full	normal.leftBracket,cut:normal.peek,cut:array_elements,cut:normal.rightBracket
 arrow_function.generic	ts,tsx	33	initial	attempt:guard:type_parameters,attempt:parameter_list,attempt:normal.arrow,cut:concise_body
 assignment_expression.arrow	ts,tsx	31	initial	arrow_function
 assignment_expression.assign	ts,tsx	31	full	suffix:assignment_operator,suffix:cut:assignment_expression
@@ -259,7 +259,7 @@ object_literal.braces	ts,tsx	23	pending	-
 octal_integer.prefix	ts,tsx	9	lexical	-
 optional_chain_punctuator.question_dot	ts,tsx	11	lexical	-
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
-primary_expression.array	ts,tsx	23	pending	-
+primary_expression.array	ts,tsx	23	full	array_literal
 primary_expression.bigint	ts,tsx	22	initial	normal.bigIntLiteral
 primary_expression.group	ts,tsx	22	shared	normal.leftParen,expression,normal.rightParen|normal.leftParen,cut:scope(allowIn):expression,cut:normal.rightParen
 primary_expression.integer	ts,tsx	22	initial	normal.numericLiteral
@@ -373,7 +373,7 @@ single_line_comment.slashes	ts,tsx	7	lexical	-
 source_character.scalar	ts,tsx	7	lexical	-
 source_start.bom	ts,tsx	7	lexical	-
 source_start.hashbang	ts,tsx	7	lexical	-
-spread_element.dots	ts,tsx	23	pending	-
+spread_element.dots	ts,tsx	23	full	normal.ellipsis,cut:assignment_expression
 statement.expression	ts,tsx	34	initial	expression,cut:normal.semicolon
 statement.if	ts,tsx	36	initial	normal.kwIf,cut:normal.leftParen,cut:expression,cut:normal.rightParen,cut:statement
 statement.variable	ts,tsx	34	initial	variable_statement

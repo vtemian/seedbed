@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  powerErrors, awaits, yields, yieldChains,
+  expressionErrors, awaits, yields, yieldChains,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -143,7 +143,11 @@ const updateMarks = new Map([
   [k.PlusPlusToken, ['update_expression.pre_increment', 'update_expression.post_increment']],
   [k.MinusMinusToken, ['update_expression.pre_decrement', 'update_expression.post_decrement']],
 ])
-const expressionIds = new Set([...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values()].flat())
+const expressionIds = new Set([
+  ...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values(),
+  'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
+  'array_element.assignment', 'array_element.elision', 'array_element.spread', 'spread_element.dots',
+].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
   const file = parse(name, text)
@@ -159,13 +163,34 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
   const view = sourceView(file)
   const expected = []
   const goals = []
-  function visit(n) {
+  function mark(id, start, end) {
+    expected.push([id, view.offset(start), view.offset(end)])
+  }
+  function visit(n, index, siblings) {
+    if (ts.isArrayLiteralExpression(n.parent) && n.parent.elements.includes(n)) {
+      if (ts.isOmittedExpression(n)) {
+        const comma = siblings[index + 1]
+        assert.equal(comma?.kind, k.CommaToken, text)
+        assert.equal(comma.pos, n.pos, text)
+        mark('array_element.elision', n.pos, comma.end)
+      } else if (ts.isSpreadElement(n)) {
+        mark('array_element.spread', n.pos, n.end)
+        mark('spread_element.dots', n.pos, n.end)
+      } else {
+        mark('array_element.assignment', n.pos, n.end)
+      }
+    }
+    if (ts.isArrayLiteralExpression(n)) {
+      mark('primary_expression.array', n.pos, n.end)
+      mark('array_literal.brackets', n.pos, n.end)
+      mark('array_elements.list', n.elements.pos, n.elements.end)
+    }
     const update = updateMarks.get(n.kind)
     const prefix = ts.isPrefixUnaryExpression(n.parent)
     const id = update ? update[prefix ? 0 : 1] : expressionMarks.get(n.kind) ?? (prefix && prefixMarks.get(n.kind))
-    if (id) {
+    if (id && (n.kind !== k.CommaToken || ts.isBinaryExpression(n.parent))) {
       const owner = ts.isParenthesizedExpression(n) ? n : n.parent
-      expected.push([id, view.offset(n.getFullStart()), view.offset(owner.end)])
+      mark(id, n.getFullStart(), owner.end)
     }
     if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
     else n.getChildren(file).forEach(visit)
@@ -183,11 +208,12 @@ assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingE
 
 const powerHeads = ['+', '-', '!', '~', 'delete', 'typeof', 'void', 'await']
 const missingErrors = new Set(powerHeads.flatMap(op => [op + '.ts', op + '.tsx']))
-for (const { name, text, start } of powerErrors) {
+for (const { name, text, start, code } of expressionErrors) {
   const file = parse(name, text)
   const [first] = file.parseDiagnostics
-  assert.equal(first?.code, 17006, text)
+  assert.equal(first?.code, code, text)
   assert.equal(sourceView(file).offset(first.start), start, text)
+  if (code !== 17006) continue
   const scanner = ts.createScanner(file.languageVersion, false, file.languageVariant, text)
   scanner.setTextPos(first.start)
   const op = ts.tokenToString(scanner.scan())
@@ -562,4 +588,4 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
-  `${contexts.length} contexts, checked ${powerErrors.length} exponentiation errors, rejected ${mutations} mutations`)
+  `${contexts.length} contexts, checked ${expressionErrors.length} expression errors, rejected ${mutations} mutations`)

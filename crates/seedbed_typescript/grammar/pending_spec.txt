@@ -2,11 +2,6 @@ argument.assignment
 argument.spread
 arguments.parentheses
 array_binding_pattern.brackets
-array_element.assignment
-array_element.elision
-array_element.spread
-array_elements.list
-array_literal.brackets
 binding_element.elision
 binding_element.item
 binding_name.array
@@ -19,7 +14,6 @@ concise_body.block
 initializer.equal
 object_binding_pattern.braces
 object_literal.braces
-primary_expression.array
 primary_expression.object
 primary_expression.template
 property.assignment
@@ -34,7 +28,6 @@ property_name.computed
 relational.as
 relational.satisfies
 rest_binding.dots
-spread_element.dots
 template_expression.literal
 template_expression.substituted
 template_span.middle

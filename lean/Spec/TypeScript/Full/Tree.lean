@@ -45,7 +45,7 @@ inductive Kind where
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression
   | deleteExpression | typeOfExpression | voidExpression | awaitExpression
-  | yieldExpression
+  | yieldExpression | spreadElement
   | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
   | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
   | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
@@ -63,7 +63,7 @@ inductive Kind where
 
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
-  | .expressionStatement | .nonNullExpression | .parenthesizedExpression
+  | .expressionStatement | .nonNullExpression | .parenthesizedExpression | .spreadElement
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
   | .yieldExpression => [.optional "asteriskToken", .optional "expression"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
