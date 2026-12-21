@@ -74,7 +74,7 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
     context_identifier(p)?;
     prove! { method.TypeName args.p.old p.old (Ok tt) };
     parse_type_parameters(p, true)?;
-    prove! { method.TypeHead args.p.old p.old };
+    prove! { links.TypeHead args.p.old p.old };
     if alias {
         p.expect(EQUALS)?;
         alias_type(p)?;

@@ -14,7 +14,7 @@ children	composition	derivation=Links.JsxChildren	Consistency of raw and signifi
 closing_name	composition	derivation=Jsx.ClosingName	Enclosing tag recovery and comparison of identifiers recovered from malformed escapes
 parse_jsx	composition	derivation=Links.JsxElement	Nested type rules, scanner agreement at raw boundaries and enclosing element recovery
 parse_declaration	composition	derivation=Links.Declaration	Decorator expressions, variable initializers and nested type semantics
-type_declaration	composition	derivation=Links.TypeDeclaration	Generic constraints, nested types and selection after modifiers
+type_declaration	composition	derivation=Links.TypeDeclaration	Nested signature completeness and selection after modifiers
 enumeration	composition	derivation=Links.Enum	Nested declaration and type children and lexical error priority
 module	composition	derivation=Links.Module	Declaration lookahead, competing lexical errors and nested declarations outside the linked dispatch
 decorator	composition	derivation=Signatures.Decorator	Primary bodies and generic decorator diagnostics
@@ -84,7 +84,7 @@ type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller s
 constraint_value	composition	derivation=Links.ConstraintValue	Uniqueness of the unary operand and exponent
 expression_constraint	composition	derivation=Links.ExpressionConstraint	Absence of forward references and uniqueness of child runs
 type_parameter_tail	composition	derivation=Links.GenericTail	Constraint lookahead and child derivation uniqueness
-parse_type_parameters	composition	derivation=Links.GenericList	Caller linkage and uniqueness of parameter heads and tails
+parse_type_parameters	composition	derivation=Links.GenericList	Arrow probe linkage and uniqueness of parameter heads and tails
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead

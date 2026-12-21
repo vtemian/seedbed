@@ -823,16 +823,19 @@ HeritageCalls (atoms.clause-stalled pre _ _ _) = HeritageCalls pre
 HeritageCalls (atoms.end-clauses pre _) = HeritageCalls pre
 
 abbrev pub ClassPrefixCalls : {exported : Bool} {a b : Parser} → classes.Prefix exported a b → Calls
-ClassPrefixCalls (classes.open-class parents _) = HeritageCalls parents.1
+ClassPrefixCalls (classes.open-class {x} parents _) =
+    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
 ClassPrefixCalls (classes.another {p} {b} pre _ _ _) =
     both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
 
 abbrev pub ClassCalls : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
     classes.Class m expr exported a b r → Calls
 ClassCalls (classes.class-error _) = empty
-ClassCalls (classes.parameters-error _ _) = empty
-ClassCalls (classes.bases-error parents) = HeritageCalls parents.1
-ClassCalls (classes.open-error parents _) = HeritageCalls parents.1
+ClassCalls (classes.parameters-error {q} {b} {e} _ _) = one (type-parameters true q b (Err e))
+ClassCalls (classes.bases-error {x} parents) =
+    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
+ClassCalls (classes.open-error {x} parents _) =
+    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
 ClassCalls (classes.member-error {p} {b} {e} pre _ _) =
     both (ClassPrefixCalls pre) (one (class-member p b (Err e)))
 ClassCalls (classes.stalled {p} {b} pre _ _ _ _) =
@@ -1078,13 +1081,16 @@ abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → metho
 TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
 TypeDeclarationCalls (methods.alias-line _ _ _ _ _) = empty
 TypeDeclarationCalls (methods.bad-type-name _) = empty
-TypeDeclarationCalls (methods.bad-type-parameters _ _) = empty
-TypeDeclarationCalls (methods.alias-equals _ _ _) = empty
-TypeDeclarationCalls (methods.alias-value {q} {b} {e} _ _ _ d) = AliasTypeCalls q b (Err e) d
-TypeDeclarationCalls (methods.alias-declaration {q} {x} _ _ _ d _ _) = AliasTypeCalls q x (Ok tt) d
-TypeDeclarationCalls (methods.interface-bases _ _ parents) = HeritageCalls parents
-TypeDeclarationCalls (methods.interface-declaration _ _ parents body _) =
-    both (HeritageCalls parents) (TypeBodyCalls body)
+TypeDeclarationCalls (methods.bad-type-parameters {p} {b} {e} _ _) = one (type-parameters true p b (Err e))
+TypeDeclarationCalls (methods.alias-equals {p} _ h _) = one (type-parameters true h.0 p (Ok tt))
+TypeDeclarationCalls (methods.alias-value {p} {q} {b} {e} _ h _ d) =
+    both (one (type-parameters true h.0 p (Ok tt))) (AliasTypeCalls q b (Err e) d)
+TypeDeclarationCalls (methods.alias-declaration {p} {q} {x} _ h _ d _ _) =
+    both (one (type-parameters true h.0 p (Ok tt))) (AliasTypeCalls q x (Ok tt) d)
+TypeDeclarationCalls (methods.interface-bases {p} _ h parents) =
+    both (one (type-parameters true h.0 p (Ok tt))) (HeritageCalls parents)
+TypeDeclarationCalls (methods.interface-declaration {p} _ h parents body _) =
+    both (one (type-parameters true h.0 p (Ok tt))) (both (HeritageCalls parents) (TypeBodyCalls body))
 
 abbrev pub DispatchCalls : {a b : Parser} {r : Step} → Dispatch a b r → Calls
 DispatchCalls (bad-modifiers _) = empty
@@ -1885,20 +1891,20 @@ pub checked-class : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} 
 checked-class d calls = (d, node d (supply (ClassCalls d) calls))
 
 abbrev pub Parents : Bool → Parser → Parser → Parser → Step → Type 0
-Parents exported a x p r = classes.Parameters a x ×
+Parents exported a x p r = (params : classes.Parameters a x) × Run (type-parameters true params.0 x (Ok tt)) ×
     Heritage atoms.complete (record x { in_async = a.in_async || exported }) p r
 
 pub bases-error : {m : Mark} {expr exported : Bool} {a x b : Parser} {e : Diagnostic} →
     Parents exported a x b (Err e) → Class m expr exported a b (Err e)
-bases-error d = checked-class (classes.bases-error (d.0, d.1.0)) d.1.1
+bases-error d = checked-class (classes.bases-error (d.0, d.2.0)) (d.1, d.2.1)
 
 pub open-error : {m : Mark} {expr exported : Bool} {a x p b : Parser} {e : Diagnostic} →
     Parents exported a x p (Ok tt) → Expect 19 p b (Err e) → Class m expr exported a b (Err e)
-open-error d bad = checked-class (classes.open-error (d.0, d.1.0) bad) d.1.1
+open-error d bad = checked-class (classes.open-error (d.0, d.2.0) bad) (d.1, d.2.1)
 
 pub open-class : {exported : Bool} {a x p b : Parser} →
     Parents exported a x p (Ok tt) → Expect 19 p b (Ok tt) → ClassPrefix exported a b
-open-class d left = (classes.open-class (d.0, d.1.0) left, d.1.1)
+open-class d left = (classes.open-class (d.0, d.2.0) left, (d.1, d.2.1))
 
 abbrev pub EnumPrefix : Parser → Parser → Type 0
 EnumPrefix a b = (d : decl.EnumPrefix a b) × Satisfied (EnumPrefixCalls d)
@@ -2009,10 +2015,13 @@ alias-type-result d eq = rw (← eq) d
 abbrev pub TypeDeclaration : Mark → Parser → Parser → Step → Type 0
 TypeDeclaration m a b r = (d : methods.TypeDeclaration m a b r) × Satisfied (TypeDeclarationCalls d)
 
+abbrev pub TypeHead : Parser → Parser → Type 0
+TypeHead a p = (h : methods.TypeHead a p) × Run (type-parameters true h.0 p (Ok tt))
+
 pub interface-bases : {m : Mark} {a p b : Parser} {e : Diagnostic} →
-    a.token.kind ≡ 120 → methods.TypeHead a p → Heritage atoms.complete p b (Err e) →
+    a.token.kind ≡ 120 → TypeHead a p → Heritage atoms.complete p b (Err e) →
     TypeDeclaration m a b (Err e)
-interface-bases h header d = (methods.interface-bases h header d.0, d.1)
+interface-bases h header d = (methods.interface-bases h header.0 d.0, (header.1, d.1))
 
 abbrev pub ModuleSource : Parser → Parser → Step → Type 0
 ModuleSource a b r = (d : modules.ModuleSource a b r) × Satisfied (SourceCalls d)

@@ -790,35 +790,40 @@ pub parser-declaration-type_declaration-returns-in_err-context_identifier-clause
 parser-declaration-type_declaration-returns-in_err-context_identifier-clause-derivation known =
     (method.bad-type-name (grind), tt)
 
+pub parser-declaration-type_declaration-prove-2 :
+    needs.parser-declaration-type_declaration-prove-2-goal
+parser-declaration-type_declaration-prove-2 known =
+    ((known.borrow-context_identifier.new, known.prove, grind with_elements), grind)
+
 pub parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-declaration-type_declaration-returns-in_err-parse_type_parameters-clause-derivation known =
-    (method.bad-type-parameters known.prove (grind with_elements), tt)
+    (method.bad-type-parameters known.prove (grind with_elements), grind)
 
 pub parser-declaration-type_declaration-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-expect-clause-derivation-goal
 parser-declaration-type_declaration-returns-in_err-expect-clause-derivation known =
-    (method.alias-equals (grind) known.prove-2 (grind), tt)
+    (method.alias-equals (grind) known.prove-2.0 (grind), known.prove-2.1)
 
 pub parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation-goal
 parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation known =
     let rhs = links.alias-type-result known.alias_type.ensures.derivation known.in_err-alias_type.is in
-    rw known.end-p (method.alias-value {q = known.borrow-expect.new} (grind) known.prove-2 (grind) rhs.0, rhs.1)
+    rw known.end-p (method.alias-value {q = known.borrow-expect.new} (grind) known.prove-2.0 (grind) rhs.0, (known.prove-2.1, rhs.1))
 
 pub parser-declaration-type_declaration-returns-in_err-semi-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-semi-clause-derivation-goal
 parser-declaration-type_declaration-returns-in_err-semi-clause-derivation known =
     let rhs = links.alias-type-result known.alias_type.ensures.derivation known.in_ok-alias_type.is in
     (method.alias-declaration {q = known.borrow-expect.new} {x = known.borrow-alias_type.new}
-        {y = known.borrow-semi.new} (grind) known.prove-2 (grind) rhs.0 (grind) (grind), rhs.1)
+        {y = known.borrow-semi.new} (grind) known.prove-2.0 (grind) rhs.0 (grind) (grind), (known.prove-2.1, rhs.1))
 
 pub parser-declaration-type_declaration-returns-then-alias-clause-derivation :
     needs.parser-declaration-type_declaration-returns-then-alias-clause-derivation-goal
 parser-declaration-type_declaration-returns-then-alias-clause-derivation known =
     let rhs = links.alias-type-result known.alias_type.ensures.derivation known.in_ok-alias_type.is in
     (method.alias-declaration {q = known.borrow-expect.new} {x = known.borrow-alias_type.new}
-        {y = known.borrow-semi.new} (grind) known.prove-2 (grind) rhs.0 (grind) (grind), rhs.1)
+        {y = known.borrow-semi.new} (grind) known.prove-2.0 (grind) rhs.0 (grind) (grind), (known.prove-2.1, rhs.1))
 
 pub parser-declaration-type_declaration-returns-in_err-heritage-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-heritage-clause-derivation-goal
@@ -830,14 +835,14 @@ pub parser-declaration-type_declaration-returns-in_err-parse_type_body-clause-de
 parser-declaration-type_declaration-returns-in_err-parse_type_body-clause-derivation known =
     let bases = links.heritage-result known.heritage.ensures.derivation known.in_ok-heritage.is in
     let body = links.type-body-result known.parse_type_body.ensures.derivation known.in_err-parse_type_body.is in
-    (method.interface-declaration (grind) known.prove-2 bases.0 body.0 (grind), (bases.1, body.1))
+    (method.interface-declaration (grind) known.prove-2.0 bases.0 body.0 (grind), (known.prove-2.1, (bases.1, body.1)))
 
 pub parser-declaration-type_declaration-returns-clause-derivation :
     needs.parser-declaration-type_declaration-returns-clause-derivation-goal
 parser-declaration-type_declaration-returns-clause-derivation known =
     let bases = links.heritage-result known.heritage.ensures.derivation known.in_ok-heritage.is in
     let body = links.type-body-result known.parse_type_body.ensures.derivation known.in_ok-parse_type_body.is in
-    (method.interface-declaration (grind) known.prove-2 bases.0 body.0 (grind), (bases.1, body.1))
+    (method.interface-declaration (grind) known.prove-2.0 bases.0 body.0 (grind), (known.prove-2.1, (bases.1, body.1)))
 
 pub parser-types-type_expression-returns-in_err-expect-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-expect-clause-derivation-goal

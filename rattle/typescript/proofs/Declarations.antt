@@ -269,19 +269,19 @@ pub parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-d
     needs.parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation known =
     links.checked-class (classes.parameters-error {q = known.if-class_name.p} (grind) (grind))
-        tt
+        (grind)
 
 pub parser-declaration-parse_class-returns-in_err-heritage-clause-derivation :
     needs.parser-declaration-parse_class-returns-in_err-heritage-clause-derivation-goal
 parser-declaration-parse_class-returns-in_err-heritage-clause-derivation known =
     links.bases-error {x = known.borrow-parse_type_parameters.new}
-        ((known.if-class_name.p, grind, grind), grind)
+        ((known.if-class_name.p, grind, grind), grind, grind)
 
 pub parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation :
     needs.parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation-goal
 parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation known =
     links.open-error {x = known.borrow-parse_type_parameters.new} {p = known.borrow-heritage.new}
-        ((known.if-class_name.p, grind, grind), grind) (grind)
+        ((known.if-class_name.p, grind, grind), grind, grind) (grind)
 
 pub parser-declaration-parse_class-returns-in_err-class_member-clause-derivation :
     needs.parser-declaration-parse_class-returns-in_err-class_member-clause-derivation-goal
@@ -311,7 +311,7 @@ pub parser-declaration-parse_class-loop-p-init :
     needs.parser-declaration-parse_class-loop-p-init-goal
 parser-declaration-parse_class-loop-p-init known =
     (grind, grind with_elements, links.open-class {x = known.borrow-parse_type_parameters.new} {p = known.borrow-heritage.new}
-        ((known.if-class_name.p, grind, grind), grind) (grind))
+        ((known.if-class_name.p, grind, grind), grind, grind) (grind))
 
 pub parser-declaration-parse_class-loop-p-preserved :
     needs.parser-declaration-parse_class-loop-p-preserved-goal
