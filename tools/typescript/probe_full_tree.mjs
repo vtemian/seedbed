@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
+import { projectKind } from './kinds.mjs'
 import { parse, ts } from './oracle.mjs'
-import { compareTrace } from './scanner.mjs'
+import { compareTrace, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
-const { schema, cases, contexts, literals, names, keywords, atoms } = JSON.parse(output)
+const { schema, cases, contexts, literals, names, keywords, atoms, operators } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
 assert.equal(fixtures.size, cases.length)
+for (const name of layouts.keys()) assert.equal(projectKind(ts.SyntaxKind[name]), name)
 
 function compare({ name, text, tree }, change) {
   const file = parse(name, text)
@@ -31,6 +33,26 @@ function compareIndicator(file, indicator) {
 for (const sample of cases) compareIndicator(compare(sample), sample.indicator)
 
 const k = ts.SyntaxKind
+const binaryKinds = Array.from({ length: k.Count }, (_, kind) => kind)
+  .filter(kind => ts.isBinaryOperatorToken({ kind }))
+assert.equal(binaryKinds.length, 42)
+const missingOperators = new Set(binaryKinds.map(tokenName).flatMap(op => [op + '.ts', op + '.tsx']))
+for (const { name, text, tree, token, trace } of operators) {
+  const file = parse(name, text)
+  assert.ok(!file.isDeclarationFile && file.statements.length === 1, name)
+  const [stmt] = file.statements
+  assert.ok(ts.isExpressionStatement(stmt) && ts.isBinaryExpression(stmt.expression), text)
+  const node = stmt.expression
+  const { kind } = node.operatorToken
+  assert.equal(token, tokenName(kind), text)
+  const key = token + name.slice(name.lastIndexOf('.'))
+  assert.ok(missingOperators.delete(key), `Unexpected or repeated operator ${key}`)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  assert.deepEqual(trace.map(([goal]) => goal), ['normal', 'normal', 'normal'], text)
+}
+assert.equal(missingOperators.size, 0, `Missing operators for ${[...missingOperators].join(', ')}`)
+
 const literalKinds = new Map([
   ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],
   ['number', k.NumericLiteral], ['bigint', k.BigIntLiteral], ['string', k.StringLiteral],
@@ -256,6 +278,10 @@ reject('meta.tsx', n => { n.expression.name = undefined })
 reject('meta.tsx', n => { n.parent.flags &= ~ts.NodeFlags.PossiblyContainsImportMeta })
 reject('privateMeta.ts', n => { n.expression.name.kind = k.PrivateIdentifier })
 reject('privateMeta.ts', n => { n.expression.name.escapedText = 'a' })
+reject('groupedConditional.ts', n => { n.expression.condition = n.expression.condition.expression })
+reject('groupedConditional.ts', n => { n.expression.questionToken = undefined })
+reject('groupedConditional.ts', n => { n.expression.colonToken.pos++ })
+reject('groupedConditional.ts', n => { n.expression.condition.expression.expression.operatorToken.kind = k.BarToken })
 
 const privateFile = compare(fixtures.get('privateMeta.ts'))
 const privateTrace = [['normal', 'kwNew\t0\t3\t0\t'], ['normal', 'dot\t3\t4\t0\t'],
@@ -272,4 +298,5 @@ for (const [index, key, value] of [
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
-  `${keywords.length} keywords, ${atoms.length} atoms and ${contexts.length} contexts, rejected ${mutations} mutations`)
+  `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators and ` +
+  `${contexts.length} contexts, rejected ${mutations} mutations`)

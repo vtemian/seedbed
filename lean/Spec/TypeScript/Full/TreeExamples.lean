@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.Traversal
+import Spec.TypeScript.Full.Operator
 
 namespace Spec.TypeScript.Full.Examples
 
@@ -154,6 +154,19 @@ example : walk newTarget = [(.metaProperty, ⟨0, 10⟩), (.identifier, ⟨4, 10
 example : walk importMeta = [(.metaProperty, ⟨0, 11⟩), (.identifier, ⟨7, 11⟩)] := by decide +kernel
 example : walk privateMeta = [(.metaProperty, ⟨0, 11⟩), (.identifier, ⟨4, 11⟩)] := by decide +kernel
 
+def groupedConditional : Node :=
+  let ctx := Initial.Context.root .ts
+  let pair := Node.binary ctx (ident 2 3) .comma ⟨3, 4⟩ (ident 4 5)
+  let test := Node.group ctx ⟨0, 7⟩ (Node.group ctx ⟨1, 6⟩ pair)
+  Node.conditional ctx test ⟨7, 8⟩ (ident 8 9) ⟨9, 10⟩ (ident 10 11)
+
+example : walk groupedConditional =
+    [(.conditionalExpression, ⟨0, 11⟩), (.parenthesizedExpression, ⟨0, 7⟩),
+     (.parenthesizedExpression, ⟨1, 6⟩), (.binaryExpression, ⟨2, 5⟩),
+     (.identifier, ⟨2, 3⟩), (.commaToken, ⟨3, 4⟩), (.identifier, ⟨4, 5⟩),
+     (.questionToken, ⟨7, 8⟩), (.identifier, ⟨8, 9⟩), (.colonToken, ⟨9, 10⟩),
+     (.identifier, ⟨10, 11⟩)] := by decide +kernel
+
 private def expression (e : Node) : Node :=
   .mk e.span .expressionStatement (.child e .nil) {}
 
@@ -178,7 +191,8 @@ def files : List (String × String × Node) :=
    file "meta.tsx" "import.meta" (expression importMeta) { possiblyContainsImportMeta := true },
    file "nestedMeta.ts" "[import.foo,f(import.m\\u0065ta),import.meta]" (expression nestedMeta)
      { possiblyContainsImportMeta := true },
-   file "privateMeta.ts" "new.#\\u{61}" (expression privateMeta)]
+   file "privateMeta.ts" "new.#\\u{61}" (expression privateMeta),
+   file "groupedConditional.ts" "((a,b))?x:y" (expression groupedConditional)]
 
 private def probe (name text : String) (ctx : Initial.Context) : String × String × Flags :=
   (name, text, .ofContext ctx)

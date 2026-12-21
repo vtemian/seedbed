@@ -773,10 +773,17 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and fourteen hand-built Lean trees
+`make ts-tree-probes` exports the layouts and fifteen hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+`Full.BinaryOp` pairs each of the 42 binary operator tokens with a
+distinct tree kind, including assignment and comma. The probe scans
+each operator between two identifier references and calls `Node.binary`
+directly. It compares all three children and their tokens in both modes.
+In `((a,b))?x:y` retain the two parenthesized expressions and the comma,
+question and colon tokens. The conditional's two flow fields are absent.
 
 The `keywordToken` field of a `MetaProperty` is a scalar constrained to
 `kwNew` or `kwImport`. The name is its only child. In `new.#x` the compiler

@@ -112,6 +112,30 @@ private def treeJson (src : Source) : Node → IO Json
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
 
+private def operatorCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    for op in BinaryOp.all do
+      let raw := (ordinaryPunctuators.lookup op.token).map fun bytes =>
+        String.ofList (bytes.map Char.ofNat)
+      let some word := raw <|> op.token.word.map Word.text
+        | throw (IO.userError s!"Unknown operator {op.token.name}")
+      let name := s!"operator{cases.size}.{ext}"
+      let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+      let ctx := Initial.Context.forFile kind false
+      let text := s!"a {word} b"
+      let src := Initial.ascii text
+      let read := Initial.run grammar src (ranks.fuel src) .identifier_reference ctx
+      let .hit a pos first := read 0 | throw (IO.userError text)
+      let .ok t := Initial.scan src pos .normal ctx.mode | throw (IO.userError text)
+      let .hit b stop last := read t.span.stop | throw (IO.userError text)
+      unless t.kind == op.token && stop == src.length do throw (IO.userError text)
+      let node := Node.binary ctx a op t.span b
+      let trace := (first.tokens ++ [t] ++ last.tokens).map fun x => (x.goal.name, x.row)
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+        ("token", .str op.token.name), ("tree", ← treeJson src node), ("trace", toJson trace)])
+  return cases
+
 private def literalSources : List (String × String) :=
   [("null", "  null /*end*/"), ("true", "true;"), ("false", "/*🍐*/false"),
    ("number", "0xF_F;"), ("number", " 1_2.3e-4"), ("number", ".25\n;"),
@@ -263,5 +287,5 @@ def main : IO Unit := do
       literals := literals.push (← literalFile name text label)
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
     ("names", .arr (← nameCases)), ("keywords", .arr (← nodeCases "keyword" keywordSites)),
-    ("atoms", .arr (← nodeCases "atom" atomSites)),
+    ("atoms", .arr (← nodeCases "atom" atomSites)), ("operators", .arr (← operatorCases)),
     ("contexts", toJson contexts)]).compress

@@ -42,12 +42,44 @@ inductive Kind where
   | typeAliasDeclaration | tupleType | namedTupleMember
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
+  | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
+  | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
+  | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
+  | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
+  | instanceOfKeyword | inKeyword | equalsEqualsToken | exclamationEqualsToken
+  | equalsEqualsEqualsToken | exclamationEqualsEqualsToken
+  | ampersandToken | caretToken | barToken
+  | ampersandAmpersandToken | barBarToken | questionQuestionToken | commaToken
+  | equalsToken | plusEqualsToken | minusEqualsToken | asteriskEqualsToken
+  | asteriskAsteriskEqualsToken | slashEqualsToken | percentEqualsToken
+  | lessThanLessThanEqualsToken | greaterThanGreaterThanEqualsToken
+  | greaterThanGreaterThanGreaterThanEqualsToken
+  | ampersandEqualsToken | barEqualsToken | caretEqualsToken
+  | ampersandAmpersandEqualsToken | barBarEqualsToken | questionQuestionEqualsToken
   deriving DecidableEq, Repr
 
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
-  | .expressionStatement | .nonNullExpression => [.child "expression"]
+  | .expressionStatement | .nonNullExpression | .parenthesizedExpression => [.child "expression"]
+  | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
+  | .conditionalExpression =>
+    [.child "condition", .child "questionToken", .child "whenTrue", .child "colonToken",
+     .child "whenFalse", .derived "flowNodeWhenFalse" .absent, .derived "flowNodeWhenTrue" .absent]
   | .identifier | .privateIdentifier => [.derived "escapedText" .identifier]
+  | .colonToken
+  | .asteriskAsteriskToken | .asteriskToken | .slashToken | .percentToken | .plusToken | .minusToken
+  | .lessThanLessThanToken | .greaterThanGreaterThanToken | .greaterThanGreaterThanGreaterThanToken
+  | .lessThanToken | .greaterThanToken | .lessThanEqualsToken | .greaterThanEqualsToken
+  | .instanceOfKeyword | .inKeyword | .equalsEqualsToken | .exclamationEqualsToken
+  | .equalsEqualsEqualsToken | .exclamationEqualsEqualsToken
+  | .ampersandToken | .caretToken | .barToken
+  | .ampersandAmpersandToken | .barBarToken | .questionQuestionToken | .commaToken
+  | .equalsToken | .plusEqualsToken | .minusEqualsToken | .asteriskEqualsToken
+  | .asteriskAsteriskEqualsToken | .slashEqualsToken | .percentEqualsToken
+  | .lessThanLessThanEqualsToken | .greaterThanGreaterThanEqualsToken
+  | .greaterThanGreaterThanGreaterThanEqualsToken
+  | .ampersandEqualsToken | .barEqualsToken | .caretEqualsToken
+  | .ampersandAmpersandEqualsToken | .barBarEqualsToken | .questionQuestionEqualsToken => []
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
