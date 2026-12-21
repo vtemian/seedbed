@@ -1172,6 +1172,23 @@ def import_alias(target):
           })
 
 
+def import_names(target):
+    loop = """let pr = known.parse_import_from_as_name-found.ensures.progress known.in-Some.field-0
+            (grind default_tactic) in
+        (known.first_item-start.result, known.repeat_separated-sequence.result,
+         (elim pr.0 [ inl a ↦ grind only a | inr b ↦ grind only b ]),
+         known.first_item-start.ensures.model, known.repeat_separated-sequence.ensures.model, (grind default_tactic))"""
+    call = child_call("parse_import_from_as_name", dict.fromkeys(("-in_err-sequence", ""), loop))
+    evidence = {"-in_err-budget": "(grind default_tactic)"}
+    for suffix, term in call.items():
+        evidence[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
+    fn = "parse_import_from_as_names"
+    signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
+    paths(target, "parser/import", fn, signature, "ImportNames", "Names", "names_model",
+          tuple(k for k in evidence if k), ("source.now", "state.old", "state.new", "pos", "budget"),
+          recursive=True, evidence=evidence)
+
+
 def wildcard(target):
     signature = pattern_signature("parse_wildcard_pattern")
     cases = """(grind default_tactic, λ _.
@@ -1307,7 +1324,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat")
+               "RepeatStep", "Repeat", "ImportNames")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1364,6 +1381,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     singletons(target)
     separated_item(target)
     repeat_separated(target)
+    import_names(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)

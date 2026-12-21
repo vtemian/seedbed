@@ -8,7 +8,7 @@ RULES = {
                      "parse-pattern_capture_target"),
     "PatternRule2": ("parse_wildcard_pattern", "parse-star-pattern", "parse_double_star-pattern"),
     "DefinitionRule": ("parse_func_type_comment",),
-    "ImportRule": ("parse_import_from_as_name",),
+    "ImportRule": ("parse_import_from_as_name", "parse_import_from_as_names"),
     "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign"),
     "StringRule": ("parse-fstring-conversion",),
     "TargetRule": ("parse_t_lookahead",),
@@ -38,12 +38,15 @@ use ml.SeedbedPython.FunsPart023 as early
 use ml.SeedbedPython.FunsPart024 as late
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.RuleValues use dispatch as rule_call
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
 from ml.Init.Prelude use PUnit-coded
 """
 
 CONVERSIONS = {
     "from_node": "word_code project.tree-NodeId early.from_node",
+    "from_nodes": "(Vec-coded ⦃cα = word_code⦄) values early.from_nodes",
     "from_operator": "model.Operator-coded project.tree-Operator late.from_operator",
     "from_lookahead": "(PUnit-coded {0}) (λ _. tt) late.from_lookahead",
 }
@@ -60,9 +63,9 @@ def branches(arms, match="self"):
 
 
 def evidence(owner, fn, adapter, field, model):
-    part = "definition" if fn == "parse_func_type_comment" else "leaf"
+    part = {"parse_func_type_comment": "definition", "parse_import_from_as_names": "late"}.get(fn, "leaf")
     parsed = f"way.{fn}.ensures.model"
-    if not owner.startswith("Pattern"):
+    if not owner.startswith("Pattern") and fn != "parse_import_from_as_names":
         depth = "" if fn == "parse_augassign" else " depth"
         parsed = f"(λ src s p d _ same pos depth. {parsed} src s p d same pos{depth})"
     return f"""rule_call {CONVERSIONS[adapter]} {part}.{model}
