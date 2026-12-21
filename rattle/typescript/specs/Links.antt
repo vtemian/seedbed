@@ -731,23 +731,24 @@ JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments nam
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
 
-abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
+abbrev pub PrimaryCalls : Bool → {ctor : Bool} {a b : Parser} {r : Step} → atoms.Primary ctor a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty
 PrimaryCalls _ (atoms.super _ _ _) = empty
 PrimaryCalls _ (atoms.super-error _ _ _ _) = empty
+PrimaryCalls _ (atoms.import-target _ _ _) = empty
 PrimaryCalls _ (atoms.meta _ _ _ _ _ _) = empty
 PrimaryCalls _ (atoms.dynamic _ _ _ _) = empty
 PrimaryCalls _ (atoms.depth _ _ _) = empty
 PrimaryCalls deco (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false deco p x r)
 PrimaryCalls _ (atoms.group _ _ body _) = GroupCalls body
 PrimaryCalls _ (atoms.collection _ items _) = ListCalls items
-PrimaryCalls _ {a} (atoms.function {p} {b} {r} _ _ _ _) =
+PrimaryCalls _ {a = a} (atoms.function {p} {b} {r} _ _ _ _) =
     one (function (mark a) true (eqb a.token.kind 134) false false p b r)
-PrimaryCalls _ {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
-PrimaryCalls _ {a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
-PrimaryCalls _ {a} (atoms.template {b} {r} _ _) = one (template false a b r)
+PrimaryCalls _ {a = a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
+PrimaryCalls _ {a = a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
+PrimaryCalls _ {a = a} (atoms.template {b} {r} _ _) = one (template false a b r)
 PrimaryCalls _ (atoms.regex _ _) = empty
-PrimaryCalls _ {a} (atoms.jsx {b} {r} _ _) = one (jsx-element a b r)
+PrimaryCalls _ {a = a} (atoms.jsx {b} {r} _ _) = one (jsx-element a b r)
 PrimaryCalls _ (atoms.reserved _ _) = empty
 PrimaryCalls _ (atoms.name _ _) = empty
 PrimaryCalls _ (atoms.invalid _ _) = empty
@@ -1850,8 +1851,8 @@ pub jsx-stalled : {n before : ℕ} {f : Bool} {a b : Parser} {e : Diagnostic} �
     b.end ≤ before → e ≡ issue b.token 1128 → JsxChildren n f a b (Err e)
 jsx-stalled d h err = (jsx.no-progress d.1.0 d.3.0 (grind) err, (d.1.1, d.3.1))
 
-abbrev pub Primary : Bool → Parser → Parser → Step → Type 0
-Primary deco a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls deco d)
+abbrev pub Primary : Bool → Bool → Parser → Parser → Step → Type 0
+Primary ctor deco a b r = (d : atoms.Primary ctor a b r) × Satisfied (PrimaryCalls deco d)
 
 abbrev pub Decorated : Parser → Parser → Step → Type 0
 Decorated a b r = Run (decorated-class a b r)
@@ -1860,12 +1861,12 @@ pub decorated : {a b : Parser} {r : Step} → (d : methods.Decorated a b r) →
     Satisfied (DecoratedCalls d) → Decorated a b r
 decorated d calls = node d (supply (DecoratedCalls d) calls)
 
-pub group : {deco : Bool} {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
-    Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary deco a b r
+pub group : {ctor deco : Bool} {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
+    Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary ctor deco a b r
 group start skip body end = (atoms.group start skip body.0 end, body.1)
 
-pub collection : {deco : Bool} {k : ℕ} {a x b : Parser} {r : Step} → atoms.Delimiters a.token.kind k →
-    Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary deco a b r
+pub collection : {ctor deco : Bool} {k : ℕ} {a x b : Parser} {r : Step} → atoms.Delimiters a.token.kind k →
+    Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary ctor deco a b r
 collection delim items end = (atoms.collection delim items.0 end, items.1)
 
 abbrev pub Tail : Mark → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
@@ -1970,12 +1971,12 @@ pub checked-chain : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
 checked-chain d calls = (d, node d (supply (ChainCalls d) calls))
 
 pub begin : {ctor heritage deco : Bool} {a b : Parser} →
-    Primary deco a b (Ok tt) → Frame a b → expr.Builds expr.Primary a b → expr.Lead a b →
+    Primary ctor deco a b (Ok tt) → Frame a b → expr.Builds expr.Primary a b → expr.Lead a b →
     b.depth ≡ a.depth → ChainPrefix ctor heritage deco a b
 begin atom frame built lead depth = (atoms.begin atom.0 frame built lead depth, atom.1)
 
 pub failed : {ctor heritage deco : Bool} {a b : Parser} {e : Diagnostic} →
-    Primary deco a b (Err e) → Frame a b → Chain ctor heritage deco a b (Err e)
+    Primary ctor deco a b (Err e) → Frame a b → Chain ctor heritage deco a b (Err e)
 failed atom frame = checked-chain (atoms.failed atom.0 frame) atom.1
 
 pub rejected : {ctor heritage deco : Bool} {a p b : Parser} {e : Diagnostic} →

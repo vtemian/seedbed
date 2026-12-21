@@ -19,8 +19,8 @@ Peek a n =
 abbrev pub Leaf : ℕ → Type 0
 Leaf k = (9 ≤ k × k ≤ 11) ⊎ (k ≡ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
 
-abbrev pub Super : ℕ → Type 0
-Super k = (k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+abbrev pub Super : Bool → ℕ → Type 0
+Super ctor k = (ctor ≡ true) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
 
 abbrev pub Import : ℕ → Type 0
 Import k = (k ≡ 21) ⊎ (k ≡ 30)
@@ -33,13 +33,13 @@ Name a n =
     ContextName a a.token.kind ×
     (a.token.kind ≡ 134 → SameLine a n × ¬ (n ≡ 100))
 
-abbrev pub Unsupported : Parser → ℕ → Type 0
-Unsupported a n =
+abbrev pub Unsupported : Bool → Parser → ℕ → Type 0
+Unsupported ctor a n =
     let k = a.token.kind in
     ¬ (Leaf k) × ¬ (Bindable k) × ¬ (k ≡ 108) × ¬ (k ≡ 105) × ¬ (k ≡ 21) × ¬ (k ≡ 23) ×
     ¬ (k ≡ 19) × ¬ (k ≡ 100) × ¬ (k ≡ 86) × ¬ (k ≡ 44) × ¬ (k ≡ 69) × ¬ (k ≡ 16) ×
     ¬ (k ≡ 15) × ¬ (k ≡ 60) × ¬ (k ≡ 30 × a.tsx ≡ true) ×
-    (k ≡ 102 → Nth a 1 n × ¬ (Import n) × ¬ (n ≡ 25))
+    (k ≡ 102 → ctor ≡ false × Nth a 1 n × ¬ (Import n) × ¬ (n ≡ 25))
 
 abbrev pub Body : Parser → Parser → Step → Type 0
 Body p q r = Frame p q × (r ≡ Ok tt → q.depth ≡ p.depth)
@@ -150,39 +150,41 @@ pub data Items (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
     stalled-item : {p x b : Parser} {e : Diagnostic} → Prefix k a p → Element k p x (Ok tt) →
         Comma x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Items k a b (Err e)
 
-pub data Primary (a : Parser) : Parser → Step → Type 0 where
-    literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary a b (Ok tt)
-    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b → Super b.token.kind → Primary a b (Ok tt)
+pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary ctor a b (Ok tt)
+    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b → Super ctor b.token.kind → Primary ctor a b (Ok tt)
     super-error : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a b →
-        ¬ (Super b.token.kind) → Reject 1034 b b e → Primary a b (Err e)
-    meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102) ⊎ (a.token.kind ≡ 105) →
-        Nth a 1 25 → Skip a p → Skip p q → IdentifierName q x r → End a 237 x b r → Primary a b r
-    dynamic : {n : ℕ} {b : Parser} → a.token.kind ≡ 102 → Nth a 1 n → Import n →
-        Emit 102 a b → Primary a b (Ok tt)
+        ¬ (Super ctor b.token.kind) → Reject 1034 b b e → Primary ctor a b (Err e)
+    import-target : {b : Parser} {e : Diagnostic} → ctor ≡ true → a.token.kind ≡ 102 →
+        Reject 1109 a b e → Primary ctor a b (Err e)
+    meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105) →
+        Nth a 1 25 → Skip a p → Skip p q → IdentifierName q x r → End a 237 x b r → Primary ctor a b r
+    dynamic : {n : ℕ} {b : Parser} → (a.token.kind ≡ 102 × ctor ≡ false) → Nth a 1 n → Import n →
+        Emit 102 a b → Primary ctor a b (Ok tt)
     depth : {b : Parser} {e : Diagnostic} → Constructor a ⊎ (a.token.kind ≡ 86) →
-        256 ≤ a.depth → Exhausted a b e → Primary a b (Err e)
+        256 ≤ a.depth → Exhausted a b e → Primary ctor a b (Err e)
     construct : {p x b : Parser} {r : Step} → Constructor a → a.depth < 256 → Skip (enter a) p →
-        Body p x r → End a 215 x (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r → Primary a b r
+        Body p x r → End a 215 x (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r → Primary ctor a b r
     group : {p x b : Parser} {r : Step} → a.token.kind ≡ 21 → Skip a p →
-        Group 22 p x r → End a 218 x b r → Primary a b r
+        Group 22 p x r → End a 218 x b r → Primary ctor a b r
     collection : {k : ℕ} {x b : Parser} {r : Step} → Delimiters a.token.kind k →
-        Items (cond (eqb k 210) 24 20) a x r → End a k x b r → Primary a b r
+        Items (cond (eqb k 210) 24 20) a x r → End a k x b r → Primary ctor a b r
     function : {p b : Parser} {r : Step} →
         (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100) →
-        Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary a b r
+        Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary ctor a b r
     decorated : {b : Parser} {r : Step} → a.token.kind ≡ 60 → Body a b r →
-        (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
+        (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
     class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < 256 →
         Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
-        (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
-    template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary a b r
-    regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Primary a b r
-    jsx : {b : Parser} {r : Step} → JsxStart a → Body a b r → Primary a b r
+        (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
+    template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary ctor a b r
+    regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Primary ctor a b r
+    jsx : {b : Parser} {r : Step} → JsxStart a → Body a b r → Primary ctor a b r
     reserved : {b : Parser} {e : Diagnostic} →
         (a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true) →
-        Reject 1109 a b e → Primary a b (Err e)
-    name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary a b r
-    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported a n → Reject 1109 a b e → Primary a b (Err e)
+        Reject 1109 a b e → Primary ctor a b (Err e)
+    name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary ctor a b r
+    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported ctor a n → Reject 1109 a b e → Primary ctor a b (Err e)
 
 abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
 TypeList heritage applied a p =
@@ -287,12 +289,12 @@ pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser →
         Suffix m ctor heritage deco p b r
 
 pub data Chain (ctor heritage deco : Bool) (a : Parser) : Bool → Parser → Step → Type 0 where
-    begin : {b : Parser} → Primary a b (Ok tt) → Frame a b → Builds PrimaryKind a b → Lead a b →
+    begin : {b : Parser} → Primary ctor a b (Ok tt) → Frame a b → Builds PrimaryKind a b → Lead a b →
         b.depth ≡ a.depth → Chain ctor heritage deco a false b (Ok tt)
     more : {p b : Parser} → Chain ctor heritage deco a false p (Ok tt) →
         Suffix (mark a) ctor heritage deco p b (Ok tt) → p.token.start < b.token.start →
         Chain ctor heritage deco a false b (Ok tt)
-    failed : {b : Parser} {e : Diagnostic} → Primary a b (Err e) → Frame a b →
+    failed : {b : Parser} {e : Diagnostic} → Primary ctor a b (Err e) → Frame a b →
         Chain ctor heritage deco a true b (Err e)
     rejected : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →
         Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a true b (Err e)

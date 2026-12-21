@@ -23,6 +23,11 @@ pub parser-expression-parse_primary-returns-in_108-clause-derivation :
 parser-expression-parse_primary-returns-in_108-clause-derivation known =
     (rule.super (grind) (grind) (grind), tt)
 
+pub parser-expression-parse_primary-returns-then-constructor-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-constructor-clause-derivation-goal
+parser-expression-parse_primary-returns-then-constructor-clause-derivation known =
+    (rule.import-target (grind) (grind) (grind), tt)
+
 pub parser-expression-parse_primary-returns-in_err-identifier_name-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_err-identifier_name-clause-derivation-goal
 parser-expression-parse_primary-returns-in_err-identifier_name-clause-derivation known =

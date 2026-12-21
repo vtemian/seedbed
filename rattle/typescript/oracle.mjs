@@ -1350,6 +1350,18 @@ function generatedFixtures(test, recovery = false) {
         example('update-' + i + '-' + j, 'x = ' + op + ' ' + value + ';', Number(j >= operands.length))
       }
     }
+    const constructorTargets = [
+      'super', 'super()', 'super.x', 'super["x"]()', 'super!', 'super<T>', 'super<T>()',
+      'new super', 'new super()', '(import("z"))', '(import.meta)', 'new.target', 'new.target.x', 'foo<T>()'
+    ]
+    const invalidTargets = ['import("z")', 'import<T>("z")', 'import.meta', 'import.x', 'new import.meta',
+      'new import("z")', 'import', 'super<T>.x', 'super?.x', 'super?.()', 'super?.[0]', 'foo?.x', 'foo?.()']
+    for (const [i, expr] of [...constructorTargets, ...invalidTargets].entries()) {
+      example('constructor-target-' + i, 'x = new ' + expr + ';', Number(i >= constructorTargets.length))
+    }
+    for (const [i, expr] of ['super', 'super!', 'super?.x', 'import'].entries()) {
+      example('constructor-control-' + i, 'x = ' + expr + ';', 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

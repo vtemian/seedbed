@@ -589,7 +589,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
-    parse_primary(p, decorated)?;
+    parse_primary(p, constructor, decorated)?;
     loop {
         let before = p.token.start;
         if constructor && p.at(QUESTION_DOT) {
@@ -789,8 +789,8 @@ fn decorated_expression(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_primary(p: &mut Parser, decorated: bool) -> Step
-    ensures derivation { links.Primary decorated p.old p.new result }
+pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) -> Step
+    ensures derivation { links.Primary constructor decorated p.old p.new result }
     ensures generator {
         p.old.token.kind ≡ 127 → p.old.generator ≡ true →
           result ≡ Err (grammar.issue p.old.token 1109) × p.new ≡ p.old
@@ -820,11 +820,12 @@ pub(super) fn parse_primary(p: &mut Parser, decorated: bool) -> Step
         }
         SUPER_KW => {
             p.leaf();
-            if !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT | LESS_THAN) {
+            if !constructor && !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT | LESS_THAN) {
                 return Err(p.fail(1034));
             }
             return Ok(());
         }
+        IMPORT_KW if constructor => return Err(p.fail(1109)),
         IMPORT_KW | NEW_KW if next == DOT => {
             p.bump();
             p.bump();
