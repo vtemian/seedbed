@@ -32,6 +32,8 @@ pub enum Goal {
     TemplateStart,
     TemplateContinuation,
     TaggedTemplateContinuation,
+    JsxChild,
+    JsxAttribute,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -191,6 +193,8 @@ pub enum TokenKind {
     TemplateHead,
     TemplateMiddle,
     TemplateTail,
+    JsxText,
+    JsxTextAllWhiteSpaces,
     Eof,
 }
 

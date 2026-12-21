@@ -51,7 +51,7 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 38:0-195:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:0-199:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -210,6 +210,8 @@ inductive token.TokenKind where
 | TemplateHead : token.TokenKind
 | TemplateMiddle : token.TokenKind
 | TemplateTail : token.TokenKind
+| JsxText : token.TokenKind
+| JsxTextAllWhiteSpaces : token.TokenKind
 | Eof : token.TokenKind
 
 /-- [seedbed_typescript::tree::NodeKind]
@@ -286,14 +288,14 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::token::TokenFlags]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 198:0-201:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 202:0-205:1
     Visibility: public -/
 structure token.TokenFlags where
   fixed : Bool
   braced : Bool
 
 /-- [seedbed_typescript::token::Goal]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-35:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.Goal where
@@ -304,6 +306,8 @@ inductive token.Goal where
 | TemplateStart : token.Goal
 | TemplateContinuation : token.Goal
 | TaggedTemplateContinuation : token.Goal
+| JsxChild : token.Goal
+| JsxAttribute : token.Goal
 
 /-- [seedbed_typescript::token::TriviaKind]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-12:1
@@ -324,7 +328,7 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 203:0-209:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 207:0-213:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind

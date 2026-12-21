@@ -191,6 +191,8 @@ fn name(kind: TokenKind) -> &'static str {
         TokenKind::TemplateHead => "templateHead",
         TokenKind::TemplateMiddle => "templateMiddle",
         TokenKind::TemplateTail => "templateTail",
+        TokenKind::JsxText => "jsxText",
+        TokenKind::JsxTextAllWhiteSpaces => "jsxTextAllWhiteSpaces",
         TokenKind::Eof => "eof",
     }
 }
@@ -713,6 +715,8 @@ fn parse_goal(name: &str) -> io::Result<Goal> {
         "templateStart" => Ok(Goal::TemplateStart),
         "templateContinuation" => Ok(Goal::TemplateContinuation),
         "taggedTemplateContinuation" => Ok(Goal::TaggedTemplateContinuation),
+        "jsxChild" => Ok(Goal::JsxChild),
+        "jsxAttribute" => Ok(Goal::JsxAttribute),
         _ => Err(io::ErrorKind::InvalidData.into()),
     }
 }

@@ -18,6 +18,8 @@ def specGoal : token.Goal → Goal
   | .TemplateStart => .templateStart
   | .TemplateContinuation => .templateContinuation
   | .TaggedTemplateContinuation => .taggedTemplateContinuation
+  | .JsxChild => .jsxChild
+  | .JsxAttribute => .jsxAttribute
 
 open Lean in
 def specTokenKind : token.TokenKind → TokenKind := by

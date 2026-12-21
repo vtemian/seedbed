@@ -29,6 +29,8 @@ def parseGoal : String → Option Goal
   | "templateStart" => some .templateStart
   | "templateContinuation" => some .templateContinuation
   | "taggedTemplateContinuation" => some .taggedTemplateContinuation
+  | "jsxChild" => some .jsxChild
+  | "jsxAttribute" => some .jsxAttribute
   | _ => none
 
 def decimal (field : String) : Option Nat := do
