@@ -19,7 +19,7 @@ use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
-from RattleGenerated.Prelude use ℕ, length, ⊤, Result, Bool, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
@@ -886,6 +886,26 @@ MembersCalls (methods.close-members pre _ _) = MemberPrefixCalls pre
 abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → methods.TypeBody a b r → Calls
 TypeBodyCalls (methods.missing-open _) = empty
 TypeBodyCalls (methods.opened _ members) = MembersCalls members
+
+abbrev pub ConstraintValueCalls : {a b : Parser} {r : Step} → sigs.ConstraintValue a b r → Calls
+ConstraintValueCalls (sigs.too-deep _ _) = empty
+ConstraintValueCalls {a} (sigs.unary-error {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
+ConstraintValueCalls {a} (sigs.single-value {p} _ _ _) = one (unary-expression (enter a) p (Ok tt))
+ConstraintValueCalls {a} (sigs.power-error {p} {q} {b} {e} _ _ _ _) =
+    both (one (unary-expression (enter a) p (Ok tt))) (one (rejected-infix 11 q b e))
+ConstraintValueCalls {a} (sigs.power-value {p} {q} {x} _ _ _ _ _) =
+    both (one (unary-expression (enter a) p (Ok tt))) (one (precedence 11 q x))
+
+abbrev pub AfterCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.TypeAfter mode 64 a b r → Calls
+AfterCalls {mode} {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (typed mode (d.1 h).0 b r))
+
+abbrev pub ExpressionConstraintCalls : {mode : Bool} {a b : Parser} {r : Step} →
+    sigs.ExpressionConstraint mode a b r → Calls
+ExpressionConstraintCalls (sigs.expression-error d _) = ConstraintValueCalls d
+ExpressionConstraintCalls {mode} {a} (sigs.fallback-default-error {x} d tail) =
+    both (ConstraintValueCalls d) (AfterCalls {mode = mode} {a = sigs.resume a x} tail)
+ExpressionConstraintCalls {mode} {a} (sigs.with-value {x} d tail _ _ _ _) =
+    both (ConstraintValueCalls d) (AfterCalls {mode = mode} {a = sigs.resume a x} tail)
 
 abbrev pub MappedParameterCalls : {a b : Parser} {r : Step} → ty.MappedParameter a b r → Calls
 MappedParameterCalls (ty.bad-name _) = empty
@@ -1889,6 +1909,19 @@ TypeBody a b r = (d : methods.TypeBody a b r) × Satisfied (TypeBodyCalls d)
 
 pub members-result : {a b : Parser} {r s : Step} → Members a b r → r ≡ s → Members a b s
 members-result d h = rw (← h) d
+
+abbrev pub ConstraintValue : Parser → Parser → Step → Type 0
+ConstraintValue a b r = (d : sigs.ConstraintValue a b r) × Satisfied (ConstraintValueCalls d)
+
+abbrev pub Scratch : Parser → Parser → Step → Type 0
+Scratch a x r = ConstraintValue (record a { nodes = [] }) x r
+
+pub scratch-result : {a p x : Parser} {r s : Step} →
+    ConstraintValue p x r → p ≡ record a { nodes = [] } → r ≡ s → Scratch a x s
+scratch-result d start result = rw (← start) (rw (← result) d)
+
+abbrev pub ExpressionConstraint : Bool → Parser → Parser → Step → Type 0
+ExpressionConstraint mode a b r = (d : sigs.ExpressionConstraint mode a b r) × Satisfied (ExpressionConstraintCalls d)
 
 abbrev pub MappedParameter : Parser → Parser → Step → Type 0
 MappedParameter a b r = (d : ty.MappedParameter a b r) × Satisfied (MappedParameterCalls d)

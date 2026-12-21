@@ -142,7 +142,7 @@ fn expression_bound(p: &Parser) -> bool
 
 #[total]
 fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
-    ensures derivation { sigs.ExpressionConstraint conditional p.old p.new result }
+    ensures derivation { links.ExpressionConstraint conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

@@ -81,8 +81,8 @@ parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	Ca
 parse_return_type	composition	derivation=Links.Return	Caller context, nested type completeness and source lookahead
 parse_assertion	composition	derivation=Links.Assertion	The asserted type requires a run in conditional mode. Nested type and signature rules still partial
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller selection of generic context and closing delimiter
-constraint_value	composition	derivation=Signatures.ConstraintValue	Recursive runs of the unary operand and exponent
-expression_constraint	composition	derivation=Signatures.ExpressionConstraint	Type body and absence of forward references in the expression
+constraint_value	composition	derivation=Links.ConstraintValue	Uniqueness of the unary operand and exponent
+expression_constraint	composition	derivation=Links.ExpressionConstraint	Absence of forward references and uniqueness of child runs
 type_parameter_tail	composition	derivation=Signatures.GenericTail	Lookahead determinism and child type semantics
 parse_type_parameters	composition	derivation=Signatures.GenericList	Child type and constraint expression semantics
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
