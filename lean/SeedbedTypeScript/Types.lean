@@ -732,4 +732,12 @@ structure scanner.string.DecodedUnit where
   units : scanner.string.Utf16Units
   next : Std.Usize
 
+/-- [seedbed_typescript::scanner::template::TemplateUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 9:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateUnit where
+| Decoded : scanner.string_escape.StringUnit → scanner.template.TemplateUnit
+| Invalid : text.Span → error.LexError → scanner.template.TemplateUnit
+
 end seedbed_typescript

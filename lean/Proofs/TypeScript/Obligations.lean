@@ -136,6 +136,9 @@ def implementations : List Implementation :=
     `seedbed_typescript.scanner.regexp.scan_regexp_flags⟩,
    ⟨.regexp_literal, namedChoices ["bare", "flagged"] (by decide +kernel),
     `seedbed_typescript.scanner.regexp.scan_regexp_literal⟩,
+   ⟨.template_escape, namedChoices
+      ["simple", "identity", "hex", "fixed", "braced", "continuation", "invalid"] (by decide +kernel),
+    `seedbed_typescript.scanner.template.scan_template_escape⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

@@ -13,6 +13,7 @@ mod run;
 pub(crate) mod space;
 pub(crate) mod string;
 pub(crate) mod string_escape;
+pub(crate) mod template;
 pub(crate) mod trivia;
 mod unicode;
 pub(crate) mod utf8;
