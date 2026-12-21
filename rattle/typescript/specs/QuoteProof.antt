@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, cond, eqb, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Valid, Fixed, Braced, Short, Escape
+use Rattle.seedbed_typescript.specs.Escapes as escapes
+
+before : {s : List ℕ} {a j k cap : ℕ} →
+    Fixed s a j → (j < cap → ¬ (Valid (get_or s j 0))) → Fixed s a k → k ≤ cap → k ≤ j
+before {j = j} x stop y bound = grind only (y.1 j x.0, stop, bound)
+
+short-unique : {s : List ℕ} {i end c at d p e q : ℕ} →
+    Short s i end c at d p → Short s i end c at e q → d ≡ e × p ≡ q
+short-unique a b =
+    let left = before a.1 (λ lt. (a.4 lt).0) b.1 b.2 in
+    let right = before b.1 (λ lt. (b.4 lt).0) a.1 a.2 in
+    grind only (left, right, a.2, a.3, a.4, b.3, b.4)
+
+braced-unique : {s : List ℕ} {i c at d p e q : ℕ} →
+    Braced s i c at d p → Braced s i c at e q → d ≡ e × p ≡ q
+braced-unique a b =
+    let left = before (escapes.fixed a.2) a.5 (escapes.fixed b.2) b.4 in
+    let right = before (escapes.fixed b.2) b.5 (escapes.fixed a.2) a.4 in
+    let eq : a.0 ≡ b.0 = grind only (left, right) in
+    let same = escapes.hex-unique a.2 b.2 eq in
+    grind only (eq, same, a.3, a.6, a.7, a.8, b.6, b.7, b.8)
+
+pub escape-unique : {s : List ℕ} {i c at d p e q : ℕ} →
+    Escape s i c at d p → Escape s i c at e q → d ≡ e × p ≡ q
+escape-unique {s} {i} {d = d} {p} {e} {q} a b =
+    let u = get_or s (i + 1) 0 in
+    let brace = u ≡ 117 × get_or s (i + 2) 0 ≡ 123 in
+    let fixed = (u ≡ 120) ⊎ (u ≡ 117) in
+    let long : brace → d ≡ e × p ≡ q = λ h. braced-unique (a.2 h) (b.2 h) in
+    let short : ¬ brace → fixed → d ≡ e × p ≡ q = λ h f. short-unique (a.3 h f) (b.3 h f) in
+    grind only (a.0, a.1, a.4, b.0, b.1, b.4, long, short)
+
+pub escape-clean : {s : List ℕ} {i c at d p : ℕ} →
+    Escape s i c at d p → d ≡ 0 → c ≡ 0 × p ≡ at
+escape-clean {s} {i} {c} {at} {p = p} a clean =
+    let u = get_or s (i + 1) 0 in
+    let brace = u ≡ 117 × get_or s (i + 2) 0 ≡ 123 in
+    let fixed = (u ≡ 120) ⊎ (u ≡ 117) in
+    let long : brace → c ≡ 0 × p ≡ at = λ h.
+        let x = a.2 h in grind only (clean, x.3, x.6, x.7, x.8) in
+    let short : ¬ brace → fixed → c ≡ 0 × p ≡ at = λ h f.
+        let x = a.3 h f in grind only (clean, x.2, x.3, x.4) in
+    grind only (a.0, a.1, a.4, clean, long, short)
+
+abbrev pub Issue : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Issue s i c at d p = Escape s i c at d p ×
+    ((e q : ℕ) → Escape s i c at e q → d ≡ e × p ≡ q) × (d ≡ 0 → c ≡ 0 × p ≡ at)
+
+pub issue : {s : List ℕ} {i c at d p : ℕ} → Escape s i c at d p → Issue s i c at d p
+issue x = (x, λ _ _ y. escape-unique x y, escape-clean x)

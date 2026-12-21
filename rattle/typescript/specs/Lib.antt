@@ -11,6 +11,7 @@ pub mod NameProof
 pub mod Keywords
 pub mod Tokens
 pub mod Quoted
+pub mod QuoteProof
 pub mod Numbers
 pub mod NumberProof
 pub mod Jsx

@@ -7,6 +7,7 @@ use crate::Token;
 
 ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Quoted as rule };
+ghost { use Rattle.seedbed_typescript.specs.QuoteProof as quotes };
 ghost { use Rattle.seedbed_typescript.specs.Numbers as numbers };
 ghost { use Rattle.seedbed_typescript.specs.NumberProof as numeric };
 
@@ -195,7 +196,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
 #[total]
 fn escape(s: &[u8], slash: usize, t: &mut Issue)
     requires { slash + 1 < length s.now }
-    ensures trace { rule.Escape s.now slash t.old.code t.old.offset t.new.code t.new.offset }
+    ensures trace { quotes.Issue s.now slash t.old.code t.old.offset t.new.code t.new.offset }
 {
     let b = s[slash + 1];
     let mut i = slash + 2;

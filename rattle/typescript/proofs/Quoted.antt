@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Quoted {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Quoted as rule
+use Rattle.seedbed_typescript.specs.QuoteProof as quotes
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use ◌≡◌, ◌+◌
 
@@ -53,3 +54,8 @@ pub literal-quoted-returns-clause-trace :
     needs.literal-quoted-returns-clause-trace-goal
 literal-quoted-returns-clause-trace known =
     rule.exhausted known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements)
+
+pub literal-escape-returns-then-byte_at-eq123-clause-trace :
+    needs.literal-escape-returns-then-byte_at-eq123-clause-trace-goal
+literal-escape-returns-then-byte_at-eq123-clause-trace known =
+    quotes.issue (grind with_elements)
