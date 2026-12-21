@@ -1,0 +1,111 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use alias_after, parse_import_from_as_name, node-range,
+    seedbed_python-parser-action-finish as finish, closed-07836c1086ad as one, closed-2b3e25d67008 as two
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use Exact, gate
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use Err, Option, Some, None, length
+from std.Path use refl, subst, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev alias : Span → Option Span → rt.tree-NodeKind
+alias name other = rt.tree-NodeKind.Alias record { name = name; asname = other }
+
+abbrev marker : Parser → ℕ → Type 0
+marker old j = Has old.tokens j rt.token-TokenKind.KwAs × Has old.tokens (j + 1) rt.Name
+
+abbrev Facts : Parser → Parser → Span → ℕ → ℕ → NativeStep → Type 0
+Facts old new name i j r =
+    (marker old j → (span : Span) × (j + 2 ≤ length old.tokens) × Range old (j + 1) (j + 2) span ×
+        Finish old new (alias name (Some span)) i (j + 2) r) ×
+    (¬ marker old j → Finish old new (alias name None) i j r)
+
+abbrev plain : model.Parser → model.TextRange → Count → Count → Run match_code
+plain s name p q = finish s (model.NodeKind-Alias-con record { name = name; asname = Option-none-con }) p q
+
+abbrev rename : model.Parser → model.TextRange → Count → Count → Count → Run match_code
+rename s name p q start = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} q two) (λ end.
+        bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (node-range s start end)
+            (λ span. finish s (model.NodeKind-Alias-con record { name = name; asname = Option-some-con span }) p end))
+
+abbrev pub After : Parser → Parser → Span → ℕ → ℕ → NativeStep → Type 0
+After old new name i j r = (s : model.Parser) (n : model.TextRange) (p q : Count) →
+    old ≡ project.parser-Parser s → name ≡ project.text-TextRange n → i ≡ count p → j ≡ count q →
+    Agrees match_code hit (alias_after s n p q) r new
+
+pub after_model : (old new : Parser) (name : Span) (i j : ℕ) (r : NativeStep) →
+    Facts old new name i j r → After old new name i j r
+unfolding Finish Range
+after_model old new name i j r h s n p q same named pos next =
+    let b = subst (λ P. P) (λ u. Facts (same u) new (named u) (pos u) (next u) r) h in
+    let c = state_code step_code in
+    let kw = model.TokenKind-kw_as-con in
+    let k = model.TokenKind-name-con in
+    let no = plain s n p q in
+    let test = λ (e : Count). choose c s e k (rename s n p q e) no in
+    let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} q one) test in
+    let fallback = λ (neg : ¬ marker (project.parser-Parser s) (count q)).
+        b.1 neg s (model.NodeKind-Alias-con record { name = n; asname = Option-none-con }) p q refl refl refl refl in
+    pick c s q kw yes no (update step) (r, new)
+        (λ found.
+          let start = consume s q kw found in
+          let z = pick c s start.0 k (rename s n p q start.0) no (update step) (r, new)
+              (λ id.
+                let a = b.0 (found, grind only (start.2, id)) in
+                let end = offset s q two a.1 in
+                let span = a.2 s start.0 end.0 refl start.2 end.2 in
+                let node = model.NodeKind-Alias-con record { name = n; asname = Option-some-con span.0 } in
+                let y = a.3 s node p end.0 refl (λ u. alias (project.text-TextRange n) (Some (span.2 u))) refl end.2 in
+                (y.0, follow index_code c _ end.0 _ _ end.1
+                    (follow model.TextRange-coded c _ span.0 _ _ span.1 y.1), y.2))
+              (λ absent. fallback (λ ok. absent (grind only (ok.1, start.2)))) in
+          (z.0, follow index_code c _ start.0 test _ start.1 z.1, z.2))
+        (λ absent. fallback (λ ok. absent ok.0))
+
+abbrev Named : Parser → Parser → ℕ → NativeStep → Type 0
+Named old new i r = (name : Span) × Range old i (i + 1) name × After old new name i (i + 1) r
+
+abbrev Input : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Input old new i d r =
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → Cases old new i rt.Name r (Named old new i r))
+
+abbrev pub ImportName : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+ImportName = Exact parse_import_from_as_name
+
+pub import_name_model : (old new : Parser) (i d : ℕ) (r : NativeStep) → Input old new i d r → ImportName old new i d r
+unfolding Range
+import_name_model old new i d r h src s p depth same pos budget =
+    let b = subst (λ P. P) (λ u. Input (same u) new (pos u) (budget u) r) h in
+    let c = state_code step_code in
+    let body = λ (j : Count). bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = c⦄ (node-range s p j)
+        (λ name. alias_after s name p j) in
+    let k = model.TokenKind-name-con in
+    let state = project.parser-Parser s in
+    gate s p depth (read s p k body) r new b.0 (λ more.
+        scan state new (count p) rt.Name r (Named state new (count p) r) (b.1 more) s p k body refl refl refl
+            (λ a j end.
+              let span = a.1 s p j refl refl end in
+              let z = a.2 s span.0 p j refl span.2 refl end in
+              (z.0, follow model.TextRange-coded c _ span.0 _ _ span.1 z.1, z.2)))

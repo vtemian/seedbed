@@ -1065,6 +1065,26 @@ def complex_numbers(target):
           tuple(k for k in alternatives if k), args, evidence=alternatives)
 
 
+def import_alias(target):
+    args = ("state.old", "state.new")
+    signature = "fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) -> Step<NodeId>"
+    paths(target, "parser/import", "alias_after", signature, "ImportAlias", "After", "after_model",
+          ("-then-at",), (*args, "name", "pos", "after"), evidence={
+              "-then-at": """((λ _. (known.node_range.result, grind default_tactic,
+        known.node_range.ensures.model, known.finish.ensures.model)), grind default_tactic)""",
+              "": "(grind default_tactic, λ _. known.finish-2.ensures.model)",
+          })
+    fn = "parse_import_from_as_name"
+    signature = pattern_signature(fn).replace("source:", "_source:")
+    paths(target, "parser/import", fn, signature, "ImportAlias", "ImportName", "import_name_model",
+          ("-in_err-descend", "-then-not-at"), (*args, "pos", "budget"), evidence={
+              "-in_err-descend": "(grind default_tactic)",
+              "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
+              "": """(grind default_tactic, λ _. inl (grind default_tactic,
+        (known.node_range-name.result, known.node_range-name.ensures.model, known.alias_after.ensures.model)))""",
+          })
+
+
 def wildcard(target):
     signature = pattern_signature("parse_wildcard_pattern")
     cases = """(grind default_tactic, λ _.
@@ -1199,7 +1219,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
-               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule")
+               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1252,6 +1272,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     numbers(target)
     signed_numbers(target)
     complex_numbers(target)
+    import_alias(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)

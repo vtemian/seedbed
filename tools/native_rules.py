@@ -8,6 +8,7 @@ RULES = {
                      "parse-pattern_capture_target"),
     "PatternRule2": ("parse_wildcard_pattern", "parse-star-pattern", "parse_double_star-pattern"),
     "DefinitionRule": ("parse_func_type_comment",),
+    "ImportRule": ("parse_import_from_as_name",),
     "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign"),
     "StringRule": ("parse-fstring-conversion",),
     "TargetRule": ("parse_t_lookahead",),

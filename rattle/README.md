@@ -1216,14 +1216,14 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 17 arms in six dispatch groups to the
+`tools/native_rules.py` links 18 arms in seven dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
-`func_type_comment`, `fstring_conversion` and `t_lookahead`.
+`func_type_comment`, `fstring_conversion`, `import_from_as_name` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 17 rules through the public
+`linked/PublicRule.antt` follows the same 18 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1231,6 +1231,12 @@ startup failures, errors from the child, misses and the entire
 `RuleMatch` on success. A success uses the returned arena and rule
 value, then computes the end byte from the final token position.
 This proof makes no assumption that the tokens came from the source.
+
+`linked/ImportAlias.antt` proves that `parse_import_from_as_name`
+builds the same alias as the extracted parser. In `x as y`, the name
+and alias have separate ranges and the node spans all three tokens.
+If either the `as` or the second name is missing, `alias_after`
+finishes at the original name and leaves the remaining tokens alone.
 
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and

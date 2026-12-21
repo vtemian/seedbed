@@ -73,8 +73,10 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
-        self.assertEqual(models.count(" : Covered ("), 17)
-        self.assertEqual(models.count("resolve _ cover_"), 17)
+        count = sum(map(len, native_rules.RULES.values()))
+        self.assertEqual(count, 18)
+        self.assertEqual(models.count(" : Covered ("), count)
+        self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
         for suffix in ("-in_err-state", "-in_err-found", ""):
             clause = f"parser-parse_rule-returns{suffix}-clause-model known = public_rule"
@@ -82,8 +84,8 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.start_parser-state.ensures.model", body)
             self.assertEqual("known.parse-found.ensures.model" in body, suffix != "-in_err-state")
             self.assertEqual("way.end_offset-end.ensures.model" in body, not suffix)
-        self.assertEqual(models.count(" = Call ("), 17)
-        self.assertEqual(proof.count("rule_call "), 17)
+        self.assertEqual(models.count(" = Call ("), count)
+        self.assertEqual(proof.count("rule_call "), count)
         for owner, names in native_rules.RULES.items():
             block = linked.split(f"impl {owner} {{", 1)[1].split("\n}", 1)[0]
             self.assertIn(f"ensures model {{ rulecalls.{owner} self source.now state.old state.new pos budget", block)
@@ -105,6 +107,26 @@ class ImplementationLinks(unittest.TestCase):
             "parse_real_number" if m[1] == "imaginary" else "parse_imaginary_number", original))
         with self.assertRaisesRegex(ValueError, "RealNumber calls parse_imaginary_number"):
             native_rules.attach(self.root, native_model.paths)
+
+    def test_import_alias_uses_the_second_name_range_only_after_a_complete_as_clause(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.import_alias(self.root)
+        self.assertEqual(port_runtime.erase("parser/import", original).split(),
+                         port_runtime.erase("parser/import", source.read_text()).split())
+        proof = self.lib.read_text()
+        for suffix in ("-then-at", ""):
+            clause = f"alias_after-returns{suffix}-clause-model known = after_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.node_range.ensures.model" in body, bool(suffix))
+            self.assertEqual("known.finish.ensures.model" in body, bool(suffix))
+            self.assertEqual("known.finish-2.ensures.model" in body, not suffix)
+        for suffix in ("-in_err-descend", "-then-not-at", ""):
+            clause = f"parse_import_from_as_name-returns{suffix}-clause-model known = import_name_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.node_range-name.ensures.model" in body, not suffix)
+            self.assertEqual("known.alias_after.ensures.model" in body, not suffix)
 
     def test_soft_words_link_the_whole_span_and_all_three_comparison_exits(self):
         source = self.root / "src/parser.rt"
