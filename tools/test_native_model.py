@@ -325,6 +325,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"scan_step-returns{branch}-clause-model known = step_model", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_line_start_checks_blank_lines_and_both_stack_transitions(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.line_start(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { linestart.Lex source.now state.old state.new result }", linked)
+        proof = self.lib.read_text()
+        for branch in ("-in_err-scan", "-then-next-eq35", "-then-tab_to_eight-tab_to_eight", ""):
+            self.assertIn(f"lex_line_start-returns{branch}-clause-model known = line_start_model", proof)
+        self.assertIn("known.lex_indent.ensures.model", proof)
+        self.assertIn("known.lex_dedents.ensures.model.1", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_leading_whitespace_tracks_success_failure_and_both_loop_exits(self):
         name = "lexer/indentation"
         target = self.root / f"src/{name}.rt"

@@ -39,7 +39,7 @@ Exact xs r = (src : Bytes) → xs ≡ source src → Returns tokens observe (tok
 abbrev Residual : Type 0
 Residual = Returned Never model.LexError
 
-abbrev flow : {A : Type 0} → Coded A → Coded (ControlFlow Residual A)
+abbrev pub flow : {A : Type 0} → Coded A → Coded (ControlFlow Residual A)
 flow a = ControlFlow-coded ⦃cB = code Never-coded⦄ ⦃cC = a⦄
 
 abbrev pub Run : Type 0

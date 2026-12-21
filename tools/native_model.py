@@ -573,6 +573,23 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
           witnesses=("loop-scan.scan", "loop-scan.invariant.0"), evidence=evidence)
 
 
+def line_start(target):
+    signature = "pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError>"
+    prefix = "(Ok known.in_ok-scan.field-0, known.in_ok-scan.is, "
+    choice = prefix + """inr (grind default_tactic, (known.final_column-column.result,
+        known.final_column-column.ensures.model, """
+    evidence = {
+        "-in_err-scan": "(Err known.in_err-scan.field-0, known.in_err-scan.is, grind default_tactic)",
+        "-then-next-eq35": prefix + "inl (grind default_tactic))",
+        "-then-tab_to_eight-tab_to_eight": choice + "inl (grind default_tactic, known.lex_indent.ensures.model))))",
+        "": choice + "inr (grind default_tactic, known.lex_dedents.ensures.model.1))))",
+    }
+    paths(target, "lexer/indentation", "lex_line_start", signature, "LineStart", "Lex", "line_start_model",
+          ("-in_err-scan", "-then-next-eq35", "-then-tab_to_eight-tab_to_eight"),
+          ("source.now", "state.old", "state.new"), recursive=True,
+          witnesses=("scan_indentation-scan.result", "scan_indentation-scan.ensures.model"), evidence=evidence)
+
+
 def indent(target):
     signature = "fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>"
     cases = {
@@ -703,7 +720,8 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading")
+               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
+               "LexerTry", "LineStart")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -753,6 +771,7 @@ def prepare(folder, result, target):
     columns(target)
     scan_step(target)
     leading(target)
+    line_start(target)
     indent(target)
     restore_indent(target)
     dedent_loop(target)

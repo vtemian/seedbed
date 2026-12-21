@@ -955,6 +955,15 @@ with each tab counted once reports `InconsistentTabs`. Both errors use
 the requested byte offset. The state comparison includes the emitted
 tokens on success and on both error paths.
 
+`linked/LineStart.antt` follows `lex_line_start` from the whitespace
+scan through the decision to change indentation. At EOF, a line
+ending or a comment, only the byte position changes. Other lines
+use the final column to select `lex_indent` or `lex_dedents`.
+With the initial stack level in bounds, every extracted return
+agrees on both the result and all eleven state fields.
+`linked/LexerTry.antt` checks how the scan's `?` forwards errors
+and resumes on success.
+
 `linked/Contexts.antt` compares `top` with the head of the reversed
 live prefix of the interpolation stack. A zero level or a level past
 the backing array returns no context. The `strings_closed` proof uses
