@@ -983,6 +983,13 @@ break or at end of input. Enabling JSX mode for flags in Rattle broke
 the closing slash derivation. This proves scanning boundaries, leaving
 regular expression validation outside the grammar.
 
+[JsxNameProof](specs/JsxNameProof.antt) proves that a JSX identifier
+has a unique end, spelling diagnostic and result, including the
+`this` lookahead. [JsxTagProof](specs/JsxTagProof.antt) extends
+this to tag and attribute names with namespaces, dotted properties,
+escape errors and stalled lookups. Returning a property access for a
+namespaced name failed the Rattle proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

@@ -135,4 +135,6 @@ pub mod AtomicProof
 pub mod TypeProof
 pub mod SuffixProof
 pub mod RegexProof
+pub mod JsxNameProof
+pub mod JsxTagProof
 pub mod Induction
