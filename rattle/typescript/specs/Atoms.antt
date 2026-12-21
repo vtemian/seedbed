@@ -9,7 +9,7 @@ use Rattle.seedbed_typescript.specs.Names as names
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
-from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Left, Assignment
+from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Primary as PrimaryKind, Lead, Left, Assignment
 
 abbrev pub Peek : Parser → ℕ → Type 0
 Peek a n =
@@ -287,11 +287,13 @@ pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser →
         Suffix m ctor heritage deco p b r
 
 pub data Chain (ctor heritage deco : Bool) (a : Parser) : Bool → Parser → Step → Type 0 where
-    begin : {b : Parser} → Primary a b (Ok tt) → Chain ctor heritage deco a false b (Ok tt)
+    begin : {b : Parser} → Primary a b (Ok tt) → Frame a b → Builds PrimaryKind a b → Lead a b →
+        b.depth ≡ a.depth → Chain ctor heritage deco a false b (Ok tt)
     more : {p b : Parser} → Chain ctor heritage deco a false p (Ok tt) →
         Suffix (mark a) ctor heritage deco p b (Ok tt) → p.token.start < b.token.start →
         Chain ctor heritage deco a false b (Ok tt)
-    failed : {b : Parser} {e : Diagnostic} → Primary a b (Err e) → Chain ctor heritage deco a true b (Err e)
+    failed : {b : Parser} {e : Diagnostic} → Primary a b (Err e) → Frame a b →
+        Chain ctor heritage deco a true b (Err e)
     rejected : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →
         Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a true b (Err e)
     stalled : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →

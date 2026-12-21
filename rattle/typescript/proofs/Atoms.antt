@@ -222,12 +222,13 @@ parser-expression-parse_tail-returns-clause-derivation known =
 pub parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation :
     needs.parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation-goal
 parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation known =
-    links.failed (grind)
+    links.failed (grind) (grind with_elements)
 
 pub parser-expression-parse_chain-loop-constructor-init :
     needs.parser-expression-parse_chain-loop-constructor-init-goal
 parser-expression-parse_chain-loop-constructor-init known =
-    (grind, grind with_elements, grind with_elements, links.begin (grind))
+    (grind, grind with_elements, grind with_elements,
+        links.begin (grind) (grind with_elements) (grind) (grind) (grind))
 
 pub parser-expression-parse_chain-returns-then-at-clause-derivation :
     needs.parser-expression-parse_chain-returns-then-at-clause-derivation-goal

@@ -677,9 +677,9 @@ SuffixCalls (atoms.continued _ tail) = TailCalls tail
 
 abbrev pub ChainCalls : {ctor heritage deco : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
     atoms.Chain ctor heritage deco a done b r → Calls
-ChainCalls {deco} (atoms.begin atom) = PrimaryCalls deco atom
+ChainCalls {deco} (atoms.begin atom _ _ _ _) = PrimaryCalls deco atom
 ChainCalls (atoms.more pre suffix _) = both (ChainCalls pre) (SuffixCalls suffix)
-ChainCalls {deco} (atoms.failed atom) = PrimaryCalls deco atom
+ChainCalls {deco} (atoms.failed atom _) = PrimaryCalls deco atom
 ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
@@ -1499,12 +1499,14 @@ pub checked-chain : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
     (d : atoms.Chain ctor heritage deco a true b r) → Satisfied (ChainCalls d) → Chain ctor heritage deco a b r
 checked-chain d calls = (d, node d (supply (ChainCalls d) calls))
 
-pub begin : {ctor heritage deco : Bool} {a b : Parser} → Primary deco a b (Ok tt) → ChainPrefix ctor heritage deco a b
-begin atom = (atoms.begin atom.0, atom.1)
+pub begin : {ctor heritage deco : Bool} {a b : Parser} →
+    Primary deco a b (Ok tt) → Frame a b → expr.Builds expr.Primary a b → expr.Lead a b →
+    b.depth ≡ a.depth → ChainPrefix ctor heritage deco a b
+begin atom frame built lead depth = (atoms.begin atom.0 frame built lead depth, atom.1)
 
 pub failed : {ctor heritage deco : Bool} {a b : Parser} {e : Diagnostic} →
-    Primary deco a b (Err e) → Chain ctor heritage deco a b (Err e)
-failed atom = checked-chain (atoms.failed atom.0) atom.1
+    Primary deco a b (Err e) → Frame a b → Chain ctor heritage deco a b (Err e)
+failed atom frame = checked-chain (atoms.failed atom.0 frame) atom.1
 
 pub rejected : {ctor heritage deco : Bool} {a p b : Parser} {e : Diagnostic} →
     ChainPrefix ctor heritage deco a p → Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a b (Err e)

@@ -50,7 +50,7 @@ grouped	composition	derivation=Links.Group	Caller selection of the delimiter, ne
 items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans
 parse_property	composition	derivation=Links.Property	Computed names, method parameters, return types and control statements
 decorated_expression	composition	derivation=Links.Decorated	Decorator expressions and ordering of competing diagnostics
-parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, JSX expression boundaries, contextual dispatch differences
+parse_primary	composition	derivation=Links.Primary	All alternatives require terminal transitions or child runs. Decorator, function signature and JSX child rules remain partial
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Ambiguous lookahead, nested type subrules and file-level module detection
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Contextual identifier and nested type semantics

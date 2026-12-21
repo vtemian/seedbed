@@ -23,9 +23,9 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 11 |
-| composition | 109 |
+| composition | 110 |
 | success | 0 |
-| dispatch | 1 |
+| dispatch | 0 |
 | pending | 0 |
 | All | 121 |
 
