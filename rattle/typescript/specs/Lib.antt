@@ -121,4 +121,5 @@ pub mod UnionProof
 pub mod InferProof
 pub mod TypeSuffixProof
 pub mod TypeOperandProof
+pub mod TypeStepProof
 pub mod Induction

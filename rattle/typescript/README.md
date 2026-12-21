@@ -925,6 +925,13 @@ operators through depth exhaustion and child errors, separates
 `infer` and compares the entire suffix loop. Emitting an infer
 node for an operator in Rattle broke the derivation and root checks.
 
+[TypeStepProof](specs/TypeStepProof.antt) compares one level of
+type parsing given atomic and recursive child agreement. It separates
+depth exhaustion, failed lookahead, callable types and ordinary types
+with an optional conditional tail. It checks both punctuation tokens
+and the restored outer context. Allowing both entry and exhaustion
+at depth 256 failed the disjointness proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
