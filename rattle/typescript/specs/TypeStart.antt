@@ -75,7 +75,7 @@ no-function h (predict.named k _ _) = grind only (h, k)
 
 no-head : {ctor : Bool} {a p : Parser} → Missing a.token.kind → sigs.CallableHead ctor a p → ⊥
 no-head h (inl ctor) = grind only (h, ctor)
-no-head h (inr fn) = no-function h fn.2
+no-head h (inr fn) = no-function h fn.2.0
 
 no-callable : {mode : Bool} {a b : Parser} {r : Step} →
     Missing a.token.kind → sigs.Callable mode a b r → ⊥

@@ -97,6 +97,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declarati
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal
 use Rattle.seedbed_typescript.specs.Prediction as predict
+use Rattle.seedbed_typescript.specs.Signatures as sigs
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
@@ -405,27 +406,27 @@ parser-types-signature_modifiers-loop-p-preserved known =
 pub parser-types-function_type-returns-then-not-at-clause-derivation {𝓁} :
     parser-types-function_type-returns-then-not-at-clause-derivation-goal {𝓁}
 parser-types-function_type-returns-then-not-at-clause-derivation known =
-    predict.angle (grind) (grind)
+    (predict.angle (grind) (grind), tt)
 
 pub parser-types-function_type-returns-then-matches-clause-derivation {𝓁} :
     parser-types-function_type-returns-then-matches-clause-derivation-goal {𝓁}
 parser-types-function_type-returns-then-matches-clause-derivation known =
-    predict.direct {q = known.borrow-bump.new} (grind) (grind)
+    (predict.direct {q = known.borrow-bump.new} (grind) (grind), tt)
 
 pub parser-types-function_type-returns-then-matches-2-clause-derivation {𝓁} :
     parser-types-function_type-returns-then-matches-2-clause-derivation-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-derivation known =
-    predict.checked-binding {p = known.borrow-signature_modifiers.new} {x = known.borrow-parse_binding.new}
+    sigs.checked-binding {p = known.borrow-signature_modifiers.new} {x = known.borrow-parse_binding.new}
         {r = known.parse_binding.result} {result = known.after-match-parse_binding.binding}
         (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
-        (grind) (known.parse_binding.ensures.pattern (grind)) (grind) (grind)
+        (grind) (known.parse_binding.ensures.pattern (grind)) known.parse_binding.ensures.derivation (grind) (grind)
 
 pub parser-types-function_type-returns-clause-derivation {𝓁} :
     parser-types-function_type-returns-clause-derivation-goal {𝓁}
 parser-types-function_type-returns-clause-derivation known =
-    predict.named {p = known.borrow-signature_modifiers.new}
+    (predict.named {p = known.borrow-signature_modifiers.new}
         (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
-        (grind) (grind)
+        (grind) (grind), tt)
 
 pub parser-append_nodes-loop-i-preserved {𝓁} : parser-append_nodes-loop-i-preserved-goal {𝓁}
 parser-append_nodes-loop-i-preserved known =

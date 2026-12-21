@@ -298,8 +298,8 @@ fn signature_modifiers(p: &mut Parser, emit: bool)
 fn function_type(p: &mut Parser) -> Result<bool, Diagnostic>
     ensures derivation {
         elim result [
-          | Ok answer ↦ predict.Function p.old answer
-          | Err e ↦ predict.BindingDepth p.old e
+          | Ok answer ↦ sigs.FunctionProbe p.old answer
+          | Err e ↦ sigs.FailedBinding p.old e
         ]
     }
     ensures rollback { p.new ≡ p.old }

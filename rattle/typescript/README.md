@@ -519,9 +519,13 @@ the internal helper and has no callers. Function-type lookahead preserves the co
 both Boolean results and exhaustion. The [prediction rules](specs/Prediction.antt) cover
 the opening token, immediate decision for an empty list or a rest parameter,
 a finite sequence of advancing modifier scans that stops at a second static,
-and the name or binding pattern and its following tokens. A failed binding
-does not select a signature. A successful one has an array or object root
-with the correct span. Its contents and reasons for failure still need proofs.
+and the name or binding pattern and its following tokens. When the decision
+uses a pattern, the [function probe](specs/Signatures.antt) requires the
+binding derivation before rollback. Using the restored position as the end
+of a failed binding broke that proof. The type grammar retains the run on a
+positive or negative prediction and on depth exhaustion. A successful
+pattern has an array or object root with the correct span. Computed names
+and initializer expressions inside it still need recursive runs.
 
 [Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
 

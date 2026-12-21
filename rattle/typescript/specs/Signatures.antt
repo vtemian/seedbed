@@ -4,13 +4,14 @@ from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Frame, Reject,
 from Rattle.seedbed_typescript.specs.Types use AnnotationMode, Annotation, Separator, SameLine, EntryMode, Constructor, Return
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
+use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Function, Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, Nth, ContextIdentifier, ContextName
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
 from Rattle.seedbed_typescript.specs.Tree use Appended
 from Rattle.seedbed_typescript.specs.Binary use Chain, Failure, Begin
 from Rattle.seedbed_typescript.specs.Unary use Derive as UnaryValue
 from Rattle.seedbed_typescript.specs.Operators use precedence
-from RattleGenerated.Prelude use [], length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use [], length, ⊤, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -415,10 +416,33 @@ Header async gen exported a x r = (q p : Parser) × Generics a q (Ok tt) ×
     Parameters false (context async gen q) p (Ok tt) ×
     Annotation true (context (a.in_async || exported) a.generator p) x r
 
+abbrev pub ProbeBinding : {a : Parser} {answer : Bool} → Function a answer → Type 0
+ProbeBinding (predict.angle _ _) = ⊤
+ProbeBinding (predict.direct _ _) = ⊤
+ProbeBinding (predict.binding {p} {x} {r} _ _ _ _) = Binding target p x r
+ProbeBinding (predict.named _ _ _) = ⊤
+
+abbrev pub FunctionProbe : Parser → Bool → Type 0
+FunctionProbe a answer = (d : Function a answer) × ProbeBinding d
+
+abbrev pub FailedBinding : Parser → Diagnostic → Type 0
+FailedBinding a e = (d : predict.BindingDepth a e) × Binding target d.0 d.1 (Err e)
+
+pub checked-binding : {a p x : Parser} {r : Step} {result : Result Bool Diagnostic} →
+    predict.Head a p → Pattern p → Bound p x r → Binding target p x r →
+    ((answer : Bool) → result ≡ Ok answer → predict.AfterBinding x r answer) →
+    ((e : Diagnostic) → result ≡ Err e → r ≡ Err e × e.code ≡ 2321) →
+    elim result [ | Ok answer ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
+checked-binding {p = p} {x = x} {r = r} {result = Ok answer} h pat d run ok _ =
+    (predict.binding {p = p} {x = x} {r = r} h pat d (ok answer (λ i. Ok answer)), run)
+checked-binding {p = p} {x = x} {result = Err e} h pat d run _ bad =
+    let fail = bad e (λ i. Err e) in
+    ((p, x, h, pat, rw (← fail.0) d, fail.1), rw (← fail.0) run)
+
 abbrev pub CallableHead : Bool → Parser → Parser → Type 0
 CallableHead ctor a p =
     (ctor ≡ true × Constructor a true × (z : Parser) × Take 128 a z × Expect 105 z p (Ok tt)) ⊎
-    (ctor ≡ false × Constructor a false × Function a true × p ≡ a)
+    (ctor ≡ false × Constructor a false × FunctionProbe a true × p ≡ a)
 
 abbrev pub CallableGenerics : Bool → Bool → Parser → Parser → Type 0
 CallableGenerics mode ctor a q =
