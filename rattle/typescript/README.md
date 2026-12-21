@@ -760,6 +760,14 @@ The block proof takes the closing kind as a parameter. Substituting
 an ordinary block (242) for a module block (269) failed at the outer
 declaration's tree equality.
 
+[BaseProof](specs/BaseProof.antt) shows that the lookahead for a
+class name or a heritage base has one answer, including ambiguous
+`implements`, `import` and empty object expressions. Each base starts
+with an ordinary expression chain. Agreement on that chain and any
+additional type arguments fixes the output, including reuse of an
+existing expression with type arguments. Forcing heritage mode on
+the chain broke the proof for a rejected base.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
