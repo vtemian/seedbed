@@ -17,6 +17,7 @@ use Rattle.seedbed_typescript.specs.BindingProof as bindings
 use Rattle.seedbed_typescript.specs.VariableProof as variables
 use Rattle.seedbed_typescript.specs.VariableListProof as lists
 use Rattle.seedbed_typescript.specs.ReturnProof as returns
+use Rattle.seedbed_typescript.specs.ArgumentProof as arguments
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -71,11 +72,11 @@ sequence true a _ _ (expr.stalled {b = p} {rhs} {stop} _ comma _ root le e) next
 pub step : (g : Goal) → Advance g
 step (links.probe _ _ _ _) = λ _ _ h. h
 step (links.doc-value a b r) = returns.doc-value a b r
-step (links.doc-parameter _ _ _) = λ _ _ h. h
+step (links.doc-parameter a b r) = arguments.doc-parameter a b r
 step (links.arrow-signature _ _ _) = λ _ _ h. h
 step (links.arrow-probe _ _ _) = λ _ _ h. h
 step (links.type-parameters _ _ _ _) = λ _ _ h. h
-step (links.type-arguments _ _ _) = λ _ _ h. h
+step (links.type-arguments a b r) = arguments.type-arguments a b r
 step (links.constraint-body _ _ _) = λ _ _ h. h
 step (links.parameter _ _ _ _) = λ _ _ h. h
 step (links.parameters _ _ _ _ _) = λ _ _ h. h

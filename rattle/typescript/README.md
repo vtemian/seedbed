@@ -607,6 +607,14 @@ implication would allow the ordinary type branch at the same token.
 The same comparison applies between the spread and optional markers
 of a JSDoc parameter value.
 
+[ArgumentProof](specs/ArgumentProof.antt) shows that the lookahead
+through opening parentheses has a unique stopping token. A minus sign
+then requires a numeric or bigint literal. This decides whether to
+continue a type argument list and helps distinguish invalid JSDoc
+parameters from receivers and values. The proof checks splitting
+`<<` before the opening angle. Preserving just the token on the
+path without a split broke the state comparison.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

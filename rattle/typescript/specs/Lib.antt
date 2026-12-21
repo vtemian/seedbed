@@ -70,4 +70,5 @@ pub mod BindingProof
 pub mod VariableProof
 pub mod VariableListProof
 pub mod ReturnProof
+pub mod ArgumentProof
 pub mod Induction
