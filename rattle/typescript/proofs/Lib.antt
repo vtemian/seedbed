@@ -52,6 +52,9 @@ from Rattle.seedbed_typescript.specs.Tree use Preserves
 from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-roots-goal
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Frame, octal, scanned
+use Rattle.seedbed_typescript.specs.Movement as movement
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique-goal,
+    parser-impl-Parser-a-bump-returns-clause-unique-goal, parser-impl-Parser-a-nth-returns-clause-prediction-goal
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal,
     parser-impl-Parser-a-bump-returns-clause-transition-goal
 from Rattle.seedbed_typescript.specs.Tokens use Run, at
@@ -215,6 +218,23 @@ pub parser-impl-Parser-a-bump-returns-clause-transition {𝓁} :
     parser-impl-Parser-a-bump-returns-clause-transition-goal {𝓁}
 parser-impl-Parser-a-bump-returns-clause-transition known =
     ((grind, scanned (grind) (grind)), grind)
+
+pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique {𝓁} :
+    parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique-goal {𝓁}
+parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique known =
+    λ _ other. movement.skip {a = known.args.self.old}
+        (parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition known) other
+
+pub parser-impl-Parser-a-bump-returns-clause-unique {𝓁} :
+    parser-impl-Parser-a-bump-returns-clause-unique-goal {𝓁}
+parser-impl-Parser-a-bump-returns-clause-unique known =
+    λ _ other. movement.skip {a = known.args.self.old}
+        (parser-impl-Parser-a-bump-returns-clause-transition known) other
+
+pub parser-impl-Parser-a-nth-returns-clause-prediction {𝓁} :
+    parser-impl-Parser-a-nth-returns-clause-prediction-goal {𝓁}
+parser-impl-Parser-a-nth-returns-clause-prediction known =
+    movement.prediction {p = known.args.self.now} (grind default_tactic)
 
 pub parser-impl-Parser-a-finish-returns-clause-frame {𝓁} : parser-impl-Parser-a-finish-returns-clause-frame-goal {𝓁}
 parser-impl-Parser-a-finish-returns-clause-frame known =

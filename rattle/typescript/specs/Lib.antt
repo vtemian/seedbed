@@ -25,6 +25,7 @@ pub mod LookProof
 pub mod Names
 pub mod Grammar
 pub mod Prediction
+pub mod Movement
 pub mod Statements
 pub mod File
 pub mod Depth

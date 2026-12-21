@@ -615,6 +615,14 @@ is unique. Starting it with the line flag set broke the agreement proof.
 The boundary premise matters because a regex, template or JSX rescan
 can leave the parser inside a token of the ordinary scan.
 
+[Movement](specs/Movement.antt) proves uniqueness of the parser state
+after resetting the cursor, advancing or emitting a token. A minus before
+a token carrying 1121 changes the diagnostic offset to the start of the
+preceding character. Walking back over continuation bytes gives a unique
+position. The `nth` contract requires a unique kind at every distance.
+At distance one this kind matches the next parser token even with the
+offset adjustment. Changing the prediction distance to two broke the proof.
+
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The

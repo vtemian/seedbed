@@ -26,6 +26,7 @@ ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
@@ -257,6 +258,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn nth(&self, n: usize) -> usize
         ensures trace { predict.Nth self.now n result }
+        ensures prediction { movement.Prediction self.now n result }
         ensures { n ≡ 0 → result ≡ self.now.token.kind }
         ensures eof { self.now.token.kind ≡ 1 → length self.now.source.now ≤ self.now.token.end → result ≡ 1 }
     {
@@ -291,6 +293,7 @@ impl<'a> Parser<'a> {
     fn bump(&mut self)
         ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Skip self.old self.new }
+        ensures unique { (q : types.parser-Parser) → grammar.Skip self.old q → self.new ≡ q }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             self.new.end ≡ self.old.token.end × self.new.nodes ≡ self.old.nodes ×
