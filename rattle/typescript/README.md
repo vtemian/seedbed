@@ -974,6 +974,15 @@ It supplies the induction steps for both `typed` and `constraint-body`.
 Their recursive children can still reach JSX elements or expression
 chains. Emitting a nullable node for `!` failed the implementation proof.
 
+[SuffixProof](specs/SuffixProof.antt) fixes the endpoint of a run of
+identifier continuations, including hyphens only in JSX mode.
+[RegexProof](specs/RegexProof.antt) uses that result for the flags
+following an unescaped slash outside a character class. The proof
+compares lexer state and the whole result, including reset on a line
+break or at end of input. Enabling JSX mode for flags in Rattle broke
+the closing slash derivation. This proves scanning boundaries, leaving
+regular expression validation outside the grammar.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
