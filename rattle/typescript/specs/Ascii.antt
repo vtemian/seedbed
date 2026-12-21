@@ -26,3 +26,11 @@ Prefix test s start stop =
 
 abbrev pub End : (ℕ → Bool) → List ℕ → ℕ → ℕ → Type 0
 End test s start stop = Prefix test s start stop × (stop < length s → test (get_or s stop 0) ≡ false)
+
+before : {test : ℕ → Bool} {s : List ℕ} {start i j : ℕ} →
+    End test s start i → End test s start j → i ≤ j
+before {j = j} a b = grind only (a.0.2 j b.0.0, a.0.1, b.0.0, b.1)
+
+pub unique : {test : ℕ → Bool} {s : List ℕ} {start i j : ℕ} →
+    End test s start i → End test s start j → i ≡ j
+unique {test} a b = grind only (before {test = test} a b, before {test = test} b a)

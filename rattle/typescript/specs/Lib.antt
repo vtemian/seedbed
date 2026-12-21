@@ -7,6 +7,7 @@ pub mod Identifier
 pub mod Utf8
 pub mod Escapes
 pub mod Spelling
+pub mod NameProof
 pub mod Keywords
 pub mod Tokens
 pub mod Quoted

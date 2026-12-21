@@ -7,6 +7,7 @@ use crate::Token;
 
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Utf8 as utf8 };
+ghost { use Rattle.seedbed_typescript.specs.NameProof as names };
 ghost { use Rattle.seedbed_typescript.specs.Escapes as escapes };
 ghost { use Rattle.seedbed_typescript.specs.Spelling as spelling };
 
@@ -152,7 +153,7 @@ fn word(s: &[u8], start: usize, end: usize) -> usize
 #[total]
 pub(crate) fn name(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
-    ensures trace { identifier.Name s.now start result }
+    ensures trace { names.Exact s.now start result }
     ensures category { (result.kind ≡ 0) ⊎ (80 ≤ result.kind × result.kind ≤ 166) }
     ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
 {

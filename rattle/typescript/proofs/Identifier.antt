@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
 mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.NameProof as names
 use Rattle.seedbed_typescript.specs.Utf8 as utf8
 use Rattle.seedbed_typescript.specs.Escapes as escapes
 use Rattle.seedbed_typescript.specs.Spelling as spelling
@@ -179,7 +180,7 @@ name-name-prove known =
 pub name-name-returns-clause-trace :
     needs.name-name-returns-clause-trace-goal
 name-name-returns-clause-trace known =
-    (grind, inr (known.after-loop-i.escape, grind with_elements, grind with_elements,
+    names.exact (grind, inr (known.after-loop-i.escape, grind with_elements, grind with_elements,
         grind with_elements, grind with_elements))
 
 pub name-word-loop-i-init :
@@ -223,3 +224,8 @@ pub name-word-returns-clause-spelling :
 name-word-returns-clause-spelling known =
     let appended = equal_appends known.extend_from_slice-2.ensures.value in
     spelling.exact (rule.cooked {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind) (grind with_elements))
+
+pub name-name-returns-then-first-i-clause-trace :
+    needs.name-name-returns-then-first-i-clause-trace-goal
+name-name-returns-then-first-i-clause-trace known =
+    names.exact (grind with_elements)
