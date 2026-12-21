@@ -99,15 +99,15 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `64d9e660`. All 24 Rattle unit tests passed.
+The last full verified run below is at `3e8bb7f3`. All 24 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 9,624 | 8,283 | 17,907/17,907 | 17,907/17,907 |
+| Fixtures and generated cases | 9,647 | 8,307 | 17,954/17,954 | 17,954/17,954 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 10,051 | 8,892 | 18,943/18,943 | 18,943/18,943 |
+| Total | 10,074 | 8,916 | 18,990/18,990 | 18,990/18,990 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -998,14 +998,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `64d9e660` matched 10 of 18, outside the table above.
+The verified build at `3e8bb7f3` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `64d9e660` matched 23 of 30, including all
+The verified build at `3e8bb7f3` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -1015,7 +1015,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `64d9e660` matched 212 of 224 first diagnostics.
+The verified build at `3e8bb7f3` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -1035,7 +1035,7 @@ verdicts cannot substitute for these missing specifications.
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and remaining work.
 The scope records what the statement of a local contract covers.
-The verified library at `64d9e660` has 269 total functions, each with a
+The verified library at `3e8bb7f3` has 269 total functions, each with a
 postcondition. All 121 tracked rules have grammar clauses. The current
 inventory places 110 under composition and 11 under terminal. Every
 primary alternative now requires a terminal transition or the matching
@@ -1134,22 +1134,24 @@ timing. Each of six rounds alternates which implementation goes first. Discard
 the first of eight repetitions per stage, take the best of seven, then the
 median of the six round results. Times below are milliseconds for the whole
 corpus on one logical CPU of a shared AMD Ryzen 5 3600.
+At `3e8bb7f3` a proof check overlapped the first timing round, so both
+measurements below use fresh runs with the same binaries after that check.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.197 | 18.542 | 0.593 | 18.686 | 38.703 | 290.777 |
-| 2 | 8.283 | 18.563 | 0.598 | 18.989 | 39.148 | 315.318 |
+| 1 | 8.262 | 18.754 | 0.643 | 18.951 | 39.542 | 298.232 |
+| 2 | 8.368 | 19.095 | 0.627 | 19.162 | 39.853 | 317.846 |
 
-For `64d9e660` the first run varied from 259.16 to 333.58 ms for
-TypeScript and 18.55 to 19.01 ms for Rattle checked parsing. The two
+For `3e8bb7f3` the first run varied from 269.59 to 322.82 ms for
+TypeScript and 18.75 to 19.15 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `8e6aa799319ae67658e0b562f1fed80a45ddeac0ccb80f507b2fdd6d4d2ccb04` |
-| tree | `18c67a457d4f8cc570718c35ce5a0d7533717450de932dbf27d4b31167eb587a` |
-| bench | `4f525b2632735ec3b8bd2821b9ef668ea7bfb024e76710d05a607ea72f7aa3b0` |
+| tree | `2eee93eaa05cc8da10e88a0726a5ef1d596f27b590e1efd32022951d86d7da04` |
+| bench | `e1f79966d2adcda5dae981bb1849197c1005f3bfde63d371705ccc9d82c8382d` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -1161,7 +1163,13 @@ and representation.
 
 The node projection omits field roles, decoded values, flags and attached
 JSDoc. Type checking, binding, subsequent diagnostics and recovery trees are
-outside the comparison. The recursion budget is 256 guarded entries. A concrete
+outside the comparison. Raw scanner comparisons and the first diagnostic
+can agree even when recovery stops at different bytes. For example, on
+`/abc);` the compiler's `reScanSlashToken()` ends at byte 4. The
+[regex parser](src/parser/context.rt) resets at byte 6. Both report
+1161 at byte 0.
+
+The recursion budget is 256 guarded entries. A concrete
 difference is 500 unary `!` operators followed by `x` and a newline. TypeScript
 accepts that file and this parser reports 2321 at byte 253.
 
