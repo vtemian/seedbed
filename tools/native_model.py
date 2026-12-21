@@ -966,6 +966,11 @@ def hit_outcomes(finish, repeat=False):
     }
 
 
+def child_call(name, finish):
+    return {suffix: f"""(known.borrow-{name}.new, known.{name}-found.result,
+        known.{name}-found.ensures.model, {outcome})""" for suffix, outcome in hit_outcomes(finish).items()}
+
+
 def signed_numbers(target):
     args = ("source.now", "state.old", "state.new", "pos")
     paths(target, "parser/pattern", "negate",
@@ -1002,6 +1007,10 @@ def signed_numbers(target):
     ):
         paths(target, "parser/pattern", fn, pattern_signature(fn), "SignedNumbers", model, proof,
               tuple(k for k in evidence if k), (*args, "budget"), evidence=evidence)
+    fn = "signed_number_alone"
+    alone = child_call("parse_signed_number", dict.fromkeys(("-then-at", ""), "(grind default_tactic)"))
+    paths(target, "parser/pattern", fn, pattern_signature(fn).removeprefix("pub(super) "),
+          "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
 def complex_numbers(target):
@@ -1019,10 +1028,9 @@ def complex_numbers(target):
         branch = "-else-found-2" if suffix == "-else-found" else suffix
         cases[branch] = f"""inl (grind default_tactic, (known.borrow-parse_imaginary_number.new,
         known.parse_imaginary_number-found.result, known.parse_imaginary_number-found.ensures.model, {outcome}))"""
-    first = hit_outcomes({suffix: f"(known.complex_token.result, known.complex_token.ensures.value, {case})"
-                          for suffix, case in cases.items()})
-    pair = {k: f"""(known.borrow-parse_signed_real_number.new, known.parse_signed_real_number-found.result,
-        known.parse_signed_real_number-found.ensures.model, {outcome})""" for k, outcome in first.items()}
+    first = {suffix: f"(known.complex_token.result, known.complex_token.ensures.value, {case})"
+             for suffix, case in cases.items()}
+    pair = child_call("parse_signed_real_number", first)
     paths(target, "parser/pattern", "complex", signature, "ComplexNumbers", "Pair", "pair_model",
           tuple(k for k in pair if k), (*args, "which"), evidence=pair)
     alternatives = {"-in_err-budget": "(grind default_tactic)"}

@@ -1236,6 +1236,9 @@ checks the next token directly. The second tries a real number and
 retries after a minus only if the first call missed. Both paths
 through `negate` build a unary minus around the returned operand ID
 and preserve its end position. The new node starts at the minus.
+`signed_number_alone` checks the token just after the returned
+number. A following plus or minus turns that hit into a miss so the
+parser can try a complex number. Both paths keep the child’s state.
 
 `linked/ComplexNumbers.antt` follows both operands through `complex`
 and `parse_complex_number`. A successful node contains the signed

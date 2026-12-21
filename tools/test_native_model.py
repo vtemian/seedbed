@@ -271,6 +271,12 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual("known.parse_real_number-found-2.ensures.model" in body,
                                  bool(first) and suffix in second)
         self.assertEqual(proof.count("known.negated_number.ensures.model"), 1)
+        for suffix in ("-in_err-found", "-else-found", "-then-at", ""):
+            clause = f"pattern-signed_number_alone-returns{suffix}-clause-model known = alone_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.borrow-parse_signed_number.new", body)
+            self.assertIn("known.parse_signed_number-found.ensures.model", body)
+            self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
     def test_complex_numbers_use_both_child_states_and_the_selected_operator(self):
         source = self.root / "src/parser/pattern.rt"
