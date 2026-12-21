@@ -209,6 +209,7 @@ fn declaration_step(p: &mut Parser) -> usize
 #[total]
 fn starts_declaration(p: &Parser) -> bool
     ensures prediction { predict.Declaration p.now result }
+    ensures agreement { predictions.DeclarationAgreement p.now result }
 {
     let mut look = Parser {
         source: p.source,

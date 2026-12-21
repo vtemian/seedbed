@@ -116,6 +116,7 @@ from Rattle.seedbed_typescript.crate.needs use
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-init-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal
 use Rattle.seedbed_typescript.specs.Prediction as predict
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
@@ -501,6 +502,11 @@ parser-statement-starts_declaration-loop-action-preserved known =
 pub parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction {𝓁} : parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal {𝓁}
 parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known =
     predict.decl-end known.loop-action.invariant known.declaration_step-action.ensures.prediction (grind) (grind)
+
+pub parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement {𝓁} :
+    parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal {𝓁}
+parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement known =
+    predictions.declaration-agrees (parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known)
 
 pub lexer-space-loop-i-init {𝓁} : lexer-space-loop-i-init-goal {𝓁}
 lexer-space-loop-i-init known =

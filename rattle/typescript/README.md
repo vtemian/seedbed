@@ -719,6 +719,14 @@ plain `for` header, `using of` starts a declaration exactly when the
 next token is `=`, `;` or `:`. Weakening that test to a one-way
 implication broke the binding proof.
 
+The same module proves uniqueness of `starts_declaration` for every
+parser state. Each token determines whether to skip a modifier, accept
+a declaration or decline it. This includes the second lookahead after
+`export type` and line breaks following modifiers. Two completed scans
+follow the same advances to the same stopping state, where the final
+action determines their answer. Allowing `static` to accept immediately
+as well as advance broke the action proof.
+
 [TerminalProof](specs/TerminalProof.antt) proves that each of the 11
 terminal contracts in [the inventory](rules.tsv) determines the full
 next state and status, including errors, for fixed arguments. This
