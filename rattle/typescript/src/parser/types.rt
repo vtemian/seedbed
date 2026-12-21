@@ -535,7 +535,7 @@ fn type_suffix(p: &mut Parser) -> usize
 #[total]
 fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
-    ensures derivation { ty.TypeIndex mark p.old p.new result }
+    ensures derivation { links.Index mark p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures form {
         result ≡ Ok tt → forms.Span mark p.new × length p.old.nodes < length p.new.nodes ×

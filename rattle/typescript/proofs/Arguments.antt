@@ -249,31 +249,33 @@ parser-types-type_suffix-returns-clause-prediction known =
 pub parser-types-parse_index_type-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_index_type-returns-in_err-parse_type-clause-derivation-goal
 parser-types-parse_index_type-returns-in_err-parse_type-clause-derivation known =
-    rule.bad-index {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+    (rule.bad-index {p = known.borrow-bump.new} (grind) (grind) (grind) (grind), grind)
 
 pub parser-types-parse_index_type-returns-in_err-expect-clause-derivation :
     needs.parser-types-parse_index_type-returns-in_err-expect-clause-derivation-goal
 parser-types-parse_index_type-returns-in_err-expect-clause-derivation known =
-    rule.indexed {p = known.borrow-bump.new} {q = known.borrow-parse_type.new} {x = known.borrow-expect.new}
-        (grind) (grind) (grind) (grind) (grind) (grind)
+    (rule.indexed {p = known.borrow-bump.new} {q = known.borrow-parse_type.new} {x = known.borrow-expect.new}
+        (grind) (grind) (grind) (grind) (grind) (grind),
+     grind only (known.parse_type.ensures.run, known.in_ok-parse_type.is))
 
 pub parser-types-parse_index_type-returns-then-type_start-clause-derivation :
     needs.parser-types-parse_index_type-returns-then-type_start-clause-derivation-goal
 parser-types-parse_index_type-returns-then-type_start-clause-derivation known =
-    rule.indexed {p = known.borrow-bump.new} {q = known.borrow-parse_type.new} {x = known.borrow-expect.new}
-        (grind) (grind) (grind) (grind) (grind) (grind)
+    (rule.indexed {p = known.borrow-bump.new} {q = known.borrow-parse_type.new} {x = known.borrow-expect.new}
+        (grind) (grind) (grind) (grind) (grind) (grind),
+     grind only (known.parse_type.ensures.run, known.in_ok-parse_type.is))
 
 pub parser-types-parse_index_type-returns-in_err-expect-2-clause-derivation :
     needs.parser-types-parse_index_type-returns-in_err-expect-2-clause-derivation-goal
 parser-types-parse_index_type-returns-in_err-expect-2-clause-derivation known =
-    rule.array-type {p = known.borrow-bump.new} {x = known.borrow-expect-2.new}
-        (grind) (grind) (grind) (grind) (grind)
+    (rule.array-type {p = known.borrow-bump.new} {x = known.borrow-expect-2.new}
+        (grind) (grind) (grind) (grind) (grind), tt)
 
 pub parser-types-parse_index_type-returns-clause-derivation :
     needs.parser-types-parse_index_type-returns-clause-derivation-goal
 parser-types-parse_index_type-returns-clause-derivation known =
-    rule.array-type {p = known.borrow-bump.new} {x = known.borrow-expect-2.new}
-        (grind) (grind) (grind) (grind) (grind)
+    (rule.array-type {p = known.borrow-bump.new} {x = known.borrow-expect-2.new}
+        (grind) (grind) (grind) (grind) (grind), tt)
 
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal

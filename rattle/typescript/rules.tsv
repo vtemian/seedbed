@@ -93,7 +93,7 @@ type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Base, 
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
 parse_constituent	composition	derivation=Unions.Constituent	Operand children and determinism of lookahead after union and intersection separators
-parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics beyond entry and dispatch
+parse_index_type	composition	derivation=Links.Index	Recursive type required in the indexed case including failure. Child type rules still partial
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
 parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism

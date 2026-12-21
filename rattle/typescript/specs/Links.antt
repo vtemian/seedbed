@@ -996,9 +996,15 @@ BangCalls (bang-child {m} {a} {p} _ _ d more _) =
 abbrev BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
 BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))
 
+abbrev pub IndexCalls : {m : Mark} {a b : Parser} {r : Step} → ty.TypeIndex m a b r → Calls
+IndexCalls (ty.array-type _ _ _ _ _) = empty
+IndexCalls (ty.bad-index {p} {b} {e} _ _ _ _) = one (typed true p b (Err e))
+IndexCalls (ty.indexed {p} {q} _ _ _ _ _ _) = one (typed true p q (Ok tt))
+
 abbrev PostfixTypeCalls : {a b : Parser} → modules.Postfix BaseSyntax a b → Calls
 PostfixTypeCalls (modules.atom-type _ d) = BasicCalls d
-PostfixTypeCalls (modules.suffix-type pre _ _) = PostfixTypeCalls pre
+PostfixTypeCalls (modules.suffix-type pre (inl _) _) = PostfixTypeCalls pre
+PostfixTypeCalls (modules.suffix-type pre (inr d) _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 
 abbrev OperandTypeCalls : {mode : Bool} {a b : Parser} {r : Step} →
     modules.OperandParse BaseSyntax mode a b r → Calls
@@ -1007,8 +1013,9 @@ OperandTypeCalls (modules.operator-error _ _ _ d) = OperandTypeCalls d
 OperandTypeCalls (modules.operator-type _ _ _ d _ _) = OperandTypeCalls d
 OperandTypeCalls (modules.inferred _) = empty
 OperandTypeCalls (modules.base-error _ d) = BasicCalls d
-OperandTypeCalls (modules.suffix-error pre _ _) = PostfixTypeCalls pre
-OperandTypeCalls (modules.suffix-stalled pre _ _ _) = PostfixTypeCalls pre
+OperandTypeCalls (modules.suffix-error pre _ d) = both (PostfixTypeCalls pre) (IndexCalls d)
+OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
+OperandTypeCalls (modules.suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 OperandTypeCalls (modules.suffix-end pre _) = PostfixTypeCalls pre
 
 abbrev ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
@@ -1686,8 +1693,11 @@ CoreType = Core Options ObjectType Tuple Grouping
 abbrev pub NonNull : Mark → TypeClause
 NonNull = Bang CoreType
 
+abbrev pub Index : Mark → TypeClause
+Index m a b r = (d : ty.TypeIndex m a b r) × Satisfied (IndexCalls d)
+
 abbrev pub BaseType : modules.Rule
-BaseType (modules.index m) a b r = ty.TypeIndex m a b r
+BaseType (modules.index m) a b r = Index m a b r
 BaseType modules.atom a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
 
 abbrev pub TypePrefix : Parser → Parser → Type 0
@@ -1859,7 +1869,9 @@ syntax-base d = (core-syntax d.0, λ h. bang-syntax (d.1 h))
 
 postfix-syntax : {a b : Parser} → modules.Postfix BaseType a b → modules.Postfix BaseSyntax a b
 postfix-syntax (modules.atom-type head d) = modules.atom-type head (syntax-base d)
-postfix-syntax (modules.suffix-type pre more step) = modules.suffix-type (postfix-syntax pre) more step
+postfix-syntax (modules.suffix-type pre (inl d) step) = modules.suffix-type (postfix-syntax pre) (inl d) step
+postfix-syntax (modules.suffix-type pre (inr d) step) =
+    modules.suffix-type (postfix-syntax pre) (inr (d.0, d.1.0)) step
 
 operand-syntax : {mode : Bool} {a b : Parser} {r : Step} →
     modules.OperandParse BaseType mode a b r → modules.OperandParse BaseSyntax mode a b r
@@ -1869,9 +1881,11 @@ operand-syntax (modules.operator-type k skip room d depth end) =
     modules.operator-type k skip room (operand-syntax d) depth end
 operand-syntax (modules.inferred d) = modules.inferred d
 operand-syntax (modules.base-error head d) = modules.base-error head (syntax-base d)
-operand-syntax (modules.suffix-error pre k d) = modules.suffix-error (postfix-syntax pre) k d
-operand-syntax (modules.suffix-stalled pre more stop issue) =
-    modules.suffix-stalled (postfix-syntax pre) more stop issue
+operand-syntax (modules.suffix-error pre k d) = modules.suffix-error (postfix-syntax pre) k d.0
+operand-syntax (modules.suffix-stalled pre (inl d) stop issue) =
+    modules.suffix-stalled (postfix-syntax pre) (inl d) stop issue
+operand-syntax (modules.suffix-stalled pre (inr d) stop issue) =
+    modules.suffix-stalled (postfix-syntax pre) (inr (d.0, d.1.0)) stop issue
 operand-syntax (modules.suffix-end pre k) = modules.suffix-end (postfix-syntax pre) k
 
 constituent-syntax : {mode union inter : Bool} {a b : Parser} {r : Step} →
@@ -1949,7 +1963,8 @@ basic-children d = (atomic-children d.0, λ h. bang-children (d.1 h))
 postfix-children : {a b : Parser} → (d : modules.Postfix BaseType a b) → Satisfied (PostfixTypeCalls (postfix-syntax d))
 unfolding postfix-syntax
 postfix-children (modules.atom-type _ d) = basic-children d
-postfix-children (modules.suffix-type pre _ _) = postfix-children pre
+postfix-children (modules.suffix-type pre (inl _) _) = postfix-children pre
+postfix-children (modules.suffix-type pre (inr d) _) = (postfix-children pre, d.1.1)
 
 operand-children : {mode : Bool} {a b : Parser} {r : Step} →
     (d : modules.OperandParse BaseType mode a b r) → Satisfied (OperandTypeCalls (operand-syntax d))
@@ -1959,8 +1974,9 @@ operand-children (modules.operator-error _ _ _ d) = operand-children d
 operand-children (modules.operator-type _ _ _ d _ _) = operand-children d
 operand-children (modules.inferred _) = tt
 operand-children (modules.base-error _ d) = basic-children d
-operand-children (modules.suffix-error pre _ _) = postfix-children pre
-operand-children (modules.suffix-stalled pre _ _ _) = postfix-children pre
+operand-children (modules.suffix-error pre _ d) = (postfix-children pre, d.1)
+operand-children (modules.suffix-stalled pre (inl _) _ _) = postfix-children pre
+operand-children (modules.suffix-stalled pre (inr d) _ _) = (postfix-children pre, d.1.1)
 operand-children (modules.suffix-end pre _) = postfix-children pre
 
 constituent-children : {mode union inter : Bool} {a b : Parser} {r : Step} →
