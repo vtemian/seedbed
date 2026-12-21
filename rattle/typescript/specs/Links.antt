@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseCalls, HeritageCalls
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use SuffixCalls, ChainCalls
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use NewCalls, CallArguments, TaggedCalls, TypeCall, TailCalls
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use PrimaryCalls
@@ -685,25 +686,6 @@ FailureCalls (binary.operand {next} {rhs} {c} {e} pre _ _) =
 FailureCalls (binary.cast-stalled pre cast _) = both (InfixCalls pre) (one (typed true cast.1 cast.2 (Ok tt)))
 FailureCalls (binary.pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
     both (InfixCalls pre) (one (precedence next rhs stop))
-
-abbrev pub BaseCalls : {a b : Parser} {r : Step} → atoms.Base a b r → Calls
-BaseCalls {a} {b} {r} (atoms.base-error _) = one (chain false false false a b r)
-BaseCalls {a} {r = r} (atoms.base-chain {p} _ end) =
-    both (one (chain false false false a p (Ok tt)))
-        (provided (¬ ((gram.last p).kind ≡ 234)) (λ fresh.
-            guarded p.token.kind 30 (λ angle. one (type-arguments p (end.2 fresh angle).0 r))))
-
-abbrev pub HeritageCalls : {a : Parser} {phase : atoms.Phase} {b : Parser} {r : Step} →
-    atoms.Heritage a phase b r → Calls
-HeritageCalls atoms.initial = empty
-HeritageCalls (atoms.keyword pre _ _ _) = HeritageCalls pre
-HeritageCalls (atoms.next-base pre _ item _ _) = both (HeritageCalls pre) (BaseCalls item)
-HeritageCalls (atoms.next-clause pre _ _) = HeritageCalls pre
-HeritageCalls (atoms.bad-base pre _ item) = both (HeritageCalls pre) (BaseCalls item)
-HeritageCalls (atoms.base-stalled pre _ item _ _ _) = both (HeritageCalls pre) (BaseCalls item)
-HeritageCalls (atoms.bad-follower pre _ _ _) = HeritageCalls pre
-HeritageCalls (atoms.clause-stalled pre _ _ _) = HeritageCalls pre
-HeritageCalls (atoms.end-clauses pre _) = HeritageCalls pre
 
 abbrev pub ClassPrefixCalls : {exported : Bool} {a b : Parser} → classes.Prefix exported a b → Calls
 ClassPrefixCalls (classes.open-class {x} parents _) =

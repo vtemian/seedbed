@@ -76,6 +76,7 @@ pub mod ItemRules
 pub mod PrimaryRules
 pub mod TailRules
 pub mod ChainRules
+pub mod HeritageRules
 pub mod Atoms
 pub mod Classes
 pub mod Modules
@@ -188,4 +189,5 @@ pub mod ItemReplay
 pub mod PrimaryReplay
 pub mod TailReplay
 pub mod ChainReplay
+pub mod HeritageReplay
 pub mod Induction

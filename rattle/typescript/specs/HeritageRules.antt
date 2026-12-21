@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod HeritageRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark, close, last
+from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
+from Rattle.seedbed_typescript.specs.ChainRules cap use Chain, Finish
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, guarded, provided, type-arguments, chain
+use Rattle.seedbed_typescript.specs.Prediction as predict
+
+abbrev pub BaseEnd : Parser → Parser → Parser → Step → Type 0
+BaseEnd a p b r =
+    let existing = (last p).kind ≡ 234 in
+    let angle = p.token.kind ≡ 30 in
+    (existing → b ≡ p × r ≡ Ok tt) ×
+    (¬ existing → ¬ angle → b ≡ close (mark a) 234 p × r ≡ Ok tt) ×
+    (¬ existing → angle → (x : Parser) × Arguments p x r × Finish (mark a) 234 x b r)
+
+pub data Base (a : Parser) : Parser → Step → Type 0 where
+    base-error : {b : Parser} {e : Diagnostic} → Chain false false false a true b (Err e) → Base a b (Err e)
+    base-chain : {p b : Parser} {r : Step} →
+        Chain false false false a true p (Ok tt) → BaseEnd a p b r → Base a b r
+
+abbrev pub HeritageKeyword : Parser → Type 0
+HeritageKeyword p = (p.token.kind ≡ 96) ⊎ (p.token.kind ≡ 119)
+
+abbrev pub BaseComma : Parser → Bool → Parser → Type 0
+BaseComma x sep b =
+    sep ≡ eqb x.token.kind 28 × (sep ≡ true → Skip x b) × (sep ≡ false → b ≡ x)
+
+abbrev pub ClauseEnd : Mark → Bool → Parser → Parser → Type 0
+ClauseEnd m sep p b =
+    (sep ≡ true → predict.BaseStart p false) × predict.BaseEnd p.token.kind × b ≡ close m 299 p
+
+pub data Heritage (a : Parser) : Phase → Parser → Step → Type 0 where
+    initial : Heritage a clauses a (Ok tt)
+    keyword : {m : Mark} {p b : Parser} → Heritage a clauses p (Ok tt) → HeritageKeyword p →
+        m ≡ mark p → Skip p b → Heritage a (bases m true) b (Ok tt)
+    next-base : {m : Mark} {sep : Bool} {p x b : Parser} →
+        Heritage a (bases m true) p (Ok tt) → predict.BaseStart p true → Base p x (Ok tt) →
+        BaseComma x sep b → p.token.start < b.token.start → Heritage a (bases m sep) b (Ok tt)
+    next-clause : {m : Mark} {sep : Bool} {p b : Parser} →
+        Heritage a (bases m sep) p (Ok tt) → ClauseEnd m sep p b →
+        m.start < b.token.start → Heritage a clauses b (Ok tt)
+    bad-base : {m : Mark} {p b : Parser} {e : Diagnostic} →
+        Heritage a (bases m true) p (Ok tt) → predict.BaseStart p true →
+        Base p b (Err e) → Heritage a complete b (Err e)
+    base-stalled : {m : Mark} {sep : Bool} {p x b : Parser} {e : Diagnostic} →
+        Heritage a (bases m true) p (Ok tt) → predict.BaseStart p true → Base p x (Ok tt) →
+        BaseComma x sep b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Heritage a complete b (Err e)
+    bad-follower : {m : Mark} {sep : Bool} {b : Parser} {e : Diagnostic} →
+        Heritage a (bases m sep) b (Ok tt) → (sep ≡ true → predict.BaseStart b false) →
+        ¬ (predict.BaseEnd b.token.kind) → e ≡ issue b.token (cond sep 1109 1005) → Heritage a complete b (Err e)
+    clause-stalled : {m : Mark} {sep : Bool} {p b : Parser} {e : Diagnostic} →
+        Heritage a (bases m sep) p (Ok tt) → ClauseEnd m sep p b →
+        b.token.start ≤ m.start → e ≡ issue b.token 1128 → Heritage a complete b (Err e)
+    end-clauses : {b : Parser} → Heritage a clauses b (Ok tt) →
+        ¬ (HeritageKeyword b) → Heritage a complete b (Ok tt)
+
+abbrev pub BaseCalls : {a b : Parser} {r : Step} → Base a b r → Calls
+BaseCalls {a} {b} {r} (base-error _) = one (chain false false false a b r)
+BaseCalls {a} {r = r} (base-chain {p} _ end) =
+    both (one (chain false false false a p (Ok tt)))
+        (provided (¬ ((last p).kind ≡ 234)) (λ fresh.
+            guarded p.token.kind 30 (λ angle. one (type-arguments p (end.2 fresh angle).0 r))))
+
+abbrev pub HeritageCalls : {a : Parser} {phase : Phase} {b : Parser} {r : Step} →
+    Heritage a phase b r → Calls
+HeritageCalls initial = empty
+HeritageCalls (keyword pre _ _ _) = HeritageCalls pre
+HeritageCalls (next-base pre _ item _ _) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (next-clause pre _ _) = HeritageCalls pre
+HeritageCalls (bad-base pre _ item) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (base-stalled pre _ item _ _ _) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (bad-follower pre _ _ _) = HeritageCalls pre
+HeritageCalls (clause-stalled pre _ _ _) = HeritageCalls pre
+HeritageCalls (end-clauses pre _) = HeritageCalls pre

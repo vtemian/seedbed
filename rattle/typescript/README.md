@@ -621,6 +621,11 @@ member access, index, non-null assertion and invocation. The final
 decision to stop may itself require a speculative call. Omitting that
 decision broke replay even when every earlier suffix was preserved.
 
+[HeritageReplay](specs/HeritageReplay.antt) transports completed and
+failed `extends` and `implements` clauses. A base only needs another
+type-argument call when it has no instantiation node yet and the next
+token is `<`. Removing the token test broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
