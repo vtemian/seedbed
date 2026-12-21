@@ -788,6 +788,13 @@ identifier modes, the caller's missing-name code, the stop after a dot
 before `<`, errors on the right of a dot and every completed qualification.
 Using node kind 166 in place of QualifiedName (167) broke the loop proof.
 
+[SpecifierProof](specs/SpecifierProof.antt) shows that a named import
+or export list determines its final state and status. It follows up
+to three tokens after `type`, distinguishes `as` as a name from `as`
+introducing an alias and checks the local binding in import mode.
+Swapping import and export specifier kinds failed the final equality
+for a single item.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
