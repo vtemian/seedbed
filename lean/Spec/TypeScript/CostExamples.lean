@@ -17,6 +17,20 @@ example : count "x" (.look name ⋄ name) = 2 := by decide +kernel
 example : count "x" (.peek .normal ⋄ name) = 2 := by decide +kernel
 example : count ";" (.look name ⋄ name) = 1 := by decide +kernel
 
+private def sameLine : Probe Token :=
+  .validate (fun _ t => if t.precedingLineBreak then some t.span.start else none) name
+
+private def parse (text : String) (term : Probe Token) : Reply Token :=
+  eval (ascii text) (fun r _ _ => .fail (.pending r)) (.root .ts) 0 term
+
+example : width 2 sameLine = 1 := by decide +kernel
+example : count "\nx" sameLine = 1 := by decide +kernel
+example : count "\nx" (.choice sameLine name) = 1 := by decide +kernel
+example : count "\nx" (.choice (.attempt sameLine) name) = 2 := by decide +kernel
+example : parse " x" sameLine = parse " x" name := by decide +kernel
+example : parse "\nx" (.choice sameLine name) = .fail (.syntaxError 1) := by decide +kernel
+example : parse "\nx" (.choice (.attempt sameLine) name) = parse "\nx" name := by decide +kernel
+
 private def statement : Probe Token := .map Prod.fst (name ⋄ .cut (tok .semicolon))
 
 example : count "x" (.choice statement name) = 2 := by decide +kernel

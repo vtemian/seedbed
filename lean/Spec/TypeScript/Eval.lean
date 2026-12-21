@@ -78,6 +78,13 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
     match eval src call ctx pos a with
     | .fail reason => .fail reason
     | .hit x next trace => if f ctx x then .hit x next trace else .fail .miss
+  | _, .validate issue a =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason
+    | .hit x next trace =>
+      match issue ctx x with
+      | none => .hit x next trace
+      | some p => .fail (.syntaxError p)
   | _, .choice a b =>
     match eval src call ctx pos a with
     | .fail .miss => eval src call ctx pos b

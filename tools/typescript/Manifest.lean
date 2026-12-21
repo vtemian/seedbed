@@ -53,6 +53,7 @@ def ruleName (rule : Rule) : String := catalogue.2[rule.ctorIdx]'(by cases rule 
 private def stepText : Step → String
   | .scope value => s!"scope({scopeLabel value})"
   | .guard => "guard"
+  | .validate => "validate"
   | .look => "look"
   | .attempt => "attempt"
   | .cut => "cut"
@@ -102,6 +103,10 @@ example : sample (r := .statement) ⟨"expression", by decide⟩
 example : sample (r := .type) ⟨"reference", by decide⟩
     (.within .type (.guard (fun _ (t : Token) => t.kind == .less) (.peek .typeDelimiter))) =
     some ["scope(type):guard:typeDelimiter.peek"] := by decide +kernel
+
+example : sample (r := .unary_expression) ⟨"update", by decide⟩
+    (.validate (fun _ _ => some 0) (.seq (.ref .update_expression) (.look (.peek .normal)))) =
+    some ["validate:update_expression", "validate:look:normal.peek"] := by decide +kernel
 
 example : sample (r := .annotation) ⟨"colon", by decide⟩
     (.seq (.look (.within (.parameters .asyncGenerator) (.within .type (.ref .type)))) (.ref .type)) =

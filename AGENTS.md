@@ -749,6 +749,12 @@ Skipping and an ordinary miss both preserve the head's cursor and trace.
 Other failures propagate. The grammar graph marks only the tail's edges
 with `suffix`. See `Spec.TypeScript.Suffix` for the evaluator laws.
 
+`Form.validate` checks a successfully parsed value in its context.
+Returning `some p` reports a syntax error at byte `p`. Returning `none`
+preserves the value, cursor and trace. Validation adds no scanner calls.
+An ordinary choice propagates the error. A surrounding `attempt` allows
+another alternative. Use `guard` when a failed condition means a miss.
+
 `Initial.Cost.fileRequests` models scanner requests for one evaluation
 of `runFile`, including probes, retries, the last failed repetition and
 the EOF check. It uses the evaluator's replies to select the same branches.

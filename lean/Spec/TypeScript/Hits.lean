@@ -23,6 +23,31 @@ theorem eval_map_hit {f : α → β} :
   rw [eval]
   cases eval src call ctx pos a <;> simp [eq_comm, and_left_comm, and_comm]
 
+theorem eval_validate_hit {issue : Context → α → Option Nat} :
+    eval src call ctx pos (.validate issue a) = .hit x stop tr ↔
+      eval src call ctx pos a = .hit x stop tr ∧ issue ctx x = none := by
+  rw [eval]
+  cases eval src call ctx pos a with
+  | fail => simp
+  | hit v q first => cases h : issue ctx v <;> simp [h] <;> grind
+
+theorem eval_validate_error {issue : Context → α → Option Nat} {p : Nat} :
+    eval src call ctx pos (.validate issue a) = .fail (.syntaxError p) ↔
+      eval src call ctx pos a = .fail (.syntaxError p) ∨
+      ∃ v q trace, eval src call ctx pos a = .hit v q trace ∧ issue ctx v = some p := by
+  rw [eval]
+  cases eval src call ctx pos a with
+  | fail => simp
+  | hit v q first => cases h : issue ctx v <;> simp [h]
+
+theorem eval_validate_miss {issue : Context → α → Option Nat} :
+    eval src call ctx pos (.validate issue a) = .fail .miss ↔
+      eval src call ctx pos a = .fail .miss := by
+  rw [eval]
+  cases eval src call ctx pos a with
+  | fail => rfl
+  | hit v q first => cases h : issue ctx v <;> simp [h]
+
 theorem eval_cut_hit :
     eval src call ctx pos (.cut a) = .hit x stop tr ↔ eval src call ctx pos a = .hit x stop tr := by
   rw [eval_cut]

@@ -16,7 +16,8 @@ def advances {Out owner} (d : Ranks) : {α : Type} → Form Out owner α → Boo
   | _, .seq a b => advances d a || advances d b
   | _, .suffix _ a _ => advances d a
   | _, .choice a b => advances d a && advances d b
-  | _, .map _ a | _, .guard _ a | _, .tag _ a | _, .cut a | _, .attempt a => advances d a
+  | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .tag _ a | _, .cut a | _, .attempt a =>
+    advances d a
 
 def guarded {Out owner} (d : Ranks) (g : Grammar Out) (after : Bool) : {α : Type} → Form Out owner α → Bool
   | _, .here | _, .context | _, .peek _ | _, .tok _ _ | _, .name _ _ => true
@@ -25,7 +26,7 @@ def guarded {Out owner} (d : Ranks) (g : Grammar Out) (after : Bool) : {α : Typ
   | _, .seq a b | _, .suffix _ a b => guarded d g after a && guarded d g (after || advances d a) b
   | _, .choice a b => guarded d g after a && guarded d g after b
   | _, .many a => advances d a && guarded d g after a
-  | _, .map _ a | _, .guard _ a | _, .tag _ a | _, .cut a | _, .attempt a | _, .look a =>
+  | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .tag _ a | _, .cut a | _, .attempt a | _, .look a =>
     guarded d g after a
 
 def Settled {α : Type} (len p : Nat) (must : Bool) : Reply α → Prop

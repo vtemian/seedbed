@@ -24,6 +24,7 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | map {α β} (f : α → β) (a : Form Out owner α) : Form Out owner β
   | tag {α} (name : Alternative owner) (a : Form Out owner α) : Form Out owner α
   | guard {α} (f : Context → α → Bool) (a : Form Out owner α) : Form Out owner α
+  | validate {α} (issue : Context → α → Option Nat) (a : Form Out owner α) : Form Out owner α
   | choice {α} (a b : Form Out owner α) : Form Out owner α
   | look {α} (a : Form Out owner α) : Form Out owner Unit
   | attempt {α} (a : Form Out owner α) : Form Out owner α

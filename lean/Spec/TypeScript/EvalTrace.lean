@@ -81,7 +81,7 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
       · contradiction
       next v j xs he => cases h; exact ih c p hp _ _ xs he
     · contradiction
-  case guard _ _ ih =>
+  case guard _ _ ih | validate _ _ ih =>
     split at h
     · contradiction
     next v j xs he =>

@@ -28,7 +28,7 @@ def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) 
       | .fail .miss => requests src call charge ctx pos b
       | _ => 0
   | _, .tag name a => if enabled r name ctx then requests src call charge ctx pos a else 0
-  | _, .map _ a | _, .guard _ a | _, .look a | _, .attempt a | _, .cut a =>
+  | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .look a | _, .attempt a | _, .cut a =>
     requests src call charge ctx pos a
   | _, .many a =>
     gatherRequests (fun q => eval src call ctx q a)
@@ -51,7 +51,7 @@ def width (len : Nat) : {α : Type} → Form Out r α → Nat
   | _, .here | _, .context => 0
   | _, .peek _ | _, .tok _ _ | _, .name _ _ | _, .ref _ => 1
   | _, .seq a b | _, .suffix _ a b | _, .choice a b => width len a + width len b
-  | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a
+  | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a | _, .validate _ a
   | _, .look a | _, .attempt a | _, .cut a => width len a
   | _, .many a => (len + 1) * width len a
 
@@ -74,7 +74,8 @@ theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c 
     · exact Nat.zero_le _
     split <;> first | exact ib ctx _ | exact Nat.zero_le _
   case tag _ _ ih => split <;> first | exact ih ctx pos | exact Nat.zero_le _
-  case map _ _ ih | guard _ _ ih | look _ ih | attempt _ ih | cut _ ih => exact ih ctx pos
+  case map _ _ ih | guard _ _ ih | validate _ _ ih | look _ ih | attempt _ ih | cut _ ih =>
+    exact ih ctx pos
   case many _ ih =>
     rw [Nat.mul_assoc]
     exact Nat.le_trans (gatherRequests_bound (ih ctx) pos _)
