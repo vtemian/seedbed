@@ -97,7 +97,7 @@ parse_index_type	composition	derivation=Links.Index	Recursive type required in t
 infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
 parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	Signature child types, scanner determinism and JSDoc trivia
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	JSDoc signature children, contextual scans and uniqueness of type operands
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode

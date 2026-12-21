@@ -131,12 +131,12 @@ abbrev pub TypeClause : Type 1
 TypeClause = Parser → Parser → Step → Type 0
 
 abbrev pub Core : modules.NamedRule → (Mark → TypeClause) → (Mark → TypeClause) → (Mark → TypeClause) →
-    (Mark → TypeClause) → TypeClause
-Core refs obj tuple group tmpl a b r =
+    (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
+Core refs obj tuple group scan tmpl a b r =
     let m = mark a in
     Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
     ty.Asserts m a b r × modules.NamedBase refs m a b r × obj m a b r ×
-    (a.token.kind ≡ 23 → tuple m a b r) × group m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
+    (a.token.kind ≡ 23 → tuple m a b r) × group m a b r × ty.Literals m a b r × scan m a b r ×
     ty.InvalidBase a b r × (a.token.kind ≡ 16 → tmpl m a b r)
 
 pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
@@ -157,7 +157,7 @@ abbrev pub ObjectSyntax : Mark → TypeClause
 ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer methods.Mapped methods.TypeBody m a b r
 
 abbrev pub Atomic : TypeClause
-Atomic = Core modules.NamedSyntax ObjectSyntax ty.Tuple ty.Grouping (Template ty.Entry 205 false 204)
+Atomic = Core modules.NamedSyntax ObjectSyntax ty.Tuple ty.Grouping ty.Rescanned (Template ty.Entry 205 false 204)
 
 abbrev pub BaseSyntax : modules.Rule
 BaseSyntax (modules.function-test answer) a _ r =
@@ -1233,9 +1233,18 @@ TypeTemplateCalls (gram.template-brace {p} {b} pre _ _ _) = both (TypeSpanCalls 
 TypeTemplateCalls (gram.template-stalled {p} {x} pre _ _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
 TypeTemplateCalls (gram.template-tail {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
 
+abbrev NullableCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Nullable m a b r → Calls
+NullableCalls (ty.empty-question _ _) = empty
+NullableCalls (ty.unknown-type _ _ _) = empty
+NullableCalls (ty.nullable-type {p} {x} {r = r} _ _ _ _) = one (typed true p x r)
+
+abbrev Question : Parser → Type 0
+Question a = (a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61)
+
 abbrev AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
 AtomicCalls {a} {b} {r} d =
-    both (both (NamedCalls d.3) (guarded a.token.kind 16 (λ h. TypeTemplateCalls (d.10 h))))
+    both (both (NamedCalls d.3) (both (guarded a.token.kind 16 (λ h. TypeTemplateCalls (d.10 h)))
+            (provided (Question a) (λ h. NullableCalls (d.8.1 h)))))
         (both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
             (both (guarded a.token.kind 23 (λ h. TupleCalls (d.5 h)))
                 (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
@@ -2164,8 +2173,12 @@ TypeSpanPrefix a p = (d : gram.TemplatePrefix ty.Entry 205 false a p) × Satisfi
 abbrev pub TypeTemplate : Mark → TypeClause
 TypeTemplate m a b r = (d : Template ty.Entry 205 false 204 m a b r) × Satisfied (TypeTemplateCalls d)
 
+abbrev pub Rescanned : Mark → TypeClause
+Rescanned m a b r =
+    ty.Star a b r × (Question a → (d : ty.Nullable m a b r) × Satisfied (NullableCalls d))
+
 abbrev pub CoreType : TypeClause
-CoreType = Core NamedType ObjectType Tuple Grouping TypeTemplate
+CoreType = Core NamedType ObjectType Tuple Grouping Rescanned TypeTemplate
 
 abbrev pub NonNull : Mark → TypeClause
 NonNull = Bang CoreType
@@ -2416,7 +2429,7 @@ object-syntax d h = project-object (d h)
 core-syntax : {a b : Parser} {r : Step} → CoreType a b r → Atomic a b r
 core-syntax d =
     (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, (λ h. (d.5 h).0),
-        (λ h. (d.6.0 h).0, λ h. (d.6.1 h).0), d.7, d.8, d.9, λ h. (d.10 h).0)
+        (λ h. (d.6.0 h).0, λ h. (d.6.1 h).0), d.7, (d.8.0, λ h. (d.8.1 h).0), d.9, λ h. (d.10 h).0)
 
 bang-syntax : {m : Mark} {a b : Parser} {r : Step} → NonNull m a b r → Bang Atomic m a b r
 bang-syntax (bang-depth skip full same reason) = bang-depth skip full same reason
@@ -2541,7 +2554,7 @@ object-children (inr d) = d.2.1
 atomic-children : {a b : Parser} {r : Step} → (d : CoreType a b r) → Satisfied (AtomicCalls (core-syntax d))
 unfolding core-syntax object-syntax
 atomic-children d =
-    ((named-children d.3, λ h. (d.10 h).1),
+    ((named-children d.3, (λ h. (d.10 h).1, λ h. (d.8.1 h).1)),
      (λ h. object-children (d.4 h), (λ h. (d.5 h).1, (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1))))
 
 bang-children : {m : Mark} {a b : Parser} {r : Step} →

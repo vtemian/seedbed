@@ -661,7 +661,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures nested { p.old.token.kind ≡ 23 → links.Tuple mark p.old p.new result }
     ensures transition { links.Grouping mark p.old p.new result }
     ensures run { ty.Literals mark p.old p.new result }
-    ensures rescan { ty.Rescanned mark p.old p.new result }
+    ensures rescan { links.Rescanned mark p.old p.new result }
     ensures failure { ty.InvalidBase p.old p.new result }
     ensures template { p.old.token.kind ≡ 16 → links.TypeTemplate mark p.old p.new result }
     ensures bang { p.old.token.kind ≡ 54 → links.NonNull mark p.old p.new result }
