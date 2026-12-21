@@ -481,6 +481,29 @@ structure scanner.utf8.ScalarStep where
   value : Std.U32
   next : Std.Usize
 
+/-- [seedbed_typescript::scanner::run::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
+@[discriminant isize]
+inductive scanner.run.Run where
+| LineText : scanner.run.Run
+| BeforeBreak : scanner.run.Run
+| BeforeClose : scanner.run.Run
+
+/-- [seedbed_typescript::scanner::jsx::JsxText]
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 102:0-105:1
+    Visibility: public -/
+structure scanner.jsx.JsxText where
+  span : text.Span
+  all_white_spaces : Bool
+
+/-- [seedbed_typescript::scanner::jsx::JsxSpace]
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 52:0-56:1 -/
+@[discriminant isize]
+inductive scanner.jsx.JsxSpace where
+| Horizontal : scanner.jsx.JsxSpace
+| Multiline : scanner.jsx.JsxSpace
+| Text : scanner.jsx.JsxSpace
+
 /-- [seedbed_typescript::scanner::regexp::RegexpLiteral]
     Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 7:0-10:1
     Visibility: public -/
@@ -712,14 +735,6 @@ inductive scanner.keyword.WordClass where
 | FutureReserved : scanner.keyword.WordClass
 | Contextual : scanner.keyword.WordClass
 
-/-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
-@[discriminant isize]
-inductive scanner.run.Run where
-| LineText : scanner.run.Run
-| BeforeBreak : scanner.run.Run
-| BeforeClose : scanner.run.Run
-
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:0-27:1
     Visibility: public -/
@@ -764,21 +779,6 @@ structure parser.head.ArrowHead where
 inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
-
-/-- [seedbed_typescript::scanner::jsx::JsxSpace]
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 52:0-56:1 -/
-@[discriminant isize]
-inductive scanner.jsx.JsxSpace where
-| Horizontal : scanner.jsx.JsxSpace
-| Multiline : scanner.jsx.JsxSpace
-| Text : scanner.jsx.JsxSpace
-
-/-- [seedbed_typescript::scanner::jsx::JsxText]
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 102:0-105:1
-    Visibility: public -/
-structure scanner.jsx.JsxText where
-  span : text.Span
-  all_white_spaces : Bool
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1

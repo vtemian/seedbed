@@ -72,14 +72,26 @@ example : goalLexeme (ascii "{x}") 0 0 .jsxAttribute .tsx =
 example : goalLexeme (ascii ">>") 0 0 .jsxAttribute .tsx =
     .ok (.greater, 1, .plain) := by cbv
 
+def scanLeading (src : Source) (pos : Nat) (goal : Goal) : Except Diagnostic (List Trivia × Nat) :=
+  if goal = .jsxChild then .ok ([], pos) else leading src pos
+
 def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
   if src.length < pos then .error ⟨.invalidPosition, pos⟩
-  else match leading src pos with
+  else match scanLeading src pos goal with
     | .error d => .error d
     | .ok (items, start) =>
-      match lexeme src start goal mode with
+      match goalLexeme src pos start goal mode with
       | .error d => .error d
       | .ok (kind, stop, flags) => .ok ⟨kind, ⟨start, stop⟩, items, goal, flags⟩
+
+example : scan (ascii "<A> // </A>") 3 .jsxChild .tsx =
+    .ok ⟨.jsxText, ⟨3, 7⟩, [], .jsxChild, .plain⟩ := by decide +kernel
+example : scan (ascii "<A>{/*x*/} /*y*/</A>") 10 .jsxChild .tsx =
+    .ok ⟨.jsxText, ⟨10, 16⟩, [], .jsxChild, .plain⟩ := by decide +kernel
+example : scan (ascii "<A p='\\8'/>") 5 .jsxAttribute .tsx =
+    .ok ⟨.stringLiteral, ⟨5, 9⟩, [], .jsxAttribute, .plain⟩ := by decide +kernel
+example : scan (ascii "<A p= '\\8'/>") 5 .jsxAttribute .tsx =
+    .error ⟨.nonOctalDecimalEscape, 7⟩ := by decide +kernel
 
 example : scan (ascii "/x/g") 0 .normal .ts =
     .ok ⟨.slash, ⟨0, 1⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl

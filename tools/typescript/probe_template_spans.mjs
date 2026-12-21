@@ -25,8 +25,12 @@ for (const name of ['template.ts', 'template.tsx']) {
   function goals(raw, ordinary, overrides = {}) {
     const file = parse(name, 'x;/*🍐*/\n' + raw)
     const scan = scannerOracle(file, sourceView(file))
+    const child = raw.startsWith('}') ? 'error\tunexpectedJsxRightBrace\t11' :
+      raw.startsWith('>') ? 'error\tunexpectedJsxGreater\t11' :
+        ['jsxText', 2, 11 + Buffer.byteLength(raw.split('{', 1)[0]), 0, ''].join('\t')
     for (const goal of scannerGoals) {
-      assert.equal(scan(2, goal), overrides[goal] ?? ordinary, `${name} ${goal} ${raw}`)
+      const expected = goal === 'jsxChild' ? child : overrides[goal] ?? ordinary
+      assert.equal(scan(2, goal), expected, `${name} ${goal} ${raw}`)
     }
   }
   function token(kind, stop, ...flags) {

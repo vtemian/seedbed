@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Lexical.JsxText
 import Proofs.TypeScript.Lexical.Leading
 import Proofs.TypeScript.Lexical.Symbol
 import Proofs.TypeScript.Lexical.NameToken
@@ -125,6 +126,54 @@ theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : t
         rcases pair with ⟨⟨kind, stop⟩⟩ | e <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
           specLex, specFlagged, specLexeme, specFlags, TokenFlags.plain, Except.map]
+
+@[step]
+theorem jsx_child_lexeme_spec (src : Slice U8) (pos : Usize) :
+    jsx_child_lexeme src pos ⦃ r => specLex specFlagged r =
+      Initial.jsxChildLexeme (specSource src) pos.val ⦄ := by
+  unfold jsx_child_lexeme Initial.jsxChildLexeme
+  step as ⟨hit, hh⟩
+  rw [← hh]
+  cases hit with
+  | some pair =>
+    obtain ⟨kind, stop⟩ := pair
+    simp [specLex, specFlagged, specFlags, specLexeme, TokenFlags.plain]
+  | none =>
+    step as ⟨entry, he⟩
+    rw [← he]
+    rcases entry with (_ | t) | err <;>
+      simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        specLex, specFlagged, specTokenKind, specFlags, TokenFlags.plain, jsx.specText, specSpan]
+    split <;> simp_all
+
+@[step]
+theorem goal_lexeme_spec (src : Slice U8) (pos start : Usize) (goal : token.Goal) (mode : token.Mode) :
+    goal_lexeme src pos start goal mode ⦃ r => specLex specFlagged r =
+      Initial.goalLexeme (specSource src) pos.val start.val (specGoal goal) (specMode mode) ⦄ := by
+  unfold goal_lexeme Initial.goalLexeme
+  cases goal <;> simp [specGoal, UScalar.eq_equiv]
+  case JsxChild => exact jsx_child_lexeme_spec src start
+  case JsxAttribute =>
+    split
+    · step as ⟨entry, he⟩
+      rw [← he]
+      rcases entry with (_ | s) | err <;>
+        simp [core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+          specLex, specFlagged, specTokenKind, specFlags, TokenFlags.plain, specSpan]
+      exact lexeme_spec src start .JsxAttribute mode
+    · exact lexeme_spec src start .JsxAttribute mode
+  all_goals apply lexeme_spec
+
+@[step]
+theorem scan_goal_leading_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) :
+    scan_goal_leading src pos goal ⦃ r => specLex trivia.specLeading r =
+      Initial.scanLeading (specSource src) pos.val (specGoal goal) ⦄ := by
+  unfold scan_goal_leading Initial.scanLeading
+  cases goal <;> simp [specGoal]
+  case JsxChild => rfl
+  all_goals exact trivia.scan_leading_spec src pos
 
 @[step]
 theorem scan_correct (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :

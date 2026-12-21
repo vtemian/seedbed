@@ -100,7 +100,24 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   for (let id = ts.SyntaxKind.FirstPunctuation; id <= ts.SyntaxKind.LastPunctuation; id++) {
     if (id !== ts.SyntaxKind.HashToken) spellings.push(ts.tokenToString(id))
   }
+  const jsx = [
+    ['', 0], ['x\n', 0], ['π\n', 0], ['🍐\n', 0], ['@', 0], ['<A>', 3],
+    ['<A> // </A>', 3], ['<A>\r\n {x}', 3], ['<A>{/*x*/} /*y*/</A>', 10],
+    ['<A>{x}🍐&amp;{y}</A>', 6], ['<A>{x}</A>', 6], ['<A>/*', 3],
+    ['<A>🍐>π}', 3], ['<A>🍐}', 3], ['<A>🍐\n<<<<<<< branch', 3],
+    ['<A>🍐\n<<<<<<< branch', 8], ['<A p={x}/>', 5], ['<A p=<B/>/>', 5],
+    ['<A p=if-x/>', 5], ['<A p=#if-x/>', 5], ['<A p="🍐\r\n&amp;"/>', 5],
+    ['<A p="\\u0061\\u{62}"/>', 5], ['<A p=/*🍐\n*/"\\u0061\\u{62}"/>', 5],
+    ["<A p='\\8'/>", 5], ["<A p= '\\8'/>", 5], ["<A p='🍐\n", 5],
+  ]
+  function literal(text, target, child) {
+    return scannerGoals.map(goal => [text, 2, goal === 'jsxChild' ? child : target, goal])
+  }
   for (const suffix of ['ts', 'tsx']) {
+    for (const [text, pos] of jsx) {
+      const requests = scannerGoals.map(goal => [pos, goal])
+      files.push({ path: `probe${files.length}.${suffix}`, bytes: Buffer.from(text), requests })
+    }
     for (const spelling of spellings) {
       const bytes = Buffer.from(`x; /*🍐*/\n${spelling}`)
       const requests = scannerGoals.map(goal => [2, goal])
@@ -160,8 +177,7 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['0O7_7', 0, 'numericLiteral@0:5'],
       ['1\\u006e', 0, 'numericLiteral@0:1'],
       ['1_2n', 0, 'bigIntLiteral@0:4'],
-      ...scannerGoals.map(goal =>
-        ['x;/*🍐*/\n0xAB_CDn;', 2, 'bigIntLiteral@11:19', goal]),
+      ...literal('x;/*🍐*/\n0xAB_CDn;', 'bigIntLiteral@11:19', 'jsxText@2:20'),
       ['1π', 0, 'error:identifierAfterNumber@1'],
       ['1nfoo', 0, 'error:identifierAfterNumber@2'],
       ['1a\\u{61', 0, 'error:unexpectedEndOfText@7'],
@@ -178,11 +194,9 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['017', 0, 'error:legacyOctal@0'],
       ['018', 0, 'error:leadingZero@0'],
       ['x; /*🍐*/ 09', 2, 'error:leadingZero@12'],
-      ...scannerGoals.flatMap(goal => [
-        ['x; /*🍐*/\n"hi";', 2, 'stringLiteral@12:16', goal],
-        ['x; /*🍐*/\n"\\x41\\u0062\\u{63}";', 2, 'stringLiteral@12:30', goal],
-        ['x; /*🍐*/\n"\\u{110000', 2, 'error:unicodeOutOfRange@16', goal],
-      ]),
+      ...literal('x; /*🍐*/\n"hi";', 'stringLiteral@12:16', 'jsxText@2:17'),
+      ...literal('x; /*🍐*/\n"\\x41\\u0062\\u{63}";', 'stringLiteral@12:30', 'jsxText@2:25'),
+      ...literal('x; /*🍐*/\n"\\u{110000', 'error:unicodeOutOfRange@16', 'jsxText@2:15'),
       ["''", 0, 'stringLiteral@0:2'],
       ["'\0\u2028🍐'", 0, 'stringLiteral@0:10'],
       ["'a\\\r\nb'", 0, 'stringLiteral@0:7'],
@@ -204,17 +218,17 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
         requests: [[pos, goal, target]] })
     }
   }
-  for (const [text, pos, tsTarget, tsxTarget] of [
+  for (const [text, pos, tsTarget, tsxTarget, child = tsxTarget] of [
     ['</', 0, 'less@0:1', 'lessSlash@0:2'],
     ['</ ', 0, 'less@0:1', 'lessSlash@0:2'],
     ['<//', 0, 'less@0:1', 'lessSlash@0:2'],
-    ['</*', 0, 'less@0:1', 'less@0:1'],
+    ['</*', 0, 'less@0:1', 'less@0:1', 'lessSlash@0:2'],
     ['< /', 0, 'less@0:1', 'less@0:1'],
-    ['a /*α*/ </a>', 1, 'less@9:10', 'lessSlash@9:11'],
+    ['a /*α*/ </a>', 1, 'less@9:10', 'lessSlash@9:11', 'jsxText@1:9'],
   ]) {
     for (const suffix of ['ts', 'mts', 'cts', 'd.ts', 'd.mts', 'd.cts', 'd.css.ts', 'tsx']) {
       const target = suffix === 'tsx' ? tsxTarget : tsTarget
-      const requests = scannerGoals.map(goal => [pos, goal, target])
+      const requests = scannerGoals.map(goal => [pos, goal, goal === 'jsxChild' ? child : target])
       files.push({ path: `probe${files.length}.${suffix}`, bytes: Buffer.from(text), requests })
     }
   }

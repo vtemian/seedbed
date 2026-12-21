@@ -20,6 +20,8 @@ mod unicode;
 pub(crate) mod utf8;
 mod words;
 
+use alloc::vec::Vec;
+
 use self::keyword::lookup_word;
 use self::name::{IdentifierName, read_name};
 use self::run::{digit, name_start};
@@ -27,7 +29,7 @@ use self::trivia::scan_leading;
 use crate::error::LexError;
 use crate::source::{ByteStep, read_byte};
 use crate::text::Span;
-use crate::token::{Goal, Mode, Token, TokenFlags, TokenKind};
+use crate::token::{Goal, Mode, Token, TokenFlags, TokenKind, Trivia};
 
 #[must_use]
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
@@ -229,12 +231,59 @@ fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
     Ok((kind, stop, plain))
 }
 
+fn jsx_child_lexeme(bytes: &[u8], pos: usize) -> FlaggedLexeme {
+    let plain = TokenFlags {
+        fixed: false,
+        braced: false,
+    };
+    if let Some((kind, stop)) = jsx::scan_jsx_delimiter(bytes, pos) {
+        return Ok((kind, stop, plain));
+    }
+    let Some(text) = jsx::scan_jsx_text(bytes, pos)? else {
+        return Ok((TokenKind::Eof, pos, plain));
+    };
+    let kind = if text.all_white_spaces {
+        TokenKind::JsxTextAllWhiteSpaces
+    } else {
+        TokenKind::JsxText
+    };
+    Ok((kind, text.span.stop, plain))
+}
+
+fn goal_lexeme(bytes: &[u8], pos: usize, start: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
+    if matches!(goal, Goal::JsxChild) {
+        return jsx_child_lexeme(bytes, start);
+    }
+    if matches!(goal, Goal::JsxAttribute)
+        && pos == start
+        && let Some(span) = jsx::scan_jsx_attribute_string(bytes, start)?
+    {
+        let plain = TokenFlags {
+            fixed: false,
+            braced: false,
+        };
+        return Ok((TokenKind::StringLiteral, span.stop, plain));
+    }
+    lexeme(bytes, start, goal, mode)
+}
+
+fn scan_goal_leading(
+    bytes: &[u8],
+    pos: usize,
+    goal: Goal,
+) -> Result<(Vec<Trivia>, usize), LexError> {
+    if matches!(goal, Goal::JsxChild) {
+        return Ok((Vec::new(), pos));
+    }
+    scan_leading(bytes, pos)
+}
+
 pub fn scan(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Result<Token, LexError> {
     if bytes.len() < pos {
         return Err(LexError::InvalidPosition { offset: pos });
     }
-    let (leading, start) = scan_leading(bytes, pos)?;
-    let (kind, stop, flags) = lexeme(bytes, start, goal, mode)?;
+    let (leading, start) = scan_goal_leading(bytes, pos, goal)?;
+    let (kind, stop, flags) = goal_lexeme(bytes, pos, start, goal, mode)?;
     Ok(Token {
         kind,
         span: Span { start, stop },
@@ -248,7 +297,7 @@ pub fn scan(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Result<Token, L
 mod tests {
     use core::mem::discriminant;
 
-    use crate::Goal::{JsxTag, Normal, Regex, TypeDelimiter};
+    use crate::Goal::{JsxAttribute, JsxChild, JsxTag, Normal, Regex, TypeDelimiter};
     use crate::Mode::{Ts, Tsx};
     use crate::{Goal, LexError, Mode, TokenKind, TriviaKind, scan, scan_line_terminator_sequence};
 
@@ -299,6 +348,94 @@ mod tests {
         assert_eq!((token.span.start, token.span.stop), (pos, stop));
         assert!(token.leading.is_empty());
         assert!(!token.flags.fixed && !token.flags.braced);
+    }
+
+    #[test]
+    fn jsx_children_resume_at_the_byte_after_the_container() {
+        let src = b"<A>{/*x*/} /*y*/</A>";
+        check(src, 3, JsxChild, Tsx, (TokenKind::LeftBrace, 4));
+        let Ok(close) = scan(src, 4, Normal, Tsx) else {
+            panic!("expected closing brace after comment");
+        };
+        assert!(close.kind == TokenKind::RightBrace);
+        assert_eq!((close.span.start, close.span.stop), (9, 10));
+        assert_eq!(close.leading.len(), 1);
+        assert!(matches!(
+            close.leading[0].kind,
+            TriviaKind::BlockComment { .. }
+        ));
+        check(
+            src,
+            close.span.stop,
+            JsxChild,
+            Tsx,
+            (TokenKind::JsxText, 16),
+        );
+        check(src, 16, JsxChild, Tsx, (TokenKind::LessSlash, 18));
+    }
+
+    #[test]
+    fn jsx_child_text_owns_whitespace_and_comment_spellings() {
+        for mode in [Ts, Tsx] {
+            check(b"<A> // </A>", 3, JsxChild, mode, (TokenKind::JsxText, 7));
+            check(
+                b"<A>\r\n {x}",
+                3,
+                JsxChild,
+                mode,
+                (TokenKind::JsxTextAllWhiteSpaces, 6),
+            );
+            check(b"</*", 0, JsxChild, mode, (TokenKind::LessSlash, 2));
+            check(b"/*", 0, JsxChild, mode, (TokenKind::JsxText, 2));
+            assert!(matches!(
+                scan(b"<A> // }", 3, JsxChild, mode),
+                Err(LexError::UnexpectedJsxRightBrace { offset: 7 })
+            ));
+        }
+    }
+
+    #[test]
+    fn jsx_attribute_quotes_are_raw_only_without_leading_trivia() {
+        for mode in [Ts, Tsx] {
+            check(
+                br"'\u{41}'",
+                0,
+                JsxAttribute,
+                mode,
+                (TokenKind::StringLiteral, 8),
+            );
+            check(
+                br"<A p='\8'/>",
+                5,
+                JsxAttribute,
+                mode,
+                (TokenKind::StringLiteral, 9),
+            );
+            assert!(matches!(
+                scan(br"<A p= '\8'/>", 5, JsxAttribute, mode),
+                Err(LexError::NonOctalDecimalEscape { offset: 7 })
+            ));
+            let Ok(item) = scan(b"/*\n*/'\\u0041\\u{42}'", 0, JsxAttribute, mode) else {
+                panic!("expected ordinary string after trivia");
+            };
+            assert!(item.kind == TokenKind::StringLiteral);
+            assert_eq!((item.span.start, item.span.stop), (5, 19));
+            assert!(item.flags.fixed && item.flags.braced);
+            assert!(item.preceding_line_break());
+            check(b"{x}", 0, JsxAttribute, mode, (TokenKind::LeftBrace, 1));
+            check(b">>", 0, JsxAttribute, mode, (TokenKind::Greater, 1));
+        }
+    }
+
+    #[test]
+    fn jsx_goals_distinguish_eof_from_an_invalid_offset() {
+        for goal in [JsxChild, JsxAttribute] {
+            check(b"x", 1, goal, Tsx, (TokenKind::Eof, 1));
+            assert!(matches!(
+                scan(b"x", 2, goal, Tsx),
+                Err(LexError::InvalidPosition { offset: 2 })
+            ));
+        }
     }
 
     #[test]

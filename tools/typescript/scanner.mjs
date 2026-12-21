@@ -8,6 +8,7 @@ const k = ts.SyntaxKind
 export const scannerGoals = Object.freeze([
   'normal', 'regex', 'typeDelimiter', 'jsxTag',
   'templateStart', 'templateContinuation', 'taggedTemplateContinuation',
+  'jsxChild', 'jsxAttribute',
 ])
 
 const tokens = {

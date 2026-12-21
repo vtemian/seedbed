@@ -92,7 +92,11 @@ theorem scan_break {src : Source} {pos : Nat} {goal : Goal} {mode : Mode} {t : T
       split at h
       · contradiction
       · cases h
-        exact leading_break he
+        unfold scanLeading at he
+        split at he
+        · cases he
+          exact ⟨by simp [Token.precedingLineBreak], fun _ _ lo hi => False.elim (Nat.not_lt_of_ge lo hi)⟩
+        · exact leading_break he
 
 end Initial
 end Spec.TypeScript

@@ -2,6 +2,17 @@ import Spec.TypeScript.Lexical.Lexeme
 
 namespace Spec.TypeScript.Initial
 
+private theorem scanLeading_valid {src : Source} {pos start : Nat} {goal : Goal} {items : List Trivia}
+    (hp : pos ≤ src.length) (h : scanLeading src pos goal = .ok (items, start)) :
+    Covers src.length pos start (items.map Trivia.span) ∧
+    (∀ a ∈ items, a.span.start < a.span.stop) ∧ start ≤ src.length := by
+  unfold scanLeading at h
+  split at h
+  · cases h
+    exact ⟨⟨rfl, hp⟩, by simp, hp⟩
+  · obtain ⟨hc, hw, hs, _⟩ := leading_valid hp h
+    exact ⟨hc, hw, hs⟩
+
 theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode : Mode}
     (h : scan src pos goal mode = .ok t) :
     Token.ValidAt src.length pos t ∧ t.goal = goal ∧ (t.kind ≠ .eof → pos < t.span.stop) := by
@@ -16,8 +27,8 @@ theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode : 
       · contradiction
       next kind stop flags hk =>
         cases h
-        obtain ⟨hc, hw, hs, _⟩ := leading_valid (Nat.le_of_not_gt hp) hl
-        obtain ⟨ha, hb, hv⟩ := lexeme_valid hs hk
+        obtain ⟨hc, hw, hs⟩ := scanLeading_valid (Nat.le_of_not_gt hp) hl
+        obtain ⟨ha, hb, hv⟩ := goalLexeme_valid hs hk
         refine ⟨⟨hc.append ⟨rfl, ha, rfl, hb⟩, hw, ?_⟩, rfl, ?_⟩
         · split at hv
           next he => simp [he, hv.1, hv.2]
@@ -55,7 +66,17 @@ theorem scan_at_end (src : Source) (goal : Goal) (mode : Mode) :
   have hl : leading src src.length = .ok ([], src.length) := by
     rw [leading]
     split <;> simp_all
-  simp [scan, hl, lexeme, hr]
+  simp [scan, scanLeading, hl, goalLexeme_end]
+
+theorem scan_jsx_child {src : Source} {pos : Nat} {t : Token} {mode : Mode}
+    (h : scan src pos .jsxChild mode = .ok t) : t.span.start = pos ∧ t.leading = [] := by
+  simp only [scan, scanLeading, ite_true] at h
+  split at h
+  · contradiction
+  split at h
+  · contradiction
+  · cases h
+    exact ⟨rfl, rfl⟩
 
 def replay (src : Source) (pos : Nat) (goals : List Goal) (mode : Mode) :
     Option (List Token) :=
