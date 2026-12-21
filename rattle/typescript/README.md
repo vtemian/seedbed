@@ -814,6 +814,11 @@ It compares the source, both parentheses and the final semicolon,
 including early errors. Substituting the import-equals wrapper for
 the external reference wrapper failed the tree comparison.
 
+[ImportClauseProof](specs/ImportClauseProof.antt) compares the optional
+default binding, comma, namespace or named list, and required `from`.
+The proof checks the clause wrapper before consuming `from`. Asking
+for `as` there instead failed on the final token expectation.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
