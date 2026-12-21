@@ -138,4 +138,5 @@ pub mod RegexProof
 pub mod JsxNameProof
 pub mod JsxTagProof
 pub mod JsxExpressionProof
+pub mod JsxAttributeProof
 pub mod Induction

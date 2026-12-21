@@ -997,6 +997,13 @@ closing brace given recursive sequence agreement. Swapping the
 spread attribute and ordinary expression node kinds in Rattle broke
 the closing proof.
 
+[JsxAttributeProof](specs/JsxAttributeProof.antt) compares the
+entire attribute list, including quoted values, empty lists, spread
+attributes, nested elements, expression values and failure to advance.
+It uses agreement of recursive sequence and JSX calls. Starting an
+empty list at the following token instead of the previous token end
+failed the Rattle proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
