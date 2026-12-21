@@ -90,4 +90,5 @@ pub mod AssignmentProof
 pub mod IterationProof
 pub mod SwitchProof
 pub mod FieldProof
+pub mod MemberLook
 pub mod Induction

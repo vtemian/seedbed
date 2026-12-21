@@ -720,6 +720,11 @@ node. Skipping restoration of the async, generator and `no_in` flags after a suc
 initializer failed at the field terminator. The same module proves the index signature
 sequence of bracketed parameters, annotation and member end for use in classes and types.
 
+[MemberLook](specs/MemberLook.antt) proves agreement for static blocks, accessors, index
+signatures and the start of class and type members. The maximal modifier scan tracks the
+token, preceding line break and whether it consumed a modifier. Omitting that last flag
+from the scan step broke uniqueness of the lookahead state.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
