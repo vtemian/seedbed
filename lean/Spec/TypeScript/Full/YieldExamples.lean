@@ -39,4 +39,41 @@ example : failure ordinary "yield +x" = some .miss := by decide +kernel
 example : failure ordinary "yield* x" = some .miss := by decide +kernel
 example : failure generator "yield*;" = some (.syntaxError 6) := by decide +kernel
 
+private def expr (ctx : Initial.Context) (text : String) (pos : Nat := 0) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 64 .expression ctx pos
+
+private def yieldMarks (tr : Initial.Derivation) : List Initial.Mark :=
+  tr.marks.filter fun m =>
+    m.rule == .yield_expression || (m.rule == .assignment_expression && m.label == "yield")
+
+example : (match expr generator "yield x=y,z" with
+    | .hit n 11 tr =>
+      n.preorder.map Node.kind == [.binaryExpression, .yieldExpression, .binaryExpression,
+        .identifier, .equalsToken, .identifier, .commaToken, .identifier] &&
+      yieldMarks tr == [⟨.assignment_expression, "yield", 0, 9⟩, ⟨.yield_expression, "value", 0, 9⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match expr generator "x = yield* yield y" with
+    | .hit n 18 tr =>
+      n.preorder.map Node.kind == [.binaryExpression, .identifier, .equalsToken, .yieldExpression,
+        .asteriskToken, .yieldExpression, .identifier] &&
+      yieldMarks tr == [⟨.assignment_expression, "yield", 3, 18⟩, ⟨.yield_expression, "delegate", 3, 18⟩,
+        ⟨.assignment_expression, "yield", 10, 18⟩, ⟨.yield_expression, "value", 10, 18⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match expr ordinary "yield in x" with
+    | .fail (.syntaxError 5) => true
+    | _ => false) = true := by decide +kernel
+
+example : (match expr ordinary "x + yield in y" with
+    | .hit n 14 tr => (yieldMarks tr).isEmpty &&
+      n.preorder.map Node.kind == [.binaryExpression, .binaryExpression, .identifier, .plusToken,
+        .identifier, .inKeyword, .identifier]
+    | _ => false) = true := by decide +kernel
+
+example : (match expr (generator.enter .disallowIn) "for(yield in x)" 4 with
+    | .hit n 9 tr => n.kind == .yieldExpression && n.flags.disallowIn && n.children.isEmpty &&
+      yieldMarks tr == [⟨.assignment_expression, "yield", 4, 9⟩, ⟨.yield_expression, "bare", 4, 9⟩]
+    | _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.YieldExamples

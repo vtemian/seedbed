@@ -53,7 +53,7 @@ def conditionalExpression : Body .conditional_expression Node :=
           (.seq (.cut (.within .conditionalTrue (.ref .assignment_expression)))
             (.seq (.cut (tok .colon)) (.cut (.ref .assignment_expression))))))))
 
-def assignmentExpression : Body .assignment_expression Node :=
+def assignmentFallback : Body .assignment_expression Node :=
   .mapWithContext (fun ctx (head, rest) =>
     match rest with
     | none => head
@@ -62,6 +62,9 @@ def assignmentExpression : Body .assignment_expression Node :=
       (.tag ⟨"conditional", by decide⟩ (.ref .conditional_expression))
       (.tag ⟨"assign", by decide⟩
         (.seq (.ref .assignment_operator) (.cut (.ref .assignment_expression)))))
+
+def assignmentExpression : Body .assignment_expression Node :=
+  .choice (.tag ⟨"yield", by decide⟩ (.ref .yield_expression)) assignmentFallback
 
 def expression : Body .expression Node :=
   .within .expression (binaryLevel ⟨"assignment", by decide⟩ (.ref .assignment_expression)

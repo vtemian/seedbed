@@ -7,7 +7,6 @@ array_element.elision
 array_element.spread
 array_elements.list
 array_literal.brackets
-assignment_expression.yield
 binding_element.elision
 binding_element.item
 binding_name.array

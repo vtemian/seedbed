@@ -351,7 +351,7 @@ private def awaitCases : IO (Array Json) := do
           ("marks", toJson (marks.map markJson))])
   return cases
 
-private def yieldCases : IO (Array Json) := do
+private def yieldCases (direct : Bool) : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     for (fn, context, head) in functions do
@@ -361,18 +361,29 @@ private def yieldCases : IO (Array Json) := do
                        "yield /*x*/ *\n x", "yield x=y", "yield 0n", "yield/*\n*/x"]
       let extra := if fn == .generator || fn == .asyncGenerator then
           ["yield /=x/g", "yield (a,b)", "yield /*🍐*/ * /*x*/ x", "yield ++x"] else []
-      for input in examples ++ extra do
+      let chains := ["yield x=y,z", "x = yield y", "a?yield x:yield y", "yield yield x",
+                     "yield x = yield y", "yield +x", "yield /x/g", "yield\nx", "(yield) ** 2"]
+      let more := if fn == .generator || fn == .asyncGenerator then
+          ["yield* yield x", "yield* x=y,z"] else ["x + yield in y", "yield\nin y"]
+      let inputs := if direct then examples ++ extra else chains ++ more
+      for input in inputs do
         let text := before ++ " /*🍐*/ " ++ input ++ ";}"
         let src := Spec.Lexical.utf8_text text
         let name := s!"yield{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
-        let (tree, trace, marks) ← match Initial.run grammar src (ranks.fuel src) .yield_expression ctx pos with
-          | .fail .miss => pure (Json.null, [], [])
+        let run := Initial.run grammar src (ranks.fuel src)
+        let parsed : Initial.Reply Node :=
+          if direct then run .yield_expression ctx pos else run .expression ctx pos
+        let (tree, trace, marks) ← match parsed with
+          | .fail .miss =>
+            unless direct do throw (IO.userError s!"Missing expression in {text}")
+            pure (Json.null, [], [])
           | .fail _ => throw (IO.userError s!"Unexpected yield failure in {text}")
           | .hit n stop tr => do
             unless n.span.stop == stop do throw (IO.userError s!"Mismatched end in {text}")
-            let marks := tr.marks.filter fun m => m.rule == .yield_expression
+            let marks := tr.marks.filter fun m =>
+              m.rule == .yield_expression || m.rule == .assignment_expression && m.label == "yield"
             pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), marks.map markJson)
         cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
           ("context", .str context), ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
@@ -426,5 +437,5 @@ def main : IO Unit := do
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("powerErrors", .arr (← powerErrors)),
     ("awaits", .arr (← awaitCases)),
-    ("yields", .arr (← yieldCases)),
+    ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

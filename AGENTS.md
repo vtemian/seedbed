@@ -149,10 +149,10 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 120 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 121 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, simple property names, updates, unary and binary expressions,
-grouping, comma expressions, assignments and conditionals. Ten alternatives have both
+grouping, comma expressions, assignments, conditionals and yield. Ten alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 458 alternatives across 125 rules, including the lexical rules and the duplicate
@@ -161,10 +161,10 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for arrays, objects, bindings,
-templates, argument lists and yield. Array and binding elements can be
+templates and argument lists. Array and binding elements can be
 elisions. Call arguments cannot. The `array_elements` and `property_list`
 results contain the inner list. The `arguments` result also retains the
-parentheses. Track bare, ordinary and delegating yield separately.
+parentheses.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
 token trace including goals and leading trivia. Delimited lists have an outer range
@@ -856,11 +856,17 @@ retains the outer restriction. Both arms call `assignment_expression`,
 so `a?b:c?d:e` nests the second conditional in the false arm.
 The direct probes compare these expressions in TS, TSX and declaration files.
 
-`Full.assignmentExpression` tries an assignment suffix only when the
+`Full.assignmentExpression` tries yield first. `assignment_hit` proves
+that only a miss permits the conditional and assignment alternatives.
+The operand of a yield is itself an assignment expression. In
+`yield x=y,z`, the comma belongs to the enclosing expression. In
+`x + yield in y` outside a generator, `yield` is an identifier.
+
+`Full.assignmentFallback` tries an assignment suffix only when the
 head's kind passes `Kind.isLeftHandSide`. This is a raw parse decision.
 For example, `1 = b` parses and needs a later target check. In `a+b=c`
 the expression ends before `=`. A recognized operator commits to a
-recursive assignment on the right. `assignment_hit` proves that a
+recursive assignment on the right. `assignmentFallback_hit` proves that a
 successful parse either stops on a disabled or absent operator or uses
 that recursive result as the right child. The tree probes compare all 16 × 16
 ordered pairs in each dialect and check the head predicate on every

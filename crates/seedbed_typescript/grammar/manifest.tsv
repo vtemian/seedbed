@@ -16,7 +16,7 @@ arrow_function.generic	ts,tsx	33	initial	attempt:guard:type_parameters,attempt:p
 assignment_expression.arrow	ts,tsx	31	initial	arrow_function
 assignment_expression.assign	ts,tsx	31	full	suffix:assignment_operator,suffix:cut:assignment_expression
 assignment_expression.conditional	ts,tsx	31	shared	conditional_expression|conditional_expression
-assignment_expression.yield	ts,tsx	31	pending	-
+assignment_expression.yield	ts,tsx	31	full	yield_expression
 assignment_operator.ampersand	ts,tsx	31	full	normal.ampersandAssign
 assignment_operator.bar	ts,tsx	31	full	normal.barAssign
 assignment_operator.caret	ts,tsx	31	full	normal.caretAssign

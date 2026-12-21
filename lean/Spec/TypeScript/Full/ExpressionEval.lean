@@ -32,8 +32,8 @@ open Initial
 
 variable {src : Source} {ctx : Context} {pos stop d : Nat} {tr : Derivation} {value : Node}
 
-theorem assignment_hit (hit :
-    run grammar src (d + 1) .assignment_expression ctx pos = .hit value stop tr) :
+theorem assignmentFallback_hit (hit :
+    eval src (run grammar src d) ctx pos assignmentFallback = .hit value stop tr) :
     (∃ headTrace, run grammar src d .conditional_expression ctx pos = .hit value stop headTrace ∧
       (value.kind.isLeftHandSide = false ∨ run grammar src d .assignment_operator ctx stop = .fail .miss)) ∨
     ∃ head op right q p first middle last,
@@ -41,7 +41,6 @@ theorem assignment_hit (hit :
       head.kind.isLeftHandSide = true ∧ run grammar src d .assignment_operator ctx q = .hit op p middle ∧
       run grammar src d .assignment_expression ctx p = .hit right stop last ∧
       value = Node.binaryWithToken ctx head op right := by
-  change eval src (run grammar src d) ctx pos assignmentExpression = _ at hit
   obtain ⟨⟨head, tail⟩, h, rfl⟩ := eval_mapWithContext_hit.mp hit
   cases tail with
   | none =>
@@ -66,5 +65,22 @@ theorem assignment_hit (hit :
     obtain ⟨_, _, hs, _⟩ := eval_tag_hit.mp ht
     obtain ⟨p, middle, last, ho, hr, _⟩ := eval_seq_hit.mp hs
     exact .inr ⟨head, op, right, q, p, first, middle, last, hc, allow, ho, eval_cut_hit.mp hr, rfl⟩
+
+theorem assignment_hit (hit :
+    run grammar src (d + 1) .assignment_expression ctx pos = .hit value stop tr) :
+    (∃ inner, run grammar src d .yield_expression ctx pos = .hit value stop inner ∧
+      tr = { inner with marks := ⟨.assignment_expression, "yield", pos, stop⟩ :: inner.marks }) ∨
+    (run grammar src d .yield_expression ctx pos = .fail .miss ∧
+      eval src (run grammar src d) ctx pos assignmentFallback = .hit value stop tr) := by
+  change eval src (run grammar src d) ctx pos assignmentExpression = _ at hit
+  rw [assignmentExpression, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref] at hit
+  cases hy : run grammar src d .yield_expression ctx pos with
+  | fail reason =>
+    cases reason <;> simp [hy, markReply, choiceReply] at hit
+    exact .inr ⟨rfl, hit⟩
+  | hit y q inner =>
+    simp [hy, markReply, choiceReply] at hit
+    obtain ⟨rfl, rfl, rfl⟩ := hit
+    exact .inl ⟨inner, rfl, rfl⟩
 
 end Spec.TypeScript.Full
