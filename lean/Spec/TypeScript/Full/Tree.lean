@@ -43,6 +43,7 @@ inductive Kind where
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
+  | prefixUnaryExpression | postfixUnaryExpression
   | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
   | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
   | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
@@ -62,6 +63,9 @@ def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression => [.child "expression"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
+  | .prefixUnaryExpression =>
+    [.token "operator" [.increment, .decrement, .plus, .minus, .tilde, .bang], .child "operand"]
+  | .postfixUnaryExpression => [.token "operator" [.increment, .decrement], .child "operand"]
   | .conditionalExpression =>
     [.child "condition", .child "questionToken", .child "whenTrue", .child "colonToken",
      .child "whenFalse", .derived "flowNodeWhenFalse" .absent, .derived "flowNodeWhenTrue" .absent]

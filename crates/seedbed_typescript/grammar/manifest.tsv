@@ -405,10 +405,10 @@ unary_expression.void	ts,tsx	29	pending	-
 unicode_escape.braced	ts,tsx	8	lexical	-
 unicode_escape.fixed	ts,tsx	8	lexical	-
 update_expression.operand	ts,tsx	29	full	left_hand_side
-update_expression.post_decrement	ts,tsx	29	pending	-
-update_expression.post_increment	ts,tsx	29	pending	-
-update_expression.pre_decrement	ts,tsx	29	pending	-
-update_expression.pre_increment	ts,tsx	29	pending	-
+update_expression.post_decrement	ts,tsx	29	full	guard:normal.decrement
+update_expression.post_increment	ts,tsx	29	full	guard:normal.increment
+update_expression.pre_decrement	ts,tsx	29	full	normal.decrement,cut:left_hand_side
+update_expression.pre_increment	ts,tsx	29	full	normal.increment,cut:left_hand_side
 utf8_sequence.ascii	ts,tsx	7	lexical	-
 utf8_sequence.four_byte	ts,tsx	7	lexical	-
 utf8_sequence.three_byte	ts,tsx	7	lexical	-

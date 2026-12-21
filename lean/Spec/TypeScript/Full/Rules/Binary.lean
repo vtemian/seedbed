@@ -1,17 +1,10 @@
 import Spec.TypeScript.Fold
 import Spec.TypeScript.Full.Operator
-import Spec.TypeScript.Full.Rules.Atoms
+import Spec.TypeScript.Full.Rules.Update
 
 namespace Spec.TypeScript.Full
 
 open Initial (opt tok)
-
-def leftHandSide : Body .left_hand_side Node :=
-  .choice (.tag ⟨"super", by decide⟩ (.ref .super_expression))
-    (.tag ⟨"primary", by decide⟩ (.ref .primary_expression))
-
-def updateExpression : Body .update_expression Node :=
-  .tag ⟨"operand", by decide⟩ (.ref .left_hand_side)
 
 def unaryExpression : Body .unary_expression Node :=
   .tag ⟨"update", by decide⟩ (.ref .update_expression)

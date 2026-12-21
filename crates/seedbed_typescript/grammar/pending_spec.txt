@@ -14,7 +14,3 @@ unary_expression.plus
 unary_expression.tilde
 unary_expression.typeof
 unary_expression.void
-update_expression.post_decrement
-update_expression.post_increment
-update_expression.pre_decrement
-update_expression.pre_increment

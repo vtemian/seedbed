@@ -180,7 +180,9 @@ private def expressionCases : IO (Array Json) := do
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
            "/*π*/ ((a /*2*/ , b)) /*a*/ ? c /*b*/ : d", "a ? /x/g : /y/u", "a?.3:0",
            "a=b=c,d", "a??=b?c=d:e=f", "a=b?c:d=e,f,g", "1 = b", "/x/ = b", "(a+b) = b",
-           "a\n >>>= b", "a /*x*/ =\n b += c", "\\u0079ield = x"]
+           "a\n >>>= b", "a /*x*/ =\n b += c", "\\u0079ield = x",
+           "++x", "x++", "--x", "x--", "++(x++)", "(x++)--", "++x ** y", "x-- ** y",
+           "x/*🍐*/--", "++\nx", "++1", "++/x/", "x\u0085++", "a+++b", "a---b"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")

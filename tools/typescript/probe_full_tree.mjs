@@ -113,17 +113,27 @@ assert.equal(missingAssignments.size, 0, `Missing assignments for ${[...missingA
 
 for (const [text, code, start] of [
   ['a+b=c', 1005, 3], ['a?b:c+d=e', 1005, 7], ['a=', 1109, 2], ['a=b=', 1109, 4], ['a>>>=', 1109, 5],
+  ['++-x', 1109, 2],
 ]) {
-  const file = parse('assignment.ts', text)
+  const file = parse('expression.ts', text)
   assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start]), [[code, start]], text)
 }
+
+const splitUpdate = parse('update.ts', 'x\n++y')
+assert.deepEqual(splitUpdate.parseDiagnostics, [])
+assert.deepEqual(splitUpdate.statements.map(s => [s.expression.kind, s.expression.getText()]),
+  [[k.Identifier, 'x'], [k.PrefixUnaryExpression, '++y']])
 
 const expressionMarks = new Map([
   [k.ParenthesizedExpression, 'primary_expression.group'],
   [k.CommaToken, 'expression.comma'],
   [k.QuestionToken, 'conditional_expression.ternary'],
 ])
-const expressionIds = new Set(expressionMarks.values())
+const updateMarks = new Map([
+  [k.PlusPlusToken, ['update_expression.pre_increment', 'update_expression.post_increment']],
+  [k.MinusMinusToken, ['update_expression.pre_decrement', 'update_expression.post_decrement']],
+])
+const expressionIds = new Set([...expressionMarks.values(), ...updateMarks.values()].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
   const file = parse(name, text)
@@ -140,7 +150,8 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
   const expected = []
   const goals = []
   function visit(n) {
-    const id = expressionMarks.get(n.kind)
+    const update = updateMarks.get(n.kind)
+    const id = update ? update[ts.isPrefixUnaryExpression(n.parent) ? 0 : 1] : expressionMarks.get(n.kind)
     if (id) {
       const owner = ts.isParenthesizedExpression(n) ? n : n.parent
       expected.push([id, view.offset(n.getFullStart()), view.offset(owner.end)])
@@ -342,6 +353,16 @@ for (const { name, text, flags } of contexts) {
 }
 
 let mutations = 0
+for (const text of ['++x', 'x++']) {
+  const sample = expressions.find(s => s.text === text)
+  assert.ok(sample, text)
+  const file = parse(sample.name, text)
+  const node = file.statements[0].expression
+  node.operator = k.MinusMinusToken
+  assert.notDeepEqual(projectFull(file, layouts, node), sample.tree, text)
+  mutations++
+}
+
 function reject(name, change) {
   const sample = fixtures.get(name)
   assert.ok(sample, name)

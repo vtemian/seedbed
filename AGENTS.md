@@ -149,9 +149,9 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 104 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 108 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, simple property names, binary expressions,
+primary expression atoms, simple property names, updates, binary expressions,
 grouping, comma expressions, assignments and conditionals. Ten alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -794,6 +794,13 @@ each operator between two identifier references and calls `Node.binary`
 directly. It compares all three children and their tokens in both modes.
 In `((a,b))?x:y` retain the two parenthesized expressions and the comma,
 question and colon tokens. The conditional's two flow fields are absent.
+
+`Full.updateExpression` takes one prefix or one same-line postfix
+operator. The prefix commits to a left-hand side and allows a line break.
+Both node kinds store the operator as a scalar and the operand as their
+only child. `updateOperand_lineBreak` proves that a preceding line break
+on the next token leaves it untouched, including after a block comment.
+In `x\n++y` the first update ends immediately after `x`.
 
 `Full.logicalOr` starts the precedence levels for the 25 binary
 operators with expression operands. Each level marks the head and each
