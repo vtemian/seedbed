@@ -28,6 +28,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
+ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -614,6 +615,7 @@ fn file(p: &mut Parser) -> Step
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
     ensures exhaustion { budget.Limit source.now result }
+    ensures blocks { blocks.Agrees source.now result }
     ensures verdict { program.Reading source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {

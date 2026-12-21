@@ -4,8 +4,11 @@ from Rattle.seedbed_typescript.specs.BlockGrammar use Byte, node, Forest, empty,
 from Rattle.seedbed_typescript.specs.Depth use no-trivia, brace-look
 use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.File as file
+use Rattle.seedbed_typescript.specs.BlockGrammar as spec
 from Prim.Native.Nat use suc
-from RattleGenerated.Prelude use List, ℕ, Bool, None, Ok, Err, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, ℕ, Bool, true, None, Ok, Err, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
 
 abbrev Clean : ℕ → ℕ → Token → Type 0
 Clean k i t = t.kind ≡ k × t.start ≡ i × t.end ≡ i + 1 × t.code ≡ 0
@@ -176,3 +179,65 @@ pub exact-block : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} {a b : Parser
     r ≡ Ok tt × a.token.start < b.token.start × Cursor s f (j + 1) (ys ++ [ node 242 i (j + 1) xs ]) b
 exact-block l body r cur run =
     block cur l (compile body) r (grind only (width body)) run
+
+eof : {s : List ℕ} {t : Token} {line : Bool} → scan.Look s (length s) t line →
+    t.kind ≡ 1 × t.start ≡ length s × t.end ≡ length s × t.code ≡ 0
+eof (scan.found _ raw sig) =
+    let token = raw.1 (grind only (sig.0, raw.0)) in
+    grind only (raw.0, token, sig.0, sig.1, sig.3)
+
+end-file : {s : List ℕ} → Fence s (length s) 1
+end-file _ _ look = (eof look).0
+
+start : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} {t : Token} {line : Bool} →
+    Forest s f i xs j ys → j ≡ length s → scan.Look s i t line → t.start ≡ i
+start empty last look =
+    let token = eof (rw last at look) in grind only (token.1, last)
+start (semi b _) _ look = (semicolon b look).1
+start (brace b _ _ _) _ look = (brace-look b look).0.1
+
+top : {a b : Parser} {r : Step} → links.Run (links.statement true a b r) → Attempt a b r
+top run = ((links.project run).0.0.1, (links.project run).1.0)
+
+statements : {s : List ℕ} {f : ℕ} {ys : List Node} {a p : Parser} →
+    Cursor s f 0 [] a → Plan s f 0 [] (length s) ys → file.Prefix a p → Rest s f (length s) ys p
+statements cur plan file.empty = (0, [], cur, plan)
+statements cur plan (file.snoc pre item _) =
+    let rest = statements cur plan pre in
+    (consume (view end-file rest) item.0 (top item.1)).2
+
+complete : {s : List ℕ} {f : ℕ} {ys : List Node} {a b : Parser} {r : Step} →
+    Cursor s f 0 [] a → spec.File s f ys → file.File a b r →
+    r ≡ Ok tt × b.error ≡ None × b.nodes ≡ spec.finish (length s) ys
+complete {r = Ok _} cur d (p, pre, end) =
+    elim (view {a = p} end-file (statements cur (compile d) pre)) [
+      | inl final ↦
+          let first = start d (grind) cur.5 in
+          let token = eof final.0.5 in
+          grind only (first, token, cur.4, final.0.3, final.0.4, end.2)
+      | inr step ↦ absurd (step.0.1 end.0)
+    ]
+complete {r = Err _} cur d (_, pre, (more, inl bad)) =
+    let rest = statements cur (compile d) pre in
+    let hit = consume (view end-file rest) more (top bad) in
+    absurd (grind only (hit.0))
+complete {r = Err _} cur d (_, pre, (more, inr (item, stuck, _))) =
+    let rest = statements cur (compile d) pre in
+    let hit = consume (view end-file rest) more (top item.1) in
+    absurd (grind only (hit.1, stuck))
+
+abbrev pub Agrees : List ℕ → file.Output → Type 0
+Agrees s result = (f : ℕ) (ys : List Node) → f ≤ 256 → spec.File s f ys →
+    result ≡ Ok (spec.finish (length s) ys)
+
+pub raw : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Agrees s result
+raw (a, b, status, init, steps, report) f ys room d =
+    let hit = complete {a = a} {b = b} {r = status}
+        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3) d steps in
+    grind only (hit, report)
+
+pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Agrees s result
+checked (input, parsed, finish) f ys room d =
+    let eq = raw parsed f ys room d in
+    let proved = rw eq at finish in
+    proved.0 (spec.valid d)

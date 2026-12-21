@@ -7,7 +7,10 @@ executables do not invoke TypeScript, Node, Rust, Python or an external parser.
 
 **Verdict.** Rattle can build a fast native frontend and check useful functional
 contracts on its implementation. AnTT checks termination of the whole library,
-including the recursive parser. Functional verification is still partial.
+including the recursive parser. Both public parsers have an exact source-to-tree
+proof for files of nested blocks and empty statements without trivia, and
+an exact rejection proof for files starting with 257 opening braces.
+Functional verification of the full language is still partial.
 The full TypeScript specification and rule-by-rule correctness proofs needed
 for Rust/Lean parity remain open. Passing the comparisons below does not
 establish language equivalence. Use trusted inputs only.
@@ -510,7 +513,7 @@ string starting with 257 consecutive opening braces gives diagnostic
 rules out any completed statement, successful file, stalled loop or
 earlier lexical error on that prefix. [Depth.checked](specs/Depth.antt)
 shows that the check pass cannot change this result. The boundary test
-also accepts 256 balanced blocks. The acceptance side is a test result.
+also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
 [BlockGrammar](specs/BlockGrammar.antt) specifies files consisting of
@@ -533,6 +536,16 @@ token. The proof establishes the exact node list, including all spans
 and subtree indices, with no pending diagnostic. Increasing the assumed
 budget by one beyond the implementation’s cap broke the proofs for
 both statement forms.
+
+[BlockProof.Agrees](specs/BlockProof.antt) is an explicit postcondition
+of `parse` and `parse_checked`. Given a complete derivation of the
+source bytes in the independent block grammar at any budget up to 256,
+each parser must return the specified nodes followed by EOF and the
+source-file node. Neither success nor a successful structural check is
+a premise. The proof covers both TS and TSX, the empty file and arbitrary
+numbers of siblings. It excludes both a failed statement and a stalled
+iteration of the file loop. Moving the file root start to byte one broke
+the proof at EOF. The result is limited to this grammar fragment.
 
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
