@@ -30,6 +30,7 @@ use Rattle.seedbed_typescript.specs.ArrowProbeProof as arrows
 use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
 use Rattle.seedbed_typescript.specs.IterationProof as iterations
 use Rattle.seedbed_typescript.specs.SwitchProof as switches
+use Rattle.seedbed_typescript.specs.FieldProof as fields
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -117,7 +118,7 @@ step (links.variable-statement a b r) = lists.variable-statement a b r
 step (links.variables loop a b r) = lists.variables loop a b r
 step (links.initialize a b r) = variables.initialize a b r
 step (links.property-name a b r) = variables.property-name a b r
-step (links.field _ _ _ _ _ _ _) = λ _ _ h. h
+step (links.field m k start opt a b r) = fields.field m k start opt a b r
 step (links.class-member _ _ _) = λ _ _ h. h
 step (links.method m k async gen obj exported a b r) = methods.method m k async gen obj exported a b r
 step (links.function m expr async def exported a b r) = methods.function m expr async def exported a b r

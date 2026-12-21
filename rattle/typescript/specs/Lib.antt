@@ -89,4 +89,5 @@ pub mod ArrowProbeProof
 pub mod AssignmentProof
 pub mod IterationProof
 pub mod SwitchProof
+pub mod FieldProof
 pub mod Induction

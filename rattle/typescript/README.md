@@ -714,6 +714,12 @@ The proof follows the discriminant, labels and nested statements on both paths, 
 the two distinct checks for progress. Allowing equality in the advancing branch made it
 overlap the stalled branch and broke agreement.
 
+[FieldProof](specs/FieldProof.antt) handles class field markers, annotations, initializers
+and terminators. The proof includes all field diagnostics and the final property declaration
+node. Skipping restoration of the async, generator and `no_in` flags after a successful
+initializer failed at the field terminator. The same module proves the index signature
+sequence of bracketed parameters, annotation and member end for use in classes and types.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

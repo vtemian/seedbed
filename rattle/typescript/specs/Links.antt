@@ -635,7 +635,7 @@ FieldCalls (methods.field-value-error {p} {x} {b} {e} _ _ _) =
 FieldCalls (methods.field-result {p} {x} {y} _ _ _ _ _) =
     both (one (annotation true false p x (Ok tt))) (one (initialize (methods.fieldContext x) y (Ok tt)))
 
-abbrev IndexSignatureCalls : {m : Mark} {a b : Parser} {r : Step} → sigs.Index m a b r → Calls
+abbrev pub IndexSignatureCalls : {m : Mark} {a b : Parser} {r : Step} → sigs.Index m a b r → Calls
 IndexSignatureCalls {a} (sigs.list-error {b} {e} _) = one (parameters true true a b (Err e))
 IndexSignatureCalls {a} (sigs.type-error {q} {b} {e} _ _) =
     both (one (parameters true true a q (Ok tt))) (one (annotation true false q b (Err e)))
