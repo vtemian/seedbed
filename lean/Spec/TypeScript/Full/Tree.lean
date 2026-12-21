@@ -40,7 +40,7 @@ inductive Kind where
   | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
   | noSubstitutionTemplateLiteral | templateHead | templateMiddle | templateTail
   | templateExpression | templateSpan | taggedTemplateExpression
-  | elementAccessExpression | callExpression
+  | elementAccessExpression | callExpression | newExpression
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember
   | functionDeclaration | parameter
@@ -117,6 +117,8 @@ def Kind.layout : Kind → List Slot
     [.child "expression", .optional "questionDotToken", .child "argumentExpression"]
   | .callExpression =>
     [.child "expression", .optional "questionDotToken", .optionalMany "typeArguments", .many "arguments"]
+  | .newExpression =>
+    [.child "expression", .optionalMany "typeArguments", .optionalMany "arguments"]
   | .arrayLiteralExpression => [.many "elements", .flag "multiLine"]
   | .objectLiteralExpression => [.many "properties", .flag "multiLine"]
   | .propertyAssignment =>

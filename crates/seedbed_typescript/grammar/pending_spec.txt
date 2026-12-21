@@ -2,15 +2,8 @@ concise_body.block
 left_hand_side.instantiation
 left_hand_side.non_null
 left_hand_side.optional
-member_expression.element
 member_expression.instantiation
 member_expression.non_null
-member_expression.primary
-member_expression.property
-member_expression.tagged
-new_expression.arguments
-new_expression.constructor
-primary_expression.new
 property.getter
 property.method
 property.setter

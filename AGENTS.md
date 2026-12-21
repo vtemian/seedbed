@@ -149,10 +149,10 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 172 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 179 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
-spreads, calls, property and element access, dynamic imports,
+spreads, calls, constructors, property and element access, dynamic imports,
 computed property names, binding patterns, updates, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals and yield.
 Twelve alternatives have both initial and full bodies.
@@ -163,7 +163,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors,
-optional chains, constructors and type arguments in expressions.
+optional chains, non-null assertions and type arguments in expressions.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -868,6 +868,15 @@ belong to the trace and the closing bracket ends the suffix. An empty
 index gets TS1011 immediately after the opening bracket. A missing
 closing bracket gets TS1005 after trivia. Ordinary bracket access stops
 in decorator context, leaving the bracket for the enclosing rule.
+
+`Full.memberExpression` parses the constructor after `new`. It can
+take property, index and tagged template suffixes. The first ungrouped
+argument list belongs to `Full.newExpression`. In `new new F()` only
+the inner constructor has arguments. The outer list is absent, while
+the inner list is present and empty. Subsequent calls and accesses
+attach to the constructed value. The `new_expression.constructor`
+mark ends before any trivia on the opening parenthesis. A `?.` at
+that boundary reports TS1209 at the start of the token.
 
 `Full.objectLiteral` accepts property assignments, shorthand properties
 with or without defaults, and spreads. A shorthand key must be a valid

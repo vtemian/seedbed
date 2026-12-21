@@ -2,6 +2,7 @@ import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Yield
@@ -75,6 +76,8 @@ def grammar : Grammar Value
   | .arguments => some arguments
   | .property_access => some propertyAccess
   | .element_access => some elementAccess
+  | .member_expression => some memberExpression
+  | .new_expression => some newExpression
   | .property_name => some propertyName
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
@@ -102,7 +105,7 @@ def ranks : Ranks where
   rank := fun
     | .terminator | .super_expression | .identifier_or_keyword => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
-    | .do_while_terminator | .left_hand_side | .property => 2
+    | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property => 2
     | .update_expression | .property_list => 3
     | .unary_expression => 4

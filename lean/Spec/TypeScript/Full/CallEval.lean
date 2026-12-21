@@ -35,7 +35,7 @@ theorem access_spans (ctx : Context) (head : Node) (xs : List Suffix) :
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {tr : Derivation} {args : Delimited}
 
-private theorem delimiter_hit {r : Rule} {kind : TokenKind} {t : Token}
+theorem normalToken_hit {r : Rule} {kind : TokenKind} {t : Token}
     (hit : eval src call ctx pos (tok (r := r) kind) = .hit t stop tr) :
     scan src pos .normal ctx.mode = .ok t ∧ t.kind = kind ∧ stop = t.span.stop ∧
       tr = { tokens := [t] } := by
@@ -54,7 +54,7 @@ theorem requiredRight_hit {r : Rule} {kind : TokenKind} {t : Token}
   obtain ⟨⟨_, _⟩, h, rfl⟩ := eval_map_hit.mp hit
   obtain ⟨_, _, _, hv, ht, rfl⟩ := eval_seq_hit.mp h
   obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
-  exact delimiter_hit ht
+  exact normalToken_hit ht
 
 theorem requiredRight_error {r : Rule} {kind : TokenKind} {t : Token}
     (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind ≠ kind) :
@@ -72,8 +72,8 @@ theorem arguments_hit (hit : eval src call ctx pos arguments = .hit args stop tr
   obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
   obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
-  obtain ⟨hs, hk, rfl, rfl⟩ := delimiter_hit hl
-  obtain ⟨ht, hu, rfl, rfl⟩ := delimiter_hit hr
+  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
+  obtain ⟨ht, hu, rfl, rfl⟩ := normalToken_hit hr
   have hm := (commaItems_span hi).1
   exact ⟨rfl, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, rfl,
     congrArg Span.start hm, by simpa [hm] using hi, rfl⟩
@@ -99,7 +99,7 @@ theorem elementAccess_hit {index : Node}
   obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
   obtain ⟨_, q, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
-  obtain ⟨hs, hk, rfl, rfl⟩ := delimiter_hit hl
+  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
   obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
   exact ⟨e.left, q, e.right, inner, hs, hk, hi, ht, hu, rfl, by simp [Derivation.append]⟩
 

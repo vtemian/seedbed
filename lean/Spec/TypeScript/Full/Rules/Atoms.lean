@@ -24,7 +24,8 @@ def primaryExpression : Body .primary_expression Node :=
     (.choice (.tag ⟨"array", by decide⟩ (.ref .array_literal))
       (.choice (.tag ⟨"object", by decide⟩ (.ref .object_literal))
         (.choice (.tag ⟨"template", by decide⟩ (.ref .template_expression))
-          (.choice (metaStart ⟨"new_target", by decide⟩ .kwNew) primaryAtom))))
+          (.choice (metaStart ⟨"new_target", by decide⟩ .kwNew)
+            (.choice (.tag ⟨"new", by decide⟩ (.ref .new_expression)) primaryAtom)))))
 
 def propertyLiterals : List (Leaf .property_name) :=
   [numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,

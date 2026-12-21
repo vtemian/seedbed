@@ -247,12 +247,12 @@ logical_and.operand	ts,tsx	30	full	bitwise_or
 logical_or.nullish	ts,tsx	30	full	many:normal.nullish,many:cut:logical_and
 logical_or.operand	ts,tsx	30	full	logical_and
 logical_or.or	ts,tsx	30	full	many:normal.logicalOr,many:cut:logical_and
-member_expression.element	ts,tsx	26	pending	-
+member_expression.element	ts,tsx	26	full	many:element_access
 member_expression.instantiation	ts,tsx	28	pending	-
 member_expression.non_null	ts,tsx	27	pending	-
-member_expression.primary	ts,tsx	26	pending	-
-member_expression.property	ts,tsx	26	pending	-
-member_expression.tagged	ts,tsx	25	pending	-
+member_expression.primary	ts,tsx	26	full	primary_expression
+member_expression.property	ts,tsx	26	full	many:normal.dot,many:validate:normal.peek,many:cut:property_access
+member_expression.tagged	ts,tsx	25	full	many:tagged_template
 meta_property.import	ts,tsx	26	full	normal.kwImport,normal.dot,validate:normal.peek,cut:identifier_or_keyword
 meta_property.new	ts,tsx	26	full	normal.kwNew,normal.dot,validate:normal.peek,cut:identifier_or_keyword
 multi_line_comment.block	ts,tsx	7	lexical	-
@@ -260,8 +260,8 @@ multiplicative.divide	ts,tsx	30	shared	many:normal.slash,many:cut:left_hand_side
 multiplicative.multiply	ts,tsx	30	full	many:normal.star,many:cut:exponentiation_expression
 multiplicative.operand	ts,tsx	30	shared	left_hand_side|exponentiation_expression
 multiplicative.remainder	ts,tsx	30	full	many:normal.percent,many:cut:exponentiation_expression
-new_expression.arguments	ts,tsx	26	pending	-
-new_expression.constructor	ts,tsx	26	pending	-
+new_expression.arguments	ts,tsx	26	full	arguments
+new_expression.constructor	ts,tsx	26	full	normal.kwNew,validate:guard:normal.peek,cut:member_expression,validate:normal.peek
 no_substitution_template.invalid_escape	ts,tsx	13	lexical	-
 no_substitution_template.valid	ts,tsx	13	lexical	-
 numeric_literal.bigint	ts,tsx	9	lexical	-
@@ -282,7 +282,7 @@ primary_expression.integer	ts,tsx	22	initial	normal.numericLiteral
 primary_expression.jsx	tsx	61	initial	jsx_self_closing_element
 primary_expression.literal	ts,tsx	22	full	literal
 primary_expression.name	ts,tsx	22	shared	normal.ordinaryName|identifier_reference
-primary_expression.new	ts,tsx	26	pending	-
+primary_expression.new	ts,tsx	26	full	new_expression
 primary_expression.new_target	ts,tsx	26	full	guard:normal.peek,meta_property
 primary_expression.object	ts,tsx	23	full	object_literal
 primary_expression.private	ts,tsx	22	full	private_name

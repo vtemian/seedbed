@@ -151,6 +151,8 @@ const expressionIds = new Set([
   'left_hand_side.property', 'property_access.name', 'property_access.private',
   'left_hand_side.element', 'element_access.brackets', 'left_hand_side.import',
   'left_hand_side.import_meta', 'primary_expression.new_target',
+  'primary_expression.new', 'new_expression.constructor', 'new_expression.arguments',
+  'member_expression.primary', 'member_expression.property', 'member_expression.element', 'member_expression.tagged',
   'primary_expression.object', 'object_literal.braces', 'property_list.list',
   'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
   'property_name.computed', 'computed_name.brackets',
@@ -175,13 +177,15 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
   const expected = []
   const goals = []
   const tagged = new Set()
+  const members = new Set()
   function mark(id, start, end) {
     expected.push([id, view.offset(start), view.offset(end)])
   }
   function visit(n, index, siblings) {
-    const call = ts.isCallExpression(n.parent)
+    const call = ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)
+    const suffix = members.has(n.parent) ? 'member_expression' : 'left_hand_side'
     if (call && n.kind === k.OpenParenToken) {
-      mark('left_hand_side.call', n.pos, n.parent.end)
+      mark(ts.isNewExpression(n.parent) ? 'new_expression.arguments' : 'left_hand_side.call', n.pos, n.parent.end)
       mark('arguments.parentheses', n.pos, n.parent.end)
     } else if (call && n.kind === k.ImportKeyword) {
       mark('left_hand_side.import', n.pos, n.end)
@@ -189,15 +193,15 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       mark(n.keywordToken === k.ImportKeyword ? 'left_hand_side.import_meta' : 'primary_expression.new_target',
         n.pos, n.end)
     } else if (ts.isPropertyAccessExpression(n.parent) && n.kind === k.DotToken) {
-      mark('left_hand_side.property', n.pos, n.parent.end)
+      mark(suffix + '.property', n.pos, n.parent.end)
       const { name } = n.parent
       mark(ts.isPrivateIdentifier(name) ? 'property_access.private' : 'property_access.name', name.pos, name.end)
     } else if (ts.isElementAccessExpression(n.parent) && n.kind === k.OpenBracketToken) {
-      mark('left_hand_side.element', n.pos, n.parent.end)
+      mark(suffix + '.element', n.pos, n.parent.end)
       mark('element_access.brackets', n.pos, n.parent.end)
     }
     const array = ts.isArrayLiteralExpression(n.parent) && n.parent.elements.includes(n)
-    if (array || (call && n.parent.arguments.includes(n))) {
+    if (array || (call && n.parent.arguments?.includes(n))) {
       const rule = array ? 'array_element' : 'argument'
       if (ts.isOmittedExpression(n)) {
         assert.ok(array, text)
@@ -211,6 +215,17 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       } else {
         mark(rule + '.assignment', n.pos, n.end)
       }
+    }
+    if (ts.isNewExpression(n)) {
+      mark('primary_expression.new', n.pos, n.end)
+      mark('new_expression.constructor', n.pos, n.expression.end)
+      let base = n.expression
+      while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base) ||
+             ts.isTaggedTemplateExpression(base)) {
+        members.add(base)
+        base = ts.isTaggedTemplateExpression(base) ? base.tag : base.expression
+      }
+      mark('member_expression.primary', base.pos, base.end)
     }
     if (ts.isArrayLiteralExpression(n)) {
       mark('primary_expression.array', n.pos, n.end)
@@ -234,7 +249,7 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       assert.equal(n.template.pos, n.tag.end, text)
       tagged.add(n.template)
     } else if (ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-      mark(tagged.has(n) ? 'left_hand_side.tagged' : 'primary_expression.template', n.pos, n.end)
+      mark(tagged.has(n) ? suffix + '.tagged' : 'primary_expression.template', n.pos, n.end)
       const rule = tagged.has(n) ? 'tagged_template' : 'template_expression'
       mark(rule + (ts.isTemplateExpression(n) ? '.substituted' : '.literal'), n.pos, n.end)
     } else if (ts.isTemplateSpan(n)) {

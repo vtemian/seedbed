@@ -8,7 +8,7 @@ def Kind.isLeftHandSide : Kind → Bool
   | .identifier | .privateIdentifier | .numericLiteral | .bigIntLiteral | .regularExpressionLiteral
   | .stringLiteral | .nullKeyword | .trueKeyword | .falseKeyword | .thisKeyword | .superKeyword
   | .importKeyword | .metaProperty | .parenthesizedExpression | .arrayLiteralExpression | .objectLiteralExpression
-  | .propertyAccessExpression | .elementAccessExpression | .callExpression | .nonNullExpression
+  | .propertyAccessExpression | .elementAccessExpression | .callExpression | .newExpression | .nonNullExpression
   | .noSubstitutionTemplateLiteral | .templateExpression | .taggedTemplateExpression
   | .jsxElement | .jsxSelfClosingElement => true
   | _ => false
