@@ -23,7 +23,12 @@ function compare({ name, text, tree }, change) {
   return file
 }
 
-for (const sample of cases) compare(sample)
+function compareIndicator(file, indicator) {
+  const node = file.externalModuleIndicator
+  assert.deepEqual(node ? sourceView(file).span(node) : null, indicator, file.text)
+}
+
+for (const sample of cases) compareIndicator(compare(sample), sample.indicator)
 
 const k = ts.SyntaxKind
 const literalKinds = new Map([
@@ -72,8 +77,10 @@ const keywordNodes = new Map([
   ['meta_property.import', [k.MetaProperty, e => metaProperty(e, k.ImportKeyword)]],
 ])
 const missingKeywords = new Set([...keywordNodes.keys()].flatMap(id => [id + '.ts', id + '.tsx']))
-for (const { name, text, rule, label, tree, trace } of keywords) {
+const missingIndicators = new Set(['present.ts', 'absent.ts', 'present.tsx', 'absent.tsx'])
+for (const { name, text, rule, label, tree, trace, indicator } of keywords) {
   const file = parse(name, text)
+  compareIndicator(file, indicator)
   const id = rule + '.' + label
   assert.ok(keywordNodes.has(id), id)
   const [kind, select] = keywordNodes.get(id)
@@ -85,9 +92,14 @@ for (const { name, text, rule, label, tree, trace } of keywords) {
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
   for (const [goal] of trace) assert.equal(goal, 'normal', text)
-  if (!file.isDeclarationFile) missingKeywords.delete(id + name.slice(name.lastIndexOf('.')))
+  if (!file.isDeclarationFile) {
+    const ext = name.slice(name.lastIndexOf('.'))
+    missingKeywords.delete(id + ext)
+    if (id === 'meta_property.import') missingIndicators.delete((indicator ? 'present' : 'absent') + ext)
+  }
 }
 assert.equal(missingKeywords.size, 0, `Missing keyword comparisons for ${[...missingKeywords].join(', ')}`)
+assert.equal(missingIndicators.size, 0, `Missing indicators for ${[...missingIndicators].join(', ')}`)
 
 const { YieldContext, AwaitContext } = ts.NodeFlags
 const functions = new Map([

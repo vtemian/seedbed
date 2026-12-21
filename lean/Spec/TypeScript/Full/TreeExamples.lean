@@ -118,8 +118,24 @@ def dynamicImport : Node :=
 def newTarget : Node :=
   .mk ⟨0, 10⟩ .metaProperty (.token .kwNew (by decide) (.child (ident 4 10) .nil)) {}
 
-def importMeta : Node :=
-  .mk ⟨0, 11⟩ .metaProperty (.token .kwImport (by decide) (.child (ident 7 11) .nil)) {}
+private def importAt (start stop : Nat) : Node :=
+  .mk ⟨start, stop⟩ .metaProperty
+    (.token .kwImport (by decide) (.child (ident (start + 7) stop) .nil)) {}
+
+def importMeta : Node := importAt 0 11
+
+def nestedMeta : Node :=
+  let args : Initial.Items Node := ⟨⟨14, 30⟩, [importAt 14 30], false⟩
+  let call := Node.mk ⟨12, 31⟩ .callExpression
+    (.child (ident 12 13) (.optional none (.optionalMany none (.many args .nil)))) {}
+  .mk ⟨0, 44⟩ .arrayLiteralExpression
+    (.many ⟨⟨1, 43⟩, [importAt 1 11, call, importAt 32 43], false⟩ (.flag false .nil)) {}
+
+example : walk nestedMeta =
+    [(.arrayLiteralExpression, ⟨0, 44⟩), (.metaProperty, ⟨1, 11⟩), (.identifier, ⟨8, 11⟩),
+     (.callExpression, ⟨12, 31⟩), (.identifier, ⟨12, 13⟩), (.metaProperty, ⟨14, 30⟩),
+     (.identifier, ⟨21, 30⟩), (.metaProperty, ⟨32, 43⟩), (.identifier, ⟨39, 43⟩)] := by
+  decide +kernel
 
 def privateMeta : Node :=
   .mk ⟨0, 11⟩ .metaProperty (.token .kwNew (by decide) (.child (ident 4 11) .nil)) {}
@@ -160,6 +176,8 @@ def files : List (String × String × Node) :=
    file "dynamic.ts" "import(\"m\")" (expression dynamicImport) { possiblyContainsDynamicImport := true },
    file "target.ts" "new.target" (expression newTarget),
    file "meta.tsx" "import.meta" (expression importMeta) { possiblyContainsImportMeta := true },
+   file "nestedMeta.ts" "[import.foo,f(import.m\\u0065ta),import.meta]" (expression nestedMeta)
+     { possiblyContainsImportMeta := true },
    file "privateMeta.ts" "new.#\\u{61}" (expression privateMeta)]
 
 private def probe (name text : String) (ctx : Initial.Context) : String × String × Flags :=

@@ -661,8 +661,12 @@ The full grammar still needs to produce those marks and boundaries itself.
 
 The compiler can also set an import hint during a failed lookahead.
 In `x < import.meta` both import flags are set even though the final tree
-has no dynamic import. Look for an explicit top-level module indicator
-first and then the first reachable `import.meta` with that decoded name.
+has no dynamic import. `Full.moduleIndicator` takes the first explicit
+top-level indicator or, in its absence, the first reachable `import.meta`
+in preorder. It replays the identifier span, including escapes. The
+explicit statement predicate is a parameter until the declaration rules
+land. `make ts-tree-probes` compares the selected byte range on trees
+and keyword expressions without explicit imports or exports.
 
 The compiler probes in `tools/typescript/probe_context.mjs` exercise
 function signatures, arrow bodies, class members, conditional expressions

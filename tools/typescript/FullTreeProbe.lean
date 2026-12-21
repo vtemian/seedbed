@@ -1,8 +1,8 @@
 import Lean.Data.Json
 import Spec.TypeScript.Full.Grammar
+import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.TreeExamples
 import Spec.TypeScript.Lexical.LiteralProjection
-import Spec.TypeScript.Lexical.Replay
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
 open Spec.TypeScript.Initial (Items)
@@ -25,6 +25,11 @@ private def role : Slot → String
 private def schema := kinds.map fun k => (k.name, k.layout.map fun s => (s.name, role s))
 
 private def rangeJson (span : Span) : Json := toJson (span.start, span.stop)
+
+private def indicatorJson (src : Source) (nodes : List Node) : Json :=
+  match moduleIndicator src (fun _ => false) nodes with
+  | none => .null
+  | some node => rangeJson node.span
 
 private def flagsJson (f : Flags) : Json := .mkObj [
   ("ambient", toJson f.ambient), ("optionalChain", toJson f.optionalChain),
@@ -162,9 +167,10 @@ private def keywordSites : List NodeSite :=
    ⟨.identifier_or_keyword, ⟨"name", by decide⟩, id, "new.", ";", ["target", "if", "\\u0069f"]⟩,
    ⟨.identifier_or_keyword, ⟨"hash", by decide⟩, id, "import.", ";", ["#x", "#\\u{61}"]⟩,
    ⟨.meta_property, ⟨"new", by decide⟩, id, "", ";",
-    ["new.target", "new .\n target", "new.class", "new.#\\u{61}"]⟩,
+    ["new.target", "new .\n target", "new.class", "new.#\\u{61}", "new.meta"]⟩,
    ⟨.meta_property, ⟨"import", by decide⟩, id, "", ";",
-    ["import.meta", "import.\\u{6d}eta", "import.meta<T>", "import.defer('m')", "import.#x"]⟩]
+    ["import.meta", "import.\\u{6d}eta", "import.meta<T>", "import.defer('m')", "import.#x",
+     "import /*a*/ . /*b*/ meta.url", "import.m\\u0065ta", "import.#meta", "import.Meta"]⟩]
 
 private def keywordCases : IO (Array Json) := do
   let mut cases := #[]
@@ -186,6 +192,7 @@ private def keywordCases : IO (Array Json) := do
         let trace := tr.tokens.map fun t => (t.goal.name, t.row)
         cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
           ("rule", .str rule), ("label", .str site.label.val),
+          ("indicator", indicatorJson src [n]),
           ("tree", ← treeJson src n), ("trace", toJson trace)])
   return cases
 
@@ -223,8 +230,11 @@ private def nameCases : IO (Array Json) := do
 
 def main : IO Unit := do
   let cases ← Examples.files.mapM fun (name, text, node) => do
-    let tree ← treeJson (Spec.Lexical.utf8_text text) node
-    return Json.mkObj [("name", .str name), ("text", .str text), ("tree", tree)]
+    let src := Spec.Lexical.utf8_text text
+    let .mk _ .sourceFile (.many statements _) _ := node
+      | throw (IO.userError s!"Expected a file for {name}")
+    return Json.mkObj [("name", .str name), ("text", .str text), ("tree", ← treeJson src node),
+      ("indicator", indicatorJson src statements.values)]
   let contexts := Examples.contexts.map fun (name, text, flags) =>
     Json.mkObj [("name", .str name), ("text", .str text), ("flags", flagsJson flags)]
   let mut literals := #[]
