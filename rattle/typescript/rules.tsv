@@ -40,7 +40,7 @@ arrow_start	composition	derivation=Links.ArrowProbe	Uniqueness of the probe incl
 arrow_signature	composition	derivation=Links.ArrowSignature	Uniqueness of parameter, generic list and return type runs
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Nested types inside as and satisfies and nested primary bodies
-parse_unary	composition	derivation=Links.Unary	Nested types in assertions and nested primary bodies
+parse_unary	composition	derivation=Links.Unary	Nested types in assertions, chains and JSX elements
 parse_left	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 parse_heritage	composition	derivation=Links.Base	Uniqueness of chain stopping and argument selection
 type_args	composition	derivation=Types.Speculate,run=Links.Run	Nested types in speculative arguments and instantiation lookahead consistency
@@ -50,7 +50,7 @@ grouped	composition	derivation=Links.Group	Caller selection of the delimiter, ne
 items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans
 parse_property	composition	derivation=Links.Property	Uniqueness of computed names, accessor selection and nested method bodies
 decorated_expression	composition	derivation=Links.Decorated	Uniqueness of decorator chains and competing diagnostic ordering
-parse_primary	composition	derivation=Links.Primary	All alternatives require terminal transitions or child runs. Decorator, function signature and JSX child rules remain partial
+parse_primary	composition	derivation=Links.Primary	All alternatives require terminal transitions or child runs. Full agreement across primary alternatives remains open
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Ambiguous lookahead, nested type subrules and file-level module detection
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Contextual identifier and nested type semantics
