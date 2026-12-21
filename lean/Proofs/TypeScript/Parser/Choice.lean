@@ -7,18 +7,6 @@ namespace seedbed_typescript.parser
 
 open Spec.TypeScript Spec.TypeScript.Initial
 
-def choiceReply {α : Type} (first second : Reply α) : Reply α :=
-  match first with
-  | .fail .miss => second
-  | other => other
-
-theorem eval_choice {α : Type} {Out : Rule → Type} {r : Rule} (src : Source)
-    (call : Call Out) (ctx : Context) (pos : Nat) (a b : Form Out r α) :
-    eval src call ctx pos (.choice a b) =
-      choiceReply (eval src call ctx pos a) (eval src call ctx pos b) := by
-  rw [eval]
-  rfl
-
 theorem Post.choice {A B : Type} {m : Computation A} {k : Outcome A × Parser → Computation A}
     {last : A → Nat} {rel : Parser → A → B → Prop} {s : Parser} {first second : Reply B}
     (hm : m ⦃ r t => Post true last rel s r t first ⦄)

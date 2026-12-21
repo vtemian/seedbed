@@ -32,6 +32,13 @@ def Form.mapWithContext {Out owner α β} (build : Context → α → β) (a : F
     Form Out owner β :=
   .map (fun (ctx, x) => build ctx x) (.seq .context a)
 
+scoped infixr:65 " ⋄ " => Form.seq
+
+def tok {Out r} (kind : TokenKind) : Form Out r Token := .tok .normal kind
+
+def opt {Out r α} (a : Form Out r α) : Form Out r (Option α) :=
+  .choice (.map some a) (.map (fun _ => none) .here)
+
 abbrev Grammar.body (Out : Rule → Type) (r : Rule) := Form Out r (Out r)
 
 abbrev Grammar (Out : Rule → Type) := (r : Rule) → Option (Grammar.body Out r)

@@ -5,17 +5,6 @@ namespace seedbed_typescript.parser
 
 open Spec.TypeScript Spec.TypeScript.Initial
 
-def attemptReply {α : Type} (ans : Reply α) : Reply α :=
-  match ans with
-  | .fail reason => .fail reason.speculate
-  | other => other
-
-theorem eval_attempt {α : Type} {Out : Rule → Type} {r : Rule} (src : Source)
-    (call : Call Out) (ctx : Context) (pos : Nat) (a : Form Out r α) :
-    eval src call ctx pos (.attempt a) = attemptReply (eval src call ctx pos a) := by
-  rw [eval]
-  rfl
-
 theorem Parser.parser_attempt_spec {A B : Type} {last : A → Nat} {rel : Parser → A → B → Prop}
     {s t : Parser} {r : Outcome A} {ans : Reply B}
     (h : Post false last rel s r t ans) (hv : s.log.Valid) :

@@ -4,11 +4,6 @@ namespace seedbed_typescript.parser
 
 open Spec.TypeScript Spec.TypeScript.Initial
 
-theorem eval_many {r : Rule} {α : Type} (src : Source) (call : Call Value)
-    (ctx : Context) (pos : Nat) (a : Body r α) :
-    eval src call ctx pos (.many a) =
-      gather (fun q => eval src call ctx q a) pos (src.length - pos + 1) := by rw [eval]
-
 def gatherReply {α β : Type} (f : List α → Nat → β) (done : List α) (ans : Reply (List α)) :
     Reply β :=
   bindReply ans fun rest stop => .hit (f (done ++ rest) stop) stop {}

@@ -99,13 +99,6 @@ abbrev Value (r : Rule) : Type := (resultKind r).denote
 
 abbrev Body (r : Rule) := Form Value r
 
-scoped infixr:65 " ⋄ " => Form.seq
-
-def tok {r} (kind : TokenKind) : Body r Token := .tok .normal kind
-
-def opt {r α} (a : Body r α) : Body r (Option α) :=
-  .choice (.map some a) (.map (fun _ => none) .here)
-
 def identAs {r} (role : NameRole) : Body r Node :=
   .map (fun t => ⟨t.span, .identifier⟩) (.name .normal role)
 

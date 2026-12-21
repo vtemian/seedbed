@@ -5,17 +5,6 @@ namespace seedbed_typescript.parser
 
 open Spec.TypeScript Spec.TypeScript.Initial
 
-def cutReply {α : Type} (pos : Nat) (ans : Reply α) : Reply α :=
-  match ans with
-  | .fail .miss => .fail (.syntaxError pos)
-  | other => other
-
-theorem eval_cut {α : Type} {Out : Rule → Type} {r : Rule} (src : Source)
-    (call : Call Out) (ctx : Context) (pos : Nat) (a : Form Out r α) :
-    eval src call ctx pos (.cut a) = cutReply pos (eval src call ctx pos a) := by
-  rw [eval]
-  rfl
-
 variable {A B : Type} {c : Bool} {last : A → Nat} {rel : Parser → A → B → Prop}
 
 theorem cut_spec {s t : Parser} {r : Outcome A} {ans : Reply B} (pos : Usize)
