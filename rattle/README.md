@@ -1238,6 +1238,12 @@ and alias have separate ranges and the node spans all three tokens.
 If either the `as` or the second name is missing, `alias_after`
 finishes at the original name and leaves the remaining tokens alone.
 
+`linked/Singletons.antt` proves that pushing one value into a new
+vector produces the same one-element list for node IDs, text ranges
+and optional dictionary keys. A missing key occupies one slot.
+`first_item` puts the first node into a sequence and preserves its
+end position.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current

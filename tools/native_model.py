@@ -323,6 +323,19 @@ def actions(target):
           witnesses=("add_node-node.result", "add_node-node.ensures.model"))
 
 
+def singletons(target):
+    for module, name, arg, value, model, proof in (
+        ("action", "singleton_seq", "node", "NodeId", "Nodes", "single_node"),
+        ("action", "singleton_range", "range", "TextRange", "Ranges", "single_range"),
+        ("display", "singleton_optional", "key", "Option<NodeId>", "Keys", "single_key"),
+    ):
+        signature = f"pub(super) fn {name}({arg}: {value}) -> Vec<{value}>"
+        paths(target, f"parser/{module}", name, signature, "Singletons", model, proof, (), (arg,))
+    paths(target, "parser", "first_item", "fn first_item(value: NodeId, end: usize) -> Sequence",
+          "Singletons", "First", "first_model", (), ("value", "end"),
+          witnesses=("singleton_seq.result", "singleton_seq.ensures.model"))
+
+
 def statements(target):
     source = target / "src/parser/statement.rt"
     repeat = """fn repeat_statement(
@@ -1219,7 +1232,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
-               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias")
+               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1273,6 +1286,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     signed_numbers(target)
     complex_numbers(target)
     import_alias(target)
+    singletons(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)

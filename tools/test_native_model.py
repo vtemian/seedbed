@@ -108,6 +108,24 @@ class ImplementationLinks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "RealNumber calls parse_imaginary_number"):
             native_rules.attach(self.root, native_model.paths)
 
+    def test_first_item_links_the_singleton_vector_and_preserves_its_end(self):
+        originals = {}
+        for module in ("parser/action", "parser/display", "parser"):
+            path = f"src/{module}.rt"
+            originals[module] = (native_model.link.RATTLE / path).read_text()
+            (self.root / path).write_text(originals[module])
+        native_model.singletons(self.root)
+        for module, text in originals.items():
+            linked = (self.root / f"src/{module}.rt").read_text()
+            self.assertEqual(port_runtime.erase(module, text).split(), port_runtime.erase(module, linked).split())
+        proof = self.lib.read_text()
+        for fn, term in (("action-singleton_seq", "single_node known.args.node"),
+                         ("action-singleton_range", "single_range known.args.range"),
+                         ("display-singleton_optional", "single_key known.args.key")):
+            self.assertIn(f"parser-{fn}-returns-clause-model known = {term} _", proof)
+        self.assertIn("first_model known.args.value known.args.end _ known.singleton_seq.result "
+                      "known.singleton_seq.ensures.model", proof)
+
     def test_import_alias_uses_the_second_name_range_only_after_a_complete_as_clause(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

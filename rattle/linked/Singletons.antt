@@ -1,0 +1,75 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec,
+    Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-new, Vec-push
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option-coded
+from ml.SeedbedPython.FunsPart001 use singleton_seq, singleton_range, singleton_optional, first_item
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, vector, vector_size, append_eq
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, Word, transport
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Option, length
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev single : {X : Type 0} → X → List X
+single x = [ x ]
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
+  abbrev empty : Vec A
+  empty = Vec-new A ⦃cα = a⦄
+
+  exact : (x : A) → Returns (Vec-coded ⦃cα = a⦄) (vector a f)
+      (Vec-push ⦃cα = a⦄ empty x) (single (f x))
+  exact x =
+      let zero = ap length (nil a f) ∙ vector_size a f empty in
+      let q = append_eq a f empty x (grind only zero) in
+      (q.0, q.1, ap (λ ys. ys ++ [ f x ]) (nil a f) ∙ q.2)
+
+  certify : (x : X) (ys : List X) → ys ≡ single x →
+      Agrees (Vec-coded ⦃cα = a⦄) f (vector a f) (Vec-push ⦃cα = a⦄ empty) x ys
+  certify = transport (Vec-coded ⦃cα = a⦄) f (vector a f) (Vec-push ⦃cα = a⦄ empty) single exact
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev ids : Vec Word → List Id
+ids = vector word_code project.tree-NodeId
+
+abbrev pub Nodes : Id → List Id → Type 0
+Nodes x ys = (ys ≡ single x) × Agrees (Vec-coded ⦃cα = word_code⦄) project.tree-NodeId ids singleton_seq x ys
+
+pub single_node : (x : Id) (ys : List Id) → ys ≡ single x → Nodes x ys
+single_node x ys eq = (eq, certify word_code project.tree-NodeId x ys eq)
+
+abbrev pub Ranges : rt.text-TextRange → List rt.text-TextRange → Type 0
+Ranges = Agrees (Vec-coded ⦃cα = model.TextRange-coded⦄) project.text-TextRange
+    (vector model.TextRange-coded project.text-TextRange) singleton_range
+
+pub single_range : (x : rt.text-TextRange) (ys : List rt.text-TextRange) → ys ≡ single x → Ranges x ys
+single_range = certify model.TextRange-coded project.text-TextRange
+
+abbrev pub Keys : Option Id → List (Option Id) → Type 0
+Keys = Agrees (Vec-coded ⦃cα = Option-coded ⦃cα = word_code⦄⦄) (project.optional project.tree-NodeId)
+    (vector (Option-coded ⦃cα = word_code⦄) (project.optional project.tree-NodeId)) singleton_optional
+
+pub single_key : (x : Option Id) (ys : List (Option Id)) → ys ≡ single x → Keys x ys
+single_key = certify (Option-coded ⦃cα = word_code⦄) (project.optional project.tree-NodeId)
+
+abbrev pub First : Id → ℕ → rt.parser-Sequence → Type 0
+First x i q = (q ≡ record { items = single x; end = i }) ×
+    ((w : Word) (p : Count) → x ≡ project.tree-NodeId w → i ≡ count p →
+        Returns model.Sequence-coded project.parser-Sequence (first_item w p) q)
+
+pub first_model : (x : Id) (i : ℕ) (q : rt.parser-Sequence) (xs : List Id) →
+    Nodes x xs → q ≡ record { items = xs; end = i } → First x i q
+first_model x i q xs h eq =
+    (eq ∙ (λ u. record { items = h.0 u; end = i }), λ w p same pos.
+      let a = h.1 w same in
+      (record { items = a.0; end = p },
+        advance (Vec-coded ⦃cα = word_code⦄) model.Sequence-coded (singleton_seq w) a.0 _ a.1,
+        eq ∙ (λ u. record { items = a.2 u; end = pos u })))
