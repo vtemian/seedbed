@@ -101,7 +101,7 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `2d83a20c`. All 25 Rattle unit tests passed.
+The last full verified run below is at `913332bb`. All 26 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
@@ -1713,14 +1713,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `2d83a20c` matched 10 of 18, outside the table above.
+The verified build at `913332bb` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `2d83a20c` matched 23 of 30, including all
+The verified build at `913332bb` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -1730,7 +1730,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `2d83a20c` matched 212 of 224 first diagnostics.
+The verified build at `913332bb` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -1916,19 +1916,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.845 | 18.899 | 0.578 | 19.290 | 39.292 | 292.049 |
-| 2 | 8.795 | 18.891 | 0.592 | 19.265 | 38.815 | 285.040 |
+| 1 | 13.935 | 27.368 | 1.491 | 28.863 | 61.719 | 412.083 |
+| 2 | 13.510 | 27.070 | 1.496 | 28.082 | 60.506 | 404.479 |
 
-For `2d83a20c` the first run varied from 271.67 to 305.39 ms for
-TypeScript and 19.19 to 19.41 ms for Rattle checked parsing. The two
+For `913332bb` the first run varied from 391.87 to 462.66 ms for
+TypeScript and 27.90 to 29.21 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `8e6aa799319ae67658e0b562f1fed80a45ddeac0ccb80f507b2fdd6d4d2ccb04` |
-| tree | `caef9cff66e911c6a3ae035bc2d6abdc164d943f496e4674e286bca7b049d55c` |
-| bench | `7b814eb9c8435eb72948909a3bfc494d010363aaa8a90844869466b1c3009e46` |
+| tree | `b191c498599f44d3bd007d8435187ad94b70233fca2f71911574156491b9b97c` |
+| bench | `20381e74a4d31b1f418f0db74a4537c54cc4d56f85c59d544dc44014b7eb6bfb` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
