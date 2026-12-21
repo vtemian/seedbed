@@ -1261,7 +1261,7 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
 
 #[total]
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
-    ensures derivation { sigs.Index mark p.old p.new result }
+    ensures derivation { links.IndexSignature mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 182 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

@@ -97,18 +97,18 @@ parser-declaration-parse_parameters-returns-clause-derivation known =
 pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation-goal
 parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation known =
-    rule.list-error (grind)
+    (rule.list-error (grind), grind)
 
 pub parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation-goal
 parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation known =
-    rule.type-error {q = known.borrow-parse_parameters.new} (grind) (grind)
+    (rule.type-error {q = known.borrow-parse_parameters.new} (grind) (grind), (grind, grind))
 
 pub parser-types-parse_index_signature-returns-clause-derivation :
     needs.parser-types-parse_index_signature-returns-clause-derivation-goal
 parser-types-parse_index_signature-returns-clause-derivation known =
-    rule.signature {q = known.borrow-parse_parameters.new} {x = known.borrow-parse_annotation.new}
-        (grind) (grind) known.member_end.ensures.transition
+    (rule.signature {q = known.borrow-parse_parameters.new} {x = known.borrow-parse_annotation.new}
+        (grind) (grind) known.member_end.ensures.transition, (grind, grind))
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation-goal
@@ -478,27 +478,27 @@ parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation
 pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation-goal
 parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation known =
-    links.checked-field (method.field-type-error {p = known.after-if-not-optional.p} (grind) (grind)) tt
+    links.checked-field (method.field-type-error {p = known.after-if-not-optional.p} (grind) (grind)) (grind)
 
 pub parser-declaration-parse_field-returns-in_err-initializer-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-initializer-clause-derivation-goal
 parser-declaration-parse_field-returns-in_err-initializer-clause-derivation known =
     links.checked-field (method.field-value-error {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
-        (grind) (grind) (grind)) (grind)
+        (grind) (grind) (grind)) (grind, grind)
 
 pub parser-declaration-parse_field-returns-in_err-field_end-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-field_end-clause-derivation-goal
 parser-declaration-parse_field-returns-in_err-field_end-clause-derivation known =
     links.checked-field (method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
-        (grind) (grind) (grind) (grind) (grind)) (grind)
+        (grind) (grind) (grind) (grind) (grind)) (grind, grind)
 
 pub parser-declaration-parse_field-returns-clause-derivation :
     needs.parser-declaration-parse_field-returns-clause-derivation-goal
 parser-declaration-parse_field-returns-clause-derivation known =
     links.checked-field (method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
-        (grind) (grind) (grind) (grind) (grind)) (grind)
+        (grind) (grind) (grind) (grind) (grind)) (grind, grind)
 
 pub parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation :
     needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation-goal
@@ -588,7 +588,8 @@ parser-types-parse_member-returns-then-starts_signature-2-clause-derivation know
 pub parser-types-parse_member-returns-then-is_index_signature-clause-derivation :
     needs.parser-types-parse_member-returns-then-is_index_signature-clause-derivation-goal
 parser-types-parse_member-returns-then-is_index_signature-clause-derivation known =
-    (method.index-signature {p = known.borrow-signature_modifiers.new} (known.prove) (grind) (grind), tt)
+    let index = links.at-index known.mark-mark.ensures.transition known.parse_index_signature.ensures.derivation in
+    (method.index-signature {p = known.borrow-signature_modifiers.new} known.prove (grind) index.0, index.1)
 
 pub parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation :
     needs.parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation-goal

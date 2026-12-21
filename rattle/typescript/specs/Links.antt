@@ -536,9 +536,18 @@ NameCalls (sigs.computed _ group _) = GroupCalls group
 
 abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
     methods.ClassField m k start opt a b r → Calls
-FieldCalls (methods.field-type-error _ _) = empty
-FieldCalls (methods.field-value-error {x} {b} {e} _ _ _) = one (initialize (methods.fieldContext x) b (Err e))
-FieldCalls (methods.field-result {x} {y} _ _ _ _ _) = one (initialize (methods.fieldContext x) y (Ok tt))
+FieldCalls (methods.field-type-error {p} {b} {e} _ _) = one (annotation true false p b (Err e))
+FieldCalls (methods.field-value-error {p} {x} {b} {e} _ _ _) =
+    both (one (annotation true false p x (Ok tt))) (one (initialize (methods.fieldContext x) b (Err e)))
+FieldCalls (methods.field-result {p} {x} {y} _ _ _ _ _) =
+    both (one (annotation true false p x (Ok tt))) (one (initialize (methods.fieldContext x) y (Ok tt)))
+
+abbrev IndexSignatureCalls : {m : Mark} {a b : Parser} {r : Step} → sigs.Index m a b r → Calls
+IndexSignatureCalls {a} (sigs.list-error {b} {e} _) = one (parameters true true a b (Err e))
+IndexSignatureCalls {a} (sigs.type-error {q} {b} {e} _ _) =
+    both (one (parameters true true a q (Ok tt))) (one (annotation true false q b (Err e)))
+IndexSignatureCalls {a} (sigs.signature {q} {x} _ _ _) =
+    both (one (parameters true true a q (Ok tt))) (one (annotation true false q x (Ok tt)))
 
 abbrev pub MemberCalls : {a b : Parser} {r : Step} → classes.Member a b r → Calls
 MemberCalls (classes.invalid _ _) = empty
@@ -546,7 +555,7 @@ MemberCalls (classes.semicolon _ _ _ _) = empty
 MemberCalls (classes.modifier-error _ _) = empty
 MemberCalls (classes.static-block {q} {x} {r} _ _ _ _ _) = one (block (context true false q) x r)
 MemberCalls (classes.missing _ _ _ _) = empty
-MemberCalls (classes.index _ _ _) = empty
+MemberCalls (classes.index _ _ d) = IndexSignatureCalls d
 MemberCalls (classes.accessor-error {q} {b} {e} _ _ _) = one (property-name q b (Err e))
 MemberCalls {a} (classes.accessor {q} {x} {b} {k} {r} _ _ _ _) =
     both (one (property-name q x (Ok tt))) (one (method (mark a) k false false false false x b r))
@@ -812,17 +821,18 @@ abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → methods.TypeMember a 
 TypeMemberCalls (methods.bad-start _ _) = empty
 TypeMemberCalls (methods.call-signature _ _ sig) = SignatureCalls sig
 TypeMemberCalls (methods.construct-signature _ _ _ _ _ sig) = SignatureCalls sig
-TypeMemberCalls (methods.index-signature _ _ _) = empty
+TypeMemberCalls (methods.index-signature _ _ d) = IndexSignatureCalls d
 TypeMemberCalls (methods.bad-key {q} {b} {e} _ _) = one (property-name q b (Err e))
 TypeMemberCalls (methods.accessor-signature {q} {x} _ _ _ sig) =
     both (one (property-name q x (Ok tt))) (SignatureCalls sig)
 TypeMemberCalls (methods.method-signature {q} {x} _ _ sig) =
     both (one (property-name q x (Ok tt))) (SignatureCalls sig)
-TypeMemberCalls (methods.bad-annotation {q} {x} _ _) = one (property-name q x (Ok tt))
-TypeMemberCalls (methods.bad-initializer {q} {x} {z} {b} {e} _ _ _) =
-    both (one (property-name q x (Ok tt))) (one (initialize z b (Err e)))
-TypeMemberCalls (methods.property-signature {q} {x} {z} {t} _ _ _ _) =
-    both (one (property-name q x (Ok tt))) (one (initialize z t (Ok tt)))
+TypeMemberCalls (methods.bad-annotation {q} {x} {y} {b} {e} _ _) =
+    both (one (property-name q x (Ok tt))) (one (annotation true false y b (Err e)))
+TypeMemberCalls (methods.bad-initializer {q} {x} {y} {z} {b} {e} _ _ _) =
+    both (one (property-name q x (Ok tt))) (both (one (annotation true false y z (Ok tt))) (one (initialize z b (Err e))))
+TypeMemberCalls (methods.property-signature {q} {x} {y} {z} {t} _ _ _ _) =
+    both (one (property-name q x (Ok tt))) (both (one (annotation true false y z (Ok tt))) (one (initialize z t (Ok tt))))
 
 abbrev pub MemberPrefixCalls : {a b : Parser} → methods.MemberPrefix a b → Calls
 MemberPrefixCalls methods.no-members = empty
@@ -1349,6 +1359,13 @@ PropertyName a b r = sigs.PropertyName a b r × Run (property-name a b r)
 pub checked-property-name : {a b : Parser} {r : Step} →
     (d : sigs.PropertyName a b r) → Satisfied (NameCalls d) → PropertyName a b r
 checked-property-name d calls = (d, node d (supply (NameCalls d) calls))
+
+abbrev pub IndexSignature : Mark → Parser → Parser → Step → Type 0
+IndexSignature m a b r = (d : sigs.Index m a b r) × Satisfied (IndexSignatureCalls d)
+
+pub at-index : {m n : Mark} {a b : Parser} {r : Step} →
+    m ≡ n → IndexSignature m a b r → IndexSignature n a b r
+at-index h d = rw (← h) d
 
 abbrev pub ClassField : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Type 0
 ClassField m k start opt a b r = methods.ClassField m k start opt a b r × Run (field m k start opt a b r)
