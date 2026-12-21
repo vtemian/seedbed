@@ -74,7 +74,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 19)
+        self.assertEqual(count, 20)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -97,6 +97,7 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"cover_{leaf} : Covered (", models)
                 self.assertIn(f"resolve _ cover_{leaf} = refl", models)
         self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
+        self.assertIn("way.from_node-in-LambdaParam.ensures.model", proof)
         self.assertIn("way.parse_import_from_as_names.ensures.model way.from_nodes-in-ImportFromAsNames.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)
@@ -167,6 +168,24 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(f"parser-repeat_separated-{path} known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-found.invariant.1 known.separated_item-found.ensures.model", body)
             self.assertIn(key, body)
+
+    def test_lambda_param_builds_an_argument_only_on_the_name_path(self):
+        for module in ("action", "lambda"):
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.lambda_param(self.root)
+        for module in ("action", "lambda"):
+            path = f"src/parser/{module}.rt"
+            before = (native_model.link.RATTLE / path).read_text()
+            after = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(f"parser/{module}", before).split(),
+                             port_runtime.erase(f"parser/{module}", after).split())
+        proof = self.lib.read_text()
+        self.assertIn("known.node_range-name.ensures.model known.finish.ensures.model", proof)
+        for suffix in ("-in_err-descend", "-then-not-at", ""):
+            clause = f"parse_lambda_param-returns{suffix}-clause-model known = param_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.add_arg.ensures.model" in body, not suffix)
 
     def test_import_list_requires_an_advancing_first_item_before_repetition(self):
         source = self.root / "src/parser/import.rt"

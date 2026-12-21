@@ -1,0 +1,62 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-none-con
+from ml.SeedbedPython.FunsPart001 use add-arg, parse-lambda-param, node-range, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use Exact, gate, miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use Seen, choose
+from RattleGenerated.Prelude use Err, None
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev arg : rt.text-TextRange → rt.tree-NodeKind
+arg span = rt.tree-NodeKind.Arg (record { arg = span; annotation = None; type_comment = None })
+
+abbrev kind : model.TextRange → model.NodeKind
+kind span = model.NodeKind-Arg-con (record { arg = span; annotation = Option-none-con; type_comment = Option-none-con })
+
+abbrev build : model.Parser → Count → Count → Run match_code
+build s p e = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄
+    (node-range s p e) (λ span. finish s (kind span) p e)
+
+abbrev pub Add : Parser → Parser → ℕ → NativeStep → Type 0
+Add old new i r = (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+    Seen s p model.TokenKind-name-con → Agrees match_code hit (add-arg s p) r new
+
+pub add_arg_model : (old new : Parser) (i : ℕ) (r : NativeStep) (span : rt.text-TextRange) →
+    Range old i (i + 1) span → Finish old new (arg span) i (i + 1) r → Add old new i r
+unfolding Range Finish
+add_arg_model old new i r span range append s p same pos seen =
+    let e = consume s p model.TokenKind-name-con seen in
+    let end = ap (λ n. n + 1) pos ∙ e.2 in
+    let a = range s p e.0 same pos end in
+    let b = append s (kind a.0) p e.0 same (ap arg a.2) pos end in
+    let c = state_code step_code in
+    (b.0, follow index_code c _ e.0 (build s p) b.0 e.1
+        (follow model.TextRange-coded c (node-range s p e.0) a.0 _ b.0 a.1 b.1), b.2)
+
+abbrev pub Param : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Param = Exact parse-lambda-param
+
+pub param_model : (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → Cases old new i rt.Name r (Add old new i r)) → Param old new i d r
+param_model old new i d r h src s p depth same pos budget =
+    let k = model.TokenKind-name-con in
+    gate s p depth (choose (state_code step_code) s p k (add-arg s p) (miss s)) r new
+        (λ zero. let a = h.0 (budget ∙ zero) in
+            (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), a.1 ∙ same))
+        (λ more. select old new i rt.Name r (Add old new i r) (h.1 (grind only (more, budget)))
+            s p k (add-arg s p) same pos refl (λ add. add s p same pos))

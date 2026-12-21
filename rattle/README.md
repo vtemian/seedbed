@@ -1216,15 +1216,15 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 19 arms in seven dispatch groups to the
+`tools/native_rules.py` links 20 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_from_as_name`,
-`import_from_as_names` and `t_lookahead`.
+`import_from_as_names`, `lambda_param` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 19 rules through the public
+`linked/PublicRule.antt` follows the same 20 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1274,6 +1274,11 @@ singleton sequence satisfies the loop's length bound. The proof
 compares the whole list of node IDs and the final token position.
 It also covers depth exhaustion, a missing first name and errors
 from either the first name or a later item.
+
+`linked/LambdaParam.antt` checks `parse_lambda_param` through the
+depth test and name lookup. A name gives `add_arg` room to advance
+one token. The argument keeps that name's range, with neither an
+annotation nor a type comment. A miss leaves the parser unchanged.
 
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and

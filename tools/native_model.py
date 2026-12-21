@@ -1189,6 +1189,21 @@ def import_names(target):
           recursive=True, evidence=evidence)
 
 
+def lambda_param(target):
+    pair = ("state.old", "state.new", "pos")
+    paths(target, "parser/action", "add_arg", "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>",
+          "LambdaParam", "Add", "add_arg_model", (), pair, recursive=True,
+          witnesses=("node_range-name.result", "node_range-name.ensures.model"), evidence="known.finish.ensures.model")
+    fn = "parse_lambda_param"
+    signature = pattern_signature(fn).replace("source:", "_source:")
+    paths(target, "parser/lambda", fn, signature, "LambdaParam", "Param", "param_model",
+          ("-in_err-descend", "-then-not-at"), (*pair, "budget"), evidence={
+              "-in_err-descend": "(grind default_tactic)",
+              "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
+              "": "(grind default_tactic, λ _. inl (grind default_tactic, known.add_arg.ensures.model))",
+          })
+
+
 def wildcard(target):
     signature = pattern_signature("parse_wildcard_pattern")
     cases = """(grind default_tactic, λ _.
@@ -1324,7 +1339,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "ImportNames")
+               "RepeatStep", "Repeat", "ImportNames", "LambdaParam")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1382,6 +1397,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     separated_item(target)
     repeat_separated(target)
     import_names(target)
+    lambda_param(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)
