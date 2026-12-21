@@ -1,25 +1,32 @@
 from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
-from ml.Init.Prelude use PUnit, PUnit-coded
-from ml.SeedbedPython.FunsPart024 use check-text, seedbed_python-lexer-start_state as start, tokenize, tokenize-loop
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Init.Core use ite-eq_right
+from ml.Init.Prelude use PUnit, PUnit-coded, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-finish as finish
+from ml.SeedbedPython.FunsPart024 use check-text, seedbed_python-lexer-start_state as start, tokenize, tokenize-loop,
+    tokenize-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.TextCheck as checked
 use Rattle.seedbed_python.specs.LexerStart as init
-from Rattle.seedbed_python.specs.ByteTests use source
+use Rattle.seedbed_python.specs.Finish as final
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.ByteTests use source, byte
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Declaration use Ready, Initial
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.Setup use from_lt
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
-from Rattle.seedbed_python.specs.TokenErrors use Native, Exact, code, propagate, residual, failed, proceed
-from RattleGenerated.Prelude use List, Ok, Err, length, inl, inr
+from Rattle.seedbed_python.specs.Storage use count
+from Rattle.seedbed_python.specs.TokenErrors use Native, Exact, Run, tokens, code, propagate, residual, failed,
+    proceed, passed
+from Rattle.seedbed_python.specs.Utf8Bytes use mark
+from RattleGenerated.Prelude use List, Ok, Err, length, inl, inr, cond
 from std.Logic use ◌⊎◌
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
-
-pub passed : (v : model.closed-71a32647a847) → Ok tt ≡ checked.view v → (u : PUnit {0}) × (v ≡ success u)
-passed (success u) eq = (u, refl)
-passed (failure _) eq = absurd (grind only eq)
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 validated : (src : Bytes) (xs : List ℕ) (v : checked.Native) → xs ≡ source src → checked.Exact xs v → v ≡ Ok tt →
     (u : PUnit {0}) × (check-text src ≡ returned ⦃cα = model.closed-1c7c9a184e81⦄ (success u))
@@ -85,10 +92,44 @@ keep_entry xs s t h inside levels =
     (h.0, h.1, levels, (a.0, a.1, a.2, inl (grind only (a.3, inside))))
 
 abbrev pub Outcome : List ℕ → Native → Type 0
-Outcome xs r = Exact xs r ⊎ (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s)
+Outcome xs r = Exact xs r ⊎
+    (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s × s.pos < length xs)
 
-pub started : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s → Outcome xs r
-started xs s r h = inr (h.0, h.1, h.3.0, h.3.1, h.3.2)
+pub started : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s → s.pos < length xs → Outcome xs r
+started xs s r h more = inr (h.0, h.1, h.3.0, h.3.1, h.3.2, grind only (more, h.3.3))
+
+leave : (src : Bytes) (s : model.Lexer) → count (final.end src) ≤ count s.pos →
+    tokenize-loop src s ≡ finish src s
+leave src s le =
+    let m = count s.pos in
+    let n = count (final.end src) in
+    tokenize-loop-eq_def src s ∙ ite-eq_right (Nat-Ltᵖ m n) (Nat-dec_lt m n)
+        (λ p. absurd (grind only (le, from_lt m n p))) Run (Aeneas-Std-Result-coded ⦃cα = tokens⦄) _ (finish src s)
+
+unchanged : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Initial xs s → Reached xs s →
+    final.Exact xs s r → length xs ≤ s.pos → Exact xs r
+unfolding Reached final.Exact Exact
+unchanged xs s r initial reached end stop src same =
+    let a = reached src same in
+    let permit : final.Permit s = λ _ _. grind only (initial.2, max64) in
+    let b = end permit src a.0 same a.1 in
+    let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let path = leave src a.0 (grind only (a.1, size, stop)) in
+    (b.0, a.2 ∙ path ∙ b.1, b.2)
+
+pub finished : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s →
+    final.Exact xs s r → length xs ≤ s.pos → Outcome xs r
+finished xs s r h end stop =
+    let t = h.3 in
+    elim t.3 [
+      | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more)
+      | inr same ↦ inl (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end)
+          (grind only (stop, same)))
+    ]
+
+pub no_body : (xs : List ℕ) (r : Native) → Outcome xs r → length xs ≤ cond (mark xs) 3 0 → Exact xs r
+no_body xs r (inl done) stop = done
+no_body xs r (inr loop) stop = absurd (grind only (loop.3.1, loop.3.2, loop.5, stop))
 
 pub early : (xs : List ℕ) (r : Native) → Outcome xs r → ¬ (Valid xs 0 (length xs) × Ready xs) → Exact xs r
 early xs r (inl done) bad = done

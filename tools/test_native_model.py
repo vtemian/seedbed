@@ -165,6 +165,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("start_failure known.args.source.now known.in_err-state.field-0", proof)
         self.assertIn("enter_loop known.args.source.now known.in_ok-state.field-0", proof)
         self.assertIn("keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new", proof)
+        self.assertIn("started known.args.source.now known.loop-state.state _ known.loop-state.invariant "
+                      "(grind default_tactic)", proof)
+        self.assertIn("finished known.args.source.now known.loop-state.state _ known.loop-state.invariant\n"
+                      "      known.finish.ensures.model (grind default_tactic)", proof)
         self.assertEqual(proof.count("known.check_text.ensures.model known.start_state-state.ensures.model"), 2)
         self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
 

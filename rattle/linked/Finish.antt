@@ -33,13 +33,13 @@ from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.Stopped use Bytes
-from Rattle.seedbed_python.specs.TokenErrors use Native, Run, tokens, observe, failed, propagate, proceed, residual, error
-from Rattle.seedbed_python.specs.TokenStartup use passed
+from Rattle.seedbed_python.specs.TokenErrors use Native, Run, tokens, observe, failed, propagate, proceed, residual,
+    error, passed
 from RattleGenerated.Prelude use List, length, Ok, Err, inl, inr
 from std.Logic use ◌⊎◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev end : Bytes → Count
+abbrev pub end : Bytes → Count
 end src = Slice-len ⦃cα = byte_code⦄ src
 
 abbrev State : Type 0

@@ -7,7 +7,7 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
     Aeneas-Std-bind as bind, bind_tc_ok, Never, Never-coded
 from ml.Base.Iter use Coded
-from ml.Init.Prelude use PUnit-coded
+from ml.Init.Prelude use PUnit, PUnit-coded
 from ml.SeedbedPython.FunsPart024 use check-text, tokenize
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -18,7 +18,7 @@ from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Inputs use view, values
 from Rattle.seedbed_python.specs.Results use Returns, result
 from Rattle.seedbed_python.specs.Stopped use Bytes
-from RattleGenerated.Prelude use Err, List, Result
+from RattleGenerated.Prelude use Ok, Err, List, Result
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev pub Native : Type 0
@@ -73,6 +73,10 @@ proceed {A} a op x k out eq done =
 pub residual : (e : model.LexError) →
     bind ⦃cα = model.LexError-coded⦄ ⦃cβ = tokens⦄ (returned ⦃cα = model.LexError-coded⦄ e) failed ≡ failed e
 residual e = bind_tc_ok model.LexError model.LexError-coded model.closed-00febc3eacdf tokens e failed
+
+pub passed : (v : model.closed-71a32647a847) → Ok tt ≡ checked.view v → (u : PUnit {0}) × (v ≡ success u)
+passed (success u) eq = (u, refl)
+passed (failure _) eq = absurd (grind only eq)
 
 pub error : (r : model.closed-71a32647a847) (e : rt.error-LexError) → Err e ≡ checked.view r →
     (x : model.LexError) × (r ≡ failure x) × (e ≡ project.error-LexError x)

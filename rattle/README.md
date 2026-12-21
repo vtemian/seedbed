@@ -817,8 +817,11 @@ The public tokenizer agrees with the extracted computation on every
 failure before the lexer loop, including unsupported encodings. On
 successful startup the loop invariant retains the exact initial state
 and an equality between the extracted tokenizer and the loop started
-in that state. If the initial cursor was already at EOF the current
-state is unchanged. This leaves the loop steps and finalization to prove.
+in that state. If the initial cursor was already at EOF, the proof
+unfolds the loop once and applies the native `finish` contract.
+`no_body` therefore compares the entire public result for empty and
+BOM-only inputs without an additional capacity assumption. The
+remaining case requires a byte after the optional BOM.
 
 `linked/Runs.antt` compares the four byte predicates in `in_run` with
 the extracted predicates for leading blanks, spaces and tabs, encoding

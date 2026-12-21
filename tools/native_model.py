@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart024", "tokenize-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
     ("SeedbedPython.FunsPart024", "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
@@ -416,12 +417,12 @@ def token_startup(target):
     file.write_text(f"from {module} use Track\n" + link.replace_once(file.read_text(), bound, stronger))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    imports = f"from {module} use enter_loop, keep_entry, started, start_failure\n"
+    imports = f"from {module} use enter_loop, keep_entry, started, finished, start_failure\n"
     imports += "from Rattle.seedbed_python.specs.TokenErrors use text_failure\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     returns = "returns"
     suffix = "-clause-startup_model"
-    started = "started known.args.source.now known.loop-state.state _ known.loop-state.invariant"
+    loop = "known.args.source.now known.loop-state.state _ known.loop-state.invariant"
     proofs = {
         "loop-state-init": """enter_loop known.args.source.now known.in_ok-state.field-0
       known.check_text.result known.start_state-state.result
@@ -437,8 +438,8 @@ def token_startup(target):
       known.check_text.result known.start_state-state.result
       known.check_text.ensures.model known.start_state-state.ensures.model
       (grind only known.in_ok-check_text.is) (grind only known.in_err-state.is))""",
-        returns + "-in_err-lex_step" + suffix: started,
-        returns + suffix: started,
+        returns + "-in_err-lex_step" + suffix: f"started {loop} (grind default_tactic)",
+        returns + suffix: f"finished {loop}\n      known.finish.ensures.model (grind default_tactic)",
     }
     for ending, proof in proofs.items():
         goal = f"lexer-tokenize-{ending}"
