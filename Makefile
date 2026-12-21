@@ -20,6 +20,9 @@ format:
 
 clippy:
 	cargo clippy --workspace --all-targets --all-features --locked --quiet -- -D warnings
+	cargo clippy --workspace --lib --all-features --locked --quiet -- -D warnings \
+		-D clippy::cognitive_complexity -D clippy::let_underscore_must_use -D clippy::map_err_ignore \
+		-D clippy::or_fun_call -D clippy::string_add -D clippy::string_slice
 
 test:
 	cargo test --workspace --all-features --locked --quiet

@@ -695,6 +695,29 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
   test names with `test_`.
 - No `print!`, `eprintln!` or `dbg!` in library code.
 - Functions stay under 100 lines, 5 arguments and 4 levels of nesting.
+- `make clippy` checks all targets for unnecessary collections, unused results and
+  avoidable allocations. Clippy flags estimated stack frames above 16 KiB and
+  large by-value arguments above 128 bytes where its lint applies. Keep the
+  nesting limit tests too. A single frame estimate cannot bound a recursive parse.
+- A second Clippy pass on libraries applies the cognitive complexity threshold
+  of 20. It also checks for discarded errors and must-use values, eager fallback
+  calls, string addition and direct string slicing. Examples can translate errors
+  into their own protocols. Test functions can group related assertions.
+
+### Rust design review
+
+Use the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html)
+and [Rust Design Patterns](https://rust-unofficial.github.io/patterns/) for new APIs.
+Prefer opaque identifiers when mixing indices would be a bug. Borrow input slices
+and use ranges for source text. Check who owns a value before cloning or boxing it.
+See Microsoft's [patterns book](https://microsoft.github.io/RustTraining/rust-patterns-book/)
+and [engineering guidelines](https://microsoft.github.io/rust-guidelines/).
+
+Keep the verified subset below. An idiom that requires closures can usually be
+expressed with a plain branch. For changes to scanning, parsing, allocation or tree
+layout, compare both release builds including destruction. Use the
+[Rust Performance Book](https://nnethercote.github.io/perf-book/) to choose measurements.
+A consistent slowdown calls for investigation even if the automated limits pass.
 
 Not enforced, still expected:
 
