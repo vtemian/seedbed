@@ -1,8 +1,10 @@
-from RattleGenerated.Prelude use Bool, List, ℕ, true, false, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use Bool, List, ℕ, length, [], ◌∷◌, ◌++◌, true, false, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Lexeme use Raw, Leading, empty, skip, Look, found
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Trail, begin, next, Leading, empty, skip, Look, found
 from Rattle.seedbed_typescript.specs.Tokens use SingleLine
 use Rattle.seedbed_typescript.specs.RawProof as raw
+from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Tokens, eof, split
+from std.List use append_assoc
 
 abbrev Visible : Token → Type 0
 Visible t = t.code ≡ 0 → (t.kind < 2) ⊎ (8 < t.kind)
@@ -20,8 +22,8 @@ data Read (s : List ℕ) (out : Token) (line : Bool) : ℕ → Bool → Type 0 w
 rewind : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} →
     Leading s start i old → Read s t line i old → Read s t line start false
 rewind empty r = r
-rewind (skip pre d lo hi clean next) r =
-    rewind pre (more d (lo, hi, clean, rw d.0 next) r)
+rewind (skip pre d lo hi clean flag) r =
+    rewind pre (more d (lo, hi, clean, rw d.0 flag) r)
 
 read : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} →
     Look s start t line → Read s t line start false
@@ -40,8 +42,50 @@ pub unique : {s : List ℕ} {i : ℕ} {t u : Token} {a b : Bool} →
     Look s i t a → Look s i u b → t ≡ u × a ≡ b
 unique left right = same-read (read left) (read right)
 
+pub data Select (s : List ℕ) : List Token → Bool → Token → Bool → Type 0 where
+    take : {t : Token} {ts : List Token} {old : Bool} →
+        Visible t → Select s (t ∷ ts) old t old
+    pass : {t u : Token} {ts : List Token} {old new line : Bool} →
+        Trivia s t old new → Select s ts new u line → Select s (t ∷ ts) old u line
+
+pub selection-unique : {s : List ℕ} {ts : List Token} {old : Bool} {t u : Token} {a b : Bool} →
+    Select s ts old t a → Select s ts old u b → t ≡ u × a ≡ b
+selection-unique (take _) (take _) = (refl, refl)
+selection-unique (take vis) (pass h _) = absurd (grind only (vis, h))
+selection-unique (pass h _) (take vis) = absurd (grind only (vis, h))
+selection-unique {s} {u = u} {b = b} (pass {ts = ts} {new = m} h x) (pass k y) =
+    let tail : Select s ts m u b = grind only (h.3, k.3, y) in
+    selection-unique x tail
+
+choose : {s : List ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} {ts : List Token} →
+    Read s t line i old → Walk s (length s) i ts →
+    Select s (ts ++ [ eof (length s) ]) old t line
+choose {s} {t} (stop d vis eq) done =
+    let last : t ≡ eof (length s) = grind only (d.0, d.1 (grind)) in
+    rw eq (rw last (take (grind only (vis, last))))
+choose (stop d vis eq) (item a _ _) =
+    rw eq (rw (raw.unique a d) (take vis))
+choose (more d h _) done = absurd (grind only (d.1 (grind), h.0))
+choose (more d h tail) (item {rest = ts} a _ w) =
+    let same = raw.unique a d in
+    rw same (pass h (choose {ts = ts} tail (rw (← same) w)))
+
+bound : {s : List ℕ} {i : ℕ} {xs : List Token} → Trail s xs i → i ≤ length s
+bound begin = grind
+bound (next _ d lt) = (d.2 lt).1
+
+abbrev pub Agrees : List ℕ → ℕ → Token → Bool → Type 0
+Agrees s i t a = (pre ts : List Token) → Trail s pre i → Tokens s ts →
+    (tail : List Token) × ts ≡ pre ++ tail × Select s tail false t a
+
+pub agrees : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} → Look s i t a → Agrees s i t a
+agrees {s} d pre ts start full =
+    let parts = split start full.1 (bound start) in
+    (parts.0 ++ [ eof (length s) ],
+      grind only (parts.1, full.2, append_assoc pre parts.0 [ eof (length s) ]), choose (read d) parts.2)
+
 abbrev pub Exact : List ℕ → ℕ → Token → Bool → Type 0
-Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b)
+Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b) × Agrees s i t a
 
 pub exact : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} → Look s i t a → Exact s i t a
-exact d = (d, λ _ _ other. unique d other)
+exact d = (d, λ _ _ other. unique d other, agrees d)

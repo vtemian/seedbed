@@ -608,6 +608,13 @@ token and newline flag are unique from any starting byte. Only clean
 trivia may be skipped. An erroneous comment or conflict marker stays
 visible. Inverting the line test for block comments broke the loop proof.
 
+At a raw-token boundary, the same contract proves agreement with a
+selection from the complete token vector. `Select` walks the vector and
+uses the source only to check line breaks in block comments. Its result
+is unique. Starting it with the line flag set broke the agreement proof.
+The boundary premise matters because a regex, template or JSX rescan
+can leave the parser inside a token of the ordinary scan.
+
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The
