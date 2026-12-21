@@ -325,6 +325,26 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"scan_step-returns{branch}-clause-model known = step_model", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_leading_whitespace_tracks_success_failure_and_both_loop_exits(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.leading(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { leading.Exact source.now start result }", linked)
+        self.assertIn("TrackScan now.source.now now.args.start now.scan", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("enter_scan known.args.source.now known.args.start", proof)
+        self.assertIn("known.loop-scan.invariant.0 known.scan_step-scan.ensures.model", proof)
+        self.assertIn("elim known.not-then-end-len.branch", proof)
+        for branch in ("-in_err-scan", ""):
+            self.assertIn(f"scan_indentation-returns{branch}-clause-model known = leading_model", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_indent_uses_the_saved_stack_and_push_only_on_success(self):
         name = "lexer/indentation"
         target = self.root / f"src/{name}.rt"

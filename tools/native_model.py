@@ -537,6 +537,42 @@ def scan_step(target):
           ("source.now", "scan"), witnesses=("requires",))
 
 
+def leading(target):
+    module = "Rattle.seedbed_python.specs.Leading"
+    file = target / "proofs/Invariants.antt"
+    old = "loop-scan = λ now. now.args.start ≤ now.scan.line"
+    new = """loop-scan = λ now. TrackScan now.source.now now.args.start now.scan ×
+      now.args.start ≤ now.scan.line"""
+    file.write_text(f"from {module} use Track as TrackScan\n" + link.replace_once(file.read_text(), old, new))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use enter_scan, keep_scan\n{needs}")
+    proofs = {
+        "init": "enter_scan known.args.source.now known.args.start _ (grind default_tactic)",
+        "preserved": """keep_scan known.args.source.now known.args.start known.loop-scan.scan known.in_ok-scan.field-0
+        known.scan_step-scan.result known.loop-scan.invariant.0 known.scan_step-scan.ensures.model
+        (grind default_tactic)""",
+    }
+    for ending, proof in proofs.items():
+        goal = f"lexer-indentation-scan_indentation-loop-scan-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known =
+    ({proof}, grind default_tactic, grind default_tactic, grind default_tactic)
+"""
+    lib.write_text(text)
+    evidence = {"": """(inl (refl, elim known.not-then-end-len.branch [
+        | inl way ↦ inl (grind default_tactic)
+        | inr way ↦ inr (grind default_tactic)
+    ]))""",
+                "-in_err-scan": "(inr (known.in_err-scan.field-0, refl, grind default_tactic, grind default_tactic))"}
+    paths(target, "lexer/indentation", "scan_indentation",
+          "fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError>",
+          "Leading", "Exact", "leading_model", ("-in_err-scan",), ("source.now", "start"),
+          witnesses=("loop-scan.scan", "loop-scan.invariant.0"), evidence=evidence)
+
+
 def indent(target):
     signature = "fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>"
     cases = {
@@ -667,7 +703,7 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep")
+               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -716,6 +752,7 @@ def prepare(folder, result, target):
     save_stacks(target)
     columns(target)
     scan_step(target)
+    leading(target)
     indent(target)
     restore_indent(target)
     dedent_loop(target)

@@ -910,6 +910,14 @@ newline and saves the column unless a nonzero one is already saved.
 The other path advances the offset by one and updates both column
 counts. The proof compares every field and the exact error on either path.
 
+`linked/Leading.antt` connects the native `scan_indentation` loop to
+`Spec.Lexical.leading_whitespace`. Each iteration keeps a matching
+extracted scan and enough steps to reach the end of the source.
+The step proof shows that running the specification from that scan
+still gives the original answer. On a scan error, a nonblank byte
+or EOF, `scan_indentation_eq` gives the corresponding extracted
+return. This comparison also covers starting positions beyond EOF.
+
 `linked/Indent.antt` follows every return from `lex_indent`. At
 99 levels it reports `TooManyIndentLevels`. Below that limit the
 one-column tab comparison can still give `InconsistentTabs`. Both
