@@ -557,7 +557,7 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn infer_bound(p: &mut Parser, conditional: bool) -> Step
-    ensures derivation { modules.InferBound conditional p.old p.new result }
+    ensures derivation { links.InferBound conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -576,7 +576,7 @@ fn infer_bound(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn parse_infer(p: &mut Parser, conditional: bool) -> Step
     requires { p.old.token.kind ≡ 140 }
-    ensures derivation { modules.Infer conditional p.old p.new result }
+    ensures derivation { links.Infer conditional p.old p.new result }
     ensures form {
         result ≡ Ok tt → grammar.Root (grammar.mark p.old) 196 p.new × length p.old.nodes < length p.new.nodes
     }

@@ -25,6 +25,7 @@ pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
     type-arguments : Parser → Parser → Step → Goal
     typed : Bool → Parser → Parser → Step → Goal
+    constraint-body : Parser → Parser → Step → Goal
     jsx-element : Parser → Parser → Step → Goal
     template : Bool → Parser → Parser → Step → Goal
     seq : Bool → Parser → Parser → Step → Goal
@@ -150,12 +151,14 @@ abbrev pub Atomic : TypeClause
 Atomic = Core modules.Options ObjectSyntax ty.Tuple ty.Grouping
 
 abbrev pub BaseSyntax : modules.Rule
+BaseSyntax (modules.inference mode) a b r = modules.Infer mode a b r
 BaseSyntax (modules.index m) a b r = ty.TypeIndex m a b r
 BaseSyntax modules.atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
 
 abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
 Local (type-arguments a b r) = ty.Arguments a b r
+Local (constraint-body a b r) = joins.Derive BaseSyntax (joins.body false) a b r
 Local (typed mode a b r) = joins.Derive BaseSyntax (joins.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
@@ -1006,12 +1009,23 @@ PostfixTypeCalls (modules.atom-type _ d) = BasicCalls d
 PostfixTypeCalls (modules.suffix-type pre (inl _) _) = PostfixTypeCalls pre
 PostfixTypeCalls (modules.suffix-type pre (inr d) _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 
+abbrev pub ConstraintCalls : {mode : Bool} {a b : Parser} {r : Step} → modules.InferBound mode a b r → Calls
+ConstraintCalls (modules.unbounded _ _) = empty
+ConstraintCalls (modules.failed-bound {p} {b} {e} _ _ _) = one (constraint-body p b (Err e))
+ConstraintCalls (modules.constraint {p} {b} _ _ _ _) = one (constraint-body p b (Ok tt))
+ConstraintCalls (modules.ambiguous {p} {x} _ _ _ _ _ _) = one (constraint-body p x (Ok tt))
+
+abbrev pub InferCalls : {mode : Bool} {a b : Parser} {r : Step} → modules.Infer mode a b r → Calls
+InferCalls (modules.infer-name _ _ _) = empty
+InferCalls (modules.infer-constraint _ _ _ d) = ConstraintCalls d
+InferCalls (modules.infer-finish _ _ _ d _) = ConstraintCalls d
+
 abbrev OperandTypeCalls : {mode : Bool} {a b : Parser} {r : Step} →
     modules.OperandParse BaseSyntax mode a b r → Calls
 OperandTypeCalls (modules.operator-limit _ _ _ _) = empty
 OperandTypeCalls (modules.operator-error _ _ _ d) = OperandTypeCalls d
 OperandTypeCalls (modules.operator-type _ _ _ d _ _) = OperandTypeCalls d
-OperandTypeCalls (modules.inferred _) = empty
+OperandTypeCalls (modules.inferred d) = InferCalls d
 OperandTypeCalls (modules.base-error _ d) = BasicCalls d
 OperandTypeCalls (modules.suffix-error pre _ d) = both (PostfixTypeCalls pre) (IndexCalls d)
 OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
@@ -1064,6 +1078,7 @@ TypeCalls (joins.conditional h d _ t _ f _) =
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
 Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
+Needs (constraint-body _ _ _) d g = Need (TypeCalls d) g
 Needs (typed _ _ _ _) d g = Need (TypeCalls d) g
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
@@ -1696,7 +1711,18 @@ NonNull = Bang CoreType
 abbrev pub Index : Mark → TypeClause
 Index m a b r = (d : ty.TypeIndex m a b r) × Satisfied (IndexCalls d)
 
+abbrev pub InferBound : Bool → TypeClause
+InferBound mode a b r = (d : modules.InferBound mode a b r) × Satisfied (ConstraintCalls d)
+
+pub constraint-result : {mode : Bool} {a b : Parser} {r t : Step} →
+    InferBound mode a b r → r ≡ t → InferBound mode a b t
+constraint-result d eq = rw (← eq) d
+
+abbrev pub Infer : Bool → TypeClause
+Infer mode a b r = (d : modules.Infer mode a b r) × Satisfied (InferCalls d)
+
 abbrev pub BaseType : modules.Rule
+BaseType (modules.inference mode) a b r = Infer mode a b r
 BaseType (modules.index m) a b r = Index m a b r
 BaseType modules.atom a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
 
@@ -1879,7 +1905,7 @@ operand-syntax (modules.operator-limit k skip full issue) = modules.operator-lim
 operand-syntax (modules.operator-error k skip room d) = modules.operator-error k skip room (operand-syntax d)
 operand-syntax (modules.operator-type k skip room d depth end) =
     modules.operator-type k skip room (operand-syntax d) depth end
-operand-syntax (modules.inferred d) = modules.inferred d
+operand-syntax (modules.inferred d) = modules.inferred d.0
 operand-syntax (modules.base-error head d) = modules.base-error head (syntax-base d)
 operand-syntax (modules.suffix-error pre k d) = modules.suffix-error (postfix-syntax pre) k d.0
 operand-syntax (modules.suffix-stalled pre (inl d) stop issue) =
@@ -1972,7 +1998,7 @@ unfolding operand-syntax
 operand-children (modules.operator-limit _ _ _ _) = tt
 operand-children (modules.operator-error _ _ _ d) = operand-children d
 operand-children (modules.operator-type _ _ _ d _ _) = operand-children d
-operand-children (modules.inferred _) = tt
+operand-children (modules.inferred d) = d.1
 operand-children (modules.base-error _ d) = basic-children d
 operand-children (modules.suffix-error pre _ d) = (postfix-children pre, d.1)
 operand-children (modules.suffix-stalled pre (inl _) _ _) = postfix-children pre
@@ -2036,6 +2062,10 @@ type-children (joins.else-type h d _ t _ f) =
     (union-children h.1.1, (type-children d, (type-children t, type-children f)))
 type-children (joins.conditional h d _ t _ f _) =
     (union-children h.1.1, (type-children d, (type-children t, type-children f)))
+
+pub checked-constraint : {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.body false) a b r → Run (constraint-body a b r)
+checked-constraint d = node (type-syntax d) (supply (TypeCalls (type-syntax d)) (type-children d))
 
 pub checked-type : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Derive BaseType (joins.entry mode) a b r → Run (typed mode a b r)

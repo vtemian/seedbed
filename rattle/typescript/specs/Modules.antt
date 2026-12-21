@@ -207,6 +207,7 @@ OrdinaryType a = ¬ (Operator a.token.kind) × ¬ (a.token.kind ≡ 140)
 pub data Part : Type 0 where
     atom : Part
     index : Mark → Part
+    inference : Bool → Part
 
 abbrev pub Rule : Type 1
 Rule = Part → Parser → Parser → Step → Type 0
@@ -234,7 +235,7 @@ pub data OperandParse (base : Rule) (conditional : Bool) :
     operator-type : {a p x b : Parser} → Operator a.token.kind → Skip a p → p.depth < 256 →
         OperandParse base conditional (enter p) x (Ok tt) → x.depth ≡ (enter p).depth →
         b ≡ close (mark a) 199 (record x { depth = p.depth }) → OperandParse base conditional a b (Ok tt)
-    inferred : {a b : Parser} {r : Step} → Infer conditional a b r → OperandParse base conditional a b r
+    inferred : {a b : Parser} {r : Step} → base (inference conditional) a b r → OperandParse base conditional a b r
     base-error : {a b : Parser} {e : Diagnostic} → OrdinaryType a → base atom a b (Err e) →
         OperandParse base conditional a b (Err e)
     suffix-error : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Suffix p 23 →

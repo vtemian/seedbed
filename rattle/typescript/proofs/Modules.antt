@@ -184,36 +184,40 @@ parser-types-parse_reference-returns-clause-frame known =
 pub parser-types-infer_bound-returns-then-not-eat-clause-derivation :
     needs.parser-types-infer_bound-returns-then-not-eat-clause-derivation-goal
 parser-types-infer_bound-returns-then-not-eat-clause-derivation known =
-    m.unbounded (grind) (grind)
+    (m.unbounded (grind) (grind), tt)
 
 pub parser-types-infer_bound-returns-in_err-type_expression-clause-derivation :
     needs.parser-types-infer_bound-returns-in_err-type_expression-clause-derivation-goal
 parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known =
     let reject = missing-result known.type_expression.ensures.derivation in
-    m.failed-bound {p = known.borrow-eat.new} (grind) (grind) (grind with_elements)
+    let child = links.checked-constraint known.type_expression.ensures.derivation in
+    (m.failed-bound {p = known.borrow-eat.new} (grind) (grind) (grind with_elements), grind)
 
 pub parser-types-infer_bound-returns-clause-derivation :
     needs.parser-types-infer_bound-returns-clause-derivation-goal
 parser-types-infer_bound-returns-clause-derivation known =
     let reject = missing-result known.type_expression.ensures.derivation in
-    m.constraint {p = known.borrow-eat.new} (grind) (grind) (grind with_elements) (grind)
+    let child = links.checked-constraint known.type_expression.ensures.derivation in
+    (m.constraint {p = known.borrow-eat.new} (grind) (grind) (grind with_elements) (grind), grind)
 
 pub parser-types-parse_infer-returns-in_err-entity_head-clause-derivation :
     needs.parser-types-parse_infer-returns-in_err-entity_head-clause-derivation-goal
 parser-types-parse_infer-returns-in_err-entity_head-clause-derivation known =
-    m.infer-name {p = known.borrow-bump.new} (grind) (grind) (grind)
+    (m.infer-name {p = known.borrow-bump.new} (grind) (grind) (grind), tt)
 
 pub parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation :
     needs.parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation-goal
 parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation known =
-    m.infer-constraint {p = known.borrow-bump.new} {q = known.borrow-entity_head.new}
-        (grind) (grind) (grind) (grind)
+    let clause = links.constraint-result known.infer_bound.ensures.derivation known.in_err-infer_bound.is in
+    rw known.end-p (m.infer-constraint {p = known.borrow-bump.new} {q = known.borrow-entity_head.new}
+        (grind) (grind) (grind) clause.0, clause.1)
 
 pub parser-types-parse_infer-returns-clause-derivation :
     needs.parser-types-parse_infer-returns-clause-derivation-goal
 parser-types-parse_infer-returns-clause-derivation known =
-    m.infer-finish {p = known.borrow-bump.new} {q = known.borrow-entity_head.new} {x = known.borrow-infer_bound.new}
-        (grind) (grind) (grind) (grind) (grind)
+    let clause = links.constraint-result known.infer_bound.ensures.derivation known.in_ok-infer_bound.is in
+    (m.infer-finish {p = known.borrow-bump.new} {q = known.borrow-entity_head.new} {x = known.borrow-infer_bound.new}
+        (grind) (grind) (grind) clause.0 (grind), clause.1)
 
 pub parser-types-parse_operand-returns-in_err-enter-clause-derivation :
     needs.parser-types-parse_operand-returns-in_err-enter-clause-derivation-goal

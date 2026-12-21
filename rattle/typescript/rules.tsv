@@ -94,8 +94,8 @@ parse_union	composition	derivation=Unions.Union	Constituent children beyond oper
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
 parse_constituent	composition	derivation=Unions.Constituent	Operand children and determinism of lookahead after union and intersection separators
 parse_index_type	composition	derivation=Links.Index	Recursive type required in the indexed case including failure. Child type rules still partial
-infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
-parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
+infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
+parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
 parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Grammar.Template	Reference and template child types, scanner determinism and JSDoc trivia
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
