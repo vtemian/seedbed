@@ -34,7 +34,7 @@ Answer = Result Seq rt.error-ParseError
 abbrev Bounded : Seq → Type 0
 Bounded q = length q.items ≤ q.end
 
-recover : (r : Step) (h : Hit) → Ok (Some h) ≡ step r →
+pub recover : (r : Step) (h : Hit) → Ok (Some h) ≡ step r →
     (z : Found) × (r ≡ success (Option-some-con z)) × (h ≡ project.parser-Hit project.tree-NodeId z)
 recover (failure _) h eq = absurd (grind only eq)
 recover (success Option-none-con) h eq = absurd (grind only eq)

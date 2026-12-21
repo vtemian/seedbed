@@ -25,7 +25,7 @@ from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 abbrev Op : Type 0
 Op = Run match_code
 
-abbrev Call : Type 0
+abbrev pub Call : Type 0
 Call = Bytes → Parser → Count → Count → Memoized → Op
 
 abbrev pub replay : Parser → Memo → Op

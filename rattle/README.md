@@ -827,6 +827,12 @@ that match. A miss or shorter or equal match returns the prior best
 with the child's updated state. An error keeps that state as well.
 The native loop must supply the call results on each iteration.
 
+`linked/Growth.antt` defines the loop invariant for dotted names.
+It equates the initial call with the remaining loop at the current
+state, best match and end. The preservation and exit lemmas consume
+the write, test and child contracts. Applying them to the native loop
+requires the recursive calls to supply those contracts.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the
