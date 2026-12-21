@@ -8,6 +8,7 @@ import Proofs.TypeScript.Lexical.Exponent
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
 import Proofs.TypeScript.Lexical.JsxBoundary
+import Proofs.TypeScript.Lexical.JsxText
 import Proofs.TypeScript.Lexical.Keyword
 import Proofs.TypeScript.Lexical.LegacyEscape
 import Proofs.TypeScript.Lexical.LegacyInteger
@@ -451,6 +452,34 @@ theorem coverage.scan_jsx_delimiter : ∀ (src : Slice U8) (pos : Usize),
     scanner.jsx.scan_jsx_delimiter src pos ⦃ r =>
       r.map specLexeme = Spec.TypeScript.jsxDelimiter (specSource src) pos.val ⦄ :=
   @scanner.jsx.scan_jsx_delimiter_spec
+
+theorem coverage.scan_jsx_text : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_text src pos ⦃ r => specLex (Option.map scanner.jsx.specText) r =
+      Spec.TypeScript.jsxText (specSource src) pos.val ⦄ :=
+  @scanner.jsx.scan_jsx_text_spec
+
+theorem coverage.jsx_text_boundary : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_text src pos ⦃ r => ∀ t, r = .Ok (some t) →
+      t.span.start = pos ∧ pos.val < t.span.stop.val ∧ t.span.stop.val ≤ (specSource src).length ∧
+        Spec.TypeScript.jsxTextStep (specSource src) t.span.stop.val = .ok none ⦄ :=
+  @scanner.jsx.jsx_text_boundary
+
+open Spec.TypeScript in
+theorem coverage.jsx_text_whitespace : ∀ (src : Slice U8) (pos : Usize) (_ : 0 < pos.val),
+    scanner.jsx.scan_jsx_text src pos ⦃ r => ∀ t, r = .Ok (some t) →
+      ∃ final vs, JsxSteps (specSource src) pos.val .horizontal t.span.stop.val final vs ∧
+        (t.all_white_spaces = true ↔
+          (∀ v ∈ vs, v ∈ whiteSpaceCodes ∨ v ∈ lineTerminatorCodes.map Prod.snd) ∧
+          ∃ v ∈ vs, v ∈ lineTerminatorCodes.map Prod.snd) ⦄ :=
+  @scanner.jsx.jsx_text_whitespace
+
+open Spec.TypeScript in
+theorem coverage.jsx_text_error : ∀ (src : Slice U8) (pos : Usize),
+    scanner.jsx.scan_jsx_text src pos ⦃ r => ∀ e, r = .Err e →
+      jsxDelimiter (specSource src) pos.val = none ∧
+      ∃ last s vs, JsxSteps (specSource src) pos.val .horizontal last s vs ∧
+        jsxTextStep (specSource src) last = .error (specLexError e) ⦄ :=
+  @scanner.jsx.jsx_text_error
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
