@@ -259,8 +259,9 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 def memo_access(target):
     file = target / "specs/Memo.antt"
     text = file.read_text()
-    for name in ("ReadsSlot", "ReadsRow", "reserve"):
+    for name in ("ReadsSlot", "ReadsRow", "reserve", "direct", "spill"):
         text = link.replace_once(text, f"abbrev {name} :", f"abbrev pub {name} :")
+    text = link.replace_once(text, "\nindex_bound :", "\npub index_bound :")
     file.write_text(text)
     paths(target, "parser", "memo_get", "fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo",
           "MemoRead", "Get", "memo_get_model", ("-then-pos-len", "-then-index-lt2", "-then-extra-len"),
@@ -268,6 +269,10 @@ def memo_access(target):
     paths(target, "parser", "extra_index", "fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize>",
           "MemoExtra", "Extra", "extra_index_model", ("-then-extra-ne0", "-else-try_from"),
           ("memo.old", "memo.new", "pos"), recursive=True, witnesses=("requires",))
+    paths(target, "parser", "memo_put", "fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)",
+          "MemoWrite", "Put", "memo_put_model", ("-then-pos-len",),
+          ("state.old", "state.new", "pos", "rule", "entry"), recursive=True, unit=True,
+          evidence="(grind with_elements)")
 
 
 def start_parser(target):
@@ -1408,7 +1413,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
-               "MemoEncode", "MemoExtra")
+               "MemoEncode", "MemoExtra", "MemoWrite")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

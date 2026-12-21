@@ -796,6 +796,14 @@ one-based index. If that index exceeds 32 bits the table stays unchanged.
 `linked/Stack.antt` relates the mutable vector access to both the old
 element and the result of writing any replacement.
 
+`linked/MemoWrite.antt` proves that `memo_put` returns the complete
+projected parser state for every rule and entry. A position past the
+last row leaves it unchanged. The two direct slots need no further
+conditions. An indirect write requires the row's one-based index to be
+at most the extra vector's length and that length to be below `usize::MAX`.
+`writable` proves both conditions from the parser's table invariant.
+The comparison includes entries that cannot be represented in a slot.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the

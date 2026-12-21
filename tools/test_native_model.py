@@ -67,10 +67,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser", original).split(),
                          port_runtime.erase("parser", source.read_text()).split())
         linked = memo.read_text()
-        for name in ("ReadsSlot", "ReadsRow", "reserve"):
+        for name in ("ReadsSlot", "ReadsRow", "reserve", "direct", "spill"):
             self.assertIn(f"abbrev pub {name} :", linked)
             linked = linked.replace(f"abbrev pub {name} :", f"abbrev {name} :")
-        self.assertEqual(linked, spec)
+        self.assertIn("pub index_bound :", linked)
+        self.assertEqual(linked.replace("pub index_bound :", "index_bound :"), spec)
         for suffix in ("-then-pos-len", "-then-index-lt2", "-then-extra-len", ""):
             clause = f"parser-memo_get-returns{suffix}-clause-model known = memo_get_model"
             self.assertIn(clause + " known.args.state.now known.args.pos known.args.rule _", self.lib.read_text())
@@ -79,6 +80,12 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"parser-extra_index-returns{suffix}-clause-model known = extra_index_model"
             self.assertIn(clause + " known.args.memo.old known.args.memo.new known.args.pos _ known.requires",
                           self.lib.read_text())
+        self.assertIn("ensures { memo.Writes state.old state.new pos rule entry }", source.read_text())
+        self.assertIn("ensures model { memowrite.Put state.old state.new pos rule entry }", source.read_text())
+        for suffix in ("-then-pos-len", ""):
+            clause = f"parser-memo_put-returns{suffix}-clause-model known = memo_put_model"
+            self.assertIn(clause + " known.args.state.old known.args.state.new known.args.pos known.args.rule "
+                          "known.args.entry (grind with_elements)", self.lib.read_text())
 
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"
