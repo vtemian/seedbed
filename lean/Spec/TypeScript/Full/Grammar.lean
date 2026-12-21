@@ -50,6 +50,7 @@ def grammar : Grammar Value
   | .property_name => some propertyName
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
+  | .await_expression => some awaitExpression
   | .unary_expression => some unaryExpression
   | .exponentiation_expression => some exponentiationExpression
   | .multiplicative => some multiplicative

@@ -1,9 +1,7 @@
 assignment_expression.yield
-await_expression.operand
 concise_body.block
 relational.as
 relational.satisfies
 type_assertion.angle
 type_parameter.constrained
 unary_expression.assertion
-unary_expression.await

@@ -326,6 +326,31 @@ private def functions : List (Initial.FunctionKind × String × String) :=
    (.asyncFunction, "asyncFunction", "async function"),
    (.asyncGenerator, "asyncGenerator", "async function*")]
 
+private def awaitCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    for (fn, context, head) in functions do
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      for input in ["await x", "await #x", "await 0", "await 0n", "await 's'", "await this",
+                    "await null", "await await 1", "await +x", "await -x", "await /x/g",
+                    "await\nx", "await/*\n*/x", "await\u0085x", "await/*🍐*/x"] do
+        let text := before ++ " /*🍐*/ " ++ input ++ ";}"
+        let src := Spec.Lexical.utf8_text text
+        let name := s!"await{cases.size}.{ext}"
+        let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+        let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+        let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .expression ctx pos
+          | throw (IO.userError s!"Expected return operand in {text}")
+        unless n.span.stop == stop do throw (IO.userError s!"Mismatched end in {text}")
+        let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+        let marks := tr.marks.filter fun m =>
+          m.rule == .await_expression || m.rule == .unary_expression && m.label == "await"
+        cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+          ("context", .str context), ("tree", ← treeJson src n), ("trace", toJson trace),
+          ("marks", toJson (marks.map markJson))])
+  return cases
+
 private def nameCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -373,4 +398,5 @@ def main : IO Unit := do
     ("leftHandSides", toJson ((kinds.filter Kind.isLeftHandSide).map Kind.name)),
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("powerErrors", .arr (← powerErrors)),
+    ("awaits", .arr (← awaitCases)),
     ("contexts", toJson contexts)]).compress

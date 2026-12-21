@@ -44,7 +44,7 @@ inductive Kind where
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression
-  | deleteExpression | typeOfExpression | voidExpression
+  | deleteExpression | typeOfExpression | voidExpression | awaitExpression
   | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
   | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
   | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
@@ -63,7 +63,7 @@ inductive Kind where
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression
-  | .deleteExpression | .typeOfExpression | .voidExpression => [.child "expression"]
+  | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
   | .prefixUnaryExpression =>
     [.token "operator" [.increment, .decrement, .plus, .minus, .tilde, .bang], .child "operand"]

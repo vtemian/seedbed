@@ -27,7 +27,7 @@ assignment_operator.unsigned_right_shift	ts,tsx	31	full	normal.unsignedRightShif
 automatic_semicolon.close_brace	ts,tsx	19	full	guard:normal.peek
 automatic_semicolon.eof	ts,tsx	19	full	guard:normal.peek
 automatic_semicolon.line_break	ts,tsx	19	full	guard:normal.peek
-await_expression.operand	ts,tsx	29	pending	-
+await_expression.operand	ts,tsx	29	full	guard:normal.kwAwait,guard:normal.peek,cut:unary_expression
 bigint.binary	ts,tsx	9	lexical	-
 bigint.decimal	ts,tsx	9	lexical	-
 bigint.hex	ts,tsx	9	lexical	-
@@ -393,7 +393,7 @@ type_prefix.question	ts,tsx	11	lexical	-
 type_prefix.star	ts,tsx	11	lexical	-
 type_prefix.star_assign	ts,tsx	11	lexical	-
 unary_expression.assertion	ts	29	pending	-
-unary_expression.await	ts,tsx	29	pending	-
+unary_expression.await	ts,tsx	29	full	await_expression
 unary_expression.delete	ts,tsx	29	full	normal.kwDelete,cut:unary_expression
 unary_expression.minus	ts,tsx	29	full	normal.minus,cut:unary_expression
 unary_expression.not	ts,tsx	29	full	normal.bang,cut:unary_expression

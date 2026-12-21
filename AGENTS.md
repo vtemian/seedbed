@@ -149,7 +149,7 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 115 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 117 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, simple property names, updates, unary and binary expressions,
 grouping, comma expressions, assignments and conditionals. Ten alternatives have both
@@ -816,6 +816,15 @@ still rules out exponentiation even if `await` was an identifier.
 `exponentiation_error` proves that this error points to the first
 token after trivia, independently of the right operand. The probes
 compare the start of TS17006 in both dialects.
+
+`Full.awaitHead` accepts `await` in an await context. Outside it,
+`sameLineOperand` requires a following identifier, private name, keyword,
+number, BigInt or quoted string without a preceding line break.
+`awaitExpression_hit` proves that the following token is only a probe.
+The operand runs from the end of `await` and supplies the remaining trace.
+In an ordinary function `await /x/g` uses division twice. An async function
+reads the operand under the regex goal. `make ts-tree-probes` checks both
+forms inside ordinary, generator, async and async generator bodies.
 
 `Full.logicalOr` starts the precedence levels for the 25 binary
 operators with expression operands. Each level marks the head and each

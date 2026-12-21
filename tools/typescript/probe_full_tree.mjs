@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  powerErrors,
+  powerErrors, awaits,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -115,6 +115,7 @@ assert.equal(missingAssignments.size, 0, `Missing assignments for ${[...missingA
 for (const [text, code, start] of [
   ['a+b=c', 1005, 3], ['a?b:c+d=e', 1005, 7], ['a=', 1109, 2], ['a=b=', 1109, 4], ['a>>>=', 1109, 5],
   ['++-x', 1109, 2],
+  ['await in x', 1109, 6], ['async function f(){return await;}', 1109, 31],
 ]) {
   const file = parse('expression.ts', text)
   assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start]), [[code, start]], text)
@@ -268,6 +269,48 @@ const functions = new Map([
   ['ordinary', 0], ['generator', YieldContext], ['asyncFunction', AwaitContext],
   ['asyncGenerator', YieldContext | AwaitContext],
 ])
+const awaitSites = ['await /x/g', 'await +x', 'await\nx']
+const missingAwaits = new Set([...functions.keys()].flatMap(ctx =>
+  [...awaitSites, 'expression'].flatMap(site => [ctx + '.' + site + '.ts', ctx + '.' + site + '.tsx'])))
+for (const { name, text, context, tree, trace, marks } of awaits) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [fn] = file.statements
+  assert.ok(ts.isFunctionDeclaration(fn) && fn.body, text)
+  const [stmt] = fn.body.statements
+  assert.ok(ts.isReturnStatement(stmt) && stmt.expression, text)
+  const node = stmt.expression
+  const flags = functions.get(context)
+  assert.equal(node.flags & (YieldContext | AwaitContext), flags, text)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  const view = sourceView(file)
+  const expected = []
+  const goals = []
+  let identifier = false
+  function visit(n) {
+    if (ts.isAwaitExpression(n)) {
+      const span = [view.offset(n.getFullStart()), view.offset(n.end)]
+      expected.push(['unary_expression.await', ...span], ['await_expression.operand', ...span])
+    }
+    if (ts.isIdentifier(n) && n.text === 'await') identifier = true
+    if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
+    else n.getChildren(file).forEach(visit)
+  }
+  visit(node)
+  assert.deepEqual(marks, expected, text)
+  assert.deepEqual(trace.map(([goal]) => goal), goals, text)
+  const ext = name.slice(name.lastIndexOf('.'))
+  if (ts.isAwaitExpression(node)) missingAwaits.delete(context + '.expression' + ext)
+  const site = text.slice(node.getStart(file), text.lastIndexOf(';'))
+  if (awaitSites.includes(site)) {
+    assert.equal(ts.isAwaitExpression(node), Boolean(flags & AwaitContext), text)
+    assert.equal(identifier, !(flags & AwaitContext), text)
+    missingAwaits.delete(context + '.' + site + ext)
+  }
+}
+assert.equal(missingAwaits.size, 0, `Missing await cases for ${[...missingAwaits].join(', ')}`)
+
 const roles = new Map([
   ['identifier_reference', s => s.expression],
   ['binding_identifier', s => s.declarationList?.declarations[0]?.name],
@@ -449,5 +492,5 @@ for (const [index, key, value] of [
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
-  `${assignments.length} assignments, ${expressions.length} expressions and ` +
+  `${assignments.length} assignments, ${expressions.length} expressions, ${awaits.length} await cases and ` +
   `${contexts.length} contexts, checked ${powerErrors.length} exponentiation errors, rejected ${mutations} mutations`)

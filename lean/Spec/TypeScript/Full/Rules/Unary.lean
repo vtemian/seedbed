@@ -4,6 +4,20 @@ namespace Spec.TypeScript.Full
 
 open Initial (opt tok)
 
+def sameLineOperand (t : Token) : Bool :=
+  !t.precedingLineBreak && (Initial.NameRole.property.accepts t.kind ||
+    t.kind == .privateIdentifier || t.kind == .numericLiteral ||
+    t.kind == .bigIntLiteral || t.kind == .stringLiteral)
+
+def awaitHead : Body .await_expression Token :=
+  .map Prod.fst (.guard (fun ctx pair => ctx.flags.awaitContext || sameLineOperand pair.2)
+    (.seq (tok .kwAwait) (.peek .normal)))
+
+def awaitExpression : Body .await_expression Node :=
+  .tag ⟨"operand", by decide⟩ (.mapWithContext (fun ctx (t, operand) =>
+    Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .awaitExpression (.child operand .nil))
+    (.seq awaitHead (.cut (.ref .unary_expression))))
+
 private def keywordUnary (label : Alternative .unary_expression) (keyword : TokenKind)
     (kind : Kind) (fields : Node → Fields Node kind.layout) : Body .unary_expression Node :=
   .tag label (.mapWithContext (fun ctx (t, operand) =>
@@ -17,7 +31,8 @@ def unaryPrefixes : List (Body .unary_expression Node) :=
    prefixUnary ⟨"not", by decide⟩ .bang (by decide) (.ref .unary_expression),
    keywordUnary ⟨"delete", by decide⟩ .kwDelete .deleteExpression (fun n => .child n .nil),
    keywordUnary ⟨"typeof", by decide⟩ .kwTypeof .typeOfExpression (fun n => .child n .nil),
-   keywordUnary ⟨"void", by decide⟩ .kwVoid .voidExpression (fun n => .child n .nil)]
+   keywordUnary ⟨"void", by decide⟩ .kwVoid .voidExpression (fun n => .child n .nil),
+   .tag ⟨"await", by decide⟩ (.ref .await_expression)]
 
 def unaryExpression : Body .unary_expression Node :=
   unaryPrefixes.foldr Initial.Form.choice (.tag ⟨"update", by decide⟩ (.ref .update_expression))
