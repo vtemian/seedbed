@@ -520,6 +520,15 @@ The binding probe also restores the checkpoint on this exit. This proves
 how the three probes handle an incoming depth error. Stability under a
 larger depth budget remains open.
 
+[Budget.Frame](specs/Budget.antt) bounds every strict increase in depth
+by a parameter `cap`. Calls starting above the cap cannot increase depth
+further. [Grammar](specs/Grammar.antt) specializes this invariant to 256
+for the implementation and proves composition, preservation of an initial
+bound and extension to any larger cap. Previously the bound only applied
+when entry depth was within the cap. A transition from 3 to 4 then met
+the condition at cap 2 but failed it at cap 3. Restoring that condition
+broke `frame-extend`. The lemma transports the frame alone.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

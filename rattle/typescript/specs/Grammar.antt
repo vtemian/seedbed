@@ -4,6 +4,8 @@ from native.List use get_or
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
     List, ℕ, Bool, true, false, inl, inr, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
+use Rattle.seedbed_typescript.specs.Budget as Budget
+pub from Rattle.seedbed_typescript.specs.Budget 256 use Frame
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Quoted use Scan
 use Rattle.seedbed_typescript.specs.QuoteProof as quotes
@@ -18,12 +20,19 @@ Span m p =
     let n = last p in
     0 < length p.nodes × n.start ≡ m.start × n.first ≡ m.first × n.end ≡ p.end
 
-abbrev pub Frame : Parser → Parser → Type 0
-Frame a b =
-    a.source ≡ b.source × a.tsx ≡ b.tsx × length a.nodes ≤ length b.nodes ×
-    ((¬ (a.error ≡ None) → b.error ≡ a.error) ×
-        a.depth ≤ b.depth × (a.depth ≤ 256 → b.depth ≤ 256)) ×
-    ((i : ℕ) (d : Node) → i < length a.nodes → get_or b.nodes i d ≡ get_or a.nodes i d)
+pub frame-extend : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → Budget.Frame lo a b → Budget.Frame hi a b
+frame-extend larger h =
+    (h.0, h.1, h.2, (h.3.0, h.3.1, λ inc. grind only (larger, h.3.2 inc)), h.4)
+
+pub frame-bound : {cap : ℕ} {a b : Parser} → Budget.Frame cap a b → a.depth ≤ cap → b.depth ≤ cap
+frame-bound h room = grind only (h.3.2, room)
+
+pub frame-compose : {cap : ℕ} {a b c : Parser} → Budget.Frame cap a b → Budget.Frame cap b c → Budget.Frame cap a c
+frame-compose x y =
+    (grind only (x.0, y.0), grind only (x.1, y.1), grind only (x.2, y.2),
+        (λ old. grind only (old, x.3.0, y.3.0), grind only (x.3.1, y.3.1),
+            λ inc. grind only (inc, x.3.1, y.3.1, x.3.2, y.3.2)),
+        λ i d lt. grind only (x.4 i d lt, y.4 i d (grind only (x.2, lt))))
 
 abbrev pub Step : Type 0
 Step = Result ⊤ Diagnostic

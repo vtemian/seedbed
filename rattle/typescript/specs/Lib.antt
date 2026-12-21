@@ -25,6 +25,7 @@ pub mod RawProof
 pub mod TokenProof
 pub mod LookProof
 pub mod Names
+pub mod Budget
 pub mod Grammar
 pub mod Prediction
 pub mod Movement
