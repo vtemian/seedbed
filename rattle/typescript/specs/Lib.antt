@@ -80,4 +80,5 @@ pub mod ModifierLook
 pub mod ModifierProof
 pub mod ParameterProof
 pub mod CopyProof
+pub mod ConstraintProof
 pub mod Induction

@@ -667,6 +667,13 @@ a copied node to refer one position forward broke the proof of the
 first failure. Showing that all parsed constraints obey the index
 bound is a separate obligation.
 
+[ConstraintProof](specs/ConstraintProof.antt) proves agreement for generic constraints and defaults
+given agreement for their recursive children. The lookahead distinguishes a type bound from the
+expression fallback. The latter saves a separate expression tree, resumes the outer parser for
+the default type, then copies the saved nodes. Agreement includes the entire resumed state and
+the diagnostic when a child or the copy fails. Weakening state preservation after the copy to
+token equality alone prevented AnTT from proving agreement.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
