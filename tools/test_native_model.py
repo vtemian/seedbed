@@ -189,6 +189,26 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual("known.finish.ensures.model" in body, not suffix)
                 self.assertEqual("known.node_range-name.ensures.model" in body, not suffix and fn != "star_wildcard")
 
+    def test_star_choice_uses_the_second_rule_only_after_a_miss(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.star_pattern(self.root)
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", source.read_text()).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-found", "-in-Some", ""):
+            clause = f"star_pattern_raw-returns{suffix}-clause-model known = star_choice"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.borrow-star_capture.new", body)
+            self.assertIn("known.star_capture-found.ensures.model", body)
+            self.assertEqual("known.star_wildcard.ensures.model" in body, not suffix)
+        for suffix in ("-in_err-budget", ""):
+            clause = f"parse_star_pattern-returns{suffix}-clause-model known = star_rule"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.in_ok-budget.field-0" in body, not suffix)
+            self.assertEqual("known.star_pattern_raw.ensures.model" in body, not suffix)
+
     def test_constants_propagate_push_errors_and_only_construct_on_a_match(self):
         for module in ("action", "pattern"):
             path = f"src/parser/{module}.rt"

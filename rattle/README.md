@@ -1153,6 +1153,14 @@ unchanged. Only a hit reaches `finish`. In `*name` the name range
 starts one token before the child's end, while the pattern range
 includes the star. The `*_` case creates a star pattern without a name.
 
+`linked/Choices.antt` connects ordered alternatives to the extracted
+`or_else_g` for any projected result type. A hit or an error returns
+the first rule's result and state. A miss runs the next rule at the
+original position and depth with the first rule's returned state.
+The first application is `star_pattern_raw`, which tries `star_capture`
+before `star_wildcard`. The outer `parse_star_pattern` consumes one
+unit of depth or reports the depth error before either call.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

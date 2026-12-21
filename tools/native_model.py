@@ -852,6 +852,36 @@ def pattern_nodes(target):
               tuple(key for key in evidence if key), args, evidence=evidence)
 
 
+def choice_evidence(first, second):
+    head = f"""(known.borrow-{first}.new, known.{first}-found.result,
+        known.{first}-found.ensures.model, """
+    return {
+        "-in_err-found": head + """inl (known.in_err-found.field-0, grind default_tactic,
+        grind default_tactic, grind default_tactic))""",
+        "-in-Some": head + """inr (inl (known.in-Some.field-0, grind default_tactic,
+        grind default_tactic, grind default_tactic)))""",
+        "": head + f"inr (inr (grind default_tactic, known.{second}.ensures.model)))",
+    }
+
+
+def depth_evidence(child):
+    return {
+        "-in_err-budget": "(grind default_tactic)",
+        "": f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0,
+        grind default_tactic, known.{child}.ensures.model))""",
+    }
+
+
+def star_pattern(target):
+    args = ("source.now", "state.old", "state.new", "pos", "budget")
+    for fn, model, proof, evidence in (
+        ("star_pattern_raw", "Raw", "star_choice", choice_evidence("star_capture", "star_wildcard")),
+        ("parse_star_pattern", "Star", "star_rule", depth_evidence("star_pattern_raw")),
+    ):
+        paths(target, "parser/pattern", fn, pattern_signature(fn), "Choices", model, proof,
+              tuple(key for key in evidence if key), args, evidence=evidence)
+
+
 def wildcard(target):
     signature = pattern_signature("parse_wildcard_pattern")
     cases = """(grind default_tactic, λ _.
@@ -983,7 +1013,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions", "Capture", "PatternNodes")
+               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1027,6 +1057,7 @@ def prepare(folder, result, target):
     name_actions(target)
     captures(target)
     pattern_nodes(target)
+    star_pattern(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
