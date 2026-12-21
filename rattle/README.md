@@ -1231,6 +1231,17 @@ The proof checks those exact streams against the lexical specification
 and shows that filtering leaves just EOF. None of these five file
 proofs assumes either call succeeded.
 
+The `CommentFile` result covers all sources satisfying
+`CommentLines.Lines` when twice the byte count plus four fits in
+`usize`. It compares the tokenizer result with the specification on
+every path. If the text and encoding checks pass, the loop invariant
+rules out a failed step, and `finish` supplies the single filtered
+EOF. The same token vector then gives a successful `parse_checked`
+and an empty module. Otherwise the proof identifies a lexical error
+and rules out the conjunction of valid text and an accepted encoding.
+The theorem needs no assumption about either call's result or the
+contents of the token vector.
+
 `linked/Agreement.antt` applies the ported
 `tokenize_then_parse_checked_correct` theorem to those two extracted
 returns. It instantiates the universal token argument with the actual

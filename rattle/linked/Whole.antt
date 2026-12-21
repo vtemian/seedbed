@@ -30,7 +30,7 @@ from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.TokenErrors use Exact, Native, observe, tokens
 from Rattle.seedbed_python.specs.TokenLoop use Covered
-from Rattle.seedbed_python.specs.TokenStartup use Outcome, early, no_body
+from Rattle.seedbed_python.specs.TokenStartup use Accepted, Rejected, Outcome, early, no_body
 from Rattle.seedbed_python.specs.Trace use exact
 from Rattle.seedbed_python.specs.Trivia use covered
 from Rattle.seedbed_python.specs.Utf8Bytes use mark
@@ -128,7 +128,7 @@ verify : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → Ou
     2 * length xs + 2 ≤ Usize-max → Verified xs r src
 unfolding Exact
 verify xs r src same h ready room =
-    let a = realize xs r src same room (elim h [
+    let a = realize xs r src same room (elim h.0 [
       | inl done ↦ exact tokens observe (tokenize src) r (done.0 src same)
       | inr run ↦ run.6 ready src same
     ]) in
@@ -165,11 +165,24 @@ single xs r src same h byte =
     let a = verify xs r src same h e.0 (grind only (e.1, max64)) in
     a.2 e.2 (grind only (e.1, max64)) (a.1 ∙ e.3) e.4
 
+abbrev pub CommentFile : List ℕ → Native → Bytes → Type 0
+CommentFile xs r src = (r ≡ expected xs) × ((Accepted xs × File src r) ⊎ Rejected xs r)
+
+comments : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → Outcome xs r →
+    lines.Lines xs → 2 * length xs + 4 ≤ Usize-max → CommentFile xs r src
+comments xs r src same h quiet size =
+    let a = verify xs r src same h (lines.covered xs quiet) (grind only size) in
+    (a.1, elim (h.1 quiet) [
+      | inl ok ↦ inl (ok.0, a.2 ok.1.0 size ok.1.1 ok.1.2)
+      | inr bad ↦ inr bad
+    ])
+
 abbrev pub Public : List ℕ → Native → Type 0
 Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
     (¬ (Valid xs 0 (length xs) × Ready xs) → 2 * length xs + 2 ≤ Usize-max → r ≡ expected xs) ×
     (Bare xs → File src r) × (Covered xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src) ×
-    (Single xs → File src r) × (lines.Lines xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src)
+    (Single xs → File src r) × (lines.Lines xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src) ×
+    (lines.Lines xs → 2 * length xs + 4 ≤ Usize-max → CommentFile xs r src)
 
 pub attach : (xs : List ℕ) (r : Native) → Octets xs → length xs < 18446744073709551616 → Outcome xs r → Public xs r
 unfolding Correct
@@ -177,4 +190,4 @@ attach xs r bytes fits h =
     let s = input xs bytes fits in
     (h, s.0, s.1, (λ bad. (early xs r h bad).1 s.0 s.1), chain xs r s.0 s.1 h,
         verify xs r s.0 s.1 h, single xs r s.0 s.1 h,
-        λ quiet. verify xs r s.0 s.1 h (lines.covered xs quiet))
+        (λ quiet. verify xs r s.0 s.1 h (lines.covered xs quiet)), comments xs r s.0 s.1 h)

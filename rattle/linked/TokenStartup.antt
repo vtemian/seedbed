@@ -17,7 +17,9 @@ from Rattle.seedbed_python.specs.LexStep use Step
 from Rattle.seedbed_python.specs.Arena use max64
 from Rattle.seedbed_python.specs.ByteTests use source, byte
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
-from Rattle.seedbed_python.specs.Declaration use Ready, Initial
+from Rattle.seedbed_python.specs.CommentLines use Lines, stable
+from Rattle.seedbed_python.specs.Declaration use Encoding, Ready, Initial, encoding_unique
+from Rattle.seedbed_python.specs.EndMarker use Done
 from Rattle.seedbed_python.specs.Items use slice_size
 from Rattle.seedbed_python.specs.Lexical use Verified, verify
 from Rattle.seedbed_python.specs.Setup use from_lt
@@ -99,18 +101,34 @@ keep_entry xs s t h inside levels moved call =
     let next = track.advance xs s t a.4 h.2 inside moved call in
     (h.0, h.1, levels, (a.0, a.1, a.2, inl (grind only (a.3, inside)), next))
 
-abbrev pub Outcome : List ℕ → Native → Type 0
-Outcome xs r = Verified xs r ⊎
+abbrev Compared : List ℕ → Native → Type 0
+Compared xs r = Verified xs r ⊎
     (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s × s.pos < length xs ×
       track.Match xs r)
 
-pub verified_tokens : (xs : List ℕ) (r : Native) → Exact xs r → Outcome xs r
-verified_tokens xs r h = inl (verify xs r h)
+abbrev pub Accepted : List ℕ → Type 0
+Accepted xs = Valid xs 0 (length xs) × Ready xs
+
+abbrev pub Rejected : List ℕ → Native → Type 0
+Rejected xs r = (¬ Accepted xs) × (e : rt.error-LexError) × (r ≡ Err e)
+
+abbrev pub Outcome : List ℕ → Native → Type 0
+Outcome xs r = Compared xs r × (Lines xs → (Accepted xs × Done r) ⊎ Rejected xs r)
+
+pub encoding_failure : (xs : List ℕ) (e : rt.error-LexError) → Encoding xs (Err e) → ¬ Accepted xs
+encoding_failure xs e bad h = absurd (grind only (encoding_unique xs (Ok tt) (Err e) h.1 bad))
+
+pub verified_tokens : (xs : List ℕ) (e : rt.error-LexError) → Exact xs (Err e) → ¬ Accepted xs → Outcome xs (Err e)
+verified_tokens xs e h bad = (inl (verify xs (Err e) h), λ _. inr (bad, e, refl))
 
 pub stopped : (xs : List ℕ) (s t : rt.lexer-Lexer) (e : rt.error-LexError) → Loop xs s → s.pos < length xs →
     Step xs s t (Err e) → Outcome xs (Err e)
-stopped xs s t e h more call = inr (h.0, h.1, h.3.0, h.3.1, h.3.2, grind only (more, h.3.3),
-    track.failed xs s t e h.3.4 h.2 more call)
+stopped xs s t e h more call =
+    (inr (h.0, h.1, h.3.0, h.3.1, h.3.2, grind only (more, h.3.3),
+        track.failed xs s t e h.3.4 h.2 more call), λ lines.
+        let a = stable h.3.4.0 xs s lines h.3.4.1 in
+        let ok = call.2 (grind only a.0.1) more (a.1 more) in
+        absurd (grind only ok.0))
 
 leave : (src : Bytes) (s : model.Lexer) → count (final.end src) ≤ count s.pos →
     tokenize-loop src s ≡ finish src s
@@ -136,20 +154,20 @@ pub finished : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s �
 unfolding final.Match
 finished xs s r h end stop =
     let t = h.3 in
-    elim t.3 [
+    (elim t.3 [
       | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more, λ ready src same z path.
           let a = t.4.2 ready src same z path in
           let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
           let eq = leave src a.0 (grind only (a.1, size, stop)) in
           end.1 h.2 src a.0 same a.1 z (sym eq ∙ a.2))
-      | inr same ↦ verified_tokens xs r (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end.0)
-          (grind only (stop, same)))
-    ]
+      | inr same ↦ inl (verify xs r (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end.0)
+          (grind only (stop, same))))
+    ], λ lines. inl ((h.0, h.1), end.2 (stable t.4.0 xs s lines t.4.1).0))
 
 pub no_body : (xs : List ℕ) (r : Native) → Outcome xs r → length xs ≤ cond (mark xs) 3 0 → Verified xs r
-no_body xs r (inl done) stop = done
-no_body xs r (inr loop) stop = absurd (grind only (loop.3.1, loop.3.2, loop.5, stop))
+no_body xs r (inl done, _) stop = done
+no_body xs r (inr loop, _) stop = absurd (grind only (loop.3.1, loop.3.2, loop.5, stop))
 
 pub early : (xs : List ℕ) (r : Native) → Outcome xs r → ¬ (Valid xs 0 (length xs) × Ready xs) → Verified xs r
-early xs r (inl done) bad = done
-early xs r (inr loop) bad = absurd (bad (loop.0, loop.1))
+early xs r (inl done, _) bad = done
+early xs r (inr loop, _) bad = absurd (bad (loop.0, loop.1))

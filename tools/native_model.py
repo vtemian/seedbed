@@ -425,7 +425,7 @@ def token_startup(target):
     file.write_text(f"from {module} use Track\n" + link.replace_once(file.read_text(), bound, stronger))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    imports = f"from {module} use enter_loop, keep_entry, stopped, finished, start_failure, verified_tokens\n"
+    imports = f"from {module} use enter_loop, keep_entry, stopped, finished, start_failure, verified_tokens, encoding_failure\n"
     imports += f"from {whole} use attach as public_tokens\n"
     imports += "from Rattle.seedbed_python.specs.TokenErrors use text_failure\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
@@ -443,11 +443,14 @@ def token_startup(target):
       known.loop-state.invariant (grind default_tactic) known.lex_step.ensures.levels
       (grind default_tactic) (grind only (known.lex_step.ensures.model, known.in_ok-lex_step.is))""",
         returns + "-in_err-check_text" + suffix: """verified_tokens _ _ (text_failure known.args.source.now known.in_err-check_text.field-0
-      known.check_text.result known.check_text.ensures.model (grind only known.in_err-check_text.is))""",
+      known.check_text.result known.check_text.ensures.model (grind only known.in_err-check_text.is))
+      (λ accepted. absurd (grind only (known.check_text.ensures.value.0, known.in_err-check_text.is, accepted.0)))""",
         returns + "-in_err-state" + suffix: """verified_tokens _ _ (start_failure known.args.source.now known.in_err-state.field-0
       known.check_text.result known.start_state-state.result
       known.check_text.ensures.model known.start_state-state.ensures.model
-      (grind only known.in_ok-check_text.is) (grind only known.in_err-state.is))""",
+      (grind only known.in_ok-check_text.is) (grind only known.in_err-state.is))
+      (encoding_failure known.args.source.now known.in_err-state.field-0
+        (grind only (known.start_state-state.ensures.value, known.in_err-state.is)))""",
         returns + "-in_err-lex_step" + suffix: """stopped known.args.source.now known.loop-state.state
       known.borrow-lex_step.new known.in_err-lex_step.field-0 known.loop-state.invariant
       (grind default_tactic) (grind only (known.lex_step.ensures.model, known.in_err-lex_step.is))""",
