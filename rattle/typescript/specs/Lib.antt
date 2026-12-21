@@ -137,4 +137,5 @@ pub mod SuffixProof
 pub mod RegexProof
 pub mod JsxNameProof
 pub mod JsxTagProof
+pub mod JsxExpressionProof
 pub mod Induction

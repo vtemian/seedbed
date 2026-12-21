@@ -990,6 +990,13 @@ this to tag and attribute names with namespaces, dotted properties,
 escape errors and stalled lookups. Returning a property access for a
 namespaced name failed the Rattle proof.
 
+[JsxExpressionProof](specs/JsxExpressionProof.antt) compares the
+three uses of a braced JSX expression. It handles an empty pair,
+optional or required spread, the choice of error location, and the
+closing brace given recursive sequence agreement. Swapping the
+spread attribute and ordinary expression node kinds in Rattle broke
+the closing proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
