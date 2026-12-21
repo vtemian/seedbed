@@ -5,6 +5,7 @@ assignment_expression	node
 automatic_semicolon	terminator
 bigint	lexical
 binary_integer	lexical
+binding_identifier	node
 concise_body	node
 conditional_expression	node
 conflict_marker	lexical
@@ -24,6 +25,7 @@ hex_escape	lexical
 hex_integer	lexical
 identifier_name	lexical
 identifier_part	lexical
+identifier_reference	node
 identifier_start	lexical
 jsx_attribute	node
 jsx_attribute_string	lexical
@@ -32,6 +34,7 @@ jsx_identifier	lexical
 jsx_self_closing_element	node
 jsx_text	lexical
 keyword	lexical
+label_identifier	node
 left_hand_side	node
 legacy_escape	lexical
 legacy_integer	lexical
@@ -48,6 +51,8 @@ optional_chain_punctuator	lexical
 parameter_list	delimited
 primary_expression	node
 private_identifier	lexical
+private_name	node
+property_identifier	node
 punctuator	lexical
 regexp_body	lexical
 regexp_class	lexical

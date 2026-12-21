@@ -150,8 +150,9 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. `Spec.TypeScript.Full.grammar` defines eight more alternatives for
-semicolons and seven for literals. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 321 alternatives across 80 rules, including the lexical rules and the duplicate
+semicolons, seven for literals and five for names.
+The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
+tracks 326 alternatives across 85 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -489,6 +490,16 @@ original kind and flags. Run `make ts-generate` to update `src/name_role.rs`.
 kind. `make ts-words` compares the roles with compiler parses of each word.
 The Rust generator and the tree comparison tools read the same role flags from
 `tools/typescript/Tokens.lean`.
+
+The full grammar's `identifier_reference` and `label_identifier` rules exclude
+`await` in async functions and `yield` in generators. Both exclusions apply in
+async generators. At parse time `binding_identifier` still accepts all 48
+ordinary word tokens. The parser's `property_identifier` accepts all 84 after
+a dot. The separate `private_name` rule keeps the leading hash in its decoded
+value. The lexical rules are `identifier_name` and `private_identifier`.
+`make ts-tree-probes` runs each parser rule at the byte before its leading
+trivia and compares the selected compiler subtree, flags and token trace in
+ordinary, generator, async and async generator functions in both dialects.
 
 A type annotation can use `if<T>` as a reference. At the start of each type
 argument, `Initial.typeArgument` excludes reserved words used as reference names.

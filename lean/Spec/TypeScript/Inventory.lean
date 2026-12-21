@@ -26,6 +26,7 @@ inductive Rule where
   | duplicate_jsx_attribute
   | terminator | automatic_semicolon | do_while_terminator | for_separator
   | literal
+  | identifier_reference | binding_identifier | label_identifier | property_identifier | private_name
   deriving DecidableEq
 
 inductive Modes where
@@ -121,6 +122,9 @@ def Rule.alts : Rule → List Entry
   | .primary_expression =>
       group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"]
   | .literal => group 22 .both ["null", "true", "false", "number", "bigint", "string", "regex"]
+  | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier =>
+      group 22 .both ["name"]
+  | .private_name => group 22 .both ["hash"]
   | .jsx_self_closing_element => group 61 .tsx ["tag"]
   | .jsx_attribute => group 62 .tsx ["expression"]
   | .type_assertion => group 29 .ts ["angle"]

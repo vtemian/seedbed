@@ -8,8 +8,8 @@ import { sourceView } from './source.mjs'
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
-], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
-const { schema, cases, contexts, literals } = JSON.parse(output)
+], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+const { schema, cases, contexts, literals, names } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -46,6 +46,61 @@ for (const sample of literals) {
   if (!file.isDeclarationFile) missing.delete(label + name.slice(name.lastIndexOf('.')))
 }
 assert.equal(missing.size, 0, `Missing literal comparisons for ${[...missing].join(', ')}`)
+
+const { YieldContext, AwaitContext } = ts.NodeFlags
+const functions = new Map([
+  ['ordinary', 0], ['generator', YieldContext], ['asyncFunction', AwaitContext],
+  ['asyncGenerator', YieldContext | AwaitContext],
+])
+const roles = new Map([
+  ['identifier_reference', s => s.expression],
+  ['binding_identifier', s => s.declarationList?.declarations[0]?.name],
+  ['label_identifier', s => s.label],
+  ['property_identifier', s => s.expression?.name],
+])
+const words = new Set(Array.from({ length: k.LastKeyword - k.FirstKeyword + 1 },
+  (_, i) => ts.tokenToString(k.FirstKeyword + i)))
+const coverage = new Map()
+for (const { name, text, context, rule, word, tree, trace } of names) {
+  const file = parse(name, text)
+  const [fn] = file.statements
+  assert.ok(ts.isFunctionDeclaration(fn) && fn.body, text)
+  assert.equal(fn.body.flags & (YieldContext | AwaitContext), functions.get(context), text)
+  const [stmt] = fn.body.statements
+  const privateName = rule === 'private_name'
+  const select = roles.get(privateName ? 'property_identifier' : rule)
+  assert.ok(select, rule)
+  const node = stmt && select(stmt)
+  const hit = !file.parseDiagnostics.length && node?.kind === (privateName ? k.PrivateIdentifier : k.Identifier)
+  if (privateName) assert.ok(hit, text)
+  if (hit) {
+    assert.equal(sourceView(file).raw(node), word, text)
+    assert.deepEqual(projectFull(file, layouts, node), tree, text)
+    compareTrace(file, trace, node)
+    assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)
+  } else {
+    assert.equal(tree, null, text)
+    assert.deepEqual(trace, [], text)
+  }
+  if (privateName || words.has(word)) {
+    const key = [file.scriptKind, context, rule].join('.')
+    if (!coverage.has(key)) coverage.set(key, new Map())
+    coverage.get(key).set(word, hit)
+  }
+}
+for (const mode of [ts.ScriptKind.TS, ts.ScriptKind.TSX]) {
+  for (const [context, flags] of functions) {
+    assert.ok(coverage.has([mode, context, 'private_name'].join('.')), `Missing private names in ${context}`)
+    const ordinary = 48 - Number(Boolean(flags & AwaitContext)) - Number(Boolean(flags & YieldContext))
+    for (const rule of roles.keys()) {
+      const key = [mode, context, rule].join('.')
+      const results = coverage.get(key)
+      assert.equal(results?.size, 84, key)
+      const expected = rule === 'property_identifier' ? 84 : rule === 'binding_identifier' ? 48 : ordinary
+      assert.equal([...results.values()].filter(Boolean).length, expected, key)
+    }
+  }
+}
 
 assert.ok(contexts.length, 'Missing flag comparisons')
 for (const { name, text, flags } of contexts) {
@@ -101,5 +156,5 @@ for (const [index, key, value] of [
   [5, 'hasExtendedUnicodeEscape', false], [6, 'text', '/x/g'],
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
-console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals and ${contexts.length} contexts, ` +
-  `rejected ${mutations} mutations`)
+console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names ` +
+  `and ${contexts.length} contexts, rejected ${mutations} mutations`)

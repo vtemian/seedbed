@@ -1,5 +1,5 @@
 import Spec.TypeScript.Closed
-import Spec.TypeScript.Full.Rules.Literal
+import Spec.TypeScript.Full.Rules.Names
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
@@ -43,6 +43,11 @@ def grammar : Grammar Value
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
   | .literal => some literal
+  | .identifier_reference => some identifierReference
+  | .binding_identifier => some bindingIdentifier
+  | .label_identifier => some labelIdentifier
+  | .property_identifier => some propertyIdentifier
+  | .private_name => some privateName
   | _ => none
 
 def ranks : Ranks where

@@ -1,10 +1,13 @@
 automatic_semicolon.close_brace
 automatic_semicolon.eof
 automatic_semicolon.line_break
+binding_identifier.name
 concise_body.block
 do_while_terminator.ordinary
 do_while_terminator.same_line
 for_separator.explicit
+identifier_reference.name
+label_identifier.name
 literal.bigint
 literal.false
 literal.null
@@ -12,6 +15,8 @@ literal.number
 literal.regex
 literal.string
 literal.true
+private_name.hash
+property_identifier.name
 terminator.automatic
 terminator.explicit
 type_assertion.angle

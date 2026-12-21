@@ -33,7 +33,7 @@ export function projectFlags(node, view) {
   return flags
 }
 
-export function projectFull(file, schema) {
+export function projectFull(file, schema, root = file) {
   assert.equal(file.kind, ts.SyntaxKind.SourceFile)
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
   const view = sourceView(file)
@@ -82,7 +82,7 @@ export function projectFull(file, schema) {
       }
       const raw = view.raw(node)
       if (role === 'identifier') {
-        assert.ok(ts.isIdentifier(node) && name === 'escapedText')
+        assert.ok((ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) && name === 'escapedText')
         const decoded = identifierValue(raw)
         assert.equal(node.text, decoded, 'Identifier value')
         assert.equal(value, ts.escapeLeadingUnderscores(decoded), 'Identifier escapedText')
@@ -107,5 +107,5 @@ export function projectFull(file, schema) {
     return { kind, span: view.span(node), flags: projectFlags(node, view), fields }
   }
 
-  return visit(file)
+  return visit(root)
 }

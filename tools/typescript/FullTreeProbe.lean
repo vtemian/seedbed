@@ -128,6 +128,56 @@ private def literalFile (name text label : String) : IO Json := do
   return .mkObj [("name", .str name), ("text", .str text), ("label", .str label),
     ("tree", ← treeJson src file), ("trace", toJson trace)]
 
+private structure NameSite where
+  rule : Rule
+  label : Alternative rule
+  node : Value rule → Node
+  before : String
+  after : String
+  words : List String
+
+private def sites : List NameSite :=
+  let words := wordTable.map Word.text ++
+    ["x", "__x", "𐐀", "\\u0078", "\\u{78}", "y\\u0069eld", "\\u{61}wait"]
+  [⟨.identifier_reference, ⟨"name", by decide⟩, id, "return", ";", words⟩,
+   ⟨.binding_identifier, ⟨"name", by decide⟩, id, "const", "=0;", words⟩,
+   ⟨.label_identifier, ⟨"name", by decide⟩, id, "break", ";", words⟩,
+   ⟨.property_identifier, ⟨"name", by decide⟩, id, "obj.", ";", "\\u0069f" :: words⟩,
+   ⟨.private_name, ⟨"hash", by decide⟩, id, "obj.", ";",
+    ["#x", "#if", "#__x", "#𐐀", "#\\u0078", "#\\u{78}"]⟩]
+
+private def functions : List (Initial.FunctionKind × String × String) :=
+  [(.ordinary, "ordinary", "function"), (.generator, "generator", "function*"),
+   (.asyncFunction, "asyncFunction", "async function"),
+   (.asyncGenerator, "asyncGenerator", "async function*")]
+
+private def nameCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    for (fn, context, head) in functions do
+      for site in sites do
+        let rule := catalogue.2[site.rule.ctorIdx]'(by cases site.rule <;> decide)
+        let first := head ++ " f(){" ++ site.before
+        let pos := first.toUTF8.size
+        for word in site.words do
+          let text := first ++ " /*🍐*/ " ++ word ++ site.after ++ "}"
+          let src := Spec.Lexical.utf8_text text
+          let name := s!"name{cases.size}.{ext}"
+          let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+          let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+          let (tree, tokens) ← match Initial.run grammar src (ranks.fuel src) site.rule ctx pos with
+            | .fail .miss => pure (Json.null, [])
+            | .fail _ => throw (IO.userError s!"Unexpected failure for {rule} in {text}")
+            | .hit value stop tr => do
+              unless tr.marks == [⟨site.rule, site.label.val, pos, stop⟩] do
+                throw (IO.userError s!"Unexpected marks for {rule} in {text}")
+              pure (← treeJson src (site.node value), tr.tokens)
+          let trace := tokens.map fun t => (t.goal.name, t.row)
+          cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+            ("context", .str context), ("rule", .str rule), ("word", .str word),
+            ("tree", tree), ("trace", toJson trace)])
+  return cases
+
 def main : IO Unit := do
   let cases ← Examples.files.mapM fun (name, text, node) => do
     let tree ← treeJson (Spec.Lexical.utf8_text text) node
@@ -140,4 +190,4 @@ def main : IO Unit := do
       let name := s!"literal{literals.size}.{ext}"
       literals := literals.push (← literalFile name text label)
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
-    ("contexts", toJson contexts)]).compress
+    ("names", .arr (← nameCases)), ("contexts", toJson contexts)]).compress

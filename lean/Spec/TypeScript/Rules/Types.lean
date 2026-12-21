@@ -20,12 +20,11 @@ private def typeRule : Grammar.body Value .type :=
       (identAs .genericType ⋄ opt attachedArguments ⋄ .here))
 
 def typeArgumentName (ctx : Context) (kind : TokenKind) : Bool :=
-  NameRole.ordinary.accepts kind &&
-    !(ctx.flags.awaitContext && kind == .kwAwait || ctx.flags.yieldContext && kind == .kwYield)
+  NameRole.ordinary.accepts kind && ctx.permitsReference kind
 
 theorem typeArgumentName_root (mode : Mode) (kind : TokenKind) :
     typeArgumentName (.root mode) kind = NameRole.ordinary.accepts kind := by
-  simp [typeArgumentName]
+  simp [typeArgumentName, Context.permitsReference]
 
 theorem enter_type_root (mode : Mode) : (Context.root mode).enter .type = Context.root mode := rfl
 

@@ -311,6 +311,11 @@ ts_literal_number	parser.ts#parseLiteralLikeNode	ts,tsx	22	literal.number
 ts_literal_bigint	parser.ts#parseLiteralLikeNode	ts,tsx	22	literal.bigint
 ts_literal_string	parser.ts#parseLiteralLikeNode	ts,tsx	22	literal.string
 ts_literal_regex	parser.ts#parsePrimaryExpression	ts,tsx	22	literal.regex
+ts_identifier_reference	parser.ts#parseIdentifier	ts,tsx	22	identifier_reference.name
+ts_binding_identifier	parser.ts#parseBindingIdentifier	ts,tsx	22	binding_identifier.name
+ts_label_identifier	parser.ts#parseBreakOrContinueStatement	ts,tsx	22	label_identifier.name
+ts_property_identifier	parser.ts#parseIdentifierName	ts,tsx	22	property_identifier.name
+ts_private_name	parser.ts#parsePrivateIdentifier	ts,tsx	22	private_name.hash
 tsx_self_closing_tag	parser.ts#parseJsxOpeningOrSelfClosingElementOrOpeningFragment	tsx	61	jsx_self_closing_element.tag
 tsx_attribute_expression	parser.ts#parseJsxAttributeValue	tsx	62	jsx_attribute.expression
 ts_angle_assertion	parser.ts#parseTypeAssertion	ts	29	type_assertion.angle

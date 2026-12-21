@@ -11,6 +11,7 @@ bigint.decimal	ts,tsx	9	lexical	-
 bigint.hex	ts,tsx	9	lexical	-
 bigint.octal	ts,tsx	9	lexical	-
 binary_integer.prefix	ts,tsx	9	lexical	-
+binding_identifier.name	ts,tsx	22	full	normal.ordinaryName
 concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
 conditional_expression.binary	ts,tsx	31	initial	shift
@@ -85,6 +86,7 @@ hex_integer.prefix	ts,tsx	9	lexical	-
 identifier_name.sequence	ts,tsx	8	lexical	-
 identifier_part.escaped	ts,tsx	8	lexical	-
 identifier_part.raw	ts,tsx	8	lexical	-
+identifier_reference.name	ts,tsx	22	full	guard:normal.ordinaryName
 identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
 jsx_attribute.expression	tsx	62	initial	jsxTag.propertyName,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
@@ -143,6 +145,7 @@ keyword.void	ts,tsx	8	lexical	-
 keyword.while	ts,tsx	8	lexical	-
 keyword.with	ts,tsx	8	lexical	-
 keyword.yield	ts,tsx	8	lexical	-
+label_identifier.name	ts,tsx	22	full	guard:normal.ordinaryName
 left_hand_side.call	ts,tsx	26	initial	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen
 left_hand_side.primary	ts,tsx	27	initial	guard:primary_expression
 left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.propertyName
@@ -193,6 +196,8 @@ primary_expression.name	ts,tsx	22	initial	normal.ordinaryName
 primary_expression.regex	ts,tsx	22	initial	regex.regex
 primary_expression.string	ts,tsx	22	initial	normal.stringLiteral
 private_identifier.hash	ts,tsx	8	lexical	-
+private_name.hash	ts,tsx	22	full	normal.privateIdentifier
+property_identifier.name	ts,tsx	22	full	normal.propertyName
 punctuator.ampersand	ts,tsx	11	lexical	-
 punctuator.ampersand_assign	ts,tsx	11	lexical	-
 punctuator.arrow	ts,tsx	11	lexical	-

@@ -182,12 +182,12 @@ function splitKinds(owner, child, from) {
   assert.fail(`Unexplained gap in ${k[owner.kind]} at ${from}`)
 }
 
-export function compareTrace(file, trace) {
+export function compareTrace(file, trace, root = file) {
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot compare a recovered tree')
   assert.ok(Array.isArray(trace), 'Missing scanner trace')
   const view = sourceView(file)
   const scan = scannerOracle(file, view)
-  let pos = 0
+  let pos = root === file ? 0 : view.offset(root.getFullStart())
   let index = 0
   let eof = false
 
@@ -235,8 +235,10 @@ export function compareTrace(file, trace) {
     gap(node, from)
   }
 
-  visit(file)
-  assert.ok(eof, 'Missing EOF leaf')
-  assert.equal(pos, view.offset(file.text.length), 'Trace ends before source')
+  visit(root)
+  if (root === file) {
+    assert.ok(eof, 'Missing EOF leaf')
+    assert.equal(pos, view.offset(file.text.length), 'Trace ends before source')
+  } else assert.equal(pos, view.offset(root.end), 'Trace ends outside subtree')
   assert.equal(trace.length, index, 'Trace token count')
 }

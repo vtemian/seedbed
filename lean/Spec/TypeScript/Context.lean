@@ -25,6 +25,9 @@ namespace Context
 
 abbrev root (mode : Mode) : Context := ⟨mode, {}⟩
 
+def permitsReference (ctx : Context) (kind : TokenKind) : Bool :=
+  !(ctx.flags.awaitContext && kind == .kwAwait || ctx.flags.yieldContext && kind == .kwYield)
+
 def forFile (kind : FileKind) (externalModule : Bool) : Context :=
   ⟨kind.mode, {
     ambient := kind.ambient

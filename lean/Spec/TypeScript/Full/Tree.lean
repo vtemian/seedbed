@@ -29,7 +29,8 @@ inductive Fields (α : Type) : List Slot → Type where
 
 inductive Kind where
   | sourceFile | endOfFileToken | expressionStatement
-  | identifier | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
+  | identifier | privateIdentifier
+  | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
   | nullKeyword | trueKeyword | falseKeyword
   | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
@@ -41,7 +42,7 @@ inductive Kind where
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .expressionStatement | .nonNullExpression => [.child "expression"]
-  | .identifier => [.derived "escapedText" .identifier]
+  | .identifier | .privateIdentifier => [.derived "escapedText" .identifier]
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .declareKeyword | .omittedExpression => []
