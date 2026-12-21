@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use Bool, true, false, List, ℕ, length, cond, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from Prim.Native.Nat use ◌*◌
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Quoted use HexRun, Hex, Valid, Fixed, zero, append
+from Rattle.seedbed_typescript.specs.Identifier use EscapeDigits, MoreDigits, Escape, other, overflow, digits
+
+pub fixed : {s : List ℕ} {start j v : ℕ} → HexRun s start j v → Fixed s start j
+fixed zero = (grind, λ k lo hi. absurd (grind only (lo, hi)))
+fixed (append {i} pre _ hex ok _ _) =
+    let before = fixed pre in
+    (grind only (before.0), λ k lo hi.
+        let cases : (k < i) ⊎ (k ≡ i) = grind only (hi) in
+        elim cases [
+          | inl earlier ↦ before.1 k lo earlier
+          | inr here ↦ grind only (here, hex, ok)
+        ])
+
+pub hex-unique : {s : List ℕ} {start i j v w : ℕ} →
+    HexRun s start i v → HexRun s start j w → i ≡ j → v ≡ w
+hex-unique zero zero _ = grind
+hex-unique zero (append pre _ _ _ _ _) eq = absurd (grind only (eq, (fixed pre).0))
+hex-unique (append pre _ _ _ _ _) zero eq = absurd (grind only (eq, (fixed pre).0))
+hex-unique (append x _ a _ add freeze) (append y _ b _ plus hold) eq =
+    let same = hex-unique x y (grind only (eq)) in
+    grind only (same, eq, a, b, add, freeze, plus, hold)
+
+pub monotone : {s : List ℕ} {start i j v w : ℕ} →
+    HexRun s start i v → HexRun s start j w → i ≤ j → v ≤ w
+monotone a zero le = grind only (hex-unique a zero (grind only (le, (fixed a).0)))
+monotone {i = i} a (append {i = j} pre lt hex ok add freeze) le =
+    let cases : (i ≤ j) ⊎ (i ≡ j + 1) = grind only (le) in
+    elim cases [
+      | inl earlier ↦ grind only (monotone a pre earlier, add, freeze)
+      | inr last ↦ grind only (hex-unique a (append pre lt hex ok add freeze) last)
+    ]
+
+abbrev Stop : List ℕ → ℕ → Bool → ℕ → Type 0
+Stop s i braces j = j < length s → MoreDigits i braces j → ¬ (Valid (get_or s j 0))
+
+before : {s : List ℕ} {i j k v w : ℕ} {braces mode : Bool} →
+    EscapeDigits s i braces j v → Stop s i braces j → EscapeDigits s i mode k w → k ≤ j
+before {j = j} left stop right =
+    let later = fixed right.6 in
+    let missed = later.1 j (grind only (left.1, right.1, left.2)) in
+    grind only (missed, stop, left.1, right.1, right.3, right.4)
+
+excess : {s : List ℕ} {i j k v w d : ℕ} {braces mode : Bool} →
+    EscapeDigits s i braces j v → MoreDigits i braces j → j < length s →
+    Hex (get_or s j 0) d → d < 16 → 1114111 < v * 16 + d →
+    EscapeDigits s i mode k w → Stop s i mode k → ⊥
+excess {s} {i} {j} {k} {v} {w} {d} {braces} a more room hex valid high b stop =
+    let bound = before b stop a in
+    let longer : j + 1 ≤ k = grind only (bound, a.1, b.1, more, room, hex, valid, stop) in
+    let step : HexRun s (cond braces (i + 3) (i + 2)) (j + 1) (v * 16 + d) =
+        append a.6 room hex valid (grind) (λ bad. absurd (grind only (bad, a.5))) in
+    let last : HexRun s (cond braces (i + 3) (i + 2)) k w = grind only (a.1, b.1, b.6) in
+    grind only (high, monotone step last longer, b.5)
+
+pub unique : {s : List ℕ} {i c w code e n issue : ℕ} →
+    Escape s i c w code → Escape s i e n issue → c ≡ e × w ≡ n × code ≡ issue
+unique (other _) (other _) = grind
+unique (other _) (overflow _ _ _ _ _ _) = grind
+unique (overflow _ _ _ _ _ _) (other _) = grind
+unique (overflow _ _ _ _ _ _) (overflow _ _ _ _ _ _) = grind
+unique (other a) (digits b _ _) = absurd (a b.0)
+unique (digits a _ _) (other b) = absurd (b a.0)
+unique (overflow a m lt h ok bad) (digits b stop _) = absurd (excess a m lt h ok bad b stop)
+unique (digits a stop _) (overflow b m lt h ok bad) = absurd (excess b m lt h ok bad a stop)
+unique {s} {i} (digits {braces} {j} a sa ea) (digits {j = k} {v = w} b sb eb) =
+    let eq : j ≡ k = grind only (before a sa b, before b sb a) in
+    let last : HexRun s (cond braces (i + 3) (i + 2)) k w = grind only (a.1, b.1, b.6) in
+    let same = hex-unique a.6 last eq in
+    grind only (eq, same, a.1, b.1, a.2, a.3, a.4, ea, eb)
+
+abbrev pub Exact : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Exact s i c w code = Escape s i c w code ×
+    ((e n issue : ℕ) → Escape s i e n issue → c ≡ e × w ≡ n × code ≡ issue)
+
+pub exact : {s : List ℕ} {i c w code : ℕ} → Escape s i c w code → Exact s i c w code
+exact d = (d, λ e n issue other-run. unique d other-run)

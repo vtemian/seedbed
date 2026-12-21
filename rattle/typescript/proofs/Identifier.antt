@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
 mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.Escapes as escapes
 use Rattle.seedbed_typescript.specs.Quoted as quoted
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
@@ -109,7 +110,7 @@ parser-context-suffix-loop-i-preserved known =
 pub name-escaped-returns-then-byte_at-ne117-clause-trace :
     needs.name-escaped-returns-then-byte_at-ne117-clause-trace-goal
 name-escaped-returns-then-byte_at-ne117-clause-trace known =
-    rule.other (grind)
+    escapes.exact (rule.other (grind))
 
 pub name-escaped-loop-j-init :
     needs.name-escaped-loop-j-init-goal
@@ -120,8 +121,8 @@ name-escaped-loop-j-init known =
 pub name-escaped-returns-then-c-gt1114111-clause-trace :
     needs.name-escaped-returns-then-c-gt1114111-clause-trace-goal
 name-escaped-returns-then-c-gt1114111-clause-trace known =
-    rule.overflow {d = known.digit-digit.result} known.loop-j.invariant
-        (grind) (grind) (grind with_elements) (grind) (grind)
+    escapes.exact (rule.overflow {d = known.digit-digit.result} known.loop-j.invariant
+        (grind) (grind) (grind with_elements) (grind) (grind))
 
 pub name-escaped-loop-j-preserved :
     needs.name-escaped-loop-j-preserved-goal
@@ -133,32 +134,32 @@ name-escaped-loop-j-preserved known =
 pub name-escaped-returns-then-j-add-clause-trace :
     needs.name-escaped-returns-then-j-add-clause-trace-goal
 name-escaped-returns-then-j-add-clause-trace known =
-    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
 
 pub name-escaped-returns-then-not-braces-clause-trace :
     needs.name-escaped-returns-then-not-braces-clause-trace-goal
 name-escaped-returns-then-not-braces-clause-trace known =
-    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
 
 pub name-escaped-returns-then-j-add-2-clause-trace :
     needs.name-escaped-returns-then-j-add-2-clause-trace-goal
 name-escaped-returns-then-j-add-2-clause-trace known =
-    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
 
 pub name-escaped-returns-then-j-len-clause-trace :
     needs.name-escaped-returns-then-j-len-clause-trace-goal
 name-escaped-returns-then-j-len-clause-trace known =
-    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
 
 pub name-escaped-returns-then-s-ne125-clause-trace :
     needs.name-escaped-returns-then-s-ne125-clause-trace-goal
 name-escaped-returns-then-s-ne125-clause-trace known =
-    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
 
 pub name-escaped-returns-clause-trace :
     needs.name-escaped-returns-clause-trace-goal
 name-escaped-returns-clause-trace known =
-    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
 
 pub name-name-loop-i-init :
     needs.name-name-loop-i-init-goal
@@ -188,26 +189,26 @@ pub name-word-returns-then-add-end-clause-spelling :
     needs.name-word-returns-then-add-end-clause-spelling-goal
 name-word-returns-then-add-end-clause-spelling known =
     rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
-        known.escaped-c.ensures.trace (grind)
+        known.escaped-c.ensures.trace.0 (grind)
 
 pub name-word-returns-else-try_from-clause-spelling :
     needs.name-word-returns-else-try_from-clause-spelling-goal
 name-word-returns-else-try_from-clause-spelling known =
     rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
-        known.escaped-c.ensures.trace (grind)
+        known.escaped-c.ensures.trace.0 (grind)
 
 pub name-word-returns-then-add-ge12-clause-spelling :
     needs.name-word-returns-then-add-ge12-clause-spelling-goal
 name-word-returns-then-add-ge12-clause-spelling known =
     rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
-        known.escaped-c.ensures.trace (grind)
+        known.escaped-c.ensures.trace.0 (grind)
 
 pub name-word-loop-i-preserved-2 :
     needs.name-word-loop-i-preserved-2-goal
 name-word-loop-i-preserved-2 known =
     let appended = equal_appends known.extend_from_slice.ensures.value in
     let step = rule.commit known.loop-i.invariant.2.0 known.loop-i.invariant.2.1
-        (grind with_elements) known.escaped-c.ensures.trace (grind) (grind) (grind) (grind with_elements) in
+        (grind with_elements) known.escaped-c.ensures.trace.0 (grind) (grind) (grind) (grind with_elements) in
     (grind, grind with_elements, (grind with_elements, grind))
 
 pub name-word-returns-then-add-gt12-clause-spelling :

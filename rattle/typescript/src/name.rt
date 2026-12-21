@@ -6,6 +6,7 @@ use crate::unicode::{PART, START};
 use crate::Token;
 
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
+ghost { use Rattle.seedbed_typescript.specs.Escapes as escapes };
 
 #[total]
 pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize)
@@ -62,7 +63,7 @@ fn contains(ranges: &[(u32, u32)], c: u32) -> bool
 #[total]
 pub(crate) fn escaped(s: &[u8], i: usize) -> (u32, usize, usize)
     requires { i < length s.now }
-    ensures trace { identifier.Escape s.now i result.0 result.1 result.2 }
+    ensures trace { escapes.Exact s.now i result.0 result.1 result.2 }
     ensures { i + result.1 ≤ length s.now }
 {
     if byte_at(s, i + 1) != b'u' {

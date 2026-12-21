@@ -4,6 +4,7 @@ pub mod Greater
 pub mod Tree
 pub mod Tables
 pub mod Identifier
+pub mod Escapes
 pub mod Keywords
 pub mod Tokens
 pub mod Quoted
