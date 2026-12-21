@@ -182,7 +182,10 @@ private def expressionCases : IO (Array Json) := do
            "a=b=c,d", "a??=b?c=d:e=f", "a=b?c:d=e,f,g", "1 = b", "/x/ = b", "(a+b) = b",
            "a\n >>>= b", "a /*x*/ =\n b += c", "\\u0079ield = x",
            "++x", "x++", "--x", "x--", "++(x++)", "(x++)--", "++x ** y", "x-- ** y",
-           "x/*🍐*/--", "++\nx", "++1", "++/x/", "x\u0085++", "a+++b", "a---b"]
+           "x/*🍐*/--", "++\nx", "++1", "++/x/", "x\u0085++", "a+++b", "a---b",
+           "+x", "-x", "!x", "~x", "delete x", "typeof x", "void x", "-!~+x",
+           "a ** -b", "(-a) ** b", "!++x", "typeof /x/g", "void delete x", "a + +b",
+           "x - -y", "++await ** y", "typeof\n /*π*/ (a,b)", "x ** (void y) ** z"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -198,6 +201,21 @@ private def expressionCases : IO (Array Json) := do
         let trace := tr.tokens.map fun t => (t.goal.name, t.row)
         cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("loop", toJson loop),
           ("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))])
+  return cases
+
+private def powerErrors : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    for text in ["+x ** y", "-x ** y", "~x ** y", "!x ** y", "delete x ** y",
+                 "typeof x ** y", "void x ** y", "await ** y", "await++ ** y",
+                 "x ** -y ** z", "/*🍐*/ -x ** y", "a + typeof (x) ** y"] do
+      let name := s!"power{cases.size}.{ext}"
+      let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+      let src := Spec.Lexical.utf8_text text
+      let ctx := Initial.Context.forFile kind false
+      let .fail (.syntaxError p) := Initial.run grammar src (ranks.fuel src) .expression ctx 0
+        | throw (IO.userError s!"Expected invalid power in {text}")
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("start", toJson p)])
   return cases
 
 private def literalSources : List (String × String) :=
@@ -354,5 +372,5 @@ def main : IO Unit := do
     ("atoms", .arr (← nodeCases "atom" atomSites)), ("operators", .arr (← operatorCases)),
     ("leftHandSides", toJson ((kinds.filter Kind.isLeftHandSide).map Kind.name)),
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
-    ("expressions", .arr (← expressionCases)),
+    ("expressions", .arr (← expressionCases)), ("powerErrors", .arr (← powerErrors)),
     ("contexts", toJson contexts)]).compress

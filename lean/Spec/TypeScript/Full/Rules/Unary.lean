@@ -1,0 +1,47 @@
+import Spec.TypeScript.Full.Rules.Update
+
+namespace Spec.TypeScript.Full
+
+open Initial (opt tok)
+
+private def keywordUnary (label : Alternative .unary_expression) (keyword : TokenKind)
+    (kind : Kind) (fields : Node → Fields Node kind.layout) : Body .unary_expression Node :=
+  .tag label (.mapWithContext (fun ctx (t, operand) =>
+    Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ kind (fields operand))
+    (.seq (tok keyword) (.cut (.ref .unary_expression))))
+
+def unaryPrefixes : List (Body .unary_expression Node) :=
+  [prefixUnary ⟨"plus", by decide⟩ .plus (by decide) (.ref .unary_expression),
+   prefixUnary ⟨"minus", by decide⟩ .minus (by decide) (.ref .unary_expression),
+   prefixUnary ⟨"tilde", by decide⟩ .tilde (by decide) (.ref .unary_expression),
+   prefixUnary ⟨"not", by decide⟩ .bang (by decide) (.ref .unary_expression),
+   keywordUnary ⟨"delete", by decide⟩ .kwDelete .deleteExpression (fun n => .child n .nil),
+   keywordUnary ⟨"typeof", by decide⟩ .kwTypeof .typeOfExpression (fun n => .child n .nil),
+   keywordUnary ⟨"void", by decide⟩ .kwVoid .voidExpression (fun n => .child n .nil)]
+
+def unaryExpression : Body .unary_expression Node :=
+  unaryPrefixes.foldr Initial.Form.choice (.tag ⟨"update", by decide⟩ (.ref .update_expression))
+
+def allowsPower (mode : Mode) : TokenKind → Bool
+  | .plus | .minus | .tilde | .bang | .kwDelete | .kwTypeof | .kwVoid | .kwAwait => false
+  | .less => mode == .tsx
+  | _ => true
+
+def powerIssue (ctx : Initial.Context) (parts : Token × Node × Token) : Option Nat :=
+  if parts.2.2.kind == .power && !allowsPower ctx.mode parts.1.kind then some parts.1.span.start
+  else none
+
+def powerBase : Body .exponentiation_expression Node :=
+  .tag ⟨"unary", by decide⟩ (.map (fun parts => parts.2.1)
+    (.validate powerIssue (.seq (.peek .normal) (.seq (.ref .unary_expression) (.peek .normal)))))
+
+def exponentiationExpression : Body .exponentiation_expression Node :=
+  .mapWithContext (fun ctx (left, rest) =>
+    match rest with
+    | none => left
+    | some (t, right) => Node.binary ctx left .power t.span right)
+    (.seq powerBase
+      (opt (.tag ⟨"power", by decide⟩
+        (.seq (tok .power) (.cut (.ref .exponentiation_expression))))))
+
+end Spec.TypeScript.Full

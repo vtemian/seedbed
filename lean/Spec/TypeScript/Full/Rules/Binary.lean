@@ -1,22 +1,9 @@
 import Spec.TypeScript.Fold
-import Spec.TypeScript.Full.Operator
-import Spec.TypeScript.Full.Rules.Update
+import Spec.TypeScript.Full.Rules.Unary
 
 namespace Spec.TypeScript.Full
 
-open Initial (opt tok)
-
-def unaryExpression : Body .unary_expression Node :=
-  .tag ⟨"update", by decide⟩ (.ref .update_expression)
-
-def exponentiationExpression : Body .exponentiation_expression Node :=
-  .mapWithContext (fun ctx (left, rest) =>
-    match rest with
-    | none => left
-    | some (t, right) => Node.binary ctx left .power t.span right)
-    (.seq (.tag ⟨"unary", by decide⟩ (.ref .unary_expression))
-      (opt (.tag ⟨"power", by decide⟩
-        (.seq (tok .power) (.cut (.ref .exponentiation_expression))))))
+open Initial (tok)
 
 structure Infix (r : Rule) where
   label : Alternative r

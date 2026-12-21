@@ -12,6 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
+  powerErrors,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -128,12 +129,19 @@ const expressionMarks = new Map([
   [k.ParenthesizedExpression, 'primary_expression.group'],
   [k.CommaToken, 'expression.comma'],
   [k.QuestionToken, 'conditional_expression.ternary'],
+  [k.DeleteKeyword, 'unary_expression.delete'],
+  [k.TypeOfKeyword, 'unary_expression.typeof'],
+  [k.VoidKeyword, 'unary_expression.void'],
+])
+const prefixMarks = new Map([
+  [k.PlusToken, 'unary_expression.plus'], [k.MinusToken, 'unary_expression.minus'],
+  [k.ExclamationToken, 'unary_expression.not'], [k.TildeToken, 'unary_expression.tilde'],
 ])
 const updateMarks = new Map([
   [k.PlusPlusToken, ['update_expression.pre_increment', 'update_expression.post_increment']],
   [k.MinusMinusToken, ['update_expression.pre_decrement', 'update_expression.post_decrement']],
 ])
-const expressionIds = new Set([...expressionMarks.values(), ...updateMarks.values()].flat())
+const expressionIds = new Set([...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values()].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
   const file = parse(name, text)
@@ -151,7 +159,8 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
   const goals = []
   function visit(n) {
     const update = updateMarks.get(n.kind)
-    const id = update ? update[ts.isPrefixUnaryExpression(n.parent) ? 0 : 1] : expressionMarks.get(n.kind)
+    const prefix = ts.isPrefixUnaryExpression(n.parent)
+    const id = update ? update[prefix ? 0 : 1] : expressionMarks.get(n.kind) ?? (prefix && prefixMarks.get(n.kind))
     if (id) {
       const owner = ts.isParenthesizedExpression(n) ? n : n.parent
       expected.push([id, view.offset(n.getFullStart()), view.offset(owner.end)])
@@ -169,6 +178,20 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
   }
 }
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
+
+const powerHeads = ['+', '-', '!', '~', 'delete', 'typeof', 'void', 'await']
+const missingErrors = new Set(powerHeads.flatMap(op => [op + '.ts', op + '.tsx']))
+for (const { name, text, start } of powerErrors) {
+  const file = parse(name, text)
+  const [first] = file.parseDiagnostics
+  assert.equal(first?.code, 17006, text)
+  assert.equal(sourceView(file).offset(first.start), start, text)
+  const scanner = ts.createScanner(file.languageVersion, false, file.languageVariant, text)
+  scanner.setTextPos(first.start)
+  const op = ts.tokenToString(scanner.scan())
+  if (!file.isDeclarationFile) missingErrors.delete(op + name.slice(name.lastIndexOf('.')))
+}
+assert.equal(missingErrors.size, 0, `Missing exponentiation errors for ${[...missingErrors].join(', ')}`)
 
 const literalKinds = new Map([
   ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],
@@ -427,4 +450,4 @@ for (const [index, key, value] of [
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions and ` +
-  `${contexts.length} contexts, rejected ${mutations} mutations`)
+  `${contexts.length} contexts, checked ${powerErrors.length} exponentiation errors, rejected ${mutations} mutations`)

@@ -7,10 +7,3 @@ type_assertion.angle
 type_parameter.constrained
 unary_expression.assertion
 unary_expression.await
-unary_expression.delete
-unary_expression.minus
-unary_expression.not
-unary_expression.plus
-unary_expression.tilde
-unary_expression.typeof
-unary_expression.void
