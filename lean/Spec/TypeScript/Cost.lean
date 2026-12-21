@@ -1,0 +1,107 @@
+import Spec.TypeScript.GatherRequests
+
+namespace Spec.TypeScript.Initial.Cost
+
+abbrev Charge := Rule → Context → Nat → Nat
+
+variable {Out : Rule → Type} {r : Rule}
+
+def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) (pos : Nat) :
+    {α : Type} → Form Out r α → Nat
+  | _, .here | _, .context => 0
+  | _, .peek _ | _, .tok _ _ | _, .name _ _ => 1
+  | _, .ref s => charge s ctx pos
+  | _, .within scope a => requests src call charge (ctx.enter scope) pos a
+  | _, .seq a b =>
+    requests src call charge ctx pos a +
+      match eval src call ctx pos a with
+      | .fail _ => 0
+      | .hit _ q _ => requests src call charge ctx q b
+  | _, .choice a b =>
+    requests src call charge ctx pos a +
+      match eval src call ctx pos a with
+      | .fail .miss => requests src call charge ctx pos b
+      | _ => 0
+  | _, .tag name a => if enabled r name ctx then requests src call charge ctx pos a else 0
+  | _, .map _ a | _, .guard _ a | _, .look a | _, .attempt a | _, .cut a =>
+    requests src call charge ctx pos a
+  | _, .many a =>
+    gatherRequests (fun q => eval src call ctx q a)
+      (fun q => requests src call charge ctx q a) pos (src.length - pos + 1)
+
+def runRequests (g : Grammar Out) (src : Source) : Nat → Charge
+  | 0 => fun _ _ _ => 0
+  | depth + 1 => fun s ctx pos =>
+    match g s with
+    | none => 0
+    | some body => requests src (run g src depth) (runRequests g src depth) ctx pos body
+
+def fileRequests (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) : Nat :=
+  runRequests g src depth .file ctx 0 +
+    match run g src depth .file ctx 0 with
+    | .hit .. => 1
+    | .fail _ => 0
+
+def width (len : Nat) : {α : Type} → Form Out r α → Nat
+  | _, .here | _, .context => 0
+  | _, .peek _ | _, .tok _ _ | _, .name _ _ | _, .ref _ => 1
+  | _, .seq a b | _, .choice a b => width len a + width len b
+  | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a
+  | _, .look a | _, .attempt a | _, .cut a => width len a
+  | _, .many a => (len + 1) * width len a
+
+theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c p, charge s c p ≤ b)
+    (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) {α : Type} (a : Form Out r α) :
+    requests src call charge ctx pos a ≤ width src.length a * b := by
+  induction a generalizing ctx pos <;> rw [requests, width]
+  case here | context => exact Nat.zero_le _
+  case peek | tok | name => simpa only [Nat.one_mul] using hb
+  case ref s => simpa only [Nat.one_mul] using hc s ctx pos
+  case within scope _ ih => exact ih (ctx.enter scope) pos
+  case seq _ _ ia ib | choice _ _ ia ib =>
+    rw [Nat.add_mul]
+    apply Nat.add_le_add (ia ctx pos)
+    split <;> first | exact ib ctx _ | exact Nat.zero_le _
+  case tag _ _ ih => split <;> first | exact ih ctx pos | exact Nat.zero_le _
+  case map _ _ ih | guard _ _ ih | look _ ih | attempt _ ih | cut _ ih => exact ih ctx pos
+  case many _ ih =>
+    rw [Nat.mul_assoc]
+    exact Nat.le_trans (gatherRequests_bound (ih ctx) pos _)
+      (Nat.mul_le_mul_right _ (Nat.succ_le_succ (Nat.sub_le _ _)))
+
+def ruleWidth (g : Grammar Out) (len : Nat) (s : Rule) : Nat :=
+  match g s with
+  | none => 0
+  | some body => width len body
+
+def factor (g : Grammar Out) (len : Nat) : Nat :=
+  (1 :: allRules.map (ruleWidth g len)).max (by simp)
+
+theorem factor_pos (g : Grammar Out) (len : Nat) : 1 ≤ factor g len :=
+  List.le_max_of_mem List.mem_cons_self
+
+theorem width_le_factor {g : Grammar Out} {body : Grammar.body Out r}
+    (len : Nat) (h : g r = some body) : width len body ≤ factor g len := by
+  apply List.le_max_of_mem
+  apply List.mem_cons_of_mem
+  exact List.mem_map.mpr ⟨r, rules_complete r, by rw [ruleWidth, h]⟩
+
+theorem runRequests_bound (g : Grammar Out) (src : Source) (depth : Nat) (s : Rule)
+    (ctx : Context) (pos : Nat) :
+    runRequests g src depth s ctx pos ≤ factor g src.length ^ depth := by
+  induction depth generalizing s ctx pos with
+  | zero => exact Nat.zero_le _
+  | succ depth ih =>
+    simp only [runRequests, Nat.pow_succ']
+    split
+    · exact Nat.zero_le _
+    next body h =>
+      exact Nat.le_trans (requests_bound (Nat.one_le_pow depth _ (factor_pos g src.length))
+        ih src (run g src depth) ctx pos body) (Nat.mul_le_mul_right _ (width_le_factor _ h))
+
+theorem fileRequests_bound (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) :
+    fileRequests g src ctx depth ≤ factor g src.length ^ depth + 1 := by
+  apply Nat.add_le_add (runRequests_bound g src depth .file ctx 0)
+  split <;> decide
+
+end Spec.TypeScript.Initial.Cost

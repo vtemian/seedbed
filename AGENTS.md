@@ -703,6 +703,20 @@ the list's inner byte range and controls empty lists and trailing commas
 independently. `Form.delimited` commits after the opener. Wrap it in
 `attempt` when a failed list should allow another parse.
 
+`Initial.Cost.fileRequests` models scanner requests for one evaluation
+of `runFile`, including probes, retries, the last failed repetition and
+the EOF check. It uses the evaluator's replies to select the same branches.
+The count excludes the work of computing the measurement itself. See
+`CostExamples.lean` for direct runs at depth 64. In the initial TSX grammar,
+`x;` makes 21 requests and commits three tokens including EOF.
+`f<A<B>>(x);` makes 45 and commits twelve.
+
+`Cost.fileRequests_bound` gives a conservative upper bound of
+`factor ^ depth + 1`. The factor is at least one. It bounds every rule's
+width by counting terminals and references on both branches of a choice
+and allowing one more repetition attempt than the source length in bytes.
+Measure ambiguous prefixes separately as the grammar grows.
+
 `Graph.closed g keep` checks that each selected rule has a body with
 distinct labels and every call stays in the selection. This includes calls
 inside lookahead, optional branches and retries. `Graph.run_congr` proves
