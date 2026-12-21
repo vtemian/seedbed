@@ -62,4 +62,5 @@ pub mod BlockAgreement
 pub mod Obligations
 pub mod BodyProof
 pub mod Composition
+pub mod FlowProof
 pub mod Induction

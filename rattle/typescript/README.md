@@ -555,6 +555,12 @@ sequence with `in` enabled and the closing parenthesis in the original
 context. Letting a successful first call end the composition with an
 error broke the proof.
 
+[FlowProof](specs/FlowProof.antt) composes the header, body and
+remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters
+the body without a condition and requires a later `while` and test.
+Only `if` can take an `else` branch. Allowing that branch for `do`
+broke the proof that the two continuations are disjoint.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
