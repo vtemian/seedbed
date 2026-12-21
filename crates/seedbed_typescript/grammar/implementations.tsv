@@ -89,6 +89,8 @@ jsx_delimiter.less_slash	seedbed_typescript.scanner.jsx.scan_jsx_delimiter
 jsx_identifier.hyphenated	seedbed_typescript.scanner.name.scan_jsx_identifier
 jsx_identifier.plain	seedbed_typescript.scanner.name.scan_jsx_identifier
 jsx_self_closing_element.tag	seedbed_typescript.parser.jsx.parse_jsx_self_closing_element
+jsx_text.multiline_space	seedbed_typescript.scanner.jsx.scan_jsx_text
+jsx_text.text	seedbed_typescript.scanner.jsx.scan_jsx_text
 keyword.break	seedbed_typescript.scanner.keyword.scan_keyword
 keyword.case	seedbed_typescript.scanner.keyword.scan_keyword
 keyword.catch	seedbed_typescript.scanner.keyword.scan_keyword

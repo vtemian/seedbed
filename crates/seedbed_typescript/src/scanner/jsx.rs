@@ -1,6 +1,9 @@
+use super::conflict::scan_conflict_marker;
 use super::match_byte;
 use super::run::match_pair;
+use super::space::is_white_space;
 use super::string::string_start;
+use super::utf8::{ScalarStep, scan_source_character};
 use crate::error::LexError;
 use crate::source::read_byte;
 use crate::text::Span;
@@ -46,11 +49,164 @@ pub fn scan_jsx_attribute_string(bytes: &[u8], pos: usize) -> Result<Option<Span
     attribute_body(bytes, pos, first, quote.byte())
 }
 
+enum JsxSpace {
+    Horizontal,
+    Multiline,
+    Text,
+}
+
+fn add_space(state: JsxSpace, pos: usize, value: u32) -> JsxSpace {
+    if matches!(state, JsxSpace::Text) {
+        return JsxSpace::Text;
+    }
+    if matches!(value, 10 | 13 | 0x2028 | 0x2029) {
+        return JsxSpace::Multiline;
+    }
+    if is_white_space(value) || (pos == 0 && value < 0x10000) {
+        return state;
+    }
+    JsxSpace::Text
+}
+
+fn text_step(bytes: &[u8], pos: usize) -> Result<Option<ScalarStep>, LexError> {
+    let Some(step) = scan_source_character(bytes, pos)? else {
+        return Ok(None);
+    };
+    if step.value == 123 {
+        return Ok(None);
+    }
+    if step.value == 60 {
+        if scan_conflict_marker(bytes, pos).is_some() {
+            return Err(LexError::ConflictMarker { offset: pos });
+        }
+        return Ok(None);
+    }
+    if step.value == 62 {
+        return Err(LexError::UnexpectedJsxGreater { offset: pos });
+    }
+    if step.value == 125 {
+        return Err(LexError::UnexpectedJsxRightBrace { offset: pos });
+    }
+    Ok(Some(step))
+}
+
+fn text_run(bytes: &[u8], mut pos: usize) -> Result<(usize, JsxSpace), LexError> {
+    let mut state = JsxSpace::Horizontal;
+    while let Some(step) = text_step(bytes, pos)? {
+        state = add_space(state, pos, step.value);
+        pos = step.next;
+    }
+    Ok((pos, state))
+}
+
+pub struct JsxText {
+    pub span: Span,
+    pub all_white_spaces: bool,
+}
+
+pub fn scan_jsx_text(bytes: &[u8], start: usize) -> Result<Option<JsxText>, LexError> {
+    if scan_jsx_delimiter(bytes, start).is_some() {
+        return Ok(None);
+    }
+    let (stop, state) = text_run(bytes, start)?;
+    if stop == start {
+        return Ok(None);
+    }
+    Ok(Some(JsxText {
+        span: Span { start, stop },
+        all_white_spaces: matches!(state, JsxSpace::Multiline),
+    }))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{scan_jsx_attribute_string, scan_jsx_delimiter};
-    use crate::LexError::UnterminatedString;
+    use super::{scan_jsx_attribute_string, scan_jsx_delimiter, scan_jsx_text};
+    use crate::LexError::{
+        ConflictMarker, InvalidPosition, InvalidUtf8, UnexpectedJsxGreater,
+        UnexpectedJsxRightBrace, UnterminatedString,
+    };
     use crate::TokenKind::{LeftBrace, Less, LessSlash};
+
+    fn text(src: &str, start: usize, raw: &str, all_white_spaces: bool) {
+        let Ok(Some(item)) = scan_jsx_text(src.as_bytes(), start) else {
+            panic!("expected JSX text at {start} in {src:?}");
+        };
+        let span = item.span;
+        assert_eq!((span.start, span.stop), (start, start + raw.len()));
+        assert_eq!(&src[span.start..span.stop], raw);
+        assert_eq!(item.all_white_spaces, all_white_spaces, "{src:?}");
+    }
+
+    #[test]
+    fn child_text_keeps_raw_bytes_up_to_the_next_delimiter() {
+        text("<A> // </A>", 3, " // ", false);
+        text("<A>/*x*/{x}", 3, "/*x*/", false);
+        text("&gt;&#125;{", 0, "&gt;&#125;", false);
+        text("\0\\{", 0, "\0\\", false);
+        text("<A>🍐\r\nπ</A>", 3, "🍐\r\nπ", false);
+        for (src, pos) in [("<A>", 3), ("<A></A>", 3), ("<B/>", 0), ("{x}", 0)] {
+            assert!(matches!(scan_jsx_text(src.as_bytes(), pos), Ok(None)));
+        }
+    }
+
+    #[test]
+    fn whitespace_only_children_require_a_line_break() {
+        text(" \t ", 0, " \t ", false);
+        text(" \r\n <", 0, " \r\n ", true);
+        text("\u{85}\u{2028} ", 0, "\u{85}\u{2028} ", true);
+        text(
+            "<A>\u{feff}\u{200b}\u{2029}",
+            3,
+            "\u{feff}\u{200b}\u{2029}",
+            true,
+        );
+        text("\nx", 0, "\nx", false);
+    }
+
+    #[test]
+    fn compiler_whitespace_flag_ignores_only_the_first_utf16_unit_at_byte_zero() {
+        text("x\n", 0, "x\n", true);
+        text("π\n", 0, "π\n", true);
+        text("🍐\n", 0, "🍐\n", false);
+        text("<A>x\n", 3, "x\n", false);
+    }
+
+    #[test]
+    fn child_text_reports_the_first_raw_delimiter_error_in_bytes() {
+        assert!(matches!(
+            scan_jsx_text("<A>🍐>π}".as_bytes(), 3),
+            Err(UnexpectedJsxGreater { offset: 7 })
+        ));
+        assert!(matches!(
+            scan_jsx_text("<A>🍐}>".as_bytes(), 3),
+            Err(UnexpectedJsxRightBrace { offset: 7 })
+        ));
+        let marker = b"\n<<<<<<< HEAD\n";
+        assert!(matches!(scan_jsx_text(marker, 1), Ok(None)));
+        assert!(matches!(
+            scan_jsx_text(marker, 0),
+            Err(ConflictMarker { offset: 1 })
+        ));
+        text("\n=======\n<", 0, "\n=======\n", false);
+    }
+
+    #[test]
+    fn child_text_rejects_malformed_scalars_and_past_end_positions() {
+        assert!(matches!(
+            scan_jsx_text(b" \xc2", 0),
+            Err(InvalidUtf8 { offset: 1 })
+        ));
+        assert!(matches!(
+            scan_jsx_text(b"\x80<", 0),
+            Err(InvalidUtf8 { offset: 0 })
+        ));
+        for pos in [2, usize::MAX] {
+            assert!(matches!(
+                scan_jsx_text(b" ", pos),
+                Err(InvalidPosition { offset }) if offset == pos
+            ));
+        }
+    }
 
     #[test]
     fn child_delimiters_prefer_the_closing_tag_even_before_an_asterisk() {

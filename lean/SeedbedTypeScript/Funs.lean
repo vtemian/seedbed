@@ -8352,7 +8352,7 @@ def scanner.identifier.Place.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::scanner::jsx::scan_jsx_delimiter]:
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 11:0-22:1
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 14:0-25:1
     Visibility: public -/
 def scanner.jsx.scan_jsx_delimiter
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -8372,7 +8372,7 @@ def scanner.jsx.scan_jsx_delimiter
   | some stop => ok (some (token.TokenKind.LessSlash, stop))
 
 /-- [seedbed_typescript::scanner::jsx::attribute_body]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 30:4-40:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 33:4-43:1 -/
 @[rust_loop]
 def scanner.jsx.attribute_body_loop
   (pos : Std.Usize) (bytes : Slice Std.U8) (start : Std.Usize) (quote : Std.U8)
@@ -8389,7 +8389,7 @@ def scanner.jsx.attribute_body_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::jsx::attribute_body]:
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 24:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 27:0-43:1 -/
 @[reducible]
 def scanner.jsx.attribute_body
   (bytes : Slice Std.U8) (start : Std.Usize) (pos : Std.Usize) (quote : Std.U8)
@@ -8399,7 +8399,7 @@ def scanner.jsx.attribute_body
   scanner.jsx.attribute_body_loop pos bytes start quote
 
 /-- [seedbed_typescript::scanner::jsx::scan_jsx_attribute_string]:
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 42:0-47:1
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 45:0-50:1
     Visibility: public -/
 def scanner.jsx.scan_jsx_attribute_string
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -8412,6 +8412,148 @@ def scanner.jsx.scan_jsx_attribute_string
     let (quote, first) := p
     let i ← scanner.string.StringQuote.byte quote
     scanner.jsx.attribute_body bytes pos first i
+
+/-- [seedbed_typescript::scanner::jsx::add_space]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 58:0-69:1 -/
+def scanner.jsx.add_space
+  (state : scanner.jsx.JsxSpace) (pos : Std.Usize) (value : Std.U32) :
+  Result scanner.jsx.JsxSpace
+  := do
+  let b ←
+    match state with
+    | scanner.jsx.JsxSpace.Horizontal => ok false
+    | scanner.jsx.JsxSpace.Multiline => ok false
+    | scanner.jsx.JsxSpace.Text => ok true
+  if b
+  then ok scanner.jsx.JsxSpace.Text
+  else
+    let b1 ←
+      match value with
+      | 10#uscalar => ok true
+      | 13#uscalar => ok true
+      | 8232#uscalar => ok true
+      | 8233#uscalar => ok true
+      | _ => ok false
+    if b1
+    then ok scanner.jsx.JsxSpace.Multiline
+    else
+      let b2 ← scanner.space.is_white_space value
+      if b2
+      then ok state
+      else
+        if pos = 0#usize
+        then
+          if value < 65536#u32
+          then ok state
+          else ok scanner.jsx.JsxSpace.Text
+        else ok scanner.jsx.JsxSpace.Text
+
+/-- [seedbed_typescript::scanner::jsx::text_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 71:0-91:1 -/
+def scanner.jsx.text_step
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.utf8.ScalarStep) error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some step =>
+      if step.value = 123#u32
+      then ok (core.result.Result.Ok none)
+      else
+        if step.value = 60#u32
+        then
+          let o ← scanner.conflict.scan_conflict_marker bytes pos
+          let b := core.option.Option.is_some o
+          if b
+          then ok (core.result.Result.Err (error.LexError.ConflictMarker pos))
+          else ok (core.result.Result.Ok none)
+        else
+          if step.value = 62#u32
+          then
+            ok (core.result.Result.Err (error.LexError.UnexpectedJsxGreater
+              pos))
+          else
+            if step.value = 125#u32
+            then
+              ok (core.result.Result.Err
+                (error.LexError.UnexpectedJsxRightBrace pos))
+            else ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.utf8.ScalarStep) (core.convert.FromSame error.LexError)
+      residual
+
+/-- [seedbed_typescript::scanner::jsx::text_run]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 95:4-100:1 -/
+@[rust_loop]
+def scanner.jsx.text_run_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) (state : scanner.jsx.JsxSpace) :
+  Result (core.result.Result (Std.Usize × scanner.jsx.JsxSpace)
+    error.LexError)
+  := do
+  let r ← scanner.jsx.text_step bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok (pos, state))
+    | some step =>
+      let state1 ← scanner.jsx.add_space state pos step.value
+      scanner.jsx.text_run_loop bytes step.next state1
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Std.Usize × scanner.jsx.JsxSpace) (core.convert.FromSame
+      error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::jsx::text_run]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 93:0-100:1 -/
+@[reducible]
+def scanner.jsx.text_run
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Std.Usize × scanner.jsx.JsxSpace)
+    error.LexError)
+  := do
+  scanner.jsx.text_run_loop bytes pos scanner.jsx.JsxSpace.Horizontal
+
+/-- [seedbed_typescript::scanner::jsx::scan_jsx_text]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 107:0-119:1
+    Visibility: public -/
+def scanner.jsx.scan_jsx_text
+  (bytes : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result (Option scanner.jsx.JsxText) error.LexError)
+  := do
+  let o ← scanner.jsx.scan_jsx_delimiter bytes start
+  let b := core.option.Option.is_some o
+  if b
+  then ok (core.result.Result.Ok none)
+  else
+    let r ← scanner.jsx.text_run bytes start
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (stop, state) := val
+      if stop = start
+      then ok (core.result.Result.Ok none)
+      else
+        match state with
+        | scanner.jsx.JsxSpace.Horizontal =>
+          ok (core.result.Result.Ok (some
+            { span := { start, stop }, all_white_spaces := false }))
+        | scanner.jsx.JsxSpace.Multiline =>
+          ok (core.result.Result.Ok (some
+            { span := { start, stop }, all_white_spaces := true }))
+        | scanner.jsx.JsxSpace.Text =>
+          ok (core.result.Result.Ok (some
+            { span := { start, stop }, all_white_spaces := false }))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.jsx.JsxText) (core.convert.FromSame error.LexError)
+        residual
 
 /-- [seedbed_typescript::scanner::keyword::{impl core::clone::Clone for seedbed_typescript::scanner::keyword::WordClass}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 6:9-6:14

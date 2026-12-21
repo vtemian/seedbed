@@ -151,6 +151,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.scanner.jsx.scan_jsx_attribute_string⟩,
    ⟨.jsx_delimiter, namedChoices ["less_slash", "less", "left_brace"] (by decide +kernel),
     `seedbed_typescript.scanner.jsx.scan_jsx_delimiter⟩,
+   ⟨.jsx_text, namedChoices ["text", "multiline_space"] (by decide +kernel),
+    `seedbed_typescript.scanner.jsx.scan_jsx_text⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

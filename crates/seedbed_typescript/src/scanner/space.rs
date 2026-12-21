@@ -1,6 +1,6 @@
 use super::utf8::scan_source_character;
 
-fn is_white_space(value: u32) -> bool {
+pub(super) fn is_white_space(value: u32) -> bool {
     match value {
         9 | 11 | 12 | 32 | 0x85 | 0xA0 | 0x1680 | 0x202F | 0x205F | 0x3000 | 0xFEFF => true,
         _ => matches!(value, 0x2000..=0x200B),

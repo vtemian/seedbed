@@ -761,6 +761,21 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
+/-- [seedbed_typescript::scanner::jsx::JsxSpace]
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 52:0-56:1 -/
+@[discriminant isize]
+inductive scanner.jsx.JsxSpace where
+| Horizontal : scanner.jsx.JsxSpace
+| Multiline : scanner.jsx.JsxSpace
+| Text : scanner.jsx.JsxSpace
+
+/-- [seedbed_typescript::scanner::jsx::JsxText]
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 102:0-105:1
+    Visibility: public -/
+structure scanner.jsx.JsxText where
+  span : text.Span
+  all_white_spaces : Bool
+
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
     Visibility: public -/
