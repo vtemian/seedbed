@@ -959,6 +959,8 @@ Rewriting that node to a rest element in Rattle broke the proof.
 
 [ReferenceProof](specs/ReferenceProof.antt) proves agreement for type references, queries and import types. It compares both optional keywords, the import argument and options, qualified names, line-sensitive type arguments, spans and diagnostics given agreement of recursive calls. Substituting a type reference node for an import type failed the derivation and tree checks.
 
+[PredicateProof](specs/PredicateProof.antt) proves agreement for assertion subjects, optional `is` types, line-sensitive `this` predicates and parenthesized types using agreement for the enclosed type. Changing the private identifier diagnostic from 18016 to 1003 failed the subject proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

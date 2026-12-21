@@ -128,4 +128,5 @@ pub mod ObjectTypeProof
 pub mod TupleProof
 pub mod DocFunctionProof
 pub mod ReferenceProof
+pub mod PredicateProof
 pub mod Induction
