@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
 pub from Rattle.seedbed_typescript.specs.TemplateRules 256 use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
 pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
 pub from Rattle.seedbed_typescript.specs.Goals use Goal,
@@ -1280,12 +1281,6 @@ OperandTypeCalls (modules.suffix-error pre _ d) = both (PostfixTypeCalls pre) (I
 OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
 OperandTypeCalls (modules.suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 OperandTypeCalls (modules.suffix-end pre _) = PostfixTypeCalls pre
-
-abbrev pub FunctionTestCalls : {a : Parser} {answer : Bool} → predict.Function a answer → Calls
-FunctionTestCalls (predict.angle _ _) = empty
-FunctionTestCalls (predict.direct _ _) = empty
-FunctionTestCalls (predict.binding {p} {x} {r} _ _ _ _) = one (destructure sigs.target p x r)
-FunctionTestCalls (predict.named _ _ _) = empty
 
 abbrev pub FailedTestCalls : {a : Parser} {e : Diagnostic} → sigs.FailedBinding a e → Calls
 FailedTestCalls {e = e} d = one (destructure sigs.target d.0.0 d.0.1 (Err e))

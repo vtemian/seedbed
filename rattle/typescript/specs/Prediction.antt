@@ -1,8 +1,10 @@
+use Rattle.seedbed_typescript.specs.Budget as budget
+use Rattle.seedbed_typescript.specs.Goals as goals
 from RattleGenerated.Prelude use
     Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Frame, Emit, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Emit, Reject
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Names use ModuleName
 
@@ -152,10 +154,13 @@ Tail k t = (k ≡ 28) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 22
 abbrev pub Pattern : Parser → Type 0
 Pattern p = (p.token.kind ≡ 19) ⊎ (p.token.kind ≡ 23)
 
-abbrev pub Bound : Parser → Parser → Step → Type 0
-Bound a b r =
-    Frame a b × (r ≡ Ok tt → b.depth ≡ a.depth × length a.nodes < length b.nodes ×
+abbrev pub BoundAt : ℕ → Parser → Parser → Step → Type 0
+BoundAt cap a b r =
+    budget.Frame cap a b × (r ≡ Ok tt → b.depth ≡ a.depth × length a.nodes < length b.nodes ×
         Span (mark a) b × (last b).kind ≡ cond (eqb a.token.kind 19) 207 208)
+
+abbrev pub Bound : Parser → Parser → Step → Type 0
+Bound = BoundAt 256
 
 abbrev pub Ready : Parser → Parser → Type 0
 Ready a q = a.token.kind ≡ 21 × Skip a q
@@ -172,8 +177,11 @@ AfterBinding x r answer = elim r [
     | Ok _ ↦ (t : ℕ) × Nth x 1 t × ((answer ≡ true) ↔ Tail x.token.kind t)
   ]
 
+abbrev pub BindingDepthAt : ℕ → Parser → Diagnostic → Type 0
+BindingDepthAt cap a e = (p x : Parser) × Head a p × Pattern p × BoundAt cap p x (Err e) × e.code ≡ 2321
+
 abbrev pub BindingDepth : Parser → Diagnostic → Type 0
-BindingDepth a e = (p x : Parser) × Head a p × Pattern p × Bound p x (Err e) × e.code ≡ 2321
+BindingDepth = BindingDepthAt 256
 
 abbrev pub AfterName : Parser → Bool → Type 0
 AfterName p answer =
@@ -182,14 +190,23 @@ AfterName p answer =
     (¬ name → answer ≡ false) ×
     (name → (u v : ℕ) × Nth p 1 u × Nth p 2 v × ((answer ≡ true) ↔ Tail u v))
 
-pub data Function (a : Parser) : Bool → Type 0 where
+pub data FunctionAt (cap : ℕ) (a : Parser) : Bool → Type 0 where
     angle : {answer : Bool} → ¬ (a.token.kind ≡ 21) →
-        ((answer ≡ true) ↔ (a.token.kind ≡ 30)) → Function a answer
-    direct : {q : Parser} → Ready a q → Definite q → Function a true
+        ((answer ≡ true) ↔ (a.token.kind ≡ 30)) → FunctionAt cap a answer
+    direct : {q : Parser} → Ready a q → Definite q → FunctionAt cap a true
     binding : {p x : Parser} {r : Step} {answer : Bool} →
-        Head a p → Pattern p → Bound p x r → AfterBinding x r answer → Function a answer
+        Head a p → Pattern p → BoundAt cap p x r → AfterBinding x r answer → FunctionAt cap a answer
     named : {p : Parser} {answer : Bool} →
-        Head a p → ¬ (Pattern p) → AfterName p answer → Function a answer
+        Head a p → ¬ (Pattern p) → AfterName p answer → FunctionAt cap a answer
+
+abbrev pub Function : Parser → Bool → Type 0
+Function = FunctionAt 256
+
+abbrev pub FunctionTestCalls : {cap : ℕ} {a : Parser} {answer : Bool} → FunctionAt cap a answer → goals.Calls
+FunctionTestCalls (angle _ _) = goals.empty
+FunctionTestCalls (direct _ _) = goals.empty
+FunctionTestCalls (binding {p} {x} {r} _ _ _ _) = goals.one (goals.destructure goals.target p x r)
+FunctionTestCalls (named _ _ _) = goals.empty
 
 abbrev pub ContextIdentifier : Parser → Parser → Step → Type 0
 ContextIdentifier a b result =

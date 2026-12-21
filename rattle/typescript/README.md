@@ -556,6 +556,13 @@ the earlier calls on that path broke the proof. Two of 54 steps have
 this proof. The remaining steps and composition over recursive runs
 are open. This count is separate from the fixed-cap agreement proof.
 
+[PredictionReplay](specs/PredictionReplay.antt) transports a function-type
+lookahead answer to every larger cap. It retains a binding attempt even
+when that attempt fails and the probe answers false. Its failure must
+have a code other than 2321. Substituting an empty call list for the
+failed binding broke the proof. The lemma covers the lookahead and its
+obligation. Replaying the binding itself is a separate step.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
