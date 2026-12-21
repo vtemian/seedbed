@@ -683,7 +683,17 @@ of suffixes the result belongs to the entire invocation.
 `Initial.Graph.describe` collects typed edges from each grammar body.
 `peek` returns the scanned token, including EOF and its leading trivia,
 without advancing the cursor or adding to the trace. It propagates lexical
-errors. Use `look` or `attempt` to suppress them during speculation.
+errors. Use `look` for positive lookahead and `negative` for its complement.
+Both discard any consumed tokens and marks. During speculation, a lexical
+or syntax error acts as a miss. Pending rules, exhausted depth and lack of
+progress propagate through both operators and through `attempt`.
+
+`Spec.TypeScript.Combinators` proves the shared evaluator laws used by
+the Rust bridge. `ReplayEval` proves that replay of a speculative parse
+at the same position and context recovers the raw reply, including the
+original diagnostic. A larger depth gives that same reply when the
+first probe did not exhaust its budget. The initial type argument rule
+uses negative lookahead to exclude reserved reference names.
 
 `Graph.closed g keep` checks that each selected rule has a body with
 distinct labels and every call stays in the selection. This includes calls

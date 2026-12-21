@@ -14,16 +14,16 @@ private theorem eval_type_argument (src : Source) (ctx : Context) (pos : Nat) (c
     eval src call ctx pos typeArgument =
       if reservedReference ctx (scan src pos .normal ctx.mode) then .fail .miss
       else call .type ctx pos := by
-  simp only [typeArgument, opt, eval, jsxEscape, show (Goal.normal == .jsxTag) = false by rfl,
+  simp only [typeArgument, eval_negative, eval, jsxEscape, show (Goal.normal == .jsxTag) = false by rfl,
     Bool.false_and, Bool.false_eq_true, ↓reduceIte]
   cases hr : call .type ctx pos <;> cases scan src pos .normal ctx.mode with
-  | error => simp [Failure.speculate, reservedReference, hr, Derivation.append]
+  | error => simp [negativeReply, reservedReference, hr, Derivation.append]
   | ok t =>
     by_cases h : NameRole.genericType.accepts t.kind = true
     · have he := NameRole.accepts_ne_eof h
       cases ha : typeArgumentName ctx t.kind <;>
-        simp [h, he, ha, Failure.speculate, reservedReference, hr, Derivation.append]
-    · simp [h, Failure.speculate, reservedReference, hr, Derivation.append]
+        simp [h, he, ha, negativeReply, reservedReference, hr, Derivation.append]
+    · simp [h, negativeReply, reservedReference, hr, Derivation.append]
 
 private theorem reserved_reference_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
     reserved_reference src pos mode ⦃ r => r = reservedReference (.root (specMode mode))

@@ -1,3 +1,4 @@
+import Spec.TypeScript.Lookahead
 import Spec.TypeScript.Tree
 
 namespace Spec.TypeScript.Initial
@@ -31,8 +32,7 @@ theorem enter_type_root (mode : Mode) : (Context.root mode).enter .type = Contex
 def typeArgument : Body .type_arguments Node :=
   let reserved := Form.guard (fun ctx t => !typeArgumentName ctx t.kind)
     (.name .normal .genericType)
-  let start := Form.guard (fun _ hit => hit.isNone) (opt (.look reserved))
-  .map Prod.snd (start ⋄ .ref .type)
+  .map Prod.snd (.negative reserved ⋄ .ref .type)
 
 private def typeArguments : Grammar.body Value .type_arguments :=
   action ⟨"list", by decide⟩
