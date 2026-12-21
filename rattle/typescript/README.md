@@ -775,6 +775,13 @@ base's child calls, it determines the whole clause list. Allowing
 the cursor to stay put broke the proof that a stalled step excludes
 continuation.
 
+[ClassProof](specs/ClassProof.antt) composes the optional class
+name, type parameters, heritage clauses, opening brace and member
+loop. It checks the async context for exported classes, restoration
+on success and the distinction between class expressions and
+declarations. Interchanging the two root kinds failed at the closing
+brace.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
