@@ -730,6 +730,11 @@ The proof separates empty elements, static blocks, missing members, index signat
 accessors, constructors and ordinary methods or fields. Disabling the async parsing flag
 on the static block path broke the link to the nested block proof.
 
+[PropertyProof](specs/PropertyProof.antt) handles object literal members from spread or
+modifier selection through the method, accessor, shorthand or explicit value. It compares
+the contextual name test before consuming the key and both optional punctuation marks.
+Using the ordinary property assignment node (304) for a shorthand (305) broke agreement.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
