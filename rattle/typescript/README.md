@@ -100,7 +100,7 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `3e8bb7f3`. All 24 Rattle unit tests passed.
+The last full verified run below is at `e6709660`. All 24 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
@@ -1102,14 +1102,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `3e8bb7f3` matched 10 of 18, outside the table above.
+The verified build at `e6709660` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `3e8bb7f3` matched 23 of 30, including all
+The verified build at `e6709660` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -1119,7 +1119,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `3e8bb7f3` matched 212 of 224 first diagnostics.
+The verified build at `e6709660` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -1139,7 +1139,7 @@ verdicts cannot substitute for these missing specifications.
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and remaining work.
 The scope records what the statement of a local contract covers.
-The verified library at `3e8bb7f3` has 269 total functions, each with a
+The verified library at `e6709660` has 269 total functions, each with a
 postcondition. All 121 tracked rules have grammar clauses. The current
 inventory places 110 under composition and 11 under terminal. Every
 primary alternative now requires a terminal transition or the matching
@@ -1238,16 +1238,14 @@ timing. Each of six rounds alternates which implementation goes first. Discard
 the first of eight repetitions per stage, take the best of seven, then the
 median of the six round results. Times below are milliseconds for the whole
 corpus on one logical CPU of a shared AMD Ryzen 5 3600.
-At `3e8bb7f3` a proof check overlapped the first timing round, so both
-measurements below use fresh runs with the same binaries after that check.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.262 | 18.754 | 0.643 | 18.951 | 39.542 | 298.232 |
-| 2 | 8.368 | 19.095 | 0.627 | 19.162 | 39.853 | 317.846 |
+| 1 | 8.192 | 18.574 | 0.588 | 18.815 | 39.163 | 287.453 |
+| 2 | 8.238 | 18.579 | 0.593 | 18.816 | 39.058 | 276.922 |
 
-For `3e8bb7f3` the first run varied from 269.59 to 322.82 ms for
-TypeScript and 18.75 to 19.15 ms for Rattle checked parsing. The two
+For `e6709660` the first run varied from 273.58 to 318.56 ms for
+TypeScript and 18.66 to 18.92 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
