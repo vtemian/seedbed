@@ -1379,13 +1379,13 @@ OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
 OperandTypeCalls (modules.suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 OperandTypeCalls (modules.suffix-end pre _) = PostfixTypeCalls pre
 
-abbrev FunctionTestCalls : {a : Parser} {answer : Bool} → predict.Function a answer → Calls
+abbrev pub FunctionTestCalls : {a : Parser} {answer : Bool} → predict.Function a answer → Calls
 FunctionTestCalls (predict.angle _ _) = empty
 FunctionTestCalls (predict.direct _ _) = empty
 FunctionTestCalls (predict.binding {p} {x} {r} _ _ _ _) = one (destructure sigs.target p x r)
 FunctionTestCalls (predict.named _ _ _) = empty
 
-abbrev FailedTestCalls : {a : Parser} {e : Diagnostic} → sigs.FailedBinding a e → Calls
+abbrev pub FailedTestCalls : {a : Parser} {e : Diagnostic} → sigs.FailedBinding a e → Calls
 FailedTestCalls {e = e} d = one (destructure sigs.target d.0.0 d.0.1 (Err e))
 
 abbrev ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →

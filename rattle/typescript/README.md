@@ -882,6 +882,12 @@ diagnostic. Namespace errors distinguish exported, decorated and
 global forms. Swapping the async and default flags passed to the
 Rattle function parser broke the child run proof.
 
+[FunctionProbeProof](specs/FunctionProbeProof.antt) compares the
+constructor test and function-type lookahead. It handles direct
+signatures, names and destructuring after modifiers. A failed
+binding gives a negative answer unless the child hit the depth
+limit. Replacing 2321 with 1131 in Rattle broke the probe proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
