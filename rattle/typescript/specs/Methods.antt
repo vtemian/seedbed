@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Root, enter, Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject, MemberEnd
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Root, enter, Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject, MemberEnd
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName, Initializer, Index
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
@@ -139,7 +139,7 @@ pub data Decorated (a : Parser) : Parser → Step → Type 0 where
     absent-class : {b : Parser} {e : Diagnostic} →
         a.token.kind ≡ 60 → Modified a b → ¬ (b.token.kind ≡ 86) → MissingClass b e → Decorated a b (Err e)
     class-depth : {p b : Parser} {e : Diagnostic} →
-        ClassStart a p → 256 ≤ p.depth → Reject 2321 p b e → Decorated a b (Err e)
+        ClassStart a p → 256 ≤ p.depth → Exhausted p b e → Decorated a b (Err e)
     expression-class : {p b : Parser} {r : Step} →
         ClassStart a p → p.depth < 256 →
         Body (enter p) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →

@@ -482,13 +482,12 @@ impl<'a> Parser<'a> {
             elim result [
               | Ok _ ↦ self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1
               | Err e ↦ 256 ≤ self.old.depth × self.new.depth ≡ self.old.depth ×
-                  e.code ≡ cond (eqb self.old.token.code 0) 2321 self.old.token.code ×
-                  e.offset ≡ cond (eqb self.old.token.code 0) self.old.token.start self.old.token.offset
+                  e ≡ grammar.depth-limit self.old
             ]
         }
     {
         if self.depth >= 256 {
-            return Err(self.fail(2321));
+            return Err(Diagnostic { code: 2321, offset: self.token.start });
         }
         self.depth += 1;
         Ok(())
@@ -757,6 +756,30 @@ mod tests {
         input.extend_from_slice(unit);
         input.extend_from_slice(tail);
         assert!(matches!(parse(&input, false), Err(e) if e.code == 2321));
+    }
+
+    fn masked_depth(head: &[u8], count: usize, tail: &[u8]) {
+        let mut input = Vec::new();
+        input.extend_from_slice(head);
+        let mut i = 0;
+        while i < count {
+            input.extend_from_slice(b"keyof ");
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(tail);
+        assert!(matches!(parse(&within, false), Err(e) if e.code == 1121 && e.offset == input.len()));
+        input.extend_from_slice(b"keyof ");
+        let offset = input.len();
+        input.extend_from_slice(tail);
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321 && e.offset == offset));
+    }
+
+    #[test]
+    fn lexical_error_at_speculative_limit() {
+        masked_depth(b"f<", 252, b"01>(x);");
+        masked_depth(b"(x, y: ", 253, b"01) => y;");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident, Semicolon
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident, Semicolon
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier, ImportPhase
@@ -221,7 +221,7 @@ Extended base a before b = (p : Parser) × Postfix base a p × p.token.start ≡
 pub data OperandParse (base : Parser → Parser → Step → Type 0) (conditional : Bool) :
         Parser → Parser → Step → Type 0 where
     operator-limit : {a b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a b →
-        256 ≤ b.depth → e ≡ issue b.token 2321 → OperandParse base conditional a b (Err e)
+        256 ≤ b.depth → e ≡ depth-limit b → OperandParse base conditional a b (Err e)
     operator-error : {a p b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a p → p.depth < 256 →
         OperandParse base conditional (enter p) b (Err e) → OperandParse base conditional a b (Err e)
     operator-type : {a p x b : Parser} → Operator a.token.kind → Skip a p → p.depth < 256 →

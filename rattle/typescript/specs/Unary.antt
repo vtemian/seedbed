@@ -2,7 +2,7 @@ from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use
     ℕ, true, false, Ok, Err, cond, eqb, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, issue, Skip, Expect
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, mark, close, Step, Skip, Expect
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
 from Rattle.seedbed_typescript.specs.Prediction use Operand
 from Rattle.seedbed_typescript.specs.Types use Entry
@@ -47,7 +47,7 @@ pub data Derive : Parser → Parser → Step → Type 0 where
     postfix : {a x y b : Parser} → Base a x → Postfix x → Skip x y →
         b ≡ close (mark a) 226 y → Derive a b (Ok tt)
     depth : {a b : Parser} {e : Diagnostic} {k : ℕ} → Choose a k → ¬ (k ≡ 0) →
-        256 ≤ a.depth → b ≡ a → e ≡ issue a.token 2321 → Derive a b (Err e)
+        256 ≤ a.depth → b ≡ a → e ≡ depth-limit a → Derive a b (Err e)
     type-error : {a q b : Parser} {e : Diagnostic} → Start a 217 →
         Expect 30 (Enter a) q (Ok tt) → Entry q b (Err e) → Derive a b (Err e)
     greater-error : {a q x b : Parser} {e : Diagnostic} → Start a 217 →

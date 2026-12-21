@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon, IdentifierName
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Exhausted, Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon, IdentifierName
 from Rattle.seedbed_typescript.specs.Expressions use Sequence, Group
 from Rattle.seedbed_typescript.specs.Types use SameLine
 use Rattle.seedbed_typescript.specs.Loops as loops
@@ -63,7 +63,7 @@ ListError file k = misplaced k (cond file (cond (eqb k 90) 1005 1128) 1128)
 abbrev pub Start : Bool → Parser → Parser → Step → Type 0
 Start file a b r =
     let k = a.token.kind in
-    (256 ≤ a.depth → r ≡ Err (issue a.token 2321) × b ≡ a) ×
+    (256 ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) ×
     (a.depth < 256 → k ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
     (a.depth < 256 → Misplaced (enter a) false ⊎
         (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a))
@@ -299,7 +299,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive block a c (Err e)
 
     restricted-depth : {a b : Parser} {e : Diagnostic} → Misplaced a true → Restricted a.token.kind →
-        256 ≤ a.depth → Reject 2321 a b e → Derive required a b (Err e)
+        256 ≤ a.depth → Exhausted a b e → Derive required a b (Err e)
     restricted-body : {a b : Parser} {r : Step} → Misplaced a true → Restricted a.token.kind →
         a.depth < 256 → Derive expression (enter a) (child b r) r → Derive required a b r
     missing-body : {a b : Parser} {e : Diagnostic} → Misplaced a true → ¬ (Restricted a.token.kind) →
@@ -433,7 +433,7 @@ abbrev pub ModuleEnd : Mark → Parser → Parser → Step → Type 0
 ModuleEnd m x b r = elim r [ | Ok _ ↦ enter b ≡ close m 268 x | Err _ ↦ b ≡ x ]
 
 pub data Module (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
-    module-depth : {b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Reject 2321 a b e → Module m k a b (Err e)
+    module-depth : {b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Exhausted a b e → Module m k a b (Err e)
     module-name : {b : Parser} {e : Diagnostic} → ModuleName k a b (Err e) → Module m k a b (Err e)
     dotted : {p q x b : Parser} {r : Step} → ModuleHeading k a false p → Expect 25 p q (Ok tt) →
         ModuleEnd m x b r → Module m k a b r

@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, close, issue, Expect, Skip
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, mark, close, issue, Expect, Skip
 from Rattle.seedbed_typescript.specs.Modules use OperandParse
 from Rattle.seedbed_typescript.specs.Types use Constructor, Operand
 from Rattle.seedbed_typescript.specs.Prediction use Function, BindingDepth
@@ -78,7 +78,7 @@ pub data Derive (base : Parser → Parser → Step → Type 0) : Phase → Parse
         Derive base (body mode) (record a { in_async = false; generator = false }) x r →
         b ≡ record x { in_async = a.in_async; generator = a.generator } → Derive base (entry mode) a b r
     exhausted : {mode : Bool} {a b : Parser} {e : Diagnostic} → 256 ≤ a.depth →
-        b ≡ a → e ≡ issue a.token 2321 → Derive base (body mode) a b (Err e)
+        b ≡ a → e ≡ depth-limit a → Derive base (body mode) a b (Err e)
     binding-error : {mode : Bool} {a b : Parser} {e : Diagnostic} → a.depth < 256 →
         Constructor (enter a) false → BindingDepth (enter a) e → b ≡ enter a → Derive base (body mode) a b (Err e)
     signature : {mode : Bool} {a b : Parser} {r : Step} → a.depth < 256 →

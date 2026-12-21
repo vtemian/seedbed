@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect, Template
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, Frame, enter, mark, Skip, close, issue, Expect, Template
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Jsx as jsx
 use Rattle.seedbed_typescript.specs.Prediction as predict
@@ -131,7 +131,7 @@ Core opts obj a b r =
 
 pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
     bang-depth : {m : Mark} {a p b : Parser} {e : Diagnostic} → Skip a p → 256 ≤ p.depth →
-        b ≡ p → e ≡ issue p.token 2321 → Bang base m a b (Err e)
+        b ≡ p → e ≡ depth-limit p → Bang base m a b (Err e)
     bang-child : {m : Mark} {a p x b : Parser} {r : Step} → Skip a p → p.depth < 256 →
         base (enter p) x r → (p.token.kind ≡ 54 → Bang base (mark (enter p)) (enter p) x r) →
         b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →

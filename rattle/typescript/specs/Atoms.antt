@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, List, length, ◌+◌, Bool, eqb, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Reset, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, close, Frame, Root, enter, last
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Expect, issue, Reset, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, close, Frame, Root, enter, last
 from native.List use get_or
 from Rattle.seedbed_typescript.specs.Tokens use line
 from Rattle.seedbed_typescript.specs.Identifier use Suffix as FlagSuffix
@@ -160,7 +160,7 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
     dynamic : {n : ℕ} {b : Parser} → a.token.kind ≡ 102 → Nth a 1 n → Import n →
         Emit 102 a b → Primary a b (Ok tt)
     depth : {b : Parser} {e : Diagnostic} → Constructor a ⊎ (a.token.kind ≡ 86) →
-        256 ≤ a.depth → Reject 2321 a b e → Primary a b (Err e)
+        256 ≤ a.depth → Exhausted a b e → Primary a b (Err e)
     construct : {p x b : Parser} {r : Step} → Constructor a → a.depth < 256 → Skip (enter a) p →
         Body p x r → End a 215 x (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r → Primary a b r
     group : {p x b : Parser} {r : Step} → a.token.kind ≡ 21 → Skip a p →

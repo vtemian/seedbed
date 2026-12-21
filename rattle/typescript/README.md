@@ -472,7 +472,10 @@ natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
 the rank, which ranges from 0 to 13. The compiler checks every decrease.
 The contracts preserve depth on success. Declining a speculative parse
-restores the checkpoint. Error 2321 propagates out of speculative type
+restores the checkpoint. A rejected depth entry leaves the parser unchanged
+and returns 2321 at the current token start, even when that token has a
+scanner error. An earlier error from a consumed token still takes priority
+at the file boundary. Error 2321 propagates out of speculative type
 arguments, ambiguous arrow signatures and function-type binding lookahead.
 The binding probe also restores the checkpoint on this exit. This proves
 how the three probes handle an incoming depth error. Stability under a
@@ -580,7 +583,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Each `as` and `satisfies` requires the projected type derivation starting after the operator, including type errors and stalled steps |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. The list proof carries a projected recursive derivation for each attempted type. This includes a failed item after a successful prefix, a stalled step and the final argument before a rejected delimiter. Reversing the states for completed and rejected items broke loop preservation and the failure proof |
 | [JSDoc functions](specs/Types.antt) | When `function` is followed by an opening parenthesis, the base rule requires an advancing sequence of parameter derivations separated by commas. It permits a trailing comma. The closing parenthesis must precede the return annotation and function node. Errors cover each delimiter, failed parameters, failed progress and a failed annotation |
-| [Non-null prefixes](specs/Links.antt) | A leading exclamation mark consumes a depth unit or fails with 2321 subject to scanner errors. The inner parse must satisfy the base rules and, on another exclamation mark, carry the same derivation recursively. Success restores depth and closes a non-null node. An unmatched token at a base type start leaves the entire state unchanged and requires 1110 or the scanner error |
+| [Non-null prefixes](specs/Links.antt) | A leading exclamation mark consumes a depth unit or fails with 2321 at the next token start. The inner parse must satisfy the base rules and, on another exclamation mark, carry the same derivation recursively. Success restores depth and closes a non-null node. An unmatched token at a base type start leaves the entire state unchanged and requires 1110 or the scanner error |
 | [JSDoc parameter types](specs/Types.antt) | An invalid start gives 1138, subject to scanner errors. A parameter starts with a type or one of six additional tokens. A receiver must emit a name and consume a colon. A module namepath or a value must follow, and only success closes the parameter. For a value parameter, the optional rest token precedes a type or predicate. Successful parsing wraps a variadic value before an optional value. Both use the same starting mark |
 | [Namepath boundaries](specs/Tokens.antt) | From the end of the first ordinary token after `module`, a raw path extends to the first comma, right brace, space, tab, vertical tab, form feed or end of input. The prefix contains no earlier stop byte. Horizontal whitespace triggers 1005 at that byte. The other endings produce a namepath node, including an empty path before a comma, right brace or EOF |
 | [Rescanned types](specs/Types.antt) | A combined `*=` emits the star node ending at the next byte and leaves the equals sign for the next scan. A single or doubled question mark restarts lookahead one byte after its start. Six delimiter kinds select the unknown type. Other followers require a type entry, with a nullable wrapper on success |
@@ -610,7 +613,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Type declarations](specs/Methods.antt) | After the keyword, EOF reports a missing name at the keyword end. Otherwise an alias rejects a line break before the name. Both forms require a contextual identifier and generic parameters when present. An alias consumes equals, a value and a terminator. An interface requires heritage and a type body, including their recursive expression and block obligations. Only successful parses append the declaration with the original mark. Type expression semantics and the caller’s modifier choice are incomplete |
 | [Alias values](specs/Types.antt) | At the start of an alias value, `intrinsic` emits one keyword token unless followed by a dot. All other cases require a type entry derivation. Ordinary base types beginning with `intrinsic` must produce a type reference on success |
 | [Missing types](specs/TypeStart.antt) | When the next token is EOF or cannot start a base type, generic signature, union or intersection, a type entry cannot succeed. With depth available it stops in the entered state. EOF reports 1110 at the previous token end. Other impossible starts report 1110 at the token unless a lexical issue takes priority. The proof excludes signatures and inducts over each separated list to show even the first constituent must fail. Changing the invalid-base code to 1005 broke this proof |
-| [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
+| [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 at the current token start. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
 | [Parameter lists](proofs/Signatures.antt) | After an opening parenthesis or bracket, the list consists of zero or more advancing comma-terminated parameters and an optional final parameter, then the matching closing delimiter. Invalid starts produce 1390 for a keyword or 1138 otherwise, subject to lexical error priority. A parameter failure or stalled step aborts the list. Index signatures require a bracketed list, an optional type annotation and a member terminator. Method headers require a parenthesized list. Each element needs an individual parameter derivation. Its annotation uses the conditional mode passed to the entire list |
 | [Binding starts](specs/Signatures.antt) | A simple binding emits an identifier or fails with the diagnostic for a private, reserved or missing name, subject to lexical error priority. Object and array elements have distinct allowed starts. A comma in an array emits an empty omitted expression at the preceding end. Other successful elements produce binding element roots. |
@@ -679,6 +682,8 @@ Allowing `in` in the loop initializer broke two proofs. Starting the else
 body before consuming `else` broke both body outcomes. Using the switch start for a statement
 inside a clause broke the inner loop invariant. Changing the specification to allow rollback only on
 2321 broke the proof at each of the three speculative probes.
+Restoring scanner priority at the depth limit broke the failure proof for
+`enter`.
 Reversing the sequence states for return and throw broke four proofs.
 Enabling definite assignment in the catch variable obligation broke
 three. Substituting nested mode for file mode broke the statement
@@ -1037,6 +1042,18 @@ the last successful depth and the next step. The earlier binary reported
 2321 at bytes 1531 and 266 respectively. For malformed union and
 intersection constituents the same boundary separates 1385 or 1387 from
 2321. These resource tests are separate from the comparison table.
+
+The depth tests also put the invalid literal `01` at that boundary, using
+`keyof ` with a space as the repeated prefix. The generic call and the arrow
+signature both report 1121 when there is room left. With one extra prefix
+the earlier verified binary returned 1005 at byte 8 or 5 after discarding
+the speculative result. The tests now require 2321 at byte 1520 or 1531.
+TypeScript reports 1121 at the literal in all four cases.
+
+The depth limit does not bound total work linearly. For example, nesting
+`infer X extends (…) ? T : T` around `A` in a type alias can double the
+work at each level. The parser discards the tentative constraint when it
+sees the question mark and then parses it again as a conditional bound.
 
 The label proof uses the current generator and async flags. The parser
 does not yet revisit earlier statements in a file later identified as a

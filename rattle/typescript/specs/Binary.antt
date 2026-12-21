@@ -2,7 +2,7 @@ from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use
     ℕ, Bool, true, false, Ok, Err, ◌≤◌, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Frame, Emit, Skip, mark, close, issue
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Frame, Emit, Skip, mark, close, issue
 from Rattle.seedbed_typescript.specs.Roots use Builds, Unary
 from Rattle.seedbed_typescript.specs.Unary use Derive, Enter
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
@@ -63,7 +63,7 @@ Stalled left result e = result.token.start ≤ left.token.start × e ≡ issue r
 
 pub data Failure : ℕ → Parser → Parser → Diagnostic → Type 0 where
     depth : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
-        256 ≤ a.depth → b ≡ a → e ≡ issue a.token 2321 → Failure limit a b e
+        256 ≤ a.depth → b ≡ a → e ≡ depth-limit a → Failure limit a b e
     unary : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
         a.depth < 256 → Derive (Enter a) b (Err e) → Failure limit a b e
     type-error : {limit : ℕ} {a b op rhs c : Parser} {e : Diagnostic} →

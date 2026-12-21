@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd, Marker
 
 abbrev pub Raw : Parser → ℕ → Type 0
@@ -324,7 +324,7 @@ pub data Finish (a : Parser) (f : Bool) (first last : ℕ) (y : Parser) : Step �
         b ≡ elim r [ | Err _ ↦ w | Ok _ ↦ complete a f y w ] → Finish a f first last y (Ok tt) b r
 
 pub data Element (a : Parser) : Parser → Step → Type 0 where
-    depth : {b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Reject 2321 a b e → Element a b (Err e)
+    depth : {b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Exhausted a b e → Element a b (Err e)
     angle : {b : Parser} {e : Diagnostic} → a.depth < 256 → Expect 30 (enter a) b (Err e) → Element a b (Err e)
     bad-tag : {p b : Parser} {e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p b (Err e) →
         Element a b (Err e)

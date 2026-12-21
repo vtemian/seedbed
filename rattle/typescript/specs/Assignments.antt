@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Emit, mark, last, close, enter, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Emit, mark, last, close, enter, Reject
 from Rattle.seedbed_typescript.specs.Prediction use Operand
 from Rattle.seedbed_typescript.specs.Arrows use Probe
 from Rattle.seedbed_typescript.specs.Binary use Chain, Failure
@@ -63,7 +63,7 @@ pub data Form : Type 0 where
     arrow : Mark → Bool → Form
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
-    depth : {a b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Reject 2321 a b e → Derive assignment a b (Err e)
+    depth : {a b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Exhausted a b e → Derive assignment a b (Err e)
     bare-yield : {a p b : Parser} → Yield a p → ¬ (More p) → enter b ≡ close (mark a) 230 p →
         Derive assignment a b (Ok tt)
     yielded : {a p q x b : Parser} {r : Step} → Yield a p → More p → Take 42 p q →

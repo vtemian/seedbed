@@ -38,6 +38,12 @@ abbrev pub issue : Token → ℕ → Diagnostic
 issue t code =
     record { code = cond (eqb t.code 0) code t.code; offset = cond (eqb t.code 0) t.start t.offset }
 
+abbrev pub depth-limit : Parser → Diagnostic
+depth-limit p = record { code = 2321; offset = p.token.start }
+
+abbrev pub Exhausted : Parser → Parser → Diagnostic → Type 0
+Exhausted a b e = b ≡ a × e ≡ depth-limit a
+
 abbrev pub advance : Parser → Token → Bool → Parser
 advance p next newline =
     let t = p.token in
