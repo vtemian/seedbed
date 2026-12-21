@@ -30,6 +30,8 @@ from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, 
 use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Whitespace as ws
 use Rattle.seedbed_typescript.specs.RawProof as raw
+use Rattle.seedbed_typescript.specs.TokenProof as tokenProof
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-marker-clause-spelling-goal
@@ -147,6 +149,9 @@ lexer-tokenize-loop-i-preserved known =
       (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2),
       rw known.push.ensures.value
         (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling.0 (grind with_elements)))
+
+pub lexer-tokenize-returns-clause-trace {𝓁} : lexer-tokenize-returns-clause-trace-goal {𝓁}
+lexer-tokenize-returns-clause-trace known = tokenProof.exact (grind default_tactic)
 
 pub parser-significant-loop-t-init {𝓁} : parser-significant-loop-t-init-goal {𝓁}
 parser-significant-loop-t-init known = (grind, grind, scan.empty)

@@ -597,6 +597,12 @@ tokens differed, neither a marker nor any other special case could apply.
 The punctuation table would then force equality. Removing the EOF offset
 requirement broke the proof. Contextual rescans have separate rules.
 
+[TokenProof](specs/TokenProof.antt) converts each tokenizer loop trace
+to a forward walk over the source. Two traces from byte zero agree
+through the shorter one’s end byte. At equal end bytes their token lists
+are equal. The public tokenizer requires the unique full trace followed by
+one EOF token. Letting the loop take a step at EOF broke the conversion.
+
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The

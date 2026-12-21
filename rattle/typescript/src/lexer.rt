@@ -10,6 +10,7 @@ ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
+ghost { use Rattle.seedbed_typescript.specs.TokenProof as tokens };
 ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
 ghost { use Rattle.seedbed_typescript.specs.Comments as comments };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -218,10 +219,7 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token
 
 #[total]
 pub fn tokenize(source: &[u8]) -> Vec<Token>
-    ensures trace {
-        (ts : List types.lexer-Token) × lexeme.Trail source.now ts (length source.now) ×
-        result ≡ ts ++ [ record { kind = 1; start = length source.now; end = length source.now; code = 0; offset = 0 } ]
-    }
+    ensures trace { tokens.Exact source.now result }
     ensures { stream.Stream result (length source.now) }
 {
     let mut tokens = Vec::new();
