@@ -788,6 +788,14 @@ The result is `Unknown` past the last token row. The proof does not
 require a valid table. The linked copy exposes the existing `ReadsRow`
 and `ReadsSlot` definitions so the proof can use them directly.
 
+`linked/MemoExtra.antt` compares the index and complete table returned
+by `extra_index` at an in-bounds position when the extra vector's length
+is below `usize::MAX`. A nonzero field gives its predecessor without a
+write. A zero field allocates a row of twelve empty slots and stores its
+one-based index. If that index exceeds 32 bits the table stays unchanged.
+`linked/Stack.antt` relates the mutable vector access to both the old
+element and the result of writing any replacement.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the
