@@ -513,6 +513,17 @@ shows that the check pass cannot change this result. The boundary test
 also accepts 256 balanced blocks. The acceptance side is a test result.
 The proof of rejection allows arbitrary trailing bytes.
 
+[BlockGrammar](specs/BlockGrammar.antt) specifies files consisting of
+balanced statement blocks and empty statements, without trivia. Its
+constructors use only bytes, offsets, a depth budget and node lists.
+A statement needs one unit of budget. Its siblings reuse the same
+budget. A block body gets one unit less. The block node follows its
+children but points back to the index before the first child.
+`extend` preserves the same derivation result with any additional
+budget. `valid` proves that appending EOF and the file root gives
+a tree satisfying the full structural check. Changing the block’s
+first index to the end of its children broke the `;{;{}}` example.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
