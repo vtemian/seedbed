@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Lexical.WordLookup
 import Proofs.TypeScript.Lexical.Name
+import Proofs.TypeScript.Lexical.Predicates
 import Spec.TypeScript.Lexical.NameToken
 open Aeneas Aeneas.Std Result
 
@@ -31,6 +32,21 @@ theorem name_kind_spec (id : name.IdentifierName) (hash jsx : Bool) (n : Identif
         have h : specTokenKind kind = w.kind := congrArg Prod.fst (Option.some.inj hp)
         simp [h]
   · cases jsx <;> simp [specTokenKind]
+
+@[step]
+theorem name_miss_spec (src : Slice U8) (pos : Usize) (first : source.ByteStep) :
+    name_miss src pos first ⦃ r => specLexError r =
+      Initial.nameMiss (specSource src) pos.val (specByteStep first) ⦄ := by
+  unfold name_miss Initial.nameMiss
+  simp only [u8_eq_iff, specByteStep]
+  split
+  next h =>
+    step as ⟨suffix, hs⟩
+    erw [← hs]
+    cases suffix <;> simp [h, specLexError]
+  next h =>
+    change first.value.val ≠ 239 at h
+    simp [h, specLexError]
 
 @[step]
 theorem name_lexeme_spec (src : Slice U8) (pos : Usize) (first : source.ByteStep) (jsx : Bool) :
@@ -65,7 +81,9 @@ theorem name_lexeme_spec (src : Slice U8) (pos : Usize) (first : source.ByteStep
     | Err => simp [specLex, Except.map] at he
     | Ok out =>
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-      cases out <;> cases opt <;> simp [specLex, Except.map, specLexError] at he ⊢
+      cases out <;> cases opt <;> simp [specLex, Except.map] at he ⊢
+      · step as ⟨err, herr⟩
+        exact congrArg Except.error herr
       rename_i actual n
       step with name_kind_spec actual _ jsx n he as ⟨kind, hk⟩
       have hstop : actual.span.stop.val = n.span.stop :=

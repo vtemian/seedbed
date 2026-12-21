@@ -393,7 +393,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-30:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-31:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -424,9 +424,10 @@ inductive error.LexError where
 | UnterminatedTemplate : Std.Usize → error.LexError
 | UnexpectedJsxRightBrace : Std.Usize → error.LexError
 | UnexpectedJsxGreater : Std.Usize → error.LexError
+| NonTextFile : error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 33:0-39:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 34:0-40:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where

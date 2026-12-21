@@ -86,11 +86,19 @@ fn name_kind(id: &IdentifierName, hash: bool, jsx: bool) -> TokenKind {
     }
 }
 
+fn name_miss(bytes: &[u8], pos: usize, first: &ByteStep) -> LexError {
+    if first.value == 0xef && run::match_pair(bytes, first.next, 0xbf, 0xbd).is_some() {
+        LexError::NonTextFile
+    } else {
+        LexError::UnexpectedByte { offset: pos }
+    }
+}
+
 fn name_lexeme(bytes: &[u8], pos: usize, first: &ByteStep, jsx: bool) -> FlaggedLexeme {
     let hash = first.value == b'#';
     let start = if hash { first.next } else { pos };
     let Some(id) = read_name(bytes, start, jsx)? else {
-        return Err(LexError::UnexpectedByte { offset: pos });
+        return Err(name_miss(bytes, pos, first));
     };
     let kind = name_kind(&id, hash, jsx);
     let flags = TokenFlags {
@@ -592,6 +600,29 @@ mod tests {
             scan(b"#a\xff", 0, Normal, Ts),
             Err(LexError::InvalidUtf8 { offset: 2 })
         ));
+    }
+
+    #[test]
+    fn replacement_character_marks_a_non_text_file_only_at_token_start() {
+        let src = b"#x\xef\xbf\xbd";
+        check(src, 0, Normal, Ts, (TokenKind::PrivateIdentifier, 2));
+        assert!(matches!(
+            scan(src, 2, Normal, Ts),
+            Err(LexError::NonTextFile)
+        ));
+        check(src, 2, JsxChild, Tsx, (TokenKind::JsxText, 5));
+        for src in [" #\u{fffd}", " \u{fffc}", r" \uFFFD"] {
+            assert!(matches!(
+                scan(src.as_bytes(), 0, Normal, Ts),
+                Err(LexError::UnexpectedByte { offset: 1 })
+            ));
+        }
+        for src in [&b" \xef\xbf"[..], b" \xef\xbf\xff"] {
+            assert!(matches!(
+                scan(src, 0, Normal, Ts),
+                Err(LexError::InvalidUtf8 { offset: 1 })
+            ));
+        }
     }
 
     #[test]

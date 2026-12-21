@@ -228,6 +228,7 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::UnterminatedTemplate { offset } => ("unterminatedTemplate", offset),
         LexError::UnexpectedJsxRightBrace { offset } => ("unexpectedJsxRightBrace", offset),
         LexError::UnexpectedJsxGreater { offset } => ("unexpectedJsxGreater", offset),
+        LexError::NonTextFile => ("nonTextFile", 0),
     }
 }
 
@@ -1030,6 +1031,16 @@ mod tests {
         ] {
             assert_eq!(diagnostic(error), expected);
         }
+    }
+
+    #[test]
+    fn scan_row_reports_non_text_files_at_byte_zero_after_trivia() {
+        let bytes = "x;/*🍐*/\u{fffd}z".as_bytes();
+        let result = scan(bytes, 2, Goal::Normal, Mode::Tsx);
+        assert_eq!(
+            scan_row(result.as_ref(), Goal::Normal).unwrap(),
+            "error\tnonTextFile\t0"
+        );
     }
 
     #[test]

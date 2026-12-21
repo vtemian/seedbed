@@ -34,7 +34,7 @@ def nameLexeme (src : Source) (pos : Nat) (first : ByteStep) (jsx : Bool) : Flag
   let start := if hash then first.next else pos
   match readName src start jsx with
   | .error d => .error d
-  | .ok none => .error ⟨.unexpectedByte, pos⟩
+  | .ok none => .error (nameMiss src pos first)
   | .ok (some name) => .ok (nameKind name hash jsx, name.span.stop, ⟨name.fixed, name.braced⟩)
 
 theorem nameKind_word (name : IdentifierName) (hash jsx : Bool) :
@@ -82,7 +82,8 @@ theorem nameLexeme_private {src : Source} {pos : Nat} {first : ByteStep}
       | .ok none => .error ⟨.unexpectedByte, pos⟩
       | .ok (some name) => .ok (.privateIdentifier, name.span.stop, ⟨name.fixed, name.braced⟩) := by
   have hm : matchBytes src pos [35] = some first.next := by simp [matchBytes, hb, hh]
-  simp only [nameLexeme, hh, beq_self_eq_true, ite_true, privateIdentifier, hm, identifierName]
+  have he : nameMiss src pos first = ⟨.unexpectedByte, pos⟩ := by simp [nameMiss, hh]
+  simp only [nameLexeme, hh, he, beq_self_eq_true, ite_true, privateIdentifier, hm, identifierName]
   cases readName src first.next false with
   | error => rfl
   | ok opt => cases opt <;> rfl
@@ -100,5 +101,15 @@ example : probe "x#\\u0069f" 1 false = .ok (.privateIdentifier, 9, ⟨true, fals
 example : probe "\\u0061\\u{73}" 0 false = .ok (.kwAs, 12, ⟨true, true⟩) := by with_unfolding_all rfl
 example : probe "𐐀\\u{69}f" 4 true = .ok (.kwIf, 11, ⟨false, true⟩) := by with_unfolding_all rfl
 example : probe "\\u0069z\\u{66}" 0 false = .ok (.identifier, 13, ⟨true, true⟩) := by with_unfolding_all rfl
+
+private def issue (text : String) (pos : Nat) (jsx : Bool) : Option Diagnostic :=
+  match probe text pos jsx with
+  | .error d => some d
+  | .ok _ => none
+
+example : issue "x\ufffd" 1 false = some ⟨.nonTextFile, 0⟩ := by decide +kernel
+example : issue "π\ufffd" 2 true = some ⟨.nonTextFile, 0⟩ := by decide +kernel
+example : issue "x#\ufffd" 1 false = some ⟨.unexpectedByte, 1⟩ := by decide +kernel
+example : issue "x\\uFFFD" 1 false = some ⟨.unexpectedByte, 1⟩ := by decide +kernel
 
 end Spec.TypeScript.Initial

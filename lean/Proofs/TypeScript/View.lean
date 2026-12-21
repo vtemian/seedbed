@@ -45,6 +45,7 @@ def specLexError : error.LexError → Spec.TypeScript.Diagnostic
   | .UnterminatedTemplate offset => ⟨.unterminatedTemplate, offset.val⟩
   | .UnexpectedJsxRightBrace offset => ⟨.unexpectedJsxRightBrace, offset.val⟩
   | .UnexpectedJsxGreater offset => ⟨.unexpectedJsxGreater, offset.val⟩
+  | .NonTextFile => ⟨.nonTextFile, 0⟩
 
 theorem specLexError_injective : Function.Injective specLexError := by
   intro a b

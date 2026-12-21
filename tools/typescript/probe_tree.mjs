@@ -36,6 +36,7 @@ assert.throws(() => checkConflict(23), /First TS1185/)
 assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
 
 const incompleteExponent = '08e+;'
+const replacement = 'x;/*🍐*/\n\uFFFDx'
 const openTemplate = parse('template.ts', '/*🍐*/`open')
 assert.equal(scannerOracle(openTemplate, sourceView(openTemplate))(0, 'normal'),
   'error\tunterminatedTemplate\t13')
@@ -57,6 +58,7 @@ for (const [source, error, offset, code, wrong = offset - 1] of [
   ['/*🍐*/\\u0063onst x: numbe\\u{72} = 1;', 'syntaxError', 8, 1260, 22],
   ['<π  x-\\u{61}={1}/>;', 'syntaxError', 5, 17021, 7],
   ['α;#1;', 'unexpectedByte', 3, 1127],
+  [replacement, 'nonTextFile', 0, 1490, 11],
   ['𐐀\\u{30', 'unexpectedEndOfText', 9, 1126],
   ['𐐀\\u{30x', 'unterminatedUnicodeEscape', 9, 1199],
   ['/*🍐*/07;', 'legacyOctal', 8, 1121],
@@ -197,6 +199,8 @@ const cases = [
   ['tsx', '<A x={/*\0\u0085*/y}/>;'],
   ['ts', 'x;/*🐱*/\u0085\0z', 'unexpectedByte', 12, 1127],
   ['tsx', 'x;//\0\u2029\0', 'unexpectedByte', 8, 1127],
+  ['ts', replacement, 'nonTextFile', 0, 1490],
+  ['tsx', replacement, 'nonTextFile', 0, 1490],
 ]
 const results = leanTrees(cases.map(([mode, text]) => ({ mode, bytes: Buffer.from(text) })))
 const depthProbe = ['x;', 'x; )', '(x);'].map(text => ({ mode: 'ts', bytes: Buffer.from(text) }))

@@ -27,6 +27,7 @@ pub enum LexError {
     UnterminatedTemplate { offset: usize },
     UnexpectedJsxRightBrace { offset: usize },
     UnexpectedJsxGreater { offset: usize },
+    NonTextFile,
 }
 
 #[derive(Clone, Copy)]
