@@ -118,7 +118,7 @@ name-escaped = record {
 abbrev pub name-word {𝓁} : name-word-given {𝓁, _}
 name-word = record {
   loop-i = λ now. now.i ≤ now.end × length now.bytes ≤ 12 ×
-      Pending now.s.now now.start now.run now.i now.bytes;
+      Pending now.s.now now.start now.end now.run now.i now.bytes;
   loop-i-measure = λ now. now.end - now.i;
 }
 
