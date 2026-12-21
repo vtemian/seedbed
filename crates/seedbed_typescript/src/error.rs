@@ -25,6 +25,8 @@ pub enum LexError {
     LegacyOctalEscape { offset: usize },
     NonOctalDecimalEscape { offset: usize },
     UnterminatedTemplate { offset: usize },
+    UnexpectedJsxRightBrace { offset: usize },
+    UnexpectedJsxGreater { offset: usize },
 }
 
 #[derive(Clone, Copy)]

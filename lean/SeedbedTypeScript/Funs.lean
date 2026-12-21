@@ -6936,7 +6936,7 @@ def parser.atom.primary_atom
     | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::error::cut]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 39:0-45:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 41:0-47:1
     Visibility: public -/
 def error.cut
   {T : Type _} (result : core.result.Result T error.ParseError)
@@ -8131,14 +8131,14 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
 }
 
 /-- [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}::clone]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:9-30:14
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 32:9-32:14
     Visibility: public -/
 def error.ParseError.Insts.CoreCloneClone.clone
   (self : error.ParseError) : Result error.ParseError := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:9-30:14 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 32:9-32:14 -/
 @[reducible]
 def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
   := {
@@ -8146,7 +8146,7 @@ def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
 }
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::marker::Copy for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 30:16-30:20 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 32:16-32:20 -/
 @[reducible]
 def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   := {

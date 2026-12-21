@@ -389,7 +389,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-28:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-30:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -418,9 +418,11 @@ inductive error.LexError where
 | LegacyOctalEscape : Std.Usize → error.LexError
 | NonOctalDecimalEscape : Std.Usize → error.LexError
 | UnterminatedTemplate : Std.Usize → error.LexError
+| UnexpectedJsxRightBrace : Std.Usize → error.LexError
+| UnexpectedJsxGreater : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 31:0-37:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 33:0-39:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where

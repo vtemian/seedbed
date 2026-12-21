@@ -224,6 +224,8 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::LegacyOctalEscape { offset } => ("legacyOctalEscape", offset),
         LexError::NonOctalDecimalEscape { offset } => ("nonOctalDecimalEscape", offset),
         LexError::UnterminatedTemplate { offset } => ("unterminatedTemplate", offset),
+        LexError::UnexpectedJsxRightBrace { offset } => ("unexpectedJsxRightBrace", offset),
+        LexError::UnexpectedJsxGreater { offset } => ("unexpectedJsxGreater", offset),
     }
 }
 
@@ -959,7 +961,7 @@ mod tests {
     }
 
     #[test]
-    fn string_diagnostics_preserve_names_and_byte_offsets() {
+    fn text_diagnostics_preserve_names_and_byte_offsets() {
         for (error, expected) in [
             (
                 LexError::UnterminatedString { offset: 1 },
@@ -980,6 +982,14 @@ mod tests {
             (
                 LexError::UnterminatedTemplate { offset: 5 },
                 "unterminatedTemplate:5",
+            ),
+            (
+                LexError::UnexpectedJsxRightBrace { offset: 7 },
+                "unexpectedJsxRightBrace:7",
+            ),
+            (
+                LexError::UnexpectedJsxGreater { offset: 10 },
+                "unexpectedJsxGreater:10",
             ),
         ] {
             assert_eq!(diagnostic(error), expected);
