@@ -113,15 +113,15 @@ Ten further cases combine markers with identifier statements and earlier
 scanner errors. Before both changes, the verified binary disagreed on 14
 of the 27 first-diagnostic or tree comparisons.
 
-The last full verified run below is at `913332bb`. All 26 Rattle unit tests passed.
+The last full verified run below is at `b574c96d`. All 28 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 9,742 | 8,392 | 18,134/18,134 | 18,134/18,134 |
+| Fixtures and generated cases | 9,749 | 8,412 | 18,161/18,161 | 18,161/18,161 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 10,169 | 9,001 | 19,170/19,170 | 19,170/19,170 |
+| Total | 10,176 | 9,021 | 19,197/19,197 | 19,197/19,197 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -1737,14 +1737,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `913332bb` matched 10 of 18, outside the table above.
+The verified build at `b574c96d` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `913332bb` matched 23 of 30, including all
+The verified build at `b574c96d` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -1754,7 +1754,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `913332bb` matched 212 of 224 first diagnostics.
+The verified build at `b574c96d` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -1940,19 +1940,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.935 | 27.368 | 1.491 | 28.863 | 61.719 | 412.083 |
-| 2 | 13.510 | 27.070 | 1.496 | 28.082 | 60.506 | 404.479 |
+| 1 | 8.567 | 23.471 | 1.213 | 22.478 | 48.020 | 362.798 |
+| 2 | 9.726 | 20.313 | 1.252 | 22.773 | 50.022 | 404.701 |
 
-For `913332bb` the first run varied from 391.87 to 462.66 ms for
-TypeScript and 27.90 to 29.21 ms for Rattle checked parsing. The two
+For `b574c96d` the first run varied from 256.29 to 472.61 ms for
+TypeScript and 20.44 to 25.39 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
-| tokens | `8e6aa799319ae67658e0b562f1fed80a45ddeac0ccb80f507b2fdd6d4d2ccb04` |
-| tree | `b191c498599f44d3bd007d8435187ad94b70233fca2f71911574156491b9b97c` |
-| bench | `20381e74a4d31b1f418f0db74a4537c54cc4d56f85c59d544dc44014b7eb6bfb` |
+| tokens | `3fea7e450c738cf5a33dec156735dea2c583c6b121389f7f969aa6cd1825a51d` |
+| tree | `922477ba9c86df71dee43c91b5157216d56fceaa36f64756352dc6474c408c6d` |
+| bench | `4b26c132a1e0bf36c2e7d1c9e59cd7997dcda741b60ee33847501c88a259badb` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
