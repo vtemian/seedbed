@@ -540,6 +540,16 @@ complete switch rule remains open. Counting these cases is separate
 from counting functions, rule contracts and tests. Marking assignment
 as proved without a corresponding induction step failed verification.
 
+[FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
+are public parser postconditions. Each supplies a derivation for
+the actual output. If its visited calls satisfy the premises above,
+every derivation from the same source and dialect gives that output.
+The comparison needs no such premise on the competing derivation.
+The proof includes the last statement when it fails or stalls, and
+the diagnostic selected after the structural check. Dropping the
+premises for a failing last statement broke both the comparison
+of two errors and the exclusion of a further successful step.
+
 [FileProof.Agreement](specs/FileProof.antt) compares the actual result
 of each public parser with any other derivation of its file contract
 on the same bytes and in the same dialect. Either the results agree

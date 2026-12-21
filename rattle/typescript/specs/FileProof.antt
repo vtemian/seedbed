@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, length, Option, Some, None, [], ◌∷◌, ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ⊤, List, length, Option, Some, None, [], ◌∷◌, ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Links use Run, statement, project
@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.specs.DispatchProof use Dispute, dispute
 from Rattle.seedbed_typescript.specs.File use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more
 use Rattle.seedbed_typescript.specs.Movement as movement
+use Rattle.seedbed_typescript.specs.Induction as induction
 use Rattle.seedbed_typescript.specs.Tree as tree
 use Rattle.seedbed_typescript.specs.LookProof as look
 
@@ -22,7 +23,7 @@ Halt a b r p = elim r [ | Ok _ ↦ End a p b | Err e ↦ Error p b e ]
 abbrev Trace : Parser → Parser → Step → Parser → Parser → Type 0
 Trace a b r = Path Advance (Halt a b r)
 
-rewind : {a b x p : Parser} {r : Step} → Prefix a p → Trace a b r x p → Trace a b r x a
+pub rewind : {a b x p : Parser} {r : Step} → Prefix a p → Trace a b r x p → Trace a b r x a
 rewind empty tail = tail
 rewind (snoc pre item lt) tail = rewind pre (more (item, lt) tail)
 
@@ -176,3 +177,92 @@ pub check-agrees : {s : List ℕ} {tsx : Bool} {out : Output} →
     Checked s tsx out → Agreement Checked s tsx out
 check-agrees {out = out} d other h =
     elim (same-output out other) [ | inl eq ↦ inl eq | inr neq ↦ inr (neq, checked d h neq) ]
+
+abbrev EndReady : {a b p : Parser} {r : Step} → Halt a b r p → Type 0
+EndReady {r = Ok _} _ = ⊤
+EndReady {r = Err _} (_, inl run) = induction.Ready run
+EndReady {r = Err _} (_, inr stuck) = induction.Ready stuck.0.1
+
+abbrev Prepared : {a b x : Parser} {r : Step} {p : Parser} → Trace a b r x p → Type 0
+Prepared {a} {b} {r = r} (done end) = EndReady {a = a} {b = b} {r = r} end
+Prepared {a} (more head rest) = induction.Ready head.0.1 × Prepared {a = a} rest
+
+halt : {a b c p : Parser} {r s : Step} → (left : Halt a b r p) →
+    EndReady {a = a} {b = b} {p = p} {r = r} left → Halt a c s p → b ≡ c × r ≡ s
+halt {r = Ok _} {s = Ok _} x _ y =
+    (grind only (movement.following x.1.1 y.1.1, x.2, y.2), refl)
+halt {r = Ok _} {s = Err _} x _ y = absurd (y.0 x.0)
+halt {r = Err _} {s = Ok _} x _ y = absurd (x.0 y.0)
+halt {c = c} {r = Err _} {s = Err e} (_, inl x) h (_, inl y) = induction.resolve x h c (Err e) y
+halt {c = c} {r = Err _} {s = Err _} (_, inl x) h (_, inr y) =
+    absurd (grind only (induction.resolve x h c (Ok tt) y.0.1))
+halt {c = c} {r = Err _} {s = Err e} (_, inr x) h (_, inl y) =
+    absurd (grind only (induction.resolve x.0.1 h c (Err e) y))
+halt {c = c} {r = Err _} {s = Err _} (_, inr x) h (_, inr y) =
+    grind only (induction.resolve x.0.1 h c (Ok tt) y.0.1, x.2, y.2)
+
+no-step : {a b c p : Parser} {r : Step} → (left : Halt a b r p) →
+    EndReady {a = a} {b = b} {p = p} {r = r} left → Advance p c → ⊥
+no-step {r = Ok _} end _ step = step.0.0 end.0
+no-step {c = c} {r = Err _} (_, inl x) h step =
+    grind only (induction.resolve x h c (Ok tt) step.0.1)
+no-step {c = c} {r = Err _} (_, inr x) h step =
+    grind only (induction.resolve x.0.1 h c (Ok tt) step.0.1, x.1, step.1)
+
+no-end : {a b c p : Parser} {s : Step} → (step : Advance p b) → induction.Ready step.0.1 → Halt a c s p → ⊥
+no-end {s = Ok _} step _ end = step.0.0 end.0
+no-end {c = c} {s = Err e} step h (_, inl y) =
+    grind only (induction.resolve step.0.1 h c (Err e) y)
+no-end {c = c} {s = Err _} step h (_, inr y) =
+    grind only (induction.resolve step.0.1 h c (Ok tt) y.0.1, step.1, y.1)
+
+agree-path : {a b c x y : Parser} {r s : Step} {p : Parser} → (t : Trace a b r x p) →
+    Prepared {a = a} t → Trace a c s y p → b ≡ c × r ≡ s
+agree-path {a} {b} {c} {r = r} {s} {p} (done end) h (done stop) =
+    halt {a = a} {b = b} {c = c} {p = p} {r = r} {s = s} end h stop
+agree-path {a} {b} {r = r} (done end) h (more step _) =
+    absurd (no-step {a = a} {b = b} {r = r} end h step)
+agree-path {a} {c = c} {s = s} (more step _) h (done end) =
+    absurd (no-end {a = a} {c = c} {s = s} step h.0 end)
+agree-path {a} {c = c} {y = y} {s = s} (more x xs) h (more {j = v} z zs) =
+    agree-path {a = a} {c = c} {y = y} {s = s} xs h.1 (rw (induction.resolve x.0.1 h.0 v (Ok tt) z.0.1).0 zs)
+
+abbrev pub Ready : {s : List ℕ} {tsx : Bool} {out : Output} → Parse s tsx out → Type 0
+Ready (a, b, r, _, (x, pre, stop), _) =
+    Prepared {a = a} {b = b} {x = x} {r = r} {p = a} (rewind pre (done stop))
+
+pub determined : {s : List ℕ} {tsx : Bool} {out : Output} → (d : Parse s tsx out) →
+    Ready d → (other : Output) → Parse s tsx other → out ≡ other
+determined (a, b, r, origin, (x, pre, stop), report) ready _ (p, c, t, input, (y, other-pre, end), right) =
+    let same = initial origin input in
+    let l : Trace a b r x a = rewind pre (done stop) in
+    let u : Trace p c t y p = rewind other-pre (done end) in
+    let equal = agree-path {a = a} {c = c} {y = y} {s = t} l ready (rw same u) in
+    grind only (equal, report, right)
+
+pub checked-determined : {s : List ℕ} {tsx : Bool} {out : Output} → (d : Checked s tsx out) →
+    Ready d.1 → (other : Output) → Checked s tsx other → out ≡ other
+checked-determined (Err _, first, x) h _ (other, second, y) =
+    grind only (x, rw (← determined first h other second) at y)
+checked-determined {s} {out = actual} (Ok nodes, first, x) h out (other, second, y) =
+    let status = rw (← determined first h other second) at y in
+    elim (same-output actual out) [
+      | inl ok ↦ ok
+      | inr neq ↦
+          let invalid : ¬ (tree.File nodes (length s)) = λ good. neq (grind only (x.0 good, status.0 good)) in
+          grind only (x.1 invalid, status.1 invalid)
+    ]
+
+abbrev pub Sufficient : List ℕ → Bool → Output → Type 0
+Sufficient s tsx out =
+    (d : Parse s tsx out) × (Ready d → (other : Output) → Parse s tsx other → out ≡ other)
+
+abbrev pub CheckedSufficient : List ℕ → Bool → Output → Type 0
+CheckedSufficient s tsx out =
+    (d : Checked s tsx out) × (Ready d.1 → (other : Output) → Checked s tsx other → out ≡ other)
+
+pub sufficient : {s : List ℕ} {tsx : Bool} {out : Output} → Parse s tsx out → Sufficient s tsx out
+sufficient d = (d, determined d)
+
+pub checked-sufficient : {s : List ℕ} {tsx : Bool} {out : Output} → Checked s tsx out → CheckedSufficient s tsx out
+checked-sufficient d = (d, checked-determined d)
