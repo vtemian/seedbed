@@ -1,13 +1,23 @@
+import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Keywords
 
 namespace Spec.TypeScript.Full
 
-def primaryExpression : Body .primary_expression Node :=
+def parenthesizedExpression : Body .primary_expression Node :=
+  .tag ⟨"group", by decide⟩ (.mapWithContext (fun ctx (l, e, r) =>
+    Node.group ctx ⟨l.span.start, r.span.stop⟩ e)
+    (.seq (Initial.tok .leftParen) (.seq (.cut (.within .allowIn (.ref .expression)))
+      (.cut (Initial.tok .rightParen)))))
+
+def primaryAtom : Body .primary_expression Node :=
   .choice (.tag ⟨"literal", by decide⟩ (.ref .literal))
     (.choice (.tag ⟨"this", by decide⟩ (.ref .this_expression))
       (.choice (.tag ⟨"super", by decide⟩ (.ref .super_keyword))
         (.choice (.tag ⟨"private", by decide⟩ (.ref .private_name))
           (.tag ⟨"name", by decide⟩ (.ref .identifier_reference)))))
+
+def primaryExpression : Body .primary_expression Node :=
+  .choice parenthesizedExpression primaryAtom
 
 def propertyLiterals : List (Leaf .property_name) :=
   [numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,

@@ -10,7 +10,7 @@ const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-const { schema, cases, contexts, literals, names, keywords, atoms, operators, pairs } = JSON.parse(output)
+const { schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -83,6 +83,46 @@ for (const sample of pairs) {
   assert.deepEqual(sample.marks, expected, sample.text)
 }
 assert.equal(missingPairs.size, 0, `Missing operator pairs for ${[...missingPairs].join(', ')}`)
+
+const expressionMarks = new Map([
+  [k.ParenthesizedExpression, 'primary_expression.group'],
+  [k.CommaToken, 'expression.comma'],
+  [k.QuestionToken, 'conditional_expression.ternary'],
+])
+const expressionIds = new Set(expressionMarks.values())
+const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
+for (const { name, text, tree, trace, marks, loop } of expressions) {
+  const file = parse(name, text)
+  const [stmt] = file.statements
+  assert.equal(typeof loop, 'boolean', text)
+  assert.equal(file.statements.length, 1, text)
+  assert.ok(loop ? ts.isForStatement(stmt) : ts.isExpressionStatement(stmt), text)
+  const node = loop ? stmt.initializer : stmt.expression
+  assert.ok(node, text)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  const view = sourceView(file)
+  const expected = []
+  const goals = []
+  function visit(n) {
+    const id = expressionMarks.get(n.kind)
+    if (id) {
+      const owner = ts.isParenthesizedExpression(n) ? n : n.parent
+      expected.push([id, view.offset(n.getFullStart()), view.offset(owner.end)])
+    }
+    if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
+    else n.getChildren(file).forEach(visit)
+  }
+  visit(node)
+  assert.deepEqual(trace.map(([goal]) => goal), goals, text)
+  assert.deepEqual(marks.filter(([id]) => expressionIds.has(id)), expected, text)
+  if (!file.isDeclarationFile) {
+    const ext = name.slice(name.lastIndexOf('.'))
+    for (const [id] of expected) missingExpressions.delete(id + ext)
+    if (loop) missingExpressions.delete('loop' + ext)
+  }
+}
+assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
 
 const literalKinds = new Map([
   ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],
@@ -329,5 +369,5 @@ for (const [index, key, value] of [
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
-  `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs and ` +
-  `${contexts.length} contexts, rejected ${mutations} mutations`)
+  `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
+  `${expressions.length} expressions and ${contexts.length} contexts, rejected ${mutations} mutations`)

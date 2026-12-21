@@ -149,10 +149,11 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 81 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 87 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, simple property names and binary expressions.
-Six alternatives have both initial and full bodies.
+primary expression atoms, simple property names, binary expressions,
+grouping, comma expressions and conditionals. Ten alternatives have both
+initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 417 alternatives across 105 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -796,6 +797,13 @@ The other levels fold left, with `||` and `??` on the same level.
 The `in` suffix requires `allowIn`. Type operands for `as` and `satisfies`
 remain pending. `make ts-tree-probes` compares the trees, tokens and both
 suffix marks for all 25 × 25 ordered pairs in each dialect.
+
+`Full.expression` clears decorator context and folds commas to the left.
+Each pair of parentheses builds its own node. Inside a `for` initializer,
+parentheses and the true arm of a conditional permit `in`. The false arm
+retains the outer restriction. Both arms call `assignment_expression`,
+so `a?b:c?d:e` nests the second conditional in the false arm.
+The direct probes compare these expressions in TS, TSX and declaration files.
 
 The `keywordToken` field of a `MetaProperty` is a scalar constrained to
 `kwNew` or `kwImport`. The name is its only child. In `new.#x` the compiler

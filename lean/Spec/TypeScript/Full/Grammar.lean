@@ -1,5 +1,5 @@
 import Spec.TypeScript.Closed
-import Spec.TypeScript.Full.Rules.Binary
+import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
@@ -62,6 +62,9 @@ def grammar : Grammar Value
   | .bitwise_or => some bitwiseOr
   | .logical_and => some logicalAnd
   | .logical_or => some logicalOr
+  | .conditional_expression => some conditionalExpression
+  | .assignment_expression => some assignmentExpression
+  | .expression => some expression
   | _ => none
 
 def ranks : Ranks where
@@ -82,11 +85,14 @@ def ranks : Ranks where
     | .bitwise_or => 13
     | .logical_and => 14
     | .logical_or => 15
+    | .conditional_expression => 16
+    | .assignment_expression => 17
+    | .expression => 18
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator => false
     | _ => true
-  levels := 16
+  levels := 19
   bound := by intro r; cases r <;> decide
 
 theorem grammar_checked (r : Rule) : ranks.checked grammar r = true := by

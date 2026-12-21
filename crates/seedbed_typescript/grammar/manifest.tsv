@@ -6,7 +6,7 @@ annotation.colon	ts,tsx	43	initial	normal.colon,type
 arrow_function.generic	ts,tsx	33	initial	attempt:guard:type_parameters,attempt:parameter_list,attempt:normal.arrow,cut:concise_body
 assignment_expression.arrow	ts,tsx	31	initial	arrow_function
 assignment_expression.assign	ts,tsx	31	pending	-
-assignment_expression.conditional	ts,tsx	31	initial	conditional_expression
+assignment_expression.conditional	ts,tsx	31	shared	conditional_expression|conditional_expression
 assignment_expression.yield	ts,tsx	31	pending	-
 assignment_operator.ampersand	ts,tsx	31	pending	-
 assignment_operator.bar	ts,tsx	31	pending	-
@@ -42,8 +42,8 @@ bitwise_xor.operand	ts,tsx	30	full	bitwise_and
 bitwise_xor.xor	ts,tsx	30	full	many:normal.caret,many:cut:bitwise_and
 concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
-conditional_expression.binary	ts,tsx	31	initial	shift
-conditional_expression.ternary	ts,tsx	31	pending	-
+conditional_expression.binary	ts,tsx	31	shared	shift|logical_or
+conditional_expression.ternary	ts,tsx	31	full	normal.question,cut:scope(conditionalTrue):assignment_expression,cut:normal.colon,cut:assignment_expression
 conflict_marker.base	ts,tsx	7	lexical	-
 conflict_marker.end	ts,tsx	7	lexical	-
 conflict_marker.separator	ts,tsx	7	lexical	-
@@ -112,8 +112,8 @@ exponent.plus	ts,tsx	9	lexical	-
 exponent.unsigned	ts,tsx	9	lexical	-
 exponentiation_expression.power	ts,tsx	29	full	normal.power,cut:exponentiation_expression
 exponentiation_expression.unary	ts,tsx	29	full	unary_expression
-expression.assignment	ts,tsx	31	initial	assignment_expression
-expression.comma	ts,tsx	31	pending	-
+expression.assignment	ts,tsx	31	shared	assignment_expression|scope(expression):assignment_expression
+expression.comma	ts,tsx	31	full	scope(expression):many:normal.comma,scope(expression):many:cut:assignment_expression
 file.elements	ts,tsx	18	initial	many:statement
 for_separator.explicit	ts,tsx	19	full	normal.semicolon
 fraction.digits	ts,tsx	9	lexical	-
@@ -240,7 +240,7 @@ octal_integer.prefix	ts,tsx	9	lexical	-
 optional_chain_punctuator.question_dot	ts,tsx	11	lexical	-
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
 primary_expression.bigint	ts,tsx	22	initial	normal.bigIntLiteral
-primary_expression.group	ts,tsx	22	initial	normal.leftParen,expression,normal.rightParen
+primary_expression.group	ts,tsx	22	shared	normal.leftParen,expression,normal.rightParen|normal.leftParen,cut:scope(allowIn):expression,cut:normal.rightParen
 primary_expression.integer	ts,tsx	22	initial	normal.numericLiteral
 primary_expression.jsx	tsx	61	initial	jsx_self_closing_element
 primary_expression.literal	ts,tsx	22	full	literal

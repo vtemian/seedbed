@@ -164,6 +164,33 @@ private def binaryPairs : IO (Array Json) := do
           ("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tails.map markJson))])
   return cases
 
+private def expressionCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    for loop in [false, true] do
+      let texts := if loop then
+          ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g"]
+        else
+          ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
+           "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
+           "/*π*/ ((a /*2*/ , b)) /*a*/ ? c /*b*/ : d", "a ? /x/g : /y/u", "a?.3:0"]
+      for input in texts do
+        let name := s!"expression{cases.size}.{ext}"
+        let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+        let outer := Initial.Context.forFile kind false
+        let ctx := if loop then outer.enter .disallowIn else outer
+        let before := if loop then "for (" else ""
+        let text := before ++ input ++ (if loop then ";;);" else "")
+        let src := Spec.Lexical.utf8_text text
+        let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .expression ctx before.toUTF8.size
+          | throw (IO.userError s!"Expected expression in {text}")
+        unless stop == before.toUTF8.size + input.toUTF8.size do
+          throw (IO.userError s!"Incomplete expression in {text}")
+        let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+        cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("loop", toJson loop),
+          ("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))])
+  return cases
+
 private def literalSources : List (String × String) :=
   [("null", "  null /*end*/"), ("true", "true;"), ("false", "/*🍐*/false"),
    ("number", "0xF_F;"), ("number", " 1_2.3e-4"), ("number", ".25\n;"),
@@ -316,4 +343,5 @@ def main : IO Unit := do
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
     ("names", .arr (← nameCases)), ("keywords", .arr (← nodeCases "keyword" keywordSites)),
     ("atoms", .arr (← nodeCases "atom" atomSites)), ("operators", .arr (← operatorCases)),
-    ("pairs", .arr (← binaryPairs)), ("contexts", toJson contexts)]).compress
+    ("pairs", .arr (← binaryPairs)), ("expressions", .arr (← expressionCases)),
+    ("contexts", toJson contexts)]).compress
