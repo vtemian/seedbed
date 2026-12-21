@@ -863,6 +863,11 @@ accessor lookahead and optional question mark before comparing the
 method or property tail. Returning a call signature for a constructor
 in Rattle failed with node kind 180 where the grammar required 181.
 
+[TypeBodyProof](specs/TypeBodyProof.antt) composes those members in
+source order, including empty lists, member failures, stalled progress
+and the closing brace check at EOF. Requiring an opening brace at the
+end of the list in Rattle broke the closing proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

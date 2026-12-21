@@ -111,4 +111,5 @@ pub mod EnumProof
 pub mod ModifierPath
 pub mod TypeSignatureProof
 pub mod TypeMemberProof
+pub mod TypeBodyProof
 pub mod Induction
