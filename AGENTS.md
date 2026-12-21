@@ -53,6 +53,7 @@ make ts-jsx       # compare JSX child delimiters, text, whitespace flags and raw
 make ts-goals     # compare token boundaries under every lexical goal in TS and TSX
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
+make ts-file-kinds # check suffixes, declaration files, angle restrictions and module reparse decisions
 make ts-tree-probes # exercise tree projection and committed token traces
 make ts-ast       # compare trees and parse errors across Rust, Lean and TypeScript
 make ts-checks    # compare checked files, near misses and diagnostic suppression
@@ -103,8 +104,8 @@ after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
 `make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-strings`,
-`ts-punct`, `ts-regex`, `ts-templates`, `ts-jsx`, `ts-goals`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`,
-`ts-ast`, `ts-checks` and `ts-limits`.
+`ts-punct`, `ts-regex`, `ts-templates`, `ts-jsx`, `ts-goals`, `ts-scan-probes`, `ts-scan`,
+`ts-file-kinds`, `ts-tree-probes`, `ts-ast`, `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
 The last command runs both the accepting and rejecting TSX files.
@@ -600,6 +601,18 @@ It also tests malformed files in both modes through the raw and checked parsers.
 
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
+`Spec.TypeScript.FileKind` distinguishes the seven file kinds used by the full grammar.
+`ofName` uses the adapter's lowercase suffixes. A `.ts` basename containing `.d.` is a
+declaration, including `style.d.css.ts`. For `.mts` and `.cts` only the exact suffixes
+`.d.mts` and `.d.cts` count. Both module suffixes retain the later restrictions on
+angle assertions and ambiguous generic arrows, including in declaration files.
+
+The compiler probes in `make ts-file-kinds` compare `await(x);` with
+`await(x); export {};`. The export makes the file an external module under the
+pinned profile. Only the nonambient files change from a call to an await expression.
+`reparseAwait` takes both the source's external module indicator and a possible
+top-level await. The initial Rust entry points still take the two scanner modes.
+
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
 to these IDs. Register explicit alternative names and the translated function in
 `Proofs.TypeScript.implementations`. Run `make ts-generate` to update `manifest.tsv`,
