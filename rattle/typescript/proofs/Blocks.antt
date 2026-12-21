@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Statements as rules
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Depth as budget
 use Rattle.seedbed_typescript.specs.BlockProof as blocks
+use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 from RattleGenerated.Prelude use inl, inr
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -118,3 +119,23 @@ pub check-parse_checked-returns-clause-blocks :
     needs.check-parse_checked-returns-clause-blocks-goal
 check-parse_checked-returns-clause-blocks known =
     blocks.checked {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in-Some-clause-invalid :
+    needs.parser-parse-returns-in-Some-clause-invalid-goal
+parser-parse-returns-in-Some-clause-invalid known =
+    invalid.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in_err-result-clause-invalid :
+    needs.parser-parse-returns-in_err-result-clause-invalid-goal
+parser-parse-returns-in_err-result-clause-invalid known =
+    invalid.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-invalid :
+    needs.parser-parse-returns-clause-invalid-goal
+parser-parse-returns-clause-invalid known =
+    invalid.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-invalid :
+    needs.check-parse_checked-returns-clause-invalid-goal
+check-parse_checked-returns-clause-invalid known =
+    invalid.checked {tsx = known.args.tsx} (grind with_elements)

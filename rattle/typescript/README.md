@@ -521,6 +521,20 @@ shows that the check pass cannot change this result. The boundary test
 also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
+[InvalidFile.Exact](specs/InvalidFile.antt) specifies another forced
+rejection for both public parsers. After zero or more empty statements,
+the next significant token may be any of the 31
+[invalid statement starts](specs/Statements.antt). Trivia can occur
+before and between tokens. The suffix is unrestricted once the scanner
+has identified that token. An existing scanner diagnostic on the token
+takes priority. Otherwise `catch`, `default` and `finally` require 1005
+and the other 28 require 1128, all at the token start. The proof shows
+that each semicolon advances without consuming a depth unit, the
+invalid start forces failure and the diagnostic is unique. When the
+first visible token is invalid, an alternative premise selects it
+from the raw token vector. Changing the expected code for `finally`
+to 1128 broke the proof.
+
 [BlockGrammar](specs/BlockGrammar.antt) specifies files consisting of
 balanced statement blocks and empty statements, without trivia. Its
 constructors use only bytes, offsets, a depth budget and node lists.

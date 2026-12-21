@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
 ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
+ghost { use Rattle.seedbed_typescript.specs.InvalidFile as invalid };
 
 #[total]
 fn binary_operator(kind: usize) -> bool
@@ -73,6 +74,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Checked source.now tsx result }
     ensures exhaustion { budget.Limit source.now result }
     ensures blocks { blocks.Agrees source.now result }
+    ensures invalid { invalid.Exact source.now result }
     ensures verdict { program.Verdict source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
