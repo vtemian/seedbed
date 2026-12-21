@@ -944,6 +944,12 @@ members to the child runs. Asking for `readonly` in place of `?`
 after the bracket in Rattle broke the successful transition and
 the modifier error proof.
 
+[ObjectTypeProof](specs/ObjectTypeProof.antt) distinguishes mapped
+types from ordinary type literals by comparing the signed modifier
+and bracket lookahead, including the contextual name and `in`.
+It then compares the selected body and wrapper. Searching for
+`as` in place of `in` in Rattle broke the prediction proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

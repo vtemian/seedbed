@@ -152,7 +152,7 @@ pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type
         b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
         Bang base m a b r
 
-abbrev ObjectLayer : (Mark → TypeClause) → TypeClause → Mark → TypeClause
+abbrev pub ObjectLayer : (Mark → TypeClause) → TypeClause → Mark → TypeClause
 ObjectLayer mapped body m a b r =
     (predict.Mapped a true × mapped m a b r) ⊎
     (predict.Mapped a false × (x : Parser) × body a x r ×
@@ -1207,7 +1207,7 @@ DispatchCalls {a} (decl-list {p} {x} {f} _ _ _ _ _) =
     both (one (summary false a p (Ok f))) (one (variables false p x (Ok tt)))
 DispatchCalls {a} (missing-declaration {p} {f} _ _ _) = one (summary false a p (Ok f))
 
-abbrev ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
+abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2

@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.Prediction use Mapped, MappedKey, ContextName
+from Rattle.seedbed_typescript.specs.Methods use TypeBody
+from Rattle.seedbed_typescript.specs.Links use Goal, Need, ObjectLayer, ObjectCalls
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.Methods as forms
+use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.MappedProof as mapped
+use Rattle.seedbed_typescript.specs.TypeBodyProof as bodies
+
+valid : (a : Parser) (t : Token) → ContextName a t.kind ⊎ ¬ (ContextName a t.kind)
+valid _ _ = grind
+
+key : (a : Parser) (t : Token) {x y : Bool} → MappedKey a t x → MappedKey a t y → x ≡ y
+key a t {y = y} l u =
+    let cases : (t.kind ≡ 23) ⊎ ¬ (t.kind ≡ 23) = grind in
+    elim cases [
+      | inr n ↦ grind only (l.0 n, u.0 n)
+      | inl h ↦
+          let p = l.1 h in
+          let q = u.1 h in
+          let eq = (look.unique p.2 q.2).0 in
+          elim (valid a p.0) [
+            | inr n ↦ grind only (p.3 n, q.3 (rw (← eq) n))
+            | inl k ↦
+                let t = p.4 k in
+                let v = q.4 (rw (← eq) k) in
+                let same = (look.unique {u = v.0} {b = v.1} t.2 (rw eq v.2)).0 in
+                bit {y = y} t.3 (rw same v.3)
+          ]
+    ]
+
+prediction : (a : Parser) {x y : Bool} → Mapped a x → Mapped a y → x ≡ y
+prediction a {y = y} l u =
+    let eq = (look.unique l.2 u.2).0 in
+    let sign = (l.0.kind ≡ 40) ⊎ (l.0.kind ≡ 41) in
+    let cases : sign ⊎ (l.0.kind ≡ 148) ⊎ (¬ sign × ¬ (l.0.kind ≡ 148)) = grind in
+    elim cases [
+      | inl h ↦
+          let p = l.3.0 h in
+          let q = u.3.0 (rw (← eq) h) in
+          let same = (look.unique {u = q.0} {b = q.1} p.2 (rw eq q.2)).0 in
+          bit {y = y} p.3 (rw same q.3)
+      | inr (inl h) ↦
+          let p = l.3.1 h in
+          let q = u.3.1 (rw (← eq) h) in
+          let same = (look.unique {u = q.0} {b = q.1} p.2 (rw eq q.2)).0 in
+          key a p.0 {y = y} p.3 (rw same q.3)
+      | inr (inr n) ↦ key a l.0 {y = y} (l.3.2 n.0 n.1)
+          (rw eq (u.3.2 (rw (← eq) n.0) (rw (← eq) n.1)))
+    ]
+
+abbrev Plan : Mark → Clause
+Plan m mode a b r =
+    (Mapped a true × mapped.Plan m mode a b r) ⊎
+    (Mapped a false × (x : Parser) × bodies.Plan mode a x r ×
+        b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ])
+
+agree : (m : Mark) → Agrees (Plan m)
+agree m a b c r s (inl l) (inl u) = mapped.agree m a b c r s l.1 u.1
+agree _ a _ _ _ _ (inl l) (inr u) = absurd (grind only (prediction a l.0 u.0))
+agree _ a _ _ _ _ (inr l) (inl u) = absurd (grind only (prediction a l.0 u.0))
+agree _ a _ _ r s (inr l) (inr u) = grind only (bodies.agree a l.1 u.1 r s l.2 u.2, l.3, u.3)
+
+abbrev pub Object : Mark → Clause
+Object m mode a b r = (d : ObjectLayer forms.Mapped TypeBody m a b r) ×
+    ((g : Goal) → Need (ObjectCalls {m = m} {a = a} {b = b} {r = r} d) g → Evidence mode g)
+
+plan : (m : Mark) (mode : Bool) {a b : Parser} {r : Step} → Object m mode a b r → Plan m mode a b r
+plan _ mode (inl d, sub) = inl (d.0, mapped.plan mode d.1 sub)
+plan _ mode (inr d, sub) = inr (d.0, d.1, bodies.plan mode d.2 sub, d.3)
+
+pub unique : (m : Mark) → Agrees (Object m)
+unique m a b c r s l u = agree m a b c r s (plan m true l) (plan m false u)
