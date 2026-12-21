@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
 const f = ts.TokenFlags
 const prefix = '/*🍐*/<A p='
 const full = Buffer.byteLength(prefix)
+
+for (const [body, expected] of [
+  ['"\\u0061\\u{62}"', 'stringLiteral\t13\t27\t0\t'],
+  ['/*🍐\n*/"\\u0061\\u{62}"', 'stringLiteral\t22\t36\t1\tblockComment@13:22:1\t1\t1'],
+  [' "\\8"', 'error\tnonOctalDecimalEscape\t15'],
+  ['"🍐\n', 'error\tunterminatedString\t19'],
+  ['if-x', 'kwIf\t13\t15\t0\t'],
+  ['#if-x', 'privateIdentifier\t13\t16\t0\t'],
+  ['>>=', 'greater\t13\t14\t0\t'],
+]) {
+  const file = parse('attribute.tsx', prefix + body)
+  assert.equal(scannerOracle(file, sourceView(file))(full, 'jsxAttribute'), expected, body)
+}
 
 function check(gap, raw, value, flags = 0, issue, rest = '/>;') {
   const text = prefix + gap + raw + rest

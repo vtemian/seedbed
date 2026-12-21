@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
+
+for (const [body, expected] of [
+  [' // 🍐\r\n</A>', 'jsxText\t3\t13\t0\t'],
+  [' \r\n\uFEFF{x}', 'jsxTextAllWhiteSpaces\t3\t9\t0\t'],
+  ['</*', 'lessSlash\t3\t5\t0\t'],
+  ['🍐>π}', 'error\tunexpectedJsxGreater\t7'],
+  ['🍐}', 'error\tunexpectedJsxRightBrace\t7'],
+  ['🍐\n<<<<<<< branch', 'error\tconflictMarker\t8'],
+]) {
+  const file = parse('text.tsx', '<A>' + body)
+  assert.equal(scannerOracle(file, sourceView(file))(3, 'jsxChild'), expected, body)
+}
 
 function probe(text, pos = 0) {
   const file = parse('text.tsx', text)

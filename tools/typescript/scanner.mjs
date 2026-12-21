@@ -16,6 +16,7 @@ const tokens = {
   [k.StringLiteral]: 'stringLiteral', [k.RegularExpressionLiteral]: 'regex',
   [k.NoSubstitutionTemplateLiteral]: 'noSubstitutionTemplateLiteral', [k.TemplateHead]: 'templateHead',
   [k.TemplateMiddle]: 'templateMiddle', [k.TemplateTail]: 'templateTail',
+  [k.JsxText]: 'jsxText', [k.JsxTextAllWhiteSpaces]: 'jsxTextAllWhiteSpaces',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
   [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBracketToken]: 'leftBracket', [k.CloseBracketToken]: 'rightBracket',
@@ -110,6 +111,32 @@ function leading(raw, offset, pos, start) {
     `${trivia[kind]}@${offset(from)}:${offset(to)}${flag}`).join(',')
 }
 
+function scanGoal(s, goal) {
+  if (goal === 'jsxChild') return s.scanJsxToken()
+  if (goal === 'jsxAttribute') return s.scanJsxAttributeValue()
+  const kind = s.scan()
+  if (goal === 'normal') return s.reScanGreaterToken()
+  if (goal === 'regex') return s.reScanSlashToken()
+  if (goal === 'jsxTag') return s.scanJsxIdentifier()
+  if (goal === 'templateStart') {
+    if ((kind === k.TemplateHead || kind === k.NoSubstitutionTemplateLiteral) &&
+        (s.getTokenFlags() & ts.TokenFlags.ContainsInvalidEscape)) {
+      return s.reScanTemplateToken(false)
+    }
+  } else if (goal === 'templateContinuation' || goal === 'taggedTemplateContinuation') {
+    if (kind === k.CloseBraceToken) return s.reScanTemplateToken(goal === 'taggedTemplateContinuation')
+  } else if (goal === 'typeDelimiter') {
+    if (kind === k.LessThanLessThanToken) return s.reScanLessThanToken()
+    if (kind === k.QuestionQuestionToken) return s.reScanQuestionToken()
+    if (kind === k.AsteriskEqualsToken) {
+      assert.equal(s.reScanAsteriskEqualsToken(), k.EqualsToken)
+      assert.equal(s.getTokenText(), '*')
+      return k.AsteriskToken
+    }
+  } else assert.fail(`Unknown lexical goal ${goal}`)
+  return kind
+}
+
 export function scannerOracle(file, view) {
   const { offset, utf16 } = view
   const s = scanner(file, true)
@@ -123,26 +150,7 @@ export function scannerOracle(file, view) {
       assert.ok(scannerDiagnostics[code], `Unexpected scanner diagnostic TS${code}`)
       error = `error\t${scannerDiagnostics[code]}\t${offset(s.getTextPos())}`
     })
-    let kind = s.scan()
-    if (goal === 'normal') kind = s.reScanGreaterToken()
-    else if (goal === 'regex') kind = s.reScanSlashToken()
-    else if (goal === 'jsxTag') kind = s.scanJsxIdentifier()
-    else if (goal === 'templateStart') {
-      if ((kind === k.TemplateHead || kind === k.NoSubstitutionTemplateLiteral) &&
-          (s.getTokenFlags() & ts.TokenFlags.ContainsInvalidEscape)) {
-        kind = s.reScanTemplateToken(false)
-      }
-    } else if (goal === 'templateContinuation' || goal === 'taggedTemplateContinuation') {
-      if (kind === k.CloseBraceToken) kind = s.reScanTemplateToken(goal === 'taggedTemplateContinuation')
-    } else if (goal === 'typeDelimiter') {
-      if (kind === k.LessThanLessThanToken) kind = s.reScanLessThanToken()
-      else if (kind === k.QuestionQuestionToken) kind = s.reScanQuestionToken()
-      else if (kind === k.AsteriskEqualsToken) {
-        assert.equal(s.reScanAsteriskEqualsToken(), k.EqualsToken)
-        assert.equal(s.getTokenText(), '*')
-        kind = k.AsteriskToken
-      }
-    } else assert.fail(`Unknown lexical goal ${goal}`)
+    const kind = scanGoal(s, goal)
     if (error) return error
     assert.ok(tokens[kind], `Unsupported scanner token ${kind}`)
     const start = s.getTokenStart()

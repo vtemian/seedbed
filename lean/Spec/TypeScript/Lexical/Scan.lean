@@ -1,4 +1,6 @@
 import Spec.TypeScript.Lexical.Ascii
+import Spec.TypeScript.Lexical.JsxAttributeString
+import Spec.TypeScript.Lexical.JsxToken
 import Spec.TypeScript.Lexical.Leading
 import Spec.TypeScript.Lexical.NameToken
 import Spec.TypeScript.Lexical.NumericLiteral
@@ -46,6 +48,29 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexem
     else if templateLead first.value goal then templateLexeme src pos (first.value == 125) goal
     else (if numberLead src first then numberLexeme src pos else symbol src pos first goal mode).map
       fun (kind, stop) => (kind, stop, .plain)
+
+def goalLexeme (src : Source) (pos start : Nat) (goal : Goal) (mode : Mode) : FlaggedLexeme :=
+  if goal = .jsxChild then jsxChildLexeme src start
+  else if goal = .jsxAttribute ∧ pos = start then
+    match jsxAttributeString src start with
+    | .error d => .error d
+    | .ok (some s) => .ok (.stringLiteral, s.stop, .plain)
+    | .ok none => lexeme src start goal mode
+  else lexeme src start goal mode
+
+example : goalLexeme (ascii "<A> // </A>") 3 3 .jsxChild .tsx =
+    .ok (.jsxText, 7, .plain) := by cbv
+example : goalLexeme (ascii "<A>\r\n {x}") 3 3 .jsxChild .tsx =
+    .ok (.jsxTextAllWhiteSpaces, 6, .plain) := by cbv
+example : goalLexeme (ascii "</*") 0 0 .jsxChild .tsx = .ok (.lessSlash, 2, .plain) := by cbv
+example : goalLexeme (ascii "'\\u{41}'") 0 0 .jsxAttribute .tsx =
+    .ok (.stringLiteral, 8, .plain) := by cbv
+example : goalLexeme (ascii " '\\u{41}'") 0 1 .jsxAttribute .tsx =
+    .ok (.stringLiteral, 9, ⟨false, true⟩) := by cbv
+example : goalLexeme (ascii "{x}") 0 0 .jsxAttribute .tsx =
+    .ok (.leftBrace, 1, .plain) := by cbv
+example : goalLexeme (ascii ">>") 0 0 .jsxAttribute .tsx =
+    .ok (.greater, 1, .plain) := by cbv
 
 def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
   if src.length < pos then .error ⟨.invalidPosition, pos⟩

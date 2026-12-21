@@ -81,4 +81,27 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
     rw [ite_eq_right hvalid.1]
     exact ⟨Nat.le_of_lt hvalid.2.1, hvalid.2.2, hvalid.2.1⟩
 
+theorem goalLexeme_valid {src : Source} {pos start stop : Nat} {goal : Goal} {kind : TokenKind}
+    {mode : Mode} {flags : TokenFlags} (hs : start ≤ src.length)
+    (h : goalLexeme src pos start goal mode = .ok (kind, stop, flags)) :
+    start ≤ stop ∧ stop ≤ src.length ∧
+    (if kind = .eof then start = src.length ∧ stop = start else start < stop) := by
+  unfold goalLexeme at h
+  split at h
+  · exact jsxChildLexeme_valid h
+  split at h
+  · split at h
+    · contradiction
+    next s he =>
+      cases h
+      obtain ⟨_, hl, hh⟩ := jsxAttributeString_valid he
+      exact ⟨by grind, hh, by simp; grind⟩
+    · exact lexeme_valid hs h
+  · exact lexeme_valid hs h
+
+theorem goalLexeme_end (src : Source) (goal : Goal) (mode : Mode) :
+    goalLexeme src src.length src.length goal mode = .ok (.eof, src.length, .plain) := by
+  have ha : jsxAttributeString src src.length = .ok none := jsxAttributeString_none.mpr (by simp)
+  simp [goalLexeme, jsxChildLexeme_end, ha, lexeme, readByte]
+
 end Spec.TypeScript.Initial
