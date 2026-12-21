@@ -725,6 +725,11 @@ signatures and the start of class and type members. The maximal modifier scan tr
 token, preceding line break and whether it consumed a modifier. Omitting that last flag
 from the scan step broke uniqueness of the lookahead state.
 
+[MemberProof](specs/MemberProof.antt) composes those lookaheads with the member parser.
+The proof separates empty elements, static blocks, missing members, index signatures,
+accessors, constructors and ordinary methods or fields. Disabling the async parsing flag
+on the static block path broke the link to the nested block proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

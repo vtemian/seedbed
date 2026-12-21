@@ -91,4 +91,5 @@ pub mod IterationProof
 pub mod SwitchProof
 pub mod FieldProof
 pub mod MemberLook
+pub mod MemberProof
 pub mod Induction
