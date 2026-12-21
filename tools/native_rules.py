@@ -49,11 +49,11 @@ CONVERSIONS = {
 }
 
 
-def branches(arms):
+def branches(arms, match="self"):
     body = arms[-1]
     binder = "way"
     for i in reversed(range(len(arms) - 1)):
-        value = "more" if i else "known.match-self.branch"
+        value = "more" if i else f"known.match-{match}.branch"
         body = f"elim {value} [\n      | inl way ↦ {arms[i]}\n      | inr {binder} ↦ {body} ]"
         binder = "more"
     return f"({body})"

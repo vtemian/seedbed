@@ -336,6 +336,31 @@ def singletons(target):
           witnesses=("singleton_seq.result", "singleton_seq.ensures.model"))
 
 
+def separated_item(target):
+    signature = """fn separated_item(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Separated,
+) -> Step<NodeId>"""
+    block = (target / "src/parser.rt").read_text().split(signature, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"Separated::(\w+) =>", block)
+    if len(arms) != 12 or "CommaImportFromAsName" not in arms:
+        raise ValueError("unexpected separated item dispatch")
+    cases = []
+    for arm in arms:
+        call = "way.parse_import_from_as_name.ensures.model" if arm == "CommaImportFromAsName" else "tt"
+        cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
+    branches = native_rules.branches(cases, "which")
+    paths(target, "parser", "separated_item", signature, "Separated", "Item", "item_model",
+          ("-then-not-at",), ("source.now", "state.old", "state.new", "pos", "budget", "which"),
+          witnesses=("separator.result", "separator.ensures.value"), recursive=True, evidence={
+              "-then-not-at": "(inr (grind default_tactic))",
+              "": f"(inl (grind default_tactic, (grind default_tactic, known.next.result, known.next.is, {branches})))",
+          })
+
+
 def statements(target):
     source = target / "src/parser/statement.rt"
     repeat = """fn repeat_statement(
@@ -1232,7 +1257,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
-               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons")
+               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1287,6 +1312,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     complex_numbers(target)
     import_alias(target)
     singletons(target)
+    separated_item(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)

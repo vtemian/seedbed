@@ -126,6 +126,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("first_model known.args.value known.args.end _ known.singleton_seq.result "
                       "known.singleton_seq.ensures.model", proof)
 
+    def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.separated_item(self.root)
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", source.read_text()).split())
+        proof = self.lib.read_text()
+        miss = proof.split("separated_item-returns-then-not-at-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("known.separator.ensures.value", miss)
+        self.assertNotIn("known.next", miss)
+        hit = proof.split("separated_item-returns-clause-model known =", 1)[1]
+        self.assertIn("known.next.result, known.next.is", hit)
+        self.assertIn("elim known.match-which.branch", hit)
+        self.assertEqual(hit.count("way.value-is"), 12)
+        self.assertIn("way.in-CommaImportFromAsName.is, way.value-is, way.parse_import_from_as_name.ensures.model", hit)
+        source.write_text(original.replace("Separated::CommaImportFromAsName =>", "Separated::Other =>"))
+        with self.assertRaisesRegex(ValueError, "unexpected separated item"):
+            native_model.separated_item(self.root)
+
     def test_import_alias_uses_the_second_name_range_only_after_a_complete_as_clause(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

@@ -1244,6 +1244,13 @@ and optional dictionary keys. A missing key occupies one slot.
 `first_item` puts the first node into a sequence and preserves its
 end position.
 
+`linked/Separated.antt` checks `separated_item` against its extracted
+recursive equation. A missing separator gives a miss with unchanged
+state in all twelve variants. When the separator is present, the
+child starts one token later with the original depth budget.
+The successful separator test currently has a child proof for
+`CommaImportFromAsName`, including a miss or error from that child.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
