@@ -1807,6 +1807,17 @@ The entry relation alone can refuse an ordinary type name with no lexical
 issue. The file proof also requires the recursive type derivations. Two
 whole-file derivations must now agree on the result.
 
+[Forest.Means](specs/Forest.antt) relates a postorder interval to a
+sequence of ordered trees. Its last node determines the boundary between
+preceding siblings and the node's children. Both parts have recursive
+interpretations. Each tree retains the node kind and byte range. The
+`unique` theorem proves the interval determines the entire view, and
+`layout` gives the child interval at every node of a complete forest.
+For `{{;}}`, the first three rows with subtree starts 0, 0, 0 have the
+nested interpretation. Changing only the last start to 1 cuts into the
+inner block. AnTT refutes that layout. Trying to refute the original
+layout failed. The earlier structural checker accepted both arrays.
+
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
 occupies a nonempty interval ending in a statement node whose `first`
