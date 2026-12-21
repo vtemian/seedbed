@@ -1496,7 +1496,7 @@ CallableCalls (sigs.missing-arrow h _) = CallableParamCalls h
 CallableCalls (sigs.callable-return h _ d) = both (CallableParamCalls h) (ReturnCalls d)
 CallableCalls (sigs.callable-type h _ d _ _) = both (CallableParamCalls h) (ReturnCalls d)
 
-abbrev TypeHeadCalls : {mode : Bool} {a p : Parser} → joins.Head BaseSyntax mode a p → Calls
+abbrev pub TypeHeadCalls : {mode : Bool} {a p : Parser} → joins.Head BaseSyntax mode a p → Calls
 TypeHeadCalls h = both (FunctionTestCalls h.0.2.0) (UnionCalls h.1)
 
 abbrev pub TypeCalls : {phase : joins.Phase} {a b : Parser} {r : Step} →

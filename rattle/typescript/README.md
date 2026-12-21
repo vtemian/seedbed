@@ -932,6 +932,12 @@ with an optional conditional tail. It checks both punctuation tokens
 and the restored outer context. Allowing both entry and exhaustion
 at depth 256 failed the disjointness proof.
 
+[TypeRecursionProof](specs/TypeRecursionProof.antt) performs structural
+induction over the scoped entry, constraint and conditional branches
+of the linked type grammar. Both the type and constraint conclusions
+still require atomic type agreement. Allowing a conditional type at
+the top of the constraint broke the first recursive branch.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
