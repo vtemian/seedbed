@@ -5,6 +5,7 @@ import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Punctuator
 import Spec.TypeScript.Lexical.RegexpLiteral
 import Spec.TypeScript.Lexical.StringToken
+import Spec.TypeScript.Lexical.TemplateToken
 
 namespace Spec.TypeScript.Initial
 
@@ -42,6 +43,7 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexem
   | some first =>
     if nameLead first.value then nameLexeme src pos first (goal == .jsxTag)
     else if stringLead first.value then stringLexeme src pos
+    else if templateLead first.value goal then templateLexeme src pos (first.value == 125) goal
     else (if numberLead src first then numberLexeme src pos else symbol src pos first goal mode).map
       fun (kind, stop) => (kind, stop, .plain)
 
@@ -103,6 +105,18 @@ example : scan (ascii "x='a'/>") 2 .jsxTag .tsx =
     .ok ⟨.stringLiteral, ⟨2, 5⟩, [], .jsxTag, .plain⟩ := by decide +kernel
 example : scan (ascii " '\\x0'") 0 .typeDelimiter .ts = .error ⟨.hexDigitExpected, 5⟩ := by decide +kernel
 example : scan (ascii "/*a*/\"x\r") 0 .normal .tsx = .error ⟨.unterminatedString, 7⟩ := by decide +kernel
+
+example : scan (ascii "`${`${x}`}${y}`") 3 .templateStart .ts =
+    .ok ⟨.templateHead, ⟨3, 6⟩, [], .templateStart, .plain⟩ := by decide +kernel
+example : scan (ascii "`${`${x}`}${y}`") 7 .templateContinuation .ts =
+    .ok ⟨.templateTail, ⟨7, 9⟩, [], .templateContinuation, .plain⟩ := by decide +kernel
+example : scan (ascii "`${`${x}`}${y}`") 9 .templateContinuation .ts =
+    .ok ⟨.templateMiddle, ⟨9, 12⟩, [], .templateContinuation, .plain⟩ := by decide +kernel
+example : scan (ascii "/*a*/}\\8`") 0 .templateContinuation .tsx =
+    .error ⟨.nonOctalDecimalEscape, 6⟩ := by decide +kernel
+example : scan (ascii "/*a*/}\\8`") 0 .taggedTemplateContinuation .tsx =
+    .ok ⟨.templateTail, ⟨5, 9⟩, [⟨.blockComment false, ⟨0, 5⟩⟩],
+      .taggedTemplateContinuation, .plain⟩ := by decide +kernel
 
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
     .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel

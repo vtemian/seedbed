@@ -112,6 +112,45 @@ fn string_lexeme(bytes: &[u8], pos: usize) -> FlaggedLexeme {
     Ok((TokenKind::StringLiteral, literal.span.stop, flags))
 }
 
+fn template_lead(byte: u8, goal: Goal) -> bool {
+    byte == b'`'
+        || (byte == b'}'
+            && matches!(
+                goal,
+                Goal::TemplateContinuation | Goal::TaggedTemplateContinuation
+            ))
+}
+
+fn template_tagged(continuation: bool, goal: Goal) -> bool {
+    if continuation {
+        matches!(goal, Goal::TaggedTemplateContinuation)
+    } else {
+        !matches!(goal, Goal::TemplateStart)
+    }
+}
+
+fn template_kind(continuation: bool, delimiter: template::TemplateDelimiter) -> TokenKind {
+    match (continuation, delimiter) {
+        (false, template::TemplateDelimiter::Backtick) => TokenKind::NoSubstitutionTemplateLiteral,
+        (false, template::TemplateDelimiter::Substitution) => TokenKind::TemplateHead,
+        (true, template::TemplateDelimiter::Substitution) => TokenKind::TemplateMiddle,
+        (true, template::TemplateDelimiter::Backtick) => TokenKind::TemplateTail,
+    }
+}
+
+fn template_lexeme(bytes: &[u8], pos: usize, continuation: bool, goal: Goal) -> FlaggedLexeme {
+    let tagged = template_tagged(continuation, goal);
+    let Some(literal) = template::scan_template_literal(bytes, pos, continuation, tagged)? else {
+        return Err(LexError::UnexpectedByte { offset: pos });
+    };
+    let kind = template_kind(literal.continuation, literal.delimiter);
+    let flags = TokenFlags {
+        fixed: literal.flags.escapes.fixed,
+        braced: literal.flags.escapes.braced,
+    };
+    Ok((kind, literal.span.stop, flags))
+}
+
 fn match_byte(bytes: &[u8], pos: usize, byte: u8) -> Option<usize> {
     match read_byte(bytes, pos) {
         Some(s) if s.value == byte => Some(s.next),
@@ -177,6 +216,9 @@ fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
     }
     if string_lead(first.value) {
         return string_lexeme(bytes, pos);
+    }
+    if template_lead(first.value, goal) {
+        return template_lexeme(bytes, pos, first.value == b'}', goal);
     }
     let (kind, stop) = if number_lead(bytes, &first) {
         number_lexeme(bytes, pos)

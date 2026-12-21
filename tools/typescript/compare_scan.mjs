@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { scannerFixtures } from './fixtures.mjs'
 import { ts } from './oracle.mjs'
-import { scannerOracle } from './scanner.mjs'
+import { scannerGoals, scannerOracle } from './scanner.mjs'
 import { parseBytes, sourceView } from './source.mjs'
 
 export function compareScan(files) {
@@ -93,11 +93,17 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
     }
   }
   assert.equal(keywords.length, 84 * 3)
+  const spellings = [
+    '``;', '`\\u0041\\u{42}`', '`\\${x}\\`${y}', '`🍐\r\n${x}', '`\\8`', '`\\x1${x}', '`\\u{12',
+    '}`;', '}${y}', '}/*x*/🍐`', '}\\u{41}\\u0042${x}', '}\\8`', '}\\x1${x}', '}\\u{12', '}\\',
+  ]
+  for (let id = ts.SyntaxKind.FirstPunctuation; id <= ts.SyntaxKind.LastPunctuation; id++) {
+    if (id !== ts.SyntaxKind.HashToken) spellings.push(ts.tokenToString(id))
+  }
   for (const suffix of ['ts', 'tsx']) {
-    for (let id = ts.SyntaxKind.FirstPunctuation; id <= ts.SyntaxKind.LastPunctuation; id++) {
-      if (id === ts.SyntaxKind.HashToken || id === ts.SyntaxKind.BacktickToken) continue
-      const bytes = Buffer.from(`x; /*🍐*/\n${ts.tokenToString(id)}`)
-      const requests = ['normal', 'typeDelimiter', 'jsxTag', 'regex'].map(goal => [2, goal])
+    for (const spelling of spellings) {
+      const bytes = Buffer.from(`x; /*🍐*/\n${spelling}`)
+      const requests = scannerGoals.map(goal => [2, goal])
       files.push({ path: `probe${files.length}.${suffix}`, bytes, requests })
     }
     for (const [text, pos, target, goal = 'normal'] of [
@@ -154,7 +160,7 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['0O7_7', 0, 'numericLiteral@0:5'],
       ['1\\u006e', 0, 'numericLiteral@0:1'],
       ['1_2n', 0, 'bigIntLiteral@0:4'],
-      ...['normal', 'regex', 'typeDelimiter', 'jsxTag'].map(goal =>
+      ...scannerGoals.map(goal =>
         ['x;/*🍐*/\n0xAB_CDn;', 2, 'bigIntLiteral@11:19', goal]),
       ['1π', 0, 'error:identifierAfterNumber@1'],
       ['1nfoo', 0, 'error:identifierAfterNumber@2'],
@@ -172,7 +178,7 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['017', 0, 'error:legacyOctal@0'],
       ['018', 0, 'error:leadingZero@0'],
       ['x; /*🍐*/ 09', 2, 'error:leadingZero@12'],
-      ...['normal', 'regex', 'typeDelimiter', 'jsxTag'].flatMap(goal => [
+      ...scannerGoals.flatMap(goal => [
         ['x; /*🍐*/\n"hi";', 2, 'stringLiteral@12:16', goal],
         ['x; /*🍐*/\n"\\x41\\u0062\\u{63}";', 2, 'stringLiteral@12:30', goal],
         ['x; /*🍐*/\n"\\u{110000', 2, 'error:unicodeOutOfRange@16', goal],
@@ -208,7 +214,7 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   ]) {
     for (const suffix of ['ts', 'mts', 'cts', 'd.ts', 'd.mts', 'd.cts', 'd.css.ts', 'tsx']) {
       const target = suffix === 'tsx' ? tsxTarget : tsTarget
-      const requests = ['normal', 'regex', 'typeDelimiter', 'jsxTag'].map(goal => [pos, goal, target])
+      const requests = scannerGoals.map(goal => [pos, goal, target])
       files.push({ path: `probe${files.length}.${suffix}`, bytes: Buffer.from(text), requests })
     }
   }

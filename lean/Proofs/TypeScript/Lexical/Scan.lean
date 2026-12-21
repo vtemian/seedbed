@@ -3,6 +3,7 @@ import Proofs.TypeScript.Lexical.Symbol
 import Proofs.TypeScript.Lexical.NameToken
 import Proofs.TypeScript.Lexical.NumericLiteral
 import Proofs.TypeScript.Lexical.StringLiteral
+import Proofs.TypeScript.Lexical.TemplateToken
 import Spec.TypeScript.Lexical.Trace
 open Aeneas Aeneas.Std Result
 
@@ -107,6 +108,14 @@ theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : t
       rw [← hs]
       split
       · exact string_lexeme_spec src pos
+      step as ⟨isTemplate, ht⟩
+      rw [← ht]
+      split
+      · have hc : (first.value.val == 125) = decide (first.value = 125#u8) := by
+          apply Bool.eq_iff_iff.mpr
+          simp [u8_eq_iff]
+        rw [hc]
+        apply template_lexeme_spec
       step as ⟨d, hd⟩
       erw [← hd]
       split

@@ -594,6 +594,29 @@ structure scanner.decimal.LegacyInteger where
   stop : Std.Usize
   octal : Bool
 
+/-- [seedbed_typescript::scanner::template::TemplateDelimiter]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 76:0-79:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateDelimiter where
+| Backtick : scanner.template.TemplateDelimiter
+| Substitution : scanner.template.TemplateDelimiter
+
+/-- [seedbed_typescript::scanner::string::StringFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
+    Visibility: public -/
+structure scanner.string.StringFlags where
+  fixed : Bool
+  braced : Bool
+  hex : Bool
+
+/-- [seedbed_typescript::scanner::template::TemplateFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 168:0-171:1
+    Visibility: public -/
+structure scanner.template.TemplateFlags where
+  escapes : scanner.string.StringFlags
+  issue : Option error.LexError
+
 /-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
     Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
     Visibility: public -/
@@ -615,13 +638,48 @@ structure scanner.string_escape.StringUnit where
   next : Std.Usize
   kind : scanner.string_escape.StringUnitKind
 
-/-- [seedbed_typescript::scanner::string::StringFlags]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
+/-- [seedbed_typescript::scanner::template::TemplateUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 11:0-14:1
     Visibility: public -/
-structure scanner.string.StringFlags where
-  fixed : Bool
-  braced : Bool
-  hex : Bool
+@[discriminant isize]
+inductive scanner.template.TemplateUnit where
+| Decoded : scanner.string_escape.StringUnit → scanner.template.TemplateUnit
+| Invalid : text.Span → error.LexError → scanner.template.TemplateUnit
+
+/-- [seedbed_typescript::scanner::template::TemplateStep]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 81:0-87:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateStep where
+| Finish :
+  scanner.template.TemplateDelimiter →
+  Std.Usize →
+  scanner.template.TemplateStep
+| Unit : scanner.template.TemplateUnit → scanner.template.TemplateStep
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.LegacyEscapeKind where
+| Octal : scanner.string_escape.LegacyEscapeKind
+| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
+    Visibility: public -/
+structure scanner.string_escape.LegacyEscape where
+  kind : scanner.string_escape.LegacyEscapeKind
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::template::TemplateLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 173:0-178:1
+    Visibility: public -/
+structure scanner.template.TemplateLiteral where
+  span : text.Span
+  continuation : Bool
+  delimiter : scanner.template.TemplateDelimiter
+  flags : scanner.template.TemplateFlags
 
 /-- [seedbed_typescript::scanner::string::StringQuote]
     Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 8:0-11:1
@@ -638,21 +696,6 @@ structure scanner.string.StringLiteral where
   span : text.Span
   quote : scanner.string.StringQuote
   flags : scanner.string.StringFlags
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string_escape.LegacyEscapeKind where
-| Octal : scanner.string_escape.LegacyEscapeKind
-| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
-    Visibility: public -/
-structure scanner.string_escape.LegacyEscape where
-  kind : scanner.string_escape.LegacyEscapeKind
-  next : Std.Usize
 
 /-- [seedbed_typescript::scanner::keyword::WordClass]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
@@ -740,33 +783,6 @@ structure scanner.string.DecodedUnit where
   units : scanner.string.Utf16Units
   next : Std.Usize
 
-/-- [seedbed_typescript::scanner::template::TemplateUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 11:0-14:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.template.TemplateUnit where
-| Decoded : scanner.string_escape.StringUnit → scanner.template.TemplateUnit
-| Invalid : text.Span → error.LexError → scanner.template.TemplateUnit
-
-/-- [seedbed_typescript::scanner::template::TemplateDelimiter]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 76:0-79:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.template.TemplateDelimiter where
-| Backtick : scanner.template.TemplateDelimiter
-| Substitution : scanner.template.TemplateDelimiter
-
-/-- [seedbed_typescript::scanner::template::TemplateStep]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 81:0-87:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.template.TemplateStep where
-| Finish :
-  scanner.template.TemplateDelimiter →
-  Std.Usize →
-  scanner.template.TemplateStep
-| Unit : scanner.template.TemplateUnit → scanner.template.TemplateStep
-
 /-- [seedbed_typescript::scanner::template::TemplateValue]
     Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 132:0-135:1
     Visibility: public -/
@@ -774,21 +790,5 @@ inductive scanner.template.TemplateStep where
 inductive scanner.template.TemplateValue where
 | Decoded : scanner.string.DecodedUnit → scanner.template.TemplateValue
 | Raw : text.Span → scanner.template.TemplateValue
-
-/-- [seedbed_typescript::scanner::template::TemplateFlags]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 168:0-171:1
-    Visibility: public -/
-structure scanner.template.TemplateFlags where
-  escapes : scanner.string.StringFlags
-  issue : Option error.LexError
-
-/-- [seedbed_typescript::scanner::template::TemplateLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 173:0-178:1
-    Visibility: public -/
-structure scanner.template.TemplateLiteral where
-  span : text.Span
-  continuation : Bool
-  delimiter : scanner.template.TemplateDelimiter
-  flags : scanner.template.TemplateFlags
 
 end seedbed_typescript

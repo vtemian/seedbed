@@ -67,6 +67,8 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
       · exact nameLexeme_valid (readByte_progress hfirst).1 h
       split at h
       · exact stringLexeme_valid h
+      split at h
+      · exact templateLexeme_valid h
       unfold Except.map at h
       split at h
       · contradiction
