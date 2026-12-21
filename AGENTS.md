@@ -771,6 +771,14 @@ expression statement and file wrappers, checks the literal's mark and
 compares the complete tree and token trace through EOF. The raw literal
 rule preserves escape flags on keywords for the later file check.
 
+`Full.run_literal` proves that at any positive depth the ordered literal
+grammar gives the same answer as looking up one ordinary token and
+rescanning only `/` or `/=` under the regex goal. `Full.ordinaryLiterals`
+supplies both the grammar and the lookup. The proof covers lexical errors,
+misses, tree actions, token flags and the exact alternative mark.
+`Full.NameEval` gives the corresponding single-scan equations for ordinary
+names. `Full.run_private_name` covers the private identifier token.
+
 Run `make ts-tree-probes` for the semicolon comparison. Determine whether
 an expression continues before invoking `terminator`. A written semicolon
 owns its leading trivia. `automatic_semicolon` peeks at the next token

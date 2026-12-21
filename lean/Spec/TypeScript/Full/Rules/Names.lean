@@ -22,7 +22,9 @@ def labelIdentifier {Out} : Form Out .label_identifier Node :=
 def propertyIdentifier {Out} : Form Out .property_identifier Node :=
   nameLeaf ⟨"name", by decide⟩ (.name .normal .property)
 
-def privateName {Out} : Form Out .private_name Node :=
-  terminal ⟨"hash", by decide⟩ .normal .privateIdentifier .privateIdentifier (fun _ => .derived .nil)
+def privateLeaf : Leaf .private_name :=
+  ⟨⟨"hash", by decide⟩, .privateIdentifier, .privateIdentifier, fun _ => .derived .nil⟩
+
+def privateName {Out} : Form Out .private_name Node := privateLeaf.form .normal
 
 end Spec.TypeScript.Full
