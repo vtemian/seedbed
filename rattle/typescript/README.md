@@ -532,13 +532,12 @@ On a complete rule the conclusion compares the entire parser state
 and result against any run from the same input. A partial list instead
 has to work with any legal continuation.
 
-Of 54 goal constructors, five have induction steps for agreement
-(statement, jump, block, block prefix and sequence, including both
-sequence modes). Another 47 require agreement from the caller.
-The two partial switch forms still have trivial conclusions. The
-complete switch rule remains open. Counting these cases is separate
-from counting functions, rule contracts and tests. Marking assignment
-as proved without a corresponding induction step failed verification.
+The [agreement inventory](CONTRACTS.md#agreement-of-recursive-calls)
+lists the constructors with induction steps, outstanding premises and
+trivial conclusions. The two sequence modes share one constructor.
+These counts are separate from functions, rule contracts and tests.
+Marking assignment as proved without a corresponding induction step
+failed verification.
 
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for

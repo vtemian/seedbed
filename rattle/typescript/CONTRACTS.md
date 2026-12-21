@@ -29,6 +29,26 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | pending | 0 |
 | All | 121 |
 
+## Agreement of recursive calls
+
+These counts classify the contracts for [linked goals](specs/Links.antt) in
+[the induction](specs/Induction.antt). An induction step can still depend on
+agreement for its children. The inventory reads declarations only. AnTT checks
+the proof terms. The two sequence modes count as one constructor.
+
+| Contract | Count |
+| --- | ---: |
+| Induction step | 5 |
+| Agreement still required | 47 |
+| Trivial conclusion | 2 |
+| All | 54 |
+
+**Induction step** — `seq`, `jump`, `statement`, `prefix`, `block`
+
+**Agreement still required** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `selection`, `handler`, `control`, `required`
+
+**Trivial conclusion** — `cases`, `clause`
+
 ## [src/ascii.rt](src/ascii.rt)
 
 **Total with postcondition** — `byte_at`, `is_start`, `is_part`, `is_space`, `scan_part`, `scan_digits`, `scan_space`, `newline`

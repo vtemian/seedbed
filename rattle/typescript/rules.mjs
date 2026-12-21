@@ -65,3 +65,44 @@ export function inventory(text = read('rules.tsv')) {
   if (wanted.size) throw Error('Unlisted rules ' + [...wanted.keys()].join(', '))
   return counts
 }
+
+export function agreement(links = read('specs/Links.antt'), proof = read('specs/Induction.antt')) {
+  const block = links.match(/^pub data Goal : Type 0 where\n((?: +[^\n]+\n)+)/m)
+  if (!block) throw Error('Missing Goal constructors')
+  const goals = new Map()
+  for (const line of block[1].trimEnd().split('\n')) {
+    const name = line.match(/^ +([\w-]+) : .*\bGoal$/)?.[1]
+    if (!name || goals.has(name)) throw Error('Bad Goal constructor ' + line)
+    goals.set(name, { modes: new Set(), step: false })
+  }
+  for (const line of proof.split('\n')) {
+    if (!/^(Contract|step) /.test(line)) continue
+    const clause = line.match(/^(Contract|step) \(links\.([\w-]+) ([^()]+)\)(.*)$/)
+    if (!clause || !goals.has(clause[2])) throw Error('Unknown agreement clause ' + line)
+    const [, kind, name, args, rest] = clause
+    const entry = goals.get(name)
+    if (kind === 'step') {
+      if (entry.step) throw Error('Duplicate induction step ' + name)
+      entry.step = true
+      continue
+    }
+    const mode = name === 'seq' ? args.split(' ')[0] : 'all'
+    if (entry.modes.has(mode)) throw Error('Duplicate agreement contract ' + name)
+    const scope = rest.startsWith(' mode = Proved mode (') ? 'step'
+      : rest === ' _ = ⊤' ? 'trivial'
+        : /^ _ = (Fixed|Unique) /.test(rest) ? 'premise' : null
+    if (!scope || entry.scope && scope !== entry.scope) throw Error('Review agreement contract ' + name)
+    entry.scope = scope
+    entry.modes.add(mode)
+  }
+  const groups = { step: [], premise: [], trivial: [] }
+  for (const [name, entry] of goals) {
+    const required = name === 'seq' ? ['true', 'false'] : ['all']
+    if (entry.modes.size !== required.length || required.some(mode => !entry.modes.has(mode))) {
+      throw Error('Missing agreement contract ' + name)
+    }
+    if (!entry.step) throw Error('Missing induction step ' + name)
+    groups[entry.scope].push(name)
+  }
+  return groups
+}

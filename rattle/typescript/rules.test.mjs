@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { inventory } from './rules.mjs'
+import { agreement, inventory } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -22,4 +22,35 @@ test('covered rules identify actual contracts', () => {
 test('partial proofs retain a description of the gap', () => {
   const absent = file.split('\t').slice(0, 3).join('\t') + '\t'
   assert.throws(() => inventory(table.replace(file, absent)), /Bad scope or gap/)
+})
+
+const links = `pub data Goal : Type 0 where
+    seq : Bool → Parser → Parser → Step → Goal
+    expression : Parser → Parser → Step → Goal
+    prefix : Parser → Parser → Goal
+`
+const proof = `Contract (links.seq true a b r) mode = Proved mode (Fixed (links.seq true) a b r)
+Contract (links.seq false a b _) mode = Proved mode (Prefix a b)
+Contract (links.expression a b r) _ = Fixed links.expression a b r
+Contract (links.prefix a b) _ = ⊤
+step (links.seq full a b r) = sequence full a b r
+step (links.expression _ _ _) = λ _ _ h. h
+step (links.prefix _ _) = λ _ _ h. h
+`
+
+test('induction counts modes once and separates premises and trivial conclusions', () => {
+  assert.deepEqual(agreement(links, proof), { step: ['seq'], premise: ['expression'], trivial: ['prefix'] })
+  assert.throws(() => agreement(links, proof.replace(/^Contract .*false.*$/m, '')), /Missing agreement/)
+  assert.throws(() => agreement(links, proof.replace('false', 'true')), /Duplicate agreement/)
+  assert.throws(() => agreement(links, proof.replace('Proved mode', 'Unknown mode')), /Review agreement/)
+  assert.throws(() => agreement(links, proof.replace(' _ = ⊤', ' _ = Unclassified')), /Review agreement/)
+  const mixed = proof.replace('mode = Proved mode (Prefix a b)', '_ = ⊤')
+  assert.throws(() => agreement(links, mixed), /Review agreement/)
+})
+
+test('the induction inventory requires every linked goal and step', () => {
+  assert.throws(() => agreement(links + '    more : Parser → Goal\n', proof), /Missing agreement/)
+  assert.throws(() => agreement(links, proof.replace('step (links.seq', 'step (links.extra')), /Unknown agreement/)
+  assert.throws(() => agreement(links, proof.replace(/^step .*prefix.*$/m, '')), /Missing induction/)
+  assert.throws(() => agreement(links, proof + 'step (links.prefix _ _) = f'), /Duplicate induction/)
 })

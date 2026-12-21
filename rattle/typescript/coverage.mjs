@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { inventory } from './rules.mjs'
+import { agreement, inventory } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -50,6 +50,12 @@ for (const path of [...files('specs', '.antt'), ...files('proofs', '.antt')]) {
 if (counts[2] || counts[3]) throw Error('Every library function must be total')
 const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
+const goals = agreement()
+const rows = [
+  ['Induction step', goals.step],
+  ['Agreement still required', goals.premise],
+  ['Trivial conclusion', goals.trivial]
+]
 const report = [
   '# TypeScript library contracts', '',
   'Regenerate with `node coverage.mjs --write` after reviewing contract changes.',
@@ -66,7 +72,17 @@ const report = [
   'These counts exclude unimplemented language productions. See the [definitions](README.md#grammar-obligations).', '',
   '| Scope | Functions |', '| --- | ---: |',
   ...Object.entries(scopes).map(([scope, n]) => '| ' + scope + ' | ' + n + ' |'),
-  '| All | ' + Object.values(scopes).reduce((a, b) => a + b) + ' |', '', ...sections
+  '| All | ' + Object.values(scopes).reduce((a, b) => a + b) + ' |', '',
+  '## Agreement of recursive calls', '',
+  'These counts classify the contracts for [linked goals](specs/Links.antt) in',
+  '[the induction](specs/Induction.antt). An induction step can still depend on',
+  'agreement for its children. The inventory reads declarations only. AnTT checks',
+  'the proof terms. The two sequence modes count as one constructor.', '',
+  '| Contract | Count |', '| --- | ---: |',
+  ...rows.map(([group, names]) => '| ' + group + ' | ' + names.length + ' |'),
+  '| All | ' + rows.flatMap(([, names]) => names).length + ' |', '',
+  ...rows.flatMap(([group, names]) => ['**' + group + '** — ' + (names.map(quote).join(', ') || 'None'), '']),
+  ...sections
 ].join('\n')
 
 if (process.argv[2] === '--write') writeFileSync('CONTRACTS.md', report)
