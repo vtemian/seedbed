@@ -288,6 +288,12 @@ The offset for an unterminated body, class or escape is the opening slash.
 After leading trivia, the `regex` goal uses this reader for both `/` and `/=`.
 `jsxChild` keeps those bytes in text. The remaining goals read them as punctuation.
 
+`scan_normal_ne_regex` rules out a regex token on an ordinary scan.
+`scan_regex_miss` proves that after a successful ordinary scan, only a slash
+or slash assignment needs another scan to detect a regex or its lexical
+error. The token can still differ between goals. For example, the regex
+goal reads only the first `>` of `>>=`.
+
 The template probes in `tools/typescript/probe_template_spans.mjs` and
 `probe_template_escapes.mjs` use the pinned compiler. Its first scan at a
 backtick preserves malformed escape spellings and sets `ContainsInvalidEscape`.
