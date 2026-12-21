@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, ◌≡◌
+from RattleGenerated.Prelude use ℕ, ◌<◌, ◌≤◌, ◌≡◌
 
 pub data Path (step : ℕ → ℕ → Type 0) (halt : ℕ → Type 0) (last : ℕ) : ℕ → Type 0 where
     done : halt last → Path step halt last last
@@ -12,3 +12,12 @@ unique _ disjoint {i = i} (done h) (more {j = j} d _) = absurd (disjoint i j h d
 unique _ disjoint {i = i} (more {j = j} d _) (done h) = absurd (disjoint i j h d)
 unique same disjoint {i = i} (more {j = j} a p) (more {j = k} b q) =
     unique same disjoint p (rw (same i j k a b) q)
+
+abbrev pub Cut : (ℕ → Type 0) → ℕ → ℕ → ℕ → Type 0
+Cut ends lo hi i = lo ≤ i × i ≤ hi × ((j : ℕ) → lo ≤ j → j < i → ¬ (ends j)) × (i < hi → ends i)
+
+before : {ends : ℕ → Type 0} {lo hi i j : ℕ} → Cut ends lo hi i → Cut ends lo hi j → i ≤ j
+before {j = j} a b = grind only (a.2 j b.0, a.1, b.3)
+
+pub cut : {ends : ℕ → Type 0} {lo hi i j : ℕ} → Cut ends lo hi i → Cut ends lo hi j → i ≡ j
+cut {ends} a b = grind only (before {ends = ends} a b, before {ends = ends} b a)

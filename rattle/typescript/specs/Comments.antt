@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use List, ℕ, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Maximal use Cut, cut
+from Rattle.seedbed_typescript.specs.Tokens use line, Marker
+from Rattle.seedbed_typescript.specs.Lexeme use Comment, Conflict, ConflictStop, Raw
+
+abbrev Close : List ℕ → ℕ → Type 0
+Close s i = get_or s i 0 ≡ 42 × get_or s (i + 1) 0 ≡ 47
+
+abbrev Multi : List ℕ → ℕ → Token → Type 0
+Multi s i t =
+    (j : ℕ) × Cut (Close s) (i + 2) (length s) j ×
+    ((j ≡ length s × t.end ≡ j × t.code ≡ 1010 × t.offset ≡ j) ⊎
+     (j < length s × t.end ≡ j + 2 × t.code ≡ 0 × t.offset ≡ 0))
+
+block : {s : List ℕ} {i : ℕ} {t : Token} → Comment s i 3 t → t.end ≤ length s → Multi s i t
+block {t = t} d room =
+    elim (d.2 (grind)) [
+      | inl bad ↦
+          (t.end, (bad.1.0, room, λ j lo lt. (bad.1.2 j lo lt).0 (grind),
+              λ lt. absurd (grind only (lt, bad.2))), inl (grind only (bad.0, bad.2, bad.3)))
+      | inr ok ↦
+          (t.end - 2, (ok.2.0, ok.2.1, λ j lo lt. (ok.2.2 j lo lt).0 (grind),
+              λ _. grind only (ok.2.0, ok.3, ok.4)), inr (grind only (room, ok.0, ok.1, ok.2.0)))
+    ]
+
+single : {s : List ℕ} {i k : ℕ} {t : Token} →
+    ¬ (k ≡ 3) → Comment s i k t → Cut (λ j. 0 < line s j) (i + 2) (length s) t.end
+single nonblock d =
+    let end = d.1 nonblock in
+    (end.0.0, end.0.1, λ j lo lt. grind only ((end.0.2 j lo lt).1 nonblock), end.1)
+
+pub unique : {s : List ℕ} {i k : ℕ} {t u : Token} → t.start ≡ u.start →
+    t.end ≤ length s → u.end ≤ length s → Comment s i k t → Comment s i k u → t ≡ u
+unique {s} {k = k} {t} {u} start lt right a b =
+    let mode : (k ≡ 3) ⊎ ¬ (k ≡ 3) = grind in
+    elim mode [
+      | inl multi ↦
+          let x = block {t = t} (rw multi at a) lt in
+          let y = block {t = u} (rw multi at b) right in
+          let same = cut {ends = Close s} x.1 y.1 in
+          grind only (start, a.0, b.0, same, x.2, y.2)
+      | inr nonblock ↦
+          let same = cut {ends = λ j. 0 < line s j} (single {t = t} nonblock a) (single {t = u} nonblock b) in
+          grind only (start, a.0, b.0, same, a.1 nonblock, b.1 nonblock)
+    ]
+
+abbrev pub Exact : List ℕ → ℕ → ℕ → Token → Type 0
+Exact s i k t = Comment s i k t × t.start ≡ i × t.end ≤ length s ×
+    ((u : Token) → u.start ≡ i → u.end ≤ length s → Comment s i k u → t ≡ u)
+
+boundary : {s : List ℕ} {i j : ℕ} → Conflict s i j → Cut (ConflictStop s i) (i + 1) (length s) j
+boundary d = (grind only (d.0.0), d.0.1, λ j lo. d.0.2 j (grind only (lo)), d.1)
+
+pub conflict : {s : List ℕ} {i j k : ℕ} → Conflict s i j → Conflict s i k → j ≡ k
+conflict {s} {i} a b = cut {ends = ConflictStop s i} (boundary a) (boundary b)
+
+pub marker-unique : {s : List ℕ} {i : ℕ} {t u : Token} →
+    Marker s i → Raw s i t → Raw s i u → t ≡ u
+marker-unique {s} {i} marker a b =
+    let lt : i < length s = grind only (marker.2) in
+    let left = (a.2 lt).13 marker in
+    let right = (b.2 lt).13 marker in
+    let same = conflict left.3 right.3 in
+    grind only (a.0, b.0, left.0, right.0, left.1, right.1, left.2, right.2, same)

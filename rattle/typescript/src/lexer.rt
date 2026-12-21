@@ -10,6 +10,7 @@ ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
+ghost { use Rattle.seedbed_typescript.specs.Comments as comments };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[derive(Clone, Copy)]
@@ -89,7 +90,7 @@ fn space(s: &[u8], start: usize) -> usize
 #[total]
 fn comment(s: &[u8], start: usize, kind: usize) -> Token
     requires { start + 2 ≤ length s.now }
-    ensures body { lexeme.Comment s.now start kind result }
+    ensures body { comments.Exact s.now start kind result }
     ensures { result.kind ≡ kind × result.start ≡ start × start < result.end × result.end ≤ length s.now }
 {
     let mut i = start + 2;

@@ -46,7 +46,7 @@ from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as No
 from Rattle.seedbed_typescript.specs.Grammar use Frame, octal, scanned
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal,
     parser-impl-Parser-a-bump-returns-clause-transition-goal
-from Rattle.seedbed_typescript.specs.Tokens use Run, at, Marker
+from Rattle.seedbed_typescript.specs.Tokens use Run, at
 from RattleGenerated.Prelude use
     List, [], ◌∷◌, length, true, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
 
@@ -177,21 +177,6 @@ parser-file-returns-clause-roots known = λ _.
     let h = statement-roots prefix known.args.p.new.nodes
         (grind with_elements, λ i d lt. grind arena) in
     (grind with_elements, grind only (h, known, with_elements))
-
-conflict-before : {s : List ℕ} {start x y : ℕ} → scan.Conflict s start x → scan.Conflict s start y → x ≤ y
-conflict-before {y = y} left right =
-    let missed = left.0.2 y right.0.0 in
-    grind only (missed, left.0.1, right.1)
-
-pub marker-unique : {s : List ℕ} {i : ℕ} {t u : Token} →
-    Marker s i → scan.Raw s i t → scan.Raw s i u → t ≡ u
-marker-unique {s} {i} {t} {u} marker a b =
-    let lt : i < length s = grind only (marker.2) in
-    let left = (a.2 lt).13 marker in
-    let right = (b.2 lt).13 marker in
-    let le = conflict-before {s = s} {start = i} {x = t.end} {y = u.end} left.3 right.3 in
-    let ge = conflict-before {s = s} {start = i} {x = u.end} {y = t.end} right.3 left.3 in
-    grind only (a.0, b.0, left.0, right.0, left.1, right.1, left.2, right.2, le, ge)
 
 pub parser-file-loop-p-init {𝓁} : parser-file-loop-p-init-goal {𝓁}
 parser-file-loop-p-init known = (grind, empty, grind with_elements)
