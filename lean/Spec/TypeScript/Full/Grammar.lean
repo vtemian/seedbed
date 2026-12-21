@@ -1,6 +1,7 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
 
@@ -53,6 +54,10 @@ def grammar : Grammar Value
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
   | .spread_element => some spreadElement
+  | .object_literal => some objectLiteral
+  | .property_list => some propertyList
+  | .property => some property
+  | .computed_name => some computedName
   | .argument => some argument
   | .arguments => some arguments
   | .property_name => some propertyName
@@ -82,8 +87,8 @@ def ranks : Ranks where
   rank := fun
     | .terminator | .super_expression | .identifier_or_keyword => 1
     | .primary_expression | .property_name => 1
-    | .do_while_terminator | .left_hand_side => 2
-    | .update_expression => 3
+    | .do_while_terminator | .left_hand_side | .property => 2
+    | .update_expression | .property_list => 3
     | .unary_expression => 4
     | .exponentiation_expression => 5
     | .multiplicative => 6
@@ -102,7 +107,8 @@ def ranks : Ranks where
     | .array_elements => 19
     | _ => 0
   strict := fun
-    | .terminator | .automatic_semicolon | .do_while_terminator | .array_elements => false
+    | .terminator | .automatic_semicolon | .do_while_terminator => false
+    | .array_elements | .property_list => false
     | _ => true
   levels := 20
   bound := by intro r; cases r <;> decide

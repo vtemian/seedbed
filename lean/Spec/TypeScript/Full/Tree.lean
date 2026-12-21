@@ -46,6 +46,8 @@ inductive Kind where
   | prefixUnaryExpression | postfixUnaryExpression
   | deleteExpression | typeOfExpression | voidExpression | awaitExpression
   | yieldExpression | spreadElement
+  | objectLiteralExpression | computedPropertyName | propertyAssignment
+  | shorthandPropertyAssignment | spreadAssignment | exclamationToken
   | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
   | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
   | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
@@ -64,6 +66,7 @@ inductive Kind where
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression | .spreadElement
+  | .computedPropertyName | .spreadAssignment
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
   | .yieldExpression => [.optional "asteriskToken", .optional "expression"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
@@ -91,7 +94,7 @@ def Kind.layout : Kind → List Slot
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
-  | .declareKeyword | .omittedExpression => []
+  | .declareKeyword | .omittedExpression | .exclamationToken => []
   | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]
   | .bigIntLiteral => [.derived "text" .bigint]
@@ -104,6 +107,13 @@ def Kind.layout : Kind → List Slot
   | .callExpression =>
     [.child "expression", .optional "questionDotToken", .optionalMany "typeArguments", .many "arguments"]
   | .arrayLiteralExpression => [.many "elements", .flag "multiLine"]
+  | .objectLiteralExpression => [.many "properties", .flag "multiLine"]
+  | .propertyAssignment =>
+    [.optionalMany "modifiers", .child "name", .optional "questionToken", .optional "exclamationToken",
+     .child "initializer"]
+  | .shorthandPropertyAssignment =>
+    [.optionalMany "modifiers", .child "name", .optional "questionToken", .optional "exclamationToken",
+     .optional "equalsToken", .optional "objectAssignmentInitializer"]
   | .typeAliasDeclaration =>
     [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .child "type"]
   | .tupleType => [.many "elements"]
@@ -182,10 +192,13 @@ theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
 
 def Kind.fieldKeys : Kind → List String
   | .yieldExpression => ["expression", "asteriskToken"]
+  | .propertyAssignment => ["name", "initializer", "modifiers", "questionToken", "exclamationToken"]
+  | .shorthandPropertyAssignment =>
+    ["name", "objectAssignmentInitializer", "equalsToken", "modifiers", "questionToken", "exclamationToken"]
   | k => k.layout.map Slot.name
 
 theorem Kind.fieldKeys_perm (k : Kind) : k.fieldKeys.Perm (k.layout.map Slot.name) := by
-  cases k <;> first | exact .refl _ | exact .swap _ _ _
+  cases k <;> first | exact .refl _ | decide +kernel
 
 open Lean in
 private def names : List String := by

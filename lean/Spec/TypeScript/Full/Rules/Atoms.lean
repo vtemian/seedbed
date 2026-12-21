@@ -18,7 +18,8 @@ def primaryAtom : Body .primary_expression Node :=
 
 def primaryExpression : Body .primary_expression Node :=
   .choice parenthesizedExpression
-    (.choice (.tag ⟨"array", by decide⟩ (.ref .array_literal)) primaryAtom)
+    (.choice (.tag ⟨"array", by decide⟩ (.ref .array_literal))
+      (.choice (.tag ⟨"object", by decide⟩ (.ref .object_literal)) primaryAtom))
 
 def propertyLiterals : List (Leaf .property_name) :=
   [numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,
@@ -29,7 +30,8 @@ theorem propertyLiterals_tokens :
 
 def propertyName : Body .property_name Node :=
   leafChoices propertyLiterals
-    (.choice (.tag ⟨"private", by decide⟩ (.ref .private_name))
-      (.tag ⟨"name", by decide⟩ (.ref .property_identifier)))
+    (.choice (.tag ⟨"computed", by decide⟩ (.ref .computed_name))
+      (.choice (.tag ⟨"private", by decide⟩ (.ref .private_name))
+        (.tag ⟨"name", by decide⟩ (.ref .property_identifier))))
 
 end Spec.TypeScript.Full

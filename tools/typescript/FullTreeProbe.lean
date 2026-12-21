@@ -175,7 +175,8 @@ private def expressionCases : IO (Array Json) := do
       let texts := if loop then
           ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g",
            "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]",
-           "f(a in b,...c in d)", "f([x in y])(a in b)"]
+           "f(a in b,...c in d)", "f([x in y])(a in b)",
+           "{[x in y]: a in b,z=c in d,...(e in f)}"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
@@ -194,7 +195,12 @@ private def expressionCases : IO (Array Json) := do
            "f()", "f\n(x)", "f(x)(...a,b,) (g(c), h()())", "f(a=b,...c=d,)",
            "a/*🍐*/ ( 𐐀 , ...b /*α*/ ) /*π*/ ( /*🍐*/ )", "f(x++,...(a,b),.../x/g)",
            "[f(),...g(v)](a,(b,c),...[d])", "(g())(a)", "super /*🍐*/ (x)()",
-           "f(x) ** y", "yield(x) ** y", "f(await(x),yield(x))"]
+           "f(x) ** y", "yield(x) ** y", "f(await(x),yield(x))",
+           "({})", "({\n /*π*/ })", "({a:b,c,d=1,...r})", "({a=1,b:c,...r}=v)",
+           "({a?!:b,c?!,d?! = 1})", "({a? : x?y:z})", "({a!:b,c!,d! = 1})",
+           "({/*🍐*/[a,b]: x,[(a,b)]:y, [x?y:z]?:w})", "({__proto__:x,'__proto__':y})",
+           "({#x:0,1n:2,async,get,set,let,as,await,yield,\\u0069f:1})",
+           "f({\n π: {𐐀,}, [k()]:[{}, /x/], ...a=b, /*🍐*/ })"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -220,8 +226,10 @@ private def expressionErrors : IO (Array Json) := do
   let arrays := [("[...,x]", 1109), ("[.../rx/, ...]", 1109), ("[x,=]", 1137),
                  ("[x,", 1005), ("[a...x]", 1005), ("[/*π*/x;", 1005)]
   let calls := [("f(,x)", 1135), ("f(x,,)", 1135), ("f(...)", 1109), ("f(x,", 1005)]
+  let objects := [("({a:})", 1109), ("({b=})", 1109), ("({[a]:})", 1109), ("({...})", 1109),
+                  ("({[]:0})", 1109), ("({if})", 1005), ("({,})", 1136)]
   for ext in ["ts", "tsx"] do
-    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls do
+    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ objects do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text

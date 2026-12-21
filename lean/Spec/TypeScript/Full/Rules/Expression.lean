@@ -7,7 +7,7 @@ open Initial (opt tok)
 def Kind.isLeftHandSide : Kind → Bool
   | .identifier | .privateIdentifier | .numericLiteral | .bigIntLiteral | .regularExpressionLiteral
   | .stringLiteral | .nullKeyword | .trueKeyword | .falseKeyword | .thisKeyword | .superKeyword
-  | .importKeyword | .metaProperty | .parenthesizedExpression | .arrayLiteralExpression
+  | .importKeyword | .metaProperty | .parenthesizedExpression | .arrayLiteralExpression | .objectLiteralExpression
   | .propertyAccessExpression | .elementAccessExpression | .callExpression | .nonNullExpression
   | .jsxElement | .jsxSelfClosingElement => true
   | _ => false

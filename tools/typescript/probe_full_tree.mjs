@@ -148,6 +148,9 @@ const expressionIds = new Set([
   'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
   'array_element.assignment', 'array_element.elision', 'array_element.spread', 'spread_element.dots',
   'left_hand_side.call', 'arguments.parentheses', 'argument.assignment', 'argument.spread',
+  'primary_expression.object', 'object_literal.braces', 'property_list.list',
+  'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
+  'property_name.computed', 'computed_name.brackets',
 ].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
@@ -194,10 +197,25 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       mark('array_literal.brackets', n.pos, n.end)
       mark('array_elements.list', n.elements.pos, n.elements.end)
     }
+    if (ts.isObjectLiteralExpression(n)) {
+      mark('primary_expression.object', n.pos, n.end)
+      mark('object_literal.braces', n.pos, n.end)
+      mark('property_list.list', n.properties.pos, n.properties.end)
+    } else if (ts.isPropertyAssignment(n)) {
+      mark('property.assignment', n.pos, n.end)
+    } else if (ts.isShorthandPropertyAssignment(n)) {
+      mark(n.equalsToken ? 'property.default' : 'property.shorthand', n.pos, n.end)
+    } else if (ts.isSpreadAssignment(n)) {
+      mark('property.spread', n.pos, n.end)
+    } else if (ts.isComputedPropertyName(n)) {
+      mark('property_name.computed', n.pos, n.end)
+      mark('computed_name.brackets', n.pos, n.end)
+    }
     const update = updateMarks.get(n.kind)
     const prefix = ts.isPrefixUnaryExpression(n.parent)
     const id = update ? update[prefix ? 0 : 1] : expressionMarks.get(n.kind) ?? (prefix && prefixMarks.get(n.kind))
-    if (id && (n.kind !== k.CommaToken || ts.isBinaryExpression(n.parent))) {
+    if (id && (n.kind !== k.CommaToken || ts.isBinaryExpression(n.parent)) &&
+        (n.kind !== k.QuestionToken || ts.isConditionalExpression(n.parent))) {
       const owner = ts.isParenthesizedExpression(n) ? n : n.parent
       mark(id, n.getFullStart(), owner.end)
     }
