@@ -132,4 +132,5 @@ pub mod PredicateProof
 pub mod NamedProof
 pub mod LiteralTypeProof
 pub mod AtomicProof
+pub mod TypeProof
 pub mod Induction

@@ -1338,7 +1338,7 @@ AtomicCalls {a} {b} {r} d =
                 (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
                     (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h))))))
 
-abbrev BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
+abbrev pub BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
 BangCalls (bang-depth _ _ _ _) = empty
 BangCalls (bang-child {m} {a} {p} _ _ d more _) =
     both (AtomicCalls d) (guarded p.token.kind 54 (λ h. BangCalls (more h)))

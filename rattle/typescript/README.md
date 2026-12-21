@@ -934,9 +934,9 @@ at depth 256 failed the disjointness proof.
 
 [TypeRecursionProof](specs/TypeRecursionProof.antt) performs structural
 induction over the scoped entry, constraint and conditional branches
-of the linked type grammar. Both the type and constraint conclusions
-still require atomic type agreement. Allowing a conditional type at
-the top of the constraint broke the first recursive branch.
+of the linked type grammar. It takes atomic type agreement as a
+premise. Allowing a conditional type at the top of the constraint
+broke the first recursive branch.
 
 [MappedProof](specs/MappedProof.antt) connects the mapped parameter,
 optional key remapping, modifiers, value annotation and remaining
@@ -966,6 +966,13 @@ Rewriting that node to a rest element in Rattle broke the proof.
 [LiteralTypeProof](specs/LiteralTypeProof.antt) proves agreement for negative numeric types, wildcard types and nullable or unknown types. It uses the one-byte boundary for splitting `*=` and `??` and assumes agreement for the recursive nullable operand. Resuming at the end of the question token instead failed three implementation obligations.
 
 [AtomicProof](specs/AtomicProof.antt) combines the alternatives for every starting token except `!`. It separates end of file from invalid starts and includes the ordinary, rescanned, object, tuple, template and named type branches. Moving the end-of-file diagnostic from the preceding token end to the end-of-file token start failed the implementation proof.
+
+[TypeProof](specs/TypeProof.antt) discharges atomic type agreement by
+induction over `!` prefixes. It tracks the mark of each nested type,
+the 256-level limit, restoration on success and the full state on error.
+It supplies the induction steps for both `typed` and `constraint-body`.
+Their recursive children can still reach JSX elements or expression
+chains. Emitting a nullable node for `!` failed the implementation proof.
 
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
