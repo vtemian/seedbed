@@ -6,13 +6,13 @@ namespace seedbed_typescript.parser.types
 
 open Spec.TypeScript Spec.TypeScript.Initial
 
-private def reservedReference : ScanResult → Bool
+private def reservedReference (ctx : Context) : ScanResult → Bool
   | .error _ => false
-  | .ok t => NameRole.genericType.accepts t.kind && !NameRole.ordinary.accepts t.kind
+  | .ok t => NameRole.genericType.accepts t.kind && !typeArgumentName ctx t.kind
 
 private theorem eval_type_argument (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
     eval src call ctx pos typeArgument =
-      if reservedReference (scan src pos .normal ctx.mode) then .fail .miss
+      if reservedReference ctx (scan src pos .normal ctx.mode) then .fail .miss
       else call .type ctx pos := by
   simp only [typeArgument, opt, eval, jsxEscape, show (Goal.normal == .jsxTag) = false by rfl,
     Bool.false_and, Bool.false_eq_true, ↓reduceIte]
@@ -21,12 +21,12 @@ private theorem eval_type_argument (src : Source) (ctx : Context) (pos : Nat) (c
   | ok t =>
     by_cases h : NameRole.genericType.accepts t.kind = true
     · have he := NameRole.accepts_ne_eof h
-      cases ha : NameRole.ordinary.accepts t.kind <;>
+      cases ha : typeArgumentName ctx t.kind <;>
         simp [h, he, ha, Failure.speculate, reservedReference, hr, Derivation.append]
     · simp [h, Failure.speculate, reservedReference, hr, Derivation.append]
 
 private theorem reserved_reference_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    reserved_reference src pos mode ⦃ r => r = reservedReference
+    reserved_reference src pos mode ⦃ r => r = reservedReference (.root (specMode mode))
       (scan (specSource src) pos.val .normal (specMode mode)) ⦄ := by
   unfold reserved_reference
   step as ⟨item, hi⟩
@@ -42,7 +42,7 @@ private theorem reserved_reference_spec (src : Slice U8) (pos : Usize) (mode : t
     · simp only [↓reduceIte]
       step with name_role.NameRole.accepts_spec .Ordinary x.kind as ⟨ordinary, ho⟩
       change ordinary = NameRole.ordinary.accepts (specToken x).kind at ho
-      cases ordinary <;> simp [specScan, reservedReference, ← hg, ← ho]
+      cases ordinary <;> simp [specScan, reservedReference, typeArgumentName_root, ← hg, ← ho]
 
 theorem type_argument_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (ih : TypeSpec src depth) :

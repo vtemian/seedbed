@@ -30,8 +30,8 @@ private theorem bindReply_right {α : Type} (arg : Reply α) :
   cases arg <;> simp [bindReply, Derivation.append]
 
 theorem run_type (src : Source) (ctx : Context) (depth pos : Nat) :
-    run grammar src (depth + 1) .type ctx pos = typeReply src ctx depth pos := by
-  change eval (owner := .type) src (run grammar src depth) ctx pos
+    run grammar src (depth + 1) .type ctx pos = typeReply src (ctx.enter .type) depth pos := by
+  change eval (owner := .type) src (run grammar src depth) (ctx.enter .type) pos
     (.choice
       (.tag ⟨"number", by decide⟩
         (.map (fun t => Node.mk t.span .numberKeyword) (.tok .normal .kwNumber)))
@@ -45,7 +45,7 @@ theorem run_type (src : Source) (ctx : Context) (depth pos : Nat) :
   simp only [eval_map, eval_seq, eval_ref, eval_opt, eval_here, bindReply_assoc, bindReply_pure,
     bindReply_right]
   unfold typeReply
-  cases eval (owner := .type) src (run grammar src depth) ctx pos (.tok .normal .kwNumber) with
+  cases eval (owner := .type) src (run grammar src depth) (ctx.enter .type) pos (.tok .normal .kwNumber) with
   | hit => simp [bindReply, markReply, Derivation.append]
   | fail reason => cases reason <;> rfl
 

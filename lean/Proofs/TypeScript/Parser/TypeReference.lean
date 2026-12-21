@@ -45,7 +45,7 @@ theorem type_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max)
     simp [NodePost, Post, run, h]
   next hz =>
     obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero (show depth.val ≠ 0 by scalar_tac)
-    rw [hn, run_type, typeReply]
+    rw [hn, run_type, enter_type_root, typeReply]
     unfold Parser.take
     let call := run grammar (specSource src) n
     step with terminal_spec src s.log pos s.mode ⟨.Normal, .KwNumber⟩ h .type call as ⟨pair, hp⟩

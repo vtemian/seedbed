@@ -22,6 +22,7 @@ import './probe_string_errors.mjs'
 import './probe_template_escapes.mjs'
 import './probe_template_spans.mjs'
 import './probe_trivia.mjs'
+import './probe_type_context.mjs'
 import './probe_type_splits.mjs'
 
 function locations(diagnostics) {

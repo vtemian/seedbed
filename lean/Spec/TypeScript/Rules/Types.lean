@@ -18,8 +18,18 @@ private def typeRule : Grammar.body Value .type :=
         .mk ⟨name.span.start, stop⟩ (.typeReference name (args.map Delimited.items)))
       (identAs .genericType ⋄ opt attachedArguments ⋄ .here))
 
+def typeArgumentName (ctx : Context) (kind : TokenKind) : Bool :=
+  NameRole.ordinary.accepts kind &&
+    !(ctx.flags.awaitContext && kind == .kwAwait || ctx.flags.yieldContext && kind == .kwYield)
+
+theorem typeArgumentName_root (mode : Mode) (kind : TokenKind) :
+    typeArgumentName (.root mode) kind = NameRole.ordinary.accepts kind := by
+  simp [typeArgumentName]
+
+theorem enter_type_root (mode : Mode) : (Context.root mode).enter .type = Context.root mode := rfl
+
 def typeArgument : Body .type_arguments Node :=
-  let reserved := Form.guard (fun _ t => !NameRole.ordinary.accepts t.kind)
+  let reserved := Form.guard (fun ctx t => !typeArgumentName ctx t.kind)
     (.name .normal .genericType)
   let start := Form.guard (fun _ hit => hit.isNone) (opt (.look reserved))
   .map Prod.snd (start ⋄ .ref .type)
@@ -50,7 +60,7 @@ private def parameterList : Body .parameter_list Delimited :=
       (tok .leftParen ⋄ ident ⋄ opt (.ref .annotation) ⋄ .here ⋄ tok .rightParen))
 
 def typeGrammar : Grammar Value
-  | .type => some typeRule
+  | .type => some (.within .type typeRule)
   | .type_arguments => some typeArguments
   | .annotation => some annotation
   | .type_parameter => some typeParameter
