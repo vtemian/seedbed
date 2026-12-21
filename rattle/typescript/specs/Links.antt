@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Loops as loops
 use Rattle.seedbed_typescript.specs.Expressions as expr
+use Rattle.seedbed_typescript.specs.Arrows as arrows
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Modules as modules
@@ -23,6 +24,8 @@ from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, ◌||◌, �
 
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
+    arrow-signature : Parser → Parser → Step → Goal
+    arrow-probe : Parser → Parser → arrows.ResultOfProbe → Goal
     type-parameters : Bool → Parser → Parser → Step → Goal
     type-arguments : Parser → Parser → Step → Goal
     parameter : Bool → Parser → Parser → Step → Goal
@@ -166,6 +169,8 @@ BaseSyntax modules.atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang At
 
 abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
+Local (arrow-signature a b r) = arrows.Signature a b r
+Local (arrow-probe a b r) = arrows.Probe a b r
 Local (type-parameters mode a b r) = sigs.GenericList mode a b r
 Local (type-arguments a b r) = ty.Arguments a b r
 Local (constraint-body a b r) = joins.Derive BaseSyntax (joins.body false) a b r
@@ -320,6 +325,25 @@ abbrev SignatureHeader : Parser → Parser → Parser → Parser → Parser → 
 SignatureHeader a generic q p restored x r =
     both (one (type-parameters true a generic (Ok tt)))
         (both (one (parameters false true q p (Ok tt))) (one (annotation true true restored x r)))
+
+abbrev ArrowSignatureCalls : {a b : Parser} {r : Step} → arrows.Signature a b r → Calls
+ArrowSignatureCalls (arrows.jsx _ _) = empty
+ArrowSignatureCalls {a} (arrows.generic-error {b} {e} _ _) = one (type-parameters true a b (Err e))
+ArrowSignatureCalls {a} (arrows.parameter-error {p} {b} {e} _ _ _) =
+    both (one (type-parameters true a p (Ok tt))) (one (parameters false true p b (Err e)))
+ArrowSignatureCalls {a} (arrows.returned {p} {q} {b} {r} _ _ _ _) = SignatureHeader a p p q q b r
+
+abbrev AttemptCalls : {a x : Parser} {async sure ok : Bool} → arrows.Attempt a x async sure ok → Calls
+AttemptCalls {x = x} d = provided (arrows.Compound d.0.token.kind) (λ h. one (arrow-signature d.0 x (d.4 h).0))
+
+abbrev ArrowProbeCalls : {a b : Parser} {r : arrows.ResultOfProbe} → arrows.Probe a b r → Calls
+ArrowProbeCalls (arrows.absent _) = empty
+ArrowProbeCalls (arrows.newline _ _) = empty
+ArrowProbeCalls (arrows.rejected {p} {b} {e = e} _ _ _ _) = one (arrow-signature p b (Err e))
+ArrowProbeCalls (arrows.exhausted {p} {b} {e = e} _ _ _ _ _ _) = one (arrow-signature p b (Err e))
+ArrowProbeCalls (arrows.rollback d _ _) = AttemptCalls d
+ArrowProbeCalls (arrows.missing d _ _ _) = AttemptCalls d
+ArrowProbeCalls (arrows.commit d _ _) = AttemptCalls d
 
 abbrev MethodHeader : (async gen exported : Bool) → (a x : Parser) → (r : Step) →
     sigs.Header async gen exported a x r → Calls
@@ -1378,6 +1402,8 @@ TypeCalls (joins.conditional h d _ t _ f _) =
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
+Needs (arrow-signature _ _ _) d g = Need (ArrowSignatureCalls d) g
+Needs (arrow-probe _ _ _) d g = Need (ArrowProbeCalls d) g
 Needs (type-parameters _ _ _ _) d g = Need (GenericListCalls d) g
 Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
 Needs (constraint-body _ _ _) d g = Need (TypeCalls d) g
@@ -1442,6 +1468,27 @@ supply (both x y) d g (inl left) = supply x d.0 g left
 supply (both x y) d g (inr right) = supply y d.1 g right
 supply (provided _ f) d g h = supply (f h.0) (d h.0) g h.1
 supply (unless _ _ child) d g h = supply child (d h.0) g h.1
+
+abbrev pub ArrowSignature : Parser → Parser → Step → Type 0
+ArrowSignature a b r = arrows.Signature a b r × Run (arrow-signature a b r)
+
+pub checked-arrow-signature : {a b : Parser} {r : Step} → (d : arrows.Signature a b r) →
+    Satisfied (ArrowSignatureCalls d) → ArrowSignature a b r
+checked-arrow-signature d calls = (d, node d (supply (ArrowSignatureCalls d) calls))
+
+abbrev pub ArrowAttempt : Parser → Parser → Bool → Bool → Bool → Type 0
+ArrowAttempt a x async sure ok = (d : arrows.Attempt a x async sure ok) × Satisfied (AttemptCalls d)
+
+pub attempt-result : {a x : Parser} {async sure ok : Bool} →
+    ArrowAttempt a x async sure ok → ok ≡ true → ArrowAttempt a x async sure true
+attempt-result d eq = rw (← eq) d
+
+abbrev pub ArrowProbe : Parser → Parser → arrows.ResultOfProbe → Type 0
+ArrowProbe a b r = arrows.Probe a b r × Run (arrow-probe a b r)
+
+pub checked-arrow-probe : {a b : Parser} {r : arrows.ResultOfProbe} → (d : arrows.Probe a b r) →
+    Satisfied (ArrowProbeCalls d) → ArrowProbe a b r
+checked-arrow-probe d calls = (d, node d (supply (ArrowProbeCalls d) calls))
 
 pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
     Satisfied (Assignment d) → Run (operand a b r)

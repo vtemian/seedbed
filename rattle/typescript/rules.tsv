@@ -36,8 +36,8 @@ parse_field	composition	derivation=Links.ClassField	Nested type completeness, de
 class_member	composition	derivation=Links.Member	Quoted constructors, decorators and binding patterns
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Declaration bodies, class decorators, type arguments and contextual rescans
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, signatures and contextual rescans
-arrow_start	composition	derivation=Arrows.Probe	Generic and annotation bodies, parameter defaults and full TSX ambiguity
-arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and return type bodies, full TSX lookahead
+arrow_start	composition	derivation=Links.ArrowProbe	Full TSX disambiguation and uniqueness of signature attempts
+arrow_signature	composition	derivation=Links.ArrowSignature	Full TSX lookahead and uniqueness of compound signatures
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Nested types inside as and satisfies and nested primary bodies
 parse_unary	composition	derivation=Links.Unary	Nested types in assertions and nested primary bodies
@@ -84,7 +84,7 @@ type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller s
 constraint_value	composition	derivation=Links.ConstraintValue	Uniqueness of the unary operand and exponent
 expression_constraint	composition	derivation=Links.ExpressionConstraint	Absence of forward references and uniqueness of child runs
 type_parameter_tail	composition	derivation=Links.GenericTail	Constraint lookahead and child derivation uniqueness
-parse_type_parameters	composition	derivation=Links.GenericList	Arrow probe linkage and uniqueness of parameter heads and tails
+parse_type_parameters	composition	derivation=Links.GenericList	Uniqueness of parameter heads and tails
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
