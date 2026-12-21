@@ -593,6 +593,11 @@ parameters. This includes the optional node rewrite, the constraint after
 `in`, and the type calls from every element before a failure. A rest
 element can fail, so claiming it always succeeded broke the proof.
 
+[TypeFormReplay](specs/TypeFormReplay.antt) transports parenthesized
+and nullable types, `this` predicates, arrays and indexed access.
+Only the indexed form needs an inner type call. Adding that obligation
+to the array branch broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

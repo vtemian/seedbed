@@ -1,3 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use TypeIndex, array-type, bad-index, indexed, Parenthesized
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use missing-inner, grouped, ThisPredicate, ThisType, receiver, narrowed
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use Grouping, Star, AfterQuestion, UnknownEnd, Nullable, empty-question
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use unknown-type, nullable-type, Rescanned
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameter, bad-name, missing-in, constraint, OptionalRoot
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use OptionalItem, TupleValue, rest, element-error, element, TupleLabel
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use Named, TupleHeading, TupleMember, bad-start, unnamed, bad-label
@@ -20,13 +24,9 @@ pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName, TemplateToken
-from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Nth, ContextName
-from Rattle.seedbed_typescript.specs.Lexeme use Look
-from native.List use set, get_or
-from Prim.Native.Nat use ◌-◌
-from RattleGenerated.Prelude use Result, ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, issue, Emit, close, Reject, Take, TemplateToken
+from RattleGenerated.Prelude use ℕ, cond, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
 
 abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
 MappedModifier k a b r =
@@ -42,33 +42,6 @@ Suffix p answer =
         ((k ≡ 23) ⊎ (k ≡ 54) → answer ≡ k) ×
         (k ≡ 58 → (q : Parser) × (starts : Bool) × Skip p q × Start q starts × answer ≡ cond starts 0 58) ×
         (¬ (k ≡ 23) → ¬ (k ≡ 54) → ¬ (k ≡ 58) → answer ≡ 0))
-
-pub data TypeIndex (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    array-type : {p x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p false →
-        Expect 24 p x r → b ≡ elim r [ | Ok _ ↦ close m 189 x | Err _ ↦ x ] → TypeIndex m a b r
-    bad-index : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 23 → Skip a p → Start p true →
-        Entry p b (Err e) → TypeIndex m a b (Err e)
-    indexed : {p q x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p true →
-        Entry p q (Ok tt) → Expect 24 q x r →
-        b ≡ elim r [ | Ok _ ↦ close m 200 x | Err _ ↦ x ] → TypeIndex m a b r
-
-pub data Parenthesized (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    missing-inner : {p b : Parser} {e : Diagnostic} → Skip a p → Entry p b (Err e) →
-        Parenthesized m a b (Err e)
-    grouped : {p x y b : Parser} {r : Step} → Skip a p → Entry p x (Ok tt) →
-        Expect 22 x y r → b ≡ elim r [ | Ok _ ↦ close m 197 y | Err _ ↦ y ] → Parenthesized m a b r
-
-abbrev pub ThisPredicate : Parser → Type 0
-ThisPredicate p = p.line ≡ false × p.token.kind ≡ 142
-
-pub data ThisType (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    receiver : {b : Parser} → Emit 198 a b → ¬ (ThisPredicate b) → ThisType m a b (Ok tt)
-    narrowed : {p q x b : Parser} {r : Step} → Emit 198 a p → ThisPredicate p → Skip p q →
-        Entry q x r → b ≡ elim r [ | Ok _ ↦ close m 183 x | Err _ ↦ x ] → ThisType m a b r
-
-abbrev pub Grouping : Mark → Parser → Parser → Step → Type 0
-Grouping m a b r =
-    (a.token.kind ≡ 21 → Parenthesized m a b r) × (a.token.kind ≡ 110 → ThisType m a b r)
 
 abbrev pub Numeric : ℕ → Type 0
 Numeric k = (k ≡ 9) ⊎ (k ≡ 10)
@@ -88,35 +61,6 @@ Literals m a b r =
     (k ≡ 41 → Negative m a b r) ×
     (LiteralStart k → (p : Parser) × Emit k a p × b ≡ close m 202 p × r ≡ Ok tt) ×
     (k ≡ 15 → (p : Parser) × TemplateToken true a p × b ≡ close m 202 p × r ≡ Ok tt)
-
-abbrev pub Star : Parser → Parser → Step → Type 0
-Star a b r =
-    let t = a.token in
-    let split = t.kind ≡ 67 × t.start < t.end in
-    ((t.kind ≡ 42) ⊎ (t.kind ≡ 67)) → r ≡ Ok tt ×
-    (split → Emit 313 (record a { token = record t { end = t.start + 1 } }) b) ×
-    (¬ split → Emit 313 a b)
-
-abbrev pub AfterQuestion : Parser → Parser → Type 0
-AfterQuestion a p =
-    let next = a.token.start + 1 in
-    a.token.start < a.token.end × Look a.source.now next p.token p.line ×
-    p ≡ record a { token = p.token; line = p.line; end = next }
-
-abbrev pub UnknownEnd : ℕ → Type 0
-UnknownEnd k = (k ≡ 28) ⊎ (k ≡ 20) ⊎ (k ≡ 22) ⊎ (k ≡ 32) ⊎ (k ≡ 52) ⊎ (k ≡ 64)
-
-pub data Nullable (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    empty-question : {b : Parser} {e : Diagnostic} → a.token.end ≤ a.token.start →
-        Reject 1110 a b e → Nullable m a b (Err e)
-    unknown-type : {p b : Parser} → AfterQuestion a p → UnknownEnd p.token.kind →
-        b ≡ close m 314 p → Nullable m a b (Ok tt)
-    nullable-type : {p x b : Parser} {r : Step} → AfterQuestion a p → ¬ (UnknownEnd p.token.kind) →
-        Entry p x r → b ≡ elim r [ | Ok _ ↦ close m 315 x | Err _ ↦ x ] → Nullable m a b r
-
-abbrev pub Rescanned : Mark → Parser → Parser → Step → Type 0
-Rescanned m a b r =
-    Star a b r × ((a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61) → Nullable m a b r)
 
 abbrev pub InvalidBase : Parser → Parser → Step → Type 0
 InvalidBase a b r = ¬ (BaseStart a.token.kind) → b ≡ a × r ≡ Err (issue a.token 1110)

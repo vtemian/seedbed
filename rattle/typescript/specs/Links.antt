@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use ParenCalls, ThisCalls, NullableCalls, IndexCalls
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameterCalls, TupleValueCalls, TupleMemberCalls
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TuplePrefixCalls, TupleCalls
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
@@ -1094,14 +1095,6 @@ abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
 
-abbrev pub ParenCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Parenthesized m a b r → Calls
-ParenCalls (ty.missing-inner {p} {b} {e} _ _) = one (typed true p b (Err e))
-ParenCalls (ty.grouped {p} {x} _ _ _ _) = one (typed true p x (Ok tt))
-
-abbrev pub ThisCalls : {m : Mark} {a b : Parser} {r : Step} → ty.ThisType m a b r → Calls
-ThisCalls (ty.receiver _ _) = empty
-ThisCalls (ty.narrowed {p} {q} {x} {b} {r} _ _ _ _ _) = one (typed true q x r)
-
 abbrev pub OptionsCalls : {a b : Parser} {r : Step} → modules.Options a b r → Calls
 OptionsCalls (modules.options-open _) = empty
 OptionsCalls (modules.options-key _ _ _) = empty
@@ -1158,11 +1151,6 @@ TypeTemplateCalls (gram.template-brace {p} {b} pre _ _ _) = both (TypeSpanCalls 
 TypeTemplateCalls (gram.template-stalled {p} {x} pre _ _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
 TypeTemplateCalls (gram.template-tail {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
 
-abbrev pub NullableCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Nullable m a b r → Calls
-NullableCalls (ty.empty-question _ _) = empty
-NullableCalls (ty.unknown-type _ _ _) = empty
-NullableCalls (ty.nullable-type {p} {x} {r = r} _ _ _ _) = one (typed true p x r)
-
 abbrev pub Question : Parser → Type 0
 Question a = (a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61)
 
@@ -1182,11 +1170,6 @@ BangCalls (bang-child {m} {a} {p} _ _ d more _) =
 
 abbrev pub BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
 BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))
-
-abbrev pub IndexCalls : {m : Mark} {a b : Parser} {r : Step} → ty.TypeIndex m a b r → Calls
-IndexCalls (ty.array-type _ _ _ _ _) = empty
-IndexCalls (ty.bad-index {p} {b} {e} _ _ _ _) = one (typed true p b (Err e))
-IndexCalls (ty.indexed {p} {q} _ _ _ _ _ _) = one (typed true p q (Ok tt))
 
 abbrev pub PostfixTypeCalls : {a b : Parser} → modules.Postfix BaseSyntax a b → Calls
 PostfixTypeCalls (modules.atom-type _ d) = BasicCalls d
