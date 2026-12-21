@@ -179,7 +179,7 @@ private def expressionCases : IO (Array Json) := do
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
            "/*π*/ ((a /*2*/ , b)) /*a*/ ? c /*b*/ : d", "a ? /x/g : /y/u", "a?.3:0",
-           "a=b=c,d", "a??=b?c=d:e=f", "1 = b", "/x/ = b", "(a+b) = b",
+           "a=b=c,d", "a??=b?c=d:e=f", "a=b?c:d=e,f,g", "1 = b", "/x/ = b", "(a+b) = b",
            "a\n >>>= b", "a /*x*/ =\n b += c", "\\u0079ield = x"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"

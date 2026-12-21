@@ -822,6 +822,12 @@ ordered pairs in each dialect and check the head predicate on every
 kind in the tree schema. Each suffix has its own mark through the right
 operand and a nested operator mark ending at the token boundary.
 
+`Full.expression_associativity` proves that every successful expression
+folds its comma operands to the left. Within each operand, assignments
+and conditional false arms fold to the right. `AssignmentChain` records
+the actual subparses and the context of each true arm. For example,
+`a=b?c:d=e,f,g` groups as `((a=(b?c:(d=e))),f),g`.
+
 The `keywordToken` field of a `MetaProperty` is a scalar constrained to
 `kwNew` or `kwImport`. The name is its only child. In `new.#x` the compiler
 constructs an `Identifier` node from a `PrivateIdentifier` token. A JSX tag
