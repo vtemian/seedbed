@@ -74,7 +74,7 @@ pub residual : (e : model.LexError) →
     bind ⦃cα = model.LexError-coded⦄ ⦃cβ = tokens⦄ (returned ⦃cα = model.LexError-coded⦄ e) failed ≡ failed e
 residual e = bind_tc_ok model.LexError model.LexError-coded model.closed-00febc3eacdf tokens e failed
 
-error : (r : model.closed-71a32647a847) (e : rt.error-LexError) → Err e ≡ checked.view r →
+pub error : (r : model.closed-71a32647a847) (e : rt.error-LexError) → Err e ≡ checked.view r →
     (x : model.LexError) × (r ≡ failure x) × (e ≡ project.error-LexError x)
 error (success _) e eq = absurd (grind only eq)
 error (failure x) e eq = (x, refl, grind only eq)

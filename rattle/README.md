@@ -892,6 +892,15 @@ implicit terminator test. It returns true exactly when the source has
 at least one byte after the optional BOM and its final byte is neither
 CR nor LF. The proof covers arbitrary bytes, including malformed text.
 
+`linked/Finish.antt` follows `finish` through an unfinished string,
+an unclosed bracket, a failed dedent or a successful EOF. String
+errors take priority over bracket errors. When both checks pass,
+the proof requires the indentation level to fit its backing array
+and space for the saved columns plus three tokens. These cover the
+optional newline, a possible level-zero reset and EOF. It compares
+the entire returned list, including any earlier tokens and the
+zero-width ranges of the final tokens.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

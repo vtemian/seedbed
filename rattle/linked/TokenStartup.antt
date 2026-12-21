@@ -17,7 +17,7 @@ from RattleGenerated.Prelude use List, Ok, Err, length, inl, inr
 from std.Logic use ◌⊎◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-passed : (v : model.closed-71a32647a847) → Ok tt ≡ checked.view v → (u : PUnit {0}) × (v ≡ success u)
+pub passed : (v : model.closed-71a32647a847) → Ok tt ≡ checked.view v → (u : PUnit {0}) × (v ≡ success u)
 passed (success u) eq = (u, refl)
 passed (failure _) eq = absurd (grind only eq)
 

@@ -210,7 +210,8 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     for branch in (*branches, ""):
         returns = f"{file.replace('/', '-')}-{function}-returns{branch}"
         goal = f"{returns}-clause-model"
-        last = f"({returns} known)" if reuse else evidence or "(grind default_tactic)"
+        term = evidence[branch] if isinstance(evidence, dict) else evidence
+        last = f"({returns} known)" if reuse else term or "(grind default_tactic)"
         arguments = f"{facts} {last}" if facts else last
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
@@ -537,6 +538,32 @@ def dedents(target):
           witnesses=("loop-state.state", "loop-state.invariant.0"))
 
 
+def finish(target):
+    line = """(elim known.if-line_has_token.branch [
+          | inl logical ↦ inl (grind only logical.if-line_has_token.is, grind default_tactic)
+          | inr quiet ↦ inr (grind only quiet.if-line_has_token.is,
+              elim quiet.if-ends_inside_a_line.branch [
+                | inl add ↦ inl (grind only (quiet.ends_inside_a_line.ensures.model.1, add.if-ends_inside_a_line.is),
+                    grind default_tactic)
+                | inr skip ↦ inr (grind only (quiet.ends_inside_a_line.ensures.model.1, skip.if-ends_inside_a_line.is),
+                    grind only (quiet.state-is, skip.state-is))
+              ])
+        ])"""
+    later = f"""(inr (grind default_tactic, inr (grind default_tactic,
+        known.if-line_has_token.state, known.borrow-lex_dedents.new, known.lex_dedents.result,
+        {line},
+        (grind default_tactic), (grind default_tactic),"""
+    evidence = {
+        "-in_err-strings_closed": "(inl (known.in_err-strings_closed.field-0, grind default_tactic, refl))",
+        "-then-depth-gt0": "(inr (grind default_tactic, inl (grind default_tactic, grind default_tactic)))",
+        "-in_err-lex_dedents": later + "\n        inl (known.in_err-lex_dedents.field-0, grind default_tactic, refl))))",
+        "": later + "\n        inr (known.borrow-push-2.new, grind default_tactic, grind default_tactic, refl))))",
+    }
+    paths(target, "lexer", "finish", "fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>",
+          "Finish", "Exact", "finish_lexer", tuple(branch for branch in evidence if branch), ("source.now", "state"),
+          witnesses=("strings_closed.result", "strings_closed.ensures.model"), recursive=True, evidence=evidence)
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -581,7 +608,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents")
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -630,6 +657,7 @@ def prepare(folder, result, target):
     restore_indent(target)
     dedent_loop(target)
     dedents(target)
+    finish(target)
     emission(target)
     comments(target)
     newlines(target)

@@ -286,6 +286,22 @@ class ImplementationLinks(unittest.TestCase):
                           "known.loop-state.state known.loop-state.invariant.0", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_finish_uses_each_newline_path_and_the_state_after_dedents(self):
+        lexer = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(original)
+        native_model.finish(self.root)
+        linked = lexer.read_text()
+        self.assertIn("ensures model { finish.Exact source.now state result }", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("finish_lexer known.args.source.now known.args.state _"), 4)
+        self.assertEqual(proof.count("known.strings_closed.ensures.model"), 4)
+        self.assertEqual(proof.count("elim known.if-line_has_token.branch"), 2)
+        self.assertEqual(proof.count("elim quiet.if-ends_inside_a_line.branch"), 2)
+        self.assertEqual(proof.count("known.borrow-lex_dedents.new, known.lex_dedents.result"), 2)
+        self.assertIn("inr (known.borrow-push-2.new,", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
