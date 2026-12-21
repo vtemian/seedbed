@@ -871,7 +871,7 @@ fn parse_doc_parameter(p: &mut Parser) -> Step
 #[total]
 fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 100 }
-    ensures derivation { ty.DocFunction mark p.old p.new result }
+    ensures derivation { links.DocFunction mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 318 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -886,7 +886,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
         }
         p.progress(before)?;
     }
-    prove! { ty.DocList args.p.old p.old };
+    prove! { links.DocList args.p.old p.old };
     p.expect(CLOSE_PAREN)?;
     parse_return_annotation(p)?;
     p.finish(mark, JSDOC_FUNCTION_TYPE);

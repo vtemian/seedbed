@@ -88,8 +88,8 @@ parse_type_parameters	composition	derivation=Links.GenericList	Uniqueness of par
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	JSDoc children, nested signature completeness and recursive type uniqueness
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Contextual rescans, callable probe uniqueness and JSDoc functions
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Nested signature completeness and recursive type uniqueness
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Contextual rescans, callable probe uniqueness and JSDoc scanner mode
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
 parse_constituent	composition	derivation=Unions.Constituent	Operand subrules and uniqueness of significant lookahead after union and intersection separators
@@ -97,11 +97,11 @@ parse_index_type	composition	derivation=Links.Index	Recursive type required in t
 infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
 parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	JSDoc signature children, contextual scans and uniqueness of type operands
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	Contextual scans and uniqueness of type operands and signatures
 parse_doc_value	composition	derivation=Links.DocValue	Uniqueness of predicate and type runs in value parameters
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Links.DocParameter	JSDoc scanner mode and namepath termination at whitespace
-parse_jsdoc_function	composition	derivation=Types.DocFunction	Child type derivations and leading asterisks on continued lines
+parse_jsdoc_function	composition	derivation=Links.DocFunction	List uniqueness and leading asterisks on continued lines
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
 entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments

@@ -1214,16 +1214,34 @@ AssertionCalls (ty.bare _ _ _) = empty
 AssertionCalls (ty.bad-type {x} {b} {e} _ _ _) = one (typed true x b (Err e))
 AssertionCalls (ty.asserted {x} {y} _ _ _ _) = one (typed true x y (Ok tt))
 
+abbrev DocPrefixCalls : {a p : Parser} → ty.DocPrefix a p → Calls
+DocPrefixCalls (ty.doc-open _ _ _) = empty
+DocPrefixCalls (ty.doc-more {p} {x} pre _ _ _ _) =
+    both (DocPrefixCalls pre) (one (doc-parameter p x (Ok tt)))
+
+abbrev DocListCalls : {a p : Parser} → ty.DocList a p → Calls
+DocListCalls (ty.doc-end pre _) = DocPrefixCalls pre
+DocListCalls (ty.doc-final {p} {b} pre _ _ _) = both (DocPrefixCalls pre) (one (doc-parameter p b (Ok tt)))
+
+abbrev DocFunctionCalls : {m : Mark} {a b : Parser} {r : Step} → ty.DocFunction m a b r → Calls
+DocFunctionCalls (ty.doc-no-open _ _ _) = empty
+DocFunctionCalls (ty.doc-failed {p} {b} {e} pre _ _) = both (DocPrefixCalls pre) (one (doc-parameter p b (Err e)))
+DocFunctionCalls (ty.doc-stalled {p} {x} pre _ _ _ _ _) = both (DocPrefixCalls pre) (one (doc-parameter p x (Ok tt)))
+DocFunctionCalls (ty.doc-no-close items _) = DocListCalls items
+DocFunctionCalls (ty.doc-result {p} {q} {x} {r = r} items _ _ _) =
+    both (DocListCalls items) (one (annotation true true q x r))
+
 abbrev NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
     modules.NamedBase modules.NamedSyntax m a b r → Calls
 NamedCalls {a} d =
     let k = a.token.kind in
-    both (provided (modules.ReferenceWord k) (λ word. ReferenceCalls (d.0 word)))
-        (both (provided (ty.Primitive k × ¬ (k ≡ 116)) (λ h.
-            let n = d.2 h.0 h.1 in guarded n.0 25 (λ dot. ReferenceCalls (n.2 dot))))
-            (guarded k 131 (λ h. let n = d.3 h in
-                both (provided (80 ≤ n.0) (λ word. AssertionCalls (n.2 word)))
-                    (provided (n.0 < 80) (λ small. ReferenceCalls (n.3 small))))))
+    both (guarded k 100 (λ h. let n = d.4 h in guarded n.0 21 (λ paren. DocFunctionCalls (n.2 paren))))
+        (both (provided (modules.ReferenceWord k) (λ word. ReferenceCalls (d.0 word)))
+            (both (provided (ty.Primitive k × ¬ (k ≡ 116)) (λ h.
+                let n = d.2 h.0 h.1 in guarded n.0 25 (λ dot. ReferenceCalls (n.2 dot))))
+                (guarded k 131 (λ h. let n = d.3 h in
+                    both (provided (80 ≤ n.0) (λ word. AssertionCalls (n.2 word)))
+                        (provided (n.0 < 80) (λ small. ReferenceCalls (n.3 small)))))))
 
 abbrev pub TypeSpanCalls : {a p : Parser} → gram.TemplatePrefix ty.Entry 205 false a p → Calls
 TypeSpanCalls (gram.template-head _ _) = empty
@@ -2190,7 +2208,17 @@ Grouping m a b r =
 abbrev pub Assertion : Mark → TypeClause
 Assertion m a b r = (d : ty.Assertion m a b r) × Satisfied (AssertionCalls d)
 
+abbrev pub DocPrefix : Parser → Parser → Type 0
+DocPrefix a p = (d : ty.DocPrefix a p) × Satisfied (DocPrefixCalls d)
+
+abbrev pub DocList : Parser → Parser → Type 0
+DocList a p = (d : ty.DocList a p) × Satisfied (DocListCalls d)
+
+abbrev pub DocFunction : Mark → TypeClause
+DocFunction m a b r = (d : ty.DocFunction m a b r) × Satisfied (DocFunctionCalls d)
+
 abbrev pub NamedType : modules.NamedRule
+NamedType (modules.doc-function m) a b r = DocFunction m a b r
 NamedType (modules.assertion m) a b r = Assertion m a b r
 NamedType modules.parameter a b r = ty.Entry a b r × Run (typed true a b r)
 NamedType modules.options a b r = Options a b r
@@ -2445,7 +2473,8 @@ named-syntax : {m : Mark} {a b : Parser} {r : Step} →
 named-syntax d =
     ((λ word. reference-syntax (d.0 word)), d.1,
      (λ prim other. let n = d.2 prim other in (n.0, n.1, (λ dot. reference-syntax (n.2 dot)), n.3)),
-     (λ asserts. let n = d.3 asserts in (n.0, n.1, (λ word. (n.2 word).0), λ small. reference-syntax (n.3 small))), d.4, d.5)
+     (λ asserts. let n = d.3 asserts in (n.0, n.1, (λ word. (n.2 word).0), λ small. reference-syntax (n.3 small))),
+     (λ h. let n = d.4 h in (n.0, n.1, (λ paren. (n.2 paren).0), n.3)), d.5)
 
 project-object : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer Mapped TypeBody m a b r → ObjectLayer methods.Mapped methods.TypeBody m a b r
@@ -2570,9 +2599,10 @@ reference-children (modules.reference-end (_, src, _) (inr tail) _) = (source-ch
 named-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : modules.NamedBase NamedType m a b r) → Satisfied (NamedCalls (named-syntax d))
 unfolding named-syntax
-named-children d = (λ h. reference-children (d.0 h),
-    (λ h dot. reference-children ((d.2 h.0 h.1).2 dot),
-     λ h. (λ word. ((d.3 h).2 word).1, λ small. reference-children ((d.3 h).3 small))))
+named-children d = (λ h paren. ((d.4 h).2 paren).1,
+    (λ h. reference-children (d.0 h),
+     (λ h dot. reference-children ((d.2 h.0 h.1).2 dot),
+      λ h. (λ word. ((d.3 h).2 word).1, λ small. reference-children ((d.3 h).3 small)))))
 
 object-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : ObjectLayer Mapped TypeBody m a b r) → Satisfied (ObjectCalls (project-object d))

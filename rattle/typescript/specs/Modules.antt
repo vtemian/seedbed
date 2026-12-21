@@ -119,6 +119,7 @@ pub data NamedPart : Type 0 where
     options : NamedPart
     arguments : NamedPart
     assertion : Mark → NamedPart
+    doc-function : Mark → NamedPart
 
 abbrev pub NamedRule : Type 1
 NamedRule = NamedPart → Parser → Parser → Step → Type 0
@@ -128,6 +129,7 @@ NamedSyntax parameter = Entry
 NamedSyntax options = Options
 NamedSyntax arguments = Arguments
 NamedSyntax (assertion m) = Assertion m
+NamedSyntax (doc-function m) = DocFunction m
 
 abbrev pub ImportArgument : NamedRule → Parser → Bool → Parser → Type 0
 ImportArgument refs a query y = (x p : Parser) × ReferenceStart a query true x ×
@@ -191,7 +193,7 @@ NamedBase refs m a b r =
     (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×
         (n ≡ 25 → ref) × (¬ (n ≡ 25) → Emit k a b × r ≡ Ok tt)) ×
     (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → refs (assertion m) a b r) × (n < 80 → ref)) ×
-    (k ≡ 100 → (n : ℕ) × Nth a 1 n × (n ≡ 21 → DocFunction m a b r) ×
+    (k ≡ 100 → (n : ℕ) × Nth a 1 n × (n ≡ 21 → refs (doc-function m) a b r) ×
         (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
     (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
 
