@@ -698,12 +698,15 @@ def emission(target):
           witnesses=("borrow-push.new", "push.ensures.model"))
 
 
-def keyword_lookup(target):
+def keyword_lookup(target, *, table=False):
+    branches = ("-then-not-matches",)
+    if table:
+        branches += ("-then-from-len", "-then-source-hit")
     evidence = {suffix: f"(lexer-keywords-keyword-returns{suffix}-clause-classification known)"
-                for suffix in ("-then-not-matches", "")}
+                for suffix in (*branches, "")}
     paths(target, "lexer/keywords", "keyword",
           "pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind",
-          "KeywordLookup", "Keyword", "keyword_model", ("-then-not-matches",),
+          "KeywordLookup", "Keyword", "keyword_model", branches,
           ("source.now", "start", "end"), evidence=evidence)
 
 
@@ -1109,7 +1112,7 @@ def lex_step(target):
           witnesses=("text_context.result", "text_context.ensures.model"), evidence=evidence)
 
 
-def prepare(folder, result, target):
+def prepare(folder, result, target, *, keyword_table=False):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / name, target / name)
@@ -1168,7 +1171,8 @@ def prepare(folder, result, target):
     native_lists.attach(target, paths)
     native_file.attach(target)
     native_file.public(target)
-    keyword_lookup(target)
+    if not keyword_table:
+        keyword_lookup(target)
     keyword_rules(target)
     lookahead_rules(target)
     augassign(target)
@@ -1213,6 +1217,9 @@ def prepare(folder, result, target):
     lex_step(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
+    if keyword_table:
+        native_keywords.install(target)
+        keyword_lookup(target, table=True)
 
 
 def quoted(build):
@@ -1223,13 +1230,18 @@ def quoted(build):
     return files
 
 
-def verify(folder, result, rattle, jobs):
+def verify(folder, result, rattle, jobs, *, keyword_table=False):
     with tempfile.TemporaryDirectory(prefix="model_", dir=link.RATTLE) as tmp:
         target = Path(tmp)
-        prepare(folder, result, target)
+        prepare(folder, result, target, keyword_table=keyword_table)
+        baseline = Path()
+        if keyword_table:
+            baseline = Path(target.name) / "runtime"
+            native_keywords.prepare(link.RATTLE / baseline)
+        label = f"//{baseline}:bench" if keyword_table else ":bench"
         subprocess.run(
             ["bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}",
-             ":bench", f"//{target.name}:bench"],
+             label, f"//{target.name}:bench"],
             cwd=link.RATTLE,
             check=True,
         )
@@ -1238,12 +1250,13 @@ def verify(folder, result, rattle, jobs):
         verdict = peer / "bench.verdict.axioms"
         if re.findall(r"^axiom (\S+),", verdict.read_text(), re.M) != link.AXIOMS:
             raise SystemExit("unexpected axioms in the implementation link")
-        original = quoted(builds)
+        original = quoted(builds / baseline)
         if original != quoted(peer):
             raise SystemExit("the implementation link changed the quoted MIR")
-        if not filecmp.cmp(builds / "bench", peer / "bench", shallow=False):
+        if not filecmp.cmp(builds / baseline / "bench", peer / "bench", shallow=False):
             raise SystemExit("the implementation link changed the benchmark")
-        shutil.copyfile(verdict, result / "implementation.verdict.axioms")
+        name = "keyword-table" if keyword_table else "implementation"
+        shutil.copyfile(verdict, result / f"{name}.verdict.axioms")
         print(f"Native implementation contracts checked with {len(original)} identical MIR files and identical O3 output")
 
 
@@ -1253,5 +1266,7 @@ if __name__ == "__main__":
     parser.add_argument("result", type=Path)
     parser.add_argument("--rattle", type=Path, default=link.RATTLE.parent / ".tools/rattle")
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--keyword-table", action="store_true", help="verify the generated keyword table package")
     args = parser.parse_args()
-    verify(args.folder.resolve(), args.result.resolve(), args.rattle.resolve(), args.jobs)
+    verify(args.folder.resolve(), args.result.resolve(), args.rattle.resolve(), args.jobs,
+           keyword_table=args.keyword_table)

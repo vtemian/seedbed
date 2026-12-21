@@ -219,6 +219,37 @@ class ImplementationLinks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, error):
                 native_keywords.certificate(changed)
 
+    def test_table_package_keeps_contracts_and_limits_changes_to_keyword_lookup(self):
+        base = native_model.link.RATTLE
+        target = self.root / "table"
+        native_keywords.prepare(target)
+        with self.assertRaises(FileExistsError):
+            native_keywords.prepare(target)
+
+        def files(root):
+            return {p.relative_to(root) for p in (root / "src").rglob("*.rt")}
+
+        self.assertEqual(files(base), files(target))
+        changed = [p for p in files(base) if (base / p).read_bytes() != (target / p).read_bytes()]
+        self.assertEqual(changed, [Path("src/lexer/keywords.rt")])
+        original = (base / changed[0]).read_text()
+        fast = (target / changed[0]).read_text()
+        self.assertTrue(fast.startswith(original.split("    match source[start] {", 1)[0]))
+        self.assertEqual(original.split("#[cfg(test)]", 1)[1], fast.split("#[cfg(test)]", 1)[1])
+        self.assertEqual(fast.count("    (0, TokenKind::Name,"), 93)
+        self.assertIn("if source[start + i] != hit.2[i]", fast)
+        proofs = (target / "proofs/Lib.antt").read_text()
+        self.assertEqual(proofs.count("resolve (lexer-keywords-KEYWORDS-value {𝓁}) checked_slots"), 3)
+        self.assertNotIn("lexer-keywords-word_is", proofs)
+        native_model.keyword_lookup(target, table=True)
+        self.assertEqual(port_runtime.erase("lexer/keywords", fast).split(),
+                         port_runtime.erase("lexer/keywords", (target / changed[0]).read_text()).split())
+        linked = (target / "proofs/Lib.antt").read_text()
+        for suffix in ("-then-not-matches", "-then-from-len", "-then-source-hit", ""):
+            clause = f"lexer-keywords-keyword-returns{suffix}-clause-"
+            body = linked.split(clause + "model known = keyword_model ", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(clause + "classification known", body)
+
     def test_signed_rules_negate_only_the_successful_operand_after_minus(self):
         source = self.root / "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()

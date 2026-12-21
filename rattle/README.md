@@ -415,6 +415,32 @@ checks the length of the unpadded spelling. An empty row requires
 that no keyword maps to its index. The proof covers all nonempty
 source ranges. The default executable still dispatches by first byte.
 
+To build the table variant, start in the repository root with a new
+package directory. Use the same Bazel override for Rattle as above.
+
+```sh
+python3.14 tools/native_keywords.py rattle/wordTable
+cd rattle
+bazel test //wordTable:unit //wordTable:rules
+bazel build //wordTable:bench //wordTable:tokens //wordTable:tree
+```
+
+The package replaces the keyword dispatch and its private helpers.
+Rattle checks the generated constant against the 128-row proof and
+keeps track of the matching prefix through each loop iteration.
+The checked length, first byte and last byte select the row.
+A different length or a single unequal byte returns `Name`.
+
+To check the link to the original extraction, run
+`tools/native_model.py` from the repository root with the usual
+implementation and implementation-result directories and the
+`--keyword-table` flag. This checks the original program before
+substitution, then proves the generated classifier's contract
+against the same extracted lookup. It compares the quoted MIR and
+O3 executable of the two table builds with and without the extra
+contracts. The verdict's axioms go in `keyword-table.verdict.axioms`.
+The shared-source extraction remains the first-byte implementation.
+
 The name scanner terminates and stays within the source when started
 on a byte. A successful `lex_name` consumes at least one byte. Its only
 error is `UnexpectedByte` at the starting offset. The contract checks
