@@ -14,6 +14,7 @@ import native_check
 import native_deps
 import native_file
 import native_guards
+import native_keywords
 import native_lists
 import native_types
 import native_xid
@@ -1120,6 +1121,7 @@ def prepare(folder, result, target):
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
+    (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
@@ -1130,13 +1132,14 @@ def prepare(folder, result, target):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
-               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "KeywordLookup")
+               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "KeywordLookup", "KeywordSlots")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", *modules, "Guards", "Cases", "ListActions", "ByteResults", "DispatchTable"))
+                      ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "Cases", "ListActions",
+                       "ByteResults", "DispatchTable"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")

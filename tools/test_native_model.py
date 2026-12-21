@@ -6,6 +6,7 @@ import native_bytes
 import native_check
 import native_file
 import native_guards
+import native_keywords
 import native_lists
 import native_model
 import native_xid
@@ -194,6 +195,29 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"lexer-keywords-keyword-returns{suffix}-clause-"
             body = proof.split(clause + "model known = keyword_model ", 1)[1].split("\n\n", 1)[0]
             self.assertIn(clause + "classification known", body)
+
+    def test_keyword_slots_keep_every_spelling_and_compare_the_interior(self):
+        source = (native_model.link.RATTLE / "specs/Keywords.antt").read_text()
+        rows = native_keywords.slots(source)
+        self.assertEqual(len(rows), 128)
+        words = {raw[:n]: tag for n, tag, raw in rows if n}
+        self.assertEqual(len(words), 35)
+        for i, (n, tag, raw) in enumerate(rows):
+            self.assertEqual(len(raw), 8)
+            self.assertEqual(raw[n:], bytes(8 - n))
+            if not n:
+                self.assertEqual(tag, "Name")
+                continue
+            self.assertEqual((raw[0] + raw[n - 1] + 19 * n) % 128, i)
+            for j in range(1, n - 1):
+                other = raw[:j] + b"_" + raw[j + 1:n]
+                self.assertEqual((other[0] + other[-1] + 19 * n) % 128, i)
+                self.assertNotEqual(other, raw[:n])
+                self.assertNotIn(other, words)
+        for word, error in (("Fnose", "collision"), ("a", "length"), ("False", "collision")):
+            changed = source.replace('(codes "and",', f'(codes "{word}",')
+            with self.assertRaisesRegex(ValueError, error):
+                native_keywords.certificate(changed)
 
     def test_signed_rules_negate_only_the_successful_operand_after_minus(self):
         source = self.root / "src/parser/pattern.rt"

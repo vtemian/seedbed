@@ -25,12 +25,15 @@ from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Comments use project_bytes as view, byte_code
 from Rattle.seedbed_python.specs.Computation use complete
 from Rattle.seedbed_python.specs.Keywords use Table, lookup, text, kind_of
+from Rattle.seedbed_python.specs.KeywordSlots use Row, slot, answer, word as spelling_bytes, classify as by_slot
+from Rattle.seedbed_python.specs.KeywordTable use rows, checked
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt
 from Rattle.seedbed_python.specs.Spelling use Bytes, suffix, tail
 from Rattle.seedbed_python.specs.Stopped use Bytes as Source
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use List, [], ◌∷◌, cond, length, take, eqb
+from RattleGenerated.Prelude use List, [], ◌∷◌, cond, length, take, eqb, Some
+from native.List use get_elem?, get_or
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev same : Bytes → Bytes → Bool
@@ -118,3 +121,11 @@ keyword_model xs i j k h positive within src p e bytes pos stop =
     let eq = ≡ᵖ_elim model.TokenKind c r.0 v r.2 in
     let path = (λ u. text (bytes u) (pos u) (stop u)) ∙ sym (range_eq s a b) in
     (r.0, r.1, h (grind only positive) within ∙ ap kind_of path ∙ classify word ∙ ap project.token-TokenKind (sym eq))
+
+pub candidate : (xs : List ℕ) (i j first last : ℕ) (row : Row) →
+    i < j → j ≤ length xs → get_or xs i 0 ≡ first → get_or xs (j - 1) 0 ≡ last →
+    get_elem? rows (slot first last (j - i)) ≡ Some row →
+    (length (spelling_bytes row) ≡ row.0) × Keyword xs i j (answer row xs i j)
+candidate xs i j first last row pos stop left right found =
+    let a = by_slot rows checked xs i j first last row pos stop left right found in
+    (a.0, keyword_model xs i j (answer row xs i j) (λ _ _. a.1))

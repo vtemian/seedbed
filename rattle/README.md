@@ -405,6 +405,16 @@ byte comparisons. The link uses `keyword_spec_eq` with its original
 range hypotheses. Empty and invalid ranges retain the native
 `outside` guarantee.
 
+`linked/KeywordSlots.antt` proves an alternative lookup. The index is
+`(first + last + 19 * length) % 128`. Only the 35 keywords need
+distinct slots. An arbitrary identifier can land in a populated slot,
+so the lookup compares the complete byte sequence to the candidate.
+`tools/native_keywords.py` generates the table from `specs/Keywords.antt`.
+AnTT checks each row against every keyword with the same index and
+checks the length of the unpadded spelling. An empty row requires
+that no keyword maps to its index. The proof covers all nonempty
+source ranges. The default executable still dispatches by first byte.
+
 The name scanner terminates and stays within the source when started
 on a byte. A successful `lex_name` consumes at least one byte. Its only
 error is `UnexpectedByte` at the starting offset. The contract checks
