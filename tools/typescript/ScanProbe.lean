@@ -8,6 +8,8 @@ import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.StringFlags
 import Spec.TypeScript.Lexical.StringReplay
 import Spec.TypeScript.Lexical.StringSpans
+import Spec.TypeScript.Lexical.TemplatePiece
+import Spec.TypeScript.Lexical.TemplateReplay
 import Spec.TypeScript.Lexical.Utf8
 import Spec.TypeScript.NameRole
 open Spec.TypeScript
@@ -163,6 +165,39 @@ def stringsQuery (fields : List String) : IO String := do
     return s!"{s.span.start}:{s.span.stop}:{s.quote.byte}:" ++
       s!"{flags.fixed.toNat}:{flags.braced.toNat}:{flags.hex.toNat}:{units}"
 
+private def templateField (start stop : Nat) (flags : TemplateFlags) (value : List Nat) : String :=
+  let issue := match flags.issue with
+    | none => "-"
+    | some d => s!"{d.kind.name}@{d.offset}"
+  let f := flags.escapes
+  let units := String.intercalate "," (value.map toString)
+  s!"{start}:{stop}:{f.fixed.toNat}:{f.braced.toNat}:{f.hex.toNat}:{issue}:{units}"
+
+def templatesQuery (fields : List String) : IO String := do
+  let part :: bit :: rest := fields | throw (IO.userError "Missing template part or tagged bit")
+  unless bit == "0" || bit == "1" do throw (IO.userError "Expected tagged bit 0 or 1")
+  let tagged := bit == "1"
+  let (pos, src) ← positionAndBytes rest
+  if part == "escape" then
+    return readerField (fun u => templateField pos u.next (TemplateFlags.plain.add u) (u.units src))
+      (templateEscape src pos tagged)
+  let read ← match part with
+    | "noSubstitution" => pure noSubstitutionTemplate
+    | "head" => pure templateHead
+    | "middle" => pure templateMiddle
+    | "tail" => pure templateTail
+    | _ => throw (IO.userError s!"Unknown template part {part}")
+  match read src pos tagged with
+  | .ok none => return "none"
+  | .error d => return diagnostic d
+  | .ok (some t) =>
+    let value := t.value src
+    unless replayTemplate src t.body.start t.body.stop == some value do
+      throw (IO.userError "Template replay changed the decoded value")
+    unless t.spans.flatMap (·.bytes src) == t.span.bytes src do
+      throw (IO.userError "Template spans did not rebuild the literal")
+    return templateField t.span.start t.span.stop t.flags value
+
 def regexQuery (fields : List String) : IO String := do
   let rule :: start :: rest := fields | throw (IO.userError "Missing regex rule or origin")
   let some origin := decimal start | throw (IO.userError "Expected a decimal regex origin")
@@ -218,8 +253,9 @@ def main (args : List String) : IO Unit := do
     | ["decimal"] => pure decimalQuery
     | ["numbers"] => pure numbersQuery
     | ["strings"] => pure stringsQuery
+    | ["templates"] => pure templatesQuery
     | ["regex"] => pure regexQuery
     | _ => throw (IO.userError
-        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers, strings or regex")
+        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers, strings, templates or regex")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

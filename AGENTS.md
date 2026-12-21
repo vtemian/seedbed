@@ -48,6 +48,7 @@ make ts-numbers  # compare numeric literals and BigInt suffixes in Lean, Rust an
 make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean, Rust and TypeScript
 make ts-punct    # compare punctuation spellings, adjacent pairs and contextual splits
 make ts-regex    # compare regular expression boundaries, classes, escapes and flags
+make ts-templates # compare template fragments, escape errors, raw spans and cooked values
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -100,7 +101,7 @@ after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
 `make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-strings`,
-`ts-punct`, `ts-regex`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`ts-punct`, `ts-regex`, `ts-templates`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -254,6 +255,8 @@ records the first issue. `templateLiteral_replay` reconstructs the cooked UTF-16
 units from the body range. `templateLiteral_braces` proves that each brace
 delimiting a substitution belongs to exactly one fragment when the surrounding
 ranges cover the rest of the source.
+`make ts-templates` compares Lean with the compiler in both dialects, including
+all combinations of fixed, braced, hex and invalid escapes in each fragment kind.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
