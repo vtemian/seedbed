@@ -1004,6 +1004,12 @@ It uses agreement of recursive sequence and JSX calls. Starting an
 empty list at the following token instead of the previous token end
 failed the Rattle proof.
 
+[JsxTextProof](specs/JsxTextProof.antt) proves agreement for
+whitespace trimming by decoded character, the byte at which JSX text
+ends, its first diagnostic and the text node or error. This includes
+merge markers and precedence of an unclosed tag at end of input.
+Swapping diagnostics 1381 and 1382 failed the scanner proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

@@ -60,6 +60,12 @@ view (broken pre _ _) = inl (grind only ((prefix pre).3.1))
 view (overlong-or-invalid pre _) = inl (grind only ((prefix pre).3.1))
 view (scalar {min = m} pre ok) = inr (m, pre, ok)
 
+pub positive : {s : List ℕ} {i c w : ℕ} → Decoded s i c w → 0 < w
+positive d = elim (view d) [
+    | inl h ↦ grind only (h.0)
+    | inr h ↦ grind only ((prefix h.1).0)
+]
+
 pub unique : {s : List ℕ} {i c w d n : ℕ} → Decoded s i c w → Decoded s i d n → c ≡ d × w ≡ n
 unique a b =
     elim (view a) [
