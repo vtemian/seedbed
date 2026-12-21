@@ -794,13 +794,38 @@ def name_actions(target):
           evidence={**skip, "-in_err-name": called, "": called})
 
 
-def wildcard(target):
-    signature = """pub(super) fn parse_wildcard_pattern(
+def pattern_signature(name):
+    return f"""pub(super) fn {name}(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>"""
+
+
+def captures(target):
+    args = ("source.now", "state.old", "state.new", "pos", "budget")
+    cases = """(grind default_tactic, λ _.
+        (known.at_soft_keyword.result, known.at_soft_keyword.ensures.model, {}, grind default_tactic))"""
+    build = cases.format("""(λ _. (known.store_name-name.result,
+         grind default_tactic, known.store_name-name.ensures.model, grind default_tactic))""")
+    skip = dict.fromkeys(("-then-not-at", "-then-followed_by_pattern_stop"), cases.format("grind default_tactic"))
+    name = "parse_pattern_capture_target"
+    paths(target, "parser/pattern", name, pattern_signature(name), "Capture", "Target", "capture_target",
+          ("-in_err-descend", *skip, "-in_err-name"), args,
+          evidence={"-in_err-descend": "(grind default_tactic)", **skip, "-in_err-name": build, "": build})
+    name = "parse_double_star_pattern"
+    paths(target, "parser/pattern", name, pattern_signature(name), "Capture", "Double", "double_star",
+          ("-in_err-budget", "-then-not-at"), args,
+          evidence={"-in_err-budget": "(grind default_tactic)",
+                    "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
+                    "": """(grind default_tactic, λ _. inl
+        (grind default_tactic, (known.in_ok-budget.field-0, grind default_tactic,
+         known.parse_pattern_capture_target.ensures.model)))"""})
+
+
+def wildcard(target):
+    signature = pattern_signature("parse_wildcard_pattern")
     cases = """(grind default_tactic, λ _.
         (known.at_soft_keyword.result, known.at_soft_keyword.ensures.model,
          known.at_soft_keyword.ensures.bound, {}, grind default_tactic))"""
@@ -930,7 +955,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions")
+               "Wildcard", "NameActions", "Capture")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -972,6 +997,7 @@ def prepare(folder, result, target):
     constants(target)
     wildcard(target)
     name_actions(target)
+    captures(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

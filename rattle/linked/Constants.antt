@@ -56,23 +56,31 @@ node v = record { kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant v None); r
 abbrev pub done : NativeStep → ℕ → rt.tree-NodeId → Type 0
 done r end id = r ≡ Ok (Some record { value = id; end = end })
 
-abbrev pub accept : Count → Count → Word → model.Parser → Run match_code
-accept p n id s =
+abbrev pub matched_at : Count → Word → model.Parser → Run match_code
+matched_at end id s =
     let c = state_code step_code in
-    bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p n) (λ end.
-        bind ⦃cα = step_code⦄ ⦃cβ = c⦄ (matched ⦃cT = word_code⦄ id end)
-            (λ v. returned ⦃cα = c⦄ (v, s)))
+    bind ⦃cα = step_code⦄ ⦃cβ = c⦄ (matched ⦃cT = word_code⦄ id end) (λ v. returned ⦃cα = c⦄ (v, s))
+
+pub matched_model : (e : Count) (end : ℕ) (r : NativeStep) (new : Parser) → end ≡ count e →
+    (id : Word) (s : model.Parser) → new ≡ project.parser-Parser s → done r end (project.tree-NodeId id) →
+    Agrees match_code hit (matched_at e id s) r new
+matched_model e end r new next id s same h =
+    let c = state_code step_code in
+    let y : Step = success (Option-some-con record { value = id; end = e }) in
+    ((y, s), bind_tc_ok Step step_code (Step × model.Parser) c y (λ z. returned ⦃cα = c⦄ (z, s)),
+        λ j. ((h ∙ (λ u. Ok (Some record { value = project.tree-NodeId id; end = next u }))) j, same j))
+
+abbrev pub accept : Count → Count → Word → model.Parser → Run match_code
+accept p n id s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p n) (λ end. matched_at end id s)
 
 pub accepted : (p n : Count) (end : ℕ) (r : NativeStep) (new : Parser) →
     Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p n) end →
     (id : Word) (s : model.Parser) → new ≡ project.parser-Parser s → done r end (project.tree-NodeId id) →
     Agrees match_code hit (accept p n id s) r new
 accepted p n end r new a id s same h =
-    let c = state_code step_code in
-    let y : Step = success (Option-some-con record { value = id; end = a.0 }) in
-    ((y, s), follow index_code c _ a.0 _ (y, s) a.1
-        (bind_tc_ok Step step_code (Step × model.Parser) c y (λ z. returned ⦃cα = c⦄ (z, s))),
-        λ j. ((h ∙ (λ u. Ok (Some record { value = project.tree-NodeId id; end = a.2 u }))) j, same j))
+    let z = matched_model a.0 end r new a.2 id s same h in
+    (z.0, follow index_code (state_code step_code) _ a.0 _ z.0 a.1 z.1, z.2)
 
 unfoldable pub Push : Parser → Parser → rt.tree-Literal → ℕ → NativeStep → Type 0
 Push old new value i r = i < length old.tokens →

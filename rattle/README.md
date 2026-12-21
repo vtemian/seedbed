@@ -1138,6 +1138,14 @@ a name, creates the name in load context and advances two tokens.
 The proof checks both lookahead failures, exhausted depth, the
 exact node ID on success and the state returned on allocation failure.
 
+`linked/Capture.antt` proves that `parse_pattern_capture_target`
+excludes the soft keyword `_`, requires a name and rejects a following
+dot, left parenthesis or equals sign. On a match, the parser stores
+the name and returns the position just after it. The comparison
+includes the entire arena on allocation failure. The proof for
+`parse_double_star_pattern` also checks the leading `**` and passes
+the remaining depth and next position to the same target rule.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

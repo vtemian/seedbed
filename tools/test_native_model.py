@@ -151,6 +151,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.at_soft_keyword.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_capture_only_stores_a_name_after_both_guards_and_reuses_the_target_after_double_star(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.captures(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        for rule in ("Target", "Double"):
+            self.assertIn(f"capture.{rule} source.now state.old state.new pos budget result", linked)
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-descend", "-then-not-at", "-then-followed_by_pattern_stop", "-in_err-name", ""):
+            self.assertIn(f"parse_pattern_capture_target-returns{suffix}-clause-model known = capture_target", proof)
+        self.assertEqual(proof.count("known.store_name-name.ensures.model"), 2)
+        for suffix in ("-in_err-budget", "-then-not-at", ""):
+            self.assertIn(f"parse_double_star_pattern-returns{suffix}-clause-model known = double_star", proof)
+        self.assertEqual(proof.count("known.parse_pattern_capture_target.ensures.model"), 1)
+
     def test_constants_propagate_push_errors_and_only_construct_on_a_match(self):
         for module in ("action", "pattern"):
             path = f"src/parser/{module}.rt"
