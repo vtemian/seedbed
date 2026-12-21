@@ -1367,7 +1367,7 @@ InferCalls (modules.infer-name _ _ _) = empty
 InferCalls (modules.infer-constraint _ _ _ d) = ConstraintCalls d
 InferCalls (modules.infer-finish _ _ _ d _) = ConstraintCalls d
 
-abbrev OperandTypeCalls : {mode : Bool} {a b : Parser} {r : Step} →
+abbrev pub OperandTypeCalls : {mode : Bool} {a b : Parser} {r : Step} →
     modules.OperandParse BaseSyntax mode a b r → Calls
 OperandTypeCalls (modules.operator-limit _ _ _ _) = empty
 OperandTypeCalls (modules.operator-error _ _ _ d) = OperandTypeCalls d
@@ -1388,7 +1388,7 @@ FunctionTestCalls (predict.named _ _ _) = empty
 abbrev pub FailedTestCalls : {a : Parser} {e : Diagnostic} → sigs.FailedBinding a e → Calls
 FailedTestCalls {e = e} d = one (destructure sigs.target d.0.0 d.0.1 (Err e))
 
-abbrev ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
+abbrev pub ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
     joins.Constituent BaseSyntax mode union inter a b r → Calls
 ConstituentCalls {a = a} (joins.probe-error {e = e} _ d _) = FailedTestCalls {a = a} {e = e} d
 ConstituentCalls (joins.function _ d _ _) = FunctionTestCalls d.0
@@ -1411,7 +1411,7 @@ SeparatedCalls collect (joins.rejected pre item) = both (TypePrefixCalls collect
 SeparatedCalls collect (joins.stalled pre item _ _ _) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
 SeparatedCalls collect (joins.done pre item _ _) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
 
-abbrev UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
+abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls
 UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
 

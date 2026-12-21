@@ -901,6 +901,12 @@ does. The proof covers missing operands and stalled iterations.
 Requiring a wrapper even for an unmarked singleton failed on the
 last member.
 
+[UnionProof](specs/UnionProof.antt) instantiates the list theorem for
+intersections inside unions. Given operand agreement, it proves
+agreement including the guarded lookahead and errors 1385 through
+1388. Replacing the intersection code 1387 with 1385 in Rattle
+failed the constituent proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
