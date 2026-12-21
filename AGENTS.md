@@ -682,6 +682,18 @@ that changing the remaining bodies preserves each selected rule's full
 reply at every depth. `GraphSlice.lean` checks the initial parser and
 proves that direct runs of its type grammar agree with that parser.
 
+`Spec.TypeScript.Full.Tree` defines the growing full grammar's node kinds.
+Each `Kind.layout` determines the types and order of its fields. A required
+child, an optional child, a list and an optional list are distinct. Store
+the list's inner byte range and trailing comma even when it contains holes.
+`Fields.child_lt` proves that every visited child is smaller than the fields
+that contain it, independently of the node kind.
+
+`make ts-tree-probes` exports the layouts and six hand-built Lean trees
+to compare with the compiler. Check raw field keys as well as child order
+from `forEachChild`. Test mutations of both nodes and lists. These samples
+exercise the tree schema before the full grammar can parse the files.
+
 ## Python architecture
 
 The shape follows ruff's hand-written lexer and parser and ty's data conventions, except in the

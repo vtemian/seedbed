@@ -47,6 +47,10 @@ const fileMetadata = new Set(`text fileName path resolvedPath originalFileName l
   packageJsonScope imports moduleAugmentations ambientModuleNames classifiableNames impliedNodeFormat
   jsDocParsingMode`.split(/\s+/))
 
+export function syntaxKeys(file, node) {
+  return Object.keys(node).filter(k => !metadata.has(k) && (node !== file || !fileMetadata.has(k)))
+}
+
 export function identifierValue(spelling) {
   const value = spelling.replace(/\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]+)\})/g, (_, fixed, braced) => {
     const cp = Number.parseInt(fixed ?? braced, 16)
@@ -101,7 +105,7 @@ export function projectTree(file) {
     const decls = kind === 'VariableDeclarationList'
     let flags = ambient | (decls ? ts.NodeFlags.Const : 0)
     const specs = schema[kind] ? schema[kind].split(' ') : []
-    const keys = Object.keys(node).filter(k => !metadata.has(k) && (node !== file || !fileMetadata.has(k)))
+    const keys = syntaxKeys(file, node)
     assert.deepEqual(keys, specs.map(name => name.replace(/\?$/, '')), `${kind} fields`)
     const fields = decls ? [['keyword', 'const']] : []
     for (const [i, name] of keys.entries()) {

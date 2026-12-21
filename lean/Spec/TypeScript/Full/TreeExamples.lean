@@ -87,4 +87,21 @@ example : walk whiteChild =
      (.jsxAttributes, ⟨2, 2⟩), (.jsxText, ⟨3, 6⟩), (.jsxClosingElement, ⟨6, 10⟩),
      (.identifier, ⟨8, 9⟩)] := by decide +kernel
 
+private def expression (e : Node) : Node :=
+  .mk e.span .expressionStatement (.child e .nil) {}
+
+private def file (name text : String) (stmt : Node) : String × String × Node :=
+  let stop := text.toUTF8.size
+  let eof := Node.mk ⟨stop, stop⟩ .endOfFileToken .nil {}
+  let body := Fields.many ⟨⟨0, stmt.span.stop⟩, [stmt], false⟩ (.child eof .nil)
+  (name, text, .mk ⟨0, stop⟩ .sourceFile body {})
+
+def files : List (String × String × Node) :=
+  [file "access.ts" "a?.b!" (expression optionalAccess),
+   file "tuple.ts" "type T = [x?: string]" tupleAlias,
+   file "array.ts" "[,,x,]" (expression arrayHoles),
+   file "overload.ts" "declare function f(x: string): void;" ambientOverload,
+   file "attributes.tsx" "<A/>" (expression emptyAttributes),
+   file "text.tsx" "<A> \n </A>" (expression whiteChild)]
+
 end Spec.TypeScript.Full.Examples
