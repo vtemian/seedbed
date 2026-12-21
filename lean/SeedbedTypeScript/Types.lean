@@ -768,4 +768,20 @@ inductive scanner.template.TemplateValue where
 | Decoded : scanner.string.DecodedUnit → scanner.template.TemplateValue
 | Raw : text.Span → scanner.template.TemplateValue
 
+/-- [seedbed_typescript::scanner::template::TemplateFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 168:0-171:1
+    Visibility: public -/
+structure scanner.template.TemplateFlags where
+  escapes : scanner.string.StringFlags
+  issue : Option error.LexError
+
+/-- [seedbed_typescript::scanner::template::TemplateLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 173:0-178:1
+    Visibility: public -/
+structure scanner.template.TemplateLiteral where
+  span : text.Span
+  continuation : Bool
+  delimiter : scanner.template.TemplateDelimiter
+  flags : scanner.template.TemplateFlags
+
 end seedbed_typescript

@@ -70,7 +70,7 @@ fn string_start(bytes: &[u8], pos: usize) -> Option<(StringQuote, usize)> {
     Some((StringQuote::Double, first))
 }
 
-fn add(flags: &StringFlags, unit: &StringUnit) -> StringFlags {
+pub(super) fn add(flags: &StringFlags, unit: &StringUnit) -> StringFlags {
     StringFlags {
         fixed: flags.fixed || matches!(unit.kind, StringUnitKind::Fixed),
         braced: flags.braced || matches!(unit.kind, StringUnitKind::Braced),

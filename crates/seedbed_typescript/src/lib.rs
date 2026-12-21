@@ -73,8 +73,9 @@ pub use crate::scanner::string_escape::{
     scan_hex_escape, scan_legacy_escape, scan_line_continuation,
 };
 pub use crate::scanner::template::{
-    TemplateDelimiter, TemplateStep, TemplateUnit, TemplateValue, replay_template_unit,
-    scan_template_escape, scan_template_step,
+    TemplateDelimiter, TemplateFlags, TemplateLiteral, TemplateStep, TemplateUnit, TemplateValue,
+    replay_template_unit, scan_no_substitution_template, scan_template_escape, scan_template_head,
+    scan_template_literal, scan_template_middle, scan_template_step, scan_template_tail,
 };
 pub use crate::scanner::trivia::{scan_leading, scan_source_start, scan_trivia};
 pub use crate::scanner::utf8::{

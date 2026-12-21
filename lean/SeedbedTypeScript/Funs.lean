@@ -8646,6 +8646,180 @@ def scanner.template.replay_template_unit
           else ok (some (scanner.template.TemplateValue.Raw span))
     | core.result.Result.Err _ => ok none
 
+/-- [seedbed_typescript::scanner::template::advance]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 180:0-204:1 -/
+def scanner.template.advance
+  (flags : scanner.template.TemplateFlags)
+  (unit : scanner.template.TemplateUnit) :
+  Result (Std.Usize × scanner.template.TemplateFlags)
+  := do
+  match unit with
+  | scanner.template.TemplateUnit.Decoded u =>
+    let sf ← scanner.string.add flags.escapes u
+    ok (u.next, { flags with escapes := sf })
+  | scanner.template.TemplateUnit.Invalid span issue =>
+    let b := core.option.Option.is_some flags.issue
+    if b
+    then ok (span.stop, flags)
+    else ok (span.stop, { flags with issue := (some issue) })
+
+/-- [seedbed_typescript::scanner::template::template_run]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 219:4-225:1 -/
+@[rust_loop]
+def scanner.template.template_run_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) (permissive : Bool)
+  (flags : scanner.template.TemplateFlags) :
+  Result (core.result.Result (scanner.template.TemplateDelimiter × Std.Usize
+    × scanner.template.TemplateFlags) error.LexError)
+  := do
+  let r ← scanner.template.scan_template_step bytes pos permissive
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | scanner.template.TemplateStep.Finish delimiter stop =>
+      ok (core.result.Result.Ok (delimiter, stop, flags))
+    | scanner.template.TemplateStep.Unit unit =>
+      let (pos1, flags1) ← scanner.template.advance flags unit
+      scanner.template.template_run_loop bytes pos1 permissive flags1
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (scanner.template.TemplateDelimiter × Std.Usize ×
+      scanner.template.TemplateFlags) (core.convert.FromSame error.LexError)
+      residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::template::template_run]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 206:0-225:1 -/
+@[reducible]
+def scanner.template.template_run
+  (bytes : Slice Std.U8) (pos : Std.Usize) (permissive : Bool) :
+  Result (core.result.Result (scanner.template.TemplateDelimiter × Std.Usize
+    × scanner.template.TemplateFlags) error.LexError)
+  := do
+  scanner.template.template_run_loop bytes pos permissive
+    {
+      escapes := { fixed := false, braced := false, hex := false },
+      issue := none
+    }
+
+/-- [seedbed_typescript::scanner::template::scan_template_literal]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 229:0-249:1
+    Visibility: public -/
+def scanner.template.scan_template_literal
+  (bytes : Slice Std.U8) (start : Std.Usize) (continuation : Bool)
+  (tagged : Bool) :
+  Result (core.result.Result (Option scanner.template.TemplateLiteral)
+    error.LexError)
+  := do
+  let «open» ← if continuation
+                   then ok 125#u8
+                   else ok 96#u8
+  let o ← scanner.match_byte bytes start «open»
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some pos =>
+    let tagged1 ← if continuation
+                    then ok tagged
+                    else ok true
+    let r ← scanner.template.template_run bytes pos tagged1
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (delimiter, stop, flags) := val
+      if tagged
+      then
+        ok (core.result.Result.Ok (some
+          { span := { start, stop }, continuation, delimiter, flags }))
+      else
+        match flags.issue with
+        | none =>
+          ok (core.result.Result.Ok (some
+            { span := { start, stop }, continuation, delimiter, flags }))
+        | some issue => ok (core.result.Result.Err issue)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.template.TemplateLiteral) (core.convert.FromSame
+        error.LexError) residual
+
+/-- [seedbed_typescript::scanner::template::template_piece]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 251:0-267:1 -/
+def scanner.template.template_piece
+  (bytes : Slice Std.U8) (pos : Std.Usize) (continuation : Bool)
+  (tagged : Bool) (delimiter : scanner.template.TemplateDelimiter) :
+  Result (core.result.Result (Option scanner.template.TemplateLiteral)
+    error.LexError)
+  := do
+  let r ←
+    scanner.template.scan_template_literal bytes pos continuation tagged
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some literal =>
+      match literal.delimiter with
+      | scanner.template.TemplateDelimiter.Backtick =>
+        match delimiter with
+        | scanner.template.TemplateDelimiter.Backtick =>
+          ok (core.result.Result.Ok val)
+        | scanner.template.TemplateDelimiter.Substitution =>
+          ok (core.result.Result.Ok none)
+      | scanner.template.TemplateDelimiter.Substitution =>
+        match delimiter with
+        | scanner.template.TemplateDelimiter.Backtick =>
+          ok (core.result.Result.Ok none)
+        | scanner.template.TemplateDelimiter.Substitution =>
+          ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.template.TemplateLiteral) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::template::scan_no_substitution_template]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 269:0-271:1
+    Visibility: public -/
+def scanner.template.scan_no_substitution_template
+  (bytes : Slice Std.U8) (pos : Std.Usize) (tagged : Bool) :
+  Result (core.result.Result (Option scanner.template.TemplateLiteral)
+    error.LexError)
+  := do
+  scanner.template.template_piece bytes pos false tagged
+    scanner.template.TemplateDelimiter.Backtick
+
+/-- [seedbed_typescript::scanner::template::scan_template_head]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 273:0-275:1
+    Visibility: public -/
+def scanner.template.scan_template_head
+  (bytes : Slice Std.U8) (pos : Std.Usize) (tagged : Bool) :
+  Result (core.result.Result (Option scanner.template.TemplateLiteral)
+    error.LexError)
+  := do
+  scanner.template.template_piece bytes pos false tagged
+    scanner.template.TemplateDelimiter.Substitution
+
+/-- [seedbed_typescript::scanner::template::scan_template_middle]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 277:0-279:1
+    Visibility: public -/
+def scanner.template.scan_template_middle
+  (bytes : Slice Std.U8) (pos : Std.Usize) (tagged : Bool) :
+  Result (core.result.Result (Option scanner.template.TemplateLiteral)
+    error.LexError)
+  := do
+  scanner.template.template_piece bytes pos true tagged
+    scanner.template.TemplateDelimiter.Substitution
+
+/-- [seedbed_typescript::scanner::template::scan_template_tail]:
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 281:0-283:1
+    Visibility: public -/
+def scanner.template.scan_template_tail
+  (bytes : Slice Std.U8) (pos : Std.Usize) (tagged : Bool) :
+  Result (core.result.Result (Option scanner.template.TemplateLiteral)
+    error.LexError)
+  := do
+  scanner.template.template_piece bytes pos true tagged
+    scanner.template.TemplateDelimiter.Backtick
+
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14
     Visibility: public -/

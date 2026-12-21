@@ -1,7 +1,7 @@
 use super::escape::hex_digit;
 use super::match_byte;
 use super::run::match_pair;
-use super::string::{DecodedUnit, Utf16Units, utf16};
+use super::string::{self, DecodedUnit, StringFlags, Utf16Units, utf16};
 use super::string_escape::{StringUnit, StringUnitKind, scan_escape_sequence, scan_legacy_escape};
 use super::utf8::scan_source_character;
 use crate::error::LexError;
@@ -165,12 +165,131 @@ pub fn replay_template_unit(bytes: &[u8], pos: usize, stop: usize) -> Option<Tem
     }
 }
 
+pub struct TemplateFlags {
+    pub escapes: StringFlags,
+    pub issue: Option<LexError>,
+}
+
+pub struct TemplateLiteral {
+    pub span: Span,
+    pub continuation: bool,
+    pub delimiter: TemplateDelimiter,
+    pub flags: TemplateFlags,
+}
+
+fn advance(flags: TemplateFlags, unit: TemplateUnit) -> (usize, TemplateFlags) {
+    match unit {
+        TemplateUnit::Decoded(u) => (
+            u.next,
+            TemplateFlags {
+                escapes: string::add(&flags.escapes, &u),
+                issue: flags.issue,
+            },
+        ),
+        TemplateUnit::Invalid { span, issue } => {
+            let first = if flags.issue.is_some() {
+                flags.issue
+            } else {
+                Some(issue)
+            };
+            (
+                span.stop,
+                TemplateFlags {
+                    escapes: flags.escapes,
+                    issue: first,
+                },
+            )
+        }
+    }
+}
+
+fn template_run(
+    bytes: &[u8],
+    mut pos: usize,
+    permissive: bool,
+) -> Result<(TemplateDelimiter, usize, TemplateFlags), LexError> {
+    let mut flags = TemplateFlags {
+        escapes: StringFlags {
+            fixed: false,
+            braced: false,
+            hex: false,
+        },
+        issue: None,
+    };
+    loop {
+        match scan_template_step(bytes, pos, permissive)? {
+            TemplateStep::Finish { delimiter, stop } => return Ok((delimiter, stop, flags)),
+            TemplateStep::Unit(unit) => (pos, flags) = advance(flags, unit),
+        }
+    }
+}
+
+type LiteralResult = Result<Option<TemplateLiteral>, LexError>;
+
+pub fn scan_template_literal(
+    bytes: &[u8],
+    start: usize,
+    continuation: bool,
+    tagged: bool,
+) -> LiteralResult {
+    let open = if continuation { b'}' } else { b'`' };
+    let Some(pos) = match_byte(bytes, start, open) else {
+        return Ok(None);
+    };
+    let (delimiter, stop, flags) = template_run(bytes, pos, !continuation || tagged)?;
+    if !tagged && let Some(issue) = flags.issue {
+        return Err(issue);
+    }
+    Ok(Some(TemplateLiteral {
+        span: Span { start, stop },
+        continuation,
+        delimiter,
+        flags,
+    }))
+}
+
+fn template_piece(
+    bytes: &[u8],
+    pos: usize,
+    continuation: bool,
+    tagged: bool,
+    delimiter: TemplateDelimiter,
+) -> LiteralResult {
+    let Some(literal) = scan_template_literal(bytes, pos, continuation, tagged)? else {
+        return Ok(None);
+    };
+    match (&literal.delimiter, delimiter) {
+        (TemplateDelimiter::Backtick, TemplateDelimiter::Backtick)
+        | (TemplateDelimiter::Substitution, TemplateDelimiter::Substitution) => Ok(Some(literal)),
+        (TemplateDelimiter::Substitution, TemplateDelimiter::Backtick)
+        | (TemplateDelimiter::Backtick, TemplateDelimiter::Substitution) => Ok(None),
+    }
+}
+
+pub fn scan_no_substitution_template(bytes: &[u8], pos: usize, tagged: bool) -> LiteralResult {
+    template_piece(bytes, pos, false, tagged, TemplateDelimiter::Backtick)
+}
+
+pub fn scan_template_head(bytes: &[u8], pos: usize, tagged: bool) -> LiteralResult {
+    template_piece(bytes, pos, false, tagged, TemplateDelimiter::Substitution)
+}
+
+pub fn scan_template_middle(bytes: &[u8], pos: usize, tagged: bool) -> LiteralResult {
+    template_piece(bytes, pos, true, tagged, TemplateDelimiter::Substitution)
+}
+
+pub fn scan_template_tail(bytes: &[u8], pos: usize, tagged: bool) -> LiteralResult {
+    template_piece(bytes, pos, true, tagged, TemplateDelimiter::Backtick)
+}
+
 #[cfg(test)]
 mod tests {
     use super::TemplateDelimiter::{Backtick, Substitution};
     use super::TemplateStep::{Finish, Unit};
     use super::{
-        TemplateUnit, TemplateValue, replay_template_unit, scan_template_escape, scan_template_step,
+        TemplateUnit, TemplateValue, replay_template_unit, scan_no_substitution_template,
+        scan_template_escape, scan_template_head, scan_template_literal, scan_template_middle,
+        scan_template_step, scan_template_tail,
     };
     use crate::Utf16Units;
     use crate::Utf16Units::{Empty, Pair, Single};
@@ -337,6 +456,96 @@ mod tests {
         }
         for bytes in [&b"x"[..], b"x\xff", b"x\\", b"x\\\xc2"] {
             assert!(replay_template_unit(bytes, 1, 3).is_none());
+        }
+    }
+
+    #[test]
+    fn exactly_one_reader_matches_each_pair_of_delimiters() {
+        for (src, selected, stop) in [
+            ("x``;", 0, 3),
+            (r"x`\`\${x}`!", 0, 10),
+            ("x`🍐${y}", 1, 8),
+            ("x}${y}", 2, 4),
+            (r"x}a\`b`;", 3, 7),
+            ("x}`;", 3, 3),
+        ] {
+            check_readers(src, selected, stop);
+        }
+    }
+
+    fn check_readers(src: &str, selected: usize, stop: usize) {
+        let readers = [
+            scan_no_substitution_template,
+            scan_template_head,
+            scan_template_middle,
+            scan_template_tail,
+        ];
+        for (i, read) in readers.iter().enumerate() {
+            let result = read(src.as_bytes(), 1, false);
+            if i != selected {
+                assert!(matches!(result, Ok(None)), "{src}");
+                continue;
+            }
+            let Ok(Some(t)) = result else {
+                panic!("expected template fragment in {src}");
+            };
+            assert_eq!((t.span.start, t.span.stop), (1, stop));
+            assert_eq!(t.continuation, i >= 2);
+            assert_eq!(matches!(t.delimiter, Backtick), matches!(i, 0 | 3));
+            assert!(t.flags.issue.is_none());
+        }
+    }
+
+    #[test]
+    fn tagged_fragments_keep_the_first_issue_and_all_valid_escape_flags() {
+        let bytes = br"x}\x41\8\u0042\u{}\u{43}${x}";
+        let Ok(Some(t)) = scan_template_middle(bytes, 1, true) else {
+            panic!("expected tagged middle");
+        };
+        assert_eq!(t.span.stop, bytes.len() - 2);
+        let flags = t.flags.escapes;
+        assert!(flags.fixed && flags.braced && flags.hex);
+        assert!(matches!(
+            t.flags.issue,
+            Some(NonOctalDecimalEscape { offset: 6 })
+        ));
+        assert!(matches!(
+            scan_template_middle(bytes, 1, false),
+            Err(NonOctalDecimalEscape { offset: 6 })
+        ));
+    }
+
+    #[test]
+    fn initial_scan_defers_invalid_escapes_but_strict_continuations_fail_immediately() {
+        assert!(matches!(
+            scan_template_head(br"`\8${", 0, false),
+            Err(NonOctalDecimalEscape { offset: 1 })
+        ));
+        assert!(matches!(
+            scan_no_substitution_template(br"`\8", 0, false),
+            Err(UnterminatedTemplate { offset: 3 })
+        ));
+        assert!(matches!(
+            scan_template_tail(br"}\8", 0, false),
+            Err(NonOctalDecimalEscape { offset: 1 })
+        ));
+        assert!(matches!(
+            scan_template_tail(br"}\8", 0, true),
+            Err(UnterminatedTemplate { offset: 3 })
+        ));
+        for tagged in [false, true] {
+            assert!(matches!(
+                scan_template_literal(b"`\\8\xff", 0, false, tagged),
+                Err(InvalidUtf8 { offset: 3 })
+            ));
+            assert!(matches!(
+                scan_template_literal(b"}\\", 0, true, tagged),
+                Err(UnexpectedEndOfText { offset: 2 })
+            ));
+            assert!(matches!(
+                scan_template_literal(b"", usize::MAX, false, tagged),
+                Ok(None)
+            ));
         }
     }
 }
