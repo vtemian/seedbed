@@ -38,12 +38,19 @@ def identifierOrKeyword : Body .identifier_or_keyword Node :=
   .choice (.tag ⟨"name", by decide⟩ (.ref .property_identifier))
     (nameLeaf ⟨"hash", by decide⟩ (tok .privateIdentifier))
 
+def propertyWord (t : Token) : Bool :=
+  t.kind == .privateIdentifier || Initial.NameRole.property.accepts t.kind
+
+def requiredProperty {r} (name : Body r Node) : Body r Node :=
+  .map Prod.snd (.seq (.validate (fun _ t =>
+    if propertyWord t || t.kind == .eof then none else some t.span.start) (.peek .normal)) (.cut name))
+
 private def metaHead (label : Alternative .meta_property) (keyword : TokenKind)
     (h : keyword ∈ [TokenKind.kwNew, .kwImport]) : Body .meta_property Node :=
   .tag label (.mapWithContext
     (fun ctx (first, _, name) => Node.inContext ctx ⟨first.span.start, name.span.stop⟩
       .metaProperty (.token keyword h (.child name .nil)))
-    (.seq (tok keyword) (.seq (tok .dot) (.cut (.ref .identifier_or_keyword)))))
+    (.seq (tok keyword) (.seq (tok .dot) (requiredProperty (.ref .identifier_or_keyword)))))
 
 def metaProperty : Body .meta_property Node :=
   .choice (metaHead ⟨"new", by decide⟩ .kwNew (by decide))

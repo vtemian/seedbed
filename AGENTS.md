@@ -149,12 +149,13 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 164 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 172 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, ordinary and tagged templates, arrays, objects, spreads, calls,
+primary expression atoms, ordinary and tagged templates, arrays, objects,
+spreads, calls, property and element access, dynamic imports,
 computed property names, binding patterns, updates, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals and yield.
-Eleven alternatives have both initial and full bodies.
+Twelve alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 490 alternatives across 132 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -162,7 +163,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors,
-member access, constructors and type arguments in expressions.
+optional chains, constructors and type arguments in expressions.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -851,8 +852,22 @@ call keep their original context. `arguments_hit` locates both
 parentheses and the inner list separately. In `f(x) (y)` the second
 suffix mark starts at the space. The second call contains the first
 call as its callee. `access_spans` and `accessSuffixes_order` prove that
-the calls and tagged templates keep the same starting byte and end
-at successive suffix boundaries.
+calls, tags, properties and bracket accesses keep the same starting
+byte and end at successive suffix boundaries.
+
+`Full.propertyAccess` accepts all word tokens and private names.
+After a dot and a line break, a name followed by another word on
+the same line causes TS1003 at the end of the dot. This includes
+`a.\nx in y` but excludes `a.\nx\nin y`. See `propertyPart_result`.
+When the name is missing at EOF, the error is before any trailing
+trivia. An unexpected token instead gets the error at its own start.
+The same missing-name rule applies after `new.` and `import.`.
+
+`elementAccess_hit` proves that the index permits `in`, both brackets
+belong to the trace and the closing bracket ends the suffix. An empty
+index gets TS1011 immediately after the opening bracket. A missing
+closing bracket gets TS1005 after trivia. Ordinary bracket access stops
+in decorator context, leaving the bracket for the enclosing rule.
 
 `Full.objectLiteral` accepts property assignments, shorthand properties
 with or without defaults, and spreads. A shorthand key must be a valid

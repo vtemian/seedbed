@@ -52,4 +52,38 @@ example : errorAt "f(x,,)" 4 := by decide +kernel
 example : errorAt "f(...)" 5 := by decide +kernel
 example : errorAt "f(x" 3 := by decide +kernel
 
+private def walk (text : String) (kinds : List Kind) : Bool :=
+  match expr text with
+  | .hit n q _ => q == text.length && n.preorder.map Node.kind == kinds
+  | _ => false
+
+example : walk "super[k].f`a`(x).#p"
+    [.propertyAccessExpression, .callExpression, .taggedTemplateExpression, .propertyAccessExpression,
+     .elementAccessExpression, .superKeyword, .identifier, .identifier, .noSubstitutionTemplateLiteral,
+     .identifier, .privateIdentifier] := by decide +kernel
+
+example : walk "import('m',opts).default" [.propertyAccessExpression, .callExpression,
+    .importKeyword, .stringLiteral, .identifier, .identifier] := by decide +kernel
+example : walk "import.meta.url" [.propertyAccessExpression, .metaProperty, .identifier,
+    .identifier] := by decide +kernel
+example : walk "new.target[k]" [.elementAccessExpression, .metaProperty, .identifier,
+    .identifier] := by decide +kernel
+
+example : (match (Initial.run grammar (Initial.ascii "f.x[k]") 48 .left_hand_side
+    restricted 0 : Initial.Reply Node) with
+    | .hit n 3 _ => n.kind == .propertyAccessExpression && n.flags.decorator
+    | _ => false) = true := by decide +kernel
+
+example : (match (Initial.run grammar (Initial.ascii "a[k in xs,i]") 48 .left_hand_side
+    ⟨.ts, { allowIn := false }⟩ 0 : Initial.Reply Node) with
+    | .hit n 12 tr => n.preorder.map (fun x => x.flags.disallowIn) ==
+        [true, true] ++ List.replicate 7 false &&
+      tr.marks.contains ⟨.element_access, "brackets", 1, 12⟩
+    | _ => false) = true := by decide +kernel
+
+example : walk "a.\nx" [.propertyAccessExpression, .identifier, .identifier] := by decide +kernel
+example : errorAt "a.\nx in y" 2 := by decide +kernel
+example : errorAt "a[ ]" 2 := by decide +kernel
+example : errorAt "a[1" 3 := by decide +kernel
+
 end Spec.TypeScript.Full.CallExamples

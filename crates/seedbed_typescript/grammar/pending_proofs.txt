@@ -66,6 +66,7 @@ full/conditional_expression.binary
 full/expression.assignment
 full/left_hand_side.call
 full/left_hand_side.primary
+full/left_hand_side.property
 full/multiplicative.divide
 full/multiplicative.operand
 full/primary_expression.group

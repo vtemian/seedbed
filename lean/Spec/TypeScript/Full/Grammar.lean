@@ -73,6 +73,8 @@ def grammar : Grammar Value
   | .initializer => some initializer
   | .argument => some argument
   | .arguments => some arguments
+  | .property_access => some propertyAccess
+  | .element_access => some elementAccess
   | .property_name => some propertyName
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
@@ -99,7 +101,7 @@ def grammar : Grammar Value
 def ranks : Ranks where
   rank := fun
     | .terminator | .super_expression | .identifier_or_keyword => 1
-    | .primary_expression | .property_name | .binding_name => 1
+    | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .property => 2
     | .binding_element | .binding_property => 2
     | .update_expression | .property_list => 3

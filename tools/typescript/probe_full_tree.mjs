@@ -148,6 +148,9 @@ const expressionIds = new Set([
   'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
   'array_element.assignment', 'array_element.elision', 'array_element.spread', 'spread_element.dots',
   'left_hand_side.call', 'arguments.parentheses', 'argument.assignment', 'argument.spread',
+  'left_hand_side.property', 'property_access.name', 'property_access.private',
+  'left_hand_side.element', 'element_access.brackets', 'left_hand_side.import',
+  'left_hand_side.import_meta', 'primary_expression.new_target',
   'primary_expression.object', 'object_literal.braces', 'property_list.list',
   'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
   'property_name.computed', 'computed_name.brackets',
@@ -180,6 +183,18 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
     if (call && n.kind === k.OpenParenToken) {
       mark('left_hand_side.call', n.pos, n.parent.end)
       mark('arguments.parentheses', n.pos, n.parent.end)
+    } else if (call && n.kind === k.ImportKeyword) {
+      mark('left_hand_side.import', n.pos, n.end)
+    } else if (ts.isMetaProperty(n)) {
+      mark(n.keywordToken === k.ImportKeyword ? 'left_hand_side.import_meta' : 'primary_expression.new_target',
+        n.pos, n.end)
+    } else if (ts.isPropertyAccessExpression(n.parent) && n.kind === k.DotToken) {
+      mark('left_hand_side.property', n.pos, n.parent.end)
+      const { name } = n.parent
+      mark(ts.isPrivateIdentifier(name) ? 'property_access.private' : 'property_access.name', name.pos, name.end)
+    } else if (ts.isElementAccessExpression(n.parent) && n.kind === k.OpenBracketToken) {
+      mark('left_hand_side.element', n.pos, n.parent.end)
+      mark('element_access.brackets', n.pos, n.parent.end)
     }
     const array = ts.isArrayLiteralExpression(n.parent) && n.parent.elements.includes(n)
     if (array || (call && n.parent.arguments.includes(n))) {

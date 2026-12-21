@@ -1,3 +1,4 @@
+import Spec.TypeScript.EvalPeek
 import Spec.TypeScript.Full.ExpressionEval
 import Spec.TypeScript.Full.Traversal
 
@@ -11,6 +12,12 @@ theorem call_children (ctx : Context) (head : Node) (args : Items Node) (stop : 
 
 theorem tagged_children (ctx : Context) (head template : Node) (stop : Nat) :
     (Suffix.apply ctx head ⟨.tagged template, stop⟩).children = [head, template] := by rfl
+
+theorem property_children (ctx : Context) (head name : Node) (stop : Nat) :
+    (Suffix.apply ctx head ⟨.property name, stop⟩).children = [head, name] := by rfl
+
+theorem element_children (ctx : Context) (head index : Node) (stop : Nat) :
+    (Suffix.apply ctx head ⟨.element index, stop⟩).children = [head, index] := by rfl
 
 theorem Suffix.apply_span (ctx : Context) (head : Node) (s : Suffix) :
     (s.apply ctx head).span = ⟨head.span.start, s.stop⟩ := by
@@ -28,8 +35,8 @@ theorem access_spans (ctx : Context) (head : Node) (xs : List Suffix) :
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {tr : Derivation} {args : Delimited}
 
-private theorem paren_hit {kind : TokenKind} {t : Token}
-    (hit : eval src call ctx pos (tok (r := .arguments) kind) = .hit t stop tr) :
+private theorem delimiter_hit {r : Rule} {kind : TokenKind} {t : Token}
+    (hit : eval src call ctx pos (tok (r := r) kind) = .hit t stop tr) :
     scan src pos .normal ctx.mode = .ok t ∧ t.kind = kind ∧ stop = t.span.stop ∧
       tr = { tokens := [t] } := by
   rw [tok, eval] at hit
@@ -39,6 +46,20 @@ private theorem paren_hit {kind : TokenKind} {t : Token}
     split at hit
     next hk => cases hit; exact ⟨hs, hk.1, rfl, rfl⟩
     · contradiction
+
+theorem requiredRight_hit {r : Rule} {kind : TokenKind} {t : Token}
+    (hit : eval src call ctx pos (requiredRight (r := r) kind) = .hit t stop tr) :
+    scan src pos .normal ctx.mode = .ok t ∧ t.kind = kind ∧ stop = t.span.stop ∧
+      tr = { tokens := [t] } := by
+  obtain ⟨⟨_, _⟩, h, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨_, _, _, hv, ht, rfl⟩ := eval_seq_hit.mp h
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
+  exact delimiter_hit ht
+
+theorem requiredRight_error {r : Rule} {kind : TokenKind} {t : Token}
+    (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind ≠ kind) :
+    eval src call ctx pos (requiredRight (r := r) kind) = .fail (.syntaxError t.span.start) := by
+  simp [requiredRight, eval, hs, hk]
 
 theorem arguments_hit (hit : eval src call ctx pos arguments = .hit args stop tr) :
     args.span.stop = stop ∧ ∃ left right inner,
@@ -51,11 +72,43 @@ theorem arguments_hit (hit : eval src call ctx pos arguments = .hit args stop tr
   obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
   obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
-  obtain ⟨hs, hk, rfl, rfl⟩ := paren_hit hl
-  obtain ⟨ht, hu, rfl, rfl⟩ := paren_hit hr
+  obtain ⟨hs, hk, rfl, rfl⟩ := delimiter_hit hl
+  obtain ⟨ht, hu, rfl, rfl⟩ := delimiter_hit hr
   have hm := (commaItems_span hi).1
   exact ⟨rfl, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, rfl,
     congrArg Span.start hm, by simpa [hm] using hi, rfl⟩
+
+theorem propertyPart_result {part : Body .property_access Node} {name : Node} {t next : Token}
+    (label : Alternative .property_access) (ha : enabled _ label ctx = true)
+    (hs : scan src pos .normal ctx.mode = .ok t)
+    (hn : eval src call ctx pos part = .hit name stop tr)
+    (ht : scan src stop .normal ctx.mode = .ok next) :
+    eval src call ctx pos (propertyPart label part) =
+      if t.precedingLineBreak && !next.precedingLineBreak && propertyWord next then .fail .miss
+      else .hit name stop { tr with marks := ⟨.property_access, label.val, pos, stop⟩ :: tr.marks } := by
+  cases hb : t.precedingLineBreak <;> simp [propertyPart, eval, ha, hs, hn, ht, hb, Derivation.append]
+  cases next.precedingLineBreak <;> cases propertyWord next <;> rfl
+
+theorem elementAccess_hit {index : Node}
+    (hit : eval src call ctx pos elementAccess = .hit index stop tr) :
+    ∃ left q right inner, scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftBracket ∧
+      call .expression (ctx.enter .allowIn) left.span.stop = .hit index q inner ∧
+      scan src q .normal ctx.mode = .ok right ∧ right.kind = .rightBracket ∧
+      stop = right.span.stop ∧ tr = ⟨left :: (inner.tokens ++ [right]),
+        ⟨.element_access, "brackets", pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
+  obtain ⟨_, q, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
+  obtain ⟨hs, hk, rfl, rfl⟩ := delimiter_hit hl
+  obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
+  exact ⟨e.left, q, e.right, inner, hs, hk, hi, ht, hu, rfl, by simp [Derivation.append]⟩
+
+theorem elementSuffix_decorator {r : Rule} (label : Alternative r) (hd : ctx.flags.decorator = true) :
+    eval src call ctx pos (elementSuffix label) = .fail .miss := by
+  rw [elementSuffix, eval_tag]
+  split
+  · simp [eval, hd, markReply]
+  · rfl
 
 theorem callSuffix_hit
     (hit : eval src (run grammar src d) ctx pos callSuffix = .hit args stop tr) :

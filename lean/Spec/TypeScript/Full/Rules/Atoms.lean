@@ -16,11 +16,15 @@ def primaryAtom : Body .primary_expression Node :=
         (.choice (.tag ⟨"private", by decide⟩ (.ref .private_name))
           (.tag ⟨"name", by decide⟩ (.ref .identifier_reference)))))
 
+def metaStart {r} (label : Alternative r) (keyword : TokenKind) : Body r Node :=
+  .tag label (.map Prod.snd (.seq (nextKind keyword) (.ref .meta_property)))
+
 def primaryExpression : Body .primary_expression Node :=
   .choice parenthesizedExpression
     (.choice (.tag ⟨"array", by decide⟩ (.ref .array_literal))
       (.choice (.tag ⟨"object", by decide⟩ (.ref .object_literal))
-        (.choice (.tag ⟨"template", by decide⟩ (.ref .template_expression)) primaryAtom)))
+        (.choice (.tag ⟨"template", by decide⟩ (.ref .template_expression))
+          (.choice (metaStart ⟨"new_target", by decide⟩ .kwNew) primaryAtom))))
 
 def propertyLiterals : List (Leaf .property_name) :=
   [numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,

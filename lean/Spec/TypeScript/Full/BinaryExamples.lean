@@ -49,8 +49,12 @@ example : errorAt "a+" 2 := by decide +kernel
 example : errorAt "a**" 3 := by decide +kernel
 example : errorAt "super" 5 := by decide +kernel
 example : (match parse "super.x" with
-    | .hit n 5 ⟨[t], marks⟩ => n.kind == .superKeyword && t.kind == .kwSuper &&
-        marks.contains ⟨.left_hand_side, "super", 0, 5⟩
+    | .hit n 7 ⟨tokens, marks⟩ =>
+        n.preorder.map Node.kind == [.propertyAccessExpression, .superKeyword, .identifier] &&
+        tokens.map Token.kind == [.kwSuper, .dot, .identifier] &&
+        marks.contains ⟨.left_hand_side, "super", 0, 5⟩ &&
+        marks.contains ⟨.left_hand_side, "property", 5, 7⟩ &&
+        marks.contains ⟨.property_access, "name", 6, 7⟩
     | _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.BinaryExamples

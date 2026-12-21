@@ -1,8 +1,4 @@
 concise_body.block
-element_access.brackets
-left_hand_side.element
-left_hand_side.import
-left_hand_side.import_meta
 left_hand_side.instantiation
 left_hand_side.non_null
 left_hand_side.optional
@@ -15,12 +11,9 @@ member_expression.tagged
 new_expression.arguments
 new_expression.constructor
 primary_expression.new
-primary_expression.new_target
 property.getter
 property.method
 property.setter
-property_access.name
-property_access.private
 relational.as
 relational.satisfies
 type_arguments_in_expression.binary
