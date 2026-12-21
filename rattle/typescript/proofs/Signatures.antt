@@ -692,50 +692,71 @@ parser-types-parse_mapped-returns-in_err-expect-clause-derivation known =
     (method.bad-left {p = known.borrow-bump.new} {q = known.borrow-mapped_modifier.new}
         (grind) (grind) (grind), tt)
 
+pub parser-types-parse_mapped-prove :
+    needs.parser-types-parse_mapped-prove-goal
+parser-types-parse_mapped-prove known =
+    let param = links.mapped-parameter-result known.mapped_parameter.ensures.derivation known.in_ok-mapped_parameter.is in
+    ((known.borrow-bump.new, known.borrow-mapped_modifier.new, known.borrow-expect.new,
+        grind, grind, grind, param.0), param.1)
+
+pub parser-types-parse_mapped-prove-2 :
+    needs.parser-types-parse_mapped-prove-2-goal
+parser-types-parse_mapped-prove-2 known =
+    ((known.borrow-mapped_parameter.new, known.prove.0, λ h. (known.borrow-eat.new, grind, grind), grind),
+        (known.prove.1, λ h. grind))
+
+pub parser-types-parse_mapped-prove-3 :
+    needs.parser-types-parse_mapped-prove-3-goal
+parser-types-parse_mapped-prove-3 known =
+    ((known.if-eat.p, known.borrow-expect-2.new, known.prove-2.0, grind, grind), known.prove-2.1)
+
 pub parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-mapped_parameter-clause-derivation known =
+    let param : links.MappedParameter known.borrow-expect.new known.args.p.new (Err known.in_err-mapped_parameter.field-0) =
+        grind in
     (method.bad-parameter {p = known.borrow-bump.new} {q = known.borrow-mapped_modifier.new}
-        {t = known.borrow-expect.new} (grind) (grind) (grind) (grind), tt)
+        {t = known.borrow-expect.new} (grind) (grind) (grind) param.0, param.1)
 
 pub parser-types-parse_mapped-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-parse_type-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-parse_type-clause-derivation known =
-    (method.bad-remap {p = known.borrow-eat.new} known.prove (grind) (grind) (grind), tt)
+    (method.bad-remap {p = known.borrow-eat.new} known.prove.0 (grind) (grind) (grind),
+        (known.prove.1, grind))
 
 pub parser-types-parse_mapped-returns-in_err-expect-2-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-expect-2-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-expect-2-clause-derivation known =
-    (method.bad-right known.prove-2 (grind), tt)
+    (method.bad-right known.prove-2.0 (grind), known.prove-2.1)
 
 pub parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-mapped_modifier-2-clause-derivation known =
-    (method.bad-optional {q = known.borrow-expect-2.new} known.prove-2 (grind) (grind), tt)
+    (method.bad-optional {q = known.borrow-expect-2.new} known.prove-2.0 (grind) (grind), known.prove-2.1)
 
 pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-parse_annotation-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-parse_annotation-clause-derivation known =
-    (method.bad-value known.prove-3 (grind), tt)
+    (method.bad-value known.prove-3.0 (grind), (known.prove-3.1, grind))
 
 pub parser-types-parse_mapped-returns-in_err-semi-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-semi-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-semi-clause-derivation known =
-    (method.bad-separator {p = known.borrow-parse_annotation.new} known.prove-3 (grind) (grind), tt)
+    (method.bad-separator {p = known.borrow-parse_annotation.new} known.prove-3.0 (grind) (grind), (known.prove-3.1, grind))
 
 pub parser-types-parse_mapped-returns-in_err-parse_members-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-parse_members-clause-derivation-goal
 parser-types-parse_mapped-returns-in_err-parse_members-clause-derivation known =
     let members = links.members-result known.parse_members.ensures.derivation known.in_err-parse_members.is in
     (method.mapped-members {p = known.borrow-parse_annotation.new} {q = known.borrow-semi.new}
-        known.prove-3 (grind) (grind) members.0 (grind), members.1)
+        known.prove-3.0 (grind) (grind) members.0 (grind), ((known.prove-3.1, grind), members.1))
 
 pub parser-types-parse_mapped-returns-clause-derivation :
     needs.parser-types-parse_mapped-returns-clause-derivation-goal
 parser-types-parse_mapped-returns-clause-derivation known =
     let members = links.members-result known.parse_members.ensures.derivation known.in_ok-parse_members.is in
     (method.mapped-members {p = known.borrow-parse_annotation.new} {q = known.borrow-semi.new}
-        known.prove-3 (grind) (grind) members.0 (grind), members.1)
+        known.prove-3.0 (grind) (grind) members.0 (grind), ((known.prove-3.1, grind), members.1))
 
 pub parser-declaration-type_declaration-returns-then-at-clause-derivation :
     needs.parser-declaration-type_declaration-returns-then-at-clause-derivation-goal

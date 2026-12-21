@@ -887,16 +887,35 @@ abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → methods.TypeBody a b r 
 TypeBodyCalls (methods.missing-open _) = empty
 TypeBodyCalls (methods.opened _ members) = MembersCalls members
 
+abbrev pub MappedParameterCalls : {a b : Parser} {r : Step} → ty.MappedParameter a b r → Calls
+MappedParameterCalls (ty.bad-name _) = empty
+MappedParameterCalls (ty.missing-in _ _) = empty
+MappedParameterCalls (ty.constraint {q = q} {x} {r = r} _ _ _ _) = one (typed true q x r)
+
+abbrev pub MappingCalls : {a x : Parser} → methods.Mapping a x → Calls
+MappingCalls d = MappedParameterCalls d.6
+
+abbrev pub MappedKeyCalls : {a y : Parser} → methods.MappedKey a y → Calls
+MappedKeyCalls {a} {y} d = both (MappingCalls {a = a} d.1)
+    (guarded d.0.token.kind 130 (λ h. one (typed true (d.2 h).0 y (Ok tt))))
+
+abbrev pub MappedValueCalls : {a z : Parser} → methods.MappedValue a z → Calls
+MappedValueCalls {a} d = MappedKeyCalls {a = a} d.2
+
 abbrev pub MappedCalls : {m : Mark} {a b : Parser} {r : Step} → methods.Mapped m a b r → Calls
 MappedCalls (methods.bad-readonly _ _) = empty
 MappedCalls (methods.bad-left _ _ _) = empty
-MappedCalls (methods.bad-parameter _ _ _ _) = empty
-MappedCalls (methods.bad-remap _ _ _ _) = empty
-MappedCalls (methods.bad-right _ _) = empty
-MappedCalls (methods.bad-optional _ _ _) = empty
-MappedCalls (methods.bad-value _ _) = empty
-MappedCalls (methods.bad-separator _ _ _) = empty
-MappedCalls (methods.mapped-members _ _ _ members _) = MembersCalls members
+MappedCalls (methods.bad-parameter _ _ _ d) = MappedParameterCalls d
+MappedCalls {a = a} (methods.bad-remap {p = p} {b} {e} h _ _ _) =
+    both (MappingCalls {a = a} h) (one (typed true p b (Err e)))
+MappedCalls {a = a} (methods.bad-right h _) = MappedKeyCalls {a = a} h
+MappedCalls {a = a} (methods.bad-optional h _ _) = MappedKeyCalls {a = a} h
+MappedCalls {a = a} (methods.bad-value {z} {b} {e} h _) =
+    both (MappedValueCalls {a = a} h) (one (annotation true false z b (Err e)))
+MappedCalls {a = a} (methods.bad-separator {z} {p} h _ _) =
+    both (MappedValueCalls {a = a} h) (one (annotation true false z p (Ok tt)))
+MappedCalls {a = a} (methods.mapped-members {z} {p} h _ _ members _) =
+    both (both (MappedValueCalls {a = a} h) (one (annotation true false z p (Ok tt)))) (MembersCalls members)
 
 abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
 EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
@@ -1870,6 +1889,22 @@ TypeBody a b r = (d : methods.TypeBody a b r) × Satisfied (TypeBodyCalls d)
 
 pub members-result : {a b : Parser} {r s : Step} → Members a b r → r ≡ s → Members a b s
 members-result d h = rw (← h) d
+
+abbrev pub MappedParameter : Parser → Parser → Step → Type 0
+MappedParameter a b r = (d : ty.MappedParameter a b r) × Satisfied (MappedParameterCalls d)
+
+pub mapped-parameter-result : {a b : Parser} {r s : Step} →
+    MappedParameter a b r → r ≡ s → MappedParameter a b s
+mapped-parameter-result d h = rw (← h) d
+
+abbrev pub Mapping : Parser → Parser → Type 0
+Mapping a x = (d : methods.Mapping a x) × Satisfied (MappingCalls {a = a} d)
+
+abbrev pub MappedKey : Parser → Parser → Type 0
+MappedKey a y = (d : methods.MappedKey a y) × Satisfied (MappedKeyCalls {a = a} d)
+
+abbrev pub MappedValue : Parser → Parser → Type 0
+MappedValue a z = (d : methods.MappedValue a z) × Satisfied (MappedValueCalls {a = a} d)
 
 abbrev pub Mapped : Mark → Parser → Parser → Step → Type 0
 Mapped m a b r = (d : methods.Mapped m a b r) × Satisfied (MappedCalls d)

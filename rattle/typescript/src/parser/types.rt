@@ -1164,7 +1164,7 @@ fn mapped_modifier(p: &mut Parser, kind: usize) -> Step
 
 #[total]
 fn mapped_parameter(p: &mut Parser) -> Step
-    ensures derivation { ty.MappedParameter p.old p.new result }
+    ensures derivation { links.MappedParameter p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -1188,14 +1188,14 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     mapped_modifier(p, READONLY_KW)?;
     p.expect(OPEN_BRACKET)?;
     mapped_parameter(p)?;
-    prove! { method.Mapping args.p.old p.old };
+    prove! { links.Mapping args.p.old p.old };
     if p.eat(AS_KW) {
         parse_type(p, true)?;
     }
-    prove! { method.MappedKey args.p.old p.old };
+    prove! { links.MappedKey args.p.old p.old };
     p.expect(CLOSE_BRACKET)?;
     mapped_modifier(p, QUESTION)?;
-    prove! { method.MappedValue args.p.old p.old };
+    prove! { links.MappedValue args.p.old p.old };
     parse_annotation(p, true)?;
     p.semi()?;
     parse_members(p)?;

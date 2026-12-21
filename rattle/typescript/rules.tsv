@@ -88,7 +88,7 @@ parse_type_parameters	composition	derivation=Signatures.GenericList	Child type a
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Generic bounds, mapped types and JSDoc children inside projected types
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Generic bounds, JSDoc children and recursive type uniqueness
 type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic bounds and defaults, contextual scans and JSDoc functions
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
@@ -112,8 +112,8 @@ parse_tuple	composition	derivation=Links.Tuple	Deterministic lookahead and the m
 parse_tuple_member	composition	derivation=Links.TupleMember	Deterministic label and argument lookahead
 parse_tuple_type	composition	derivation=Links.TupleValue	Exact nullable type syntax and deterministic type parsing
 mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
-mapped_parameter	composition	derivation=Types.MappedParameter	Constraint type body and enclosing mapped context
-parse_mapped	composition	derivation=Links.Mapped	Constraint, remapping and value type bodies, nested member annotations
+mapped_parameter	composition	derivation=Links.MappedParameter	Constraint derivation uniqueness and key selection
+parse_mapped	composition	derivation=Links.Mapped	Nested member completeness and lookahead determinism
 parse_type_body	composition	derivation=Links.TypeBody	Members depend on parameter and type contracts, caller chooses enclosing node
 parse_members	composition	derivation=Links.Members	Nested member completeness and incoming context
 parse_index_signature	composition	derivation=Links.IndexSignature	Parameter binding children, nested types and caller selection
