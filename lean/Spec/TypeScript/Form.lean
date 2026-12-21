@@ -27,7 +27,13 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | cut {α} (a : Form Out owner α) : Form Out owner α
   | many {α} (a : Form Out owner α) : Form Out owner (List α)
 
-abbrev Grammar (Out : Rule → Type) := (r : Rule) → Option (Form Out r (Out r))
+abbrev Grammar.body (Out : Rule → Type) (r : Rule) := Form Out r (Out r)
+
+abbrev Grammar (Out : Rule → Type) := (r : Rule) → Option (Grammar.body Out r)
+
+def action {Out : Rule → Type} {r : Rule} {α : Type} (a : Alternative r)
+    (build : α → Out r) (children : Form Out r α) : Grammar.body Out r :=
+  .tag a (.map build children)
 
 structure Mark where
   rule : Rule

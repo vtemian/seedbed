@@ -10,14 +10,13 @@ private def attachedArguments : Body .type Delimited :=
   let opening := Form.guard (fun _ t => !t.precedingLineBreak) (.tok .typeDelimiter .less)
   .map Prod.snd (.look opening ⋄ .ref .type_arguments)
 
-private def typeRule : Body .type Node :=
+private def typeRule : Grammar.body Value .type :=
   .choice
-    (.tag ⟨"number", by decide⟩
-      (.map (fun t => .mk t.span .numberKeyword) (tok .kwNumber)))
-    (.tag ⟨"reference", by decide⟩
-      (.map (fun (name, args, stop) =>
+    (action ⟨"number", by decide⟩ (fun t => .mk t.span .numberKeyword) (tok .kwNumber))
+    (action ⟨"reference", by decide⟩
+      (fun (name, args, stop) =>
         .mk ⟨name.span.start, stop⟩ (.typeReference name (args.map Delimited.items)))
-        (identAs .genericType ⋄ opt attachedArguments ⋄ .here)))
+      (identAs .genericType ⋄ opt attachedArguments ⋄ .here))
 
 def typeArgument : Body .type_arguments Node :=
   let reserved := Form.guard (fun _ t => !NameRole.ordinary.accepts t.kind)
@@ -25,12 +24,11 @@ def typeArgument : Body .type_arguments Node :=
   let start := Form.guard (fun _ hit => hit.isNone) (opt (.look reserved))
   .map Prod.snd (start ⋄ .ref .type)
 
-private def typeArguments : Body .type_arguments Delimited :=
-  .tag ⟨"list", by decide⟩
-    (.map (fun (left, first, rest, stop, right) =>
-      delimited left right stop (first :: rest.map Prod.snd))
-      (.tok .typeDelimiter .less ⋄ typeArgument ⋄ .many (tok .comma ⋄ typeArgument) ⋄
-       .here ⋄ .tok .typeDelimiter .greater))
+private def typeArguments : Grammar.body Value .type_arguments :=
+  action ⟨"list", by decide⟩
+    (fun (left, first, rest, stop, right) => delimited left right stop (first :: rest.map Prod.snd))
+    (.tok .typeDelimiter .less ⋄ typeArgument ⋄ .many (tok .comma ⋄ typeArgument) ⋄
+     .here ⋄ .tok .typeDelimiter .greater)
 
 private def annotation : Body .annotation Node :=
   .tag ⟨"colon", by decide⟩ (.map Prod.snd (tok .colon ⋄ .ref .type))

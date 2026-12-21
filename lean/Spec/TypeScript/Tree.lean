@@ -55,30 +55,42 @@ structure Delimited where
   items : Items Node
   deriving Repr
 
-abbrev Value : Rule → Type
-  | .file => Items Node
-  | .type_arguments | .type_parameters | .parameter_list => Delimited
-  | .white_space | .line_terminator | .line_terminator_sequence => Nat
-  | .conflict_marker => Nat
-  | .source_character | .utf8_sequence | .duplicate_jsx_attribute => Empty
-  | .source_start | .single_line_comment | .multi_line_comment | .trivia => Empty
-  | .unicode_escape | .identifier_start | .identifier_part => Empty
-  | .identifier_name | .private_identifier | .jsx_identifier | .keyword | .contextual_word => Empty
+inductive ResultKind where
+  | node | items | delimited | lexical | check
+  deriving DecidableEq, Repr
+
+abbrev ResultKind.denote : ResultKind → Type
+  | .node => Node
+  | .items => Items Node
+  | .delimited => Delimited
+  | .lexical | .check => Empty
+
+abbrev resultKind : Rule → ResultKind
+  | .file => .items
+  | .type_arguments | .type_parameters | .parameter_list => .delimited
+  | .duplicate_jsx_attribute => .check
+  | .source_character | .utf8_sequence | .conflict_marker
+  | .white_space | .line_terminator | .line_terminator_sequence => .lexical
+  | .source_start | .single_line_comment | .multi_line_comment | .trivia => .lexical
+  | .unicode_escape | .identifier_start | .identifier_part => .lexical
+  | .identifier_name | .private_identifier | .jsx_identifier | .keyword | .contextual_word => .lexical
   | .digits | .decimal_integer | .fraction | .exponent | .binary_integer | .octal_integer
-  | .hex_integer | .legacy_integer | .bigint | .numeric_literal => Empty
+  | .hex_integer | .legacy_integer | .bigint | .numeric_literal => .lexical
   | .line_continuation | .legacy_escape | .hex_escape | .escape_sequence
-  | .string_character | .string_literal => Empty
+  | .string_character | .string_literal => .lexical
   | .punctuator | .optional_chain_punctuator | .division_punctuator
-  | .type_open | .type_close | .type_prefix => Empty
-  | .regexp_escape | .regexp_class | .regexp_body | .regexp_flags | .regexp_literal => Empty
+  | .type_open | .type_close | .type_prefix => .lexical
+  | .regexp_escape | .regexp_class | .regexp_body | .regexp_flags | .regexp_literal => .lexical
   | .template_escape | .no_substitution_template | .template_head
-  | .template_middle | .template_tail => Empty
-  | .jsx_text | .jsx_attribute_string | .jsx_delimiter => Empty
+  | .template_middle | .template_tail => .lexical
+  | .jsx_text | .jsx_attribute_string | .jsx_delimiter => .lexical
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .left_hand_side | .primary_expression | .jsx_self_closing_element
-  | .jsx_attribute | .concise_body => Node
+  | .jsx_attribute | .concise_body => .node
+
+abbrev Value (r : Rule) : Type := (resultKind r).denote
 
 abbrev Body (r : Rule) := Form Value r
 

@@ -29,10 +29,10 @@ private def expressionStatement : Body .statement Node :=
       .mk ⟨value.span.start, semi.span.stop⟩ (.expressionStatement value))
       (.ref .expression ⋄ .cut (tok .semicolon)))
 
-private def elements : Body .file (Items Node) :=
-  .tag ⟨"elements", by decide⟩
-    (.map (fun (start, statements, stop) => ⟨⟨start, stop⟩, statements, false⟩)
-      (.here ⋄ .many (.ref .statement) ⋄ .here))
+private def elements : Grammar.body Value .file :=
+  action ⟨"elements", by decide⟩
+    (fun (start, statements, stop) => ⟨⟨start, stop⟩, statements, false⟩)
+    (.here ⋄ .many (.ref .statement) ⋄ .here)
 
 def grammar : Grammar Value
   | .file => some elements
