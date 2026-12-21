@@ -66,6 +66,7 @@ const lexical = [
   ['bigintFraction', 1353], ['numericSeparator', 6188], ['consecutiveNumericSeparators', 6189],
   ['unterminatedString', 1002], ['unterminatedTemplate', 1160], ['unicodeOutOfRange', 1198],
   ['legacyOctalEscape', 1487], ['nonOctalDecimalEscape', 1488],
+  ['unexpectedJsxRightBrace', 1381], ['unexpectedJsxGreater', 1382],
 ]
 assert.equal(lexical.length, Object.keys(scannerDiagnostics).length)
 assert.deepEqual(Object.fromEntries(lexical.map(([error, code]) => [code, error])), scannerDiagnostics)

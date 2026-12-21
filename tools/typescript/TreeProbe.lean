@@ -92,7 +92,7 @@ def replyJson (src : Source) (parsed : Reply Node) (checked : Option Json := non
     | .digitExpected | .binaryDigitExpected | .octalDigitExpected | .hexDigitExpected
     | .identifierAfterNumber | .bigintExponent | .bigintFraction
     | .unterminatedString | .unicodeOutOfRange | .legacyOctalEscape | .nonOctalDecimalEscape
-    | .unterminatedTemplate =>
+    | .unterminatedTemplate | .unexpectedJsxRightBrace | .unexpectedJsxGreater =>
       return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")

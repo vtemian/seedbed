@@ -89,6 +89,7 @@ inductive DiagnosticKind where
   | identifierAfterNumber | bigintExponent | bigintFraction
   | unterminatedString | unicodeOutOfRange | legacyOctalEscape | nonOctalDecimalEscape
   | unterminatedTemplate
+  | unexpectedJsxRightBrace | unexpectedJsxGreater
   deriving DecidableEq, Repr
 
 structure Diagnostic where

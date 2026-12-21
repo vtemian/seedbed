@@ -309,9 +309,27 @@ trivia, including inside a block comment.
 The compiler accepts NUL in strings, comments and JSX text. An ordinary source NUL
 is `unexpectedByte` (TS1127). In both modes the scanner reads `<!--` as `<`, `!`, `--`
 and `-->` as `--`, `>`. At statement start `<!--x` gets TS1110 in TS and TS1109 in
-TSX. Both modes accept `x<!--y;` and `x-->y;` as expressions. JSX child text keeps
-spaces and comment spellings verbatim. The punctuation and JSX text cases remain
-compiler probes in `tools/typescript/probe_trivia.mjs` until those productions land.
+TSX. Both modes accept `x<!--y;` and `x-->y;` as expressions.
+`tools/typescript/probe_trivia.mjs` checks the compiler's answers.
+
+Lean's `jsxDelimiter` chooses between `</`, `<` and `{` in child position.
+It takes `</` even in `</*`. A conflict marker starting with `<` is TS1185
+when reached inside a text run. At the start of a child the delimiter wins.
+`jsxText` preserves spaces, line endings, entities and comment spellings.
+Raw `}` and `>` give TS1381 and TS1382 at the offending byte.
+
+After an opening tag or expression, `jsxText_whitespace` proves that the
+Lean flag is true exactly when the text consists entirely of whitespace
+and includes a line break. A direct scan at byte zero also models the
+compiler's use of UTF-16 position zero to mean no non-space seen yet.
+It flags `x\n` and `π\n` as whitespace and treats `🍐\n` as ordinary text.
+See `tools/typescript/probe_jsx_text.mjs` for both starting positions.
+
+Immediately after an attribute's equals sign, `jsxAttributeString` reads
+raw bytes through the first matching quote. Escapes and entities keep their
+spelling, and line breaks are legal. With a space or comment before the
+quote the compiler falls back to ordinary string scanning.
+`tools/typescript/probe_jsx_attributes.mjs` checks both values and spans.
 
 The independent identifier data in `Spec.TypeScript.Lexical.UnicodeData` comes from
 [Unicode 15.1.0 DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt)
