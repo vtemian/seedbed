@@ -1045,6 +1045,12 @@ expression derivations choose the same alternative. This includes
 `async function` on one line and reserved words. Changing the
 lookahead after `async` to `class` failed the derivation check.
 
+[PrimaryProof](specs/PrimaryProof.antt) proves that each selected primary expression has a
+unique result and outgoing parser, including the node sequence and errors. The proof uses
+child agreements for recursive constructors, groups, collections, functions, classes and
+templates. Changing the implementation to close a meta-property as a parenthesized
+expression failed the derivation and tree proofs.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
