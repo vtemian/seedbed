@@ -1338,6 +1338,11 @@ function generatedFixtures(test, recovery = false) {
         '\\u0061\\u{62}', '\\u{61}\\u0062', '\\u{30}', '\\u{2D}', '\\u{61', '\\u{', 'x\\u{0}'
       ].entries()) example('numeric-escape-' + j + '-' + i, start + escape + ';', 1)
     }
+    for (const [i, text] of [
+      '00', '07', '070', '00.5', '01n', '01e2', '01_3', '00n;', '0778', '0009;', '08', '08n',
+      '08_', '08.5', '08e2', '08.0e2', '08.1_', '08._1', '08.0__2', '08e', '08e+', '08e_', '08.e+n',
+      '008.0_1', '008e+9', '09.1n', '09.1__0n', '08e2n', '08a', '-08'
+    ].entries()) example('leading-zero-' + i, text, 1)
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

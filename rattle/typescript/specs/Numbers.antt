@@ -58,6 +58,22 @@ Prefixed s start base missing t =
 abbrev pub Radices : List ℕ → ℕ → Token → Type 0
 Radices s start t = (base missing : ℕ) → Radix s start base missing → Prefixed s start base missing t
 
+abbrev pub LeadingZero : List ℕ → ℕ → Type 0
+LeadingZero s start = get_or s start 0 ≡ 48 × digit (get_or s (start + 1) 0) ≡ true
+
+abbrev pub OctalPrefix : List ℕ → ℕ → ℕ → Type 0
+OctalPrefix s start i =
+    start < i × i ≤ length s × ((j : ℕ) → start < j → j < i → Digit 8 (get_or s j 0))
+
+abbrev pub Octal : List ℕ → ℕ → ℕ → Type 0
+Octal s start i = OctalPrefix s start i × (i < length s → ¬ (Digit 8 (get_or s i 0)))
+
+abbrev pub Legacy : List ℕ → ℕ → Token → Type 0
+Legacy s start t = LeadingZero s start →
+    (i : ℕ) × Octal s start i × t.start ≡ start × t.kind ≡ 9 × t.offset ≡ start ×
+    (digit (get_or s i 0) ≡ false → t.code ≡ 1121 × t.end ≡ i) ×
+    (digit (get_or s i 0) ≡ true → t.code ≡ 1489 × (j : ℕ) × End digit s i j × j ≤ t.end)
+
 abbrev pub Follower : ℕ → ℕ → ℕ → Bool → Token → Type 0
 Follower i code pos identifier t =
     t.end ≡ i ×

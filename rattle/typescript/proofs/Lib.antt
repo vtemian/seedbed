@@ -28,6 +28,7 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
 
 use Rattle.seedbed_typescript.specs.Lexeme as scan
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-kind-eq0-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
     lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
     lexer-space-returns-clause-trace-goal
@@ -469,3 +470,12 @@ lexer-space-returns-then-not-wide_space-clause-trace known =
 pub lexer-space-returns-clause-trace {𝓁} : lexer-space-returns-clause-trace-goal {𝓁}
 lexer-space-returns-clause-trace known =
     scan.ascii-end known.loop-i.invariant.4 (grind with_elements)
+
+pub lexer-scan-returns-then-kind-eq0-clause-spelling {𝓁} :
+    lexer-scan-returns-then-kind-eq0-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-kind-eq0-clause-spelling known =
+    (grind, grind, λ lt.
+        (grind, grind, grind, grind default_tactic, grind default_tactic, grind default_tactic,
+         grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic,
+         λ number. absurd (grind default_tactic), grind default_tactic, grind default_tactic,
+         grind default_tactic, grind default_tactic))

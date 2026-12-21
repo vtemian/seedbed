@@ -128,6 +128,7 @@ fn numeric_tail(s: &[u8], start: usize, i: usize, kind: usize, scientific: bool,
 pub(crate) fn number(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
     ensures radix { numbers.Radices s.now start result }
+    ensures legacy { numbers.Legacy s.now start result }
     ensures category { (result.kind ≡ 9) ⊎ (result.kind ≡ 10) }
     ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
 {
@@ -177,8 +178,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
         i = end;
     }
     if legacy {
-        flag(&mut t, 1489, start);
-        return Token::bad(kind, start, i, t.code, t.offset);
+        return Token::bad(kind, start, i, 1489, start);
     }
     if !fraction && !exponent && byte_at(s, i) == b'n' {
         kind = BIG_INT_LITERAL;
