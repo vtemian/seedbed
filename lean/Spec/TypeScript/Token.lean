@@ -92,6 +92,7 @@ inductive DiagnosticKind where
   | unterminatedString | unicodeOutOfRange | legacyOctalEscape | nonOctalDecimalEscape
   | unterminatedTemplate
   | unexpectedJsxRightBrace | unexpectedJsxGreater
+  | nonTextFile
   deriving DecidableEq, Repr
 
 structure Diagnostic where

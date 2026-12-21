@@ -69,7 +69,7 @@ const trivia = {
 export const scannerDiagnostics = {
   ...numericDiagnostics,
   ...stringDiagnostics,
-  1010: 'unterminatedComment', 1127: 'unexpectedByte',
+  1010: 'unterminatedComment', 1127: 'unexpectedByte', 1490: 'nonTextFile',
   1160: 'unterminatedTemplate', 1161: 'unterminatedRegex',
   1381: 'unexpectedJsxRightBrace', 1382: 'unexpectedJsxGreater',
   1185: 'conflictMarker', 18026: 'misplacedHashbang',

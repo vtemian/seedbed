@@ -1,4 +1,5 @@
 import Spec.TypeScript.Lexical.KeywordToken
+import Spec.TypeScript.Lexical.Run
 
 namespace Spec.TypeScript.Initial
 
@@ -9,6 +10,24 @@ def nameKind (name : IdentifierName) (hash jsx : Bool) : TokenKind :=
   else match lookupWord name.value with
     | none => .identifier
     | some word => word.kind
+
+def nameMiss (src : Source) (pos : Nat) (first : ByteStep) : Diagnostic :=
+  if first.value = 0xef ∧ (matchBytes src first.next [0xbf, 0xbd]).isSome then
+    ⟨.nonTextFile, 0⟩
+  else ⟨.unexpectedByte, pos⟩
+
+theorem nameMiss_nonTextFile {src : Source} {pos : Nat} {first : ByteStep}
+    (hb : readByte src pos = some first) :
+    nameMiss src pos first = ⟨.nonTextFile, 0⟩ ↔
+      (Lexical.utf8 0xfffd).isPrefixOf (src.drop pos) = true := by
+  rw [← matchBytes_suffix, show Lexical.utf8 0xfffd = [0xef, 0xbf, 0xbd] from rfl, matchBytes]
+  by_cases h : first.value = 0xef
+  · cases ht : matchBytes src first.next [0xbf, 0xbd] <;> simp [nameMiss, hb, h, ht]
+  · simp [nameMiss, hb, h]
+
+example : nameMiss (Lexical.utf8_text "x\ufffd") 1 ⟨0xef, 2⟩ = ⟨.nonTextFile, 0⟩ := by decide +kernel
+example : nameMiss (Lexical.utf8_text "x\ufffc") 1 ⟨0xef, 2⟩ = ⟨.unexpectedByte, 1⟩ := by decide +kernel
+example : nameMiss [35, 0xef, 0xbf, 0xbd] 0 ⟨35, 1⟩ = ⟨.unexpectedByte, 0⟩ := by decide +kernel
 
 def nameLexeme (src : Source) (pos : Nat) (first : ByteStep) (jsx : Bool) : FlaggedLexeme :=
   let hash := first.value == 35

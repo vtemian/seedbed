@@ -58,6 +58,7 @@ assert.deepEqual(read(trees).map(x => [x.path, x.code]), [[ast, null], [reject, 
 assert.equal(read(trees, 'expr/primary_expression__1').length, 1)
 assert.deepEqual(read(trees, 'jsx').map(x => x.path), [reject])
 const lexical = [
+  ['nonTextFile', 1490],
   ['unexpectedByte', 1127], ['unexpectedEndOfText', 1126], ['unterminatedUnicodeEscape', 1199],
   ['unterminatedRegex', 1161], ['unterminatedComment', 1010], ['conflictMarker', 1185],
   ['misplacedHashbang', 18026], ['legacyOctal', 1121], ['leadingZero', 1489],

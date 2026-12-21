@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
-import { scannerOracle } from './scanner.mjs'
-import { sourceView } from './source.mjs'
+import { scannerGoals, scannerOracle } from './scanner.mjs'
+import { parseBytes, sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
 
@@ -19,6 +19,41 @@ function raw(file) {
 }
 
 for (const name of ['trivia.ts', 'trivia.tsx']) {
+  for (const [prefix, pos, first] of [
+    ['', 0], ['π', 2, 'identifier\t0\t2\t0\t'], ['#x', 2, 'privateIdentifier\t0\t2\t0\t'],
+    ['\\u0061', 6, 'identifier\t0\t6\t0\t\t1\t0'], ['x;/*🍐*/\n', 2],
+  ]) {
+    const file = parse(name, prefix + '\uFFFDx')
+    const view = sourceView(file)
+    const diagnostic = file.parseDiagnostics[0]
+    assert.deepEqual([diagnostic.code, ...view.diagnostic(diagnostic)], [1490, 0, 0])
+    const s = raw(file)
+    s.setTextPos(prefix.length)
+    assert.equal(s.scan(), k.NonTextFileMarkerTrivia)
+    assert.equal(s.getTokenText(), '\uFFFDx')
+    assert.equal(s.scan(), k.EndOfFileToken)
+    const scan = scannerOracle(file, view)
+    if (first) assert.equal(scan(0, 'normal'), first)
+    for (const goal of scannerGoals) {
+      if (goal !== 'jsxChild') assert.equal(scan(pos, goal), 'error\tnonTextFile\t0', goal)
+    }
+  }
+  for (const text of ['#\uFFFD', '\\uFFFD', '\\u{FFFD}', '#\\uFFFD']) {
+    const source = parse(name, text)
+    assert.equal(scannerOracle(source, sourceView(source))(0, 'normal'), 'error\tunexpectedByte\t0')
+  }
+  for (const [text, goal, row] of [
+    ['/*\uFFFD*/x', 'normal', 'identifier\t7\t8\t0\tblockComment@0:7:0'],
+    ['//\uFFFD\nx', 'normal', 'identifier\t6\t7\t1\tlineComment@0:5,lineTerminator@5:6'],
+    ['"\uFFFD"', 'normal', 'stringLiteral\t0\t5\t0\t'],
+    ['/\uFFFD/g', 'regex', 'regex\t0\t6\t0\t'],
+    ['`\uFFFD`', 'templateStart', 'noSubstitutionTemplateLiteral\t0\t5\t0\t'],
+  ]) {
+    const source = probe(name, text)
+    assert.equal(scannerOracle(source, sourceView(source))(0, goal), row)
+  }
+  assert.throws(() => parseBytes(name, Uint8Array.of(0xEF, 0xBF)), TypeError)
+
   for (const [text, row] of [
     ['#!', 'eof\t2\t2\t0\thashbang@0:2'],
     ['#!\0\u0085body', 'eof\t9\t9\t0\thashbang@0:9'],
@@ -63,6 +98,12 @@ for (const name of ['trivia.ts', 'trivia.tsx']) {
   assert.deepEqual(valid.statements.map(s => s.expression.operatorToken.kind),
     [k.LessThanToken, k.GreaterThanToken])
 }
+
+const element = probe('trivia.tsx', '<A p="\uFFFD">\uFFFD</A>')
+const scan = scannerOracle(element, sourceView(element))
+assert.equal(scan(5, 'jsxAttribute'), 'stringLiteral\t5\t10\t0\t')
+assert.equal(scan(11, 'jsxChild'), 'jsxText\t11\t14\t0\t')
+assert.equal(scan(11, 'normal'), 'error\tnonTextFile\t0')
 
 for (const [text, allSpaces] of [
   [' \uFEFF\u0085\t', false], [' \uFEFF\u0085\r\n\t', true],
