@@ -179,6 +179,22 @@ class ImplementationLinks(unittest.TestCase):
                 body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
                 self.assertEqual("known.add_number.ensures.model" in body, not suffix)
 
+    def test_keyword_lookup_uses_the_classification_of_each_return(self):
+        source = self.root / "src/lexer/keywords.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/keywords.rt").read_text()
+        source.write_text(original)
+        native_model.keyword_lookup(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/keywords", original).split(),
+                         port_runtime.erase("lexer/keywords", linked).split())
+        self.assertEqual(linked.count("keywordlookup.Keyword source.now start end result"), 1)
+        proof = self.lib.read_text()
+        for suffix in ("-then-not-matches", ""):
+            clause = f"lexer-keywords-keyword-returns{suffix}-clause-"
+            body = proof.split(clause + "model known = keyword_model ", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(clause + "classification known", body)
+
     def test_signed_rules_negate_only_the_successful_operand_after_minus(self):
         source = self.root / "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()

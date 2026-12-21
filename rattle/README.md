@@ -396,6 +396,15 @@ Rattle proves that grouping by the first byte preserves this search,
 that the comparison consumes the exact byte range, and that lengths
 outside 2 through 8 cannot match. An invalid range returns `Name`.
 
+`linked/KeywordLookup.antt` relates this classification to the
+extracted `keyword` for every nonempty range within the source.
+It proves that the two list searches agree on arbitrary input bytes,
+including strings that share a keyword prefix. AnTT checks the
+projection of all 35 entries in order and the equivalence of the
+byte comparisons. The link uses `keyword_spec_eq` with its original
+range hypotheses. Empty and invalid ranges retain the native
+`outside` guarantee.
+
 The name scanner terminates and stays within the source when started
 on a byte. A successful `lex_name` consumes at least one byte. Its only
 error is `UnexpectedByte` at the starting offset. The contract checks

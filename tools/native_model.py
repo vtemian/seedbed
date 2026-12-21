@@ -697,6 +697,15 @@ def emission(target):
           witnesses=("borrow-push.new", "push.ensures.model"))
 
 
+def keyword_lookup(target):
+    evidence = {suffix: f"(lexer-keywords-keyword-returns{suffix}-clause-classification known)"
+                for suffix in ("-then-not-matches", "")}
+    paths(target, "lexer/keywords", "keyword",
+          "pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind",
+          "KeywordLookup", "Keyword", "keyword_model", ("-then-not-matches",),
+          ("source.now", "start", "end"), evidence=evidence)
+
+
 def keyword_rules(target):
     branches = ("-in_err-descend", "-then-pos-len", "-then-not-matches")
     evidence = dict.fromkeys((*branches, ""), "(grind default_tactic)")
@@ -1121,7 +1130,7 @@ def prepare(folder, result, target):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
-               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers")
+               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "KeywordLookup")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1156,6 +1165,7 @@ def prepare(folder, result, target):
     native_lists.attach(target, paths)
     native_file.attach(target)
     native_file.public(target)
+    keyword_lookup(target)
     keyword_rules(target)
     lookahead_rules(target)
     augassign(target)
