@@ -33,6 +33,7 @@ pub mod BlockGrammar
 pub mod StatementGrammar
 pub mod BlockProof
 pub mod JumpProof
+pub mod StatementProof
 pub mod InvalidFile
 pub mod Roots
 pub mod Expressions

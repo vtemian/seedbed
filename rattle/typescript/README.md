@@ -592,6 +592,15 @@ determines how far the semicolon rule advances and proves the exact
 new node and the cursor for the next statement. Changing the grammar
 to assign the return node kind to `debugger` broke this proof.
 
+[StatementProof.Agrees](specs/StatementProof.antt) requires both public
+entry points to return the unique tree for any file in this grammar
+with a derivation at depth budget 256 or less. The induction compiles
+the grammar derivation to the same loop proof used for byte-level
+blocks. The opening and closing brace spans and the EOF position now
+allow intervening trivia. Forcing the file root to start at byte zero
+broke the public result proof. This theorem leaves out labels, jump
+operands and other statement forms.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
