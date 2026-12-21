@@ -93,3 +93,30 @@ valid {s} {ys} d =
           let found = earlier (ys ++ [ node 1 (length s) (length s) ys ]) (node 308 0 (length s) [])
               (grind with_elements) previous in
           grind only (last, found, with_elements))
+
+abbrev pub Stop : List ℕ → ℕ → Type 0
+Stop s i = (i ≡ length s) ⊎ Byte s i 125
+
+pub unique : {s : List ℕ} {f g i j k : ℕ} {xs ys zs : List Node} →
+    Forest s f i xs j ys → Stop s j → Forest s g i xs k zs → Stop s k → j ≡ k × ys ≡ zs
+unique empty _ empty _ = (grind, grind)
+unique empty end (semi b _) _ = absurd (grind only (end, b))
+unique empty end (brace b _ _ _) _ = absurd (grind only (end, b))
+unique (semi b _) _ empty end = absurd (grind only (end, b))
+unique (semi _ tail) l (semi _ rest) r = unique tail l rest r
+unique (semi a _) _ (brace b _ _ _) _ = absurd (grind only (a, b))
+unique (brace b _ _ _) _ empty end = absurd (grind only (end, b))
+unique (brace a _ _ _) _ (semi b _) _ = absurd (grind only (a, b))
+unique {s} {g} {i} {k} {xs} {zs} (brace {k = mid} {zs = body} _ left a tail) l (brace _ right b rest) r =
+    let same = unique left (inr a) right (inr b) in
+    let next : Forest s g (mid + 1) (body ++ [ node 242 i (mid + 1) xs ]) k zs =
+        grind only (same, rest) in
+    unique tail l next r
+
+abbrev pub Stable : List ℕ → ℕ → List Node → Type 0
+Stable s f ys =
+    File s f ys × ((extra : ℕ) → File s (f + extra) ys) ×
+    ((g : ℕ) (zs : List Node) → File s g zs → zs ≡ ys)
+
+pub stable : {s : List ℕ} {f : ℕ} {ys : List Node} → File s f ys → Stable s f ys
+stable d = (d, λ extra. extend extra d, λ g zs other. (unique other (inl (grind)) d (inl (grind))).1)

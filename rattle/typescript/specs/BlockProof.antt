@@ -228,16 +228,16 @@ complete {r = Err _} cur d (_, pre, (more, inr (item, stuck, _))) =
 
 abbrev pub Agrees : List ℕ → file.Output → Type 0
 Agrees s result = (f : ℕ) (ys : List Node) → f ≤ 256 → spec.File s f ys →
-    result ≡ Ok (spec.finish (length s) ys)
+    result ≡ Ok (spec.finish (length s) ys) × spec.Stable s f ys
 
 pub raw : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Agrees s result
 raw (a, b, status, init, steps, report) f ys room d =
     let hit = complete {a = a} {b = b} {r = status}
         (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3) d steps in
-    grind only (hit, report)
+    (grind only (hit, report), spec.stable d)
 
 pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Agrees s result
 checked (input, parsed, finish) f ys room d =
     let eq = raw parsed f ys room d in
-    let proved = rw eq at finish in
-    proved.0 (spec.valid d)
+    let proved = rw eq.0 at finish in
+    (proved.0 (spec.valid d), eq.1)

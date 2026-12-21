@@ -523,7 +523,13 @@ A statement needs one unit of budget. Its siblings reuse the same
 budget. A block body gets one unit less. The block node follows its
 children but points back to the index before the first child.
 `extend` preserves the same derivation result with any additional
-budget. `valid` proves that appending EOF and the file root gives
+budget. `unique` compares two derivations starting at the same byte with
+the same preceding nodes. If each ends at a closing brace or EOF, both
+must end at the same byte with identical nodes, even at different
+budgets. The public parser contracts include these stability guarantees
+for whole files. Requiring the same tree at every budget down to zero
+broke the proof.
+`valid` proves that appending EOF and the file root gives
 a tree satisfying the full structural check. Changing the block’s
 first index to the end of its children broke the `;{;{}}` example.
 
