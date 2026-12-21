@@ -1332,15 +1332,20 @@ abbrev CallableHeadCalls : {ctor : Bool} {a p : Parser} → sigs.CallableHead ct
 CallableHeadCalls (inl _) = empty
 CallableHeadCalls (inr h) = FunctionTestCalls h.2.0
 
+abbrev CallableGenericCalls : {mode ctor : Bool} {a q : Parser} → sigs.CallableGenerics mode ctor a q → Calls
+CallableGenericCalls {mode} {q = q} h =
+    both (CallableHeadCalls h.1) (one (type-parameters mode h.0 q (Ok tt)))
+
 abbrev CallableParamCalls : {mode ctor : Bool} {a x : Parser} → sigs.CallableParameters mode ctor a x → Calls
 CallableParamCalls {mode} {x = x} h =
-    both (CallableHeadCalls h.1.1) (one (parameters false mode h.0 x (Ok tt)))
+    both (CallableGenericCalls h.1) (one (parameters false mode h.0 x (Ok tt)))
 
 abbrev CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
 CallableCalls (sigs.missing-new _ _ _) = empty
-CallableCalls (sigs.callable-generics h _) = CallableHeadCalls h
+CallableCalls {mode} (sigs.callable-generics {p = p} {b} {e} h _) =
+    both (CallableHeadCalls h) (one (type-parameters mode p b (Err e)))
 CallableCalls {mode} (sigs.callable-parameters {q} {b} {e} h _) =
-    both (CallableHeadCalls h.1) (one (parameters false mode q b (Err e)))
+    both (CallableGenericCalls h) (one (parameters false mode q b (Err e)))
 CallableCalls (sigs.missing-arrow h _) = CallableParamCalls h
 CallableCalls (sigs.callable-return h _ d) = both (CallableParamCalls h) (ReturnCalls d)
 CallableCalls (sigs.callable-type h _ d _ _) = both (CallableParamCalls h) (ReturnCalls d)
@@ -1475,7 +1480,7 @@ CallableHead ctor a p = (h : sigs.CallableHead ctor a p) × Satisfied (CallableH
 
 abbrev pub CallableGenerics : Bool → Bool → Parser → Parser → Type 0
 CallableGenerics mode ctor a q =
-    (h : sigs.CallableGenerics mode ctor a q) × Satisfied (CallableHeadCalls h.1)
+    (h : sigs.CallableGenerics mode ctor a q) × Satisfied (CallableGenericCalls h)
 
 abbrev pub CallableParameters : Bool → Bool → Parser → Parser → Type 0
 CallableParameters mode ctor a x =

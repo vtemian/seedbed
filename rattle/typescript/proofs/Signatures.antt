@@ -847,7 +847,7 @@ parser-types-type_expression-returns-in_err-expect-clause-derivation known =
 pub parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-types-type_expression-returns-in_err-parse_type_parameters-clause-derivation known =
-    joins.signature (grind) (rule.callable-generics known.prove.0 (grind), known.prove.1)
+    joins.signature (grind) (rule.callable-generics known.prove.0 (grind), (known.prove.1, grind))
 
 pub parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-parse_parameters-clause-derivation-goal
@@ -964,4 +964,4 @@ parser-types-type_expression-prove known =
 pub parser-types-type_expression-prove-then-function_type :
     needs.parser-types-type_expression-prove-then-function_type-goal
 parser-types-type_expression-prove-then-function_type known =
-    ((known.if-constructor-then-function_type.p, known.prove.0, grind), known.prove.1)
+    ((known.if-constructor-then-function_type.p, known.prove.0, grind), (known.prove.1, grind))

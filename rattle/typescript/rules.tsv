@@ -88,8 +88,8 @@ parse_type_parameters	composition	derivation=Links.GenericList	Caller linkage an
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Generic bounds, JSDoc children and recursive type uniqueness
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic bounds and defaults, contextual scans and JSDoc functions
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	JSDoc children, nested signature completeness and recursive type uniqueness
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Contextual rescans, callable probe uniqueness and JSDoc functions
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
 parse_constituent	composition	derivation=Unions.Constituent	Operand subrules and uniqueness of significant lookahead after union and intersection separators
