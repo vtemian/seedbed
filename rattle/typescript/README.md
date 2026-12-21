@@ -857,6 +857,12 @@ runs. It compares early errors, the member terminator and restored
 contexts. Testing for an opening brace in place of the forbidden
 arrow in Rattle broke the proof.
 
+[TypeMemberProof](specs/TypeMemberProof.antt) separates call,
+construct and index signatures from named members. It checks the
+accessor lookahead and optional question mark before comparing the
+method or property tail. Returning a call signature for a constructor
+in Rattle failed with node kind 180 where the grammar required 181.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
