@@ -593,6 +593,13 @@ the target precedes a possible definite assignment assertion, type
 annotation and initializer. When the assertion is forbidden, requiring
 only the current token to stay unchanged broke agreement on the state.
 
+[VariableListProof](specs/VariableListProof.antt) handles the
+`await using` header and the two-token lookahead for an omitted list.
+A binding start takes precedence over a line break. Removing this
+priority broke the proof that stopping excludes another item. Each
+completed list restores the outer `in` mode. A variable statement also
+checks its explicit or implicit terminator.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
