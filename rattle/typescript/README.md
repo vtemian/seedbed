@@ -637,6 +637,13 @@ postfix updates on the same line and the diagnostic for a prefix
 expression before exponentiation. Weakening the exponent check broke
 the exclusion of success at `**`.
 
+[DecoratorProof](specs/DecoratorProof.antt) checks the expression
+after `@` in decorator mode. For decorated class expressions it
+compares the entire modifier result before parsing the class. A
+missing class can take priority over a later modifier error. Requiring
+the original diagnostic only at `class` when no earlier error applies
+broke agreement on the other tokens.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
