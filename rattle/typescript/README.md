@@ -524,6 +524,16 @@ budget. `valid` proves that appending EOF and the file root gives
 a tree satisfying the full structural check. Changing the block’s
 first index to the end of its children broke the `;{;{}}` example.
 
+[BlockProof.exact-block](specs/BlockProof.antt) connects this grammar
+to the block rule at any source offset and with any preceding nodes.
+Each step of the parser’s block loop leaves a suffix of the specified
+statements to parse. At the closing brace that suffix must be empty.
+Each successful iteration consumes a statement and advances the next
+token. The proof establishes the exact node list, including all spans
+and subtree indices, with no pending diagnostic. Increasing the assumed
+budget by one beyond the implementation’s cap broke the proofs for
+both statement forms.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening

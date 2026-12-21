@@ -21,7 +21,7 @@ brace-raw h raw =
         (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) in
     grind only (raw.0, sym, h.1)
 
-no-trivia : {s : List ℕ} {i j : ℕ} {line : Bool} →
+pub no-trivia : {s : List ℕ} {i j : ℕ} {line : Bool} →
     ((t : Token) → scan.Raw s i t → 8 < t.kind) → scan.Leading s i j line → j ≡ i × line ≡ false
 no-trivia _ scan.empty = grind
 no-trivia known (scan.skip {t} pre raw _ hi _ _) =

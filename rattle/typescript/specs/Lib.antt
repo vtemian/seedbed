@@ -17,6 +17,7 @@ pub mod Statements
 pub mod File
 pub mod Depth
 pub mod BlockGrammar
+pub mod BlockProof
 pub mod Roots
 pub mod Expressions
 pub mod Unary
