@@ -1321,7 +1321,7 @@ TypeTemplateCalls (gram.template-brace {p} {b} pre _ _ _) = both (TypeSpanCalls 
 TypeTemplateCalls (gram.template-stalled {p} {x} pre _ _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
 TypeTemplateCalls (gram.template-tail {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
 
-abbrev NullableCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Nullable m a b r → Calls
+abbrev pub NullableCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Nullable m a b r → Calls
 NullableCalls (ty.empty-question _ _) = empty
 NullableCalls (ty.unknown-type _ _ _) = empty
 NullableCalls (ty.nullable-type {p} {x} {r = r} _ _ _ _) = one (typed true p x r)

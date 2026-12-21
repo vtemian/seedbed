@@ -963,6 +963,8 @@ Rewriting that node to a rest element in Rattle broke the proof.
 
 [NamedProof](specs/NamedProof.antt) resolves the named type alternatives using lookahead and the same-line test for `asserts`. Its cases include `void`, qualified primitive names, the two meanings of `function` and ordinary references. Replacing the dot test with a colon broke both primitive and reference returns in `parse_base`.
 
+[LiteralTypeProof](specs/LiteralTypeProof.antt) proves agreement for negative numeric types, wildcard types and nullable or unknown types. It uses the one-byte boundary for splitting `*=` and `??` and assumes agreement for the recursive nullable operand. Resuming at the end of the question token instead failed three implementation obligations.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
