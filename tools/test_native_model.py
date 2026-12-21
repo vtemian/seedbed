@@ -118,6 +118,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
         self.assertIn("known.singleton_kind.ensures.value, known.finish.ensures.model", proof)
 
+    def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
+        source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(source)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.float_mark(self.root)
+        self.assertEqual(port_runtime.erase("parser/action", source).split(),
+                         port_runtime.erase("parser/action", self.source.read_text()).split())
+        self.assertIn("floatmark.Mark source.now start end result", self.source.read_text())
+        self.assertIn("TrackMark now.args.source.now now.args.start now.args.end now.index", invariant.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("has_float_mark-loop-index-init known = initial", proof)
+        self.assertIn("has_float_mark-loop-index-preserved known = skip", proof)
+        for suffix in ("-then-byte-eq69", ""):
+            clause = f"has_float_mark-returns{suffix}-clause-model known = mark_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.loop-index.index known.loop-index.invariant", body)
+
     def test_name_actions_use_the_range_and_push_before_reporting_a_conversion(self):
         for module in ("action", "string"):
             path = f"src/parser/{module}.rt"

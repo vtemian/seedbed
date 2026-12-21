@@ -765,6 +765,36 @@ def single_node(target):
          known.singleton_kind.ensures.value, known.finish.ensures.model)))"""})
 
 
+def float_mark(target):
+    module = "Rattle.seedbed_python.specs.FloatMark"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-action-has_float_mark = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-action-has_float_mark = record {
+  loop-index = λ now. TrackMark now.args.source.now now.args.start now.args.end now.index;"""
+    file.write_text(f"from {module} use Track as TrackMark\n" + link.replace_once(file.read_text(), old, new))
+    args = ("source.now", "start", "end")
+    paths(target, "parser/action", "has_float_mark", "fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool",
+          "FloatMark", "Mark", "mark_model", ("-then-byte-eq69",), args,
+          witnesses=("loop-index.index", "loop-index.invariant"))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use initial, skip\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"initial {inputs}"),
+        ("preserved", f"""skip {inputs} known.loop-index.index known.index.result
+    known.loop-index.invariant (grind default_tactic)"""),
+    ):
+        goal = f"parser-action-has_float_mark-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def name_actions(target):
     pair = ("state.old", "state.new")
     add = """pub(super) fn add_name(
@@ -1013,7 +1043,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices")
+               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices", "FloatMark")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1058,6 +1088,7 @@ def prepare(folder, result, target):
     captures(target)
     pattern_nodes(target)
     star_pattern(target)
+    float_mark(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

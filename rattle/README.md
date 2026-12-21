@@ -1161,6 +1161,13 @@ The first application is `star_pattern_raw`, which tries `star_capture`
 before `star_wildcard`. The outer `parse_star_pattern` consumes one
 unit of depth or reports the depth error before either call.
 
+`linked/FloatMark.antt` proves that `has_float_mark` returns the
+same Boolean as the extracted byte loop for every source, start and
+end. The native invariant equates the computation at the current
+index with the computation at the original start. A byte other than
+`.`, `e` or `E` advances the index by one. Either the requested end
+or the end of the source stops the search, whichever comes first.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
