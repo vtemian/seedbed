@@ -169,6 +169,26 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"parse_double_star_pattern-returns{suffix}-clause-model known = double_star", proof)
         self.assertEqual(proof.count("known.parse_pattern_capture_target.ensures.model"), 1)
 
+    def test_pattern_nodes_use_the_child_state_and_only_name_captures(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.pattern_nodes(self.root)
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", source.read_text()).split())
+        proof = self.lib.read_text()
+        for fn, first, child in (
+            ("parse_capture_pattern", "-in_err-budget", "parse_pattern_capture_target"),
+            ("star_capture", "-then-not-at", "parse_pattern_capture_target"),
+            ("star_wildcard", "-then-not-at", "parse_wildcard_pattern"),
+        ):
+            for suffix in (first, "-in_err-found", "-else-found", ""):
+                body = proof.split(f"{fn}-returns{suffix}-clause-model known = ", 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(f"known.borrow-{child}.new" in body, suffix != first)
+                self.assertEqual(f"known.{child}-found.ensures.model" in body, suffix != first)
+                self.assertEqual("known.finish.ensures.model" in body, not suffix)
+                self.assertEqual("known.node_range-name.ensures.model" in body, not suffix and fn != "star_wildcard")
+
     def test_constants_propagate_push_errors_and_only_construct_on_a_match(self):
         for module in ("action", "pattern"):
             path = f"src/parser/{module}.rt"

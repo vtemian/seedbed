@@ -1,0 +1,193 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use parse_capture_pattern, parse-pattern_capture_target, star_capture,
+    star_wildcard, parse_wildcard_pattern, node-range, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, Match, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.KeywordRules use miss, with_depth, enter
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Rule : Type 0
+Rule = Bytes → model.Parser → Count → Count → Run match_code
+
+abbrev pub Exact : Rule → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Exact f xs old new i d r = (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Agrees match_code hit (f src s p depth) r new
+
+abbrev pub Depth : Parser → Parser → ℕ → ℕ → NativeStep → (ℕ → Type 0) → Type 0
+Depth old new i d r P = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × P n)
+
+abbrev pub descend : Rule → Rule
+descend f src s p d = enter match_code s p d (f src s p)
+
+pub down : (f : Rule) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (P : ℕ → Type 0) →
+    Depth old new i d r P → ((n : ℕ) → P n → Exact f xs old new i n r) → Exact (descend f) xs old new i d r
+down f xs old new i d r P h next src s p depth bytes same pos budget =
+    with_depth match_code hit s p depth (f src s p) r new
+        (λ z. let a = h.0 (budget ∙ z) in
+              (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), a.1 ∙ same))
+        (λ n left.
+          let child = h.1 (grind only (left, budget)) in
+          next child.0 child.2 src s p n bytes same pos (grind only (left, budget, child.1)))
+
+abbrev Act : Type 0
+Act = model.Parser → Count → Run match_code
+
+abbrev Post : Type 1
+Post = Parser → ℕ → Type 0
+
+abbrev Good : Act → Post → Parser → NativeStep → Type 0
+Good act P new r = (mid : Parser) (s : model.Parser) (e : Count) → mid ≡ project.parser-Parser s →
+    P mid (count e) → Agrees match_code hit (act s e) r new
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit rt.tree-NodeId
+
+abbrev After : Post → Parser → Parser → NativeStep → Option Hit → Type 0
+After P mid new r None = Miss mid new r
+After P mid new r (Some z) = P mid z.end
+
+abbrev Call : Rule → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Post → Type 0
+Call f xs old new i d r P =
+    (mid : Parser) × (v : NativeStep) × Exact f xs old mid i d v ×
+    (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+        ((v ≡ Ok None) × Miss mid new r) ⊎ ((z : Hit) × (v ≡ Ok (Some z)) × P mid z.end))
+
+abbrev resume : Act → Match → model.Parser → Run match_code
+resume act found s = elim found [ Option-none-con ↦ miss s | Option-some-con z ↦ act s z.end ]
+
+abbrev wrap : Rule → Act → Rule
+wrap f act src s p d = attempt match_code match_code (resume act) (f src s p d)
+
+pub apply_call : (f : Rule) (act : Act) (P : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call f xs old new i d r P → Good act P new r → Exact (wrap f act) xs old new i d r
+apply_call f act P xs old new i d r h good src s p depth bytes same pos budget =
+    let mid = h.0 in
+    let pass = Passed (After P mid new r) r new mid in
+    let q : pass h.1 = elim h.3 [
+      | inl failure ↦ subst pass (sym failure.1) (failure.2, failure.3)
+      | inr success ↦ elim success [
+          | inl missed ↦ subst pass (sym missed.0) missed.1
+          | inr found ↦ subst pass (sym found.1) found.2
+        ]
+    ] in
+    chain match_code match_code (resume act) hit hit mid new r (After P mid new r) (f src s p depth) h.1
+        (h.2 src s p depth bytes same pos budget) q
+        (λ found. elim found as (λ x. (t : model.Parser) → mid ≡ project.parser-Parser t →
+            After P mid new r (hit x) → Agrees match_code hit (resume act x t) r new) [
+          | Option-none-con ↦ λ t eq a. absent t new r (a.0, a.1 ∙ eq)
+          | Option-some-con z ↦ λ t eq a. good mid t z.end eq a
+        ])
+
+abbrev as_name : model.TextRange → model.NodeKind
+as_name name = model.NodeKind-Pattern-con (model.Pattern-match_as-con Option-none-con (Option-some-con name))
+
+abbrev star_name : model.TextRange → model.NodeKind
+star_name name = model.NodeKind-Pattern-con (model.Pattern-match_star-con (Option-some-con name))
+
+abbrev named : (model.TextRange → model.NodeKind) → Count → Count → Act
+named k p j s e = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (node-range s j e)
+    (λ name. finish s (k name) p e)
+
+abbrev Named : (rt.text-TextRange → rt.tree-NodeKind) → Parser → ℕ → ℕ → NativeStep → Post
+Named k new i j r mid end = (span : rt.text-TextRange) × Range mid j end span × Finish mid new (k span) i end r
+
+named_good : (k : model.TextRange → model.NodeKind) (make : rt.text-TextRange → rt.tree-NodeKind)
+    (p j : Count) (i start : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p → start ≡ count j →
+    ((x : model.TextRange) → make (project.text-TextRange x) ≡ project.tree-NodeKind (k x)) →
+    Good (named k p j) (Named make new i start r) new r
+unfolding Range Finish
+named_good k make p j i start new r pos first tag mid s e same h =
+    let a = h.1 s j e same first refl in
+    let b = h.2 s (k a.0) p e same ((λ u. make (a.2 u)) ∙ tag a.0) pos refl in
+    (b.0, follow model.TextRange-coded (state_code step_code) _ a.0 _ b.0 a.1 b.1, b.2)
+
+abbrev as_kind : rt.text-TextRange → rt.tree-NodeKind
+as_kind x = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs None (Some x))
+
+abbrev star_kind : rt.text-TextRange → rt.tree-NodeKind
+star_kind x = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchStar (Some x))
+
+abbrev pub Capture : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Capture = Exact parse_capture_pattern
+
+pub capture_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Call parse-pattern_capture_target xs old new i n r (Named as_kind new i i r)) →
+    Capture xs old new i d r
+capture_node xs old new i d r h =
+    let f = parse-pattern_capture_target in
+    let act = λ (p : Count). named as_name p p in
+    let body : Rule = λ src s p n. wrap f (act p) src s p n in
+    let P = Named as_kind new i i r in
+    down body xs old new i d r (λ n. Call f xs old new i n r P) h
+        (λ n child src s p depth bytes same pos budget.
+          apply_call f (act p) P xs old new i n r child (named_good as_name as_kind p p i i new r pos pos (λ _. refl))
+              src s p depth bytes same pos budget)
+
+abbrev starred : Rule → (Count → Act) → Rule
+starred f act src s p depth = read s p model.TokenKind-star-con (λ j. wrap f (act p) src s j depth)
+
+prefix : (f : Rule) (act : Count → Act) (P : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Cases old new i rt.Star r (Call f xs old new (i + 1) d r P) →
+    ((p : Count) → i ≡ count p → Good (act p) P new r) → Exact (starred f act) xs old new i d r
+prefix f act P xs old new i d r h good src s p depth bytes same pos budget =
+    scan old new i rt.Star r (Call f xs old new (i + 1) d r P) h s p model.TokenKind-star-con
+        (λ j. wrap f (act p) src s j depth) same pos refl
+        (λ child j start. apply_call f (act p) P xs old new (i + 1) d r child (good p pos)
+            src s j depth bytes same start budget)
+
+abbrev name : Count → Act
+name p s e = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-sub {ty = UScalarTy-Usize-con} e one) (λ j. named star_name p j s e)
+
+abbrev StarName : Parser → ℕ → NativeStep → Post
+StarName new i r mid end = (0 < end) × Named star_kind new i (end - 1) r mid end
+
+abbrev pub Star : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Star = Exact star_capture
+
+pub star_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Cases old new i rt.Star r (Call parse-pattern_capture_target xs old new (i + 1) d r (StarName new i r)) →
+    Star xs old new i d r
+star_node xs old new i d r h =
+    prefix parse-pattern_capture_target name (StarName new i r) xs old new i d r h
+        (λ p pos mid s e same a.
+          let j = decrement e a.0 in
+          let b = named_good star_name star_kind p j.0 i _ new r pos j.2 (λ _. refl) mid s e same a.1 in
+          (b.0, follow index_code (state_code step_code) _ j.0 _ b.0 j.1 b.1, b.2))
+
+abbrev empty : model.NodeKind
+empty = model.NodeKind-Pattern-con (model.Pattern-match_star-con Option-none-con)
+
+abbrev pub Wild : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Wild = Exact star_wildcard
+
+pub wild_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Cases old new i rt.Star r (Call parse_wildcard_pattern xs old new (i + 1) d r
+        (λ mid end. Finish mid new (project.tree-NodeKind empty) i end r)) → Wild xs old new i d r
+unfolding Finish
+wild_node xs old new i d r h =
+    prefix parse_wildcard_pattern (λ p s e. finish s empty p e)
+        (λ mid end. Finish mid new (project.tree-NodeKind empty) i end r) xs old new i d r h
+        (λ p pos mid s e same a. a s empty p e same refl pos refl)

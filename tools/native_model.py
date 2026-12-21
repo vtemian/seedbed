@@ -824,6 +824,34 @@ def captures(target):
          known.parse_pattern_capture_target.ensures.model)))"""})
 
 
+def pattern_nodes(target):
+    args = ("source.now", "state.old", "state.new", "pos", "budget")
+    named = "(known.node_range-name.result, known.node_range-name.ensures.model, known.finish.ensures.model)"
+    for fn, model, proof, child, finish in (
+        ("parse_capture_pattern", "Capture", "capture_node", "parse_pattern_capture_target", named),
+        ("star_capture", "Star", "star_node", "parse_pattern_capture_target", f"(grind default_tactic, {named})"),
+        ("star_wildcard", "Wild", "wild_node", "parse_wildcard_pattern", "known.finish.ensures.model"),
+    ):
+        if model == "Capture":
+            signature = pattern_signature(fn)
+            evidence = {"-in_err-budget": "(grind default_tactic)"}
+            head = "(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, "
+        else:
+            signature = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+            evidence = {"-then-not-at": "(inr (grind default_tactic))"}
+            head = "(inl (grind default_tactic, "
+        call = head + f"""(known.borrow-{child}.new, known.{child}-found.result,
+         known.{child}-found.ensures.model, """
+        evidence.update({
+            "-in_err-found": call + """inl (known.in_err-found.field-0, grind default_tactic,
+         grind default_tactic, grind default_tactic))))""",
+            "-else-found": call + "inr (inl (grind default_tactic, (grind default_tactic))))))",
+            "": call + f"inr (inr (known.in-Some.field-0, grind default_tactic, {finish})))))",
+        })
+        paths(target, "parser/pattern", fn, signature, "PatternNodes", model, proof,
+              tuple(key for key in evidence if key), args, evidence=evidence)
+
+
 def wildcard(target):
     signature = pattern_signature("parse_wildcard_pattern")
     cases = """(grind default_tactic, λ _.
@@ -955,7 +983,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions", "Capture")
+               "Wildcard", "NameActions", "Capture", "PatternNodes")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -998,6 +1026,7 @@ def prepare(folder, result, target):
     wildcard(target)
     name_actions(target)
     captures(target)
+    pattern_nodes(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
