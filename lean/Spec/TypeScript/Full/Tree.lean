@@ -1,0 +1,104 @@
+import Spec.TypeScript.Tree
+
+namespace Spec.TypeScript.Full
+
+open Initial (Items)
+
+inductive Derived where
+  | identifier | spelling
+  deriving DecidableEq, Repr
+
+inductive Slot where
+  | child (name : String)
+  | optional (name : String)
+  | many (name : String)
+  | optionalMany (name : String)
+  | flag (name : String)
+  | derived (name : String) (value : Derived)
+  deriving DecidableEq, Repr
+
+inductive Fields (α : Type) : List Slot → Type where
+  | nil : Fields α []
+  | child {name tail} (v : α) (rest : Fields α tail) : Fields α (.child name :: tail)
+  | optional {name tail} (v : Option α) (rest : Fields α tail) : Fields α (.optional name :: tail)
+  | many {name tail} (v : Items α) (rest : Fields α tail) : Fields α (.many name :: tail)
+  | optionalMany {name tail} (v : Option (Items α)) (rest : Fields α tail) :
+      Fields α (.optionalMany name :: tail)
+  | flag {name tail} (v : Bool) (rest : Fields α tail) : Fields α (.flag name :: tail)
+  | derived {name value tail} (rest : Fields α tail) : Fields α (.derived name value :: tail)
+
+inductive Kind where
+  | sourceFile | endOfFileToken | expressionStatement
+  | identifier | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
+  | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
+  | typeAliasDeclaration | tupleType | namedTupleMember
+  | functionDeclaration | parameter
+  | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
+  deriving DecidableEq, Repr
+
+def Kind.layout : Kind → List Slot
+  | .sourceFile => [.many "statements", .child "endOfFileToken"]
+  | .expressionStatement | .nonNullExpression => [.child "expression"]
+  | .identifier => [.derived "escapedText" .identifier]
+  | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
+  | .declareKeyword | .omittedExpression => []
+  | .propertyAccessExpression => [.child "expression", .optional "questionDotToken", .child "name"]
+  | .arrayLiteralExpression => [.many "elements", .flag "multiLine"]
+  | .typeAliasDeclaration =>
+    [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .child "type"]
+  | .tupleType => [.many "elements"]
+  | .namedTupleMember =>
+    [.optional "dotDotDotToken", .child "name", .optional "questionToken", .child "type"]
+  | .functionDeclaration =>
+    [.optionalMany "modifiers", .optional "asteriskToken", .optional "name",
+     .optionalMany "typeParameters", .many "parameters", .optional "type", .optional "body",
+     .optionalMany "typeArguments"]
+  | .parameter =>
+    [.optionalMany "modifiers", .optional "dotDotDotToken", .child "name",
+     .optional "questionToken", .optional "type", .optional "initializer"]
+  | .jsxElement => [.child "openingElement", .many "children", .child "closingElement"]
+  | .jsxSelfClosingElement | .jsxOpeningElement =>
+    [.child "tagName", .optionalMany "typeArguments", .child "attributes"]
+  | .jsxClosingElement => [.child "tagName"]
+  | .jsxAttributes => [.many "properties"]
+  | .jsxText => [.derived "text" .spelling, .flag "containsOnlyTriviaWhiteSpaces"]
+
+structure Flags where
+  ambient : Bool := false
+  optionalChain : Bool := false
+  deriving DecidableEq, Repr
+
+inductive Node where
+  | mk (span : Span) (kind : Kind) (fields : Fields Node kind.layout) (flags : Flags)
+
+def Node.span : Node → Span
+  | .mk s _ _ _ => s
+
+def Node.kind : Node → Kind
+  | .mk _ k _ _ => k
+
+def Node.flags : Node → Flags
+  | .mk _ _ _ f => f
+
+def Slot.name : Slot → String
+  | .child n | .optional n | .many n | .optionalMany n | .flag n | .derived n _ => n
+
+theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
+  cases k <;> decide +kernel
+
+open Lean in
+private def names : List String := by
+  run_tac
+    let info ← getConstInfoInduct ``Kind
+    Elab.Tactic.closeMainGoal `names (toExpr (info.ctors.map (·.getString!.capitalize)))
+
+def Kind.name (k : Kind) : String := names[k.ctorIdx]'(by cases k <;> decide)
+
+def kinds : List Kind := (List.range names.length).map Kind.ofNat
+
+theorem kinds_complete (k : Kind) : k ∈ kinds :=
+  List.mem_map.mpr ⟨k.ctorIdx, List.mem_range.mpr (by cases k <;> decide), Kind.ofNat_ctorIdx k⟩
+
+theorem kinds_distinct : (kinds.map Kind.name).Nodup := by decide +kernel
+
+end Spec.TypeScript.Full
