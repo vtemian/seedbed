@@ -15,6 +15,9 @@ def specGoal : token.Goal → Goal
   | .Regex => .regex
   | .TypeDelimiter => .typeDelimiter
   | .JsxTag => .jsxTag
+  | .TemplateStart => .templateStart
+  | .TemplateContinuation => .templateContinuation
+  | .TaggedTemplateContinuation => .taggedTemplateContinuation
 
 open Lean in
 def specTokenKind : token.TokenKind → TokenKind := by

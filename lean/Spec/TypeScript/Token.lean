@@ -31,6 +31,7 @@ inductive Mode where
 
 inductive Goal where
   | normal | regex | typeDelimiter | jsxTag
+  | templateStart | templateContinuation | taggedTemplateContinuation
   deriving DecidableEq, Repr
 
 inductive TokenKind where
@@ -56,6 +57,7 @@ inductive TokenKind where
   | equal | plusAssign | minusAssign | starAssign | powerAssign | slashAssign | percentAssign
   | leftShiftAssign | rightShiftAssign | unsignedRightShiftAssign
   | ampersandAssign | barAssign | caretAssign | logicalAndAssign | logicalOrAssign | nullishAssign
+  | noSubstitutionTemplateLiteral | templateHead | templateMiddle | templateTail
   | eof
   deriving DecidableEq, Repr
 

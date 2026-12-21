@@ -29,6 +29,9 @@ pub enum Goal {
     Regex,
     TypeDelimiter,
     JsxTag,
+    TemplateStart,
+    TemplateContinuation,
+    TaggedTemplateContinuation,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -184,6 +187,10 @@ pub enum TokenKind {
     LogicalAndAssign,
     LogicalOrAssign,
     NullishAssign,
+    NoSubstitutionTemplateLiteral,
+    TemplateHead,
+    TemplateMiddle,
+    TemplateTail,
     Eof,
 }
 

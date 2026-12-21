@@ -914,7 +914,7 @@ def parser.Parser.node
     ok (r1, { self with arena := a })
 
 /-- [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}::eq]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:22-34:31
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:22-37:31
     Visibility: public -/
 def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   (self : token.TokenKind) (other : token.TokenKind) : Result Bool := do
@@ -2080,6 +2080,9 @@ def scanner.punctuator.split_kind
     | token.Goal.Regex => ok false
     | token.Goal.TypeDelimiter => ok false
     | token.Goal.JsxTag => ok false
+    | token.Goal.TemplateStart => ok false
+    | token.Goal.TemplateContinuation => ok false
+    | token.Goal.TaggedTemplateContinuation => ok false
   if b
   then
     let b1 ←
@@ -2088,6 +2091,9 @@ def scanner.punctuator.split_kind
       | token.Goal.Regex => ok false
       | token.Goal.TypeDelimiter => ok true
       | token.Goal.JsxTag => ok false
+      | token.Goal.TemplateStart => ok false
+      | token.Goal.TemplateContinuation => ok false
+      | token.Goal.TaggedTemplateContinuation => ok false
     if b1
     then
       let b2 ←
@@ -2146,6 +2152,9 @@ def scanner.punctuator.split_kind
                 | token.Goal.Regex => ok false
                 | token.Goal.TypeDelimiter => ok true
                 | token.Goal.JsxTag => ok false
+                | token.Goal.TemplateStart => ok false
+                | token.Goal.TemplateContinuation => ok false
+                | token.Goal.TaggedTemplateContinuation => ok false
               if b6
               then
                 let b7 ←
@@ -2318,6 +2327,9 @@ def scanner.symbol
       | token.Goal.Regex => ok true
       | token.Goal.TypeDelimiter => ok false
       | token.Goal.JsxTag => ok false
+      | token.Goal.TemplateStart => ok false
+      | token.Goal.TemplateContinuation => ok false
+      | token.Goal.TaggedTemplateContinuation => ok false
     if b
     then scanner.regexp_lexeme bytes pos
     else
@@ -4488,6 +4500,9 @@ def scanner.lexeme
         | token.Goal.Regex => ok false
         | token.Goal.TypeDelimiter => ok false
         | token.Goal.JsxTag => ok true
+        | token.Goal.TemplateStart => ok false
+        | token.Goal.TemplateContinuation => ok false
+        | token.Goal.TaggedTemplateContinuation => ok false
       scanner.name_lexeme bytes pos first b1
     else
       let b1 ← scanner.string_lead first.value
@@ -5136,6 +5151,10 @@ def name_role.generic_type (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.LogicalAndAssign => ok false
   | token.TokenKind.LogicalOrAssign => ok false
   | token.TokenKind.NullishAssign => ok false
+  | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+  | token.TokenKind.TemplateHead => ok false
+  | token.TokenKind.TemplateMiddle => ok false
+  | token.TokenKind.TemplateTail => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::property]:
@@ -5293,6 +5312,10 @@ def name_role.property (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.LogicalAndAssign => ok false
   | token.TokenKind.LogicalOrAssign => ok false
   | token.TokenKind.NullishAssign => ok false
+  | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+  | token.TokenKind.TemplateHead => ok false
+  | token.TokenKind.TemplateMiddle => ok false
+  | token.TokenKind.TemplateTail => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::ordinary]:
@@ -5450,6 +5473,10 @@ def name_role.ordinary (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.LogicalAndAssign => ok false
   | token.TokenKind.LogicalOrAssign => ok false
   | token.TokenKind.NullishAssign => ok false
+  | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+  | token.TokenKind.TemplateHead => ok false
+  | token.TokenKind.TemplateMiddle => ok false
+  | token.TokenKind.TemplateTail => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::{seedbed_typescript::name_role::NameRole}::accepts]:
@@ -5555,7 +5582,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 208:8-220:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 215:8-227:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -5581,7 +5608,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 206:4-220:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 213:4-227:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -5984,6 +6011,9 @@ def parser.atom.jsx_escape
     | token.Goal.Regex => ok false
     | token.Goal.TypeDelimiter => ok false
     | token.Goal.JsxTag => ok true
+    | token.Goal.TemplateStart => ok false
+    | token.Goal.TemplateContinuation => ok false
+    | token.Goal.TaggedTemplateContinuation => ok false
   if b
   then if flags.fixed
        then ok true
@@ -7589,7 +7619,7 @@ def parser.file.parse_file
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:22-34:31 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:22-37:31 -/
 @[reducible]
 impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
   token.TokenKind token.TokenKind := {
@@ -8928,14 +8958,14 @@ def token.Goal.Insts.CoreMarkerCopy : core.marker.Copy token.Goal := {
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:9-34:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:9-37:14
     Visibility: public -/
 def token.TokenKind.Insts.CoreCloneClone.clone
   (self : token.TokenKind) : Result token.TokenKind := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:9-34:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:9-37:14 -/
 @[reducible]
 def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
   := {
@@ -8943,7 +8973,7 @@ def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:16-34:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:16-37:20 -/
 @[reducible]
 def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
   := {
@@ -8951,28 +8981,28 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::StructuralPartialEq for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:22-34:31 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:22-37:31 -/
 @[reducible]
 def token.TokenKind.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq token.TokenKind := {
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::Eq for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:33-34:35 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 37:33-37:35 -/
 @[reducible]
 def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
   partialEqInst := token.TokenKind.Insts.CoreCmpPartialEqTokenKind
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 190:9-190:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 197:9-197:14
     Visibility: public -/
 def token.TokenFlags.Insts.CoreCloneClone.clone
   (self : token.TokenFlags) : Result token.TokenFlags := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 190:9-190:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 197:9-197:14 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
   := {
@@ -8980,7 +9010,7 @@ def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 190:16-190:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 197:16-197:20 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreMarkerCopy : core.marker.Copy token.TokenFlags
   := {

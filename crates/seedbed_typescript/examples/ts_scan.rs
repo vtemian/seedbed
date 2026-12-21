@@ -187,6 +187,10 @@ fn name(kind: TokenKind) -> &'static str {
         TokenKind::LogicalAndAssign => "logicalAndAssign",
         TokenKind::LogicalOrAssign => "logicalOrAssign",
         TokenKind::NullishAssign => "nullishAssign",
+        TokenKind::NoSubstitutionTemplateLiteral => "noSubstitutionTemplateLiteral",
+        TokenKind::TemplateHead => "templateHead",
+        TokenKind::TemplateMiddle => "templateMiddle",
+        TokenKind::TemplateTail => "templateTail",
         TokenKind::Eof => "eof",
     }
 }
@@ -686,6 +690,9 @@ fn parse_goal(name: &str) -> io::Result<Goal> {
         "regex" => Ok(Goal::Regex),
         "typeDelimiter" => Ok(Goal::TypeDelimiter),
         "jsxTag" => Ok(Goal::JsxTag),
+        "templateStart" => Ok(Goal::TemplateStart),
+        "templateContinuation" => Ok(Goal::TemplateContinuation),
+        "taggedTemplateContinuation" => Ok(Goal::TaggedTemplateContinuation),
         _ => Err(io::ErrorKind::InvalidData.into()),
     }
 }

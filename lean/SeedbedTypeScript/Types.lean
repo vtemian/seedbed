@@ -51,7 +51,7 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-188:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 38:0-195:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -206,6 +206,10 @@ inductive token.TokenKind where
 | LogicalAndAssign : token.TokenKind
 | LogicalOrAssign : token.TokenKind
 | NullishAssign : token.TokenKind
+| NoSubstitutionTemplateLiteral : token.TokenKind
+| TemplateHead : token.TokenKind
+| TemplateMiddle : token.TokenKind
+| TemplateTail : token.TokenKind
 | Eof : token.TokenKind
 
 /-- [seedbed_typescript::tree::NodeKind]
@@ -282,14 +286,14 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::token::TokenFlags]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 191:0-194:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 198:0-201:1
     Visibility: public -/
 structure token.TokenFlags where
   fixed : Bool
   braced : Bool
 
 /-- [seedbed_typescript::token::Goal]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-32:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-35:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.Goal where
@@ -297,6 +301,9 @@ inductive token.Goal where
 | Regex : token.Goal
 | TypeDelimiter : token.Goal
 | JsxTag : token.Goal
+| TemplateStart : token.Goal
+| TemplateContinuation : token.Goal
+| TaggedTemplateContinuation : token.Goal
 
 /-- [seedbed_typescript::token::TriviaKind]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-12:1
@@ -317,7 +324,7 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 196:0-202:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 203:0-209:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind

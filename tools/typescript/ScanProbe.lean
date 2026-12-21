@@ -24,6 +24,9 @@ def parseGoal : String → Option Goal
   | "typeDelimiter" => some .typeDelimiter
   | "regex" => some .regex
   | "jsxTag" => some .jsxTag
+  | "templateStart" => some .templateStart
+  | "templateContinuation" => some .templateContinuation
+  | "taggedTemplateContinuation" => some .taggedTemplateContinuation
   | _ => none
 
 def decimal (field : String) : Option Nat := do
