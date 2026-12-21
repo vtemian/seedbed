@@ -572,7 +572,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
                 "-in_err-scan": "(inr (known.in_err-scan.field-0, refl, grind default_tactic, grind default_tactic))"}
     paths(target, "lexer/indentation", "scan_indentation",
           "fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError>",
-          "Leading", "Exact", "leading_model", ("-in_err-scan",), ("source.now", "start"),
+          "Leading", "Checked", "leading_model", ("-in_err-scan",), ("source.now", "start"),
           witnesses=("loop-scan.scan", "loop-scan.invariant.0"), evidence=evidence)
 
 
@@ -587,7 +587,7 @@ def line_start(target):
         "-then-tab_to_eight-tab_to_eight": choice + "inl (grind default_tactic, known.lex_indent.ensures.model))))",
         "": choice + "inr (grind default_tactic, known.lex_dedents.ensures.model.1))))",
     }
-    paths(target, "lexer/indentation", "lex_line_start", signature, "LineStart", "Lex", "line_start_model",
+    paths(target, "lexer/indentation", "lex_line_start", signature, "LineStart", "Checked", "line_start_model",
           ("-in_err-scan", "-then-next-eq35", "-then-tab_to_eight-tab_to_eight"),
           ("source.now", "state.old", "state.new"), recursive=True,
           witnesses=("scan_indentation-scan.result", "scan_indentation-scan.ensures.model"), evidence=evidence)

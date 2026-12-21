@@ -41,7 +41,7 @@ from native.Decide use dec_le
 from native.List use get_or
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev gap : List ℕ → ℕ → Bool
+abbrev pub gap : List ℕ → ℕ → Bool
 gap xs i = starts_gap (get_or xs i 0)
 
 gap_eq : (s : LeanList ℕ) (i : ℕ) →
@@ -77,17 +77,18 @@ abbrev Witness : Bytes → Count → Cursor → Type 0
 Witness src p v = (m : Scan) × (f : ℕ) × (v ≡ project.lexer-indentation-Scan m) ×
     List-length (spec_src src) ≤ v.end + f × (initial src p ≡ run (spec_src src) f (lead_of m))
 
-unfoldable pub Track : List ℕ → ℕ → Cursor → Type 0
-Track xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Witness src p v
-
-abbrev start : ℕ → Cursor
+abbrev pub start : ℕ → Cursor
 start i = record { end = i; line = i; column = project.lexer-indentation-Column column; joined = 0 }
+
+unfoldable pub Track : List ℕ → ℕ → Cursor → Type 0
+Track xs i v = (gap xs i ≡ false → v ≡ start i) ×
+    ((src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Witness src p v)
 
 pub enter_scan : (xs : List ℕ) (i : ℕ) (v : Cursor) → v ≡ start i → Track xs i v
 unfolding Track
-enter_scan xs i v eq src p same pos =
+enter_scan xs i v eq = ((λ _. eq), λ src p same pos.
     (record { end = p; line = p; column = column; joined = zero }, List-length (spec_src src),
-        eq ∙ ap start pos, grind, refl)
+        eq ∙ ap start pos, grind, refl))
 
 abbrev Active : List ℕ → Cursor → Type 0
 Active xs v = v.end < length xs × (gap xs v.end ≡ true)
@@ -101,7 +102,7 @@ advance : (xs : List ℕ) (i : ℕ) (v : Cursor) (r : Native) → Track xs i v �
     (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Next src p v r
 unfolding Track Step
 advance xs i v r track action active src p same pos =
-    let t = track src p same pos in
+    let t = track.1 src p same pos in
     let m = t.0 in
     let s = spec_src src in
     let n = count m.end in
@@ -127,9 +128,10 @@ retain src p next (failure _) f eq room path = absurd (grind only eq)
 pub keep_scan : (xs : List ℕ) (i : ℕ) (v next : Cursor) (r : Native) →
     Track xs i v → Step xs v r → Active xs v × (r ≡ Ok next) × v.end < next.end → Track xs i next
 unfolding Track
-keep_scan xs i v next r track action h src p same pos =
-    let a = advance xs i v r track action h.0 src p same pos in
-    retain src p next a.0 a.1 (sym h.1 ∙ a.2) (grind only (a.3, h.2)) a.4
+keep_scan xs i v next r track action h =
+    ((λ stop. absurd (grind only (stop, track.0 stop, h.0.1))), λ src p same pos.
+        let a = advance xs i v r track action h.0 src p same pos in
+        retain src p next a.0 a.1 (sym h.1 ∙ a.2) (grind only (a.3, h.2)) a.4)
 
 unfoldable pub Exact : List ℕ → ℕ → Native → Type 0
 Exact xs i r = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
@@ -159,13 +161,13 @@ abbrev Cases : List ℕ → Cursor → Native → Type 0
 Cases xs v r = ((r ≡ Ok v) × (length xs ≤ v.end ⊎ (gap xs v.end ≡ false))) ⊎
     ((e : rt.error-LexError) × (r ≡ Err e) × Active xs v × Step xs v r)
 
-pub leading_model : (xs : List ℕ) (i : ℕ) (r : Native) (v : Cursor) →
+compare : (xs : List ℕ) (i : ℕ) (r : Native) (v : Cursor) →
     Track xs i v → Cases xs v r → Exact xs i r
 unfolding Track Exact
-leading_model xs i r v track h src p same pos =
+compare xs i r v track h src p same pos =
     let goal = initial src p in
     let eq : r ≡ observe goal = elim h [
-      | inl a ↦ a.0 ∙ enough src p v (track src p same pos) (grind only (same, a.1))
+      | inl a ↦ a.0 ∙ enough src p v (track.1 src p same pos) (grind only (same, a.1))
       | inr a ↦
           let b = advance xs i v r track a.3 a.2 src p same pos in
           a.1 ∙ reject (spec_src src) b.1 b.0 a.0 (sym a.1 ∙ b.2) ∙ sym (ap observe b.4)
@@ -174,3 +176,15 @@ leading_model xs i r v track h src p same pos =
         (scan-indentation-eq src p) in
     let out = ≡ᵖ_elim Status status_code (lead_res a.0) goal a.2 in
     (a.0, a.1, eq ∙ sym (ap observe out) ∙ agree a.0)
+
+abbrev pub Checked : List ℕ → ℕ → Native → Type 0
+Checked xs i r = Exact xs i r × (gap xs i ≡ false → r ≡ Ok (start i))
+
+pub leading_model : (xs : List ℕ) (i : ℕ) (r : Native) (v : Cursor) →
+    Track xs i v → Cases xs v r → Checked xs i r
+unfolding Track
+leading_model xs i r v track h =
+    (compare xs i r v track h, λ stop. elim h [
+      | inl done ↦ done.0 ∙ ap Ok (track.0 stop)
+      | inr bad ↦ absurd (grind only (stop, track.0 stop, bad.2.1))
+    ])

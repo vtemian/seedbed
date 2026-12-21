@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ℕ, suc, ◌≤◌, ◌<◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure,
     Aeneas-Std-core-result-Result as Returned
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
@@ -26,15 +26,15 @@ from Rattle.seedbed_python.specs.Finish use end
 from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Items use slice_size
 from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
-from Rattle.seedbed_python.specs.Lines use ReadsBlanks
+from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens, line_end
 from Rattle.seedbed_python.specs.Restore use Fits
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, Count, index_code
 from Rattle.seedbed_python.specs.TokenErrors use code as result_code, error, passed
 from Rattle.seedbed_python.specs.Trace use split, OnReturn, exact, unique
-from RattleGenerated.Prelude use List, Ok, Err, Some, eqb, cond, ◌&&◌, ◌⊎◌, inl, inr
-from native.List use length, get_elem?
+from RattleGenerated.Prelude use List, Ok, Err, Some, eqb, cond, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
+from native.List use length, get_elem?, get_elem?-eq-get_or, get_or
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev State : Type 0
@@ -51,7 +51,7 @@ active s = s.at_line_start && eqb s.depth 0
 
 abbrev Prefix : List ℕ → State → State → Type 0
 Prefix xs old mid =
-    ((active old ≡ true) × start.Lex xs old mid (Ok tt)) ⊎ ((active old ≡ false) × (mid ≡ old))
+    ((active old ≡ true) × start.Checked xs old mid (Ok tt)) ⊎ ((active old ≡ false) × (mid ≡ old))
 
 abbrev Ready : List ℕ → ℕ → Type 0
 Ready xs i = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
@@ -59,6 +59,26 @@ Ready xs i = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
 
 abbrev pub Covered : List ℕ → State → Type 0
 Covered xs old = (mid : State) → Prefix xs old mid → Ready xs mid.pos
+
+abbrev pub Special : List ℕ → ℕ → Type 0
+Special xs i = (eqb (get_or xs i 0) 35 || line_end (get_or xs i 0)) ≡ true
+
+pub unmoved : (xs : List ℕ) (old mid : State) → Special xs old.pos → Prefix xs old mid → mid ≡ old
+unmoved xs old mid special (inl run) = (run.1.1 (grind only special)).0
+unmoved xs old mid special (inr skip) = skip.1
+
+pub stop_here : (xs : List ℕ) (i j : ℕ) → Special xs i → ReadsBlanks xs i (Ok j) → j ≡ i
+unfolding between_tokens
+stop_here xs i j special read =
+    let eq = read (suc (length xs)) (grind) in
+    grind only (eq, special)
+
+pub special_covered : (xs : List ℕ) (s : State) → Special xs s.pos → Covered xs s
+special_covered xs s special mid prefix j read inside =
+    let eq = unmoved xs s mid special prefix in
+    let h : Special xs mid.pos = grind only (eq, special) in
+    let pos = stop_here xs mid.pos j h read in
+    (get_or xs j 0, get_elem?-eq-get_or xs 0 inside, grind only (pos, h))
 
 abbrev answer : Op → State → checked.Native → Type 0
 answer op new r = OnReturn code view op (r, new)
@@ -151,7 +171,7 @@ choose src s true flag =
 
 abbrev Cases : List ℕ → State → State → checked.Native → Type 0
 Cases xs old new r =
-    ((e : rt.error-LexError) × (active old ≡ true) × start.Lex xs old new (Err e) × (r ≡ Err e)) ⊎
+    ((e : rt.error-LexError) × (active old ≡ true) × start.Checked xs old new (Err e) × (r ≡ Err e)) ⊎
     ((mid : State) × Prefix xs old mid × Remainder xs (clear mid) new r)
 
 unfoldable pub Lex : List ℕ → State → State → checked.Native → Type 0
@@ -170,7 +190,7 @@ code_model xs old new r h fits ready src s same state z path =
     elim h [
       | inl bad ↦
           let q = enter bad.1 in
-          let hit = bad.2 fits src s same state q.0 q.1 in
+          let hit = bad.2.0 fits src s same state q.0 q.1 in
           let e = error q.0.0 bad.0 (λ i. (hit i).0) in
           let k : PUnit {0} → Op = λ _. rest src (reset q.0.1) in
           let next = ap (check (PUnit-coded {0}) q.0.1 k) e.1 ∙ reject (PUnit-coded {0}) q.0.1 k e.0 in
@@ -182,7 +202,7 @@ code_model xs old new r h fits ready src s same state z path =
           elim good.1 [
             | inl run ↦
                 let q = enter run.0 in
-                let hit = run.1 fits src s same state q.0 q.1 in
+                let hit = run.1.0 fits src s same state q.0 q.1 in
                 let u = passed q.0.0 (λ i. (hit i).0) in
                 let k : PUnit {0} → Op = λ _. rest src (reset q.0.1) in
                 let next = ap (check (PUnit-coded {0}) q.0.1 k) u.1 ∙ proceed (PUnit-coded {0}) q.0.1 k u.0 in

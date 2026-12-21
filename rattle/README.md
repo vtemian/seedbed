@@ -1057,6 +1057,13 @@ specification after the optional indentation step. Any in-bounds
 stop must currently be a hash, CR or LF. The comparison also needs
 the initial indentation stack to be in bounds.
 
+`special_covered` proves that condition at a cursor already on
+a hash, CR or LF. If the first byte cannot start a gap, every
+iteration of `scan_indentation` preserves the initial scan or
+proves that taking the iteration was impossible. At those three
+bytes `lex_line_start` therefore returns success with the entire
+state unchanged. The blank scanner stops at the same position.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

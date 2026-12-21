@@ -184,12 +184,28 @@ unfoldable pub Lex : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.
 Lex xs old new r = Fits old → (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
     answer (lex-line-start src s) r new
 
-pub line_start_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (v : lead.Native) →
+compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (v : lead.Native) →
     leading.Exact xs old.pos v → ((w : lead.Native) × (v ≡ w) × Cases xs old new r w) → Lex xs old new r
 unfolding leading.Exact Lex
-line_start_model xs old new r v scan h fits src s same state =
+compare xs old new r v scan h fits src s same state =
     let a = scan src s.pos same (ap (λ (x : rt.lexer-Lexer). x.pos) state) in
     let eq = advance (result_code scan_code) code (scan-indentation src s.pos) a.0 (check scan_code s (after src s)) a.1 in
     let out = finish xs old new r src s a.0 same state fits
         (subst (Cases xs old new r) (sym h.1 ∙ a.2) h.2) in
     λ z path. out z (sym eq ∙ path)
+
+abbrev pub Plain : List ℕ → ℕ → Type 0
+Plain xs i = (leading.gap xs i ≡ false) × (empty xs i ≡ true)
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
+Checked xs old new r = Lex xs old new r × (Plain xs old.pos → (new ≡ old) × (r ≡ Ok tt))
+
+pub line_start_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (v : lead.Native) →
+    leading.Checked xs old.pos v → ((w : lead.Native) × (v ≡ w) × Cases xs old new r w) → Checked xs old new r
+line_start_model xs old new r v scan h =
+    (compare xs old new r v scan.0 h, λ plain.
+        let a = subst (Cases xs old new r) (sym h.1 ∙ scan.1 plain.0) h.2 in
+        elim a [
+          | inl skip ↦ (skip.1, skip.2)
+          | inr go ↦ absurd (grind only (plain.1, go.0))
+        ])

@@ -339,7 +339,7 @@ class ImplementationLinks(unittest.TestCase):
         target.write_text(original)
         native_model.line_start(self.root)
         linked = target.read_text()
-        self.assertIn("ensures model { linestart.Lex source.now state.old state.new result }", linked)
+        self.assertIn("ensures model { linestart.Checked source.now state.old state.new result }", linked)
         proof = self.lib.read_text()
         for branch in ("-in_err-scan", "-then-next-eq35", "-then-tab_to_eight-tab_to_eight", ""):
             self.assertIn(f"lex_line_start-returns{branch}-clause-model known = line_start_model", proof)
@@ -357,7 +357,7 @@ class ImplementationLinks(unittest.TestCase):
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.leading(self.root)
         linked = target.read_text()
-        self.assertIn("ensures model { leading.Exact source.now start result }", linked)
+        self.assertIn("ensures model { leading.Checked source.now start result }", linked)
         self.assertIn("TrackScan now.source.now now.args.start now.scan", inv.read_text())
         proof = self.lib.read_text()
         self.assertIn("enter_scan known.args.source.now known.args.start", proof)
