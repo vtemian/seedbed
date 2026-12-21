@@ -119,7 +119,7 @@ ts-punct: ts-lexical ts-scan-driver
 ts-regex: ts-lexical ts-scan-driver
 	node tools/typescript/compare_regex.mjs
 
-ts-templates: ts-lexical
+ts-templates: ts-lexical ts-scan-driver
 	node tools/typescript/compare_templates.mjs
 
 ts-words: ts-lexical ts-scan-driver

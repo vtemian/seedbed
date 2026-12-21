@@ -10,16 +10,19 @@ use seedbed_typescript::NameRole::{GenericType, Ordinary, Property};
 use seedbed_typescript::Radix::{Binary, Decimal, Hex, Octal};
 use seedbed_typescript::{
     DigitRun, EscapeForm, ExponentSign, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH,
-    Mode, NumericLiteral, StringLiteral, StringQuote, Token, TokenKind, TriviaKind, Utf16Units,
-    WordClass, WordHit, is_identifier_part, is_identifier_start, replay_string_unit, replay_unit,
-    scan, scan_bigint, scan_binary_integer, scan_contextual_punctuator, scan_contextual_word,
-    scan_decimal_integer, scan_digits, scan_division_punctuator, scan_exponent, scan_fraction,
-    scan_hex_integer, scan_identifier_name, scan_identifier_part, scan_identifier_start,
-    scan_jsx_identifier, scan_keyword, scan_legacy_integer, scan_line_terminator_sequence,
+    Mode, NumericLiteral, Span, StringLiteral, StringQuote, StringUnitKind, TemplateDelimiter,
+    TemplateLiteral, TemplateUnit, TemplateValue, Token, TokenKind, TriviaKind, Utf16Units,
+    WordClass, WordHit, is_identifier_part, is_identifier_start, replay_string_unit,
+    replay_template_unit, replay_unit, scan, scan_bigint, scan_binary_integer,
+    scan_contextual_punctuator, scan_contextual_word, scan_decimal_integer, scan_digits,
+    scan_division_punctuator, scan_exponent, scan_fraction, scan_hex_integer, scan_identifier_name,
+    scan_identifier_part, scan_identifier_start, scan_jsx_identifier, scan_keyword,
+    scan_legacy_integer, scan_line_terminator_sequence, scan_no_substitution_template,
     scan_numeric_literal, scan_octal_integer, scan_optional_chain_punctuator,
     scan_private_identifier, scan_punctuator, scan_regexp_body, scan_regexp_class,
     scan_regexp_escape, scan_regexp_flags, scan_regexp_literal, scan_source_character,
-    scan_string_literal, scan_type_close, scan_type_open, scan_type_prefix, scan_unicode_escape,
+    scan_string_literal, scan_template_escape, scan_template_head, scan_template_middle,
+    scan_template_tail, scan_type_close, scan_type_open, scan_type_prefix, scan_unicode_escape,
     scan_utf8_sequence, validate_utf8,
 };
 
@@ -422,6 +425,20 @@ fn quote_byte(quote: StringQuote) -> u8 {
     }
 }
 
+fn append_utf16(values: &mut Vec<String>, units: &Utf16Units) -> io::Result<()> {
+    match units {
+        Utf16Units::Empty => {}
+        Utf16Units::Single(value @ 0..=0xFFFF) => values.push(value.to_string()),
+        Utf16Units::Pair(high @ 0xD800..=0xDBFF, low @ 0xDC00..=0xDFFF) => {
+            values.extend([high.to_string(), low.to_string()]);
+        }
+        Utf16Units::Single(_) | Utf16Units::Pair(..) => {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+    }
+    Ok(())
+}
+
 fn string_value(bytes: &[u8], literal: &StringLiteral) -> io::Result<String> {
     let start = literal.span.start;
     let stop = literal.span.stop;
@@ -441,16 +458,7 @@ fn string_value(bytes: &[u8], literal: &StringLiteral) -> io::Result<String> {
         if unit.next <= cursor || unit.next >= stop {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        match unit.units {
-            Utf16Units::Empty => {}
-            Utf16Units::Single(value @ 0..=0xFFFF) => values.push(value.to_string()),
-            Utf16Units::Pair(high @ 0xD800..=0xDBFF, low @ 0xDC00..=0xDFFF) => {
-                values.extend([high.to_string(), low.to_string()]);
-            }
-            Utf16Units::Single(_) | Utf16Units::Pair(..) => {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-        }
+        append_utf16(&mut values, &unit.units)?;
         cursor = unit.next;
     }
     Ok(values.join(","))
@@ -473,6 +481,147 @@ fn strings_row(bytes: &[u8], pos: usize) -> io::Result<String> {
     let [fixed, braced, hex] = [flags.fixed, flags.braced, flags.hex].map(u8::from);
     Ok(format!(
         "{start}:{stop}:{quote}:{fixed}:{braced}:{hex}:{value}"
+    ))
+}
+
+fn template_field(
+    start: usize,
+    stop: usize,
+    flags: [bool; 3],
+    issue: Option<LexError>,
+    values: &[String],
+) -> String {
+    let [fixed, braced, hex] = flags.map(u8::from);
+    let issue = match issue {
+        None => String::from("-"),
+        Some(error) => {
+            let (kind, offset) = lex_error(error);
+            format!("{kind}@{offset}")
+        }
+    };
+    let units = values.join(",");
+    format!("{start}:{stop}:{fixed}:{braced}:{hex}:{issue}:{units}")
+}
+
+fn append_raw(values: &mut Vec<String>, bytes: &[u8], pos: usize, span: Span) -> io::Result<()> {
+    if span.start != pos || span.stop <= pos || span.stop > bytes.len() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let raw = &bytes[pos..span.stop];
+    if !raw.is_ascii() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    values.extend(raw.iter().map(u8::to_string));
+    Ok(())
+}
+
+fn template_escape_row(bytes: &[u8], pos: usize, tagged: bool) -> io::Result<String> {
+    let mut values = Vec::new();
+    let unit = match scan_template_escape(bytes, pos, tagged) {
+        Ok(Some(TemplateUnit::Decoded(u))) => u,
+        Ok(Some(TemplateUnit::Invalid { span, issue })) => {
+            append_raw(&mut values, bytes, pos, span)?;
+            return Ok(template_field(
+                pos,
+                span.stop,
+                [false; 3],
+                Some(issue),
+                &values,
+            ));
+        }
+        Ok(None) => return Ok(String::from("none")),
+        Err(error) => return Ok(diagnostic(error)),
+    };
+    let flags = [
+        matches!(unit.kind, StringUnitKind::Fixed),
+        matches!(unit.kind, StringUnitKind::Braced),
+        matches!(unit.kind, StringUnitKind::Hex),
+    ];
+    if pos >= unit.next || unit.next > bytes.len() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    match unit.value {
+        None => {}
+        Some(value @ 0..=0xFFFF) => values.push(value.to_string()),
+        Some(value) => {
+            let scalar = char::from_u32(value).ok_or(io::ErrorKind::InvalidData)?;
+            values.extend(scalar.encode_utf16(&mut [0; 2]).iter().map(u16::to_string));
+        }
+    }
+    Ok(template_field(pos, unit.next, flags, None, &values))
+}
+
+fn template_value(bytes: &[u8], literal: &TemplateLiteral) -> io::Result<Vec<String>> {
+    let open = if literal.continuation { b'}' } else { b'`' };
+    let close: &[u8] = match literal.delimiter {
+        TemplateDelimiter::Backtick => b"`",
+        TemplateDelimiter::Substitution => b"${",
+    };
+    let Span { start, stop } = literal.span;
+    if stop.saturating_sub(start) <= close.len()
+        || stop > bytes.len()
+        || bytes[start] != open
+        || &bytes[stop - close.len()..stop] != close
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut values = Vec::new();
+    let mut cursor = start + 1;
+    let end = stop - close.len();
+    while cursor < end {
+        let next = match replay_template_unit(bytes, cursor, end) {
+            Some(TemplateValue::Decoded(u)) => {
+                append_utf16(&mut values, &u.units)?;
+                u.next
+            }
+            Some(TemplateValue::Raw(span)) => {
+                append_raw(&mut values, bytes, cursor, span)?;
+                span.stop
+            }
+            None => return Err(io::ErrorKind::InvalidData.into()),
+        };
+        if next <= cursor || next > end {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        cursor = next;
+    }
+    Ok(values)
+}
+
+fn templates_row(bytes: &[u8], pos: usize, part: &str, bit: &str) -> io::Result<String> {
+    let tagged = match bit {
+        "0" => false,
+        "1" => true,
+        _ => return Err(io::ErrorKind::InvalidData.into()),
+    };
+    let result = match part {
+        "escape" => return template_escape_row(bytes, pos, tagged),
+        "noSubstitution" => scan_no_substitution_template(bytes, pos, tagged),
+        "head" => scan_template_head(bytes, pos, tagged),
+        "middle" => scan_template_middle(bytes, pos, tagged),
+        "tail" => scan_template_tail(bytes, pos, tagged),
+        _ => return Err(io::ErrorKind::InvalidData.into()),
+    };
+    let t = match result {
+        Ok(Some(t)) => t,
+        Ok(None) => return Ok(String::from("none")),
+        Err(error) => return Ok(diagnostic(error)),
+    };
+    if t.span.start != pos
+        || t.continuation != matches!(part, "middle" | "tail")
+        || matches!(t.delimiter, TemplateDelimiter::Backtick)
+            != matches!(part, "noSubstitution" | "tail")
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let values = template_value(bytes, &t)?;
+    let f = t.flags.escapes;
+    Ok(template_field(
+        pos,
+        t.span.stop,
+        [f.fixed, f.braced, f.hex],
+        t.flags.issue,
+        &values,
     ))
 }
 
@@ -612,12 +761,14 @@ fn main() -> io::Result<()> {
     let numbers = env::args_os().skip(1).eq(["numbers"]);
     let strings = env::args_os().skip(1).eq(["strings"]);
     let regex = env::args_os().skip(1).eq(["regex"]);
+    let templates = env::args_os().skip(1).eq(["templates"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
     let numeric = digits || prefixed || decimal_mode || numbers;
-    if !(has_mode || utf8 || unit || names || numeric || strings || regex || line_mode) {
+    if !(has_mode || utf8 || unit || names || numeric || strings || regex || templates || line_mode)
+    {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|regex|scan|punct|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|regex|templates|scan|punct|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -634,10 +785,10 @@ fn main() -> io::Result<()> {
         } else {
             None
         };
-        let regex_request = if regex {
+        let part_request = if regex || templates {
             let name = fields.next().ok_or(io::ErrorKind::InvalidData)?;
-            let origin = decimal(fields.next().ok_or(io::ErrorKind::InvalidData)?)?;
-            Some((name, origin))
+            let field = fields.next().ok_or(io::ErrorKind::InvalidData)?;
+            Some((name, field))
         } else {
             None
         };
@@ -652,8 +803,12 @@ fn main() -> io::Result<()> {
                 let goal = parse_goal(name)?;
                 scan_row(scan(&bytes, pos, goal, mode).as_ref(), goal)?
             }
-        } else if let Some((name, origin)) = regex_request {
-            regex_row(&bytes, pos, name, origin)?
+        } else if let Some((name, field)) = part_request {
+            if templates {
+                templates_row(&bytes, pos, name, field)?
+            } else {
+                regex_row(&bytes, pos, name, decimal(field)?)?
+            }
         } else if utf8 {
             utf8_row(&bytes, pos)
         } else if unit {
@@ -683,9 +838,43 @@ fn main() -> io::Result<()> {
 mod tests {
     use super::{
         Goal, LexError, Mode, diagnostic, scan, scan_row, scan_string_literal, string_value,
+        template_value, templates_row,
     };
-    use seedbed_typescript::{Span, StringQuote, TokenFlags};
+    use seedbed_typescript::{Span, StringQuote, TokenFlags, scan_template_head};
     use std::io::ErrorKind;
+
+    #[test]
+    fn template_replay_requires_both_delimiters_and_whole_units() {
+        let bytes = br"`\8\uD800${x}";
+        let Ok(Some(mut head)) = scan_template_head(bytes, 0, true) else {
+            panic!("expected tagged head");
+        };
+        assert_eq!(template_value(bytes, &head).unwrap(), ["92", "56", "55296"]);
+        head.continuation = true;
+        assert_eq!(
+            template_value(bytes, &head).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
+        head.continuation = false;
+        for stop in [0, 2, 8, 10, bytes.len() + 1] {
+            head.span.stop = stop;
+            assert_eq!(
+                template_value(bytes, &head).unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+        }
+        head.span.stop = 4;
+        assert_eq!(
+            template_value(br"`\${", &head).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
+        for (part, bit) in [("head", "2"), ("escape", "01"), ("unknown", "1")] {
+            assert_eq!(
+                templates_row(bytes, 0, part, bit).unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+        }
+    }
 
     #[test]
     fn string_value_preserves_utf16_units() {

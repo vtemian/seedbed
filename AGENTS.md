@@ -255,8 +255,15 @@ records the first issue. `templateLiteral_replay` reconstructs the cooked UTF-16
 units from the body range. `templateLiteral_braces` proves that each brace
 delimiting a substitution belongs to exactly one fragment when the surrounding
 ranges cover the rest of the source.
-`make ts-templates` compares Lean with the compiler in both dialects, including
-all combinations of fixed, braced, hex and invalid escapes in each fragment kind.
+
+Rust's `scan_template_literal` records the span, opening and closing delimiters,
+escape flags and first issue in one pass. `scan_template_literal_spec` and the
+four fragment proofs cover the raw bytes, brace ownership and the cooked
+UTF-16 value recovered by repeated calls to `replay_template_unit`.
+`make ts-templates` compares Lean and Rust with the compiler in both dialects,
+including all combinations of fixed, braced, hex and invalid escapes in each
+fragment kind. It checks the recovered byte range for each three-digit decimal
+escape prefix against the compiler's diagnostic span.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.

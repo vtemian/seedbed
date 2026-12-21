@@ -123,6 +123,6 @@ for (const part of [...kinds.values(), 'escape']) {
   }
 }
 
-compareProbeRows('templates', rows, { leanOnly: true })
-console.log('Compared ' + count + ' template requests with TS and TSX, plus ' +
+compareProbeRows('templates', rows)
+console.log('Compared ' + count + ' Lean and Rust template requests with TS and TSX, plus ' +
   (rows.length - count) + ' byte and offset cases')
