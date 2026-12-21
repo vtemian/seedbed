@@ -10,7 +10,7 @@ theorem suffix_spec (src : Slice U8) (s : Parser) (base : Parsed) (depth : Usize
     (v : Node) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hb : NodeRel (specSource src) s base v) (ih : ExpressionSpec src depth) :
     suffix src s base depth ⦃ r out => SuffixPost (specSource src) true v s r out
-      (suffixReply (specSource src) ⟨specMode s.mode⟩ depth.val base.span.stop.val) ⦄ := by
+      (suffixReply (specSource src) (.root (specMode s.mode)) depth.val base.span.stop.val) ⦄ := by
   unfold suffix suffixReply
   step as ⟨saved, hs⟩
   subst saved

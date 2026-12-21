@@ -4,7 +4,7 @@ import Spec.TypeScript.Rules.Types
 namespace Spec.TypeScript.Initial.TypeExamples
 
 private def parse (r : Rule) (text : String) (depth : Nat := 5) : Reply (Value r) :=
-  run typeGrammar (ascii text) depth r ⟨.tsx⟩ 0
+  run typeGrammar (ascii text) depth r (.root .tsx) 0
 
 private def failure {α : Type} : Reply α → Option Failure
   | .fail reason => some reason
@@ -94,7 +94,7 @@ example : failure (parse .type_parameters "<T extends A>") = some .miss := by de
 example : failure (parse .type_assertion "<T>x") = some (.pending .type_assertion) := by decide +kernel
 
 private def typeEnd (s : String) : Option Nat :=
-  match run typeGrammar (ascii s) 6 .type ⟨.ts⟩ 0 with
+  match run typeGrammar (ascii s) 6 .type (.root .ts) 0 with
   | .hit _ pos _ => some pos
   | .fail _ => none
 
@@ -105,7 +105,7 @@ example : typeEnd "A<\nB\n>=x" = some 6 := by decide +kernel
 example : typeEnd "number<B>" = some 6 := by decide +kernel
 example : typeEnd "if<T>" = some 5 := by decide +kernel
 
-example : (match run typeGrammar (ascii "(number: number)") 4 .parameter_list ⟨.ts⟩ 0 with
+example : (match run typeGrammar (ascii "(number: number)") 4 .parameter_list (.root .ts) 0 with
     | .hit ⟨_, ⟨_, [.mk _ (.parameter (.mk _ .identifier) (some (.mk _ .numberKeyword)))], _⟩⟩ _ _ =>
       true
     | _ => false) = true := by decide +kernel

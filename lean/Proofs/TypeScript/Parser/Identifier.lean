@@ -42,7 +42,7 @@ theorem parser_ident_as_spec (s : Parser) (src : Slice U8) (pos : Usize)
     (role : name_role.NameRole) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (owner : Rule) (call : Call Value) :
     ident_as s src pos role ⦃ r out => IdentPost (specSource src) s r out
-      (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
+      (eval (specSource src) call (.root (specMode s.mode)) pos.val
         (Initial.identAs (r := owner) (specNameRole role))) ⦄ := by
   unfold ident_as
   step as ⟨item, hi⟩
@@ -74,7 +74,7 @@ theorem parser_ident_as_spec (s : Parser) (src : Slice U8) (pos : Usize)
 theorem parser_ident_spec (s : Parser) (src : Slice U8) (pos : Usize) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (owner : Rule) (call : Call Value) :
     ident s src pos ⦃ r out => IdentPost (specSource src) s r out
-      (eval (specSource src) call ⟨specMode s.mode⟩ pos.val (Initial.ident (r := owner))) ⦄ :=
+      (eval (specSource src) call (.root (specMode s.mode)) pos.val (Initial.ident (r := owner))) ⦄ :=
   parser_ident_as_spec s src pos .Ordinary h h32 owner call
 
 end seedbed_typescript.parser.Parser

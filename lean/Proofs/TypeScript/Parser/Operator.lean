@@ -11,7 +11,7 @@ theorem operator_spec (src : Slice U8) (s : Parser) (pos depth : Usize) (l : Lev
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     operator src s pos l ⦃ r out => Post true (fun p => p.span.stop.val)
       (fun t p tok => pos.val < p.span.stop.val ∧ NodeRel (specSource src) t p (.mk tok.span l.shape))
-      s r out (operatorReply l (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      s r out (operatorReply l (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   unfold operator operatorReply tok
   apply WP.spec_bind (Pₘ := fun pair : token.TokenKind × tree.NodeKind =>
     specTokenKind pair.1 = l.kind ∧ ∀ t, decodeKind (specSource src) t pair.2 = some l.shape)

@@ -10,7 +10,7 @@ theorem property_spec (src : Slice U8) (s : Parser) (base : Parsed) (depth : Usi
     (v : Node) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hb : NodeRel (specSource src) s base v) :
     property src s base ⦃ r out => SuffixPost (specSource src) false v s r out
-      (propertyReply (specSource src) ⟨specMode s.mode⟩ depth.val base.span.stop.val) ⦄ := by
+      (propertyReply (specSource src) (.root (specMode s.mode)) depth.val base.span.stop.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold property propertyReply tok
   apply Post.bind (Parser.parser_take_spec s src base.span.stop .Normal .Dot h .left_hand_side call)
@@ -24,7 +24,7 @@ theorem property_spec (src : Slice U8) (s : Parser) (base : Parsed) (depth : Usi
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro key u n tr _ vu ha' he ⟨hspan, hname⟩
   have hp := (eval_safe (run_safe grammar (specSource src) depth.val)
-    (Initial.propertyName (r := .left_hand_side) .normal) ⟨specMode t.mode⟩ dot.stop.val
+    (Initial.propertyName (r := .left_hand_side) .normal) (.root (specMode t.mode)) dot.stop.val
     hlen n _ tr he).bounds
   have hlt := Nat.lt_of_lt_of_le hdot hp.1
   have hlo := hb.bounds.1.trans hlt.le

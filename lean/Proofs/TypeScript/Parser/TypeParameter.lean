@@ -56,7 +56,7 @@ private theorem name_failure {src : Source} {s t : Parser} {e : error.ParseError
 theorem parse_type_parameter_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_type_parameter src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (run grammar (specSource src) depth.val .type_parameter ⟨specMode s.mode⟩ pos.val) ⦄ := by
+      (run grammar (specSource src) depth.val .type_parameter (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_type_parameter
   split
   next hz =>

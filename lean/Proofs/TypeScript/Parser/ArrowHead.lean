@@ -9,7 +9,7 @@ private theorem arrow_types_spec (src : Slice U8) (s : Parser) (pos depth : Usiz
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     arrow_types src s pos depth ⦃ r out => DelimitedPost (specSource src) false s r out
       (eval (specSource src) (run grammar (specSource src) depth.val)
-        ⟨specMode s.mode⟩ pos.val Initial.arrowTypes) ⦄ := by
+        (.root (specMode s.mode)) pos.val Initial.arrowTypes) ⦄ := by
   unfold arrow_types Initial.arrowTypes
   rw [eval, eval_ref]
   step with types.parse_type_parameters_spec src s pos depth h h32 as ⟨r, out, hp⟩
@@ -40,7 +40,7 @@ private theorem arrow_head_body_spec (src : Slice U8) (s : Parser) (pos depth : 
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     arrow_head_body src s pos depth ⦃ r out =>
       Post false (fun p => p.arrow.stop.val) (ArrowRel (specSource src)) s r out
-        (eval (specSource src) (run grammar (specSource src) depth.val) ⟨specMode s.mode⟩ pos.val
+        (eval (specSource src) (run grammar (specSource src) depth.val) (.root (specMode s.mode)) pos.val
           (Initial.arrowTypes ⋄ .ref .parameter_list ⋄ tok .arrow)) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold arrow_head_body
@@ -68,7 +68,7 @@ theorem arrow_head_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     arrow_head src s pos depth ⦃ r out =>
       Post true (fun p => p.arrow.stop.val) (ArrowRel (specSource src)) s r out
         (eval (specSource src) (run grammar (specSource src) depth.val)
-          ⟨specMode s.mode⟩ pos.val Initial.arrowHead) ⦄ := by
+          (.root (specMode s.mode)) pos.val Initial.arrowHead) ⦄ := by
   unfold arrow_head Initial.arrowHead
   rw [eval_attempt]
   step as ⟨saved, hs⟩

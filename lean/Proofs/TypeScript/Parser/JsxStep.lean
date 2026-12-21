@@ -11,10 +11,10 @@ theorem jsx_gate {src : Slice U8} {s : Parser} {depth : Usize} {answer : Reply N
     (reply : Source → Context → Nat → Nat → Reply Node)
     (body : ∀ d : Usize, depth.val = d.val + 1 → fn src s pos d ⦃ r out =>
       NodeBodyPost (specSource src) s r out
-        (reply (specSource src) ⟨specMode s.mode⟩ d.val pos.val) ⦄)
+        (reply (specSource src) (.root (specMode s.mode)) d.val pos.val) ⦄)
     (hz : depth = 0#usize → answer = .fail .exhausted)
     (hs : ∀ n : Nat, depth.val = n + 1 → answer = if specMode s.mode = .tsx then
-      markReply owner label pos.val (reply (specSource src) ⟨specMode s.mode⟩ n pos.val)
+      markReply owner label pos.val (reply (specSource src) (.root (specMode s.mode)) n pos.val)
       else .fail .miss) :
     (if depth = 0#usize then ok ((.Err .Exhausted : Outcome Parsed), s) else do
       let (m, b) ← match s.mode with

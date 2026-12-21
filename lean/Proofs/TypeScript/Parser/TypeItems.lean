@@ -41,7 +41,7 @@ private theorem type_items_loop_spec (src : Slice U8) (depth start : Usize)
       finishItems start result ⦃ r out =>
         Post false (fun xs => xs.span.stop.val) (ItemsRel (specSource src)) s r out
           (collected start.val (done ++ [v])
-            (gather (commaTypeReply (specSource src) ⟨specMode s.mode⟩ depth.val)
+            (gather (commaTypeReply (specSource src) (.root (specMode s.mode)) depth.val)
               item.span.stop.val n)) ⦄ ⦄ := by
   induction n generalizing s ids item done v with
   | zero => exact False.elim (Nat.not_lt_zero _ hn)
@@ -89,7 +89,7 @@ theorem type_items_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (ih : TypeSpec src depth) :
     type_items src s pos depth ⦃ r out =>
       Post false (fun xs => xs.span.stop.val) (ItemsRel (specSource src)) s r out
-        (typeItemsReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (typeItemsReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   unfold type_items typeItemsReply
   apply Post.bind (type_argument_spec src s pos depth h ih)
   · intro e u
@@ -97,7 +97,7 @@ theorem type_items_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro item t v tr hm vt _ he ⟨_, hv⟩
   have hb := (eval_safe (run_safe grammar (specSource src) depth.val) Initial.typeArgument
-    ⟨specMode s.mode⟩ pos.val hhi v _ tr he).bounds
+    (.root (specMode s.mode)) pos.val hhi v _ tr he).bounds
   simp [core.result.Result.Insts.CoreOpsTry.branch, ← hm]
   apply WP.spec_bind (type_items_loop_spec src depth pos ih
     ((specSource src).length - item.span.stop.val + 1) t (alloc.vec.Vec.new _) item [] v vt

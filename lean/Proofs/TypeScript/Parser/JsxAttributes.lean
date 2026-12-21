@@ -59,7 +59,7 @@ private theorem attributes_loop_spec (src : Slice U8) (depth pos : Usize)
     jsx_attributes_loop depth src s ids start stop ⦃ result =>
       finishAttributes pos result ⦃ r out => NodeBodyPost (specSource src) s r out
         (gatherReply (attributesNode pos.val) done
-          (gather (run grammar (specSource src) depth.val .jsx_attribute ⟨specMode s.mode⟩)
+          (gather (run grammar (specSource src) depth.val .jsx_attribute (.root (specMode s.mode)))
             stop.val n)) ⦄ ⦄ := by
   induction n generalizing s ids start stop done with
   | zero => exact False.elim (Nat.not_lt_zero _ hn)
@@ -122,7 +122,7 @@ theorem attributes_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (hi : pos.val ≤ (specSource src).length)
     (ih : JsxAttributeSpec src depth) :
     jsx_attributes src s pos depth ⦃ r out => NodeBodyPost (specSource src) s r out
-      (attributesReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      (attributesReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   unfold jsx_attributes attributesReply
   apply WP.spec_bind (attributes_loop_spec src depth pos h32 ih _ s (alloc.vec.Vec.new _) pos pos []
     h (by simp) hi (Nat.lt_succ_self _) (Nat.zero_le _) rfl rfl (by simp))

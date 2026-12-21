@@ -10,7 +10,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 theorem parse_variable_statement_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_variable_statement src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (run grammar (specSource src) depth.val .variable_statement ⟨specMode s.mode⟩ pos.val) ⦄ := by
+      (run grammar (specSource src) depth.val .variable_statement (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_variable_statement
   split
   next hz =>
@@ -22,7 +22,7 @@ theorem parse_variable_statement_spec (src : Slice U8) (s : Parser) (pos depth :
     let call := run grammar (specSource src) d.val
     rw [he, run_variable]
     apply WP.spec_mono (P₀ := fun p => NodePost (specSource src) s p.1 p.2
-      (variableReply (specSource src) ⟨specMode s.mode⟩ d.val pos.val))
+      (variableReply (specSource src) (.root (specMode s.mode)) d.val pos.val))
     swap
     · rintro ⟨_, _⟩ hp
       apply Post.mark
@@ -50,7 +50,7 @@ theorem parse_variable_statement_spec (src : Slice U8) (s : Parser) (pos depth :
     simp only [hk, specSpan] at hstart
     simp [core.result.Result.Insts.CoreOpsTry.branch, ← ht]
     have hi : t.ident src kw.stop ⦃ r out => NodePost (specSource src) t r out
-        (eval (specSource src) call ⟨specMode t.mode⟩ kw.stop.val
+        (eval (specSource src) call (.root (specMode t.mode)) kw.stop.val
           (Initial.ident (r := .variable_statement))) ⦄ := by
       apply WP.spec_mono (Parser.parser_ident_spec t src kw.stop vt h32 .variable_statement call)
       rintro ⟨_, _⟩ hp
@@ -61,7 +61,7 @@ theorem parse_variable_statement_spec (src : Slice U8) (s : Parser) (pos depth :
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     rintro key u n tr hu vu _ hit hn
     have hb := (eval_safe (run_safe grammar (specSource src) d.val)
-      (Initial.ident (r := .variable_statement)) ⟨specMode t.mode⟩ kw.stop.val hpos n _ tr hit).bounds
+      (Initial.ident (r := .variable_statement)) (.root (specMode t.mode)) kw.stop.val hpos n _ tr hit).bounds
     simp [error.cut, ← hu]
     apply Post.bind (types.optional_annotation_spec src u key.span.stop d vu hb.2 h32)
     · intro e v
@@ -79,7 +79,7 @@ theorem parse_variable_statement_spec (src : Slice U8) (s : Parser) (pos depth :
       cases e <;> simp [cutError,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     rintro value y x tr hy vy c hx hval
-    have hstop := (run_safe grammar (specSource src) d.val .expression ⟨specMode w.mode⟩
+    have hstop := (run_safe grammar (specSource src) d.val .expression (.root (specMode w.mode))
       eq.stop.val heq x _ tr hx).bounds
     simp [← hy]
     apply Post.bindCut value.span.stop (Parser.parser_take_spec y src value.span.stop .Normal

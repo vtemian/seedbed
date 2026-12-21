@@ -11,7 +11,7 @@ theorem trailing_comma_spec (src : Slice U8) (s : Parser) (pos : Usize)
     trailing_comma src s pos ⦃ r out =>
       Post true (fun p => p.1.val) (fun _ p v => p.2 = v.isSome ∧
         pos.val ≤ p.1.val ∧ p.1.val ≤ (specSource src).length) s r out
-        (optReply pos.val (eval (owner := owner) (specSource src) call ⟨specMode s.mode⟩ pos.val
+        (optReply pos.val (eval (owner := owner) (specSource src) call (.root (specMode s.mode)) pos.val
           (.tok .normal .comma))) ⦄ := by
   unfold trailing_comma
   step with Parser.parser_take_spec s src pos .Normal .Comma h owner call as ⟨r, out, hs⟩

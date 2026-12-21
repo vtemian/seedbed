@@ -59,12 +59,12 @@ def Finished : Reply Node → Prop
 theorem fuel_enough (src : Source) (mode : Mode) (depth : Nat) (hd : fuel src ≤ depth) :
     Finished (parse src mode depth) := by
   have hw := Nat.lt_of_lt_of_le (weight_bound src.length 0 .file) hd
-  have h := run_settled (src := src) (ctx := ⟨mode⟩) (by decide +kernel) (Nat.zero_le _) hw
+  have h := run_settled (src := src) (ctx := (.root mode)) (by decide +kernel) (Nat.zero_le _) hw
   rw [parse]
   split
   · trivial
   rw [runFile]
-  cases hr : run grammar src depth .file ⟨mode⟩ 0 with
+  cases hr : run grammar src depth .file (.root mode) 0 with
   | fail reason =>
     rw [hr] at h
     cases reason <;> exact h

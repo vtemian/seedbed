@@ -50,7 +50,7 @@ def parse (src : Source) (mode : Mode) (depth : Nat) : Reply Node :=
   match validateUtf8 src 0 with
   | some d => .fail (.lexical d)
   | none =>
-    match runFile grammar src ⟨mode⟩ depth with
+    match runFile grammar src (.root mode) depth with
     | .fail reason => .fail reason
     | .hit (statements, eof) next trace =>
       let file := Node.mk ⟨0, next⟩ (.sourceFile statements (.mk eof.span .endOfFileToken))
@@ -93,7 +93,7 @@ theorem parse_mono {more : Nat} (hd : depth ≤ more) (h : parse src mode depth 
   cases hv : validateUtf8 src 0 with
   | some => simp [parse, hv]
   | none =>
-    have hn : runFile grammar src ⟨mode⟩ depth ≠ .fail .exhausted := by
+    have hn : runFile grammar src (.root mode) depth ≠ .fail .exhausted := by
       intro he
       exact h (by simp only [parse, hv, he])
     simp only [parse, hv, runFile_mono hd hn]

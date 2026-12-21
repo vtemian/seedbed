@@ -10,7 +10,7 @@ theorem Parser.parser_take_spec (s : Parser) (src : Slice U8) (pos : Usize)
     s.take src pos goal kind ⦃ r out =>
       Post true (fun span => span.stop.val) (fun _ span t => t.span = specSpan span ∧
         pos.val < span.stop.val ∧ span.stop.val ≤ (specSource src).length) s r out
-        (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
+        (eval (specSource src) call (.root (specMode s.mode)) pos.val
           (.tok (owner := owner) (specGoal goal) (specTokenKind kind))) ⦄ := by
   unfold Parser.take
   step with terminal_spec src s.log pos s.mode ⟨goal, kind⟩ h owner call as ⟨r, log, hp⟩

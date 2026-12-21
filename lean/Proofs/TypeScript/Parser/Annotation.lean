@@ -11,7 +11,7 @@ private theorem annotation_body_spec (src : Slice U8) (s : Parser) (pos depth : 
     annotation_body src s pos depth ⦃ r out =>
       Post false (fun p => p.span.stop.val)
         (fun t p v => v.span = specSpan p.span ∧ Means (specSource src) t.arena p.id v) s r out
-        (annotationReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (annotationReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold annotation_body annotationReply
   apply Post.bind (Parser.parser_take_spec s src pos .Normal .Colon h .annotation call)
@@ -34,7 +34,7 @@ private theorem annotation_body_spec (src : Slice U8) (s : Parser) (pos depth : 
 theorem parse_annotation_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_annotation src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (run grammar (specSource src) depth.val .annotation ⟨specMode s.mode⟩ pos.val) ⦄ := by
+      (run grammar (specSource src) depth.val .annotation (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_annotation
   split
   next hz =>
@@ -55,14 +55,14 @@ theorem optional_annotation_spec (src : Slice U8) (s : Parser) (pos depth : Usiz
       Post true (fun p => p.1.val) (fun t p v =>
         pos.val ≤ p.1.val ∧ p.1.val ≤ (specSource src).length ∧
         p.2.mapM (resolve (decode (specSource src) t.arena.nodes.val)) = some v) s r out
-        (optReply pos.val (run grammar (specSource src) depth.val .annotation ⟨specMode s.mode⟩ pos.val)) ⦄ := by
+        (optReply pos.val (run grammar (specSource src) depth.val .annotation (.root (specMode s.mode)) pos.val)) ⦄ := by
   unfold optional_annotation
   step with parse_annotation_spec src s pos depth h h32 as ⟨r, out, hs⟩
   obtain ⟨hm, hv, ha, hl, hr⟩ := hs
   cases r with
   | Ok p =>
     obtain ⟨v, tr, he, ⟨_, hn⟩, ht⟩ := hr
-    have hb := (run_safe grammar (specSource src) depth.val .annotation ⟨specMode s.mode⟩
+    have hb := (run_safe grammar (specSource src) depth.val .annotation (.root (specMode s.mode))
       pos.val hp v _ tr he).bounds
     simp only [WP.spec_ok, he]
     exact ⟨hm, hv, ha, hl, some v, tr, rfl, ⟨hb.1, hb.2, by unfold Means at hn; simp [hn]⟩, ht⟩

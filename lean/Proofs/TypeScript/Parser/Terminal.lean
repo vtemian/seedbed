@@ -36,7 +36,7 @@ theorem TerminalPost.prefix {log r out answer} (h : TerminalPost log r out answe
 theorem terminal_spec (src : Slice U8) (log : trace.Trace) (pos : Usize) (mode : token.Mode)
     (want : Terminal) (h : log.Valid) (owner : Rule) (call : Call Value) :
     terminal src log pos mode want ⦃ r out =>
-      TerminalPost log r out (eval (specSource src) call ⟨specMode mode⟩ pos.val
+      TerminalPost log r out (eval (specSource src) call (.root (specMode mode)) pos.val
         (.tok (owner := owner) (specGoal want.goal) (specTokenKind want.kind))) ⦄ := by
   unfold terminal
   step as ⟨item, hi⟩

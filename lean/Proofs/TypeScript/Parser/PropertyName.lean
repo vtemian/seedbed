@@ -21,7 +21,7 @@ private theorem jsx_escape_eq (goal : token.Goal) (flags : token.TokenFlags) :
 theorem property_word_spec (src : Slice U8) (s : Parser) (pos : Usize) (goal : token.Goal)
     (tag : Bool) (h : s.log.Valid) (h32 : U32.max < Usize.max) (owner : Rule) (call : Call Value) :
     property_word src s pos goal tag ⦃ r out => NodePost (specSource src) s r out
-      (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
+      (eval (specSource src) call (.root (specMode s.mode)) pos.val
         (Initial.propertyName (r := owner) (specGoal goal) tag)) ⦄ := by
   unfold property_word
   step as ⟨item, hi⟩
@@ -61,7 +61,7 @@ theorem property_word_spec (src : Slice U8) (s : Parser) (pos : Usize) (goal : t
 theorem property_name_spec (src : Slice U8) (s : Parser) (pos : Usize) (goal : token.Goal)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (owner : Rule) (call : Call Value) :
     property_name src s pos goal ⦃ r out => NodePost (specSource src) s r out
-      (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
+      (eval (specSource src) call (.root (specMode s.mode)) pos.val
         (Initial.propertyName (r := owner) (specGoal goal))) ⦄ :=
   property_word_spec src s pos goal false h h32 owner call
 

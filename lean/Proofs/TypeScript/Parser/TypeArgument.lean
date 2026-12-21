@@ -48,7 +48,7 @@ theorem type_argument_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (ih : TypeSpec src depth) :
     type_argument src s pos depth ⦃ r out => NodePost (specSource src) s r out
       (eval (specSource src) (run grammar (specSource src) depth.val)
-        ⟨specMode s.mode⟩ pos.val Initial.typeArgument) ⦄ := by
+        (.root (specMode s.mode)) pos.val Initial.typeArgument) ⦄ := by
   unfold type_argument
   step with reserved_reference_spec src pos s.mode as ⟨found, hf⟩
   rw [eval_type_argument, ← hf]

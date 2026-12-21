@@ -11,7 +11,7 @@ private theorem literal_spec (src : Slice U8) (s : Parser) (pos : Usize)
     (hk : ∀ t, decodeKind (specSource src) t kind = some shape) :
     literal src s pos want kind ⦃ r out =>
       NodePost (specSource src) s r out
-        (eval (owner := .primary_expression) (specSource src) call ⟨specMode s.mode⟩ pos.val
+        (eval (owner := .primary_expression) (specSource src) call (.root (specMode s.mode)) pos.val
           (.map (fun tok => Node.mk tok.span shape)
             (.tok (specGoal want.goal) (specTokenKind want.kind)))) ⦄ := by
   unfold literal
@@ -52,7 +52,7 @@ private theorem literal_spec (src : Slice U8) (s : Parser) (pos : Usize)
 theorem primary_atom_spec (src : Slice U8) (s : Parser) (pos : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (call : Call Value) :
     primary_atom src s pos ⦃ r out => NodePost (specSource src) s r out
-      (eval (specSource src) call ⟨specMode s.mode⟩ pos.val Initial.primaryAtom) ⦄ := by
+      (eval (specSource src) call (.root (specMode s.mode)) pos.val Initial.primaryAtom) ⦄ := by
   unfold primary_atom
   rw [Initial.primaryAtom, eval_choice, eval_tag, ite_eq_left (by rfl)]
   apply Post.choice

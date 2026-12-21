@@ -13,7 +13,7 @@ private def grammar : Grammar (fun _ => Token)
 
 private def probe {α : Type} (src : String) (term : Probe α) (mode : Mode := .ts)
     (depth : Nat := 1) : Reply α :=
-  eval (ascii src) (run grammar (ascii src) depth) ⟨mode⟩ 0 term
+  eval (ascii src) (run grammar (ascii src) depth) (.root mode) 0 term
 
 private def x : Token := ⟨.identifier, ⟨0, 1⟩, [], .normal, .plain⟩
 
@@ -115,16 +115,16 @@ example : probe "x" (.guard (fun ctx _ => decide (ctx.mode = .ts)) name) .tsx =
 
 private def last : Token := ⟨.eof, ⟨2, 2⟩, [⟨.space, ⟨1, 2⟩⟩], .normal, .plain⟩
 
-example : runFile grammar (ascii "x ") ⟨.ts⟩ 2 =
+example : runFile grammar (ascii "x ") (.root .ts) 2 =
     .hit (x, last) 2 ⟨[x, last], [⟨.primary_expression, "name", 0, 1⟩]⟩ := by decide +kernel
 
-example : runFile grammar (ascii "x )") ⟨.tsx⟩ 2 = .fail (.syntaxError 2) := by decide +kernel
+example : runFile grammar (ascii "x )") (.root .tsx) 2 = .fail (.syntaxError 2) := by decide +kernel
 
-example : runFile grammar (ascii "x/*") ⟨.ts⟩ 2 =
+example : runFile grammar (ascii "x/*") (.root .ts) 2 =
     .fail (.lexical ⟨.unterminatedComment, 3⟩) := by decide +kernel
 
-example : runFile grammar [] ⟨.ts⟩ 2 = .fail (.syntaxError 0) := by decide +kernel
+example : runFile grammar [] (.root .ts) 2 = .fail (.syntaxError 0) := by decide +kernel
 
-example : runFile grammar [] ⟨.ts⟩ 1 = .fail .exhausted := by decide +kernel
+example : runFile grammar [] (.root .ts) 1 = .fail .exhausted := by decide +kernel
 
 end Spec.TypeScript.Initial.EvalExamples

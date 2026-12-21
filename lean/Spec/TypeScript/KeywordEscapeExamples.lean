@@ -5,7 +5,7 @@ namespace Spec.TypeScript.Initial.KeywordEscapeExamples
 
 private def checks (text : String) (expected : Option Nat) (mode : Mode := .ts) : Bool :=
   let src := ascii text
-  match runFile grammar src ⟨mode⟩ 32 with
+  match runFile grammar src (.root mode) 32 with
   | .fail _ => false
   | .hit (statements, eof) next _ =>
     let file := Node.mk ⟨0, next⟩ (.sourceFile statements (.mk eof.span .endOfFileToken))

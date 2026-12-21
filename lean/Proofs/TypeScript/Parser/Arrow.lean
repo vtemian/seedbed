@@ -51,7 +51,7 @@ theorem arrow_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max)
         all_goals rw [hr]; rfl
       | Ok body =>
         obtain ⟨v, rest, hv, ⟨hspan, hb⟩, ht'⟩ := hr
-        have bounds := (run_safe grammar (specSource src) d.val .concise_body ⟨specMode t.mode⟩
+        have bounds := (run_safe grammar (specSource src) d.val .concise_body (.root (specMode t.mode))
           p.arrow.stop.val hq v _ rest hv).bounds
         simp [error.cut, hv, cutReply, markReply]
         step with Parser.parser_node_spec u p.arrow .EqualsGreaterThanToken h32 as ⟨r, w, hw⟩

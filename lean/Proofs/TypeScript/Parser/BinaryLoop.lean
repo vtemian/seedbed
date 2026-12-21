@@ -13,7 +13,7 @@ theorem chain_loop_spec (l : Level) (src : Slice U8) (depth : Usize) (h32 : U32.
     (h : s.log.Valid) (hx : NodeRel (specSource src) s left x)
     (hn : (specSource src).length - left.span.stop.val < n) :
     chain_loop l src s depth left ⦃ r out => NodeBodyPost (specSource src) s r out
-      (restReply l (specSource src) ⟨specMode s.mode⟩ depth.val left.span.stop.val n x) ⦄ := by
+      (restReply l (specSource src) (.root (specMode s.mode)) depth.val left.span.stop.val n x) ⦄ := by
   induction n generalizing s left x with
   | zero => exact False.elim (Nat.not_lt_zero _ hn)
   | succ n more =>
@@ -57,7 +57,7 @@ theorem chain_loop_spec (l : Level) (src : Slice U8) (depth : Usize) (h32 : U32.
         rw [rest_next x n hop hy hlt]
         simp [error.cut, core.result.Result.Insts.CoreOpsTry.branch]
         apply WP.spec_mono (P₀ := fun p => NodeBodyPost (specSource src) u p.1 p.2
-          (restReply l (specSource src) ⟨specMode s.mode⟩ depth.val right.span.stop.val n
+          (restReply l (specSource src) (.root (specMode s.mode)) depth.val right.span.stop.val n
             (binaryNode l x (tok, y))))
         · apply Parser.parser_child _ _ _ _ _ h32 vu hd
           · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

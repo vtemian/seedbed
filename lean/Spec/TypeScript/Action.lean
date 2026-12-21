@@ -23,8 +23,8 @@ private def fileItems : Grammar.body Value .file :=
     (fun (start, statements, stop) => Items.mk ⟨start, stop⟩ statements false)
     (.here ⋄ .many (.ref .statement) ⋄ .here)
 
-example (call : Call Value) (h : call .statement ⟨.ts⟩ 0 = .fail .miss) :
-    eval [] call ⟨.ts⟩ 0 fileItems =
+example (call : Call Value) (h : call .statement (.root .ts) 0 = .fail .miss) :
+    eval [] call (.root .ts) 0 fileItems =
       .hit (Items.mk ⟨0, 0⟩ [] false) 0 ⟨[], [⟨.file, "elements", 0, 0⟩]⟩ := by
   simp only [fileItems, eval_action, eval, gather, h]
   rfl
@@ -33,7 +33,7 @@ private def numberType : Grammar.body Value .type :=
   action ⟨"number", by decide⟩ (fun t : Token => Node.mk t.span .numberKeyword) (tok .kwNumber)
 
 example (call : Call Value) :
-    eval (ascii " number") call ⟨.ts⟩ 0 numberType =
+    eval (ascii " number") call (.root .ts) 0 numberType =
       .hit (Node.mk ⟨1, 7⟩ .numberKeyword) 7
         ⟨[⟨.kwNumber, ⟨1, 7⟩, [⟨.space, ⟨0, 1⟩⟩], .normal, .plain⟩], [⟨.type, "number", 0, 7⟩]⟩ := by
   have hs : scan (ascii " number") 0 .normal .ts =
@@ -45,18 +45,18 @@ private def jsxPrimary : Grammar.body Value .primary_expression :=
   action ⟨"jsx", by decide⟩ id (.ref .jsx_self_closing_element)
 
 example (call : Call Value) :
-    eval (ascii "<A/>") call ⟨.ts⟩ 0 jsxPrimary = .fail .miss := by rfl
+    eval (ascii "<A/>") call (.root .ts) 0 jsxPrimary = .fail .miss := by rfl
 
 example (call : Call Value) (x : Node) (trace : Derivation)
-    (h : call .jsx_self_closing_element ⟨.tsx⟩ 0 = .hit x 4 trace) :
-    eval (ascii "<A/>") call ⟨.tsx⟩ 0 jsxPrimary =
+    (h : call .jsx_self_closing_element (.root .tsx) 0 = .hit x 4 trace) :
+    eval (ascii "<A/>") call (.root .tsx) 0 jsxPrimary =
       .hit x 4 ⟨trace.tokens, ⟨.primary_expression, "jsx", 0, 4⟩ :: trace.marks⟩ := by
   rw [jsxPrimary, eval_action, eval, h]
   rfl
 
 example (call : Call Value) (reason : Failure)
-    (h : call .jsx_self_closing_element ⟨.tsx⟩ 0 = .fail reason) :
-    eval (ascii "<A") call ⟨.tsx⟩ 0 jsxPrimary = .fail reason := by
+    (h : call .jsx_self_closing_element (.root .tsx) 0 = .fail reason) :
+    eval (ascii "<A") call (.root .tsx) 0 jsxPrimary = .fail reason := by
   rw [jsxPrimary, eval_action, eval, h]
   rfl
 

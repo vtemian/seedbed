@@ -9,7 +9,7 @@ private theorem parameter_list_body_spec (src : Slice U8) (s : Parser) (pos dept
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parameter_list_body src s pos depth ⦃ r out =>
       DelimitedPost (specSource src) false s r out
-        (parameterListReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (parameterListReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold parameter_list_body parameterListReply
   apply Post.bind (Parser.parser_take_spec s src pos .Normal .LeftParen h .parameter_list call)
@@ -19,7 +19,7 @@ private theorem parameter_list_body_spec (src : Slice U8) (s : Parser) (pos dept
   rintro left t l _ ht vt _ _ ⟨hl, _, he⟩
   simp [core.result.Result.Insts.CoreOpsTry.branch, ← ht]
   have hid : t.ident src left.stop ⦃ r out => NodePost (specSource src) t r out
-      (eval (specSource src) call ⟨specMode t.mode⟩ left.stop.val
+      (eval (specSource src) call (.root (specMode t.mode)) left.stop.val
         (Initial.ident (r := .parameter_list))) ⦄ := by
     apply WP.spec_mono (Parser.parser_ident_spec t src left.stop vt h32 .parameter_list call)
     rintro ⟨_, _⟩ hi
@@ -29,7 +29,7 @@ private theorem parameter_list_body_spec (src : Slice U8) (s : Parser) (pos dept
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro p u n tr hu vu _ hr ⟨hs, hn⟩
   have hb := (eval_safe (run_safe grammar (specSource src) depth.val)
-    (Initial.ident (r := .parameter_list)) ⟨specMode t.mode⟩ left.stop.val he n _ tr hr).bounds
+    (Initial.ident (r := .parameter_list)) (.root (specMode t.mode)) left.stop.val he n _ tr hr).bounds
   simp [← hu]
   apply Post.bind (optional_annotation_spec src u p.span.stop depth vu hb.2 h32)
   · intro e v
@@ -68,7 +68,7 @@ theorem parse_parameter_list_spec (src : Slice U8) (s : Parser) (pos depth : Usi
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_parameter_list src s pos depth ⦃ r out =>
       DelimitedPost (specSource src) true s r out
-        (run grammar (specSource src) depth.val .parameter_list ⟨specMode s.mode⟩ pos.val) ⦄ := by
+        (run grammar (specSource src) depth.val .parameter_list (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_parameter_list
   split
   next hz =>

@@ -23,7 +23,7 @@ private theorem attributes_bounds {src : Source} {depth : Nat} {ctx : Context} {
 private theorem element_body_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : JsxAttributeSpec src depth) :
     jsx_self_closing_element_body src s pos depth ⦃ r out => NodeBodyPost (specSource src) s r out
-      (elementReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      (elementReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold jsx_self_closing_element_body elementReply
   apply Post.bind (Parser.parser_take_spec s src pos .JsxTag .Less h .jsx_self_closing_element call)
@@ -39,7 +39,7 @@ private theorem element_body_spec (src : Slice U8) (s : Parser) (pos depth : Usi
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro tag u key tr hu vu _ hkey ⟨_, htag⟩
   have h2 := (eval_safe (run_safe grammar (specSource src) depth.val) _
-    ⟨specMode t.mode⟩ left.stop.val h1 key _ tr hkey).bounds
+    (.root (specMode t.mode)) left.stop.val h1 key _ tr hkey).bounds
   simp [← hu]
   apply Post.bind (head.optional_arguments_spec src u tag.span.stop depth vu h32)
   · intro e v

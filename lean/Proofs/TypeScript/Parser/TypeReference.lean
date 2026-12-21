@@ -10,7 +10,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 private theorem number_hit {src : Source} {s : Parser} {log : trace.Trace} {x : token.Token}
     {call : Call Value} {pos : Nat} (h32 : U32.max < Usize.max) (hv : log.Valid)
     (ht : log.tokens = s.log.tokens ++ [x])
-    (he : eval (owner := .type) src call ⟨specMode s.mode⟩ pos (.tok .normal .kwNumber) =
+    (he : eval (owner := .type) src call (.root (specMode s.mode)) pos (.tok .normal .kwNumber) =
       .hit (specToken x) x.span.stop.val { tokens := [specToken x] }) :
     Parser.node { s with log } x.span .NumberKeyword ⦃ r out => NodePost src s r out
       (.hit (.mk (specToken x).span .numberKeyword) x.span.stop.val

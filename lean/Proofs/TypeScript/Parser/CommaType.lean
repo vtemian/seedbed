@@ -14,7 +14,7 @@ theorem comma_type_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     comma_type src s pos depth ⦃ r out =>
       Post false (fun p => p.span.stop.val) (fun t p v => Means (specSource src) t.arena p.id v.2 ∧
         pos.val < p.span.stop.val ∧ p.span.stop.val ≤ (specSource src).length) s r out
-        (commaTypeReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (commaTypeReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold comma_type commaTypeReply
   simp only [eval_seq, tok]
@@ -36,7 +36,7 @@ theorem comma_type_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
   | Ok p =>
     obtain ⟨v, tr, he, ⟨_, hn⟩, ht⟩ := hr
     have hb := (eval_safe (run_safe grammar (specSource src) depth.val) Initial.typeArgument
-      ⟨specMode t.mode⟩ comma.stop.val hi v _ tr he).bounds
+      (.root (specMode t.mode)) comma.stop.val hi v _ tr he).bounds
     exact ⟨(x, v), tr, by simp [bindReply, he, Derivation.append],
       ⟨hn, Nat.lt_of_lt_of_le lo hb.1, hb.2⟩, ht⟩
 

@@ -9,7 +9,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 theorem expression_statement_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     expression_statement src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (expressionStatementReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      (expressionStatementReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   unfold expression_statement expressionStatementReply
   apply Post.bindCommitted (expression.parse_expression_spec src s pos depth h h32)
   · intro _ _

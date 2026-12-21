@@ -11,7 +11,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 theorem group_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : ExpressionSpec src depth) :
     group src s pos depth ⦃ r out => NodeBodyPost (specSource src) s r out
-      (groupReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      (groupReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold group groupReply
   apply Post.bind (Parser.parser_take_spec s src pos .Normal .LeftParen h .primary_expression call)
@@ -24,7 +24,7 @@ theorem group_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
   · intro e u
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro p u n tr hu vu _ hr ⟨_, hn⟩
-  have hb := (run_safe grammar (specSource src) depth.val .expression ⟨specMode t.mode⟩
+  have hb := (run_safe grammar (specSource src) depth.val .expression (.root (specMode t.mode))
     left.stop.val he n _ tr hr).bounds
   simp [← hu]
   apply Post.bind (Parser.parser_take_spec u src p.span.stop .Normal .RightParen vu

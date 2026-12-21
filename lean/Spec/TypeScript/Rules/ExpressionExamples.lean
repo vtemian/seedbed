@@ -5,7 +5,7 @@ namespace Spec.TypeScript.Initial.ExpressionExamples
 
 private def probe {r} {α : Type} (text : String) (body : Body r α) : Reply α :=
   let src := ascii text
-  eval src (run expressionGrammar src 0) ⟨.tsx⟩ 0 body
+  eval src (run expressionGrammar src 0) (.root .tsx) 0 body
 
 example : (match probe "/x/g" primaryAtom, probe "/x/g" (tok (r := .multiplicative) .slash) with
     | .hit (.mk ⟨0, 4⟩ .regularExpressionLiteral) 4 ⟨[t], [⟨.primary_expression, "regex", 0, 4⟩]⟩,
@@ -54,7 +54,7 @@ example : propertyToken "if-x" .jsxTag = some (.identifier, 4) := by decide +ker
 example : propertyToken "if-x" .normal = some (.kwIf, 2) := by decide +kernel
 
 private def parse (text : String) (mode : Mode := .ts) (depth : Nat := 16) : Reply Node :=
-  run expressionGrammar (ascii text) depth .expression ⟨mode⟩ 0
+  run expressionGrammar (ascii text) depth .expression (.root mode) 0
 
 example : (match parse "a>>b/c>>d" with
     | .hit (.mk _ (.binaryExpression

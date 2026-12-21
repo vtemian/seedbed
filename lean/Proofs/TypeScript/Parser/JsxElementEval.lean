@@ -35,7 +35,7 @@ theorem run_element (src : Source) (ctx : Context) (depth pos : Nat) :
   rw [eval_tag]
   simp only [elementReply, attributesReply, gatherReply, eval_map, eval_seq, eval_ref, eval_opt,
     eval_here, eval_many, bindReply_assoc, bindReply_pure]
-  rcases ctx with ⟨mode⟩
+  rcases ctx with ⟨mode, _⟩
   cases mode <;> rfl
 
 end seedbed_typescript.parser.jsx

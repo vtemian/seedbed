@@ -31,7 +31,7 @@ private theorem loop_spec (src : Slice U8) (depth pos : Usize) (h32 : U32.max < 
       let p := finish pos result
       Post false (fun xs => xs.span.stop.val) (ItemsRel (specSource src)) s p.1 p.2
         (gatherReply (elements pos.val) done
-          (gather (run grammar (specSource src) depth.val .statement ⟨specMode s.mode⟩)
+          (gather (run grammar (specSource src) depth.val .statement (.root (specMode s.mode)))
             stop.val n)) ⦄ := by
   induction n generalizing s ids stop done with
   | zero => exact False.elim (Nat.not_lt_zero _ hn)
@@ -39,7 +39,7 @@ private theorem loop_spec (src : Slice U8) (depth pos : Usize) (h32 : U32.max < 
     unfold parse_file_loop
     step with statement.parse_statement_spec src s stop depth hv h32 as ⟨r, t, hp⟩
     obtain ⟨hm, vt, ha, hl, hr⟩ := hp
-    have past := @statement.statement_past_end (specSource src) stop.val ⟨specMode s.mode⟩ depth.val
+    have past := @statement.statement_past_end (specSource src) stop.val (.root (specMode s.mode)) depth.val
     cases r with
     | Err e =>
       cases e with
@@ -82,7 +82,7 @@ theorem parse_file_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_file src s pos depth ⦃ r out =>
       Post true (fun xs => xs.span.stop.val) (ItemsRel (specSource src)) s r out
-        (run grammar (specSource src) depth.val .file ⟨specMode s.mode⟩ pos.val) ⦄ := by
+        (run grammar (specSource src) depth.val .file (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_file
   split
   next hz =>

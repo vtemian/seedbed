@@ -26,7 +26,7 @@ theorem run_primary (src : Source) (ctx : Context) (depth pos : Nat) :
         (.tag ⟨"jsx", by decide⟩ (.ref .jsx_self_closing_element)))) = _
   rw [eval_choice, eval_choice, eval_tag, ite_eq_left (by rfl), eval_tag]
   simp only [eval_map, eval_seq, eval_ref, bindReply_assoc, bindReply_pure]
-  rcases ctx with ⟨mode⟩
+  rcases ctx with ⟨mode, _⟩
   cases mode <;> rfl
 
 end seedbed_typescript.parser.postfix

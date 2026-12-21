@@ -23,7 +23,7 @@ private theorem statement_step (src : Slice U8) (s : Parser) (pos depth : Usize)
     (ih : ∀ d : Usize, depth.val = d.val + 1 →
       NodeSpec parse_statement (fun call => call .statement) src d) :
     parse_statement src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (run grammar (specSource src) depth.val .statement ⟨specMode s.mode⟩ pos.val) ⦄ := by
+      (run grammar (specSource src) depth.val .statement (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_statement
   split
   next hz =>
@@ -52,7 +52,7 @@ private theorem statement_step (src : Slice U8) (s : Parser) (pos depth : Usize)
 theorem parse_statement_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_statement src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (run grammar (specSource src) depth.val .statement ⟨specMode s.mode⟩ pos.val) ⦄ := by
+      (run grammar (specSource src) depth.val .statement (.root (specMode s.mode)) pos.val) ⦄ := by
   apply statement_step src s pos depth h h32
   intro d he t q ht
   exact parse_statement_spec src t q d ht h32

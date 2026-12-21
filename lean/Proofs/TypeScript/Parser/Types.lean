@@ -38,13 +38,13 @@ decreasing_by all_goals scalar_tac
 theorem parse_type_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_type src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (run grammar (specSource src) depth.val .type ⟨specMode s.mode⟩ pos.val) ⦄ :=
+      (run grammar (specSource src) depth.val .type (.root (specMode s.mode)) pos.val) ⦄ :=
   (type_group src depth h32).1 s pos h
 
 theorem parse_type_arguments_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_type_arguments src s pos depth ⦃ r out => DelimitedPost (specSource src) true s r out
-      (run grammar (specSource src) depth.val .type_arguments ⟨specMode s.mode⟩ pos.val) ⦄ :=
+      (run grammar (specSource src) depth.val .type_arguments (.root (specMode s.mode)) pos.val) ⦄ :=
   (type_group src depth h32).2 s pos h
 
 end seedbed_typescript.parser.types

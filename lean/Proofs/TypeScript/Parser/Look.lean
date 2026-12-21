@@ -9,7 +9,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 theorem look_same_line_spec (src : Slice U8) (pos : Usize) (mode : token.Mode)
     (want : Terminal) (owner : Rule) (call : Call Value) :
     look_same_line src pos mode want ⦃ found =>
-      eval (owner := owner) (specSource src) call ⟨specMode mode⟩ pos.val
+      eval (owner := owner) (specSource src) call (.root (specMode mode)) pos.val
         (.look (.guard (fun _ t => !t.precedingLineBreak)
           (.tok (specGoal want.goal) (specTokenKind want.kind)))) =
         if found then .hit () pos.val {} else .fail .miss ⦄ := by

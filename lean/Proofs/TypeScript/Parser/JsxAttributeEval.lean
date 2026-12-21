@@ -29,7 +29,7 @@ theorem run_attribute (src : Source) (ctx : Context) (depth pos : Nat) :
           .ref .expression ⋄ tok .rightBrace))) = _
   rw [eval_tag]
   simp only [eval_map, eval_seq, eval_ref, bindReply_assoc, bindReply_pure]
-  rcases ctx with ⟨mode⟩
+  rcases ctx with ⟨mode, _⟩
   cases mode <;> rfl
 
 end seedbed_typescript.parser.jsx

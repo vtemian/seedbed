@@ -14,7 +14,7 @@ private theorem left_loop_spec (src : Slice U8) (depth : Usize) (h32 : U32.max <
     (hlo : root.span.stop.val ≤ p.span.stop.val) (hn : (specSource src).length - p.span.stop.val < n) :
     left_hand_side_body_loop depth src s p ⦃ result =>
       finishLeft root result ⦃ r out => NodeBodyPost (specSource src) s r out
-        (suffixesReply v x (gather (suffixReply (specSource src) ⟨specMode s.mode⟩ depth.val)
+        (suffixesReply v x (gather (suffixReply (specSource src) (.root (specMode s.mode)) depth.val)
           p.span.stop.val n)) ⦄ ⦄ := by
   induction n generalizing s p x with
   | zero => exact False.elim (Nat.not_lt_zero _ hn)
@@ -55,7 +55,7 @@ private theorem left_loop_spec (src : Slice U8) (depth : Usize) (h32 : U32.max <
 private theorem left_body_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : ExpressionGroup src depth) :
     left_hand_side_body src s pos depth ⦃ r out => NodeBodyPost (specSource src) s r out
-      (leftReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      (leftReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   unfold left_hand_side_body leftReply
   apply Post.bind
   · apply WP.spec_mono (ih.primary s pos h)

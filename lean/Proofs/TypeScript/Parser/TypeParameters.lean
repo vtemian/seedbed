@@ -12,7 +12,7 @@ private theorem type_parameters_body_spec (src : Slice U8) (s : Parser) (pos dep
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     type_parameters_body src s pos depth ⦃ r out =>
       DelimitedPost (specSource src) false s r out
-        (typeParametersReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (typeParametersReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold type_parameters_body typeParametersReply
   apply Post.bind (Parser.parser_take_spec s src pos .TypeDelimiter .Less h .type_parameters call)
@@ -25,7 +25,7 @@ private theorem type_parameters_body_spec (src : Slice U8) (s : Parser) (pos dep
   · intro e u
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro p u n tr hu vu _ hr ⟨_, hn⟩
-  have hb := (run_safe grammar (specSource src) depth.val .type_parameter ⟨specMode t.mode⟩
+  have hb := (run_safe grammar (specSource src) depth.val .type_parameter (.root (specMode t.mode))
     left.stop.val he n _ tr hr).bounds
   simp [← hu]
   apply Post.bind (trailing_comma_spec src u p.span.stop vu hb.2 .type_parameters call)
@@ -47,7 +47,7 @@ theorem parse_type_parameters_spec (src : Slice U8) (s : Parser) (pos depth : Us
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_type_parameters src s pos depth ⦃ r out =>
       DelimitedPost (specSource src) true s r out
-        (run grammar (specSource src) depth.val .type_parameters ⟨specMode s.mode⟩ pos.val) ⦄ := by
+        (run grammar (specSource src) depth.val .type_parameters (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold parse_type_parameters
   split
   next hz =>

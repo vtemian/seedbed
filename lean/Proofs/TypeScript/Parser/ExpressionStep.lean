@@ -9,7 +9,7 @@ def NodeSpec (fn : Slice U8 → Parser → Usize → Usize → Computation Parse
     (target : Call Value → Context → Nat → Reply Node) (src : Slice U8) (depth : Usize) : Prop :=
   ∀ (s : Parser) (pos : Usize), s.log.Valid →
     fn src s pos depth ⦃ r out => NodePost (specSource src) s r out
-      (target (run grammar (specSource src) depth.val) ⟨specMode s.mode⟩ pos.val) ⦄
+      (target (run grammar (specSource src) depth.val) (.root (specMode s.mode)) pos.val) ⦄
 
 abbrev ExpressionSpec :=
   NodeSpec expression.parse_expression (fun call => call .expression)

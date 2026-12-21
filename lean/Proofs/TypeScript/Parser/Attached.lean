@@ -22,7 +22,7 @@ theorem attached_arguments_spec (src : Slice U8) (s : Parser) (pos depth : Usize
         pos.val ≤ p.1.val ∧ p.1.val ≤ (specSource src).length ∧
         p.2.mapM (decodeItems (specSource src) (decode (specSource src) t.arena.nodes.val)) =
           some (v.map Initial.Delimited.items)) s r out
-        (attachedReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (attachedReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   unfold attached_arguments attachedReply
   step with look_same_line_spec src pos s.mode ⟨.TypeDelimiter, .Less⟩ .type
     (run grammar (specSource src) depth.val) as ⟨found, hf⟩
@@ -38,7 +38,7 @@ theorem attached_arguments_spec (src : Slice U8) (s : Parser) (pos depth : Usize
     cases r with
     | Ok args =>
       obtain ⟨v, tr, he, ⟨_, hd⟩, ht⟩ := hr
-      have hb := (run_safe grammar (specSource src) depth.val .type_arguments ⟨specMode s.mode⟩
+      have hb := (run_safe grammar (specSource src) depth.val .type_arguments (.root (specMode s.mode))
         pos.val hp v _ tr he).bounds
       simp only [WP.spec_ok, he]
       exact ⟨hm, hv, ha, hl, some v, tr, rfl, ⟨hb.1, hb.2, by simp [hd]⟩, ht⟩

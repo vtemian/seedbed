@@ -12,7 +12,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 private theorem attribute_body_spec (src : Slice U8) (h32 : U32.max < Usize.max) (s : Parser)
     (pos depth : Usize) (h : s.log.Valid) (ih : ExpressionSpec src depth) :
     jsx_attribute_body src s pos depth ⦃ r out => NodeBodyPost (specSource src) s r out
-      (attributeReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+      (attributeReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold jsx_attribute_body attributeReply
   apply Post.bind (atom.property_name_spec src s pos .JsxTag h h32 .jsx_attribute call)
@@ -35,7 +35,7 @@ private theorem attribute_body_spec (src : Slice U8) (h32 : U32.max < Usize.max)
   · intro e w
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro value w x tr hw vw c hx ⟨_, hvalue⟩
-  have hb := (run_safe grammar (specSource src) depth.val .expression ⟨specMode v.mode⟩
+  have hb := (run_safe grammar (specSource src) depth.val .expression (.root (specMode v.mode))
     left.stop.val hhi x _ tr hx).bounds
   simp [← hw]
   apply Post.bind (Parser.parser_take_spec w src value.span.stop .Normal .RightBrace vw

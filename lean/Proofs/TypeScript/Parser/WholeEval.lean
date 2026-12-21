@@ -17,12 +17,12 @@ theorem parse_eq (src : Source) (mode : Mode) (depth : Nat) :
       match validateUtf8 src 0 with
       | some d => .fail (.lexical d)
       | none =>
-        bindReply (cutReply 0 (run grammar src depth .file ⟨mode⟩ 0)) fun stmts q =>
+        bindReply (cutReply 0 (run grammar src depth .file (.root mode) 0)) fun stmts q =>
         bindReply (eofReply src mode q) fun eof stop =>
         finishFile src (.mk ⟨0, stop⟩ (.sourceFile stmts eof)) stop {} := by
   unfold Initial.parse runFile
   cases validateUtf8 src 0 <;> try rfl
-  cases run grammar src depth .file ⟨mode⟩ 0 with
+  cases run grammar src depth .file (.root mode) 0 with
   | fail reason => cases reason <;> rfl
   | hit stmts q tr =>
     cases hs : scan src q .normal mode with

@@ -9,7 +9,7 @@ theorem type_arguments_body_spec (src : Slice U8) (s : Parser) (pos depth : Usiz
     (h : s.log.Valid) (ih : TypeSpec src depth) :
     type_arguments_body src s pos depth ⦃ r out =>
       DelimitedPost (specSource src) false s r out
-        (typeArgumentsReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
+        (typeArgumentsReply (specSource src) (.root (specMode s.mode)) depth.val pos.val) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold type_arguments_body typeArgumentsReply
   apply Post.bind (Parser.parser_take_spec s src pos .TypeDelimiter .Less h .type_arguments call)

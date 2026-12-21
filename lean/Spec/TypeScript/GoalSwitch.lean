@@ -47,7 +47,7 @@ theorem replay_after_eof (next : Goal) (rest : List Goal)
 
 private def probe (s : String) (goal : Goal) (want fallback : TokenKind) : Reply Token :=
   eval (Out := fun _ => Token) (owner := .primary_expression) (ascii s)
-    (fun _ _ _ => .fail .miss) ⟨.ts⟩ 1
+    (fun _ _ _ => .fail .miss) (.root .ts) 1
     (.choice (.map Prod.snd (.seq (.look (.tok goal want)) (.tok goal want))) (.tok .normal fallback))
 
 example : scan (ascii "x /[/") 1 .regex .ts = .error ⟨.unterminatedRegex, 2⟩ := by decide +kernel

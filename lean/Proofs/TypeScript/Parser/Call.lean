@@ -40,7 +40,7 @@ private theorem close_call (src : Slice U8) (s : Parser) (base : Parsed) (depth 
           Parsed (core.convert.FromSame error.ParseError) residual
         ok (e, t)) ⦃ r out => SuffixPost (specSource src) false v s r out
       (bindReply (cutReply args.span.stop.val (eval (owner := .left_hand_side) (specSource src)
-        (run grammar (specSource src) depth.val) ⟨specMode s.mode⟩ args.span.stop.val
+        (run grammar (specSource src) depth.val) (.root (specMode s.mode)) args.span.stop.val
         (tok .rightParen))) fun right last =>
           .hit (fun x => .mk ⟨x.span.start, right.span.stop⟩
             (.callExpression x (ts.map Initial.Delimited.items) vs)) last {}) ⦄ := by
@@ -67,7 +67,7 @@ theorem call_spec (src : Slice U8) (s : Parser) (base : Parsed) (depth : Usize)
     (v : Node) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hb : NodeRel (specSource src) s base v) (ih : ExpressionSpec src depth) :
     call src s base depth ⦃ r out => SuffixPost (specSource src) true v s r out
-      (callReply (specSource src) ⟨specMode s.mode⟩ depth.val base.span.stop.val) ⦄ := by
+      (callReply (specSource src) (.root (specMode s.mode)) depth.val base.span.stop.val) ⦄ := by
   unfold call callReply
   apply Post.bindCommitted (head.call_head_spec src s base.span.stop depth h h32)
   · intro x q
@@ -93,7 +93,7 @@ theorem call_spec (src : Slice U8) (s : Parser) (base : Parsed) (depth : Usize)
       ⟨hb.1, hb.2.grow (a.trans b)⟩ (hts.grow b) _ hq.1
     simp [ItemsRel, decodeItems, specSpan, hq.2]
   rintro arg u value tr hu vu b hr ⟨_, hx⟩
-  have hstop := (run_safe grammar (specSource src) depth.val .expression ⟨specMode t.mode⟩
+  have hstop := (run_safe grammar (specSource src) depth.val .expression (.root (specMode t.mode))
     p.left.stop.val hq.2 value _ tr hr).bounds
   rw [← hu]
   step as ⟨ids, hid⟩

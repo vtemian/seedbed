@@ -1,10 +1,8 @@
+import Spec.TypeScript.Context
 import Spec.TypeScript.Inventory
 import Spec.TypeScript.NameRole
 
 namespace Spec.TypeScript.Initial
-
-structure Context where
-  mode : Mode
 
 def enabled (r : Rule) (a : Alternative r) (ctx : Context) : Bool :=
   r.alts.any fun entry => entry.label == a.val && match entry.modes with

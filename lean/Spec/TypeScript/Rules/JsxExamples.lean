@@ -4,7 +4,7 @@ import Spec.TypeScript.Eval
 namespace Spec.TypeScript.Initial.JsxExamples
 
 private def parse (text : String) (mode : Mode := .tsx) : Reply Node :=
-  run expressionGrammar (ascii text) 32 .expression ⟨mode⟩ 0
+  run expressionGrammar (ascii text) 32 .expression (.root mode) 0
 
 private def oneType (s : Span) : Items Node → Bool
   | ⟨span, [.mk t (.typeReference (.mk n .identifier) none)], false⟩ =>

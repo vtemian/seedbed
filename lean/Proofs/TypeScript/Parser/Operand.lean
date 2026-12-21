@@ -9,7 +9,7 @@ open Spec.TypeScript Spec.TypeScript.Initial
 theorem operand_spec (src : Slice U8) (s : Parser) (pos depth : Usize) (l : Level)
     (h : s.log.Valid) (ih : ExpressionGroup src depth) :
     operand src s pos depth l ⦃ r out => NodePost (specSource src) s r out
-      (l.operand (run grammar (specSource src) depth.val) ⟨specMode s.mode⟩ pos.val) ⦄ := by
+      (l.operand (run grammar (specSource src) depth.val) (.root (specMode s.mode)) pos.val) ⦄ := by
   unfold operand
   cases l with
   | Shift => exact ih.multiplicative s pos h

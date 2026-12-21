@@ -10,7 +10,7 @@ theorem optional_arguments_spec (src : Slice U8) (s : Parser) (pos depth : Usize
     optional_arguments src s pos depth ⦃ r out =>
       Post true (fun p => p.1.val) (fun t p v => OptionalItemsRel (specSource src) t p.2 v)
         s r out (optReply pos.val
-          (run grammar (specSource src) depth.val .type_arguments ⟨specMode s.mode⟩ pos.val)) ⦄ := by
+          (run grammar (specSource src) depth.val .type_arguments (.root (specMode s.mode)) pos.val)) ⦄ := by
   unfold optional_arguments
   step with types.parse_type_arguments_spec src s pos depth h h32 as ⟨r, out, hs⟩
   obtain ⟨hm, hv, ha, hl, hr⟩ := hs
@@ -35,7 +35,7 @@ private theorem call_head_body_spec (src : Slice U8) (s : Parser) (pos depth : U
     call_head_body src s pos depth ⦃ r out =>
       Post false (fun p => p.left.stop.val) (CallRel (specSource src)) s r out
         (eval (owner := .left_hand_side) (specSource src) (run grammar (specSource src) depth.val)
-          ⟨specMode s.mode⟩ pos.val (opt (.ref .type_arguments) ⋄ tok .leftParen)) ⦄ := by
+          (.root (specMode s.mode)) pos.val (opt (.ref .type_arguments) ⋄ tok .leftParen)) ⦄ := by
   let call := run grammar (specSource src) depth.val
   unfold call_head_body
   rw [eval_seq, eval_opt, eval_ref]
@@ -57,7 +57,7 @@ theorem call_head_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     call_head src s pos depth ⦃ r out =>
       Post true (fun p => p.left.stop.val) (CallRel (specSource src)) s r out
         (eval (specSource src) (run grammar (specSource src) depth.val)
-          ⟨specMode s.mode⟩ pos.val Initial.callHead) ⦄ := by
+          (.root (specMode s.mode)) pos.val Initial.callHead) ⦄ := by
   unfold call_head Initial.callHead
   rw [eval_attempt]
   step as ⟨saved, hs⟩
