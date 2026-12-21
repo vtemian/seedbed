@@ -175,9 +175,10 @@ See the [first slice measurements and proof templates](plans/2026-12-20-typescri
 for the exact scope, stack measurements and cost of speculative parsing.
 
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
-and all seven lexical goals. This covers leading trivia, Unicode names and escapes,
+and all nine lexical goals. This covers leading trivia, Unicode names and escapes,
 all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
-template fragments, regular expression boundaries and ordinary punctuation. The number scanner takes
+template fragments, regular expression boundaries, punctuation, JSX text and raw
+attribute values. The number scanner takes
 a leading dot only when the next byte is an ASCII digit. `numberLead_iff` proves
 that this dispatch test and the numeric grammar agree.
 The parser accepts `NumericLiteral` tokens
@@ -191,7 +192,7 @@ and `type_prefix` alternatives name the full punctuation spelling before splitti
 Each sample checks the consumed byte separately from its lookahead. The compiler probes in
 `tools/typescript/probe_punctuation.mjs` exercise all 61 fixed
 punctuation spellings. Ordinary scanning treats a backtick as a template opener and
-`#` as a private name prefix. Only TSX joins `</`, and the ordinary scanner leaves
+`#` as a private name prefix. In ordinary scanning only TSX joins `</`, and both modes leave
 the slash for a block comment in `</*`. A decimal digit immediately after `?.`
 leaves the dot for the number.
 
@@ -199,8 +200,8 @@ leaves the dot for the number.
 It compares Lean and Rust with the compiler at both the normal and type delimiter
 boundaries. `punctuator_suffix` proves that the two translated Rust readers agree
 on misses and that a split leaves the unconsumed bytes before the original suffix.
-The low-level punctuator rule sees a slash at the start of a comment. The full scanner
-consumes that comment as leading trivia before trying punctuation.
+The low-level punctuator rule sees a slash at the start of a comment. Outside
+JSX child text the scanner consumes that comment as leading trivia before trying punctuation.
 
 In a type, the compiler can take one byte of `<<`, `*=` or `??` and leave the rest
 for a fresh scan. The `*=` rescan reports `EqualsToken` for the raw `*` in
@@ -233,7 +234,7 @@ Lean and Rust readers with the compiler in both dialects. It also tests misses,
 invalid positions, malformed byte sequences and errors deep inside a literal.
 The offset for an unterminated body, class or escape is the opening slash.
 After leading trivia, the `regex` goal uses this reader for both `/` and `/=`.
-The other goals read those bytes as punctuation.
+`jsxChild` keeps those bytes in text. The remaining goals read them as punctuation.
 
 The template probes in `tools/typescript/probe_template_spans.mjs` and
 `probe_template_escapes.mjs` use the pinned compiler. Its first scan at a
@@ -266,8 +267,9 @@ including all combinations of fixed, braced, hex and invalid escapes in each
 fragment kind. It checks the recovered byte range for each three-digit decimal
 escape prefix against the compiler's diagnostic span.
 
-At a backtick, `templateStart` reports invalid escapes. The other goals allow
-them on the initial scan. At a closing brace, only `templateContinuation` and
+At a backtick, `templateStart` reports invalid escapes. `jsxChild` reads a
+backtick as text. The other goals allow invalid escapes on the initial scan.
+At a closing brace, only `templateContinuation` and
 `taggedTemplateContinuation` resume a template. The latter preserves invalid
 escapes. Trivia before the brace belongs to the resumed token. If the brace
 is missing at EOF the scanner returns EOF and the parser must diagnose the
@@ -339,6 +341,19 @@ Malformed bytes and invalid positions go directly to Lean and Rust.
 `jsx_text_boundary` proves that a successful Rust read stops before the
 next child delimiter or at EOF. `jsx_text_error` identifies the first
 failing step after a sequence of valid characters.
+
+Run `make ts-scan ONLY=jsx` to compare lexical goals at tag, attribute,
+child and expression boundaries. Use `jsxTag` for hyphenated names.
+`jsxAttribute` uses raw string rules only for an immediate quote.
+`jsxChild` starts at the requested byte without scanning leading trivia.
+In `<A>{/*x*/} // </A>` the block comment belongs to the closing brace
+and the four bytes after the brace form a single `jsxText` token.
+`scan_jsx_resume` proves that every successful Rust child scan starts
+at the requested byte and has empty leading trivia. For any adjacent pair
+in a successfully parsed file, `trace_adjacent` proves that scanning at
+the first token's end under the second token's goal reproduces the second
+token exactly. The initial parser still accepts only self-closing JSX
+elements with expression-valued attributes.
 
 The independent identifier data in `Spec.TypeScript.Lexical.UnicodeData` comes from
 [Unicode 15.1.0 DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt)
@@ -447,7 +462,8 @@ identify the first failing part. `digits_error` characterizes each separator err
 by the valid digits before it and the bytes at the first malformed separator.
 
 `scan_numeric_literal_spec` and `scan_bigint_spec` prove agreement on every input and
-byte offset. All seven scanner goals use the same numeric rule. In `1..x` the first dot
+byte offset. Every goal except `jsxChild` uses the same numeric rule.
+In `1..x` the first dot
 belongs to the number and the second starts property access. A dot followed by a
 decimal digit starts a fraction. Tree projection reads the original span to recover
 the radix, separator and exponent flags, preserving the spelling even if the compiler
@@ -490,10 +506,11 @@ entire value and that the spans reconstruct the raw bytes. On failure the first
 diagnostic and its byte offset must agree. Malformed UTF-8 goes directly to both
 byte readers.
 
-All seven scanner goals read ordinary strings at a quote. A `StringLiteral` token
+Outside JSX child text and immediate quoted attribute values the scanner
+reads ordinary strings at a quote. A `StringLiteral` token
 keeps the fixed and braced Unicode escape flags. The full literal reader also
 reports hex escapes. A continued line inside a string does not count as a line
-break in its leading trivia. Quoted JSX attribute text needs its own scanner goal.
+break in its leading trivia.
 
 `primary_expression.string` produces a `StringLiteral` leaf in either dialect,
 including inside JSX expression braces. The tree comparison checks its raw spelling,
