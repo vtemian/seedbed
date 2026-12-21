@@ -535,6 +535,17 @@ successful steps can still disagree on advancement or on nodes.
 The `unique` corollary requires ruling out such conflicts at every
 reachable statement. This premise remains open for the full grammar.
 
+[DispatchProof.step](specs/DispatchProof.antt) reduces agreement of
+statement runs to agreement of the child actually selected. It works
+inside blocks and at file level. Depth exhaustion, misplaced tokens
+and empty statements fix the result directly. Otherwise two runs
+select the same one of the ten child rules in the same state. The
+proof uses declaration and variable prediction, distinguishing
+`const enum` from variable statements and static imports from
+expressions. Allowing an expression as well as a static import when
+a string follows `import` broke this last comparison. The proof
+requires agreement for the selected child on errors too.
+
 [InvalidFile.Exact](specs/InvalidFile.antt) specifies another forced
 rejection for both public parsers. After any complete sequence in
 [StatementGrammar](specs/StatementGrammar.antt) at a budget of at most
