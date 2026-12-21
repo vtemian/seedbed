@@ -17,6 +17,7 @@ inductive Rule where
   | punctuator | optional_chain_punctuator | division_punctuator | type_open | type_close | type_prefix
   | regexp_escape | regexp_class | regexp_body | regexp_flags | regexp_literal
   | template_escape | no_substitution_template | template_head | template_middle | template_tail
+  | jsx_text | jsx_attribute_string | jsx_delimiter
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -60,6 +61,9 @@ def Rule.alts : Rule → List Entry
   | .identifier_name => group 8 .both ["sequence"]
   | .private_identifier => group 8 .both ["hash"]
   | .jsx_identifier => group 14 .tsx ["plain", "hyphenated"]
+  | .jsx_text => group 14 .tsx ["text", "multiline_space"]
+  | .jsx_attribute_string => group 14 .tsx ["single", "double"]
+  | .jsx_delimiter => group 14 .tsx ["less_slash", "less", "left_brace"]
   | .keyword => group 8 .both (reservedWords ++ futureReservedWords)
   | .contextual_word => group 8 .both contextualWords
   | .digits => group 9 .both ["plain", "separated"]

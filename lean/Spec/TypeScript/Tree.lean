@@ -73,6 +73,7 @@ abbrev Value : Rule → Type
   | .regexp_escape | .regexp_class | .regexp_body | .regexp_flags | .regexp_literal => Empty
   | .template_escape | .no_substitution_template | .template_head
   | .template_middle | .template_tail => Empty
+  | .jsx_text | .jsx_attribute_string | .jsx_delimiter => Empty
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative

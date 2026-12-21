@@ -82,9 +82,16 @@ identifier_part.raw	ts,tsx	8	lexical	-
 identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
 jsx_attribute.expression	tsx	62	initial	jsxTag.propertyName,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
+jsx_attribute_string.double	tsx	14	lexical	-
+jsx_attribute_string.single	tsx	14	lexical	-
+jsx_delimiter.left_brace	tsx	14	lexical	-
+jsx_delimiter.less	tsx	14	lexical	-
+jsx_delimiter.less_slash	tsx	14	lexical	-
 jsx_identifier.hyphenated	tsx	14	lexical	-
 jsx_identifier.plain	tsx	14	lexical	-
 jsx_self_closing_element.tag	tsx	61	initial	jsxTag.less,jsxTag.propertyName,type_arguments,many:jsx_attribute,jsxTag.slash,jsxTag.greater
+jsx_text.multiline_space	tsx	14	lexical	-
+jsx_text.text	tsx	14	lexical	-
 keyword.break	ts,tsx	8	lexical	-
 keyword.case	ts,tsx	8	lexical	-
 keyword.catch	ts,tsx	8	lexical	-

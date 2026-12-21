@@ -261,6 +261,13 @@ ts_template_tail_valid	scanner.ts#reScanTemplateToken	ts,tsx	13	template_tail.va
 ts_template_tail_invalid_escape	scanner.ts#reScanTemplateToken	ts,tsx	13	template_tail.invalid_escape
 tsx_jsx_identifier_plain	scanner.ts#scanJsxIdentifier	tsx	14	jsx_identifier.plain
 tsx_jsx_identifier_hyphenated	scanner.ts#scanJsxIdentifier	tsx	14	jsx_identifier.hyphenated
+tsx_jsx_text_text	scanner.ts#scanJsxToken	tsx	14	jsx_text.text
+tsx_jsx_text_multiline_space	scanner.ts#scanJsxToken	tsx	14	jsx_text.multiline_space
+tsx_jsx_attribute_string_single	scanner.ts#scanJsxAttributeValue	tsx	14	jsx_attribute_string.single
+tsx_jsx_attribute_string_double	scanner.ts#scanJsxAttributeValue	tsx	14	jsx_attribute_string.double
+tsx_jsx_delimiter_less_slash	scanner.ts#scanJsxToken	tsx	14	jsx_delimiter.less_slash
+tsx_jsx_delimiter_less	scanner.ts#scanJsxToken	tsx	14	jsx_delimiter.less
+tsx_jsx_delimiter_left_brace	scanner.ts#scanJsxToken	tsx	14	jsx_delimiter.left_brace
 ts_source_file	parser.ts#parseSourceFileWorker	ts,tsx	18	file.elements
 ts_variable_declaration_statement	parser.ts#parseDeclarationWorker	ts,tsx	34	statement.variable
 ts_expression_statement	parser.ts#parseExpressionOrLabeledStatement	ts,tsx	34	statement.expression

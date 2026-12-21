@@ -1,3 +1,10 @@
 concise_body.block
+jsx_attribute_string.double
+jsx_attribute_string.single
+jsx_delimiter.left_brace
+jsx_delimiter.less
+jsx_delimiter.less_slash
+jsx_text.multiline_space
+jsx_text.text
 type_assertion.angle
 type_parameter.constrained

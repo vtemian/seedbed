@@ -147,7 +147,7 @@ The parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 299 alternatives across 72 rules, including the lexical rules and the duplicate
+tracks 306 alternatives across 75 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full

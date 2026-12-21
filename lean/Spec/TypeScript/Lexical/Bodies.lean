@@ -1,4 +1,6 @@
 import Spec.TypeScript.Inventory
+import Spec.TypeScript.Lexical.JsxAttributeString
+import Spec.TypeScript.Lexical.JsxText
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Punctuator
 import Spec.TypeScript.Lexical.RegexpLiteral
@@ -15,6 +17,7 @@ private def sampleLookahead : Rule → String → Source
   | .conflict_marker, _ => [32]
   | .type_open, label | .type_close, label | .type_prefix, label => (punctuationBytes label).drop 1
   | .regexp_body, _ => [47]
+  | .jsx_text, _ => [123]
   | _, _ => []
 
 structure LexicalBody where
@@ -133,6 +136,26 @@ private def nameCase {r : Rule} (read : Source → Nat → NameResult)
 
 private def jsxLabel (name : IdentifierName) : Alternative .jsx_identifier :=
   if name.value.contains 45 then ⟨"hyphenated", by decide⟩ else ⟨"plain", by decide⟩
+
+private def jsxTextCase (src : Source) (pos : Nat) :
+    Option (Alternative .jsx_text × Nat) := do
+  let .ok (some t) := jsxText src pos | none
+  if t.allWhiteSpaces then return (⟨"multiline_space", by decide⟩, t.span.stop)
+  return (⟨"text", by decide⟩, t.span.stop)
+
+private def jsxAttributeCase (src : Source) (pos : Nat) :
+    Option (Alternative .jsx_attribute_string × Nat) := do
+  let .ok (some span) := jsxAttributeString src pos | none
+  match src[pos]? with
+  | some 39 => return (⟨"single", by decide⟩, span.stop)
+  | some 34 => return (⟨"double", by decide⟩, span.stop)
+  | _ => none
+
+private def jsxDelimiterCase (src : Source) (pos : Nat) :
+    Option (Alternative .jsx_delimiter × Nat) := do
+  let (kind, stop) ← jsxDelimiter src pos
+  let label ← Rule.jsx_delimiter.choices.find? fun a => a.val == punctuatorLabel kind
+  return (label, stop)
 
 private def wordCase {r : Rule} (read : Source → Nat → WordResult) (src : Source) (pos : Nat) :
     Option (Alternative r × Nat) := do
@@ -298,6 +321,15 @@ def lexicalBodies : List LexicalBody :=
    ⟨.jsx_identifier, nameCase jsxIdentifierName jsxLabel,
      [(⟨"plain", by decide⟩, Lexical.utf8_text "if"),
       (⟨"hyphenated", by decide⟩, Lexical.utf8_text "data-id")], by decide +kernel⟩,
+   ⟨.jsx_text, jsxTextCase,
+     [(⟨"text", by decide⟩, Lexical.utf8_text " // &amp; 🍐"),
+      (⟨"multiline_space", by decide⟩, Lexical.utf8_text " \r\n\t")], by decide +kernel⟩,
+   ⟨.jsx_attribute_string, jsxAttributeCase,
+     [(⟨"single", by decide⟩, Lexical.utf8_text "'\\u{41}'"),
+      (⟨"double", by decide⟩, Lexical.utf8_text "\"&amp;\n\"")], by decide +kernel⟩,
+   ⟨.jsx_delimiter, jsxDelimiterCase,
+     [(⟨"less_slash", by decide⟩, [60, 47]), (⟨"less", by decide⟩, [60]),
+      (⟨"left_brace", by decide⟩, [123])], by decide +kernel⟩,
    ⟨.keyword, wordCase keyword, wordSamples .keyword, by decide +kernel⟩,
    ⟨.contextual_word, wordCase contextualWord, wordSamples .contextual_word, by decide +kernel⟩,
    ⟨.digits, digitCase (fun src pos => digits src pos .decimal) (fun _ _ d =>
