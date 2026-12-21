@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use Separator, Prefix, angle, item, Arguments, left-error, type-error
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use stalled, stop, final, Angle, Decision, Speculate, exhausted
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
@@ -15,47 +18,6 @@ AliasType a b r =
     (a.token.kind ≡ 141 → (n : ℕ) × Nth a 1 n ×
         (¬ (n ≡ 25) → Emit 141 a b × r ≡ Ok tt) × (n ≡ 25 → Entry a b r)) ×
     (¬ (a.token.kind ≡ 141) → Entry a b r)
-
-abbrev pub Separator : Parser → Parser → Type 0
-Separator a b = a.token.kind ≡ 28 × Skip a b
-
-pub data Prefix (a : Parser) : Parser → Type 0 where
-    angle : {q b : Parser} → Split a q → Expect 30 q b (Ok tt) → Prefix a b
-    item : {p x b : Parser} → Prefix a p → Argument p true → Entry p x (Ok tt) →
-        Separator x b → p.token.start < b.token.start → Prefix a b
-
-pub data Arguments (a : Parser) : Parser → Step → Type 0 where
-    left-error : {q b : Parser} {e : Diagnostic} →
-        Split a q → Expect 30 q b (Err e) → Arguments a b (Err e)
-    type-error : {p b : Parser} {e : Diagnostic} →
-        Prefix a p → Argument p true → Entry p b (Err e) → Arguments a b (Err e)
-    stalled : {p x b : Parser} {e : Diagnostic} →
-        Prefix a p → Argument p true → Entry p x (Ok tt) → Separator x b →
-        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Arguments a b (Err e)
-    stop : {p b : Parser} {r : Step} →
-        Prefix a p → Argument p false → Expect 32 p b r → Arguments a b r
-    final : {p x b : Parser} {r : Step} →
-        Prefix a p → Argument p true → Entry p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
-        Expect 32 x b r → Arguments a b r
-
-abbrev pub Angle : Parser → Type 0
-Angle a = (a.token.kind ≡ 30) ⊎ (a.token.kind ≡ 48)
-
-abbrev pub Decision : Bool → Parser → Step → Bool → Type 0
-Decision heritage p r answer =
-    elim r [
-      | Err e ↦ ¬ (e.code ≡ 2321) × answer ≡ false
-      | Ok _ ↦ (heritage ≡ true → answer ≡ true) ×
-          (heritage ≡ false → Instantiation p answer)
-    ]
-
-pub data Speculate (heritage : Bool) (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
-    exhausted : {q b : Parser} {e : Diagnostic} →
-        Angle a → Split a q → Arguments q b (Err e) → e.code ≡ 2321 → Speculate heritage a b (Err e)
-    absent : {b : Parser} → ¬ (Angle a) → b ≡ a → Speculate heritage a b (Ok false)
-    attempt : {q x b : Parser} {r : Step} {answer : Bool} →
-        Angle a → Split a q → Arguments q x r → Decision heritage x r answer →
-        (answer ≡ true → b ≡ x) → (answer ≡ false → b ≡ a) → Speculate heritage a b (Ok answer)
 
 abbrev pub SameLine : Parser → ℕ → Type 0
 SameLine a k = (t : Token) × (line : Bool) × Look a.source.now a.token.end t line ×

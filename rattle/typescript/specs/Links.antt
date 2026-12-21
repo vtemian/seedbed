@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use ProbeCalls, TypeItemCalls, TypeArgumentCalls
 pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
 pub from Rattle.seedbed_typescript.specs.TemplateRules 256 use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
 pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
@@ -693,12 +694,6 @@ abbrev pub TaggedCalls : {m : Mark} {a b : Parser} → (r : atoms.Continue) →
 TaggedCalls {m} {a} (Ok _) wrap = one (template true a wrap.1 (Ok tt))
 TaggedCalls {m} {a} {b} (Err e) _ = one (template true a b (Err e))
 
-abbrev pub ProbeCalls : {heritage : Bool} {a b : Parser} {r : atoms.Continue} →
-    ty.Speculate heritage a b r → Calls
-ProbeCalls (ty.exhausted {q} {b} {e} _ _ _ _) = one (type-arguments q b (Err e))
-ProbeCalls (ty.absent _ _) = empty
-ProbeCalls (ty.attempt {q} {x} {r} _ _ _ _ _ _) = one (type-arguments q x r)
-
 abbrev pub TypeCall : Bool → Bool → Parser → Parser → Goal
 TypeCall heritage applied a p =
     cond (heritage && eqb a.token.kind 30) (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied))
@@ -738,17 +733,6 @@ ChainCalls {deco} (atoms.failed atom _) = PrimaryCalls deco atom
 ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
-
-abbrev pub TypeItemCalls : {a b : Parser} → ty.Prefix a b → Calls
-TypeItemCalls (ty.angle _ _) = empty
-TypeItemCalls (ty.item {p} {x} pre _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
-
-abbrev pub TypeArgumentCalls : {a b : Parser} {r : Step} → ty.Arguments a b r → Calls
-TypeArgumentCalls (ty.left-error _ _) = empty
-TypeArgumentCalls (ty.type-error {p} {b} {e} pre _ _) = both (TypeItemCalls pre) (one (typed true p b (Err e)))
-TypeArgumentCalls (ty.stalled {p} {x} pre _ _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
-TypeArgumentCalls (ty.stop pre _ _) = TypeItemCalls pre
-TypeArgumentCalls (ty.final {p} {x} pre _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
 
 abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → unary.Head a k b → Calls
 UnaryHeadCalls (unary.operator _ _ _) = empty
