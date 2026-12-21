@@ -149,7 +149,7 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 117 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 120 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, simple property names, updates, unary and binary expressions,
 grouping, comma expressions, assignments and conditionals. Ten alternatives have both
@@ -830,6 +830,15 @@ The operand runs from the end of `await` and supplies the remaining trace.
 In an ordinary function `await /x/g` uses division twice. An async function
 reads the operand under the regex goal. `make ts-tree-probes` checks both
 forms inside ordinary, generator, async and async generator bodies.
+
+The direct `Full.yieldExpression` rule uses `sameLineOperand` outside
+generators. Inside a generator, a line break before the next token
+ends a bare yield. A same-line star commits to delegation and allows
+a line break before its operand. `yieldExpression_lineBreak` proves
+the bare node, end position, tokens and mark. `Kind.layout` gives
+traversal order, with the star before the operand. `Kind.fieldKeys`
+gives raw key order, with the operand first. `Kind.fieldKeys_perm`
+checks that the two orders describe the same fields for every kind.
 
 `Full.logicalOr` starts the precedence levels for the 25 binary
 operators with expression operands. Each level marks the head and each

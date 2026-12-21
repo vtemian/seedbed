@@ -43,6 +43,3 @@ template_span.tail
 type_assertion.angle
 type_parameter.constrained
 unary_expression.assertion
-yield_expression.bare
-yield_expression.delegate
-yield_expression.value

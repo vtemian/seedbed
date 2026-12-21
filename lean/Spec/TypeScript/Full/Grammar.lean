@@ -1,5 +1,6 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
@@ -65,6 +66,7 @@ def grammar : Grammar Value
   | .logical_or => some logicalOr
   | .conditional_expression => some conditionalExpression
   | .assignment_expression => some assignmentExpression
+  | .yield_expression => some yieldExpression
   | .assignment_operator => some assignmentOperator
   | .expression => some expression
   | _ => none

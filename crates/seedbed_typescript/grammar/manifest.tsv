@@ -454,6 +454,6 @@ utf8_sequence.two_byte	ts,tsx	7	lexical	-
 variable_statement.const	ts,tsx	35	initial	normal.kwConst,cut:normal.ordinaryName,annotation,cut:normal.equal,cut:expression,cut:normal.semicolon
 white_space.ascii	ts,tsx	7	lexical	-
 white_space.unicode	ts,tsx	7	lexical	-
-yield_expression.bare	ts,tsx	31	pending	-
-yield_expression.delegate	ts,tsx	31	pending	-
-yield_expression.value	ts,tsx	31	pending	-
+yield_expression.bare	ts,tsx	31	full	guard:normal.kwYield,guard:normal.peek
+yield_expression.delegate	ts,tsx	31	full	guard:guard:normal.kwYield,guard:guard:normal.peek,normal.star,cut:assignment_expression
+yield_expression.value	ts,tsx	31	full	guard:guard:normal.kwYield,guard:guard:normal.peek,guard:normal.peek,look:normal.kwImport,look:guard:normal.peek,cut:assignment_expression

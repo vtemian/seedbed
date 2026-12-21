@@ -22,7 +22,7 @@ private def role : Slot → String
   | .derived _ .string => "string"
   | .derived _ .absent => "absent"
 
-private def schema := kinds.map fun k => (k.name, k.layout.map fun s => (s.name, role s))
+private def schema := kinds.map fun k => (k.name, k.fieldKeys, k.layout.map fun s => (s.name, role s))
 
 private def rangeJson (span : Span) : Json := toJson (span.start, span.stop)
 
@@ -351,6 +351,33 @@ private def awaitCases : IO (Array Json) := do
           ("marks", toJson (marks.map markJson))])
   return cases
 
+private def yieldCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    for (fn, context, head) in functions do
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      let examples := ["yield", "yield x", "yield* x", "yield /x/g", "yield +x", "yield\nx",
+                       "yield /*x*/ *\n x", "yield x=y", "yield 0n", "yield/*\n*/x"]
+      let extra := if fn == .generator || fn == .asyncGenerator then
+          ["yield /=x/g", "yield (a,b)", "yield /*🍐*/ * /*x*/ x", "yield ++x"] else []
+      for input in examples ++ extra do
+        let text := before ++ " /*🍐*/ " ++ input ++ ";}"
+        let src := Spec.Lexical.utf8_text text
+        let name := s!"yield{cases.size}.{ext}"
+        let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+        let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+        let (tree, trace, marks) ← match Initial.run grammar src (ranks.fuel src) .yield_expression ctx pos with
+          | .fail .miss => pure (Json.null, [], [])
+          | .fail _ => throw (IO.userError s!"Unexpected yield failure in {text}")
+          | .hit n stop tr => do
+            unless n.span.stop == stop do throw (IO.userError s!"Mismatched end in {text}")
+            let marks := tr.marks.filter fun m => m.rule == .yield_expression
+            pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), marks.map markJson)
+        cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+          ("context", .str context), ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
+  return cases
+
 private def nameCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -399,4 +426,5 @@ def main : IO Unit := do
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("powerErrors", .arr (← powerErrors)),
     ("awaits", .arr (← awaitCases)),
+    ("yields", .arr (← yieldCases)),
     ("contexts", toJson contexts)]).compress

@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  powerErrors, awaits,
+  powerErrors, awaits, yields,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -116,6 +116,7 @@ for (const [text, code, start] of [
   ['a+b=c', 1005, 3], ['a?b:c+d=e', 1005, 7], ['a=', 1109, 2], ['a=b=', 1109, 4], ['a>>>=', 1109, 5],
   ['++-x', 1109, 2],
   ['await in x', 1109, 6], ['async function f(){return await;}', 1109, 31],
+  ['function* f(){return yield *;}', 1109, 28],
 ]) {
   const file = parse('expression.ts', text)
   assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start]), [[code, start]], text)
@@ -269,10 +270,7 @@ const functions = new Map([
   ['ordinary', 0], ['generator', YieldContext], ['asyncFunction', AwaitContext],
   ['asyncGenerator', YieldContext | AwaitContext],
 ])
-const awaitSites = ['await /x/g', 'await +x', 'await\nx']
-const missingAwaits = new Set([...functions.keys()].flatMap(ctx =>
-  [...awaitSites, 'expression'].flatMap(site => [ctx + '.' + site + '.ts', ctx + '.' + site + '.tsx'])))
-for (const { name, text, context, tree, trace, marks } of awaits) {
+function returnOperand(name, text, context) {
   const file = parse(name, text)
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [fn] = file.statements
@@ -282,6 +280,14 @@ for (const { name, text, context, tree, trace, marks } of awaits) {
   const node = stmt.expression
   const flags = functions.get(context)
   assert.equal(node.flags & (YieldContext | AwaitContext), flags, text)
+  return { file, node, flags }
+}
+
+const awaitSites = ['await /x/g', 'await +x', 'await\nx']
+const missingAwaits = new Set([...functions.keys()].flatMap(ctx =>
+  [...awaitSites, 'expression'].flatMap(site => [ctx + '.' + site + '.ts', ctx + '.' + site + '.tsx'])))
+for (const { name, text, context, tree, trace, marks } of awaits) {
+  const { file, node, flags } = returnOperand(name, text, context)
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
   const view = sourceView(file)
@@ -310,6 +316,27 @@ for (const { name, text, context, tree, trace, marks } of awaits) {
   }
 }
 assert.equal(missingAwaits.size, 0, `Missing await cases for ${[...missingAwaits].join(', ')}`)
+
+const missingYields = new Set([...functions].flatMap(([ctx, flags]) =>
+  (flags & YieldContext ? ['bare', 'value', 'delegate'] : ['miss', 'value']).flatMap(label =>
+    [ctx + '.' + label + '.ts', ctx + '.' + label + '.tsx'])))
+for (const { name, text, context, tree, trace, marks } of yields) {
+  const { file, node } = returnOperand(name, text, context)
+  let label = 'miss'
+  if (ts.isYieldExpression(node)) {
+    label = node.asteriskToken ? 'delegate' : node.expression ? 'value' : 'bare'
+    assert.deepEqual(projectFull(file, layouts, node), tree, text)
+    compareTrace(file, trace, node)
+    for (const [goal, row] of trace) assert.equal(goal, row.startsWith('regex\t') ? 'regex' : 'normal', text)
+    const view = sourceView(file)
+    const span = [view.offset(node.getFullStart()), view.offset(node.end)]
+    assert.deepEqual(marks, [['yield_expression.' + label, ...span]], text)
+  } else {
+    assert.deepEqual([tree, trace, marks], [null, [], []], text)
+  }
+  missingYields.delete(context + '.' + label + name.slice(name.lastIndexOf('.')))
+}
+assert.equal(missingYields.size, 0, `Missing yield cases for ${[...missingYields].join(', ')}`)
 
 const roles = new Map([
   ['identifier_reference', s => s.expression],
@@ -419,6 +446,18 @@ for (const { name, text, flags } of contexts) {
 }
 
 let mutations = 0
+const delegated = yields.find(s => s.marks[0]?.[0] === 'yield_expression.delegate')
+const delegatedRoot = returnOperand(delegated.name, delegated.text, delegated.context)
+const [keys, fields] = layouts.get('YieldExpression')
+for (const changed of [[keys.toReversed(), fields], [keys, fields.toReversed()]]) {
+  const altered = new Map(layouts).set('YieldExpression', changed)
+  assert.throws(() => projectFull(delegatedRoot.file, altered, delegatedRoot.node), assert.AssertionError)
+  mutations++
+}
+delegatedRoot.node.asteriskToken.parent = delegatedRoot.node.expression
+assert.throws(() => projectFull(delegatedRoot.file, layouts, delegatedRoot.node), assert.AssertionError)
+mutations++
+
 for (const text of ['++x', 'x++']) {
   const sample = expressions.find(s => s.text === text)
   assert.ok(sample, text)
@@ -492,5 +531,6 @@ for (const [index, key, value] of [
 
 console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
-  `${assignments.length} assignments, ${expressions.length} expressions, ${awaits.length} await cases and ` +
+  `${assignments.length} assignments, ${expressions.length} expressions, ` +
+  `${awaits.length} await and ${yields.length} yield cases, ` +
   `${contexts.length} contexts, checked ${powerErrors.length} exponentiation errors, rejected ${mutations} mutations`)

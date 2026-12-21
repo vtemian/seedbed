@@ -45,6 +45,7 @@ inductive Kind where
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression
   | deleteExpression | typeOfExpression | voidExpression | awaitExpression
+  | yieldExpression
   | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
   | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
   | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
@@ -64,6 +65,7 @@ def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
+  | .yieldExpression => [.optional "asteriskToken", .optional "expression"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
   | .prefixUnaryExpression =>
     [.token "operator" [.increment, .decrement, .plus, .minus, .tilde, .bang], .child "operand"]
@@ -177,6 +179,13 @@ def Slot.name : Slot → String
 
 theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
   cases k <;> decide +kernel
+
+def Kind.fieldKeys : Kind → List String
+  | .yieldExpression => ["expression", "asteriskToken"]
+  | k => k.layout.map Slot.name
+
+theorem Kind.fieldKeys_perm (k : Kind) : k.fieldKeys.Perm (k.layout.map Slot.name) := by
+  cases k <;> first | exact .refl _ | exact .swap _ _ _
 
 open Lean in
 private def names : List String := by

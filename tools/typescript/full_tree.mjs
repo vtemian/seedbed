@@ -47,9 +47,10 @@ export function projectFull(file, schema, root = file) {
 
   function visit(node) {
     const kind = projectKind(node.kind)
-    const layout = schema.get(kind)
-    assert.ok(layout, `Unsupported syntax kind ${kind}`)
-    assert.deepEqual(syntaxKeys(file, node), layout.map(([name]) => name), `${kind} fields`)
+    const entry = schema.get(kind)
+    assert.ok(entry, `Unsupported syntax kind ${kind}`)
+    const [keys, layout] = entry
+    assert.deepEqual(syntaxKeys(file, node), keys, `${kind} fields`)
     const children = []
     ts.forEachChild(node, child => { children.push(child) })
     let index = 0
