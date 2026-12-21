@@ -12,6 +12,8 @@ use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.TextCheck as checked
 use Rattle.seedbed_python.specs.LexerStart as init
 use Rattle.seedbed_python.specs.Finish as final
+use Rattle.seedbed_python.specs.TokenLoop as track
+from Rattle.seedbed_python.specs.LexStep use Step
 from Rattle.seedbed_python.specs.Arena use max64
 from Rattle.seedbed_python.specs.ByteTests use source, byte
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
@@ -75,7 +77,7 @@ entry xs s v r check setup ok ready src same =
         (proceed model.Lexer-coded (start src) x.0 _ loop step refl))
 
 abbrev pub Track : List ℕ → rt.lexer-Lexer → Type 0
-Track xs s = (t : rt.lexer-Lexer) × Initial xs t × Reached xs t × ((t.pos < length xs) ⊎ (s ≡ t))
+Track xs s = (t : rt.lexer-Lexer) × Initial xs t × Reached xs t × ((t.pos < length xs) ⊎ (s ≡ t)) × track.Live xs s
 
 abbrev Loop : List ℕ → rt.lexer-Lexer → Type 0
 Loop xs s = Valid xs 0 (length xs) × Ready xs × s.levels ≤ length s.outer_indents × Track xs s
@@ -83,24 +85,32 @@ Loop xs s = Valid xs 0 (length xs) × Ready xs × s.levels ≤ length s.outer_in
 pub enter_loop : (xs : List ℕ) (s : rt.lexer-Lexer) (v : checked.Native) (r : init.Native) →
     checked.Exact xs v → init.Start xs r → v ≡ Ok tt → r ≡ Ok s →
     Valid xs 0 (length xs) → Ready xs × Initial xs s → Loop xs s
+unfolding Reached
 enter_loop xs s v r check setup ok ready valid h =
-    (valid, h.0, grind only (h.1.2), (s, h.1, entry xs s v r check setup ok ready, inr refl))
+    let start = entry xs s v r check setup ok ready in
+    let live : track.Live xs s = (0, h.1, λ _ src same z path.
+        let a = start src same in (a.0, a.1, sym a.2 ∙ path)) in
+    (valid, h.0, grind only (h.1.2), (s, h.1, start, inr refl, live))
 
 pub keep_entry : (xs : List ℕ) (s t : rt.lexer-Lexer) → Loop xs s → s.pos < length xs →
-    t.levels ≤ length t.outer_indents → Loop xs t
-keep_entry xs s t h inside levels =
+    t.levels ≤ length t.outer_indents → s.pos < t.pos → Step xs s t (Ok tt) → Loop xs t
+keep_entry xs s t h inside levels moved call =
     let a = h.3 in
-    (h.0, h.1, levels, (a.0, a.1, a.2, inl (grind only (a.3, inside))))
+    let next = track.advance xs s t a.4 h.2 inside moved call in
+    (h.0, h.1, levels, (a.0, a.1, a.2, inl (grind only (a.3, inside)), next))
 
 abbrev pub Outcome : List ℕ → Native → Type 0
 Outcome xs r = Verified xs r ⊎
-    (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s × s.pos < length xs)
+    (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s × s.pos < length xs ×
+      track.Match xs r)
 
 pub verified_tokens : (xs : List ℕ) (r : Native) → Exact xs r → Outcome xs r
 verified_tokens xs r h = inl (verify xs r h)
 
-pub started : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s → s.pos < length xs → Outcome xs r
-started xs s r h more = inr (h.0, h.1, h.3.0, h.3.1, h.3.2, grind only (more, h.3.3))
+pub stopped : (xs : List ℕ) (s t : rt.lexer-Lexer) (e : rt.error-LexError) → Loop xs s → s.pos < length xs →
+    Step xs s t (Err e) → Outcome xs (Err e)
+stopped xs s t e h more call = inr (h.0, h.1, h.3.0, h.3.1, h.3.2, grind only (more, h.3.3),
+    track.failed xs s t e h.3.4 h.2 more call)
 
 leave : (src : Bytes) (s : model.Lexer) → count (final.end src) ≤ count s.pos →
     tokenize-loop src s ≡ finish src s
@@ -122,12 +132,17 @@ unchanged xs s r initial reached end stop src same =
     (b.0, a.2 ∙ path ∙ b.1, b.2)
 
 pub finished : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s →
-    final.Exact xs s r → length xs ≤ s.pos → Outcome xs r
+    final.Checked xs s r → length xs ≤ s.pos → Outcome xs r
+unfolding final.Match
 finished xs s r h end stop =
     let t = h.3 in
     elim t.3 [
-      | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more)
-      | inr same ↦ verified_tokens xs r (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end)
+      | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more, λ ready src same z path.
+          let a = t.4.2 ready src same z path in
+          let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+          let eq = leave src a.0 (grind only (a.1, size, stop)) in
+          end.1 h.2 src a.0 same a.1 z (sym eq ∙ a.2))
+      | inr same ↦ verified_tokens xs r (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end.0)
           (grind only (stop, same)))
     ]
 

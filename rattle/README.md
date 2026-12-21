@@ -831,6 +831,16 @@ unfolds the loop once and applies the native `finish` contract.
 BOM-only inputs without an additional capacity assumption. The
 remaining case requires a byte after the optional BOM.
 
+`linked/TokenLoop.antt` follows the native tokenizer beyond its
+initial state. The loop records a history of successful steps,
+including the stack bound and strict progress. A source is covered
+when every such history still inside the source satisfies the
+mode and byte conditions of `linked/LexStep.antt`. On a covered
+source, each extracted return supplies the matching intermediate
+state for the next iteration. An error stops the loop with that
+error. At EOF the proof calls `finish` on the matched state.
+The public contract compares the whole result on every such return.
+
 `linked/Lexical.antt` applies `tokenize_correct` to the particular
 extracted return value corresponding to the native result. On these
 paths the proof takes an extracted byte slice that projects to the input.
