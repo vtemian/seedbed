@@ -29,6 +29,7 @@ pub mod Movement
 pub mod Statements
 pub mod File
 pub mod FileProof
+pub mod VerdictProof
 pub mod Depth
 pub mod BlockGrammar
 pub mod StatementGrammar

@@ -1822,6 +1822,16 @@ broke the public result proof. The theorem still permits structural
 refusal. It does not show that the parser can never construct an
 invalid tree.
 
+[VerdictProof.Correct](specs/VerdictProof.antt) characterizes both outcomes
+of the actual checked parser directly in terms of the raw grammar and the
+structural predicate. For any proposed node array, the checked result is
+that array exactly when the raw grammar returns it and it passes the
+check. For any proposed error, the checked result is that error exactly
+when the raw grammar reports it or the grammar returns a structurally
+invalid tree and the error is the internal diagnostic. The two explanations
+are disjoint by raw uniqueness. Changing the internal code in this
+characterization from 0 to 1128 broke both directions.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
