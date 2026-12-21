@@ -3,6 +3,7 @@ pub(crate) mod decimal;
 pub(crate) mod digits;
 pub(crate) mod escape;
 pub(crate) mod identifier;
+pub(crate) mod jsx;
 pub(crate) mod keyword;
 pub(crate) mod name;
 pub(crate) mod number;

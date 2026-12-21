@@ -11,7 +11,7 @@ pub enum StringQuote {
 }
 
 impl StringQuote {
-    fn byte(self) -> u8 {
+    pub(super) fn byte(self) -> u8 {
         match self {
             Self::Single => b'\'',
             Self::Double => b'"',
@@ -60,7 +60,7 @@ pub struct StringLiteral {
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-fn string_start(bytes: &[u8], pos: usize) -> Option<(StringQuote, usize)> {
+pub(super) fn string_start(bytes: &[u8], pos: usize) -> Option<(StringQuote, usize)> {
     if let Some(first) = match_byte(bytes, pos, b'\'') {
         return Some((StringQuote::Single, first));
     }
