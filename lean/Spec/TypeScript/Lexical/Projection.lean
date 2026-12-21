@@ -8,7 +8,7 @@ private def enumLabels (decl : Name) : Elab.Tactic.TacticM Unit := do
   let info ← getConstInfoInduct decl
   Elab.Tactic.closeMainGoal `enumLabels (toExpr (info.ctors.map (·.getString!)))
 
-private def goalNames : List String := by run_tac enumLabels ``Goal
+def goalNames : List String := by run_tac enumLabels ``Goal
 private def tokenNames : List String := by run_tac enumLabels ``TokenKind
 private def diagnosticNames : List String := by run_tac enumLabels ``DiagnosticKind
 
@@ -19,6 +19,11 @@ private theorem tokenNames_length : tokenNames.length = TokenKind.eof.ctorIdx + 
   decide +kernel
 
 def Goal.name (goal : Goal) : String := goalNames[goal.ctorIdx]'(by cases goal <;> decide)
+
+theorem goalNames_complete (goal : Goal) : goal.name ∈ goalNames := by
+  unfold Goal.name
+  exact List.getElem_mem ..
+
 def TokenKind.name (kind : TokenKind) : String :=
   tokenNames[kind.ctorIdx]'(by rw [tokenNames_length]; exact Nat.lt_succ_of_le (tokenIndex_lt kind))
 def DiagnosticKind.name (kind : DiagnosticKind) : String :=

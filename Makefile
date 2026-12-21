@@ -12,10 +12,10 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-scan-probes ts-scan
+.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 
-check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -144,6 +144,9 @@ ts-unicode: ts-lexical ts-scan-driver
 
 ts-scan-driver:
 	cargo build --quiet --locked --package seedbed_typescript --example ts_scan
+
+ts-goals: ts-lexical ts-scan-driver
+	node tools/typescript/compare_goals.mjs
 
 ts-scan-probes: ts-lexical ts-scan-driver
 	node tools/typescript/compare_scan.mjs

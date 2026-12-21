@@ -50,6 +50,7 @@ make ts-punct    # compare punctuation spellings, adjacent pairs and contextual 
 make ts-regex    # compare regular expression boundaries, classes, escapes and flags
 make ts-templates # compare template fragments, escape errors, raw spans and cooked values
 make ts-jsx       # compare JSX child delimiters, text, whitespace flags and raw attributes
+make ts-goals     # compare token boundaries under every lexical goal in TS and TSX
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -102,8 +103,8 @@ after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
 `make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-strings`,
-`ts-punct`, `ts-regex`, `ts-templates`, `ts-jsx`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
-`ts-checks` and `ts-limits`.
+`ts-punct`, `ts-regex`, `ts-templates`, `ts-jsx`, `ts-goals`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`,
+`ts-ast`, `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
 The last command runs both the accepting and rejecting TSX files.
@@ -184,6 +185,15 @@ that this dispatch test and the numeric grammar agree.
 The parser accepts `NumericLiteral` tokens
 under its original `primary_expression.integer` ID. The `primary_expression.bigint`
 alternative produces a separate `BigIntLiteral` leaf and preserves the raw spelling.
+
+`make ts-goals` checks the compiler comparison's goal list against Lean's
+`goalNames` and requires a sample for every kind in `tokenKinds`. The current
+nine goals return 156 kinds including EOF. The two remaining spellings,
+`#` and backtick, are tested as incomplete private names and templates.
+The comparison requests each sample at EOF, after trivia and next to a
+competing token. It also checks keyword extensions and every punctuation
+prefix pair. For JSX children it tests the same bytes from the start of
+the trivia and from the first byte after it.
 
 Lean groups ordinary punctuation by its first byte in `punctuatorTails`. Each group
 has at most six tails in decreasing order of length, with ties allowed.

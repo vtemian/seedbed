@@ -5,8 +5,13 @@ const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/Tokens.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
-export const rows = JSON.parse(output)
+const data = JSON.parse(output)
+assert.ok(data && typeof data === 'object' && !Array.isArray(data), 'Invalid Lean token data')
+export const { goals, rows } = data
 export const roles = ['Ordinary', 'Property', 'GenericType']
+assert.ok(Array.isArray(goals) && goals.length, 'Missing Lean scanner goals')
+for (const goal of goals) assert.match(goal, /^[a-z][a-zA-Z0-9]*$/)
+assert.equal(new Set(goals).size, goals.length, 'Duplicate Lean scanner goal')
 assert.ok(Array.isArray(rows) && rows.length, 'Missing Lean token kinds')
 const byKind = new Map()
 for (const row of rows) {
