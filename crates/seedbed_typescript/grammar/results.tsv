@@ -24,9 +24,11 @@ fraction	lexical
 hex_escape	lexical
 hex_integer	lexical
 identifier_name	lexical
+identifier_or_keyword	node
 identifier_part	lexical
 identifier_reference	node
 identifier_start	lexical
+import_head	node
 jsx_attribute	node
 jsx_attribute_string	lexical
 jsx_delimiter	lexical
@@ -42,6 +44,7 @@ line_continuation	lexical
 line_terminator	lexical
 line_terminator_sequence	lexical
 literal	node
+meta_property	node
 multi_line_comment	lexical
 multiplicative	node
 no_substitution_template	lexical
@@ -66,11 +69,14 @@ source_start	lexical
 statement	node
 string_character	lexical
 string_literal	lexical
+super_expression	node
+super_keyword	node
 template_escape	lexical
 template_head	lexical
 template_middle	lexical
 template_tail	lexical
 terminator	terminator
+this_expression	node
 trivia	lexical
 type	node
 type_arguments	delimited

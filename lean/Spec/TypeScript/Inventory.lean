@@ -27,6 +27,7 @@ inductive Rule where
   | terminator | automatic_semicolon | do_while_terminator | for_separator
   | literal
   | identifier_reference | binding_identifier | label_identifier | property_identifier | private_name
+  | this_expression | super_keyword | super_expression | import_head | identifier_or_keyword | meta_property
   deriving DecidableEq
 
 inductive Modes where
@@ -125,6 +126,12 @@ def Rule.alts : Rule → List Entry
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier =>
       group 22 .both ["name"]
   | .private_name => group 22 .both ["hash"]
+  | .this_expression => group 22 .both ["keyword"]
+  | .super_keyword => group 22 .both ["token"]
+  | .super_expression => group 22 .both ["call", "property", "element"]
+  | .import_head => group 22 .both ["arguments", "angle"]
+  | .identifier_or_keyword => group 22 .both ["name", "hash"]
+  | .meta_property => group 26 .both ["new", "import"]
   | .jsx_self_closing_element => group 61 .tsx ["tag"]
   | .jsx_attribute => group 62 .tsx ["expression"]
   | .type_assertion => group 29 .ts ["angle"]

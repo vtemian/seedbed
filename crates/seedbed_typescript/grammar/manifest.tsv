@@ -84,11 +84,15 @@ fraction.dot	ts,tsx	9	lexical	-
 hex_escape.two_digits	ts,tsx	10	lexical	-
 hex_integer.prefix	ts,tsx	9	lexical	-
 identifier_name.sequence	ts,tsx	8	lexical	-
+identifier_or_keyword.hash	ts,tsx	22	full	normal.privateIdentifier
+identifier_or_keyword.name	ts,tsx	22	full	property_identifier
 identifier_part.escaped	ts,tsx	8	lexical	-
 identifier_part.raw	ts,tsx	8	lexical	-
 identifier_reference.name	ts,tsx	22	full	guard:normal.ordinaryName
 identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
+import_head.angle	ts,tsx	22	full	normal.kwImport,guard:normal.peek
+import_head.arguments	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 jsx_attribute.expression	tsx	62	initial	jsxTag.propertyName,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
 jsx_attribute_string.double	tsx	14	lexical	-
 jsx_attribute_string.single	tsx	14	lexical	-
@@ -174,6 +178,8 @@ literal.number	ts,tsx	22	full	normal.numericLiteral
 literal.regex	ts,tsx	22	full	regex.regex
 literal.string	ts,tsx	22	full	normal.stringLiteral
 literal.true	ts,tsx	22	full	normal.kwTrue
+meta_property.import	ts,tsx	26	full	normal.kwImport,normal.dot,cut:identifier_or_keyword
+meta_property.new	ts,tsx	26	full	normal.kwNew,normal.dot,cut:identifier_or_keyword
 multi_line_comment.block	ts,tsx	7	lexical	-
 multiplicative.divide	ts,tsx	30	initial	many:normal.slash,many:cut:left_hand_side
 multiplicative.operand	ts,tsx	30	initial	left_hand_side
@@ -277,6 +283,10 @@ string_character.escaped	ts,tsx	10	lexical	-
 string_character.raw	ts,tsx	10	lexical	-
 string_literal.double	ts,tsx	10	lexical	-
 string_literal.single	ts,tsx	10	lexical	-
+super_expression.call	ts,tsx	22	full	super_keyword,guard:normal.peek
+super_expression.element	ts,tsx	22	full	super_keyword,cut:guard:normal.peek
+super_expression.property	ts,tsx	22	full	super_keyword,guard:normal.peek
+super_keyword.token	ts,tsx	22	full	normal.kwSuper
 template_escape.braced	ts,tsx	13	lexical	-
 template_escape.continuation	ts,tsx	13	lexical	-
 template_escape.fixed	ts,tsx	13	lexical	-
@@ -292,6 +302,7 @@ template_tail.invalid_escape	ts,tsx	13	lexical	-
 template_tail.valid	ts,tsx	13	lexical	-
 terminator.automatic	ts,tsx	18	full	automatic_semicolon
 terminator.explicit	ts,tsx	18	full	normal.semicolon
+this_expression.keyword	ts,tsx	22	full	normal.kwThis
 trivia.hashbang	ts,tsx	7	lexical	-
 trivia.line_terminator	ts,tsx	7	lexical	-
 trivia.multi_line_comment	ts,tsx	7	lexical	-

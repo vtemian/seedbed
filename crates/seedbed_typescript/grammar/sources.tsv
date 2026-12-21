@@ -316,6 +316,17 @@ ts_binding_identifier	parser.ts#parseBindingIdentifier	ts,tsx	22	binding_identif
 ts_label_identifier	parser.ts#parseBreakOrContinueStatement	ts,tsx	22	label_identifier.name
 ts_property_identifier	parser.ts#parseIdentifierName	ts,tsx	22	property_identifier.name
 ts_private_name	parser.ts#parsePrivateIdentifier	ts,tsx	22	private_name.hash
+ts_this_expression	parser.ts#parsePrimaryExpression	ts,tsx	22	this_expression.keyword
+ts_super_keyword	parser.ts#parsePrimaryExpression	ts,tsx	22	super_keyword.token
+ts_super_expression_call	parser.ts#parseSuperExpression	ts,tsx	22	super_expression.call
+ts_super_expression_property	parser.ts#parseSuperExpression	ts,tsx	22	super_expression.property
+ts_super_expression_element	parser.ts#parseSuperExpression	ts,tsx	22	super_expression.element
+ts_import_head_arguments	parser.ts#parseLeftHandSideExpressionOrHigher	ts,tsx	22	import_head.arguments
+ts_import_head_angle	parser.ts#nextTokenIsOpenParenOrLessThan	ts,tsx	22	import_head.angle
+ts_identifier_or_keyword_name	parser.ts#parseIdentifierName	ts,tsx	22	identifier_or_keyword.name
+ts_identifier_or_keyword_hash	parser.ts#parseIdentifierName	ts,tsx	22	identifier_or_keyword.hash
+ts_meta_property_new	parser.ts#parseNewExpressionOrNewDotTarget	ts,tsx	26	meta_property.new
+ts_meta_property_import	parser.ts#parseLeftHandSideExpressionOrHigher	ts,tsx	26	meta_property.import
 tsx_self_closing_tag	parser.ts#parseJsxOpeningOrSelfClosingElementOrOpeningFragment	tsx	61	jsx_self_closing_element.tag
 tsx_attribute_expression	parser.ts#parseJsxAttributeValue	tsx	62	jsx_attribute.expression
 ts_angle_assertion	parser.ts#parseTypeAssertion	ts	29	type_assertion.angle

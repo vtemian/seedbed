@@ -94,6 +94,8 @@ abbrev resultKind : Rule → ResultKind
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .left_hand_side | .primary_expression | .literal | .jsx_self_closing_element
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier | .private_name
+  | .this_expression | .super_keyword | .super_expression | .import_head
+  | .identifier_or_keyword | .meta_property
   | .jsx_attribute | .concise_body => .node
 
 abbrev Value (r : Rule) : Type := (resultKind r).denote

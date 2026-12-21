@@ -9,7 +9,7 @@ const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
-const { schema, cases, contexts, literals, names } = JSON.parse(output)
+const { schema, cases, contexts, literals, names, keywords } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -46,6 +46,48 @@ for (const sample of literals) {
   if (!file.isDeclarationFile) missing.delete(label + name.slice(name.lastIndexOf('.')))
 }
 assert.equal(missing.size, 0, `Missing literal comparisons for ${[...missing].join(', ')}`)
+
+function metaProperty(expr, keyword) {
+  const node = ts.isMetaProperty(expr) ? expr : expr.expression
+  return node?.keywordToken === keyword && node
+}
+
+function metaName(expr, hash) {
+  return ts.isMetaProperty(expr) && expr.name.text.startsWith('#') === hash && expr.name
+}
+
+const keywordNodes = new Map([
+  ['this_expression.keyword', [k.ThisKeyword, e => e]],
+  ['super_keyword.token', [k.SuperKeyword, e => ts.isNewExpression(e) && e.expression]],
+  ['super_expression.call', [k.SuperKeyword, e => ts.isCallExpression(e) && e.expression]],
+  ['super_expression.property', [k.SuperKeyword, e => ts.isPropertyAccessExpression(e) && e.expression]],
+  ['super_expression.element', [k.SuperKeyword, e => ts.isElementAccessExpression(e) && e.expression]],
+  ['import_head.arguments', [k.ImportKeyword,
+    e => ts.isCallExpression(e) && !e.typeArguments && e.expression]],
+  ['import_head.angle', [k.ImportKeyword, e => ts.isBinaryExpression(e)
+    ? e.operatorToken.kind === k.LessThanToken && e.left : e.typeArguments && e.expression]],
+  ['identifier_or_keyword.name', [k.Identifier, e => metaName(e, false)]],
+  ['identifier_or_keyword.hash', [k.Identifier, e => metaName(e, true)]],
+  ['meta_property.new', [k.MetaProperty, e => metaProperty(e, k.NewKeyword)]],
+  ['meta_property.import', [k.MetaProperty, e => metaProperty(e, k.ImportKeyword)]],
+])
+const missingKeywords = new Set([...keywordNodes.keys()].flatMap(id => [id + '.ts', id + '.tsx']))
+for (const { name, text, rule, label, tree, trace } of keywords) {
+  const file = parse(name, text)
+  const id = rule + '.' + label
+  assert.ok(keywordNodes.has(id), id)
+  const [kind, select] = keywordNodes.get(id)
+  assert.equal(file.statements.length, 1, text)
+  const [statement] = file.statements
+  assert.ok(ts.isExpressionStatement(statement), text)
+  const node = select(statement.expression)
+  assert.equal(node?.kind, kind, `${id} in ${text}`)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  for (const [goal] of trace) assert.equal(goal, 'normal', text)
+  if (!file.isDeclarationFile) missingKeywords.delete(id + name.slice(name.lastIndexOf('.')))
+}
+assert.equal(missingKeywords.size, 0, `Missing keyword comparisons for ${[...missingKeywords].join(', ')}`)
 
 const { YieldContext, AwaitContext } = ts.NodeFlags
 const functions = new Map([
@@ -174,5 +216,5 @@ for (const [index, key, value] of [
   [5, 'hasExtendedUnicodeEscape', false], [6, 'text', '/x/g'],
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
-console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names ` +
-  `and ${contexts.length} contexts, rejected ${mutations} mutations`)
+console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
+  `${keywords.length} keywords and ${contexts.length} contexts, rejected ${mutations} mutations`)

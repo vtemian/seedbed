@@ -150,9 +150,10 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. `Spec.TypeScript.Full.grammar` defines eight more alternatives for
-semicolons, seven for literals and five for names.
+semicolons, seven for literals, five for names and eleven for keyword
+expressions and meta-properties.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 326 alternatives across 85 rules, including the lexical rules and the duplicate
+tracks 337 alternatives across 91 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -774,6 +775,14 @@ constructs an `Identifier` node from a `PrivateIdentifier` token. A JSX tag
 or attribute starting with a hash has an identifier node and token.
 The source file's two import flags are parser hints. For example,
 `import.foo` sets `PossiblyContainsImportMeta` even in a script.
+
+`Full.superExpression` requires a following `(`, `.` or `[`. The direct
+`super_keyword` rule also handles the unrestricted primary in `new super`.
+`Full.importHead` accepts a following `(` or a single `<` even in
+`import < x`. The lookahead leaves the next token and its trivia for the
+enclosing rule. After `import.` or `new.` the grammar commits to an
+`identifier_or_keyword`. A private name here produces an identifier node.
+Validate the spelling of a meta-property separately after parsing.
 
 The literal array compares all seven leaf kinds in one file. Preserve the
 raw number and BigInt spellings. The compiler normalizes their text, so

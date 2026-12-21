@@ -1,18 +1,10 @@
 import Spec.TypeScript.Closed
-import Spec.TypeScript.Full.Rules.Names
+import Spec.TypeScript.Full.Rules.Keywords
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
 
-open Initial (Grammar Form Insertion Items Ranks SemicolonSite Terminator insertion)
-
-structure Delimited where
-  span : Span
-  items : Items Node
-
-abbrev Value (r : Rule) := Initial.ResultKind.interpret Node Delimited (Initial.resultKind r)
-
-abbrev Body (r : Rule) := Form Value r
+open Initial (Grammar Insertion Ranks SemicolonSite Terminator insertion)
 
 def written {r : Rule} (label : Alternative r) : Body r Terminator :=
   .tag label (.map (fun t => .written t.span) (.tok .normal .semicolon))
@@ -48,12 +40,18 @@ def grammar : Grammar Value
   | .label_identifier => some labelIdentifier
   | .property_identifier => some propertyIdentifier
   | .private_name => some privateName
+  | .this_expression => some thisExpression
+  | .super_keyword => some superKeyword
+  | .super_expression => some superExpression
+  | .import_head => some importHead
+  | .identifier_or_keyword => some identifierOrKeyword
+  | .meta_property => some metaProperty
   | _ => none
 
 def ranks : Ranks where
   rank := fun
     | .do_while_terminator => 2
-    | .terminator => 1
+    | .terminator | .super_expression | .identifier_or_keyword => 1
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator => false

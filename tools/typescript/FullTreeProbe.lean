@@ -133,7 +133,7 @@ private def literalFile (name text label : String) : IO Json := do
   return .mkObj [("name", .str name), ("text", .str text), ("label", .str label),
     ("tree", ← treeJson src file), ("trace", toJson trace)]
 
-private structure NameSite where
+private structure NodeSite where
   rule : Rule
   label : Alternative rule
   node : Value rule → Node
@@ -141,7 +141,7 @@ private structure NameSite where
   after : String
   words : List String
 
-private def sites : List NameSite :=
+private def sites : List NodeSite :=
   let words := wordTable.map Word.text ++
     ["x", "__x", "𐐀", "\\u0078", "\\u{78}", "y\\u0069eld", "\\u{61}wait"]
   [⟨.identifier_reference, ⟨"name", by decide⟩, id, "return", ";", words⟩,
@@ -150,6 +150,44 @@ private def sites : List NameSite :=
    ⟨.property_identifier, ⟨"name", by decide⟩, id, "obj.", ";", "\\u0069f" :: words⟩,
    ⟨.private_name, ⟨"hash", by decide⟩, id, "obj.", ";",
     ["#x", "#if", "#__x", "#𐐀", "#\\u0078", "#\\u{78}"]⟩]
+
+private def keywordSites : List NodeSite :=
+  [⟨.this_expression, ⟨"keyword", by decide⟩, id, "", ";", ["this"]⟩,
+   ⟨.super_keyword, ⟨"token", by decide⟩, id, "new", ";", ["super"]⟩,
+   ⟨.super_expression, ⟨"call", by decide⟩, id, "", ";", ["super()", "super /*x*/ (a)"]⟩,
+   ⟨.super_expression, ⟨"property", by decide⟩, id, "", ";", ["super.x", "super\n.class"]⟩,
+   ⟨.super_expression, ⟨"element", by decide⟩, id, "", ";", ["super[x]", "super\n[0]"]⟩,
+   ⟨.import_head, ⟨"arguments", by decide⟩, id, "", ";", ["import('m')", "import\n('m', opts)"]⟩,
+   ⟨.import_head, ⟨"angle", by decide⟩, id, "", ";", ["import<T>('m')", "import < x"]⟩,
+   ⟨.identifier_or_keyword, ⟨"name", by decide⟩, id, "new.", ";", ["target", "if", "\\u0069f"]⟩,
+   ⟨.identifier_or_keyword, ⟨"hash", by decide⟩, id, "import.", ";", ["#x", "#\\u{61}"]⟩,
+   ⟨.meta_property, ⟨"new", by decide⟩, id, "", ";",
+    ["new.target", "new .\n target", "new.class", "new.#\\u{61}"]⟩,
+   ⟨.meta_property, ⟨"import", by decide⟩, id, "", ";",
+    ["import.meta", "import.\\u{6d}eta", "import.meta<T>", "import.defer('m')", "import.#x"]⟩]
+
+private def keywordCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    for site in keywordSites do
+      let rule := catalogue.2[site.rule.ctorIdx]'(by cases site.rule <;> decide)
+      let pos := site.before.toUTF8.size
+      for word in site.words do
+        let text := site.before ++ " /*🍐*/ " ++ word ++ site.after
+        let src := Spec.Lexical.utf8_text text
+        let name := s!"keyword{cases.size}.{ext}"
+        let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+        let ctx := Initial.Context.forFile kind false
+        let .hit value stop tr := Initial.run grammar src (ranks.fuel src) site.rule ctx pos
+          | throw (IO.userError s!"Expected {rule} in {text}")
+        let n := site.node value
+        unless tr.marks.head? == some ⟨site.rule, site.label.val, pos, stop⟩ && n.span.stop == stop do
+          throw (IO.userError s!"Unexpected range or label for {rule} in {text}")
+        let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+        cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+          ("rule", .str rule), ("label", .str site.label.val),
+          ("tree", ← treeJson src n), ("trace", toJson trace)])
+  return cases
 
 private def functions : List (Initial.FunctionKind × String × String) :=
   [(.ordinary, "ordinary", "function"), (.generator, "generator", "function*"),
@@ -195,4 +233,5 @@ def main : IO Unit := do
       let name := s!"literal{literals.size}.{ext}"
       literals := literals.push (← literalFile name text label)
   IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
-    ("names", .arr (← nameCases)), ("contexts", toJson contexts)]).compress
+    ("names", .arr (← nameCases)), ("keywords", .arr (← keywordCases)),
+    ("contexts", toJson contexts)]).compress
