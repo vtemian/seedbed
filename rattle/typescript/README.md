@@ -492,6 +492,18 @@ arguments, ambiguous arrow signatures and function-type binding lookahead.
 The binding probe also restores the checkpoint on this exit. This proves
 how the three probes handle an incoming depth error. Stability under a
 larger depth budget remains open.
+
+[Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
+results. Suppose the current token is a clean opening brace at byte
+`i`, there is no pending diagnostic, and `n` more consecutive opening
+brace bytes follow it. If the starting depth plus `n` is 256, every
+statement run fails at byte `i + n` with code 2321, depth 256 and no
+pending error. The proof derives the exact next token from the raw
+scanner specification, excludes leading trivia, and inducts on the
+remaining budget. A completed inner statement would contradict the
+induction hypothesis. Moving the diagnostic forward by one byte broke
+both base cases. The theorem covers both statement modes.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
