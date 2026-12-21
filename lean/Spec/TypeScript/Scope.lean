@@ -1,0 +1,70 @@
+import Spec.TypeScript.Context
+
+namespace Spec.TypeScript.Initial
+
+inductive FunctionKind where
+  | ordinary | generator | asyncFunction | asyncGenerator
+  deriving DecidableEq, Repr
+
+inductive Scope where
+  | parameters (kind : FunctionKind)
+  | functionBody (kind : FunctionKind)
+  | conciseArrow (isAsync : Bool)
+  | classBody (exported : Bool)
+  | fieldInitializer | staticBlock
+  | type | conditionalBound | conditionalArm
+  | disallowIn | allowIn | expression | decorator | conditionalTrue
+  | strict | ambient
+  deriving DecidableEq, Repr
+
+private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) : ContextFlags :=
+  { flags with
+    yieldContext := kind == .generator || kind == .asyncGenerator
+    awaitContext := kind == .asyncFunction || kind == .asyncGenerator }
+
+def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
+  | .parameters kind => f.signature kind
+  | .functionBody kind =>
+    { f.signature kind with topLevel := false, allowReturn := true, decorator := false }
+  | .conciseArrow isAsync =>
+    { f with topLevel := false, yieldContext := false, awaitContext := isAsync, allowReturn := false }
+  | .classBody exported => { f with strict := true, awaitContext := exported || f.awaitContext }
+  | .fieldInitializer => { f with yieldContext := false, awaitContext := false, allowIn := true }
+  | .staticBlock => { f with yieldContext := false, awaitContext := true, allowReturn := false }
+  | .type => { f with yieldContext := false, awaitContext := false }
+  | .conditionalBound => { f with yieldContext := false, awaitContext := false, allowConditionalType := false }
+  | .conditionalArm => { f with yieldContext := false, awaitContext := false, allowConditionalType := true }
+  | .disallowIn => { f with allowIn := false }
+  | .allowIn => { f with allowIn := true }
+  | .expression => { f with decorator := false }
+  | .decorator => { f with decorator := true }
+  | .conditionalTrue => { f with allowIn := true, decorator := false }
+  | .strict => { f with strict := true }
+  | .ambient => { f with ambient := true }
+
+def Context.enter (ctx : Context) (scope : Scope) : Context :=
+  ⟨ctx.mode, ctx.flags.enter scope⟩
+
+theorem Context.enter_mode (ctx : Context) (scope : Scope) :
+    (ctx.enter scope).mode = ctx.mode := rfl
+
+theorem Context.enter_externalModule (ctx : Context) (scope : Scope) :
+    (ctx.enter scope).flags.externalModule = ctx.flags.externalModule := by
+  cases scope <;> rfl
+
+theorem Context.enter_ambient (ctx : Context) (scope : Scope) (h : ctx.flags.ambient = true) :
+    (ctx.enter scope).flags.ambient = true := by
+  cases scope <;> first | exact h | rfl
+
+theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.strict = true) :
+    (ctx.enter scope).flags.strict = true := by
+  cases scope <;> first | exact h | rfl
+
+theorem Context.enter_functionBody (ctx : Context) (kind : FunctionKind) :
+    let inner := ctx.enter (.functionBody kind)
+    inner.flags.yieldContext = (ctx.enter (.parameters kind)).flags.yieldContext ∧
+    inner.flags.awaitContext = (ctx.enter (.parameters kind)).flags.awaitContext ∧
+    inner.flags.topLevel = false ∧ inner.flags.allowReturn = true ∧ inner.flags.decorator = false :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+end Spec.TypeScript.Initial

@@ -1,0 +1,53 @@
+import Spec.TypeScript.Scope
+
+namespace Spec.TypeScript.Initial
+
+private def outerGenerator := (Context.root .tsx).enter (.functionBody .asyncGenerator)
+
+private def yieldAwait (ctx : Context) := (ctx.flags.yieldContext, ctx.flags.awaitContext)
+
+example : outerGenerator.flags =
+    { topLevel := false, yieldContext := true, awaitContext := true, allowReturn := true } := by
+  decide +kernel
+
+example : yieldAwait (outerGenerator.enter (.parameters .ordinary)) = (false, false) := by decide +kernel
+example : yieldAwait (outerGenerator.enter (.parameters .generator)) = (true, false) := by decide +kernel
+example : yieldAwait (outerGenerator.enter (.functionBody .asyncFunction)) = (false, true) := by
+  decide +kernel
+example : yieldAwait (outerGenerator.enter (.conciseArrow false)) = (false, false) := by decide +kernel
+example : yieldAwait (outerGenerator.enter (.conciseArrow true)) = (false, true) := by decide +kernel
+
+private def initializer := outerGenerator.enter .disallowIn
+private def decorated := initializer.enter .decorator
+
+example : decorated.flags.decorator = true ∧ decorated.flags.allowIn = false := by decide +kernel
+example : decorated.enter .expression = initializer := by decide +kernel
+example : decorated.enter .conditionalTrue = outerGenerator := by decide +kernel
+example : initializer.enter .allowIn = outerGenerator := by decide +kernel
+example : (decorated.enter (.functionBody .ordinary)).flags.decorator = false := by decide +kernel
+
+private def bound := initializer.enter .conditionalBound
+private def predicateType := initializer.enter .type
+
+example : yieldAwait predicateType = (false, false) ∧ predicateType.flags.allowIn = false := by
+  decide +kernel
+example : bound.flags.allowConditionalType = false ∧ bound.enter .type = bound := by decide +kernel
+example : bound.enter .conditionalArm = predicateType ∧ predicateType.flags.allowConditionalType = true := by
+  decide +kernel
+
+example : (Context.root .ts).enter (.classBody false) = (Context.root .ts).enter .strict := by
+  decide +kernel
+example : ((Context.root .ts).enter (.classBody true)).flags =
+    { strict := true, awaitContext := true } := by decide +kernel
+
+example : ((initializer.enter (.classBody false)).enter .fieldInitializer).flags.allowIn = true ∧
+    yieldAwait ((initializer.enter (.classBody false)).enter .fieldInitializer) = (false, false) := by
+  decide +kernel
+
+example : let block := (outerGenerator.enter (.classBody false)).enter .staticBlock
+    yieldAwait block = (false, true) ∧ block.flags.allowReturn = false ∧
+    outerGenerator.flags.allowReturn = true := by decide +kernel
+
+example : (Context.root .ts).enter .ambient = Context.forFile .dts false := by decide +kernel
+
+end Spec.TypeScript.Initial

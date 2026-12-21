@@ -613,6 +613,21 @@ pinned profile. Only the nonambient files change from a call to an await express
 `reparseAwait` takes both the source's external module indicator and a possible
 top-level await. The initial Rust entry points still take the two scanner modes.
 
+`Context.root` is the script context used by the initial parser proofs.
+`Context.forFile` also accepts an external module indicator. Keep the
+original `FileKind` for later suffix checks. `Context.enter` changes the
+flags for a nested production and preserves the scanner mode and module
+indicator. The outer context remains available when the production returns.
+
+The compiler probes in `tools/typescript/probe_context.mjs` exercise
+function signatures, arrow bodies, class members, conditional expressions
+and JSX containers. Use `await(x)` and `yield(x)` to distinguish a call
+from an operator. Even a plain function can parse `await x` as an operator.
+Type entry clears both flags. JSX containers inherit the restriction on
+`in` from a loop initializer. Parenthesizing the inner expression allows
+`in` there. A static block parses `await(1)` and `return;` with later
+diagnostics TS18037 and TS18041 respectively.
+
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
 to these IDs. Register explicit alternative names and the translated function in
 `Proofs.TypeScript.implementations`. Run `make ts-generate` to update `manifest.tsv`,
