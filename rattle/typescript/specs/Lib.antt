@@ -112,4 +112,5 @@ pub mod ModifierPath
 pub mod TypeSignatureProof
 pub mod TypeMemberProof
 pub mod TypeBodyProof
+pub mod TypeDeclarationProof
 pub mod Induction

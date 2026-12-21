@@ -868,6 +868,13 @@ source order, including empty lists, member failures, stalled progress
 and the closing brace check at EOF. Requiring an opening brace at the
 end of the list in Rattle broke the closing proof.
 
+[TypeDeclarationProof](specs/TypeDeclarationProof.antt) compares
+type names, line breaks, type parameters and both declaration tails.
+Interfaces use the heritage and body proofs. Aliases distinguish
+`intrinsic` from qualified names and follow the linked type run
+when needed. Reversing the Rattle dot test changed the generated
+goal name and left both alias value branches unproved.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
