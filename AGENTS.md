@@ -195,6 +195,14 @@ competing token. It also checks keyword extensions and every punctuation
 prefix pair. For JSX children it tests the same bytes from the start of
 the trivia and from the first byte after it.
 
+`make ts-scan ONLY=goals` follows a TSX file through all nine goals and retries
+selected offsets under another goal. At byte 19 ordinary scanning skips a line
+comment through EOF. The JSX child goal keeps the two slashes as text and
+stops at the expression brace. The requesting production selects each goal.
+The scanner carries no mode changes from the previous token. A lookahead
+never records tokens, and a failed speculative read leaves the same byte
+available for another goal. Only the file boundary commits EOF.
+
 Lean groups ordinary punctuation by its first byte in `punctuatorTails`. Each group
 has at most six tails in decreasing order of length, with ties allowed.
 `punctuatorCollisions` lists the 45 proper prefix pairs. The `type_open`, `type_close`
