@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, Skip,
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier, ImportPhase
-from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, TypeIndex, DocFunction
+from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, DocFunction
 from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub AttributeName : Parser → Parser → Step → Type 0
@@ -204,21 +204,28 @@ Operator k = (k ≡ 143) ⊎ (k ≡ 148) ⊎ (k ≡ 158)
 abbrev pub OrdinaryType : Parser → Type 0
 OrdinaryType a = ¬ (Operator a.token.kind) × ¬ (a.token.kind ≡ 140)
 
-abbrev pub Extension : Mark → Parser → Parser → Type 0
-Extension m p b =
+pub data Part : Type 0 where
+    atom : Part
+    index : Mark → Part
+
+abbrev pub Rule : Type 1
+Rule = Part → Parser → Parser → Step → Type 0
+
+abbrev pub Extension : Rule → Mark → Parser → Parser → Type 0
+Extension base m p b =
     ((x : Parser) × Skip p x ×
         ((Suffix p 54 × b ≡ close m 316 x) ⊎ (Suffix p 58 × b ≡ close m 315 x))) ⊎
-    (Suffix p 23 × TypeIndex m p b (Ok tt))
+    (Suffix p 23 × base (index m) p b (Ok tt))
 
-pub data Postfix (base : Parser → Parser → Step → Type 0) (a : Parser) : Parser → Type 0 where
-    atom-type : {b : Parser} → OrdinaryType a → base a b (Ok tt) → Postfix base a b
-    suffix-type : {p b : Parser} → Postfix base a p → Extension (mark a) p b →
+pub data Postfix (base : Rule) (a : Parser) : Parser → Type 0 where
+    atom-type : {b : Parser} → OrdinaryType a → base atom a b (Ok tt) → Postfix base a b
+    suffix-type : {p b : Parser} → Postfix base a p → Extension base (mark a) p b →
         p.token.start < b.token.start → Postfix base a b
 
-abbrev pub Extended : (Parser → Parser → Step → Type 0) → Parser → ℕ → Parser → Type 0
-Extended base a before b = (p : Parser) × Postfix base a p × p.token.start ≡ before × Extension (mark a) p b
+abbrev pub Extended : Rule → Parser → ℕ → Parser → Type 0
+Extended base a before b = (p : Parser) × Postfix base a p × p.token.start ≡ before × Extension base (mark a) p b
 
-pub data OperandParse (base : Parser → Parser → Step → Type 0) (conditional : Bool) :
+pub data OperandParse (base : Rule) (conditional : Bool) :
         Parser → Parser → Step → Type 0 where
     operator-limit : {a b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a b →
         256 ≤ b.depth → e ≡ depth-limit b → OperandParse base conditional a b (Err e)
@@ -228,11 +235,11 @@ pub data OperandParse (base : Parser → Parser → Step → Type 0) (conditiona
         OperandParse base conditional (enter p) x (Ok tt) → x.depth ≡ (enter p).depth →
         b ≡ close (mark a) 199 (record x { depth = p.depth }) → OperandParse base conditional a b (Ok tt)
     inferred : {a b : Parser} {r : Step} → Infer conditional a b r → OperandParse base conditional a b r
-    base-error : {a b : Parser} {e : Diagnostic} → OrdinaryType a → base a b (Err e) →
+    base-error : {a b : Parser} {e : Diagnostic} → OrdinaryType a → base atom a b (Err e) →
         OperandParse base conditional a b (Err e)
     suffix-error : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Suffix p 23 →
-        TypeIndex (mark a) p b (Err e) → OperandParse base conditional a b (Err e)
-    suffix-stalled : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Extension (mark a) p b →
+        base (index (mark a)) p b (Err e) → OperandParse base conditional a b (Err e)
+    suffix-stalled : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Extension base (mark a) p b →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → OperandParse base conditional a b (Err e)
     suffix-end : {a b : Parser} → Postfix base a b → Suffix b 0 → OperandParse base conditional a b (Ok tt)
 

@@ -149,8 +149,9 @@ ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer methods.Mapped method
 abbrev pub Atomic : TypeClause
 Atomic = Core modules.Options ObjectSyntax ty.Tuple ty.Grouping
 
-abbrev pub BaseSyntax : TypeClause
-BaseSyntax a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
+abbrev pub BaseSyntax : modules.Rule
+BaseSyntax (modules.index m) a b r = ty.TypeIndex m a b r
+BaseSyntax modules.atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
 
 abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
@@ -992,7 +993,7 @@ BangCalls (bang-depth _ _ _ _) = empty
 BangCalls (bang-child {m} {a} {p} _ _ d more _) =
     both (AtomicCalls d) (guarded p.token.kind 54 (λ h. BangCalls (more h)))
 
-abbrev BasicCalls : {a b : Parser} {r : Step} → BaseSyntax a b r → Calls
+abbrev BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
 BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))
 
 abbrev PostfixTypeCalls : {a b : Parser} → modules.Postfix BaseSyntax a b → Calls
@@ -1685,8 +1686,9 @@ CoreType = Core Options ObjectType Tuple Grouping
 abbrev pub NonNull : Mark → TypeClause
 NonNull = Bang CoreType
 
-abbrev pub BaseType : Parser → Parser → Step → Type 0
-BaseType a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
+abbrev pub BaseType : modules.Rule
+BaseType (modules.index m) a b r = ty.TypeIndex m a b r
+BaseType modules.atom a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
 
 abbrev pub TypePrefix : Parser → Parser → Type 0
 TypePrefix = modules.Postfix BaseType
@@ -1852,7 +1854,7 @@ bang-syntax (bang-depth skip full same reason) = bang-depth skip full same reaso
 bang-syntax (bang-child skip room d more end) =
     bang-child skip room (core-syntax d) (λ h. bang-syntax (more h)) end
 
-pub syntax-base : {a b : Parser} {r : Step} → BaseType a b r → BaseSyntax a b r
+pub syntax-base : {a b : Parser} {r : Step} → BaseType modules.atom a b r → BaseSyntax modules.atom a b r
 syntax-base d = (core-syntax d.0, λ h. bang-syntax (d.1 h))
 
 postfix-syntax : {a b : Parser} → modules.Postfix BaseType a b → modules.Postfix BaseSyntax a b
@@ -1940,7 +1942,7 @@ unfolding bang-syntax
 bang-children (bang-depth _ _ _ _) = tt
 bang-children (bang-child _ _ d more _) = (atomic-children d, λ h. bang-children (more h))
 
-basic-children : {a b : Parser} {r : Step} → (d : BaseType a b r) → Satisfied (BasicCalls (syntax-base d))
+basic-children : {a b : Parser} {r : Step} → (d : BaseType modules.atom a b r) → Satisfied (BasicCalls (syntax-base d))
 unfolding syntax-base
 basic-children d = (atomic-children d.0, λ h. bang-children (d.1 h))
 

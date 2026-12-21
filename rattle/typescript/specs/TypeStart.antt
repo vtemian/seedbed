@@ -8,7 +8,7 @@ use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from RattleGenerated.Prelude use Bool, ℕ, false, true, Ok, Err, inl, inr, ◌≡◌
 
-reject-base : {a b : Parser} {r : Step} → BaseSyntax a b r → Missing a.token.kind → Rejected a b r
+reject-base : {a b : Parser} {r : Step} → BaseSyntax m.atom a b r → Missing a.token.kind → Rejected a b r
 reject-base d (inl eof) = let bad = d.0.3.5 eof in grind only (bad, eof)
 reject-base d (inr invalid) = let bad = d.0.9 invalid.0 in grind only (bad, invalid)
 
