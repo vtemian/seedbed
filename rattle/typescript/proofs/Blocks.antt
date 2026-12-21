@@ -10,6 +10,7 @@ use Rattle.seedbed_typescript.specs.StatementProof as statements
 use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
 use Rattle.seedbed_typescript.specs.VerdictProof as verdict
+use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 from RattleGenerated.Prelude use inl, inr
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -248,3 +249,15 @@ pub check-parse_checked-returns-in_err-nodes-clause-correct :
     needs.check-parse_checked-returns-in_err-nodes-clause-correct-goal
 check-parse_checked-returns-in_err-nodes-clause-correct known =
     verdict.correct {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind) (grind with_elements)
+
+pub check-parse_checked-returns-clause-pipeline :
+    needs.check-parse_checked-returns-clause-pipeline-goal
+check-parse_checked-returns-clause-pipeline known =
+    pipeline.join {tsx = known.args.tsx} (grind with_elements)
+        (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-pipeline :
+    needs.check-parse_checked-returns-in_err-nodes-clause-pipeline-goal
+check-parse_checked-returns-in_err-nodes-clause-pipeline known =
+    pipeline.join {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
+        (check-parse_checked-returns-in_err-nodes-clause-correct known)

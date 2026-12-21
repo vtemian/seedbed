@@ -1841,6 +1841,16 @@ invalid tree and the error is the internal diagnostic. The two explanations
 are disjoint by raw uniqueness. Changing the internal code in this
 characterization from 0 to 1128 broke both directions.
 
+[TokenizedFile.ForTokens](specs/TokenizedFile.antt) connects the two public
+stages. Apply the `pipeline` postcondition of `parse_checked` to the vector
+and raw derivation supplied by `tokenize`. The resulting contract proves
+uniqueness of that vector and characterizes both checked outcomes. The
+file grammar here initializes the parser with `Select` on the vector.
+Uniqueness of selection gives the initial parser in the other direction.
+Requiring the line flag to be false at the selected token broke the proof.
+Subsequent steps use the source and contextual tokens, including arbitrary
+restarts. The runtime still scans on demand.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
