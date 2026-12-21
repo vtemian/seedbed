@@ -4,18 +4,41 @@ import { ts } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 import { identifierValue, syntaxKeys } from './tree.mjs'
 
+const flagBits = Object.entries({
+  ambient: ts.NodeFlags.Ambient,
+  optionalChain: ts.NodeFlags.OptionalChain,
+  disallowIn: ts.NodeFlags.DisallowInContext,
+  yieldContext: ts.NodeFlags.YieldContext,
+  decorator: ts.NodeFlags.DecoratorContext,
+  awaitContext: ts.NodeFlags.AwaitContext,
+  disallowConditionalTypes: ts.NodeFlags.DisallowConditionalTypesContext,
+  inWithStatement: ts.NodeFlags.InWithStatement,
+})
+
+export function projectFlags(node, view) {
+  const flags = {}
+  let expected = 0
+  for (const [name, bit] of flagBits) {
+    flags[name] = Boolean(node.flags & bit)
+    if (flags[name]) expected |= bit
+  }
+  if (ts.isIdentifier(node) && view.raw(node).includes('\\u{')) {
+    expected |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
+  }
+  assert.equal(node.flags, expected, `${projectKind(node.kind)} flags`)
+  return flags
+}
+
 export function projectFull(file, schema) {
   assert.equal(file.kind, ts.SyntaxKind.SourceFile)
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
   const view = sourceView(file)
-  const { Ambient, OptionalChain, IdentifierHasExtendedUnicodeEscape } = ts.NodeFlags
 
   function visit(node) {
     const kind = projectKind(node.kind)
     const layout = schema.get(kind)
     assert.ok(layout, `Unsupported syntax kind ${kind}`)
     assert.deepEqual(syntaxKeys(file, node), layout.map(([name]) => name), `${kind} fields`)
-    let flags = node.flags & (Ambient | OptionalChain)
     const children = []
     ts.forEachChild(node, child => { children.push(child) })
     let index = 0
@@ -50,7 +73,6 @@ export function projectFull(file, schema) {
         const decoded = identifierValue(raw)
         assert.equal(node.text, decoded, 'Identifier value')
         assert.equal(value, ts.escapeLeadingUnderscores(decoded), 'Identifier escapedText')
-        if (raw.includes('\\u{')) flags |= IdentifierHasExtendedUnicodeEscape
         return [raw, decoded]
       }
       assert.equal(role, 'spelling', `${kind}.${name} role`)
@@ -61,10 +83,7 @@ export function projectFull(file, schema) {
 
     const fields = layout.map(([name, role]) => [name, field(name, role)])
     assert.equal(index, children.length, `${kind} child count`)
-    assert.equal(node.flags, flags, `${kind} flags`)
-    const ambient = Boolean(flags & Ambient)
-    const optionalChain = Boolean(flags & OptionalChain)
-    return { kind, span: view.span(node), ambient, optionalChain, fields }
+    return { kind, span: view.span(node), flags: projectFlags(node, view), fields }
   }
 
   return visit(file)

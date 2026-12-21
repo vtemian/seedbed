@@ -46,6 +46,7 @@ private def scopeLabel : Scope → String
   | .conditionalTrue => "conditionalTrue"
   | .strict => "strict"
   | .ambient => "ambient"
+  | .withStatement => "withStatement"
 
 def ruleName (rule : Rule) : String := catalogue.2[rule.ctorIdx]'(by cases rule <;> decide)
 
@@ -77,6 +78,10 @@ example : sample (r := .jsx_attribute) ⟨"expression", by decide⟩ (.name .jsx
 example : sample (r := .statement) ⟨"expression", by decide⟩
     (.seq (.peek .normal) (.look (.peek .normal))) =
     some ["normal.peek", "look:normal.peek"] := by decide +kernel
+
+example : sample (r := .statement) ⟨"expression", by decide⟩
+    (.within .withStatement (.ref .expression)) =
+    some ["scope(withStatement):expression"] := by decide +kernel
 
 example : sample (r := .type) ⟨"reference", by decide⟩
     (.within .type (.guard (fun _ (t : Token) => t.kind == .less) (.peek .typeDelimiter))) =

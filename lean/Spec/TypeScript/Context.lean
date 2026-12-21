@@ -13,6 +13,7 @@ structure ContextFlags where
   allowReturn : Bool := false
   decorator : Bool := false
   allowConditionalType : Bool := true
+  inWithStatement : Bool := false
   deriving DecidableEq, Repr
 
 structure Context where

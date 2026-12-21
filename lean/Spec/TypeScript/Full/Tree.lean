@@ -66,10 +66,42 @@ def Kind.layout : Kind → List Slot
 structure Flags where
   ambient : Bool := false
   optionalChain : Bool := false
+  disallowIn : Bool := false
+  yieldContext : Bool := false
+  decorator : Bool := false
+  awaitContext : Bool := false
+  disallowConditionalTypes : Bool := false
+  inWithStatement : Bool := false
   deriving DecidableEq, Repr
+
+def Flags.ofContext (ctx : Initial.Context) : Flags :=
+  { ambient := ctx.flags.ambient
+    disallowIn := !ctx.flags.allowIn
+    yieldContext := ctx.flags.yieldContext
+    decorator := ctx.flags.decorator
+    awaitContext := ctx.flags.awaitContext
+    disallowConditionalTypes := !ctx.flags.allowConditionalType
+    inWithStatement := ctx.flags.inWithStatement }
+
+theorem Flags.ofContext_file (kind : FileKind) (externalModule : Bool) :
+    ofContext (.forFile kind externalModule) = { ambient := kind.ambient } := rfl
+
+theorem Flags.ofContext_type (ctx : Initial.Context) :
+    ofContext (ctx.enter .type) =
+      { ofContext ctx with yieldContext := false, awaitContext := false } := rfl
+
+theorem Flags.ofContext_strict (ctx : Initial.Context) :
+    ofContext (ctx.enter .strict) = ofContext ctx := rfl
+
+theorem Flags.ofContext_withStatement (ctx : Initial.Context) :
+    ofContext (ctx.enter .withStatement) = { ofContext ctx with inWithStatement := true } := rfl
 
 inductive Node where
   | mk (span : Span) (kind : Kind) (fields : Fields Node kind.layout) (flags : Flags)
+
+def Node.inContext (ctx : Initial.Context) (span : Span) (kind : Kind)
+    (fields : Fields Node kind.layout) : Node :=
+  .mk span kind fields (.ofContext ctx)
 
 def Node.span : Node → Span
   | .mk s _ _ _ => s

@@ -18,6 +18,13 @@ private def schema := kinds.map fun k => (k.name, k.layout.map fun s => (s.name,
 
 private def rangeJson (span : Span) : Json := toJson (span.start, span.stop)
 
+private def flagsJson (f : Flags) : Json := .mkObj [
+  ("ambient", toJson f.ambient), ("optionalChain", toJson f.optionalChain),
+  ("disallowIn", toJson f.disallowIn), ("yieldContext", toJson f.yieldContext),
+  ("decorator", toJson f.decorator), ("awaitContext", toJson f.awaitContext),
+  ("disallowConditionalTypes", toJson f.disallowConditionalTypes),
+  ("inWithStatement", toJson f.inWithStatement)]
+
 private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json := do
   let bytes := ByteArray.mk ((span.bytes src).map Nat.toUInt8).toArray
   let some raw := String.fromUTF8? bytes | throw (IO.userError "Invalid UTF-8 spelling")
@@ -71,8 +78,7 @@ private def treeJson (src : Source) : Node → IO Json
   | .mk span kind fields flags => do
     let values ← fieldsJson src span fields fun child _ => treeJson src child
     return .mkObj [("kind", .str kind.name), ("span", rangeJson span),
-      ("ambient", toJson flags.ambient), ("optionalChain", toJson flags.optionalChain),
-      ("fields", toJson values)]
+      ("flags", flagsJson flags), ("fields", toJson values)]
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
 
@@ -80,4 +86,7 @@ def main : IO Unit := do
   let cases ← Examples.files.mapM fun (name, text, node) => do
     let tree ← treeJson (Spec.Lexical.utf8_text text) node
     return Json.mkObj [("name", .str name), ("text", .str text), ("tree", tree)]
-  IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases)]).compress
+  let contexts := Examples.contexts.map fun (name, text, flags) =>
+    Json.mkObj [("name", .str name), ("text", .str text), ("flags", flagsJson flags)]
+  IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases),
+    ("contexts", toJson contexts)]).compress

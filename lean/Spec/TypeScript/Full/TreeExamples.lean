@@ -104,4 +104,50 @@ def files : List (String × String × Node) :=
    file "attributes.tsx" "<A/>" (expression emptyAttributes),
    file "text.tsx" "<A> \n </A>" (expression whiteChild)]
 
+private def probe (name text : String) (ctx : Initial.Context) : String × String × Flags :=
+  (name, text, .ofContext ctx)
+
+def contexts : List (String × String × Flags) :=
+  let ts := Initial.Context.forFile .ts false
+  let tsx := Initial.Context.forFile .tsx false
+  let body := ts.enter (.functionBody .asyncGenerator)
+  let cls := body.enter (.classBody false)
+  let header := ts.enter .disallowIn
+  let inside := ts.enter .withStatement
+  let dec := ts.enter .decorator
+  let ty := ts.enter .type
+  [probe "asyncParam.ts" "async function f(subject){}" (ts.enter (.parameters .asyncFunction)),
+   probe "asyncBody.ts" "async function f(){subject}" (ts.enter (.functionBody .asyncFunction)),
+   probe "generatorParam.ts" "function* f(subject){}" (ts.enter (.parameters .generator)),
+   probe "generatorBody.ts" "function* f(){subject}" (ts.enter (.functionBody .generator)),
+   probe "bothParam.ts" "async function* f(subject){}" (ts.enter (.parameters .asyncGenerator)),
+   probe "bothBody.ts" "async function* f(){subject}" body,
+   probe "escaped.ts" "async function* f(){s\\u{75}bject}" body,
+   probe "nested.ts" "async function* f(){function g(){subject}}"
+     (body.enter (.functionBody .ordinary)),
+   probe "arrow.ts" "async function* f(){const g=()=>subject}" (body.enter (.conciseArrow false)),
+   probe "asyncArrow.ts" "async function* f(){const g=async()=>subject}"
+     (body.enter (.conciseArrow true)),
+   probe "computed.ts" "async function* f(){class C { [subject] = x }}" cls,
+   probe "field.ts" "async function* f(){class C { x = subject }}" (cls.enter .fieldInitializer),
+   probe "static.ts" "async function* f(){class C {static {subject}}}" (cls.enter .staticBlock),
+   probe "ambient.d.ts" "interface subject {}" (.forFile .dts false),
+   probe "declare.ts" "declare class subject {}" (ts.enter .ambient),
+   probe "operand.ts" "with (subject) {}" ts,
+   probe "with.ts" "with (x) {subject}" inside,
+   probe "withFunction.ts" "with (x) {async function f(){subject}}"
+     (inside.enter (.functionBody .asyncFunction)),
+   probe "for.ts" "for (subject;;);" header,
+   probe "parens.ts" "for ((subject);;);" (header.enter .allowIn),
+   probe "true.ts" "for (a ? subject : b;;);" (header.enter .conditionalTrue),
+   probe "false.ts" "for (a ? b : subject;;);" header,
+   probe "decorator.ts" "@subject class C {}" dec,
+   probe "expression.ts" "@(subject) class C {}" (dec.enter .expression),
+   probe "bound.ts" "type T = X extends infer subject ? X : Y" (ty.enter .conditionalBound),
+   probe "arm.ts" "type T = X extends infer U ? subject : Y" (ty.enter .conditionalArm),
+   probe "type.ts" "async function* f(){type T = subject}" (body.enter .type),
+   probe "jsx.tsx" "async function* f(){return <A>{subject}</A>}"
+     (tsx.enter (.functionBody .asyncGenerator)),
+   probe "jsxFor.tsx" "for (x = <A>{subject}</A>;;);" (tsx.enter .disallowIn)]
+
 end Spec.TypeScript.Full.Examples

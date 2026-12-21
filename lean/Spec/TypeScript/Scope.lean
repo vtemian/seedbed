@@ -14,7 +14,7 @@ inductive Scope where
   | fieldInitializer | staticBlock
   | type | conditionalBound | conditionalArm
   | disallowIn | allowIn | expression | decorator | conditionalTrue
-  | strict | ambient
+  | strict | ambient | withStatement
   deriving DecidableEq, Repr
 
 private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) : ContextFlags :=
@@ -41,6 +41,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .conditionalTrue => { f with allowIn := true, decorator := false }
   | .strict => { f with strict := true }
   | .ambient => { f with ambient := true }
+  | .withStatement => { f with inWithStatement := true }
 
 def Context.enter (ctx : Context) (scope : Scope) : Context :=
   ⟨ctx.mode, ctx.flags.enter scope⟩
@@ -58,6 +59,13 @@ theorem Context.enter_ambient (ctx : Context) (scope : Scope) (h : ctx.flags.amb
 
 theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.strict = true) :
     (ctx.enter scope).flags.strict = true := by
+  cases scope <;> first | exact h | rfl
+
+theorem Context.enter_withStatement (ctx : Context) :
+    (ctx.enter .withStatement).flags.inWithStatement = true := rfl
+
+theorem Context.enter_inWithStatement (ctx : Context) (scope : Scope)
+    (h : ctx.flags.inWithStatement = true) : (ctx.enter scope).flags.inWithStatement = true := by
   cases scope <;> first | exact h | rfl
 
 theorem Context.enter_functionBody (ctx : Context) (kind : FunctionKind) :
