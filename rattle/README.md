@@ -1158,6 +1158,13 @@ a missing byte and zero. The `at_soft_keyword` proof checks the name
 test first and compares the spelling at the indexed token's range
 only when that test succeeds.
 
+`linked/Wildcard.antt` recovers the byte `95` from the extracted
+one-element array and its slice. It follows `parse_wildcard_pattern`
+through the depth check, the soft keyword test for `_` and the
+lookahead for `=`. A match builds `MatchAs` with neither a pattern
+nor a name. The proof compares the result and the entire state,
+including on a miss, depth exhaustion and arena overflow.
+
 `linked/Conditions.antt` proves how lookahead results combine under
 short-circuit evaluation, negation and budget checks. The generated
 proofs in `Guards.antt` use these rules for `followed_by_pattern_stop`,

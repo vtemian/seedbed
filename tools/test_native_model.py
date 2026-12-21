@@ -118,6 +118,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
         self.assertIn("known.singleton_kind.ensures.value, known.finish.ensures.model", proof)
 
+    def test_wildcard_checks_the_soft_word_before_finishing(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.wildcard(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        self.assertIn("wildcard.Exact source.now state.old state.new pos budget result", linked)
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-descend", "-then-at", ""):
+            self.assertIn(f"parse_wildcard_pattern-returns{suffix}-clause-model known = wildcard_model", proof)
+        self.assertEqual(proof.count("known.at_soft_keyword.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+
     def test_constants_propagate_push_errors_and_only_construct_on_a_match(self):
         for module in ("action", "pattern"):
             path = f"src/parser/{module}.rt"

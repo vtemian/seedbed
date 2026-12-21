@@ -7,7 +7,7 @@ from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use follow
-from Rattle.seedbed_python.specs.Lookahead use probe, done
+from Rattle.seedbed_python.specs.Lookahead use Test, probe, done
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -19,25 +19,30 @@ from std.Path use refl, sym, ◌≡◌
 abbrev pub Seen : model.Parser → Count → model.TokenKind → Type 0
 Seen s p k = Has (project.parser-Parser s).tokens (count p) (project.token-TokenKind k)
 
-mod _ {A : Type 0} (a : Coded A) (s : model.Parser) (p : Count) (k : model.TokenKind) (yes no : Run a) where
+mod _ {A : Type 0} (a : Coded A) (op : Run Bool-coded) (yes no : Run a) where
   abbrev branch : Bool → Run a
   branch b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ yes no
 
-  abbrev pub choose : Run a
-  choose = bind ⦃cα = Bool-coded⦄ ⦃cβ = a⦄ (at s p k) branch
+  abbrev pub decide : Run a
+  decide = bind ⦃cα = Bool-coded⦄ ⦃cβ = a⦄ op branch
 
-  mod _ {X : Type 0} (view : A → X) (x : X) where
-    selected : (b : Bool) → at s p k ≡ done b → ((b ≡ true) ↔ Seen s p k) →
-        (Seen s p k → Returns a view yes x) → (¬ Seen s p k → Returns a view no x) → Returns a view choose x
+  mod _ {X : Type 0} (view : A → X) (x : X) (P : Type 0) where
+    selected : (b : Bool) → op ≡ done b → ((b ≡ true) ↔ P) →
+        (P → Returns a view yes x) → (¬ P → Returns a view no x) → Returns a view decide x
     selected true eq iff hit miss =
         let q = hit (iff.0 refl) in
-        (q.0, follow Bool-coded a (at s p k) true branch q.0 eq q.1, q.2)
+        (q.0, follow Bool-coded a op true branch q.0 eq q.1, q.2)
     selected false eq iff hit miss =
         let q = miss (λ h. true≢false (sym (iff.1 h))) in
-        (q.0, follow Bool-coded a (at s p k) false branch q.0 eq q.1, q.2)
+        (q.0, follow Bool-coded a op false branch q.0 eq q.1, q.2)
 
-    pub pick : (Seen s p k → Returns a view yes x) → (¬ Seen s p k → Returns a view no x) →
-        Returns a view choose x
-    pick hit miss =
-        let q = probe s p k in
-        selected q.0 q.1 q.2 hit miss
+    pub tested : Test op P → (P → Returns a view yes x) → (¬ P → Returns a view no x) → Returns a view decide x
+    tested q = selected q.0 q.1 q.2
+
+mod _ {A : Type 0} (a : Coded A) (s : model.Parser) (p : Count) (k : model.TokenKind) (yes no : Run a) where
+  abbrev pub choose : Run a
+  choose = decide a (at s p k) yes no
+
+  pub pick : {X : Type 0} (view : A → X) (x : X) → (Seen s p k → Returns a view yes x) →
+      (¬ Seen s p k → Returns a view no x) → Returns a view choose x
+  pick view x = tested a (at s p k) yes no view x (Seen s p k) (probe s p k)

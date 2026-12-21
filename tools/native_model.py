@@ -765,6 +765,23 @@ def single_node(target):
          known.singleton_kind.ensures.value, known.finish.ensures.model)))"""})
 
 
+def wildcard(target):
+    signature = """pub(super) fn parse_wildcard_pattern(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId>"""
+    cases = """(grind default_tactic, λ _.
+        (known.at_soft_keyword.result, known.at_soft_keyword.ensures.model,
+         known.at_soft_keyword.ensures.bound, {}, grind default_tactic))"""
+    paths(target, "parser/pattern", "parse_wildcard_pattern", signature, "Wildcard", "Exact", "wildcard_model",
+          ("-in_err-descend", "-then-at"), ("source.now", "state.old", "state.new", "pos", "budget"),
+          evidence={"-in_err-descend": "(grind default_tactic)",
+                    "-then-at": cases.format("grind default_tactic"),
+                    "": cases.format("(λ _. known.finish.ensures.model)")})
+
+
 def constants(target):
     pair = ("state.old", "state.new")
     paths(target, "parser/action", "push_constant",
@@ -883,7 +900,8 @@ def prepare(folder, result, target):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
-               "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords")
+               "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
+               "Wildcard")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -923,6 +941,7 @@ def prepare(folder, result, target):
     augassign(target)
     single_node(target)
     constants(target)
+    wildcard(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
