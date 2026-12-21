@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Tree use File as Valid, Source
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Prim.Native.Nat use ◌-◌
 from native.List use get_or
-from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, [], None, Some, Result, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, [], Option, None, Some, cond, eqb, Result, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Next, advance, mark, close, issue
 from Rattle.seedbed_typescript.specs.Links use Run, statement
 
@@ -56,9 +56,15 @@ Initial source tsx p =
     p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
     p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false
 
+abbrev pub Pending : Parser → Step → Option Diagnostic
+Pending final status = elim status [
+    | Ok _ ↦ final.error
+    | Err d ↦ cond (eqb d.code 2321) None final.error
+  ]
+
 abbrev pub Report : Parser → Step → Output → Type 0
 Report final status result =
-    elim final.error [
+    elim (Pending final status) [
       | Some e ↦ result ≡ Err e
       | None ↦ elim status [
           | Ok _ ↦ result ≡ Ok final.nodes
@@ -89,8 +95,8 @@ Complete source tsx nodes =
 abbrev pub Refusal : List ℕ → Bool → Diagnostic → Type 0
 Refusal source tsx e =
     (a b : Parser) × Initial source tsx a × b.depth ≤ 256 ×
-    (((status : Step) × File a b status × b.error ≡ Some e) ⊎
-        (File a b (Err e) × b.error ≡ None))
+    (((status : Step) × File a b status × Pending b status ≡ Some e) ⊎
+        (File a b (Err e) × Pending b (Err e) ≡ None))
 
 abbrev pub Reading : List ℕ → Bool → Output → Type 0
 Reading source tsx result = elim result [

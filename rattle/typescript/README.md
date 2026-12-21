@@ -496,8 +496,10 @@ the rank, which ranges from 0 to 13. The compiler checks every decrease.
 The contracts preserve depth on success. Declining a speculative parse
 restores the checkpoint. A rejected depth entry leaves the parser unchanged
 and returns 2321 at the current token start, even when that token has a
-scanner error. An earlier error from a consumed token still takes priority
-at the file boundary. Error 2321 propagates out of speculative type
+scanner error. [Pending](specs/File.antt) gives depth exhaustion priority
+over an earlier lexical error at the file boundary. This matters when an
+unfinished speculative path would have discarded that error on rollback.
+Other failures still yield to the pending error. Error 2321 propagates out of speculative type
 arguments, ambiguous arrow signatures and function-type binding lookahead.
 The binding probe also restores the checkpoint on this exit. This proves
 how the three probes handle an incoming depth error. Stability under a
@@ -1812,7 +1814,7 @@ is still needed for the internal child structure of each interval.
 EOF with no pending diagnostic, the returned nodes, the statement
 partition and a successful structural check. On failure, a raw parser
 refusal either returns a pending diagnostic from a file run or exhibits
-a failed file derivation with no pending diagnostic. A structural
+a failed derivation with no earlier diagnostic taking precedence. A structural
 refusal requires a complete raw parse and evidence that the structural
 predicate fails on those same nodes. Its code is zero and its offset
 is the source length. Changing that code to 1128 in the specification
@@ -1892,6 +1894,14 @@ signature both report 1121 when there is room left. With one extra prefix
 the earlier verified binary returned 1005 at byte 8 or 5 after discarding
 the speculative result. The tests now require 2321 at byte 1520 or 1531.
 TypeScript reports 1121 at the literal in all four cases.
+
+The pending-error regression uses `f<readonly readonly 01 | `, then
+252 or 253 copies of `keyof `, then `A>+x;`. It repeats with `&` in place
+of `|` in both dialects. TypeScript reports 1005 at byte 11 in all eight
+cases. At 252 the speculative parse rolls back and agrees. At 253 the
+earlier optimized binary reported 1121 at byte 20 from the unfinished
+probe. The parser now reports its resource failure 2321 at byte 1543.
+Changing the priority test to 2322 broke the AnTT proofs.
 
 The depth limit does not bound total work linearly. For example, nesting
 `infer X extends (…) ? T : T` around `A` in a type alias can double the

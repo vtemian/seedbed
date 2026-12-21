@@ -650,7 +650,12 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         in_async: false,
     };
     let result = file(&mut p);
-    if let Some(error) = p.error {
+    let pending = if let Err(d) = result {
+        if d.code == 2321 { None } else { p.error }
+    } else {
+        p.error
+    };
+    if let Some(error) = pending {
         return Err(error);
     }
     result?;
@@ -796,6 +801,33 @@ mod tests {
     fn lexical_error_at_speculative_limit() {
         masked_depth(b"f<", 252, b"01>(x);");
         masked_depth(b"(x, y: ", 253, b"01) => y;");
+    }
+
+    fn pending_depth(head: &[u8], tsx: bool) {
+        let mut input = Vec::new();
+        input.extend_from_slice(head);
+        let mut i = 0;
+        while i < 252 {
+            input.extend_from_slice(b"keyof ");
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(b"A>+x;");
+        assert!(matches!(parse(&within, tsx), Err(e) if e.code == 1005 && e.offset == 11));
+        input.extend_from_slice(b"keyof ");
+        let offset = input.len();
+        input.extend_from_slice(b"A>+x;");
+        assert!(matches!(parse(&input, tsx), Err(e) if e.code == 2321 && e.offset == offset));
+        assert!(matches!(crate::parse_checked(&input, tsx), Err(e) if e.code == 2321 && e.offset == offset));
+    }
+
+    #[test]
+    fn pending_error_before_speculative_limit() {
+        pending_depth(b"f<readonly readonly 01 | ", false);
+        pending_depth(b"f<readonly readonly 01 | ", true);
+        pending_depth(b"f<readonly readonly 01 & ", false);
+        pending_depth(b"f<readonly readonly 01 & ", true);
     }
 
     #[test]
