@@ -100,4 +100,5 @@ pub mod HeritageProof
 pub mod ClassProof
 pub mod EntityProof
 pub mod SpecifierProof
+pub mod AttributeProof
 pub mod Induction

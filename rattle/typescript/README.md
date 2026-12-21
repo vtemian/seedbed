@@ -795,6 +795,13 @@ introducing an alias and checks the local binding in import mode.
 Swapping import and export specifier kinds failed the final equality
 for a single item.
 
+[AttributeProof](specs/AttributeProof.antt) compares the key, colon,
+assignment expression and optional comma of each import attribute.
+The loop tests progress even for the final item without a comma.
+Given agreement on the value expressions, the first failure or
+completed list is unique. Using the list kind for an individual
+attribute failed the proof at the delimiter.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
