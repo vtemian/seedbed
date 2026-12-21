@@ -121,12 +121,12 @@ pub data Dispatch (a : Parser) : Parser → Step → Type 0 where
 abbrev pub TypeClause : Type 1
 TypeClause = Parser → Parser → Step → Type 0
 
-abbrev pub Core : TypeClause → (Mark → TypeClause) → TypeClause
-Core opts obj a b r =
+abbrev pub Core : TypeClause → (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
+Core opts obj group a b r =
     let m = mark a in
     Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
     ty.Asserts m a b r × modules.NamedBase opts m a b r × obj m a b r ×
-    (a.token.kind ≡ 23 → ty.Tuple m a b r) × ty.Grouping m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
+    (a.token.kind ≡ 23 → ty.Tuple m a b r) × group m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
     ty.InvalidBase a b r × (a.token.kind ≡ 16 → Template ty.Entry 205 false 204 m a b r)
 
 pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
@@ -147,7 +147,7 @@ abbrev pub ObjectSyntax : Mark → TypeClause
 ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer methods.Mapped methods.TypeBody m a b r
 
 abbrev pub Atomic : TypeClause
-Atomic = Core modules.Options ObjectSyntax
+Atomic = Core modules.Options ObjectSyntax ty.Grouping
 
 abbrev pub BaseSyntax : TypeClause
 BaseSyntax a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
@@ -950,9 +950,19 @@ abbrev ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
 
+abbrev pub ParenCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Parenthesized m a b r → Calls
+ParenCalls (ty.missing-inner {p} {b} {e} _ _) = one (typed true p b (Err e))
+ParenCalls (ty.grouped {p} {x} _ _ _ _) = one (typed true p x (Ok tt))
+
+abbrev pub ThisCalls : {m : Mark} {a b : Parser} {r : Step} → ty.ThisType m a b r → Calls
+ThisCalls (ty.receiver _ _) = empty
+ThisCalls (ty.narrowed {p} {q} {x} {b} {r} _ _ _ _ _) = one (typed true q x r)
+
 abbrev AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
-AtomicCalls {a} {b} {r} d = guarded a.token.kind 19
-    (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h))
+AtomicCalls {a} {b} {r} d =
+    both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
+        (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
+            (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h))))
 
 abbrev BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
 BangCalls (bang-depth _ _ _ _) = empty
@@ -1598,8 +1608,13 @@ pub options-close : {a x y z b : Parser} {more : Bool} {r : Step} →
     modules.Delimiter y more z → Expect 20 z b r → Options a b r
 options-close head attrs comma right = (modules.options-close head attrs.0 comma right, attrs.1)
 
+abbrev pub Grouping : Mark → TypeClause
+Grouping m a b r =
+    (a.token.kind ≡ 21 → (d : ty.Parenthesized m a b r) × Satisfied (ParenCalls d)) ×
+    (a.token.kind ≡ 110 → (d : ty.ThisType m a b r) × Satisfied (ThisCalls d))
+
 abbrev pub CoreType : TypeClause
-CoreType = Core Options ObjectType
+CoreType = Core Options ObjectType Grouping
 
 abbrev pub NonNull : Mark → TypeClause
 NonNull = Bang CoreType
@@ -1762,7 +1777,9 @@ object-syntax : {m : Mark} {a b : Parser} {r : Step} → ObjectType m a b r → 
 object-syntax d h = project-object (d h)
 
 core-syntax : {a b : Parser} {r : Step} → CoreType a b r → Atomic a b r
-core-syntax d = (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, d.5, d.6, d.7, d.8, d.9, d.10)
+core-syntax d =
+    (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, d.5,
+        (λ h. (d.6.0 h).0, λ h. (d.6.1 h).0), d.7, d.8, d.9, d.10)
 
 bang-syntax : {m : Mark} {a b : Parser} {r : Step} → NonNull m a b r → Bang Atomic m a b r
 bang-syntax (bang-depth skip full same reason) = bang-depth skip full same reason
@@ -1848,7 +1865,7 @@ object-children (inr d) = d.2.1
 
 atomic-children : {a b : Parser} {r : Step} → (d : CoreType a b r) → Satisfied (AtomicCalls (core-syntax d))
 unfolding core-syntax object-syntax
-atomic-children d h = object-children (d.4 h)
+atomic-children d = (λ h. object-children (d.4 h), (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1))
 
 bang-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : NonNull m a b r) → Satisfied (BangCalls (bang-syntax d))
