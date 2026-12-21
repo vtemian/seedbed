@@ -894,6 +894,13 @@ the optional `abstract`, required `new`, output node and depth change
 for constructors. Emitting a function type for a constructor in
 Rattle broke the derivation and dispatch checks.
 
+[SeparatedProof](specs/SeparatedProof.antt) proves agreement of a
+type list given agreement of its members in both modes. A leading
+separator activates the wrapper just as a separator between members
+does. The proof covers missing operands and stalled iterations.
+Requiring a wrapper even for an unmarked singleton failed on the
+last member.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
