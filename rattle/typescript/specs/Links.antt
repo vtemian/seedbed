@@ -121,12 +121,12 @@ pub data Dispatch (a : Parser) : Parser → Step → Type 0 where
 abbrev pub TypeClause : Type 1
 TypeClause = Parser → Parser → Step → Type 0
 
-abbrev pub Core : TypeClause → (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
-Core opts obj group a b r =
+abbrev pub Core : TypeClause → (Mark → TypeClause) → (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
+Core opts obj tuple group a b r =
     let m = mark a in
     Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
     ty.Asserts m a b r × modules.NamedBase opts m a b r × obj m a b r ×
-    (a.token.kind ≡ 23 → ty.Tuple m a b r) × group m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
+    (a.token.kind ≡ 23 → tuple m a b r) × group m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
     ty.InvalidBase a b r × (a.token.kind ≡ 16 → Template ty.Entry 205 false 204 m a b r)
 
 pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
@@ -147,7 +147,7 @@ abbrev pub ObjectSyntax : Mark → TypeClause
 ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer methods.Mapped methods.TypeBody m a b r
 
 abbrev pub Atomic : TypeClause
-Atomic = Core modules.Options ObjectSyntax ty.Grouping
+Atomic = Core modules.Options ObjectSyntax ty.Tuple ty.Grouping
 
 abbrev pub BaseSyntax : TypeClause
 BaseSyntax a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
@@ -950,6 +950,28 @@ abbrev ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
 
+abbrev pub TupleValueCalls : {a b : Parser} {r : Step} → ty.TupleValue a b r → Calls
+TupleValueCalls (ty.rest {p} {x} {b} {r} _ _ _ _) = one (typed true p x r)
+TupleValueCalls {a} (ty.element-error {b} {e} _ _) = one (typed true a b (Err e))
+TupleValueCalls {a} (ty.element {x} _ _ _) = one (typed true a x (Ok tt))
+
+abbrev pub TupleMemberCalls : {a b : Parser} {r : Step} → ty.TupleMember a b r → Calls
+TupleMemberCalls (ty.bad-start _ _) = empty
+TupleMemberCalls (ty.unnamed _ _ value) = TupleValueCalls value
+TupleMemberCalls (ty.bad-label _ _) = empty
+TupleMemberCalls (ty.bad-colon _ _ _ _) = empty
+TupleMemberCalls (ty.named _ value _) = TupleValueCalls value
+
+abbrev pub TuplePrefixCalls : {a b : Parser} → ty.TuplePrefix a b → Calls
+TuplePrefixCalls (ty.tuple-open _ _) = empty
+TuplePrefixCalls (ty.tuple-more pre _ item _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+
+abbrev pub TupleCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Tuple m a b r → Calls
+TupleCalls (ty.tuple-error pre _ item) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+TupleCalls (ty.tuple-stalled pre _ item _ _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+TupleCalls (ty.tuple-end pre _ _) = TuplePrefixCalls pre
+TupleCalls (ty.tuple-final pre _ item _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+
 abbrev pub ParenCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Parenthesized m a b r → Calls
 ParenCalls (ty.missing-inner {p} {b} {e} _ _) = one (typed true p b (Err e))
 ParenCalls (ty.grouped {p} {x} _ _ _ _) = one (typed true p x (Ok tt))
@@ -961,8 +983,9 @@ ThisCalls (ty.narrowed {p} {q} {x} {b} {r} _ _ _ _ _) = one (typed true q x r)
 abbrev AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
 AtomicCalls {a} {b} {r} d =
     both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
-        (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
-            (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h))))
+        (both (guarded a.token.kind 23 (λ h. TupleCalls (d.5 h)))
+            (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
+                (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h)))))
 
 abbrev BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
 BangCalls (bang-depth _ _ _ _) = empty
@@ -1608,13 +1631,56 @@ pub options-close : {a x y z b : Parser} {more : Bool} {r : Step} →
     modules.Delimiter y more z → Expect 20 z b r → Options a b r
 options-close head attrs comma right = (modules.options-close head attrs.0 comma right, attrs.1)
 
+abbrev pub TupleValue : TypeClause
+TupleValue a b r = (d : ty.TupleValue a b r) × Satisfied (TupleValueCalls d)
+
+abbrev pub TupleMember : TypeClause
+TupleMember a b r = (d : ty.TupleMember a b r) × Satisfied (TupleMemberCalls d)
+
+pub named-tuple : {a x y b : Parser} {r : Step} →
+    ty.TupleHeading a x → TupleValue x y r →
+    b ≡ elim r [ | Ok _ ↦ close (mark a) 203 y | Err _ ↦ y ] → TupleMember a b r
+named-tuple head d eq = (ty.named head d.0 eq, d.1)
+
+pub unnamed-tuple : {a b : Parser} {r : Step} →
+    predict.Argument a true → ty.TupleLabel a false → TupleValue a b r → TupleMember a b r
+unnamed-tuple start label d = (ty.unnamed start label d.0, d.1)
+
+abbrev pub TuplePrefix : Parser → Parser → Type 0
+TuplePrefix a b = (d : ty.TuplePrefix a b) × Satisfied (TuplePrefixCalls d)
+
+abbrev pub Tuple : Mark → TypeClause
+Tuple m a b r = (d : ty.Tuple m a b r) × Satisfied (TupleCalls d)
+
+pub tuple-more : {a p x b : Parser} → TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p x (Ok tt) →
+    ty.Separator x b → p.token.start < b.token.start → TuplePrefix a b
+tuple-more pre more d sep step = (ty.tuple-more pre.0 more d.0 sep step, (pre.1, d.1))
+
+pub tuple-stalled : {m : Mark} {a p x b : Parser} {e : Diagnostic} →
+    TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p x (Ok tt) → ty.Separator x b →
+    b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Tuple m a b (Err e)
+tuple-stalled pre more d sep stop eq = (ty.tuple-stalled pre.0 more d.0 sep stop eq, (pre.1, d.1))
+
+pub tuple-error : {m : Mark} {a p b : Parser} {e : Diagnostic} →
+    TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p b (Err e) → Tuple m a b (Err e)
+tuple-error pre more d = (ty.tuple-error pre.0 more d.0, (pre.1, d.1))
+
+pub tuple-final : {m : Mark} {a p x b : Parser} {r : Step} →
+    TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p x (Ok tt) →
+    ¬ (x.token.kind ≡ 28) → ty.TupleClose m x b r → Tuple m a b r
+tuple-final pre more d stop end = (ty.tuple-final pre.0 more d.0 stop end, (pre.1, d.1))
+
+pub tuple-end : {m : Mark} {a p b : Parser} {r : Step} →
+    TuplePrefix a p → ty.TupleEnd p → ty.TupleClose m p b r → Tuple m a b r
+tuple-end pre stop end = (ty.tuple-end pre.0 stop end, pre.1)
+
 abbrev pub Grouping : Mark → TypeClause
 Grouping m a b r =
     (a.token.kind ≡ 21 → (d : ty.Parenthesized m a b r) × Satisfied (ParenCalls d)) ×
     (a.token.kind ≡ 110 → (d : ty.ThisType m a b r) × Satisfied (ThisCalls d))
 
 abbrev pub CoreType : TypeClause
-CoreType = Core Options ObjectType Grouping
+CoreType = Core Options ObjectType Tuple Grouping
 
 abbrev pub NonNull : Mark → TypeClause
 NonNull = Bang CoreType
@@ -1778,7 +1844,7 @@ object-syntax d h = project-object (d h)
 
 core-syntax : {a b : Parser} {r : Step} → CoreType a b r → Atomic a b r
 core-syntax d =
-    (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, d.5,
+    (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, (λ h. (d.5 h).0),
         (λ h. (d.6.0 h).0, λ h. (d.6.1 h).0), d.7, d.8, d.9, d.10)
 
 bang-syntax : {m : Mark} {a b : Parser} {r : Step} → NonNull m a b r → Bang Atomic m a b r
@@ -1865,7 +1931,8 @@ object-children (inr d) = d.2.1
 
 atomic-children : {a b : Parser} {r : Step} → (d : CoreType a b r) → Satisfied (AtomicCalls (core-syntax d))
 unfolding core-syntax object-syntax
-atomic-children d = (λ h. object-children (d.4 h), (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1))
+atomic-children d =
+    (λ h. object-children (d.4 h), (λ h. (d.5 h).1, (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1)))
 
 bang-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : NonNull m a b r) → Satisfied (BangCalls (bang-syntax d))

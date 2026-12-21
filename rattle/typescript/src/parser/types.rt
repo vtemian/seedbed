@@ -656,7 +656,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures start { ty.Asserts mark p.old p.new result }
     ensures derivation { modules.NamedBase links.Options mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
-    ensures nested { p.old.token.kind ≡ 23 → ty.Tuple mark p.old p.new result }
+    ensures nested { p.old.token.kind ≡ 23 → links.Tuple mark p.old p.new result }
     ensures transition { links.Grouping mark p.old p.new result }
     ensures run { ty.Literals mark p.old p.new result }
     ensures rescan { ty.Rescanned mark p.old p.new result }
@@ -1041,7 +1041,7 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
-    ensures derivation { ty.Tuple mark p.old p.new result }
+    ensures derivation { links.Tuple mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 190 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1074,7 +1074,7 @@ fn tuple_label(p: &Parser) -> bool
 
 #[total]
 fn parse_tuple_member(p: &mut Parser) -> Step
-    ensures derivation { ty.TupleMember p.old p.new result }
+    ensures derivation { links.TupleMember p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -1097,7 +1097,7 @@ fn parse_tuple_member(p: &mut Parser) -> Step
 
 #[total]
 fn parse_tuple_type(p: &mut Parser) -> Step
-    ensures derivation { ty.TupleValue p.old p.new result }
+    ensures derivation { links.TupleValue p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds ty.TupleItem p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

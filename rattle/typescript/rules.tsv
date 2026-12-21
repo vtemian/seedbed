@@ -97,7 +97,7 @@ parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics bey
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
 parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Grammar.Template	Tuple, reference and template child types, scanner determinism and JSDoc trivia
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Grammar.Template	Reference and template child types, scanner determinism and JSDoc trivia
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode
@@ -108,9 +108,9 @@ entity_name	composition	derivation=Modules.Entity	Caller selection of entity mod
 parse_reference	composition	derivation=Modules.Reference	Recursive type child semantics and dispatch to the reference fallback
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	composition	derivation=Grammar.Template	Child type derivations and consistency of the input head with the source
-parse_tuple	composition	derivation=Types.Tuple	Lookahead determinism and recursive types within members
-parse_tuple_member	composition	derivation=Types.TupleMember	Child type semantics and lookahead determinism
-parse_tuple_type	composition	derivation=Types.TupleValue	Child types, including how nullable roots arise
+parse_tuple	composition	derivation=Links.Tuple	Deterministic lookahead and the meaning of nested type leaves
+parse_tuple_member	composition	derivation=Links.TupleMember	Deterministic label and argument lookahead
+parse_tuple_type	composition	derivation=Links.TupleValue	Exact nullable type syntax and deterministic type parsing
 mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
 mapped_parameter	composition	derivation=Types.MappedParameter	Constraint type body and enclosing mapped context
 parse_mapped	composition	derivation=Links.Mapped	Constraint, remapping and value type bodies, nested member annotations
