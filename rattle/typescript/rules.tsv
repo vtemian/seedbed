@@ -48,7 +48,7 @@ parse_tail	composition	derivation=Links.Tail	Nested type and expression children
 parse_chain	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
 items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans
-parse_property	composition	derivation=Links.Property	Computed names, method parameters, return types and control statements
+parse_property	composition	derivation=Links.Property	Uniqueness of computed names, accessor selection and nested method bodies
 decorated_expression	composition	derivation=Links.Decorated	Uniqueness of decorator chains and competing diagnostic ordering
 parse_primary	composition	derivation=Links.Primary	All alternatives require terminal transitions or child runs. Decorator, function signature and JSX child rules remain partial
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Ambiguous lookahead, nested type subrules and file-level module detection

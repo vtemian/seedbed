@@ -5,7 +5,6 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
-ghost { use Rattle.seedbed_typescript.specs.Methods as methods };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -727,7 +726,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     p.no_in = false;
     let asynchronous = parse_modifiers(p, false)?;
     let method = method_kind(p, METHOD_DECLARATION);
-    prove! { methods.Prefix args.p.old asynchronous method p.old };
+    prove! { links.PropertyStart args.p.old asynchronous method p.old };
     if method != METHOD_DECLARATION {
         parse_property_name(p)?;
         parse_method(p, m, method, false, false, true, false)?;
@@ -735,12 +734,12 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
         return Ok(());
     }
     let generator = p.take(ASTERISK);
-    prove! { methods.Ordinary args.p.old asynchronous generator p.old };
+    prove! { links.Ordinary args.p.old asynchronous generator p.old };
     let shorthand = context_name(p, p.kind());
     parse_property_name(p)?;
     p.take(QUESTION);
     p.take(EXCLAMATION);
-    prove! { methods.Key args.p.old asynchronous generator shorthand p.old };
+    prove! { links.Key args.p.old asynchronous generator shorthand p.old };
     if generator || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
         parse_method(p, m, method, asynchronous, generator, true, false)?;
     } else if shorthand && !p.at(COLON) {

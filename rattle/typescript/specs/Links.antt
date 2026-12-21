@@ -388,19 +388,29 @@ FunctionCalls (methods.invalid-name _ _ _ _) = empty
 FunctionCalls {m} {expr} {async} {exported} (methods.function {gen} {q} {b} {r} _ _ _) =
     one (method m (cond expr 219 263) async gen false exported q b r)
 
+abbrev PropertyStartCalls : {a : Parser} {async : Bool} {kind : ℕ} {p : Parser} →
+    methods.Prefix a async kind p → Calls
+PropertyStartCalls {a} {async} head = one (modifiers false (record a { no_in = false }) head.1 (Ok async))
+
+abbrev KeyCalls : {a : Parser} {async gen short : Bool} {x : Parser} → methods.Key a async gen short x → Calls
+KeyCalls {a} key = both (PropertyStartCalls {a = a} key.3.1) (one (property-name key.0 key.1 (Ok tt)))
+
 abbrev pub PropertyCalls : {a b : Parser} {r : Step} → methods.Property a b r → Calls
 PropertyCalls (methods.spread {p} {x} {r} _ _ _ _) = one (operand p x r)
-PropertyCalls (methods.modifier-error _ _) = empty
-PropertyCalls (methods.accessor-error _ _ _) = empty
-PropertyCalls {a} (methods.accessor {q} {x} {k} {r} _ _ _ _ _) =
-    one (method (mark a) k false false true false q x r)
-PropertyCalls (methods.name-error _ _) = empty
-PropertyCalls {a} (methods.method {p} {x} {async} {gen} {r} _ _ _ _) =
-    one (method (mark a) 175 async gen true false p x r)
-PropertyCalls (methods.shorthand {p} {x} {r} _ _ init _ _) =
-    guarded p.token.kind 64 (λ h. one (operand (init h).0 x r))
-PropertyCalls (methods.missing-colon _ _) = empty
-PropertyCalls (methods.value {q} {x} {r} _ _ _ _) = one (operand q x r)
+PropertyCalls {a} (methods.modifier-error {b} {e} _ _) = one (modifiers false (record a { no_in = false }) b (Err e))
+PropertyCalls {a} (methods.accessor-error {p} {b} {e} head _ _) =
+    both (PropertyStartCalls {a = a} head) (one (property-name p b (Err e)))
+PropertyCalls {a} (methods.accessor {p} {q} {x} {k} {r} head _ _ _ _) =
+    both (PropertyStartCalls {a = a} head)
+        (both (one (property-name p q (Ok tt))) (one (method (mark a) k false false true false q x r)))
+PropertyCalls {a} (methods.name-error {p} {b} {e} head _) =
+    both (PropertyStartCalls {a = a} head.1) (one (property-name p b (Err e)))
+PropertyCalls {a} (methods.method {p} {x} {async} {gen} {r} key _ _ _) =
+    both (KeyCalls {a = a} key) (one (method (mark a) 175 async gen true false p x r))
+PropertyCalls {a} (methods.shorthand {p} {x} {r} item _ init _ _) =
+    both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (init h).0 x r)))
+PropertyCalls {a} (methods.missing-colon item _) = KeyCalls {a = a} item.1
+PropertyCalls {a} (methods.value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand q x r))
 
 abbrev pub ElementCalls : {k : ℕ} {p b : Parser} {r : Step} → atoms.Element k p b r → Calls
 ElementCalls (atoms.bad-start _ _ _) = empty
@@ -1710,6 +1720,15 @@ pub checked-function : {m : Mark} {expr async def exported : Bool} {a b : Parser
     (d : methods.Function m expr async def exported a b r) → Satisfied (FunctionCalls d) →
     Function m expr async def exported a b r
 checked-function d calls = (d, node d (supply (FunctionCalls d) calls))
+
+abbrev pub PropertyStart : Parser → Bool → ℕ → Parser → Type 0
+PropertyStart a async kind p = (head : methods.Prefix a async kind p) × Satisfied (PropertyStartCalls {a = a} head)
+
+abbrev pub Ordinary : Parser → Bool → Bool → Parser → Type 0
+Ordinary a async gen p = (d : methods.Ordinary a async gen p) × Satisfied (PropertyStartCalls {a = a} d.1)
+
+abbrev pub Key : Parser → Bool → Bool → Bool → Parser → Type 0
+Key a async gen short x = (d : methods.Key a async gen short x) × Satisfied (KeyCalls {a = a} d)
 
 abbrev pub Property : Parser → Parser → Step → Type 0
 Property a b r = Run (property a b r)

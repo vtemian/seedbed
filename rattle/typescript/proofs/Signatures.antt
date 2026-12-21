@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err
+from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
@@ -250,73 +250,97 @@ parser-expression-parse_property-returns-then-eat-clause-derivation known =
     links.member (method.spread {p = known.borrow-eat.new} {x = known.borrow-parse_expr.new}
         (grind) (grind) (grind) (grind)) (grind)
 
+pub parser-expression-parse_property-prove : needs.parser-expression-parse_property-prove-goal
+parser-expression-parse_property-prove known =
+    ((grind, known.borrow-parse_modifiers.new, grind, grind), grind)
+
+pub parser-expression-parse_property-prove-2 : needs.parser-expression-parse_property-prove-2-goal
+parser-expression-parse_property-prove-2 known =
+    let head : links.PropertyStart known.args.p.old known.in_ok-asynchronous.field-0 175 known.borrow-method_kind.new =
+        grind in
+    ((known.borrow-method_kind.new, head.0, grind, grind), head.1)
+
+pub parser-expression-parse_property-prove-3 : needs.parser-expression-parse_property-prove-3-goal
+parser-expression-parse_property-prove-3 known =
+    ((known.borrow-take.new, known.borrow-parse_property_name-2.new, known.borrow-take-2.new,
+        known.prove-2.0, grind, grind, grind, grind), (known.prove-2.1, grind))
+
 pub parser-expression-parse_property-returns-in_err-asynchronous-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-asynchronous-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-asynchronous-clause-derivation known =
-    links.member (method.modifier-error (grind) (grind)) tt
+    links.member (method.modifier-error (grind) (grind)) (grind)
 
 pub parser-expression-parse_property-returns-in_err-parse_property_name-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_property_name-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_property_name-clause-derivation known =
-    links.member (method.accessor-error known.prove (grind) (grind)) tt
+    links.member (method.accessor-error known.prove.0 (grind) (grind)) (known.prove.1, grind)
 
 pub parser-expression-parse_property-returns-in_err-parse_method-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_method-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_method-clause-derivation known =
     links.member (method.accessor {q = known.borrow-parse_property_name.new} {x = known.borrow-parse_method.new}
-        known.prove (grind) (grind) (grind) (grind)) (grind)
+        known.prove.0 (grind) (grind) (grind) (grind)) (known.prove.1, (grind, grind))
 
 pub parser-expression-parse_property-returns-then-method-ne175-clause-derivation :
     needs.parser-expression-parse_property-returns-then-method-ne175-clause-derivation-goal
 parser-expression-parse_property-returns-then-method-ne175-clause-derivation known =
     links.member (method.accessor {q = known.borrow-parse_property_name.new} {x = known.borrow-parse_method.new}
-        known.prove (grind) (grind) (grind) (grind)) (grind)
+        known.prove.0 (grind) (grind) (grind) (grind)) (known.prove.1, (grind, grind))
 
 pub parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-derivation known =
-    links.member (method.name-error known.prove-2 (grind)) tt
+    links.member (method.name-error known.prove-2.0 (grind)) (known.prove-2.1, grind)
 
 pub parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation known =
-    links.member (method.method {x = known.borrow-parse_method-then-matches.new} known.prove-3 (grind) (grind) (grind)) (grind)
+    links.member (method.method {x = known.borrow-parse_method-then-matches.new} known.prove-3.0 (grind) (grind) (grind)) (known.prove-3.1, grind)
 
 pub parser-expression-parse_property-returns-in_err-parse_expr-2-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_expr-2-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_expr-2-clause-derivation known =
+    let key : links.Key known.args.p.old known.in_ok-asynchronous.field-0 false true known.borrow-take-3.new = grind in
     links.member (method.shorthand {p = known.borrow-take-3.new} {x = known.borrow-parse_expr-then-take.new}
-        (known.in_ok-asynchronous.field-0, grind, grind) (grind)
-        (λ _. (known.borrow-take-then-not-at.new, grind, grind)) (grind) (grind)) (λ _. grind)
+        (known.in_ok-asynchronous.field-0, key.0, grind) (grind)
+        (λ _. (known.borrow-take-then-not-at.new, grind, grind)) (grind) (grind)) (key.1, λ _. grind)
 
 pub parser-expression-parse_property-returns-in_err-expect-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-expect-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-expect-clause-derivation known =
+    let key : links.Key known.args.p.old known.in_ok-asynchronous.field-0 false false known.borrow-take-3.new = grind in
     links.member (method.missing-colon {p = known.borrow-take-3.new}
-        (known.in_ok-asynchronous.field-0, grind, grind) (grind)) tt
+        (known.in_ok-asynchronous.field-0, key.0, grind) (grind)) key.1
 
 pub parser-expression-parse_property-returns-in_err-parse_expr-3-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_expr-3-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_expr-3-clause-derivation known =
+    let key : links.Key known.args.p.old known.in_ok-asynchronous.field-0 false
+        known.context_name-shorthand.result known.borrow-take-3.new = grind in
     links.member (method.value {p = known.borrow-take-3.new} {q = known.borrow-expect.new}
         {x = known.borrow-parse_expr-else-shorthand.new} {short = known.context_name-shorthand.result}
-        (known.in_ok-asynchronous.field-0, grind, grind) (grind) (grind) (grind)) (grind)
+        (known.in_ok-asynchronous.field-0, key.0, grind) (grind) (grind) (grind)) (key.1, grind)
 
 pub parser-expression-parse_property-returns-clause-derivation :
     needs.parser-expression-parse_property-returns-clause-derivation-goal
 parser-expression-parse_property-returns-clause-derivation known =
     elim known.after-if-generator.branch [
       | inl fn ↦ links.member (method.method {x = fn.borrow-parse_method-then-matches.new}
-          known.prove-3 (grind) (grind) (grind)) (grind)
+          known.prove-3.0 (grind) (grind) (grind)) (known.prove-3.1, grind)
       | inr field ↦ elim field.after-if-shorthand.branch [
-          | inl name ↦ links.member (method.shorthand {p = known.borrow-take-3.new} {x = name.if-take.p}
-              (known.in_ok-asynchronous.field-0, grind, grind) (grind)
-              (λ equals. (name.borrow-take-then-not-at.new, grind,
-                  grind only (equals, name.take-then-not-at.ensures.unnamed-4.0, name.if-take.branch)))
-              (grind) (grind)) (λ equals. grind only (equals, name.take-then-not-at.ensures.unnamed-4.0, name.if-take.branch))
-          | inr pair ↦ links.member (method.value {p = known.borrow-take-3.new} {q = pair.borrow-expect.new}
-              {x = pair.borrow-parse_expr-else-shorthand.new} {short = known.context_name-shorthand.result}
-              (known.in_ok-asynchronous.field-0, grind, grind) (grind) (grind) (grind)) (grind)
+          | inl name ↦
+              let key : links.Key known.args.p.old known.in_ok-asynchronous.field-0 false true known.borrow-take-3.new = grind in
+              links.member (method.shorthand {p = known.borrow-take-3.new} {x = name.if-take.p}
+                  (known.in_ok-asynchronous.field-0, key.0, grind) (grind)
+                  (λ equals. (name.borrow-take-then-not-at.new, grind,
+                      grind only (equals, name.take-then-not-at.ensures.unnamed-4.0, name.if-take.branch)))
+                  (grind) (grind)) (key.1, λ equals. grind only (equals, name.take-then-not-at.ensures.unnamed-4.0, name.if-take.branch))
+          | inr pair ↦
+              let key : links.Key known.args.p.old known.in_ok-asynchronous.field-0 false
+                    known.context_name-shorthand.result known.borrow-take-3.new = grind in
+              links.member (method.value {p = known.borrow-take-3.new} {q = pair.borrow-expect.new}
+                  {x = pair.borrow-parse_expr-else-shorthand.new} {short = known.context_name-shorthand.result}
+                  (known.in_ok-asynchronous.field-0, key.0, grind) (grind) (grind) (grind)) (key.1, grind)
         ]
     ]
 
