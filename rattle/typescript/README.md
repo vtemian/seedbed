@@ -552,7 +552,7 @@ the missing-operand proof.
 calls, pairs and calls that depend on a premise. [TemplateReplay](specs/TemplateReplay.antt)
 applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
-the earlier calls on that path broke the proof. 4 of 54 steps have
+the earlier calls on that path broke the proof. 5 of 54 steps have
 this proof. The remaining steps and composition over recursive runs
 are open. This count is separate from the fixed-cap agreement proof.
 
@@ -575,6 +575,12 @@ and `probe`. It preserves each completed item, a failed last type,
 the split opener and the decision to commit or restore parser state.
 A failed attempt that returns false must carry its ordinary type-argument
 call into the larger budget. Dropping that call broke the rollback proof.
+
+[AnnotationReplay](specs/AnnotationReplay.antt) proves the step for
+`annotation`, preserving the conditional-type flag and whether this
+is a return annotation. It also transports assertions and alias values.
+Forcing conditional types on broke agreement. Treating a failed predicate
+type as unconditionally ordinary broke replay.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte

@@ -1,3 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasType, SameLine, Predicate, Return, ordinary, missing-is
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use rejected-type, predicate, Subject, SubjectError, Asserted
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use Assertion, bad-subject, bare, bad-type, asserted, Asserts
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AnnotationMode, Annotation
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use Separator, Prefix, angle, item, Arguments, left-error, type-error
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use stalled, stop, final, Angle, Decision, Speculate, exhausted
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt
@@ -12,71 +16,6 @@ from native.List use set, get_or
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
 from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use Result, ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-
-abbrev pub AliasType : Parser → Parser → Step → Type 0
-AliasType a b r =
-    (a.token.kind ≡ 141 → (n : ℕ) × Nth a 1 n ×
-        (¬ (n ≡ 25) → Emit 141 a b × r ≡ Ok tt) × (n ≡ 25 → Entry a b r)) ×
-    (¬ (a.token.kind ≡ 141) → Entry a b r)
-
-abbrev pub SameLine : Parser → ℕ → Type 0
-SameLine a k = (t : Token) × (line : Bool) × Look a.source.now a.token.end t line ×
-    k ≡ cond line 0 t.kind
-
-abbrev pub Predicate : Parser → Bool → Type 0
-Predicate a answer =
-    let k = a.token.kind in
-    let name = ContextName a k in
-    (¬ name → answer ≡ false) ×
-    (name → (n : ℕ) × SameLine a n × ((answer ≡ true) ↔ (n ≡ 142)))
-
-pub data Return (a : Parser) : Parser → Step → Type 0 where
-    ordinary : {b : Parser} {r : Step} → Predicate a false → Entry a b r → Return a b r
-    missing-is : {q b : Parser} {e : Diagnostic} → Predicate a true → Emit 80 a q →
-        Expect 142 q b (Err e) → Return a b (Err e)
-    rejected-type : {q x b : Parser} {e : Diagnostic} → Predicate a true → Emit 80 a q →
-        Expect 142 q x (Ok tt) → Entry x b (Err e) → Return a b (Err e)
-    predicate : {q x y b : Parser} → Predicate a true → Emit 80 a q →
-        Expect 142 q x (Ok tt) → Entry x y (Ok tt) → b ≡ close (mark a) 183 y → Return a b (Ok tt)
-
-abbrev pub Subject : ℕ → Type 0
-Subject k = (k ≡ 80) ⊎ (k ≡ 110) ⊎ (119 ≤ k × k ≤ 166)
-
-abbrev pub SubjectError : Parser → Parser → Diagnostic → Type 0
-SubjectError q b e =
-    let k = q.token.kind in
-    let keyword = 83 ≤ k × k ≤ 118 in
-    ¬ (Subject k) × (k ≡ 81 → Reject 18016 q b e) × (keyword → Reject 1359 q b e) ×
-    (¬ (k ≡ 81) → ¬ keyword → Reject 1003 q b e)
-
-abbrev pub Asserted : Parser → Parser → Type 0
-Asserted a p =
-    (q : Parser) × Emit 131 a q × Subject q.token.kind × Emit (cond (eqb q.token.kind 110) 198 80) q p
-
-pub data Assertion (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    bad-subject : {q b : Parser} {e : Diagnostic} →
-        Emit 131 a q → SubjectError q b e → Assertion m a b (Err e)
-    bare : {p b : Parser} → Asserted a p → ¬ (p.token.kind ≡ 142) →
-        b ≡ close m 183 p → Assertion m a b (Ok tt)
-    bad-type : {p x b : Parser} {e : Diagnostic} → Asserted a p → Expect 142 p x (Ok tt) →
-        Entry x b (Err e) → Assertion m a b (Err e)
-    asserted : {p x y b : Parser} → Asserted a p → Expect 142 p x (Ok tt) →
-        Entry x y (Ok tt) → b ≡ close m 183 y → Assertion m a b (Ok tt)
-
-abbrev pub Asserts : Mark → Parser → Parser → Step → Type 0
-Asserts m a b r =
-    a.token.kind ≡ 131 → (n : ℕ) × SameLine a n ×
-        (80 ≤ n → Assertion m a b r) × (n < 80 → r ≡ Ok tt → (last b).kind ≡ 184)
-
-abbrev pub AnnotationMode : Bool → Bool → Parser → Parser → Step → Type 0
-AnnotationMode conditional returned a b r =
-    let colon = a.token.kind ≡ 59 in
-    (¬ colon → b ≡ a × r ≡ Ok tt) ×
-    (colon → (q : Parser) × Skip a q ×
-        (returned ≡ true → Return q b r) × (returned ≡ false → EntryMode conditional q b r))
-
-abbrev pub Annotation : Bool → Parser → Parser → Step → Type 0
-Annotation = AnnotationMode true
 
 abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
 MappedModifier k a b r =

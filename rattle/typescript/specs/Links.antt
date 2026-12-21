@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use ProbeCalls, TypeItemCalls, TypeArgumentCalls
 pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
 pub from Rattle.seedbed_typescript.specs.TemplateRules 256 use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
@@ -1028,11 +1029,6 @@ ExportCalls (modules.bad-list _ _) = empty
 ExportCalls (modules.bad-reexport _ d) = SourceCalls d
 ExportCalls (modules.exported h _ _) = ExportHeadCalls h
 
-abbrev pub AliasTypeCalls : (a b : Parser) → (r : Step) → ty.AliasType a b r → Calls
-AliasTypeCalls a b r d =
-    both (unless a.token.kind 141 (one (typed true a b r)))
-        (guarded a.token.kind 141 (λ h. guarded (d.0 h).0 25 (λ _. one (typed true a b r))))
-
 abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
 TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
 TypeDeclarationCalls (methods.alias-line _ _ _ _ _) = empty
@@ -1160,12 +1156,6 @@ ReferenceCalls (modules.reference-args {p} {b} {e} pre _ _) =
 ReferenceCalls (modules.reference-end pre (inl _) _) = ReferenceSourceCalls pre.1
 ReferenceCalls (modules.reference-end {p} {x} pre (inr _) _) =
     both (ReferenceSourceCalls pre.1) (one (type-arguments p x (Ok tt)))
-
-abbrev pub AssertionCalls : {m : Mark} {a b : Parser} {r : Step} → ty.Assertion m a b r → Calls
-AssertionCalls (ty.bad-subject _ _) = empty
-AssertionCalls (ty.bare _ _ _) = empty
-AssertionCalls (ty.bad-type {x} {b} {e} _ _ _) = one (typed true x b (Err e))
-AssertionCalls (ty.asserted {x} {y} _ _ _ _) = one (typed true x y (Ok tt))
 
 abbrev pub DocPrefixCalls : {a p : Parser} → ty.DocPrefix a p → Calls
 DocPrefixCalls (ty.doc-open _ _ _) = empty
@@ -1296,12 +1286,6 @@ abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls
 UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
 
-abbrev pub ReturnCalls : {a b : Parser} {r : Step} → ty.Return a b r → Calls
-ReturnCalls {a} (ty.ordinary {b} {r} _ _) = one (typed true a b r)
-ReturnCalls (ty.missing-is _ _ _) = empty
-ReturnCalls (ty.rejected-type {x} {b} {e} _ _ _ _) = one (typed true x b (Err e))
-ReturnCalls (ty.predicate {x} {y} _ _ _ _ _) = one (typed true x y (Ok tt))
-
 abbrev DocValueCalls : {a b : Parser} {r : Step} → ty.DocValue a b r → Calls
 DocValueCalls (ty.missing-value _ d) = ReturnCalls d
 DocValueCalls (ty.parameter-value _ d _ _ _) = ReturnCalls d
@@ -1310,13 +1294,6 @@ abbrev DocParameterCalls : {a b : Parser} {r : Step} → ty.DocParameter a b r �
 DocParameterCalls (ty.doc-invalid _ _) = empty
 DocParameterCalls (ty.doc-colon _ _ _ _) = empty
 DocParameterCalls (ty.doc-item {p} {x} {r = r} _ _ _) = unless p.token.kind 144 (one (doc-value p x r))
-
-abbrev AnnotationCalls : (mode returned : Bool) → (a b : Parser) → (r : Step) →
-    ty.AnnotationMode mode returned a b r → Calls
-AnnotationCalls mode returned a b r d = guarded a.token.kind 59 (λ h.
-    let entry = d.1 h in
-    both (provided (returned ≡ true) (λ yes. ReturnCalls (entry.2 yes)))
-        (provided (returned ≡ false) (λ _. one (typed mode entry.0 b r))))
 
 abbrev ParameterCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.ParameterRun mode a b r → Calls
 ParameterCalls {a = a} (sigs.modifier-error {b} {e} _) = one (modifiers false a b (Err e))

@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.types use parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Goals use Need, annotation
+from Rattle.seedbed_typescript.specs.AnnotationRules use Return, ordinary, missing-is, rejected-type, predicate,
+    Assertion, bad-subject, bare, bad-type, asserted, AliasType, AnnotationMode, ReturnCalls, AssertionCalls,
+    AliasTypeCalls, AnnotationCalls
+
+pub returns : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Clear r → (d : Return lo a b r) →
+    (u : Return hi a b r) × Carries (ReturnCalls lo d) (ReturnCalls hi u)
+returns h clear (ordinary test d) = (ordinary test (entry h clear d), same clear)
+returns _ _ (missing-is test subject err) = (missing-is test subject err, none)
+returns h clear (rejected-type test subject keyword d) =
+    (rejected-type test subject keyword (entry h clear d), same clear)
+returns h _ (predicate {y = y} test subject keyword d end) =
+    (predicate {y = y} test subject keyword (entry h tt d) end, same tt)
+
+pub assertion : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Assertion lo m a b r) →
+    (u : Assertion hi m a b r) × Carries (AssertionCalls lo d) (AssertionCalls hi u)
+assertion _ _ (bad-subject tok err) = (bad-subject tok err, none)
+assertion _ _ (bare subject test end) = (bare subject test end, none)
+assertion h clear (bad-type subject keyword d) =
+    (bad-type subject keyword (entry h clear d), same clear)
+assertion h _ (asserted {y = y} subject keyword d end) =
+    (asserted {y = y} subject keyword (entry h tt d) end, same tt)
+
+pub alias : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Clear r → (d : AliasType lo a b r) →
+    (u : AliasType hi a b r) × Carries (AliasTypeCalls lo a b r d) (AliasTypeCalls hi a b r u)
+alias h clear d =
+    ((λ k. let x = d.0 k in (x.0, x.1, x.2, λ dot. entry h clear (x.3 dot)),
+        λ k. entry h clear (d.1 k)),
+        join (except (same clear)) (guard (λ _. guard (λ _. same clear))))
+
+pub lift : {lo hi : ℕ} {mode returned : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (annotation mode returned a b r)
+        (λ (d : AnnotationMode lo mode returned a b r). Need (AnnotationCalls lo mode returned a b r d))
+        (λ (d : AnnotationMode hi mode returned a b r). Need (AnnotationCalls hi mode returned a b r d))
+lift h d clear =
+    ((d.0, λ k. let x = d.1 k in
+        (x.0, x.1, λ ret. (returns h clear (x.2 ret)).0, λ other. entry h clear (x.3 other))),
+        read (guard (λ k. join (guard (λ ret. (returns h clear ((d.1 k).2 ret)).1))
+            (guard (λ _. same clear)))))
