@@ -34,6 +34,20 @@ function obligations() {
   return wanted
 }
 
+export function declared(module, relation, load = read) {
+  const pattern = new RegExp('^(abbrev pub|pub data) ' + relation + ' ', 'm')
+  const body = load('specs/' + module + '.antt')
+  if (pattern.test(body)) return true
+  const exported = /^pub from Rattle\.seedbed_typescript\.specs\.(\w+) 256 use ([\w, -]+)$/gm
+  for (const [, target, names] of body.matchAll(exported)) {
+    if (!names.split(', ').includes(relation)) continue
+    const rules = load('specs/' + target + '.antt')
+    const header = /^mod (\w+) \(\w+ : ℕ\) where$/m.exec(rules)
+    if (header?.[1] === target && pattern.test(rules)) return true
+  }
+  return false
+}
+
 export function inventory(text = read('rules.tsv')) {
   const wanted = obligations()
   const counts = Object.fromEntries(sections.map(scope => [scope, 0]))
@@ -52,8 +66,7 @@ export function inventory(text = read('rules.tsv')) {
         }
         wanted.get(name).delete(label)
         const [module, relation] = spec.split('.')
-        const declared = new RegExp('^(abbrev pub|pub data) ' + relation + '\\b', 'm')
-        if (!declared.test(read('specs/' + module + '.antt'))) throw Error('Missing ' + spec)
+        if (!declared(module, relation)) throw Error('Missing ' + spec)
       }
     }
     for (const label of wanted.get(name).keys()) {

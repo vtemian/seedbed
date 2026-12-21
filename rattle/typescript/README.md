@@ -529,6 +529,15 @@ when entry depth was within the cap. A transition from 3 to 4 then met
 the condition at cap 2 but failed it at cap 3. Restoring that condition
 broke `frame-extend`. The lemma transports the frame alone.
 
+[ExpressionRules](specs/ExpressionRules.antt) specifies comma sequences
+and groups at any depth cap. [Expressions](specs/Expressions.antt) selects
+256 for the parser. The coverage check follows this public import and
+requires the original declaration. [ExpressionReplay](specs/ExpressionReplay.antt)
+preserves the input, output and result at every larger cap. It covers
+every local alternative including a failed operand, a stalled iteration
+and a failed closing delimiter. Reversing the budget comparison broke
+the proof. Recursive operand calls still need their own replay proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { agreement, inventory } from './rules.mjs'
+import { agreement, declared, inventory } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -17,6 +17,23 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace('run=File.File', '-')), /Bad scope/)
+})
+
+test('a budgeted rule requires a public specialization and a declaration', () => {
+  const rule = 'pub from Rattle.seedbed_typescript.specs.Rules 256 use First, Second'
+  const def = 'mod Rules (cap : ℕ) where\npub data Second : Type 0 where\n'
+  const check = (line, body = def) => declared('View', 'Second', path => {
+    if (path === 'specs/View.antt') return line
+    assert.equal(path, 'specs/Rules.antt')
+    return body
+  })
+  assert.ok(check(rule))
+  assert.ok(!check(rule.replace('pub ', '')))
+  assert.ok(!check(rule.replace('256', '257')))
+  assert.ok(!check(rule.replace('Second', 'Seconds')))
+  assert.ok(!check(rule, def.replace('ℕ', 'Bool')))
+  assert.ok(!check(rule, def.replace('Rules', 'Other')))
+  assert.ok(!check(rule, def.replace('Second', 'Third')))
 })
 
 test('partial proofs retain a description of the gap', () => {
