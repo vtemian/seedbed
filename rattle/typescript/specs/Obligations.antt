@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ⊤, ℕ, Bool, true, false, Ok, Err, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Run
 from Rattle.seedbed_typescript.specs.Functional use Fixed, Rule
+use Rattle.seedbed_typescript.specs.PatternProof as patterns
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
 use Rattle.seedbed_typescript.specs.SequenceProof as commas
@@ -48,7 +49,7 @@ Contract (links.export-statement m a b r) _ = Fixed (links.export-statement m) a
 Contract (links.namespace-body m k a b r) _ = Fixed (links.namespace-body m k) a b r
 Contract (links.class m expr exported a b r) _ = Fixed (links.class m expr exported) a b r
 Contract (links.decorated-class a b r) _ = Fixed links.decorated-class a b r
-Contract (links.destructure part a b r) _ = Fixed (links.destructure part) a b r
+Contract (links.destructure part a b r) mode = Proved mode (patterns.Result part a b r)
 Contract (links.binding-variable allow a b r) _ = Fixed (links.binding-variable allow) a b r
 Contract (links.variable-statement a b r) _ = Fixed links.variable-statement a b r
 Contract (links.variables loop a b r) _ = Fixed (links.variables loop) a b r

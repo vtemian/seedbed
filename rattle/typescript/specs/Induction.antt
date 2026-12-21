@@ -13,6 +13,7 @@ use Rattle.seedbed_typescript.specs.BodyProof as bodies
 use Rattle.seedbed_typescript.specs.Composition as composition
 use Rattle.seedbed_typescript.specs.FlowProof as flows
 use Rattle.seedbed_typescript.specs.HandlerProof as handlers
+use Rattle.seedbed_typescript.specs.BindingProof as bindings
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -94,7 +95,7 @@ step (links.export-statement _ _ _ _) = λ _ _ h. h
 step (links.namespace-body _ _ _ _ _) = λ _ _ h. h
 step (links.class _ _ _ _ _ _) = λ _ _ h. h
 step (links.decorated-class _ _ _) = λ _ _ h. h
-step (links.destructure _ _ _ _) = λ _ _ h. h
+step (links.destructure part a b r) = bindings.destructure part a b r
 step (links.binding-variable _ _ _ _) = λ _ _ h. h
 step (links.variable-statement _ _ _) = λ _ _ h. h
 step (links.variables _ _ _ _) = λ _ _ h. h

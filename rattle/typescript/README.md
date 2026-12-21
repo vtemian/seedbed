@@ -576,6 +576,15 @@ broke the proof that a stall excludes continuation.
 object binding targets. A prefix such as `{a,` may extend further.
 The comparison needs agreement on the elements of the completed run.
 
+[BindingProof](specs/BindingProof.antt) supplies the induction step
+for all four parts of destructuring. A partial list takes a continuation.
+A selected target retains agreement for the property name and the
+nested binding whenever they were parsed. This rules out competing
+failures before an initializer. The element and completed target
+conclusions compare the entire state and result. Allowing shorthand
+whenever the colon is absent, even for an unbindable key, broke the
+proof that shorthand and renaming are disjoint.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

@@ -1,9 +1,9 @@
-from RattleGenerated.Prelude use false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Exhausted, enter, Skip
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Exhausted, enter, Skip
 from Rattle.seedbed_typescript.specs.Prediction use Pattern
 from Rattle.seedbed_typescript.specs.Signatures use BindingName, More, EndPattern, arrayMode, closer, target, element, items
-from Rattle.seedbed_typescript.specs.Links use node, destructure
+from Rattle.seedbed_typescript.specs.Links use node, destructure, property-name
 from Rattle.seedbed_typescript.specs.Functional use Rule, Property, Linked, Fixed
 from Rattle.seedbed_typescript.specs.CommaProof use Tail, Agree, stop, fail, last, stuck, next, finish
 use Rattle.seedbed_typescript.specs.Signatures as sigs
@@ -79,3 +79,16 @@ compare {a} {v = v} {w = w} (begin {p = p} _ _ x l xs) (begin {p = q} _ _ y r ys
 
 pub determined : {a b : Parser} {r : Step} → Plan (Fixed (Item a)) a b r → Fixed (destructure target) a b r
 determined left _ _ other = compare left (plan other)
+
+pub data Selected (a : Parser) : Bool → Parser → Type 0 where
+    direct : {p b : Parser} → sigs.Spread true a p → Fixed (destructure target) p b (Ok tt) → Selected a true b
+    renamed : {p q x b : Parser} → sigs.Spread false a p → Fixed property-name p q (Ok tt) →
+        sigs.Rename p q → Expect 59 q x (Ok tt) → Fixed (destructure target) x b (Ok tt) → Selected a false b
+    short : {p b : Parser} → sigs.Spread false a p → Fixed property-name p b (Ok tt) →
+        ¬ (sigs.Rename p b) → Selected a false b
+
+abbrev pub Result : sigs.BindingPart → Property
+Result target = Fixed (destructure target)
+Result items = λ a p _. Pending a p
+Result (element array) = Fixed (destructure (element array))
+Result (sigs.selected array) = λ a b _. Selected a array b
