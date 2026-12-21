@@ -149,12 +149,12 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 152 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 158 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, arrays, objects, spreads, calls, computed property names, binding patterns,
-updates, unary and binary expressions, grouping, comma expressions, assignments, conditionals
-and yield. Eleven alternatives have both
-initial and full bodies.
+primary expression atoms, ordinary templates, arrays, objects, spreads, calls,
+computed property names, binding patterns, updates, unary and binary expressions,
+grouping, comma expressions, assignments, conditionals and yield.
+Eleven alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 490 alternatives across 132 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -162,7 +162,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors,
-templates, member access, constructors and type arguments in expressions.
+tagged templates, member access, constructors and type arguments in expressions.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -819,6 +819,14 @@ recovers the same fragment for tagged and untagged scans. A braced
 Unicode escape adds the field `hasExtendedUnicodeEscape` with value
 `true`. Otherwise the field is absent. The tree probes check the own
 keys and rescan each fragment in its enclosing template's lexical goal.
+
+`Full.templateExpression` reads an ordinary template under `templateStart`.
+Each substitution permits `in` and comma expressions. The following
+`templateContinuation` starts before any trivia on the closing brace.
+The brace belongs to the fragment. `templateExpression_hit` proves that
+the committed tree and trace of a substituted template contain a head,
+one expression for each middle and exactly one final expression and tail.
+Nested templates finish their own tails before the outer scan resumes.
 
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.

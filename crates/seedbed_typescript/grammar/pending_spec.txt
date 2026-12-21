@@ -17,7 +17,6 @@ new_expression.arguments
 new_expression.constructor
 primary_expression.new
 primary_expression.new_target
-primary_expression.template
 property.getter
 property.method
 property.setter
@@ -30,11 +29,6 @@ tagged_template.substituted
 tagged_template_span.expression
 tagged_template_span.middle
 tagged_template_span.tail
-template_expression.literal
-template_expression.substituted
-template_span.expression
-template_span.middle
-template_span.tail
 type_arguments_in_expression.binary
 type_arguments_in_expression.boundary
 type_arguments_in_expression.call

@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.Object
+import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
 
@@ -51,6 +52,8 @@ def grammar : Grammar Value
   | .identifier_or_keyword => some identifierOrKeyword
   | .meta_property => some metaProperty
   | .primary_expression => some primaryExpression
+  | .template_expression => some templateExpression
+  | .template_span => some templateSpan
   | .array_literal => some arrayLiteral
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
@@ -113,7 +116,7 @@ def ranks : Ranks where
     | .conditional_expression => 16
     | .assignment_expression => 17
     | .expression | .array_element | .argument => 18
-    | .array_elements => 19
+    | .array_elements | .template_span => 19
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator => false

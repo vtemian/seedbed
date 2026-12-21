@@ -188,7 +188,7 @@ private def expressionCases : IO (Array Json) := do
           ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g",
            "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]",
            "f(a in b,...c in d)", "f([x in y])(a in b)",
-           "{[x in y]: a in b,z=c in d,...(e in f)}"]
+           "{[x in y]: a in b,z=c in d,...(e in f)}", "`a${x in y}${b in c}`"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
@@ -212,7 +212,11 @@ private def expressionCases : IO (Array Json) := do
            "({a?!:b,c?!,d?! = 1})", "({a? : x?y:z})", "({a!:b,c!,d! = 1})",
            "({/*🍐*/[a,b]: x,[(a,b)]:y, [x?y:z]?:w})", "({__proto__:x,'__proto__':y})",
            "({#x:0,1n:2,async,get,set,let,as,await,yield,\\u0069f:1})",
-           "f({\n π: {𐐀,}, [k()]:[{}, /x/], ...a=b, /*🍐*/ })"]
+           "f({\n π: {𐐀,}, [k()]:[{}, /x/], ...a=b, /*🍐*/ })",
+           "``", "`\\${x}\\``", "`🍐\r\n\\uD800`", "`${x}`", "`a${x}${y}b`",
+           "/*🍐*/ `a${ /*π*/ x /*🍐*/ }b${y //π\n}c`", "`${a,b}${x=y}`",
+           "`a${`b${x}c${`d`}`}e`", "`${/}/g}${{x:1}}}`",
+           "`\\u{1F350}${x}\r\n\\u{61}${y}\\uD800`", "f(`a`, [`${x}`])"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -240,16 +244,23 @@ private def expressionErrors : IO (Array Json) := do
   let calls := [("f(,x)", 1135), ("f(x,,)", 1135), ("f(...)", 1109), ("f(x,", 1005)]
   let objects := [("({a:})", 1109), ("({b=})", 1109), ("({[a]:})", 1109), ("({...})", 1109),
                   ("({[]:0})", 1109), ("({if})", 1005), ("({,})", 1136)]
+  let templates := [("`🍐", 1160), ("`a${x}b", 1160), ("`\\8`", 1488),
+                    ("`a${x}🍐\\8${b}\\9`", 1488), ("`a${}`", 1109),
+                    ("`a${x}b${}`", 1109), ("`a${x", 1005)]
   for ext in ["ts", "tsx"] do
-    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ objects do
+    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ objects ++ templates do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
       let ctx := Initial.Context.forFile kind false
-      let .fail (.syntaxError p) := Initial.run grammar src (ranks.fuel src) .expression ctx 0
+      let .fail failure := Initial.run grammar src (ranks.fuel src) .expression ctx 0
         | throw (IO.userError s!"Expected invalid expression in {text}")
+      let (p, error) ← match failure with
+        | .syntaxError p => pure (p, "syntaxError")
+        | .lexical d => pure (d.offset, d.kind.name)
+        | _ => throw (IO.userError s!"Unexpected parser failure in {text}")
       cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
-        ("start", toJson p), ("code", toJson code)])
+        ("start", toJson p), ("code", toJson code), ("error", .str error)])
   return cases
 
 private def literalSources : List (String × String) :=

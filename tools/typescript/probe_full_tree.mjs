@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { projectKind } from './kinds.mjs'
 import { parse, ts } from './oracle.mjs'
-import { compareTrace, tokenName } from './scanner.mjs'
+import { compareTrace, scannerDiagnostics, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const output = execFileSync('env', [
@@ -151,6 +151,8 @@ const expressionIds = new Set([
   'primary_expression.object', 'object_literal.braces', 'property_list.list',
   'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
   'property_name.computed', 'computed_name.brackets',
+  'primary_expression.template', 'template_expression.literal', 'template_expression.substituted',
+  'template_span.expression', 'template_span.middle', 'template_span.tail',
 ].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
@@ -210,6 +212,13 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
     } else if (ts.isComputedPropertyName(n)) {
       mark('property_name.computed', n.pos, n.end)
       mark('computed_name.brackets', n.pos, n.end)
+    } else if (ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+      mark('primary_expression.template', n.pos, n.end)
+      mark(ts.isTemplateExpression(n) ? 'template_expression.substituted' : 'template_expression.literal', n.pos, n.end)
+    } else if (ts.isTemplateSpan(n)) {
+      mark('template_span.expression', n.expression.pos, n.expression.end)
+    } else if (ts.isTemplateMiddleOrTemplateTail(n)) {
+      mark(n.kind === k.TemplateMiddle ? 'template_span.middle' : 'template_span.tail', n.parent.expression.end, n.end)
     }
     const update = updateMarks.get(n.kind)
     const prefix = ts.isPrefixUnaryExpression(n.parent)
@@ -219,7 +228,9 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       const owner = ts.isParenthesizedExpression(n) ? n : n.parent
       mark(id, n.getFullStart(), owner.end)
     }
-    if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
+    if (ts.isTemplateLiteralToken(n)) {
+      goals.push(ts.isTemplateMiddleOrTemplateTail(n) ? 'templateContinuation' : 'templateStart')
+    } else if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
     else n.getChildren(file).forEach(visit)
   }
   visit(node)
@@ -234,19 +245,21 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
 
 const powerHeads = ['+', '-', '!', '~', 'delete', 'typeof', 'void', 'await']
-const missingErrors = new Set(powerHeads.flatMap(op => [op + '.ts', op + '.tsx']))
-for (const { name, text, start, code } of expressionErrors) {
+const missingErrors = new Set([...powerHeads, 1160, 1488].flatMap(op => [op + '.ts', op + '.tsx']))
+for (const { name, text, start, code, error } of expressionErrors) {
   const file = parse(name, text)
   const [first] = file.parseDiagnostics
   assert.equal(first?.code, code, text)
   assert.equal(sourceView(file).offset(first.start), start, text)
+  assert.equal(error, scannerDiagnostics[code] ?? 'syntaxError', text)
+  if (!file.isDeclarationFile) missingErrors.delete(code + name.slice(name.lastIndexOf('.')))
   if (code !== 17006) continue
   const scanner = ts.createScanner(file.languageVersion, false, file.languageVariant, text)
   scanner.setTextPos(first.start)
   const op = ts.tokenToString(scanner.scan())
   if (!file.isDeclarationFile) missingErrors.delete(op + name.slice(name.lastIndexOf('.')))
 }
-assert.equal(missingErrors.size, 0, `Missing exponentiation errors for ${[...missingErrors].join(', ')}`)
+assert.equal(missingErrors.size, 0, `Missing expression errors for ${[...missingErrors].join(', ')}`)
 
 const literalKinds = new Map([
   ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],

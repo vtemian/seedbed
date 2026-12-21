@@ -19,7 +19,8 @@ def primaryAtom : Body .primary_expression Node :=
 def primaryExpression : Body .primary_expression Node :=
   .choice parenthesizedExpression
     (.choice (.tag ⟨"array", by decide⟩ (.ref .array_literal))
-      (.choice (.tag ⟨"object", by decide⟩ (.ref .object_literal)) primaryAtom))
+      (.choice (.tag ⟨"object", by decide⟩ (.ref .object_literal))
+        (.choice (.tag ⟨"template", by decide⟩ (.ref .template_expression)) primaryAtom)))
 
 def propertyLiterals : List (Leaf .property_name) :=
   [numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,
