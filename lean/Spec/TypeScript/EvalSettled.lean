@@ -3,13 +3,13 @@ import Spec.TypeScript.Lexical.Trace
 
 namespace Spec.TypeScript.Initial
 
-theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Call Out}
+theorem eval_settled {d : Ranks} {Out owner α} {g : Grammar Out} {src : Source} {call : Call Out}
     {entry p : Nat} {after : Bool}
     (hr : ∀ s c q, (g s).isSome = true → entry ≤ q → q ≤ src.length →
-      (entry < q ∨ rank s < rank owner) → Settled src.length q (strict s) (call s c q))
-    (ctx : Context) (e : Form Out owner α) (hg : guarded g after e = true)
+      (entry < q ∨ d.rank s < d.rank owner) → Settled src.length q (d.strict s) (call s c q))
+    (ctx : Context) (e : Form Out owner α) (hg : guarded d g after e = true)
     (hle : entry ≤ p) (hp : p ≤ src.length) (ha : after = true → entry < p) :
-    Settled src.length p (advances e) (eval src call ctx p e) := by
+    Settled src.length p (advances d e) (eval src call ctx p e) := by
   induction e generalizing ctx p after <;> rw [advances, eval] <;> rw [guarded] at hg
   case here => exact ⟨Nat.le_refl _, hp, by simp⟩
   case peek => split <;> simp [Settled, hp]
@@ -40,7 +40,7 @@ theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Cal
     next reason h => rw [h] at hu; cases reason <;> exact hu
     next value q xs h =>
       rw [h] at hu
-      have ht : (after || advances a) = true → entry < q := by
+      have ht : (after || advances d a) = true → entry < q := by
         intro he
         rcases Bool.or_eq_true_iff.mp he with he | he
         · exact Nat.lt_of_lt_of_le (ha he) hu.1

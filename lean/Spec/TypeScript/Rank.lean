@@ -2,38 +2,30 @@ import Spec.TypeScript.Eval
 
 namespace Spec.TypeScript.Initial
 
-def rank : Rule → Nat
-  | .file => 9
-  | .statement => 8
-  | .expression | .concise_body => 7
-  | .assignment_expression => 6
-  | .conditional_expression => 5
-  | .shift => 4
-  | .multiplicative => 3
-  | .left_hand_side => 2
-  | .primary_expression | .arrow_function => 1
-  | _ => 0
+structure Ranks where
+  rank : Rule → Nat
+  strict : Rule → Bool
+  levels : Nat
+  bound : ∀ r, rank r < levels
 
-def strict (r : Rule) : Bool := decide (r ≠ .file)
-
-def advances {Out owner} : {α : Type} → Form Out owner α → Bool
+def advances {Out owner} (d : Ranks) : {α : Type} → Form Out owner α → Bool
   | _, .here | _, .peek _ | _, .many _ | _, .look _ => false
   | _, .tok _ _ | _, .name _ _ => true
-  | _, .ref r => strict r
-  | _, .within _ a => advances a
-  | _, .seq a b => advances a || advances b
-  | _, .choice a b => advances a && advances b
-  | _, .map _ a | _, .guard _ a | _, .tag _ a | _, .cut a | _, .attempt a => advances a
+  | _, .ref r => d.strict r
+  | _, .within _ a => advances d a
+  | _, .seq a b => advances d a || advances d b
+  | _, .choice a b => advances d a && advances d b
+  | _, .map _ a | _, .guard _ a | _, .tag _ a | _, .cut a | _, .attempt a => advances d a
 
-def guarded {Out owner} (g : Grammar Out) (after : Bool) : {α : Type} → Form Out owner α → Bool
+def guarded {Out owner} (d : Ranks) (g : Grammar Out) (after : Bool) : {α : Type} → Form Out owner α → Bool
   | _, .here | _, .peek _ | _, .tok _ _ | _, .name _ _ => true
-  | _, .ref s => (g s).isSome && (after || decide (rank s < rank owner))
-  | _, .within _ a => guarded g after a
-  | _, .seq a b => guarded g after a && guarded g (after || advances a) b
-  | _, .choice a b => guarded g after a && guarded g after b
-  | _, .many a => advances a && guarded g after a
+  | _, .ref s => (g s).isSome && (after || decide (d.rank s < d.rank owner))
+  | _, .within _ a => guarded d g after a
+  | _, .seq a b => guarded d g after a && guarded d g (after || advances d a) b
+  | _, .choice a b => guarded d g after a && guarded d g after b
+  | _, .many a => advances d a && guarded d g after a
   | _, .map _ a | _, .guard _ a | _, .tag _ a | _, .cut a | _, .attempt a | _, .look a =>
-    guarded g after a
+    guarded d g after a
 
 def Settled {α : Type} (len p : Nat) (must : Bool) : Reply α → Prop
   | .hit _ q _ => p ≤ q ∧ q ≤ len ∧ (must = true → p < q)

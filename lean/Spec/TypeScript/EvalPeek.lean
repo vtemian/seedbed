@@ -37,12 +37,12 @@ theorem peek_guard (p : Context → Token → Bool) (h : scan src pos goal ctx.m
       if p ctx token then .hit token pos {} else .fail .miss := by
   rw [eval, eval, h]
 
-theorem peek_repeat (g : Grammar Out) (after : Bool) (goal : Goal) :
-    guarded (owner := owner) g after (.many (.peek goal)) = false := by
+theorem peek_repeat (d : Ranks) (g : Grammar Out) (after : Bool) (goal : Goal) :
+    guarded (owner := owner) d g after (.many (.peek goal)) = false := by
   simp [guarded, advances]
 
-theorem peek_guarded (g : Grammar Out) (after : Bool) (goal : Goal) (a : Form Out owner α) :
-    guarded g after (.seq (.peek goal) a) = guarded g after a := by
+theorem peek_guarded (d : Ranks) (g : Grammar Out) (after : Bool) (goal : Goal) (a : Form Out owner α) :
+    guarded d g after (.seq (.peek goal) a) = guarded d g after a := by
   simp [guarded, advances]
 
 namespace PeekExamples

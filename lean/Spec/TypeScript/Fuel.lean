@@ -1,56 +1,37 @@
-import Spec.TypeScript.EvalSettled
 import Spec.TypeScript.Grammar
-import Spec.TypeScript.Weight
+import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Initial
 
-def checked (r : Rule) : Bool :=
-  match grammar r with
-  | none => true
-  | some body => guarded grammar false body && (!strict r || advances body)
+def rank : Rule → Nat
+  | .file => 9
+  | .statement => 8
+  | .expression | .concise_body => 7
+  | .assignment_expression => 6
+  | .conditional_expression => 5
+  | .shift => 4
+  | .multiplicative => 3
+  | .left_hand_side => 2
+  | .primary_expression | .arrow_function => 1
+  | _ => 0
 
-theorem grammar_checked (r : Rule) : checked r = true := by
+def strict (r : Rule) : Bool := decide (r ≠ .file)
+
+def ranks : Ranks := ⟨rank, strict, 10, by intro r; cases r <;> decide⟩
+
+theorem grammar_checked (r : Rule) : ranks.checked grammar r = true := by
   cases r <;> decide +kernel
 
-example : guarded grammar false (Form.many (owner := .file) .here) = false := by decide
-example : guarded grammar false (Form.look (owner := .type) (.ref .type)) = false := by decide
-example : guarded grammar true (Form.ref (owner := .type) .type_assertion) = false := by decide
-
-theorem run_settled {src : Source} {depth : Nat} {r : Rule} {ctx : Context} {p : Nat}
-    (hg : (grammar r).isSome = true) (hp : p ≤ src.length)
-    (hd : weight src.length p r < depth) :
-    Settled src.length p (strict r) (run grammar src depth r ctx p) := by
-  induction depth generalizing r ctx p with
-  | zero => exact False.elim (Nat.not_lt_zero _ hd)
-  | succ n ih =>
-    obtain ⟨body, hb⟩ := Option.isSome_iff_exists.mp hg
-    have hc := grammar_checked r
-    rw [checked, hb] at hc
-    obtain ⟨ha, hx⟩ := Bool.and_eq_true_iff.mp hc
-    simp only [run, hb]
-    apply Settled.weaken (a := advances body)
-    · apply eval_settled _ ctx body ha (Nat.le_refl p) hp (by simp)
-      intro s c q hs hle hq h
-      exact ih hs hq (Nat.lt_of_lt_of_le (weight_lt hle hq h) (Nat.le_of_lt_succ hd))
-    · intro he
-      simpa [he] using hx
+example : guarded ranks grammar false (Form.many (owner := .file) .here) = false := by decide
+example : guarded ranks grammar false (Form.look (owner := .type) (.ref .type)) = false := by decide
+example : guarded ranks grammar true (Form.ref (owner := .type) .type_assertion) = false := by decide
 
 theorem run_progress {src : Source} {depth : Nat} {r : Rule} {ctx : Context} {p q : Nat}
     {v : Value r} {tr : Derivation} (hs : strict r = true) (hp : p ≤ src.length)
-    (h : run grammar src depth r ctx p = .hit v q tr) : p < q ∧ q ≤ src.length := by
-  have hg : (grammar r).isSome = true := by
-    cases hb : grammar r with
-    | some => rfl
-    | none => cases depth <;> simp [run, hb] at h
-  have hn : run grammar src depth r ctx p ≠ .fail .exhausted := by simp [h]
-  have hd : depth ≤ depth + weight src.length p r + 1 :=
-    Nat.le_succ_of_le (Nat.le_add_right _ _)
-  have ok := run_settled (src := src) (ctx := ctx) hg hp
-    (Nat.lt_succ_of_le (Nat.le_add_left _ depth))
-  rw [run_mono hd hn, h] at ok
-  exact ⟨ok.2.2 hs, ok.2.1⟩
+    (h : run grammar src depth r ctx p = .hit v q tr) : p < q ∧ q ≤ src.length :=
+  Ranks.run_progress grammar_checked hs hp h
 
-def fuel (src : Source) : Nat := (src.length + 1) * 10
+def fuel (src : Source) : Nat := ranks.fuel src
 
 def Finished : Reply Node → Prop
   | .hit .. | .fail (.lexical _) | .fail (.syntaxError _) => True
@@ -58,8 +39,8 @@ def Finished : Reply Node → Prop
 
 theorem fuel_enough (src : Source) (mode : Mode) (depth : Nat) (hd : fuel src ≤ depth) :
     Finished (parse src mode depth) := by
-  have hw := Nat.lt_of_lt_of_le (weight_bound src.length 0 .file) hd
-  have h := run_settled (src := src) (ctx := (.root mode)) (by decide +kernel) (Nat.zero_le _) hw
+  have hw := Nat.lt_of_lt_of_le (ranks.enough src 0 .file) hd
+  have h := Ranks.run_settled (src := src) (ctx := .root mode) grammar_checked (by decide +kernel) (Nat.zero_le _) hw
   rw [parse]
   split
   · trivial
