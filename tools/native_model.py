@@ -16,6 +16,7 @@ import native_file
 import native_guards
 import native_lists
 import native_types
+import native_xid
 import port_chunks
 import port_proofs
 import port_runtime
@@ -23,6 +24,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.LineLoop", "tokenize_correct"),
     ("SeedbedPython.FunsPart024", "tokenize-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
     ("SeedbedPython.FunsPart024", "lex_dedents_loop-eq_def"),
@@ -139,6 +141,9 @@ def library(result, target):
             file = f"{name}.antt"
             shutil.copyfile(tree / "src" / file, src / file)
         modules = native_deps.collect(result, src, ROOTS, PARTS)
+        xid = native_deps.path(src, "Proofs.Lexical.Xid")
+        arrays = native_deps.path(src, "SeedbedPython.FunsPart023")
+        xid.write_text(native_xid.accelerate(xid.read_text(), arrays.read_text()))
         (src / "Lib.antt").write_text("".join(f"pub mod {name}\n" for name in [*LIBRARIES, *modules]))
         link.library(base, target)
 
@@ -417,7 +422,7 @@ def token_startup(target):
     file.write_text(f"from {module} use Track\n" + link.replace_once(file.read_text(), bound, stronger))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    imports = f"from {module} use enter_loop, keep_entry, started, finished, start_failure\n"
+    imports = f"from {module} use enter_loop, keep_entry, started, finished, start_failure, verified_tokens\n"
     imports += "from Rattle.seedbed_python.specs.TokenErrors use text_failure\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     returns = "returns"
@@ -432,9 +437,9 @@ def token_startup(target):
       (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))""",
         "loop-state-preserved": """keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new
       known.loop-state.invariant (grind default_tactic) known.lex_step.ensures.levels""",
-        returns + "-in_err-check_text" + suffix: """inl (text_failure known.args.source.now known.in_err-check_text.field-0
+        returns + "-in_err-check_text" + suffix: """verified_tokens _ _ (text_failure known.args.source.now known.in_err-check_text.field-0
       known.check_text.result known.check_text.ensures.model (grind only known.in_err-check_text.is))""",
-        returns + "-in_err-state" + suffix: """inl (start_failure known.args.source.now known.in_err-state.field-0
+        returns + "-in_err-state" + suffix: """verified_tokens _ _ (start_failure known.args.source.now known.in_err-state.field-0
       known.check_text.result known.start_state-state.result
       known.check_text.ensures.model known.start_state-state.ensures.model
       (grind only known.in_ok-check_text.is) (grind only known.in_err-state.is))""",
@@ -609,7 +614,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish")
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

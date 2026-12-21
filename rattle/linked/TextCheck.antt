@@ -32,7 +32,7 @@ abbrev pub observe : Status → Native
 observe Option-none-con = Ok tt
 observe (Option-some-con e) = Err (native_error e)
 
-error : (e : model.LexError) → native_error (spec_err e) ≡ project.error-LexError e
+pub error : (e : model.LexError) → native_error (spec_err e) ≡ project.error-LexError e
 error (model.LexError-unexpected_byte-con _) = refl
 error (model.LexError-null_byte-con _) = refl
 error (model.LexError-unsupported_encoding-con _) = refl

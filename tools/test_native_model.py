@@ -8,6 +8,7 @@ import native_file
 import native_guards
 import native_lists
 import native_model
+import native_xid
 import port_runtime
 
 WIDEN = """#[total]
@@ -147,6 +148,31 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
                          port_runtime.erase("lexer/encoding", linked).split())
 
+    def test_native_xid_keeps_the_statement_and_unfolding_list(self):
+        examples = (
+            ("Spec-continue_0-proof_1_1-proof_1_1", "El (Eqᵖ {0} Bool (Proofs-Lexical-fits 0 2790 xs) true)",
+             "compare-Proofs-Lexical-fits 0 2790 xs"),
+            ("Spec-start_1-proof_1_1-proof_1_2", "El (Eqᵖ {0} Bool (ordered 2947 xs) true)",
+             "compare-ordered 2947 xs"),
+            ("Spec-start-sub_continue-proof_1_1-proof_1_4-aux1",
+             "◌≡◌ {0} {A = Bool} (Bool-beq (XidCertificate-covered (append xs ys) zs) true) true",
+             "compare-XidCertificate-covered (append xs ys) zs"),
+        )
+        for name, goal, check in examples:
+            tables = "xs ys zs" if name.endswith("-aux1") else "xs"
+            header = f"pub {name} : {goal}\nunfolding {tables}\n{name} =\n"
+            proof = native_xid.certificate(name, header + "  old")
+            self.assertTrue(proof.startswith(header))
+            self.assertIn(check, proof)
+            with self.assertRaises(ValueError):
+                native_xid.certificate(name, header.replace("true", "false") + "  old")
+        with self.assertRaisesRegex(ValueError, "37 XID"):
+            native_xid.accelerate(header + "  old", "")
+        with self.assertRaisesRegex(ValueError, "15 XID"):
+            native_xid.tables("")
+        with self.assertRaisesRegex(ValueError, "unexpected comparison"):
+            native_xid.parameterize("ordered", "abbrev pub ordered : (a : ℕ) → Bool\nordered a = true")
+
     def test_tokenize_links_both_early_errors_and_the_initial_loop_state(self):
         lexer = self.root / "src/lexer.rt"
         source = (native_model.link.RATTLE / "src/lexer.rt").read_text()
@@ -160,9 +186,9 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for branch in ("-in_err-check_text", "-in_err-state", "-in_err-lex_step", ""):
             self.assertIn(f"lexer-tokenize-returns{branch}-clause-startup_model known", proof)
-        self.assertIn("text_failure known.args.source.now known.in_err-check_text.field-0", proof)
+        self.assertIn("verified_tokens _ _ (text_failure known.args.source.now known.in_err-check_text.field-0", proof)
         self.assertIn("known.check_text.ensures.model (grind only known.in_err-check_text.is)", proof)
-        self.assertIn("start_failure known.args.source.now known.in_err-state.field-0", proof)
+        self.assertIn("verified_tokens _ _ (start_failure known.args.source.now known.in_err-state.field-0", proof)
         self.assertIn("enter_loop known.args.source.now known.in_ok-state.field-0", proof)
         self.assertIn("keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new", proof)
         self.assertIn("started known.args.source.now known.loop-state.state _ known.loop-state.invariant "

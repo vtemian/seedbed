@@ -17,6 +17,7 @@ from Rattle.seedbed_python.specs.ByteTests use source, byte
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Declaration use Ready, Initial
 from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.Lexical use Verified, verify
 from Rattle.seedbed_python.specs.Setup use from_lt
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -92,8 +93,11 @@ keep_entry xs s t h inside levels =
     (h.0, h.1, levels, (a.0, a.1, a.2, inl (grind only (a.3, inside))))
 
 abbrev pub Outcome : List ℕ → Native → Type 0
-Outcome xs r = Exact xs r ⊎
+Outcome xs r = Verified xs r ⊎
     (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s × s.pos < length xs)
+
+pub verified_tokens : (xs : List ℕ) (r : Native) → Exact xs r → Outcome xs r
+verified_tokens xs r h = inl (verify xs r h)
 
 pub started : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s → s.pos < length xs → Outcome xs r
 started xs s r h more = inr (h.0, h.1, h.3.0, h.3.1, h.3.2, grind only (more, h.3.3))
@@ -123,14 +127,14 @@ finished xs s r h end stop =
     let t = h.3 in
     elim t.3 [
       | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more)
-      | inr same ↦ inl (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end)
+      | inr same ↦ verified_tokens xs r (unchanged xs t.0 r t.1 t.2 (subst (λ u. final.Exact xs u r) same end)
           (grind only (stop, same)))
     ]
 
-pub no_body : (xs : List ℕ) (r : Native) → Outcome xs r → length xs ≤ cond (mark xs) 3 0 → Exact xs r
+pub no_body : (xs : List ℕ) (r : Native) → Outcome xs r → length xs ≤ cond (mark xs) 3 0 → Verified xs r
 no_body xs r (inl done) stop = done
 no_body xs r (inr loop) stop = absurd (grind only (loop.3.1, loop.3.2, loop.5, stop))
 
-pub early : (xs : List ℕ) (r : Native) → Outcome xs r → ¬ (Valid xs 0 (length xs) × Ready xs) → Exact xs r
+pub early : (xs : List ℕ) (r : Native) → Outcome xs r → ¬ (Valid xs 0 (length xs) × Ready xs) → Verified xs r
 early xs r (inl done) bad = done
 early xs r (inr loop) bad = absurd (bad (loop.0, loop.1))

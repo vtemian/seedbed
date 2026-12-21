@@ -823,6 +823,25 @@ unfolds the loop once and applies the native `finish` contract.
 BOM-only inputs without an additional capacity assumption. The
 remaining case requires a byte after the optional BOM.
 
+`linked/Lexical.antt` applies `tokenize_correct` to the particular
+extracted return value corresponding to the native result. On these
+paths the proof takes an extracted byte slice that projects to the input.
+When twice the source length plus two fits in `usize`, the public
+return agrees with `Spec.Lexical.tokens`. The comparison preserves
+every token kind and both endpoints of every range, or the error
+and its byte offset. The size bound comes from the lexical theorem.
+The comparison with the extracted computation still holds without it.
+
+For this build, `tools/native_xid.py` regenerates the proofs of 37
+Unicode table certificates after checking the original declarations
+against the export. It keeps the statements and their unfolding lists.
+An application of `Array-make_val` recovers the original pairs from
+each of the 15 arrays. For each range test the generated proof uses
+`Nat-ble_native` to show that AnTT's native comparison gives the
+same Boolean. This lets the kernel check the concrete endpoints without
+counting down large naturals during unification. The full proof export
+keeps the original terms.
+
 `linked/Runs.antt` compares the four byte predicates in `in_run` with
 the extracted predicates for leading blanks, spaces and tabs, encoding
 names and line text. For every start through EOF, `scan_run` stops at
