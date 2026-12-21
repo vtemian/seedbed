@@ -104,4 +104,5 @@ pub mod AttributeProof
 pub mod SourceProof
 pub mod AliasProof
 pub mod ImportClauseProof
+pub mod ImportProof
 pub mod Induction

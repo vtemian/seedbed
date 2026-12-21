@@ -819,6 +819,13 @@ default binding, comma, namespace or named list, and required `from`.
 The proof checks the clause wrapper before consuming `from`. Asking
 for `as` there instead failed on the final token expectation.
 
+[ImportProof](specs/ImportProof.antt) discharges the import statement
+induction step. It fixes the lookahead through `type`, `defer` and
+`from`, separates import aliases from ordinary declarations and joins
+the clause, module source and terminator proofs. Expression sources
+and attribute values use the corresponding child runs. Reversing
+the Rattle string test after `defer from` failed the prediction proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
