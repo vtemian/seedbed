@@ -3,6 +3,8 @@ mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Numbers as rule
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Raw
 
 pub literal-digits-loop-i-init :
     needs.literal-digits-loop-i-init-goal
@@ -74,3 +76,17 @@ digit-issue (rule.more pre _ step) =
       | inl digit ↦ grind only (prior, digit)
       | inr separator ↦ grind only (prior, separator-issue separator.1)
     ]
+
+pub prefixed-unique : {s : List ℕ} {start base missing : ℕ} {t u : Token} →
+    rule.Prefixed s start base missing t → rule.Prefixed s start base missing u → t ≡ u
+prefixed-unique a b =
+    let same = digits-unique a.3 b.3 in
+    grind only (same, a.4, b.4, a.5, b.5, a.6, b.6, a.7, b.7, a.8, b.8)
+
+pub radix-unique : {s : List ℕ} {start base missing : ℕ} {t u : Token} →
+    rule.Radix s start base missing → Raw s start t → Raw s start u → t ≡ u
+radix-unique {s} {start} {base} {missing} head a b =
+    let lt : start < length s = grind only (head.0) in
+    let x = ((a.2 lt).10 (grind only (head.1))).0 base missing head in
+    let y = ((b.2 lt).10 (grind only (head.1))).0 base missing head in
+    prefixed-unique x y

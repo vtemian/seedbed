@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use Bool, List, ℕ, length, ◌⊎◌, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use Bool, List, ℕ, length, ◌⊎◌, eqb, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Quoted use Notice
@@ -38,6 +38,25 @@ abbrev pub Digits : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → ℕ �
 Digits s start base after initial offset stop code pos =
     Prefix s start base after initial offset stop code pos ×
     (stop < length s → ¬ (Digit base (get_or s stop 0)) × ¬ (get_or s stop 0 ≡ 95))
+
+abbrev pub Radix : List ℕ → ℕ → ℕ → ℕ → Type 0
+Radix s start base missing =
+    let second = get_or s (start + 1) 0 in
+    start + 2 < length s × get_or s start 0 ≡ 48 ×
+    ((((second ≡ 120) ⊎ (second ≡ 88)) × base ≡ 16 × missing ≡ 1125) ⊎
+     (((second ≡ 111) ⊎ (second ≡ 79)) × base ≡ 8 × missing ≡ 1178) ⊎
+     (((second ≡ 98) ⊎ (second ≡ 66)) × base ≡ 2 × missing ≡ 1177))
+
+abbrev pub Prefixed : List ℕ → ℕ → ℕ → ℕ → Token → Type 0
+Prefixed s start base missing t =
+    (i code pos : ℕ) × Digits s (start + 2) base false 0 0 i code pos ×
+    (i ≡ start + 2 → Notice code pos missing i t.code t.offset) ×
+    (¬ (i ≡ start + 2) → t.code ≡ code × t.offset ≡ pos) ×
+    t.start ≡ start × t.kind ≡ cond (eqb (get_or s i 0) 110) 10 9 ×
+    t.end ≡ cond (eqb (get_or s i 0) 110) (i + 1) i
+
+abbrev pub Radices : List ℕ → ℕ → Token → Type 0
+Radices s start t = (base missing : ℕ) → Radix s start base missing → Prefixed s start base missing t
 
 abbrev pub Follower : ℕ → ℕ → ℕ → Bool → Token → Type 0
 Follower i code pos identifier t =
