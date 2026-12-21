@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { checkCoverage, checkTree, fileRow, leanTrees } from './compare_tree.mjs'
 import { ruleInvocations } from './invocations.mjs'
 import { parse, ts } from './oracle.mjs'
-import { checkRule, ruleRows } from './rules.mjs'
+import { checkResult, checkRule, ruleRows } from './rules.mjs'
 import { compareTrace, scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { acceptsName } from './token_roles.mjs'
@@ -285,6 +285,9 @@ function checkElements(mode, text, result) {
   const wrong = structuredClone(result)
   Object.fromEntries(wrong.tree.fields).statements.span[1]++
   assert.throws(() => ruleRows(fixture, wrong), /file\.elements/)
+  const extra = structuredClone(result)
+  Object.fromEntries(extra.tree.fields).statements.kind = 'SourceFile'
+  assert.throws(() => ruleRows(fixture, extra), /file\.elements .*items result/)
 }
 function checkInvocations(result) {
   const shift = 'shift.operand'
@@ -322,6 +325,28 @@ function checkInvocations(result) {
   Object.fromEntries(expr.fields).operatorToken.kind = 'SlashToken'
   assert.throws(() => ruleRows(fixture, wrong), /shift\.operand/)
 }
+function checkResultShapes(node, list) {
+  const { items } = list
+  for (const rule of ['unknown', 'jsx_text', 'duplicate_jsx_attribute']) {
+    assert.throws(() => checkResult(rule, node), /has no parser result/)
+  }
+  for (const bad of [items, list, { ...node, extra: 0 }, { ...node, kind: null },
+    { ...node, fields: [['name']] }, { ...node, span: [13, 12] }]) {
+    assert.throws(() => checkResult('type_parameter', bad), /node result/)
+  }
+  for (const bad of [node, list, { span: items.span, values: [] }, { ...items, trailingComma: 1 },
+    { ...items, values: {} }, { ...items, values: [null] }]) {
+    assert.throws(() => checkResult('file', bad), /items result/)
+    assert.throws(() => checkResult('type_parameters', { ...list, items: bad }), /delimited result/)
+  }
+  for (const bad of [node, items, { ...list, values: [] }, { ...list, span: [13, 15] }]) {
+    assert.throws(() => checkResult('type_parameters', bad), /delimited result/)
+  }
+  for (const span of [[12, 15], [11, 14]]) {
+    assert.throws(() => checkResult('type_parameters', { ...list, span }), /delimiter bounds/)
+  }
+}
+
 function checkMarks(result) {
   const alternative = 'arrow_function.generic'
   const fixture = { path: 'ast/arrow/arrow_function__1.tsx', mode: 'tsx', bytes: Buffer.from(arrow),
@@ -347,6 +372,7 @@ function checkMarks(result) {
   }
   assert.deepEqual(list.tree, { span: [11, 15],
     items: { span: [12, 14], values: [row.tree], trailingComma: true } })
+  checkResultShapes(row.tree, list.tree)
   const output = [JSON.stringify(list.tree), ...list.trace.map(pair => pair.join('\t'))].join('\x1f')
   checkRule(list, output)
   for (const bad of [output.replace('true', 'false'), output.replace('[12,14]', '[12,13]'),

@@ -5,7 +5,7 @@ PYTHON := python3.14
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
-TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
+TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv results.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/scanner/punctuators.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \

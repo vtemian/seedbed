@@ -2,10 +2,48 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { readResultKinds } from './audit.mjs'
 import { chainTree, expressionTree } from './chains.mjs'
 import { chainHeads, ruleInvocations, suffixes } from './invocations.mjs'
 import { checkNameToken } from './token_roles.mjs'
 import { identifierValue } from './tree.mjs'
+
+const results = new URL('../../crates/seedbed_typescript/grammar/results.tsv', import.meta.url)
+const resultKinds = readResultKinds(readFileSync(results, 'utf8'))
+
+function checkRecord(value, keys, label) {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), label)
+  assert.deepEqual(Object.keys(value).sort(), keys, label)
+  const { span } = value
+  assert.ok(Array.isArray(span) && span.length === 2 && span.every(Number.isSafeInteger) &&
+    0 <= span[0] && span[0] <= span[1], `${label} span`)
+}
+
+function checkNode(node, label) {
+  checkRecord(node, ['fields', 'kind', 'span'], label)
+  assert.ok(typeof node.kind === 'string' && node.kind.length, `${label} kind`)
+  assert.ok(Array.isArray(node.fields) && node.fields.every(field =>
+    Array.isArray(field) && field.length === 2 && typeof field[0] === 'string'), `${label} fields`)
+}
+
+function checkItems(items, label) {
+  checkRecord(items, ['span', 'trailingComma', 'values'], label)
+  assert.equal(typeof items.trailingComma, 'boolean', `${label} trailingComma`)
+  assert.ok(Array.isArray(items.values), `${label} values`)
+  for (const child of items.values) checkNode(child, `${label} child`)
+}
+
+export function checkResult(rule, value, label = rule) {
+  const kind = resultKinds.get(rule)
+  const name = `${label} ${kind} result`
+  if (kind === 'node') return checkNode(value, name)
+  if (kind === 'items') return checkItems(value, name)
+  assert.equal(kind, 'delimited', `${label} has no parser result`)
+  checkRecord(value, ['items', 'span'], name)
+  checkItems(value.items, `${name} items`)
+  assert.ok(value.span[0] < value.items.span[0] && value.items.span[1] < value.span[1],
+    `${name} delimiter bounds`)
+}
 
 function nodeInRange(kind, nodes, tokens, label) {
   const start = tokens[0].start
@@ -178,7 +216,9 @@ export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
     } else assert.ok(first < after, `${label} invalid trace boundaries`)
     const segment = tokens.slice(first, after)
     const value = chain ? chainTree(nodes, segment, parts, label) : project(nodes, segment, bytes, label)
-    const input = [mode, id.split('.')[0], pos, ...bytes].join(' ')
+    const [rule] = id.split('.')
+    checkResult(rule, value, label)
+    const input = [mode, rule, pos, ...bytes].join(' ')
     rows.push({ label, mode, id, parts, input, tree: value, trace: trace.slice(first, after) })
   }
   return rows

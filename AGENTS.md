@@ -603,7 +603,7 @@ The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialec
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
 to these IDs. Register explicit alternative names and the translated function in
 `Proofs.TypeScript.implementations`. Run `make ts-generate` to update `manifest.tsv`,
-`implementations.tsv` and `theorems.txt`. The grammar check inspects tracked Rust sources
+`results.tsv`, `implementations.tsv` and `theorems.txt`. The grammar check inspects tracked Rust sources
 and Lean checks that the function is defined in `SeedbedTypeScript.Funs`. Only register
 a whole rule in `Proofs.TypeScript.Obligations` once the proof covers all its alternatives.
 Use a helper entry for a theorem outside the grammar. When registering that theorem
@@ -611,6 +611,19 @@ for a rule, keep its fully qualified name, defining module and witness. Keep eac
 `pending_spec.txt`, `pending_functions.txt` and `pending_proofs.txt` until the corresponding
 body, implementation and typed proof are present. The comparison with HEAD detects dropped
 alternatives, removed modes, lost source mappings and previously completed work reopened as pending.
+
+`Spec.TypeScript.Initial.resultKind` assigns a result to each rule. Its
+`denote` function determines the return type of `Grammar.body Value r`.
+Use `action` to build a result from the typed children of an alternative.
+The file rule returns a statement list. The file entry point adds EOF
+and constructs the source file. Delimited lists retain both the outer
+and inner spans. Lexical rules and later checks have separate entry
+points and cannot return a parser value.
+
+`make ts-grammar` checks the result of every rule against the phase of
+each completed alternative. `make ts-ast` checks each projected rule
+result against `results.tsv` before comparing it with Rust. For a chain
+of suffixes the result belongs to the entire invocation.
 
 ## Python architecture
 

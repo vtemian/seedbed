@@ -10,6 +10,13 @@ def modesText : Modes → String
   | .ts => "ts"
   | .tsx => "tsx"
 
+def resultText : ResultKind → String
+  | .node => "node"
+  | .items => "items"
+  | .delimited => "delimited"
+  | .lexical => "lexical"
+  | .check => "check"
+
 def ruleName (rule : Rule) : String := catalogue.2[rule.ctorIdx]'(by cases rule <;> decide)
 
 def terminal (goal : Goal) (kind : TokenKind) : String :=
@@ -96,3 +103,6 @@ def main : IO Unit := do
   let functions := Proofs.TypeScript.implementations.flatMap fun entry =>
     entry.choices.map fun choice => s!"{ruleName entry.rule}.{choice.val}\t{entry.functionName}"
   for row in functions.mergeSort do IO.println row
+  IO.println "\nrule\tresult"
+  let results := inventory.map fun (name, rule) => s!"{name}\t{resultText (resultKind rule)}"
+  for row in results.mergeSort do IO.println row

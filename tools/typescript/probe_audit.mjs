@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { compilerAnchors } from './anchors.mjs'
-import { audit } from './audit.mjs'
+import { audit, auditResults } from './audit.mjs'
 
 const manifest = 'id\tmodes\towner\tbody\tedges\nfile.elements\tts,tsx\t18\tpending\t-\n'
 const header = 'source\tanchor\tmodes\towner\tid\n'
@@ -50,6 +50,36 @@ assert.throws(() => check(checked + initial('duplicate_jsx_attribute').split('\n
   /Missing ts body/)
 assert.throws(() => check(initial('normal.identifier') + 'file.restriction\tts,tsx\t70\tcheck\t-\n', row),
   /Mixed phases/)
+
+const resultHeader = 'rule\tresult\n'
+const resultManifest = checked +
+  'file.elements\tts,tsx\t18\tinitial\tnormal.identifier\n' +
+  'file.other\tts,tsx\t18\tpending\t-\n' +
+  'file2.elements\tts,tsx\t18\tpending\t-\n' +
+  'file_tail.elements\tts,tsx\t18\tpending\t-\n' +
+  'line_terminator_sequence.lf\tts,tsx\t7\tlexical\t-\n'
+const results = resultHeader + 'duplicate_jsx_attribute\tcheck\nfile\tnode\n' +
+  'file2\titems\nfile_tail\tdelimited\nline_terminator_sequence\tlexical\n'
+const verify = text => auditResults(resultManifest, text)
+verify(results)
+for (const kind of ['lexical', 'check', 'node', 'items', 'delimited']) {
+  const parser = ['node', 'items', 'delimited'].includes(kind)
+  for (const [current, valid] of [
+    ['node', parser], ['items', true], ['lexical', kind === 'lexical'], ['check', kind === 'check'],
+  ]) {
+    const run = () => verify(results.replace('\t' + current + '\n', '\t' + kind + '\n'))
+    if (valid) run()
+    else assert.throws(run)
+  }
+}
+for (const invalid of [
+  results.replace('rule\tresult', 'id\tresult'), results.slice(0, -1), resultHeader,
+  results.replace('file2\titems\n', ''), results + 'unknown\tnode\n',
+  results.replace('file2\titems', 'file\titems'), results.replace('file2', 'file3'),
+  results.replace('file2\titems', 'file2\titems\nfile2\titems'),
+  results.replace('file2\titems\nfile_tail\tdelimited', 'file_tail\tdelimited\nfile2\titems'),
+  results.replace('items', 'unknown'), results.replace('items', ''), results.replace('items', 'items\tnode'),
+]) assert.throws(() => verify(invalid))
 
 const calls = initial('look:guard:typeDelimiter.less,attempt:cut:many:statement,statement')
 const targets = 'statement.a\tts\t34\tinitial\tnormal.kwNumber,regex.regex\n' +

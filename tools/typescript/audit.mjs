@@ -23,6 +23,37 @@ function rows(text, header) {
   })
 }
 
+const parserResults = new Set(['node', 'items', 'delimited'])
+
+export function readResultKinds(text) {
+  const results = new Map()
+  let previous = ''
+  for (const [rule, kind] of rows(text, 'rule\tresult')) {
+    assert.match(rule, /^[a-z][a-z0-9_]*$/)
+    assert.ok(rule > previous, `Unsorted result at ${rule}`)
+    previous = rule
+    assert.ok(parserResults.has(kind) || kind === 'lexical' || kind === 'check',
+      `Unknown result kind ${kind} for ${rule}`)
+    results.set(rule, kind)
+  }
+  return results
+}
+
+export function auditResults(manifest, text) {
+  const results = readResultKinds(text)
+  const unseen = new Set(results.keys())
+  for (const [id, , , body] of rows(manifest, 'id\tmodes\towner\tbody\tedges')) {
+    const [rule] = id.split('.')
+    assert.ok(results.has(rule), `Missing result for ${rule}`)
+    unseen.delete(rule)
+    const kind = results.get(rule)
+    if (body === 'pending') continue
+    assert.ok(body === 'initial' ? parserResults.has(kind) : body === kind,
+      `Wrong result kind ${kind} for ${id} in ${body}`)
+  }
+  assert.equal(unseen.size, 0, `Unexpected results for ${[...unseen].join(', ')}`)
+}
+
 function checkEdges(id, modes, edges, rules) {
   for (const edge of edges.split(',')) {
     const parts = edge.split(':')
@@ -98,11 +129,13 @@ if (import.meta.main) {
   ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
   assert.ok(output.endsWith('\n'), 'Missing final newline')
   const sections = output.slice(0, -1).split('\n\n').map(section => section + '\n')
-  assert.equal(sections.length, 3, 'Expected inventory, theorem list and implementations')
-  const [manifest, theorems, implementations] = sections
+  assert.equal(sections.length, 4, 'Expected inventory, theorem list, implementations and results')
+  const [manifest, theorems, implementations, results] = sections
   const { rules, alternatives } = audit(manifest, sources, compilerAnchors())
+  auditResults(manifest, results)
   for (const [file, contents] of [
-    ['manifest.tsv', manifest], ['theorems.txt', theorems], ['implementations.tsv', implementations],
+    ['manifest.tsv', manifest], ['results.tsv', results],
+    ['theorems.txt', theorems], ['implementations.tsv', implementations],
   ]) {
     const snapshot = new URL(file, folder)
     if (process.argv[2] === '--write') writeFileSync(snapshot, contents)
