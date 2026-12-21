@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Unit-unit, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.MemoRow use no_match-end
+from ml.SeedbedPython.FunsPart001 use encode_memo, empty_slot, closed-3a1e5d14a36f as zero,
+    seedbed_python-parser-no_match as reserved
+from ml.SeedbedPython.Types use seedbed_python-parser-Memo as Memo, MemoSlot as Slot, MemoSlot-coded as slot_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use word_code, Conversion, conversion, limit, max32, cast, fits, over
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Memo use encode, empty_slot as blank
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, Word, word, transport
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count
+from native.Decide use dec_lt
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Run : Type 0
+Run = Computation Slot ⦃cα = slot_code⦄
+
+abbrev done : Slot → Run
+done = returned ⦃cα = slot_code⦄
+
+abbrev empty : Run
+empty = done empty_slot
+
+unused : blank ≡ project.parser-MemoSlot empty_slot
+unfolding empty_slot
+unused = refl
+
+marker : Returns word_code word reserved 4294967294
+marker = (_, no_match-end, refl)
+
+abbrev test : Word → Word → Word → Run
+test node end mark = ite (Nat-Ltᵖ (word end) (word mark)) ⦃h = Nat-dec_lt (word end) (word mark)⦄
+    (done (record { node = node; end = end })) empty
+
+abbrev check : Word → Conversion → Run
+check node r = elim r [
+  | success end ↦ bind ⦃cα = word_code⦄ ⦃cβ = slot_code⦄ reserved (test node end)
+  | failure _ ↦ empty
+]
+
+abbrev Encoded : Memo → Type 0
+Encoded e = Returns slot_code project.parser-MemoSlot (encode_memo e) (encode (project.parser-Memo e))
+
+matched : (node : Word) (pos : Count) → count pos ≤ limit → Encoded (model.Memo-matched-con node pos)
+matched node pos small =
+    let end = cast pos in
+    let a = fits pos small in
+    let mark = marker.0 in
+    let eq = advance conversion slot_code (try_from pos) (success end) (check node) a.0 ∙
+        advance word_code slot_code reserved mark (test node end) marker.1 in
+    let i = word end in
+    let m = word mark in
+    let p = Nat-Ltᵖ i m in
+    let d = Nat-dec_lt i m in
+    let c = Aeneas-Std-Result-coded ⦃cα = slot_code⦄ in
+    let slot : Slot = record { node = node; end = end } in
+    elim (dec_lt i m) [
+      | yes room ↦
+          (slot, eq ∙ ite-eq_left p d (to_lt i m room) Run c (done slot) empty,
+            grind only (room, a.1, marker.2))
+      | no bad ↦
+          (empty_slot, eq ∙ ite-eq_right p d (λ h. bad (from_lt i m h)) Run c (done slot) empty,
+            (grind only (bad, a.1, marker.2)) ∙ unused)
+    ]
+
+pub exact : (e : Memo) → Encoded e
+exact model.Memo-unknown-con = (empty_slot, refl, unused)
+exact model.Memo-no_match-con =
+    let slot : Slot = record { node = zero; end = marker.0 } in
+    (slot, follow word_code slot_code reserved marker.0 _ slot marker.1 refl,
+        λ i. record { node = project.tree-NodeId zero; end = marker.2 i })
+exact (model.Memo-matched-con node pos) = elim (dec_lt limit (count pos)) [
+  | yes big ↦
+      (empty_slot, advance conversion slot_code (try_from pos) (failure Unit-unit) (check node) (over pos big),
+          (grind only (big, max32)) ∙ unused)
+  | no small ↦ matched node pos (grind only small)
+]
+
+abbrev pub Encode : rt.parser-Memo → rt.parser-MemoSlot → Type 0
+Encode = Agrees slot_code project.parser-Memo project.parser-MemoSlot encode_memo
+
+pub memo_encode_model : (entry : rt.parser-Memo) (out : rt.parser-MemoSlot) → out ≡ encode entry → Encode entry out
+memo_encode_model = transport slot_code project.parser-Memo project.parser-MemoSlot encode_memo encode exact

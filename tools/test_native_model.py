@@ -45,9 +45,13 @@ class ImplementationLinks(unittest.TestCase):
         linked = source.read_text()
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         self.assertIn("ensures slot { result ≡ memo.index rule }", linked)
+        self.assertIn("ensures exact { result ≡ memo.encode entry }", linked)
         self.assertIn("ensures { memo.Decodes slot result }", linked)
-        for fn, model, arg in (("memo_index", "Index", "rule"), ("decode_memo", "Decode", "slot")):
-            self.assertIn(f"ensures model {{ memoslots.{model} {arg} result }}", linked)
+        self.assertIn("parser-memo_put-check_bound-in-Some-allowed known", self.lib.read_text())
+        for fn, module, model, arg in (("memo_index", "memoslots", "Index", "rule"),
+                                       ("encode_memo", "memoencode", "Encode", "entry"),
+                                       ("decode_memo", "memoslots", "Decode", "slot")):
+            self.assertIn(f"ensures model {{ {module}.{model} {arg} result }}", linked)
             self.assertIn(f"parser-{fn}-returns-clause-model known = memo_{model.lower()}_model known.args.{arg} _",
                           self.lib.read_text())
 

@@ -237,8 +237,23 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 def memo_slots(target):
     paths(target, "parser", "memo_index", "fn memo_index(rule: Memoized) -> usize",
           "MemoSlots", "Index", "memo_index_model", (), ("rule",))
+    paths(target, "parser", "encode_memo", "fn encode_memo(entry: Memo) -> MemoSlot",
+          "MemoEncode", "Encode", "memo_encode_model", (), ("entry",))
     paths(target, "parser", "decode_memo", "fn decode_memo(slot: MemoSlot) -> Memo",
           "MemoSlots", "Decode", "memo_decode_model", (), ("slot",))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    goal = "parser-memo_put-check_bound-in-Some-allowed"
+    text = link.replace_once(lib.read_text(), needs, f"{needs}    {goal}-goal,\n")
+    lib.write_text(text + f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = λ bad.
+    let failed = no_panic known.args.state.old.memo known.args.pos in
+    (inl (grind only (bad, known.extra_index.ensures.value, known.in-Some.is,
+        known.deref_mut-in-Some.ensures.before, with_elements)),
+     λ valid. failed valid (inl (grind only (bad, known.extra_index.ensures.value, known.in-Some.is,
+        known.deref_mut-in-Some.ensures.before, with_elements))))
+""")
 
 
 def memo_read(target):
@@ -1389,7 +1404,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead")
+               "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
+               "MemoEncode")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

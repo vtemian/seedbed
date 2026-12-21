@@ -775,6 +775,11 @@ against `decodeSlot` for every slot. End values 4,294,967,295 and
 4,294,967,294 represent an unused slot and a cached miss respectively.
 Smaller values retain the node ID and widen the end without loss.
 
+`linked/MemoEncode.antt` compares both stored fields with the extracted
+`encode_memo`. An unknown entry and a cached miss store node zero with
+different end values. A match keeps both fields only below 4,294,967,294.
+Either reserved end or a failed 32-bit conversion produces the empty slot.
+
 `linked/MemoRead.antt` connects `memo_get` to `memo_get_exact` for
 every table, position and rule. The first two slots come from the row
 itself. The other twelve use the row's one-based index into the extra
