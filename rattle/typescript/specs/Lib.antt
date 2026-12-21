@@ -149,4 +149,6 @@ pub mod PrimaryProof
 pub mod TypeListProof
 pub mod InvocationProof
 pub mod TailProof
+pub mod AccessProof
+pub mod SuffixAgreement
 pub mod Induction

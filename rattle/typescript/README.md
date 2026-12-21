@@ -1062,6 +1062,12 @@ continuation. It proves agreement on where the chain stops, whether to parse ano
 suffix, and which errors take precedence. Swapping the two diagnostic codes for
 a missing optional call after type argument selection failed verification.
 
+[AccessProof](specs/AccessProof.antt) and [SuffixAgreement](specs/SuffixAgreement.antt)
+prove agreement on a whole chain iteration. This includes the optional access token,
+private names, the decorator restriction on indexing, line breaks before non-null
+assertions, and the final wrapper for a heritage clause. Reporting 1209 in place of
+18030 on optional access to a private name failed the chain proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

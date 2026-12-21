@@ -7,12 +7,12 @@ from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, C
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
 use Rattle.seedbed_typescript.specs.ItemsProof as items
 
-abbrev Invocation : Mark → ℕ → Clause → Action
+abbrev pub Invocation : Mark → ℕ → Clause → Action
 Invocation m k f mode p b r = (x : Parser) × (u : Step) × f mode p x u ×
     b ≡ elim u [ | Ok _ ↦ close m k x | Err _ ↦ x ] ×
     r ≡ elim u [ | Ok _ ↦ Ok true | Err e ↦ Err e ]
 
-same : (m : Mark) (k : ℕ) {f : Clause} → Agrees f → Same (Invocation m k f)
+pub same : (m : Mark) (k : ℕ) {f : Clause} → Agrees f → Same (Invocation m k f)
 same _ _ agree p _ _ _ _ l u =
     grind only (agree p l.0 u.0 l.1 u.1 l.2 u.2, l.3, u.3, l.4, u.4)
 
