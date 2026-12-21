@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { compilerAnchors } from './anchors.mjs'
+import { scannerGoals } from './scanner.mjs'
 
 const compilerPhases = new Map([
   ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'initial'], ['checker.ts', 'check'],
@@ -29,8 +30,8 @@ function checkEdges(id, modes, edges, rules) {
     assert.ok(parts.every(part => ['look', 'attempt', 'cut', 'many', 'guard'].includes(part)),
       `Invalid edge prefix ${edge} in ${id}`)
     if (target.includes('.')) {
-      assert.match(target, /^(?:normal|regex|typeDelimiter|jsxTag)\.[a-z][a-zA-Z0-9]*$/,
-        `Invalid token edge ${edge} in ${id}`)
+      const token = /^([a-z][a-zA-Z0-9]*)\.[a-z][a-zA-Z0-9]*$/.exec(target)
+      assert.ok(token && scannerGoals.includes(token[1]), `Invalid token edge ${edge} in ${id}`)
       continue
     }
     assert.match(target, /^[a-z][a-z0-9_]*$/, `Invalid rule edge ${edge} in ${id}`)

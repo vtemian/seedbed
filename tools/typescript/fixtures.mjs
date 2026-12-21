@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
-import { scannerDiagnostics } from './scanner.mjs'
+import { scannerDiagnostics, scannerGoals } from './scanner.mjs'
 
 const root = resolve(import.meta.dirname, '../../crates/seedbed_typescript')
 const fixture = /^([a-z][a-z0-9_]*)\/([a-z][a-z0-9_]*)__([1-9][0-9]*)\.(tsx?|[mc]ts|d\.[mc]?ts|d\.[a-z0-9_-]+\.ts)$/
@@ -30,7 +30,7 @@ export function scanCases(table, paths, alternatives, only = '') {
     assert.ok(alternatives.get(alternative)?.includes(mode), `Unknown alternative for ${mode} in ${line}`)
     assert.match(byte, /^(?:0|[1-9][0-9]*)$/)
     assert.ok(Number.isSafeInteger(Number(byte)), line)
-    assert.ok(['normal', 'regex', 'typeDelimiter', 'jsxTag'].includes(goal), line)
+    assert.ok(scannerGoals.includes(goal), line)
     assert.match(expected, /^(?:[a-z][a-zA-Z]*@[0-9]+:[0-9]+|error:[a-z][a-zA-Z]*@[0-9]+)$/)
     const key = `${path}:${byte}:${goal}`
     assert.ok(!seen.has(key), `Duplicate scanner request ${key}`)

@@ -5,10 +5,17 @@ import { sourceView } from './source.mjs'
 import { stringDiagnostics } from './string.mjs'
 
 const k = ts.SyntaxKind
+export const scannerGoals = Object.freeze([
+  'normal', 'regex', 'typeDelimiter', 'jsxTag',
+  'templateStart', 'templateContinuation', 'taggedTemplateContinuation',
+])
+
 const tokens = {
   [k.Identifier]: 'identifier', [k.PrivateIdentifier]: 'privateIdentifier',
   [k.NumericLiteral]: 'numericLiteral', [k.BigIntLiteral]: 'bigIntLiteral',
   [k.StringLiteral]: 'stringLiteral', [k.RegularExpressionLiteral]: 'regex',
+  [k.NoSubstitutionTemplateLiteral]: 'noSubstitutionTemplateLiteral', [k.TemplateHead]: 'templateHead',
+  [k.TemplateMiddle]: 'templateMiddle', [k.TemplateTail]: 'templateTail',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
   [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBracketToken]: 'leftBracket', [k.CloseBracketToken]: 'rightBracket',
@@ -119,8 +126,14 @@ export function scannerOracle(file, view) {
     if (goal === 'normal') kind = s.reScanGreaterToken()
     else if (goal === 'regex') kind = s.reScanSlashToken()
     else if (goal === 'jsxTag') kind = s.scanJsxIdentifier()
-    else {
-      assert.equal(goal, 'typeDelimiter', `Unknown lexical goal ${goal}`)
+    else if (goal === 'templateStart') {
+      if ((kind === k.TemplateHead || kind === k.NoSubstitutionTemplateLiteral) &&
+          (s.getTokenFlags() & ts.TokenFlags.ContainsInvalidEscape)) {
+        kind = s.reScanTemplateToken(false)
+      }
+    } else if (goal === 'templateContinuation' || goal === 'taggedTemplateContinuation') {
+      if (kind === k.CloseBraceToken) kind = s.reScanTemplateToken(goal === 'taggedTemplateContinuation')
+    } else if (goal === 'typeDelimiter') {
       if (kind === k.LessThanLessThanToken) kind = s.reScanLessThanToken()
       else if (kind === k.QuestionQuestionToken) kind = s.reScanQuestionToken()
       else if (kind === k.AsteriskEqualsToken) {
@@ -128,7 +141,7 @@ export function scannerOracle(file, view) {
         assert.equal(s.getTokenText(), '*')
         kind = k.AsteriskToken
       }
-    }
+    } else assert.fail(`Unknown lexical goal ${goal}`)
     if (error) return error
     assert.ok(tokens[kind], `Unsupported scanner token ${kind}`)
     const start = s.getTokenStart()

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerGoals, scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { scanTemplate } from './template.mjs'
 
@@ -21,6 +22,37 @@ function isTagged(node) {
 }
 
 for (const name of ['template.ts', 'template.tsx']) {
+  function goals(raw, ordinary, overrides = {}) {
+    const file = parse(name, 'x;/*🍐*/\n' + raw)
+    const scan = scannerOracle(file, sourceView(file))
+    for (const goal of scannerGoals) {
+      assert.equal(scan(2, goal), overrides[goal] ?? ordinary, `${name} ${goal} ${raw}`)
+    }
+  }
+  function token(kind, stop, ...flags) {
+    return [kind, 11, stop, 1, 'blockComment@2:10:0,lineTerminator@10:11', ...flags].join('\t')
+  }
+  function continuation(raw, strict, tagged = strict) {
+    goals(raw, token('rightBrace', 12), {
+      templateContinuation: strict, taggedTemplateContinuation: tagged,
+    })
+  }
+
+  const invalid = 'error\tnonOctalDecimalEscape\t12'
+  goals('`\\u0041${x}', token('templateHead', 20, 1, 0))
+  goals('`\\x41\\u0041\\u{42}`', token('noSubstitutionTemplateLiteral', 29, 1, 1))
+  goals('`\\8`', token('noSubstitutionTemplateLiteral', 15), { templateStart: invalid })
+  goals('`\\8${', token('templateHead', 16), { templateStart: invalid })
+  goals('`\\x', 'error\tunterminatedTemplate\t14')
+  continuation('}\\u{42}${', token('templateMiddle', 20, 0, 1))
+  continuation('}\\u0041\\u{42}`', token('templateTail', 25, 1, 1))
+  continuation('}/*b*/🍐`', token('templateTail', 22))
+  continuation('}\\8`', invalid, token('templateTail', 15))
+  continuation('}\\8${', invalid, token('templateMiddle', 16))
+  continuation('}\\8', invalid, 'error\tunterminatedTemplate\t14')
+  continuation('}\\u{12', 'error\tunexpectedEndOfText\t17', 'error\tunterminatedTemplate\t17')
+  goals('>>', token('greater', 12), { normal: token('rightShift', 13) })
+
   function check(text, ...expected) {
     const file = parse(name, prefix + text)
     const view = sourceView(file)
