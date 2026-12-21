@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Functional as functional };
+ghost { use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
@@ -237,6 +238,7 @@ fn starts_declaration(p: &Parser) -> bool
 pub(super) fn parse_block(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.block p.old p.new result }
     ensures run { links.Run (links.block p.old p.new result) }
+    ensures agreement { blockRuns.Agreement p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 242 p.new }

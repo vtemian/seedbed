@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Statements as rules
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Depth as budget
 use Rattle.seedbed_typescript.specs.BlockProof as blocks
+use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns
 use Rattle.seedbed_typescript.specs.StatementProof as statements
 use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
@@ -186,3 +187,28 @@ pub check-parse_checked-returns-in_err-nodes-clause-alternatives :
     needs.check-parse_checked-returns-in_err-nodes-clause-alternatives-goal
 check-parse_checked-returns-in_err-nodes-clause-alternatives known =
     agreement.check-agrees {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
+
+pub parser-statement-parse_block-returns-clause-agreement :
+    needs.parser-statement-parse_block-returns-clause-agreement-goal
+parser-statement-parse_block-returns-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-expect-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-parse_statement-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-progress-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-progress-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-progress-clause-run known)

@@ -58,3 +58,4 @@ pub mod Functional
 pub mod SequenceProof
 pub mod PredictionProof
 pub mod DispatchProof
+pub mod BlockAgreement

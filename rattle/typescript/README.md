@@ -649,6 +649,15 @@ each operand and the positions used by the progress check. Reversing
 the stalled-step inequality broke both the conversion and the proof
 that a stalled step cannot also advance.
 
+[BlockAgreement.Agreement](specs/BlockAgreement.antt) applies to
+`parse_block` with arbitrary contents. It turns the actual run into
+an ordered list of statement calls, including a final failure or
+stalled call. Agreement for just those calls determines the full
+parser state and status. Missing braces, an empty body and a missing
+closer at EOF are covered. Changing strict progress to allow an
+unchanged offset broke the comparison of a stalled and a continuing
+parse. Agreement of arbitrary nested statements remains open.
+
 [StatementProof.Agrees](specs/StatementProof.antt) requires both public
 entry points to return the unique tree for any file in this grammar
 with a derivation at depth budget 256 or less. The induction compiles
