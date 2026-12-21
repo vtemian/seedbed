@@ -621,6 +621,15 @@ including lookahead after `import`. Exhaustion propagates. An ordinary
 rejection restores the full state before the attempt. Restoring just
 the previous end offset broke agreement.
 
+[InfixProof](specs/InfixProof.antt) compares successes and failures
+in the same relation at each precedence level. Both runs must agree
+on the longest operator starting with `>`, whether the chain continues,
+and whether to read a type after `as` or `satisfies`. A binary operator
+determines the exact minimum precedence for its right operand.
+Allowing any smaller minimum broke agreement. [LoopProof](specs/LoopProof.antt)
+compares the two loops through normal termination, errors, stalled steps
+and further iterations.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

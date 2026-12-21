@@ -10,7 +10,7 @@ use Rattle.seedbed_typescript.specs.SequenceProof as commas
 abbrev Unique : {A : Type 0} → (Parser → Parser → A → Goal) → Parser → Parser → A → Type 0
 Unique {A} f a b r = (c : Parser) (s : A) → Run (f a c s) → b ≡ c × r ≡ s
 
-abbrev binary : ℕ → Rule
+abbrev pub binary : ℕ → Rule
 binary min a b (Ok _) = links.precedence min a b
 binary min a b (Err e) = links.rejected-infix min a b e
 
@@ -36,8 +36,8 @@ Contract (links.template tagged a b r) _ = Fixed (links.template tagged) a b r
 Contract (links.seq true a b r) mode = Proved mode (Fixed (links.seq true) a b r)
 Contract (links.seq false a b _) mode = Proved mode (commas.Prefix (Fixed links.operand) a b)
 Contract (links.arrow m async a b r) _ = Fixed (links.arrow m async) a b r
-Contract (links.precedence min a b) _ = Fixed (binary min) a b (Ok tt)
-Contract (links.rejected-infix min a b e) _ = Fixed (binary min) a b (Err e)
+Contract (links.precedence min a b) mode = Proved mode (Fixed (binary min) a b (Ok tt))
+Contract (links.rejected-infix min a b e) mode = Proved mode (Fixed (binary min) a b (Err e))
 Contract (links.unary-expression a b r) _ = Fixed links.unary-expression a b r
 Contract (links.chain ctor heritage deco a b r) _ = Fixed (links.chain ctor heritage deco) a b r
 Contract (links.decoration a b r) _ = Fixed links.decoration a b r
