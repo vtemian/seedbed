@@ -2,9 +2,9 @@ from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use
     ℕ, true, false, Ok, Err, cond, eqb, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use depth-limit, mark, close, Step, Skip, Expect
-from Rattle.seedbed_typescript.specs.Atoms use LeftSide
-from Rattle.seedbed_typescript.specs.Prediction use Operand
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, mark, close, Step, Skip, Expect, Reject
+from Rattle.seedbed_typescript.specs.Atoms use LeftSide, JsxStart, Body
+from Rattle.seedbed_typescript.specs.Prediction use Operand, Nth
 from Rattle.seedbed_typescript.specs.Types use Entry
 
 abbrev pub Update : ℕ → Type 0
@@ -38,11 +38,21 @@ pub data Head (a : Parser) : ℕ → Parser → Type 0 where
 abbrev pub Power : Parser → Parser → Type 0
 Power a x = x.token.kind ≡ 43 × ¬ (Update a.token.kind)
 
+abbrev pub Tag : ℕ → Type 0
+Tag k = (k ≡ 32) ⊎ (80 ≤ k)
+
+abbrev pub Plain : Parser → Type 0
+Plain a = Choose a 0 × ¬ (JsxStart a)
+
 abbrev pub Base : Parser → Parser → Type 0
-Base a x = Choose a 0 × LeftSide false a x (Ok tt)
+Base a x = Plain a × LeftSide false a x (Ok tt)
 
 pub data Derive : Parser → Parser → Step → Type 0 where
-    left-error : {a b : Parser} {e : Diagnostic} → Choose a 0 → LeftSide false a b (Err e) → Derive a b (Err e)
+    jsx : {a b : Parser} {r : Step} {n : ℕ} → Choose a 0 → JsxStart a → Nth a 1 n → Tag n →
+        Body a b r → Derive a b r
+    invalid-tag : {a b : Parser} {e : Diagnostic} {n : ℕ} → Choose a 0 → JsxStart a → Nth a 1 n →
+        ¬ (Tag n) → Reject 1109 a b e → Derive a b (Err e)
+    left-error : {a b : Parser} {e : Diagnostic} → Plain a → LeftSide false a b (Err e) → Derive a b (Err e)
     bare : {a b : Parser} → Base a b → ¬ (Postfix b) → Derive a b (Ok tt)
     postfix : {a x y b : Parser} → Base a x → Postfix x → Skip x y →
         b ≡ close (mark a) 226 y → Derive a b (Ok tt)

@@ -38,7 +38,7 @@ Unsupported ctor a n =
     let k = a.token.kind in
     ¬ (Leaf k) × ¬ (Bindable k) × ¬ (k ≡ 108) × ¬ (k ≡ 105) × ¬ (k ≡ 21) × ¬ (k ≡ 23) ×
     ¬ (k ≡ 19) × ¬ (k ≡ 100) × ¬ (k ≡ 86) × ¬ (k ≡ 44) × ¬ (k ≡ 69) × ¬ (k ≡ 16) ×
-    ¬ (k ≡ 15) × ¬ (k ≡ 60) × ¬ (k ≡ 30 × a.tsx ≡ true) ×
+    ¬ (k ≡ 15) × ¬ (k ≡ 60) ×
     (k ≡ 102 → ctor ≡ false × Nth a 1 n × ¬ (Import n) × ¬ (n ≡ 25))
 
 abbrev pub Body : Parser → Parser → Step → Type 0
@@ -179,7 +179,6 @@ pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
         (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
     template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary ctor a b r
     regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Primary ctor a b r
-    jsx : {b : Parser} {r : Step} → JsxStart a → Body a b r → Primary ctor a b r
     reserved : {b : Parser} {e : Diagnostic} →
         (a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true) →
         Reject 1109 a b e → Primary ctor a b (Err e)

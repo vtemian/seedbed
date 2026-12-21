@@ -748,7 +748,6 @@ PrimaryCalls _ {a = a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a 
 PrimaryCalls _ {a = a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
 PrimaryCalls _ {a = a} (atoms.template {b} {r} _ _) = one (template false a b r)
 PrimaryCalls _ (atoms.regex _ _) = empty
-PrimaryCalls _ {a = a} (atoms.jsx {b} {r} _ _) = one (jsx-element a b r)
 PrimaryCalls _ (atoms.reserved _ _) = empty
 PrimaryCalls _ (atoms.name _ _) = empty
 PrimaryCalls _ (atoms.invalid _ _) = empty
@@ -833,6 +832,8 @@ UnaryHeadCalls (unary.operator _ _ _) = empty
 UnaryHeadCalls (unary.assertion {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
 
 abbrev pub UnaryCalls : {a b : Parser} {r : Step} → unary.Derive a b r → Calls
+UnaryCalls (unary.jsx {a} {b} {r} _ _ _ _ _) = one (jsx-element a b r)
+UnaryCalls (unary.invalid-tag _ _ _ _ _) = empty
 UnaryCalls (unary.left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))
 UnaryCalls (unary.bare {a} {b} _ _) = one (chain false false false a b (Ok tt))
 UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false false a x (Ok tt))

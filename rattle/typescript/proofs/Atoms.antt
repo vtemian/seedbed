@@ -129,11 +129,6 @@ pub parser-expression-parse_primary-returns-in_15-clause-derivation :
 parser-expression-parse_primary-returns-in_15-clause-derivation known =
     (rule.template (grind) (grind with_elements), grind)
 
-pub parser-expression-parse_primary-returns-then-tsx-clause-derivation :
-    needs.parser-expression-parse_primary-returns-then-tsx-clause-derivation-goal
-parser-expression-parse_primary-returns-then-tsx-clause-derivation known =
-    (rule.jsx (grind) (grind with_elements), grind)
-
 pub parser-expression-parse_primary-returns-then-in_async-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-in_async-clause-derivation-goal
 parser-expression-parse_primary-returns-then-in_async-clause-derivation known =

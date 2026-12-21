@@ -70,3 +70,15 @@ pub parser-expression-parse_unary-returns-2-clause-derivation :
     needs.parser-expression-parse_unary-returns-2-clause-derivation-goal
 parser-expression-parse_unary-returns-2-clause-derivation known =
     links.checked-unary (rule.prefix {x = known.borrow-parse_unary.new} known.prove-2.0 (grind) (grind) (grind) (grind)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-then-next-ne32-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-next-ne32-clause-derivation-goal
+parser-expression-parse_unary-returns-then-next-ne32-clause-derivation known =
+    links.checked-unary (rule.invalid-tag {n = known.nth-next.result}
+        (grind) (grind) known.nth-next.ensures.trace (grind) (grind)) tt
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-derivation-goal
+parser-expression-parse_unary-returns-then-tsx-clause-derivation known =
+    links.checked-unary (rule.jsx {n = known.nth-next.result}
+        (grind) (grind) known.nth-next.ensures.trace (grind) (grind with_elements)) (grind)

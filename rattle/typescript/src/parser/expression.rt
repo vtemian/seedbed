@@ -341,7 +341,14 @@ fn parse_unary(p: &mut Parser) -> Step
         TYPE_OF_KW => TYPE_OF_EXPRESSION,
         VOID_KW => VOID_EXPRESSION,
         AWAIT_KW if p.in_async || contextual_operand(p) => AWAIT_EXPRESSION,
-        LESS_THAN if !p.tsx => TYPE_ASSERTION_EXPRESSION,
+        LESS_THAN if p.tsx => {
+            let next = p.nth(1);
+            if next < IDENTIFIER && next != GREATER_THAN {
+                return Err(p.fail(1109));
+            }
+            return parse_jsx(p);
+        }
+        LESS_THAN => TYPE_ASSERTION_EXPRESSION,
         PLUS | MINUS | EXCLAMATION | TILDE | PLUS_PLUS | MINUS_MINUS => PREFIX_UNARY_EXPRESSION,
         _ => {
             parse_left(p, false)?;
@@ -875,7 +882,6 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         }
         SLASH | SLASH_EQUALS => return parse_regex(p),
         TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => return parse_template(p, false),
-        LESS_THAN if p.tsx => return parse_jsx(p),
         AWAIT_KW if p.in_async => return Err(p.fail(1109)),
         YIELD_KW if p.generator => return Err(p.fail(1109)),
         IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),

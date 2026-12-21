@@ -1362,6 +1362,26 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, expr] of ['super', 'super!', 'super?.x', 'import'].entries()) {
       example('constructor-control-' + i, 'x = ' + expr + ';', 1)
     }
+    const jsxFollowers = ['.x', '[z]', '!', '?.x', '++', '--', '()', '`x`']
+    const jsxValues = ['as T', 'satisfies T', '+ 1', '** 2', '&& <B/>', '? <B/> : <C/>', '=== 0']
+    for (const [i, tag] of ['<A/>', '<A></A>', '<></>'].entries()) {
+      for (const [j, tail] of jsxFollowers.entries()) {
+        example('jsx-chain-' + i + '-' + j, 'x = ' + tag + tail + ';', 1, '.tsx')
+        example('jsx-group-' + i + '-' + j, 'x = (' + tag + ')' + tail + ';', 0, '.tsx')
+      }
+      for (const [j, tail] of jsxValues.entries()) {
+        example('jsx-infix-' + i + '-' + j, 'x = ' + tag + ' ' + tail + ';', 0, '.tsx')
+      }
+      for (const [j, prefix] of ['new ', '++', '--'].entries()) {
+        example('jsx-target-' + i + '-' + j, 'x = ' + prefix + tag + ';', 1, '.tsx')
+        example('jsx-paren-' + i + '-' + j, 'x = ' + prefix + '(' + tag + ');', 0, '.tsx')
+      }
+    }
+    const tags = ['#foo/>', 'this/>', 'true/>', ' A/>', 'default/>', '></>', '/* c */A/>']
+    const badTags = ['1/>', '@A/>', ' /A>', '/A>', '', '.', '<A/>>', '=A/>', '"A"/>', '!A/>', ' A.x.></A>']
+    for (const [i, tag] of [...tags, ...badTags].entries()) {
+      example('jsx-opener-' + i, 'x = <' + tag + ';', Number(i >= tags.length), '.tsx')
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

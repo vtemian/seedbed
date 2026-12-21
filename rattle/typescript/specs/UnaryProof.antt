@@ -1,8 +1,9 @@
 from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, enter, depth-limit
-from Rattle.seedbed_typescript.specs.Prediction use Operand
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, enter, depth-limit, issue
+from Rattle.seedbed_typescript.specs.Prediction use Operand, Nth
+from Rattle.seedbed_typescript.specs.Atoms use JsxStart
 from Rattle.seedbed_typescript.specs.Unary use Choose, Start, Postfix, Power, Derive
 from Rattle.seedbed_typescript.specs.Links use Goal, Need, Needs, node, typed, chain, UnaryHeadCalls
 from Rattle.seedbed_typescript.specs.Obligations use Advance
@@ -40,11 +41,27 @@ post _ _ _ _ _ _ (_, inl x) (_, inr y) = absurd (x.0 y.0)
 post _ _ _ _ _ _ (_, inr x) (_, inl y) = absurd (y.0 x.0)
 post _ p _ _ _ _ (u, inr x) (v, inr y) = grind only (u, v, move.skip {a = p} x.2 y.2, x.3, y.3)
 
+abbrev StartTag : Clause
+StartTag mode a b r =
+    (n : ℕ) × Nth a 1 n ×
+    ((op.Tag n × Evidence mode (links.jsx-element a b r)) ⊎ (¬ (op.Tag n) × b ≡ a × r ≡ Err (issue a.token 1109)))
+
+tag : Agrees StartTag
+tag _ _ c _ s (_, _, inl x) (_, _, inl y) = x.1 c s y.1
+tag a _ _ _ _ (_, l, inl x) (_, u, inr y) = absurd (y.0 (rw (← move.nth {p = a} l u) x.0))
+tag a _ _ _ _ (_, l, inr x) (_, u, inl y) = absurd (x.0 (rw (move.nth {p = a} l u) y.0))
+tag _ _ _ _ _ (_, _, inr x) (_, _, inr y) = grind only (x, y)
+
 abbrev Base : Parser → Clause
-Base a = Then (Call (chain false false false)) (Post a)
+Base a mode p b r = (JsxStart a × StartTag mode p b r) ⊎
+    (¬ (JsxStart a) × Then (Call (chain false false false)) (Post a) mode p b r)
 
 base : (a : Parser) → Agrees (Base a)
-base a = bind {f = Call (chain false false false)} {g = Post a} (λ _ _ j _ z h d. h j z d) (post a)
+base _ p b c r s (inl x) (inl y) = tag p b c r s x.1 y.1
+base _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+base _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+base a p b c r s (inr x) (inr y) =
+    bind {f = Call (chain false false false)} {g = Post a} (λ _ _ j _ z h d. h j z d) (post a) p b c r s x.1 y.1
 
 abbrev Assertion : Clause
 Assertion = Then (Token 30) (Then (Call (typed true)) (Token 32))
@@ -114,9 +131,13 @@ first _ (op.assertion h left _ right) child = (h, inr (refl, next left (next (ch
 
 plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Derive a b r) →
     ((g : Goal) → Needs (links.unary-expression a b r) d g → Evidence mode g) → Plan mode a b r
-plan _ (op.left-error h _) child = inl (h, stop (child _ refl))
-plan _ (op.bare d h) child = inl (d.0, next (child _ refl) (refl, inl (h, refl)))
-plan _ (op.postfix {y = y} d h step eq) child = inl (d.0, next (child _ refl) (refl, inr (h, y, step, eq)))
+plan _ (op.jsx {n = n} h start look name _) child = inl (h, inl (start, (n, look, inl (name, child _ refl))))
+plan _ (op.invalid-tag {n = n} h start look bad e) _ =
+    inl (h, inl (start, (n, look, inr (bad, e.0, grind only (e.1)))))
+plan _ (op.left-error h _) child = inl (h.0, inr (h.1, stop (child _ refl)))
+plan _ (op.bare d h) child = inl (d.0.0, inr (d.0.1, next (child _ refl) (refl, inl (h, refl))))
+plan _ (op.postfix {y = y} d h step eq) child =
+    inl (d.0.0, inr (d.0.1, next (child _ refl) (refl, inr (h, y, step, eq))))
 plan _ (op.depth {k = k} d h ge eq e) _ = inr (inl (k, d, h, ge, eq, grind only (e)))
 plan _ (op.type-error h left _) child = inr (inr (217, h, stop (inr (refl, next left (stop (child _ refl))))))
 plan _ (op.greater-error h left _ right) child =
