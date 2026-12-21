@@ -38,14 +38,14 @@ the proof terms. The two sequence modes count as one constructor.
 
 | Contract | Count |
 | --- | ---: |
-| Induction step | 26 |
-| Agreement still required | 26 |
+| Induction step | 28 |
+| Agreement still required | 24 |
 | Trivial conclusion | 2 |
 | All | 54 |
 
-**Induction step** — `probe`, `doc-value`, `doc-parameter`, `type-arguments`, `annotation`, `seq`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `expression`, `condition`, `jump`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Induction step** — `probe`, `doc-value`, `doc-parameter`, `type-arguments`, `annotation`, `seq`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `expression`, `condition`, `jump`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
-**Agreement still required** — `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `chain`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `iteration`, `selection`
+**Agreement still required** — `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `chain`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `iteration`, `selection`
 
 **Trivial conclusion** — `cases`, `clause`
 

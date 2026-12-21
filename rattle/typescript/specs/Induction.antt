@@ -22,6 +22,7 @@ use Rattle.seedbed_typescript.specs.ProbeProof as probes
 use Rattle.seedbed_typescript.specs.InfixProof as infixes
 use Rattle.seedbed_typescript.specs.UnaryProof as unary
 use Rattle.seedbed_typescript.specs.DecoratorProof as decorators
+use Rattle.seedbed_typescript.specs.ModifierProof as mods
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -95,8 +96,8 @@ step (links.rejected-infix min a b e) = infixes.rejected-infix min a b e
 step (links.unary-expression a b r) = unary.unary-expression a b r
 step (links.chain _ _ _ _ _ _) = λ _ _ h. h
 step (links.decoration a b r) = decorators.decoration a b r
-step (links.modifiers _ _ _ _) = λ _ _ h. h
-step (links.summary _ _ _ _) = λ _ _ h. h
+step (links.modifiers member a b r) = mods.modifiers member a b r
+step (links.summary member a b r) = mods.summary member a b r
 step (links.declaration _ _ _) = λ _ _ h. h
 step (links.import-statement _ _ _ _) = λ _ _ h. h
 step (links.export-statement _ _ _ _) = λ _ _ h. h

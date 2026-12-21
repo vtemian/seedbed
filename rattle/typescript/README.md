@@ -644,6 +644,13 @@ missing class can take priority over a later modifier error. Requiring
 the original diagnostic only at `class` when no earlier error applies
 broke agreement on the other tokens.
 
+[ModifierLook](specs/ModifierLook.antt) compares the lookahead for
+`export default`, `const` and static blocks. [ModifierProof](specs/ModifierProof.antt)
+tracks the decorator phase, whether `static` was seen and all four
+flags. The shorter modifier result projects just the async flag.
+Checking for a duplicate `const` in place of a duplicate `static`
+broke the proof that stopping excludes another modifier.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

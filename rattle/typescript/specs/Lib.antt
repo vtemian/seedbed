@@ -76,4 +76,6 @@ pub mod LoopProof
 pub mod InfixProof
 pub mod UnaryProof
 pub mod DecoratorProof
+pub mod ModifierLook
+pub mod ModifierProof
 pub mod Induction
