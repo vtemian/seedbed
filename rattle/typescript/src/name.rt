@@ -7,6 +7,7 @@ use crate::Token;
 
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Escapes as escapes };
+ghost { use Rattle.seedbed_typescript.specs.Spelling as spelling };
 
 #[total]
 pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize)
@@ -115,7 +116,7 @@ pub(crate) fn allowed(c: u32, first: bool) -> bool
 #[total]
 fn word(s: &[u8], start: usize, end: usize) -> usize
     requires { start ≤ end × end ≤ length s.now }
-    ensures spelling { identifier.Word s.now start end result }
+    ensures spelling { spelling.Exact s.now start end result }
     ensures { 80 ≤ result × result ≤ 166 }
 {
     let mut i = start;
