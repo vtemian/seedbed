@@ -654,7 +654,7 @@ def finish(target):
           | inr quiet ↦ inr (grind only quiet.if-line_has_token.is,
               elim quiet.if-ends_inside_a_line.branch [
                 | inl add ↦ inl (grind only (quiet.ends_inside_a_line.ensures.model.1, add.if-ends_inside_a_line.is),
-                    grind default_tactic)
+                    grind default_tactic, grind default_tactic)
                 | inr skip ↦ inr (grind only (quiet.ends_inside_a_line.ensures.model.1, skip.if-ends_inside_a_line.is),
                     grind only (quiet.state-is, skip.state-is))
               ])
@@ -667,7 +667,8 @@ def finish(target):
         "-in_err-strings_closed": "(inl (known.in_err-strings_closed.field-0, grind default_tactic, refl))",
         "-then-depth-gt0": "(inr (grind default_tactic, inl (grind default_tactic, grind default_tactic)))",
         "-in_err-lex_dedents": later + "\n        inl (known.in_err-lex_dedents.field-0, grind default_tactic, refl))))",
-        "": later + "\n        inr (known.borrow-push-2.new, grind default_tactic, grind default_tactic, refl))))",
+        "": later + """
+        inr (known.borrow-push-2.new, grind default_tactic, grind default_tactic, refl, grind default_tactic))))""",
     }
     paths(target, "lexer", "finish", "fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>",
           "Finish", "Checked", "finish_lexer", tuple(branch for branch in evidence if branch), ("source.now", "state"),
@@ -776,7 +777,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines")
     for module in modules:

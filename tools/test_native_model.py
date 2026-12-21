@@ -440,7 +440,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("elim known.if-line_has_token.branch"), 2)
         self.assertEqual(proof.count("elim quiet.if-ends_inside_a_line.branch"), 2)
         self.assertEqual(proof.count("known.borrow-lex_dedents.new, known.lex_dedents.result"), 2)
-        self.assertIn("inr (known.borrow-push-2.new,", proof)
+        self.assertIn("inr (known.borrow-push-2.new, grind default_tactic, grind default_tactic, "
+                      "refl, grind default_tactic)", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
     def test_token_emission_uses_the_state_returned_by_push(self):

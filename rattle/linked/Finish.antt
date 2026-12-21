@@ -26,7 +26,8 @@ from Rattle.seedbed_python.specs.Capacity use token_room
 from Rattle.seedbed_python.specs.Comments use byte_code, raw
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.DedentLoop use Reserve
-from Rattle.seedbed_python.specs.Emission use Push, Room
+from Rattle.seedbed_python.specs.Emission use Push, Room, added
+from Rattle.seedbed_python.specs.EndMarker use Clean, Done, implicit_line, complete
 from Rattle.seedbed_python.specs.Items use slice_size
 from Rattle.seedbed_python.specs.LexerStart use column
 from Rattle.seedbed_python.specs.Restore use Fits
@@ -60,7 +61,8 @@ abbrev pub Line : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
 Line xs old mid =
     ((old.line_has_token ≡ true) × Push old mid rt.Newline (length xs) (length xs)) ⊎
     ((old.line_has_token ≡ false) ×
-        ((implicit.Exact xs true × Push old mid rt.NonLogicalNewline (length xs) (length xs)) ⊎
+        ((implicit.Exact xs true × Push old mid rt.NonLogicalNewline (length xs) (length xs) ×
+            (mid ≡ added old rt.NonLogicalNewline (length xs) (length xs))) ⊎
          (implicit.Exact xs false × (mid ≡ old))))
 
 abbrev CanWrite : rt.lexer-Lexer → State → Type 0
@@ -120,7 +122,8 @@ resume i v = bind ⦃cα = model.closed-61a308bdb7f1⦄ ⦃cβ = tokens⦄
 abbrev pub Last : rt.lexer-Lexer → ℕ → checked.Native → Native → Type 0
 Last t n d r =
     ((e : rt.error-LexError) × (d ≡ Err e) × (r ≡ Err e)) ⊎
-    ((u : rt.lexer-Lexer) × (d ≡ Ok tt) × Push t u rt.EndOfFile n n × (r ≡ Ok u.tokens))
+    ((u : rt.lexer-Lexer) × (d ≡ Ok tt) × Push t u rt.EndOfFile n n × (r ≡ Ok u.tokens) ×
+        (u ≡ added t rt.EndOfFile n n))
 
 abbrev Ran : Run → Type 0
 Ran op = (v : model.closed-00febc3eacdf) × (op ≡ returned ⦃cα = tokens⦄ v)
@@ -216,7 +219,28 @@ Match xs old r = Fits old → (src : Bytes) (s : model.Lexer) → xs ≡ source 
     OnReturn tokens observe (finish src s) r
 
 abbrev pub Checked : List ℕ → rt.lexer-Lexer → Native → Type 0
-Checked xs old r = Exact xs old r × Match xs old r
+Checked xs old r = Exact xs old r × Match xs old r × (Clean old → Done r)
+
+clean_line : (xs : List ℕ) (old mid : rt.lexer-Lexer) → Clean old → Line xs old mid → Clean mid
+clean_line xs old mid clean (inl logical) = absurd (grind only (clean.2, logical.0))
+clean_line xs old mid clean (inr quiet) = elim quiet.1 [
+  | inl add ↦ implicit_line old mid (length xs) clean add.2
+  | inr skip ↦ grind only (skip.1, clean)
+]
+
+quiet_end : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (v : checked.Native) →
+    contexts.Closed old v → Case xs old r v → Clean old → Done r
+quiet_end xs old r v closed (inl bad) clean = absurd (grind only (clean.1, closed.0, bad.1))
+quiet_end xs old r v closed (inr ok) clean = elim ok.1 [
+  | inl bracket ↦ absurd (grind only (clean.0, bracket.0))
+  | inr tail ↦
+      let a = clean_line xs old tail.1 clean tail.4 in
+      let b = tail.6.2 a.3 a.4 in
+      elim tail.7 [
+        | inl bad ↦ absurd (grind only (b.1, bad.1))
+        | inr hit ↦ complete tail.2 hit.0 (length xs) r (grind only (a, b.0)) hit.4 hit.3
+      ]
+]
 
 conclude : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (v : checked.Native) →
     contexts.Closed old v → Case xs old r v → (src : Bytes) (s : model.Lexer) →
@@ -265,4 +289,5 @@ finish_lexer xs old r v closed h =
     let proof = conclude xs old r v closed h in
     ((λ permit src s same state. proof src s same state (inl permit)),
      (λ fits src s same state z path. exact tokens observe (finish src s) r
-        (proof src s same state (inr (fits, (z, path)))) z path))
+        (proof src s same state (inr (fits, (z, path)))) z path),
+     quiet_end xs old r v closed h)

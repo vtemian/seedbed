@@ -30,16 +30,17 @@ Permit limit origin op = Reserve limit origin ⊎
 
 unfoldable pub TrackDedents : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → Type 0
 TrackDedents origin now col pos =
-    (limit : ℕ) → limit ≤ Usize-max → Fits origin →
+    (origin.indent.tab_to_eight ≤ col.tab_to_eight → now ≡ origin) ×
+    ((limit : ℕ) → limit ≤ Usize-max → Fits origin →
     (s : model.Lexer) (c : model.Column) (i : Count) → origin ≡ project.lexer-Lexer s →
     col ≡ project.lexer-indentation-Column c → pos ≡ count i →
     Permit limit origin (lex_dedents s c i) →
     (t : model.Lexer) × (now ≡ project.lexer-Lexer t) × (lex_dedents s c i ≡ lex_dedents t c i) ×
-        Fits now × (Reserve limit origin → Reserve limit now)
+        Fits now × (Reserve limit origin → Reserve limit now))
 
 pub enter_dedents : (s : rt.lexer-Lexer) (c : rt.lexer-indentation-Column) (i : ℕ) → TrackDedents s s c i
 unfolding TrackDedents
-enter_dedents s c i limit bound fits x y j start col pos permit = (x, start, refl, fits, λ h. h)
+enter_dedents s c i = ((λ _. refl), λ limit bound fits x y j start col pos permit. (x, start, refl, fits, λ h. h))
 
 abbrev Run : {A : Type 0} → Coded A → Type 0
 Run {A} a = Computation A ⦃cα = a⦄
@@ -114,8 +115,9 @@ pub pop_indent : (origin s u t : rt.lexer-Lexer) (col : rt.lexer-indentation-Col
     TrackDedents origin s col pos → Restore s u → Push u t rt.Dedent pos pos →
     Change s u t col → TrackDedents origin t col pos
 unfolding TrackDedents Restore Push
-pop_indent origin s u t col pos prev restore append h limit bound fits start c i same column at permit =
-    let a = prev limit bound fits start c i same column at permit in
+pop_indent origin s u t col pos prev restore append h =
+    ((λ le. absurd (grind only (le, prev.0 le, h.0))), λ limit bound fits start c i same column at permit.
+    let a = prev.1 limit bound fits start c i same column at permit in
     let b = λ (reserve : Reserve limit origin). budget limit s u t col bound (a.4 reserve) h in
     let r = restore a.3 a.0 a.1 in
     let lt : count c.tab_to_eight < count a.0.indent.tab_to_eight = grind only (h.0, column, a.1) in
@@ -125,4 +127,4 @@ pop_indent origin s u t col pos prev restore append h limit bound fits start c i
           (λ v. lex_dedents_loop v c i) _ _ (lex_dedents_loop-eq_def a.0 c i) lt r.1 out.0 (sym a.2 ∙ out.1))
     ] in
     let e = append space r.0 model.TokenKind-dedent-con i i r.2 refl at at in
-    (e.0, e.2, a.2 ∙ pop a.0 r.0 e.0 c i lt r.1 e.1, h.1 a.3, λ reserve. (b reserve).1)
+    (e.0, e.2, a.2 ∙ pop a.0 r.0 e.0 c i lt r.1 e.1, h.1 a.3, λ reserve. (b reserve).1))

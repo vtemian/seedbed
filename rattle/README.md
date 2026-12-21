@@ -1030,6 +1030,14 @@ return, the proof derives space from each successful write instead.
 Both guarantees compare the entire returned list, including earlier
 tokens and the zero-width ranges of the final tokens.
 
+`linked/EndMarker.antt` gives a further result for a lexer with
+no open brackets or string contexts, both columns at zero, no
+token on the current line and an empty filtered stream. A final
+nonlogical newline preserves all these properties. When both
+columns match the target, the dedent loop takes no steps and
+returns success without changing the state. The final EOF is
+therefore the only token left after filtering.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

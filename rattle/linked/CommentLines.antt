@@ -3,14 +3,15 @@ use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Code use Special, special_covered, clear
 from Rattle.seedbed_python.specs.Declaration use Initial
 from Rattle.seedbed_python.specs.Lines use BreakAt, newline
-from Rattle.seedbed_python.specs.ParserInput use filtered, select, start
+from Rattle.seedbed_python.specs.EndMarker use Clean, discard
+from Rattle.seedbed_python.specs.ParserInput use filtered
 from Rattle.seedbed_python.specs.TextContext use mode
 from Rattle.seedbed_python.specs.TokenLoop use Covered, History
 from Rattle.seedbed_python.specs.Trivia use Effect
 from Rattle.seedbed_python.specs.Utf8Bytes use mark
 from RattleGenerated.Prelude use List, Bool, Ok, None, true, false, cond, length, inl, inr
-from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-none
-from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+from std.List use [], ◌∷◌, filter_map
+from std.Path use refl, sym, subst, ◌≡◌
 
 abbrev State : Type 0
 State = rt.lexer-Lexer
@@ -21,19 +22,8 @@ At xs i = i < length xs → Special xs i
 abbrev pub Lines : List ℕ → Type 0
 Lines xs = At xs (cond (mark xs) 3 0) × ((i : ℕ) → BreakAt xs i → At xs (i + newline xs i))
 
-abbrev pub Clean : State → Type 0
-Clean s = (s.depth ≡ 0) × (s.context_levels ≡ 0) × (s.line_has_token ≡ false) ×
-    (s.indent.tab_to_eight ≡ 0) × (s.indent.tab_as_one ≡ 0) × (filtered s.tokens ≡ [])
-
 abbrev pub Stable : List ℕ → State → Type 0
 Stable xs s = Clean s × At xs s.pos
-
-pub discard : (ts : List rt.token-Token) (t : rt.token-Token) → select t ≡ None → filtered ts ≡ [] →
-    filtered (ts ++ [ t ]) ≡ []
-discard ts t skip empty =
-    filter_map-append select ts [ t ] ∙
-      ap (λ rest. filtered ts ++ rest) (filter_map-cons-none select t [] skip ∙ start) ∙
-      append-nil (filtered ts) ∙ empty
 
 initial : (xs : List ℕ) (s : State) → Lines xs → Initial xs s → Stable xs s
 unfolding filter_map
