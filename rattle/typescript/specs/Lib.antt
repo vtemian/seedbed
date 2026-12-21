@@ -96,4 +96,5 @@ pub mod PropertyProof
 pub mod TemplateProof
 pub mod NamespaceProof
 pub mod BaseProof
+pub mod HeritageProof
 pub mod Induction

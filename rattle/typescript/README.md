@@ -768,6 +768,13 @@ additional type arguments fixes the output, including reuse of an
 existing expression with type arguments. Forcing heritage mode on
 the chain broke the proof for a rejected base.
 
+[HeritageProof](specs/HeritageProof.antt) follows both loops of
+`extends` and `implements`, including comma handling, failed bases,
+unexpected followers and stalled steps. Given agreement on each
+base's child calls, it determines the whole clause list. Allowing
+the cursor to stay put broke the proof that a stalled step excludes
+continuation.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
