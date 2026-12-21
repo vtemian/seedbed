@@ -146,11 +146,12 @@ TypeScript proofs. Record the required statement of each completed TypeScript op
 `lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
 the defining module and the allowed assumptions.
 
-The parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
+The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 306 alternatives across 75 rules, including the lexical rules and the duplicate
+three lists. `Spec.TypeScript.Full.grammar` defines eight more alternatives for
+semicolons. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
+tracks 314 alternatives across 79 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -702,6 +703,20 @@ that contain it, independently of the node kind.
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+Run `make ts-tree-probes` for the semicolon comparison. Determine whether
+an expression continues before invoking `terminator`. A written semicolon
+owns its leading trivia. `automatic_semicolon` peeks at the next token
+and leaves its trivia untouched. It accepts EOF, a closing brace or a
+preceding line break, including one in a block comment. After `do … while`,
+`do_while_terminator` also allows a same-line omission. Both `for_separator`
+positions in a classic `for` header require a written semicolon.
+
+The comparison supplies the byte where the enclosing production finishes
+its operand. It checks the full grammar's reply and committed tokens against
+`Initial.termination` and the compiler's statement or delimiter boundaries.
+The compiler parses a line break before `=>` and reports TS1200 later.
+After `throw`, a line break can leave a zero-width operand with later TS1142.
 
 ## Python architecture
 

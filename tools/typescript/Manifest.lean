@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Obligations
 import Spec.TypeScript.Checks
+import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Grammar
 import Spec.TypeScript.Graph
 import Spec.TypeScript.Lexical.Bodies
@@ -118,8 +119,9 @@ def main : IO Unit := do
   let mut rows := []
   for (key, rule) in inventory do
     let initial ← describeGrammar grammar rule
+    let full ← describeGrammar Full.grammar rule
     for a in rule.alts do
-      let (stage, calls) := parserEntry a.label initial {}
+      let (stage, calls) := parserEntry a.label initial full
       let checked := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
       let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
       let parsed := stage != "pending"

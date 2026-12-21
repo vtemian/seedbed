@@ -2,6 +2,7 @@ rule	result
 annotation	node
 arrow_function	node
 assignment_expression	node
+automatic_semicolon	terminator
 bigint	lexical
 binary_integer	lexical
 concise_body	node
@@ -11,11 +12,13 @@ contextual_word	lexical
 decimal_integer	lexical
 digits	lexical
 division_punctuator	lexical
+do_while_terminator	terminator
 duplicate_jsx_attribute	check
 escape_sequence	lexical
 exponent	lexical
 expression	node
 file	items
+for_separator	terminator
 fraction	lexical
 hex_escape	lexical
 hex_integer	lexical
@@ -61,6 +64,7 @@ template_escape	lexical
 template_head	lexical
 template_middle	lexical
 template_tail	lexical
+terminator	terminator
 trivia	lexical
 type	node
 type_arguments	delimited

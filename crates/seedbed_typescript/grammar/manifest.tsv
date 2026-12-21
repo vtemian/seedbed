@@ -3,6 +3,9 @@ annotation.colon	ts,tsx	43	initial	normal.colon,type
 arrow_function.generic	ts,tsx	33	initial	attempt:guard:type_parameters,attempt:parameter_list,attempt:normal.arrow,cut:concise_body
 assignment_expression.arrow	ts,tsx	31	initial	arrow_function
 assignment_expression.conditional	ts,tsx	31	initial	conditional_expression
+automatic_semicolon.close_brace	ts,tsx	19	full	guard:normal.peek
+automatic_semicolon.eof	ts,tsx	19	full	guard:normal.peek
+automatic_semicolon.line_break	ts,tsx	19	full	guard:normal.peek
 bigint.binary	ts,tsx	9	lexical	-
 bigint.decimal	ts,tsx	9	lexical	-
 bigint.hex	ts,tsx	9	lexical	-
@@ -60,6 +63,8 @@ digits.plain	ts,tsx	9	lexical	-
 digits.separated	ts,tsx	9	lexical	-
 division_punctuator.slash	ts,tsx	11	lexical	-
 division_punctuator.slash_assign	ts,tsx	11	lexical	-
+do_while_terminator.ordinary	ts,tsx	19	full	terminator
+do_while_terminator.same_line	ts,tsx	19	full	guard:normal.peek
 duplicate_jsx_attribute.repeated_name	tsx	70	check	-
 escape_sequence.braced	ts,tsx	10	lexical	-
 escape_sequence.continuation	ts,tsx	10	lexical	-
@@ -72,6 +77,7 @@ exponent.plus	ts,tsx	9	lexical	-
 exponent.unsigned	ts,tsx	9	lexical	-
 expression.assignment	ts,tsx	31	initial	assignment_expression
 file.elements	ts,tsx	18	initial	many:statement
+for_separator.explicit	ts,tsx	19	full	normal.semicolon
 fraction.digits	ts,tsx	9	lexical	-
 fraction.dot	ts,tsx	9	lexical	-
 hex_escape.two_digits	ts,tsx	10	lexical	-
@@ -272,6 +278,8 @@ template_middle.invalid_escape	ts,tsx	13	lexical	-
 template_middle.valid	ts,tsx	13	lexical	-
 template_tail.invalid_escape	ts,tsx	13	lexical	-
 template_tail.valid	ts,tsx	13	lexical	-
+terminator.automatic	ts,tsx	18	full	automatic_semicolon
+terminator.explicit	ts,tsx	18	full	normal.semicolon
 trivia.hashbang	ts,tsx	7	lexical	-
 trivia.line_terminator	ts,tsx	7	lexical	-
 trivia.multi_line_comment	ts,tsx	7	lexical	-

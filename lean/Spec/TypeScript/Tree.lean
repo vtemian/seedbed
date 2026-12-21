@@ -71,6 +71,7 @@ abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
   | .file => .items
+  | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator => .terminator
   | .type_arguments | .type_parameters | .parameter_list => .delimited
   | .duplicate_jsx_attribute => .check
   | .source_character | .utf8_sequence | .conflict_marker

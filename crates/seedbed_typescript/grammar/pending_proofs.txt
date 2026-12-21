@@ -1,3 +1,11 @@
+automatic_semicolon.close_brace
+automatic_semicolon.eof
+automatic_semicolon.line_break
 concise_body.block
+do_while_terminator.ordinary
+do_while_terminator.same_line
+for_separator.explicit
+terminator.automatic
+terminator.explicit
 type_assertion.angle
 type_parameter.constrained

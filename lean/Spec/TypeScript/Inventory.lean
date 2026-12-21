@@ -24,6 +24,7 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute
+  | terminator | automatic_semicolon | do_while_terminator | for_separator
   deriving DecidableEq
 
 inductive Modes where
@@ -99,6 +100,10 @@ def Rule.alts : Rule → List Entry
   | .no_substitution_template | .template_head | .template_middle | .template_tail =>
       group 13 .both ["valid", "invalid_escape"]
   | .file => group 18 .both ["elements"]
+  | .terminator => group 18 .both ["explicit", "automatic"]
+  | .automatic_semicolon => group 19 .both ["eof", "close_brace", "line_break"]
+  | .do_while_terminator => group 19 .both ["ordinary", "same_line"]
+  | .for_separator => group 19 .both ["explicit"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
   | .variable_statement => group 35 .both ["const"]

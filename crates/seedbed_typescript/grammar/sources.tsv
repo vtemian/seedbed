@@ -269,6 +269,14 @@ tsx_jsx_delimiter_less_slash	scanner.ts#scanJsxToken	tsx	14	jsx_delimiter.less_s
 tsx_jsx_delimiter_less	scanner.ts#scanJsxToken	tsx	14	jsx_delimiter.less
 tsx_jsx_delimiter_left_brace	scanner.ts#scanJsxToken	tsx	14	jsx_delimiter.left_brace
 ts_source_file	parser.ts#parseSourceFileWorker	ts,tsx	18	file.elements
+ts_terminator_explicit	parser.ts#tryParseSemicolon	ts,tsx	18	terminator.explicit
+ts_terminator_automatic	parser.ts#tryParseSemicolon	ts,tsx	18	terminator.automatic
+ts_automatic_semicolon_eof	parser.ts#canParseSemicolon	ts,tsx	19	automatic_semicolon.eof
+ts_automatic_semicolon_close_brace	parser.ts#canParseSemicolon	ts,tsx	19	automatic_semicolon.close_brace
+ts_automatic_semicolon_line_break	parser.ts#canParseSemicolon	ts,tsx	19	automatic_semicolon.line_break
+ts_do_while_terminator_ordinary	parser.ts#parseDoStatement	ts,tsx	19	do_while_terminator.ordinary
+ts_do_while_terminator_same_line	parser.ts#parseDoStatement	ts,tsx	19	do_while_terminator.same_line
+ts_for_separator_explicit	parser.ts#parseForOrForInOrForOfStatement	ts,tsx	19	for_separator.explicit
 ts_variable_declaration_statement	parser.ts#parseDeclarationWorker	ts,tsx	34	statement.variable
 ts_expression_statement	parser.ts#parseExpressionOrLabeledStatement	ts,tsx	34	statement.expression
 ts_if_statement	parser.ts#parseIfStatement	ts,tsx	36	statement.if
