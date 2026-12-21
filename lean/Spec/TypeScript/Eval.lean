@@ -25,6 +25,10 @@ def gather {α : Type} (step : Nat → Reply α) (pos : Nat) : Nat → Reply (Li
 def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) :
     {α : Type} → Form Out owner α → Reply α
   | _, .here => .hit pos pos {}
+  | _, .peek goal =>
+    match scan src pos goal ctx.mode with
+    | .error d => .fail (.lexical d)
+    | .ok t => .hit t pos {}
   | _, .tok goal kind =>
     match scan src pos goal ctx.mode with
     | .error d => .fail (.lexical d)

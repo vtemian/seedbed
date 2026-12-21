@@ -12,6 +12,7 @@ def enabled (r : Rule) (a : Alternative r) (ctx : Context) : Bool :=
 
 inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | here : Form Out owner Nat
+  | peek (goal : Goal) : Form Out owner Token
   | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
   | name (goal : Goal) (role : NameRole) : Form Out owner Token
   | ref (r : Rule) : Form Out owner (Out r)

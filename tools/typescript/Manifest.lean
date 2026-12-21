@@ -61,6 +61,7 @@ def inspect {r} (owner : Option String) (path : List String) :
     {α : Type} → Body r α → Except String EntryInfo
   | _, .here => .ok {}
   | _, .tok goal kind => edge owner path (terminal goal kind)
+  | _, .peek goal => edge owner path s!"{goal.name}.peek"
   | _, .name goal role => edge owner path s!"{goal.name}.{role.label}"
   | _, .ref callee => edge owner path (ruleName callee)
   | _, .seq a b | _, .choice a b => do
@@ -89,6 +90,16 @@ example : (inspect none [] tagged.look).toOption.isSome = false := by decide
 example : (inspect none [] tagged).toOption.isSome = true := by decide
 example : ((inspect (r := .jsx_attribute) (some "expression") [] (.name .jsxTag .property)).toOption.map
     EntryInfo.edges) = some [("expression", "jsxTag.propertyName")] := by decide +kernel
+
+example : ((inspect (r := .statement) (some "expression") []
+    (.seq (.peek .normal) (.look (.peek .normal)))).toOption.map EntryInfo.edges) =
+    some [("expression", "normal.peek"), ("expression", "look:normal.peek")] := by decide +kernel
+
+private def scopedPeek : Body .type Token :=
+  .within .type (.guard (fun _ t => t.kind == .less) (.peek .typeDelimiter))
+
+example : ((inspect (some "reference") [] scopedPeek).toOption.map EntryInfo.edges) =
+    some [("reference", "scope(type):guard:typeDelimiter.peek")] := by decide +kernel
 
 example : ((inspect (some "colon") []
     (.seq (.look (.within (.parameters .asyncGenerator) (.within .type untagged))) untagged)).toOption.map
