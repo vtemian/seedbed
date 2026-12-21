@@ -12,6 +12,7 @@ use Rattle.seedbed_typescript.specs.DispatchProof as dispatch
 use Rattle.seedbed_typescript.specs.BodyProof as bodies
 use Rattle.seedbed_typescript.specs.Composition as composition
 use Rattle.seedbed_typescript.specs.FlowProof as flows
+use Rattle.seedbed_typescript.specs.HandlerProof as handlers
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -112,7 +113,7 @@ step (links.jump m a b r) = λ d next _. jump-step d (λ p x t h. next (links.se
 step (links.selection _ _ _ _) = λ _ _ h. h
 step (links.cases _ _ _) = λ _ _ h. h
 step (links.clause _ _ _ _ _) = λ _ _ h. h
-step (links.handler _ _ _ _) = λ _ _ h. h
+step (links.handler m a b r) = handlers.handler m a b r
 step (links.control m a b r) = flows.control m a b r
 step (links.required a b r) = bodies.required a b r
 step (links.statement file a b r) = λ d next _.

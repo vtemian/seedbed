@@ -38,14 +38,14 @@ the proof terms. The two sequence modes count as one constructor.
 
 | Contract | Count |
 | --- | ---: |
-| Induction step | 9 |
-| Agreement still required | 43 |
+| Induction step | 10 |
+| Agreement still required | 42 |
 | Trivial conclusion | 2 |
 | All | 54 |
 
-**Induction step** — `seq`, `expression`, `condition`, `jump`, `control`, `required`, `statement`, `prefix`, `block`
+**Induction step** — `seq`, `expression`, `condition`, `jump`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
-**Agreement still required** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `iteration`, `selection`, `handler`
+**Agreement still required** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `iteration`, `selection`
 
 **Trivial conclusion** — `cases`, `clause`
 

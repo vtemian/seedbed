@@ -63,4 +63,5 @@ pub mod Obligations
 pub mod BodyProof
 pub mod Composition
 pub mod FlowProof
+pub mod HandlerProof
 pub mod Induction

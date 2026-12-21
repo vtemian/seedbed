@@ -561,6 +561,12 @@ the body without a condition and requires a later `while` and test.
 Only `if` can take an `else` branch. Allowing that branch for `do`
 broke the proof that the two continuations are disjoint.
 
+[HandlerProof](specs/HandlerProof.antt) composes the protected block,
+the optional catch binding and handler, and the optional final block.
+After the protected block, the missing-handler diagnostic requires
+both `catch` and `finally` to be absent. Removing the second test
+broke agreement at a `finally` token.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
