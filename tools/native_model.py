@@ -720,6 +720,26 @@ def augassign(target):
           branches, ("state.old", "state.new", "pos"), evidence=evidence)
 
 
+def single_node(target):
+    pair = ("state.old", "state.new", "pos")
+    miss = {"-then-not-at": "(inr (grind default_tactic))"}
+    paths(target, "parser/import", "dotted_name_node",
+          "fn dotted_name_node(state: &mut Parser, pos: usize, end: usize) -> Step<NodeId>",
+          "SingleNode", "Dotted", "dotted_node", (), (*pair, "end"),
+          witnesses=("node_range-id.result", "node_range-id.ensures.model"), evidence="known.finish.ensures.model")
+    paths(target, "parser/import", "dotted_name_first",
+          "fn dotted_name_first(state: &mut Parser, pos: usize) -> Step<NodeId>",
+          "SingleNode", "First", "dotted_first", tuple(miss), pair,
+          evidence={**miss, "": "(inl (grind default_tactic, known.dotted_name_node.ensures.model))"})
+    paths(target, "parser/pattern", "match_singleton",
+          "fn match_singleton(state: &mut Parser, pos: usize, which: Singleton) -> Step<NodeId>",
+          "SingleNode", "Match", "singleton_match", tuple(miss), (*pair, "which"),
+          witnesses=("singleton_token.result", "singleton_token.ensures.value"),
+          evidence={**miss, "": """(inl (grind default_tactic,
+        (known.node_range.result, known.singleton_kind.result, known.node_range.ensures.model,
+         known.singleton_kind.ensures.value, known.finish.ensures.model)))"""})
+
+
 def comments(target):
     paths(target, "lexer/cursor", "scan_comment", "pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize",
           "Comments", "Scan", "scan_model", (), ("source.now", "start"))
@@ -816,7 +836,7 @@ def prepare(folder, result, target):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
-               "TokenChoice", "KeywordRules", "Augassign")
+               "TokenChoice", "KeywordRules", "Augassign", "SingleNode")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -852,6 +872,7 @@ def prepare(folder, result, target):
     native_file.public(target)
     keyword_rules(target)
     augassign(target)
+    single_node(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

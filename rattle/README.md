@@ -1108,6 +1108,14 @@ the end of the table. The proof checks the selected operator and
 the position immediately after it, or a miss without consumption.
 All fourteen paths leave the parser state unchanged.
 
+`linked/SingleNode.antt` connects `dotted_name_first` and
+`match_singleton` to the same token test and checked increment.
+On a miss both leave the parser untouched. On a hit the first
+builds a name with load context. The second selects the token
+and literal kinds for `None`, `True` or `False` and builds a
+singleton pattern. Both proofs follow the range calculation
+through `finish` and compare the entire returned state.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

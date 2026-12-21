@@ -69,6 +69,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_single_node_rules_use_the_actual_token_kind_range_and_finish(self):
+        for module in ("import", "pattern"):
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.single_node(self.root)
+        proof = self.lib.read_text()
+        for module, rule in (("import", "dotted_name_first"), ("pattern", "match_singleton")):
+            path = f"src/parser/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+            for suffix in ("-then-not-at", ""):
+                self.assertIn(f"parser-{module}-{rule}-returns{suffix}-clause-model known =", proof)
+        self.assertIn("known.dotted_name_node.ensures.model", proof)
+        self.assertIn("known.node_range-id.result known.node_range-id.ensures.model known.finish.ensures.model", proof)
+        self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
+        self.assertIn("known.singleton_kind.ensures.value, known.finish.ensures.model", proof)
+
     def test_links_byte_reads_and_lexer_predicates(self):
         files = {
             "ascii": ("byte_at", "is_digit", "is_line_end", "is_name_start", "is_name_continue"),

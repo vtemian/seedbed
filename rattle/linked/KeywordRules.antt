@@ -101,7 +101,7 @@ accept s p stmt = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
 abbrev done : model.Parser → Step → Run match_code
 done s r = returned ⦃cα = state_code step_code⦄ (r, s)
 
-abbrev miss : model.Parser → Run match_code
+abbrev pub miss : model.Parser → Run match_code
 miss s = bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄
     (returned ⦃cα = step_code⦄ (success Option-none-con)) (done s)
 
