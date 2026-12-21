@@ -826,6 +826,12 @@ the clause, module source and terminator proofs. Expression sources
 and attribute values use the corresponding child runs. Reversing
 the Rattle string test after `defer from` failed the prediction proof.
 
+[ExportBindingProof](specs/ExportBindingProof.antt) compares the optional
+`type`, named exports, and star exports with and without a namespace
+alias. It accounts for the required `from` and the error after a final
+`as`. Moving that error from the end of `as` to the start of the EOF
+token in Rattle broke the proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

@@ -105,4 +105,5 @@ pub mod SourceProof
 pub mod AliasProof
 pub mod ImportClauseProof
 pub mod ImportProof
+pub mod ExportBindingProof
 pub mod Induction
