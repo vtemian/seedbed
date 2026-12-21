@@ -46,7 +46,7 @@ project_column c = record { tab_to_eight = c.tab_to_eight; tab_as_one = c.tab_as
 abbrev Status : Type 0
 Status = Except Spec-LexError Spec-Column
 
-abbrev observe : Status → Native
+abbrev pub observe : Status → Native
 observe (ok c) = Ok (project_column c)
 observe (bad e) = Err (native_error e)
 
@@ -88,14 +88,14 @@ columns c b =
 abbrev wide : Column → Bool
 wide c = ltb 2147483647 c.tab_to_eight || ltb 2147483647 c.tab_as_one
 
-abbrev change : Column → ℕ → ℕ → Native
+abbrev pub change : Column → ℕ → ℕ → Native
 change c b i = cond (wide c) (Err (rt.IndentTooWide i)) (Ok (next c b))
 
-abbrev expected : Spec-Column → ℕ → ℕ → Status
+abbrev pub expected : Spec-Column → ℕ → ℕ → Status
 expected c b i = ite (Eqᵖ Bool (Spec-too_wide c) true) ⦃h = inst_decidable_eq_bool (Spec-too_wide c) true⦄
     (bad (Spec-LexError-indent_too_wide-con i)) (ok (Spec-next-column c b))
 
-update : (c : Spec-Column) (b i : ℕ) → change (project_column c) b i ≡ observe (expected c b i)
+pub update : (c : Spec-Column) (b i : ℕ) → change (project_column c) b i ≡ observe (expected c b i)
 update c b i =
     let test : wide (project_column c) ≡ Spec-too_wide c =
         either (ltb 2147483647 c.tab_to_eight) (ltb 2147483647 c.tab_as_one) ∙
@@ -103,19 +103,22 @@ update c b i =
     (λ j. cond (test j) (Err (rt.IndentTooWide i)) (Ok (columns c b j))) ∙
         choice observe (Spec-too_wide c) (bad (Spec-LexError-indent_too_wide-con i)) (ok (Spec-next-column c b))
 
-unfoldable pub Advance : Column → ℕ → ℕ → Native → Type 0
-Advance col b pos r = (c : model.Column) (x : Byte) (i : Count) → col ≡ project.lexer-indentation-Column c →
+unfoldable pub Exact : Column → ℕ → ℕ → Native → Type 0
+Exact col b pos r = (c : model.Column) (x : Byte) (i : Count) → col ≡ project.lexer-indentation-Column c →
     b ≡ byte x → pos ≡ count i → Returns (code model.Column-coded) view (advance c x i) r
 
+abbrev pub Advance : Column → ℕ → ℕ → Native → Type 0
+Advance col b pos r = (r ≡ change col b pos) × Exact col b pos r
+
 pub advance_model : (col : Column) (b pos : ℕ) (r : Native) → r ≡ change col b pos → Advance col b pos r
-unfolding Advance
-advance_model col b pos r eq c x i same value at =
+unfolding Exact
+advance_model col b pos r eq = (eq, λ c x i same value at.
     let goal = expected (col_of c) (byte x) (count i) in
     let a = complete (code model.Column-coded) (advance c x i) (λ v. Eqᵖ Status (col_res v) goal) (advance-eq c x i) in
     let out = ≡ᵖ_elim Status (Except-coded ⦃cε = Spec-LexError-coded⦄ ⦃cα = Spec-Column-coded⦄)
         (col_res a.0) goal a.2 in
     (a.0, a.1, eq ∙ (λ j. change (same j) (value j) (at j)) ∙ update (col_of c) (byte x) (count i) ∙
-        sym (ap observe out) ∙ agree a.0)
+        sym (ap observe out) ∙ agree a.0))
 
 abbrev final : rt.lexer-indentation-Scan → Column
 final s = cond (eqb s.joined 0) s.column (record { tab_to_eight = s.joined; tab_as_one = s.joined })

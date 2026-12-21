@@ -530,6 +530,13 @@ def columns(target):
           "Columns", "Final", "final_model", (), ("scan",))
 
 
+def scan_step(target):
+    paths(target, "lexer/indentation", "scan_step",
+          "fn scan_step(source: &[u8], scan: Scan) -> Result<Scan, LexError>",
+          "LeadStep", "Step", "step_model", ("-then-source-eq92", "-in_err-end", "-in_err-column"),
+          ("source.now", "scan"), witnesses=("requires",))
+
+
 def indent(target):
     signature = "fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>"
     cases = {
@@ -660,7 +667,7 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns")
+               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -708,6 +715,7 @@ def prepare(folder, result, target):
     contexts(target)
     save_stacks(target)
     columns(target)
+    scan_step(target)
     indent(target)
     restore_indent(target)
     dedent_loop(target)

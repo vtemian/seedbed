@@ -50,7 +50,7 @@ Native = Result ℕ rt.error-LexError
 abbrev pub view : Returned Count model.LexError → Native
 view = result count project.error-LexError
 
-abbrev observe : Status → Native
+abbrev pub observe : Status → Native
 observe (ok n) = Ok n
 observe (bad e) = Err (native_error e)
 
@@ -96,7 +96,7 @@ joined s i (some n) h =
         grind only (stop, len, w, positive, test) in
     eq ∙ choice b no (Ok end) (bad (unexpected i)) (ok end) (λ _. refl) (λ _. refl)
 
-join : (s : LeanList ℕ) (i : ℕ) → eqb (get_or (project_bytes s) i 0) 92 ≡ true →
+pub join : (s : LeanList ℕ) (i : ℕ) → eqb (get_or (project_bytes s) i 0) 92 ≡ true →
     line_joining (project_bytes s) i ≡ observe (Spec-line_joining s i)
 join s i slash =
     let h : List-get_d ⦃cα = ℕ_coded⦄ s i 0 ≡ 92 = grind only (slash, read s i) in

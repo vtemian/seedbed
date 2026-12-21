@@ -310,6 +310,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("final_column-returns-clause-model known = final_model known.args.scan", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_indent_step_tracks_both_continuation_and_column_returns(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.columns(self.root)
+        native_model.scan_step(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { leadstep.Step source.now scan result }", linked)
+        proof = self.lib.read_text()
+        for branch in ("-then-source-eq92", "-in_err-end", "-in_err-column", ""):
+            self.assertIn(f"scan_step-returns{branch}-clause-model known = step_model", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_indent_uses_the_saved_stack_and_push_only_on_success(self):
         name = "lexer/indentation"
         target = self.root / f"src/{name}.rt"

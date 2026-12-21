@@ -904,6 +904,12 @@ resets both counts unless a column was already too wide. The proof
 of `final_column` checks both dimensions after a line continuation,
 including the case where the saved column is zero.
 
+`linked/LeadStep.antt` compares `scan_step` at every in-bounds
+position. A line continuation moves both offsets to the end of the
+newline and saves the column unless a nonzero one is already saved.
+The other path advances the offset by one and updates both column
+counts. The proof compares every field and the exact error on either path.
+
 `linked/Indent.antt` follows every return from `lex_indent`. At
 99 levels it reports `TooManyIndentLevels`. Below that limit the
 one-column tab comparison can still give `InconsistentTabs`. Both
