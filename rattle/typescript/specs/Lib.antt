@@ -45,6 +45,7 @@ pub mod JumpProof
 pub mod StatementProof
 pub mod InvalidFile
 pub mod Roots
+pub mod Replay
 pub mod ExpressionRules
 pub mod ExpressionReplay
 pub mod Expressions

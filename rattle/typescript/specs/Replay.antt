@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ⊤, Result, Ok, Err, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Goals use Goal
+use Rattle.seedbed_typescript.specs.Goals as goals
+
+abbrev pub Clear : {A : Type 0} → Result A Diagnostic → Type 0
+Clear (Ok _) = ⊤
+Clear (Err e) = ¬ (e.code ≡ 2321)
+
+abbrev pub Ordinary : Goal → Type 0
+Ordinary (goals.probe _ _ _ r) = Clear r
+Ordinary (goals.doc-value _ _ r) = Clear r
+Ordinary (goals.doc-parameter _ _ r) = Clear r
+Ordinary (goals.arrow-signature _ _ r) = Clear r
+Ordinary (goals.arrow-probe _ _ r) = Clear r
+Ordinary (goals.type-parameters _ _ _ r) = Clear r
+Ordinary (goals.type-arguments _ _ r) = Clear r
+Ordinary (goals.parameter _ _ _ r) = Clear r
+Ordinary (goals.parameters _ _ _ _ r) = Clear r
+Ordinary (goals.annotation _ _ _ _ r) = Clear r
+Ordinary (goals.typed _ _ _ r) = Clear r
+Ordinary (goals.constraint-body _ _ r) = Clear r
+Ordinary (goals.jsx-element _ _ r) = Clear r
+Ordinary (goals.template _ _ _ r) = Clear r
+Ordinary (goals.seq _ _ _ r) = Clear r
+Ordinary (goals.arrow _ _ _ _ r) = Clear r
+Ordinary (goals.precedence _ _ _) = ⊤
+Ordinary (goals.rejected-infix _ _ _ e) = ¬ (e.code ≡ 2321)
+Ordinary (goals.unary-expression _ _ r) = Clear r
+Ordinary (goals.chain _ _ _ _ _ r) = Clear r
+Ordinary (goals.decoration _ _ r) = Clear r
+Ordinary (goals.modifiers _ _ _ r) = Clear r
+Ordinary (goals.summary _ _ _ r) = Clear r
+Ordinary (goals.declaration _ _ r) = Clear r
+Ordinary (goals.import-statement _ _ _ r) = Clear r
+Ordinary (goals.export-statement _ _ _ r) = Clear r
+Ordinary (goals.namespace-body _ _ _ _ r) = Clear r
+Ordinary (goals.class _ _ _ _ _ r) = Clear r
+Ordinary (goals.decorated-class _ _ r) = Clear r
+Ordinary (goals.destructure _ _ _ r) = Clear r
+Ordinary (goals.binding-variable _ _ _ r) = Clear r
+Ordinary (goals.variable-statement _ _ r) = Clear r
+Ordinary (goals.variables _ _ _ r) = Clear r
+Ordinary (goals.initialize _ _ r) = Clear r
+Ordinary (goals.property-name _ _ r) = Clear r
+Ordinary (goals.field _ _ _ _ _ _ r) = Clear r
+Ordinary (goals.class-member _ _ r) = Clear r
+Ordinary (goals.method _ _ _ _ _ _ _ _ r) = Clear r
+Ordinary (goals.function _ _ _ _ _ _ _ r) = Clear r
+Ordinary (goals.property _ _ r) = Clear r
+Ordinary (goals.operand _ _ r) = Clear r
+Ordinary (goals.expression _ _ r) = Clear r
+Ordinary (goals.condition _ _ r) = Clear r
+Ordinary (goals.iteration _ _ _ r) = Clear r
+Ordinary (goals.jump _ _ _ r) = Clear r
+Ordinary (goals.selection _ _ _ r) = Clear r
+Ordinary (goals.cases _ _ _) = ⊤
+Ordinary (goals.clause _ _ _ _ _) = ⊤
+Ordinary (goals.handler _ _ _ r) = Clear r
+Ordinary (goals.control _ _ _ r) = Clear r
+Ordinary (goals.required _ _ r) = Clear r
+Ordinary (goals.statement _ _ _ r) = Clear r
+Ordinary (goals.prefix _ _) = ⊤
+Ordinary (goals.block _ _ r) = Clear r
+
+abbrev pub Keep : (Goal → Type 0) → (Goal → Type 0) → Type 0
+Keep old new = (child : Goal) → new child → old child × Ordinary child
+
+abbrev pub Lift : {A B : Type 0} → Goal → (A → Goal → Type 0) → (B → Goal → Type 0) → Type 0
+Lift {A} {B} g old new = (d : A) → Ordinary g → (u : B) × Keep (old d) (new u)

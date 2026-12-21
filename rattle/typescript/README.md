@@ -538,6 +538,17 @@ every local alternative including a failed operand, a stalled iteration
 and a failed closing delimiter. Reversing the budget comparison broke
 the proof. Recursive operand calls still need their own replay proof.
 
+[Replay.Lift](specs/Replay.antt) specifies one step of the larger-budget
+proof. A result is ordinary if it does not signal depth exhaustion.
+An ordinary derivation at the lower cap must give a derivation for the
+same goal at the higher cap. Every child needed there must have been
+needed before and have an ordinary result. The latter condition makes
+it possible to repeat the step recursively. [ExpressionReplay.lift](specs/ExpressionReplay.antt)
+proves this for `seq`, including a missing first operand and failure
+after a comma. Replacing the operand exclusion of 2321 with 1005 broke
+the missing-operand proof. The remaining 53 steps and their composition
+are open. This count is separate from the fixed-cap agreement proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

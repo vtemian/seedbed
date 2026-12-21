@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
 pub from Rattle.seedbed_typescript.specs.Goals use Goal,
     probe, doc-value, doc-parameter, arrow-signature, arrow-probe, type-parameters, type-arguments, parameter, parameters,
     annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
@@ -180,17 +181,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub Children : {done : Bool} {a b : Parser} {r : Step} → expr.Sequence done a b r → Goal → Type 0
-Children (expr.first {a} {b} _) g = g ≡ operand a b (Ok tt)
-Children (expr.pair {a} {b} {rhs} {stop} _ _ _ _ _) g =
-    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
-Children (expr.done {a} {b} _ _) g = g ≡ seq false a b (Ok tt)
-Children (expr.missing {a} {b} {e} _) g = g ≡ operand a b (Err e)
-Children (expr.rejected {a} {b} {rhs} {c} {e} _ _ _) g =
-    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs c (Err e))
-Children (expr.stalled {a} {b} {rhs} {stop} _ _ _ _ _ _) g =
-    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
 
 abbrev pub Body : {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
     assign.Derive (assign.arrow m async) a b r → Goal → Type 0
