@@ -33,6 +33,9 @@ def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) 
   | _, .many a =>
     gatherRequests (fun q => eval src call ctx q a)
       (fun q => requests src call charge ctx q a) pos (src.length - pos + 1)
+  | _, .through done a =>
+    gatherThroughRequests done (fun q => eval src call ctx q a)
+      (fun q => requests src call charge ctx q a) pos (src.length - pos + 1)
 
 def runRequests (g : Grammar Out) (src : Source) : Nat → Charge
   | 0 => fun _ _ _ => 0
@@ -53,7 +56,7 @@ def width (len : Nat) : {α : Type} → Form Out r α → Nat
   | _, .seq a b | _, .suffix _ a b | _, .choice a b => width len a + width len b
   | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a | _, .validate _ a
   | _, .look a | _, .attempt a | _, .cut a => width len a
-  | _, .many a => (len + 1) * width len a
+  | _, .many a | _, .through _ a => (len + 1) * width len a
 
 theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c p, charge s c p ≤ b)
     (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) {α : Type} (a : Form Out r α) :
@@ -79,6 +82,10 @@ theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c 
   case many _ ih =>
     rw [Nat.mul_assoc]
     exact Nat.le_trans (gatherRequests_bound (ih ctx) pos _)
+      (Nat.mul_le_mul_right _ (Nat.succ_le_succ (Nat.sub_le _ _)))
+  case through _ _ ih =>
+    rw [Nat.mul_assoc]
+    exact Nat.le_trans (gatherThroughRequests_bound (ih ctx) pos _)
       (Nat.mul_le_mul_right _ (Nat.succ_le_succ (Nat.sub_le _ _)))
 
 def ruleWidth (g : Grammar Out) (len : Nat) (s : Rule) : Nat :=

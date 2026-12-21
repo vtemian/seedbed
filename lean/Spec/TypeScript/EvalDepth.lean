@@ -23,6 +23,27 @@ theorem gather_stable {α : Type} {step step' : Nat → Reply α} (h : ∀ p, St
       · rw [hn]; exact .inl rfl
       · rw [hn]; exact .inr rfl
 
+theorem gatherThrough_stable {α : Type} {step step' : Nat → Reply α} (done : α → Bool)
+    (h : ∀ p, Stable (step p) (step' p)) (pos fuel : Nat) :
+    Stable (gatherThrough done step pos fuel) (gatherThrough done step' pos fuel) := by
+  induction fuel generalizing pos with
+  | zero => exact .inr rfl
+  | succ n ih =>
+    rw [gatherThrough, gatherThrough]
+    rcases h pos with he | he
+    · rw [he]; exact .inl rfl
+    rw [he]
+    split
+    · exact .inr rfl
+    next value next first hstep =>
+      split
+      · exact .inr rfl
+      split
+      · exact .inr rfl
+      rcases ih next with hn | hn
+      · rw [hn]; exact .inl rfl
+      · rw [hn]; exact .inr rfl
+
 theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
     (h : ∀ r ctx p, Stable (call r ctx p) (call' r ctx p))
     (ctx : Context) (pos : Nat) (term : Form Out owner α) :
@@ -32,6 +53,7 @@ theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
   | ref r => exact h r ctx pos
   | within scope _ ih => exact ih (ctx.enter scope) pos
   | many a ih => exact gather_stable (ih ctx) pos _
+  | through done a ih => exact gatherThrough_stable done (ih ctx) pos _
   | seq a b ia ib =>
     rw [eval, eval]
     rcases ia ctx pos with he | he

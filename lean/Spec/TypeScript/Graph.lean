@@ -4,7 +4,7 @@ namespace Spec.TypeScript.Initial.Graph
 
 inductive Step where
   | scope (value : Scope)
-  | guard | validate | look | attempt | cut | many | suffix
+  | guard | validate | look | attempt | cut | many | through | suffix
   deriving DecidableEq
 
 inductive Target where
@@ -59,6 +59,7 @@ def inspect (owner : Option (Alternative r)) (path : List Step) :
   | _, .attempt a => inspect owner (path ++ [.attempt]) a
   | _, .cut a => inspect owner (path ++ [.cut]) a
   | _, .many a => inspect owner (path ++ [.many]) a
+  | _, .through _ a => inspect owner (path ++ [.through]) a
   | _, .tag name a => do
     if owner.isSome || path.contains .look then
       throw s!"Nested or lookahead-only tag {name.val}"

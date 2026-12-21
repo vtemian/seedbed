@@ -27,9 +27,11 @@ theorem eval_settled {d : Ranks} {Out owner α} {g : Grammar Out} {src : Source}
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hg
     exact hr s ctx p hg.1 hle hp (hg.2.imp_left ha)
   case within scope _ ih => exact ih (ctx.enter scope) hg hle hp ha
-  case many a ih =>
+  case many a ih | through _ a ih =>
     obtain ⟨hx, hy⟩ := Bool.and_eq_true_iff.mp hg
-    apply gather_settled _ hp (Nat.lt_succ_self _)
+    first
+    | apply gather_settled _ hp (Nat.lt_succ_self _)
+    | apply gatherThrough_settled _ hp (Nat.lt_succ_self _)
     intro q hq hlen
     rw [← hx]
     exact ih ctx hy (Nat.le_trans hle hq) hlen (fun h => Nat.lt_of_lt_of_le (ha h) hq)

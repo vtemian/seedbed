@@ -1,5 +1,5 @@
 import Spec.TypeScript.Segment
-import Spec.TypeScript.Eval
+import Spec.TypeScript.Through
 
 namespace Spec.TypeScript.Initial
 
@@ -26,6 +26,17 @@ theorem gather_safe {α : Type} {src : Source} {mode : Mode} {f : Nat → Reply 
       next vs t ys hr =>
         cases h
         exact hs.append (ih r hs.bounds.2 vs _ ys hr)
+
+theorem Through.segment {α : Type} {src : Source} {mode : Mode} {step : Nat → Reply α}
+    {done : α → Bool} {p q : Nat} {xs : List α} {tr : Derivation}
+    (h : Through done step p xs q tr)
+    (hv : ∀ i, i ≤ src.length → Safe src mode i (step i)) (hp : p ≤ src.length) :
+    Segment src mode p q tr.tokens := by
+  induction h with
+  | stop hs _ _ => exact hv _ hp _ _ _ hs
+  | next hs _ _ _ ih =>
+    have first := hv _ hp _ _ _ hs
+    exact first.append (ih first.bounds.2)
 
 theorem eval_safe {Out} {src : Source} {call : Call Out}
     (hv : ∀ r (c : Context) p, p ≤ src.length → Safe src c.mode p (call r c p))
@@ -105,6 +116,7 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
     · contradiction
     · exact ih c p hp a q trace h
   case many _ ih => exact gather_safe (ih c) _ _ hp a q trace h
+  case through _ _ ih => exact (gatherThrough_hit_iff.mp h).2.segment (ih c) hp
 
 theorem run_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (r : Rule)
     (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src c.mode p (run grammar src n r c p) := by

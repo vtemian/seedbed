@@ -749,6 +749,14 @@ the list's inner byte range and controls empty lists and trailing commas
 independently. `Form.delimited` commits after the opener. Wrap it in
 `attempt` when a failed list should allow another parse.
 
+`Form.through done item` consumes a nonempty sequence through the first
+item satisfying `done`. It never probes past that item. An earlier miss
+propagates, so use `cut` on the item to require a terminator after a
+committed opener. `Through.last_done` identifies the final item and
+`Through.segment` proves that the concatenated token trace covers the
+consumed bytes. `gatherThroughRequests_hit` counts exactly one step per
+item. The scanner cost of each step is tracked separately.
+
 `Form.suffix` parses the head once. A predicate on the context and head
 decides whether to try the tail. Skipping it costs no scanner requests.
 Skipping and an ordinary miss both preserve the head's cursor and trace.

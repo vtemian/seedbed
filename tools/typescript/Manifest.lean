@@ -56,6 +56,7 @@ private def stepText : Step → String
   | .attempt => "attempt"
   | .cut => "cut"
   | .many => "many"
+  | .through => "through"
   | .suffix => "suffix"
 
 private def targetText : Target → String

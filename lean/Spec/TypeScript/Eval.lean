@@ -22,6 +22,19 @@ def gather {α : Type} (step : Nat → Reply α) (pos : Nat) : Nat → Reply (Li
         | .fail reason => .fail reason
         | .hit values last rest => .hit (value :: values) last (first.append rest)
 
+def gatherThrough {α : Type} (done : α → Bool) (step : Nat → Reply α) (pos : Nat) :
+    Nat → Reply (List α)
+  | 0 => .fail .noProgress
+  | n + 1 =>
+    match step pos with
+    | .fail reason => .fail reason
+    | .hit value next first =>
+      if next ≤ pos then .fail .noProgress
+      else if done value then .hit [value] next first
+      else match gatherThrough done step next n with
+        | .fail reason => .fail reason
+        | .hit values last rest => .hit (value :: values) last (first.append rest)
+
 def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) :
     {α : Type} → Form Out owner α → Reply α
   | _, .here => .hit pos pos {}
@@ -103,6 +116,8 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
     | other => other
   | _, .many a =>
     gather (fun p => eval src call ctx p a) pos (src.length - pos + 1)
+  | _, .through done a =>
+    gatherThrough done (fun p => eval src call ctx p a) pos (src.length - pos + 1)
 
 def run {Out} (grammar : Grammar Out) (src : Source) : Nat → Call Out
   | 0 => fun _ _ _ => .fail .exhausted

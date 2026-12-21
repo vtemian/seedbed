@@ -30,6 +30,7 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | attempt {α} (a : Form Out owner α) : Form Out owner α
   | cut {α} (a : Form Out owner α) : Form Out owner α
   | many {α} (a : Form Out owner α) : Form Out owner (List α)
+  | through {α} (done : α → Bool) (a : Form Out owner α) : Form Out owner (List α)
 
 def Form.mapWithContext {Out owner α β} (build : Context → α → β) (a : Form Out owner α) :
     Form Out owner β :=
