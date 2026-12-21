@@ -1176,6 +1176,13 @@ the `e` in a hexadecimal digit such as `0xfe` without treating it as
 an exponent. The comparison concerns classification of the supplied
 range. The lexer decides which numeric spellings to accept.
 
+`linked/NumberNodes.antt` follows `add_number` from the matched token
+through its source range, literal kind and arena allocation. Both
+`parse_real_number` and `parse_imaginary_number` require a number
+token at this stage. Their extracted definitions agree, so AnTT can
+reuse the same proof across the two native rules. This compares the
+entire parser state on a miss, a successful append or an error.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

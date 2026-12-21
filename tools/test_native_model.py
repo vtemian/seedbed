@@ -151,6 +151,34 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.has_float_mark.ensures.model" in body, suffix not in early)
 
+    def test_linked_models_do_not_replace_native_specs(self):
+        root = native_model.link.RATTLE
+        models = {p.name for p in (root / "linked").glob("*.antt")}
+        specs = {p.name for p in (root / "specs").glob("*.antt")}
+        self.assertIn("NumberNodes.antt", models)
+        self.assertIn("Numbers.antt", specs)
+        self.assertFalse(models & specs)
+
+    def test_number_rules_only_construct_constants_on_a_number_token(self):
+        for module in ("action", "pattern"):
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.numbers(self.root)
+        for module in ("action", "pattern"):
+            path = f"src/parser/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(f"parser/{module}", original).split(),
+                             port_runtime.erase(f"parser/{module}", linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("known.node_range-range.ensures.model known.number_kind-kind.ensures.model "
+                      "known.push_constant.ensures.model", proof)
+        for kind in ("real", "imaginary"):
+            for suffix in ("-in_err-descend", "-then-not-at", ""):
+                clause = f"parse_{kind}_number-returns{suffix}-clause-model known = {kind}_model"
+                body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual("known.add_number.ensures.model" in body, not suffix)
+
     def test_name_actions_use_the_range_and_push_before_reporting_a_conversion(self):
         for module in ("action", "string"):
             path = f"src/parser/{module}.rt"

@@ -805,6 +805,25 @@ def numeric_kind(target):
           evidence={**early, "-then-has_float_mark": checked, "": checked})
 
 
+def numbers(target):
+    args = ("source.now", "state.old", "state.new", "pos")
+    paths(target, "parser/action", "add_number",
+          "pub(super) fn add_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>",
+          "NumberNodes", "Add", "add_number_model", (), args, recursive=True,
+          witnesses=("node_range-range.result", "number_kind-kind.result", "node_range-range.ensures.model",
+                     "number_kind-kind.ensures.model"), evidence="known.push_constant.ensures.model")
+    evidence = {
+        "-in_err-descend": "(grind default_tactic)",
+        "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
+        "": """(grind default_tactic, λ _. inl (grind default_tactic,
+        (grind default_tactic, known.add_number.ensures.model)))""",
+    }
+    for kind in ("real", "imaginary"):
+        fn = f"parse_{kind}_number"
+        paths(target, "parser/pattern", fn, pattern_signature(fn), "NumberNodes", kind.title(), f"{kind}_model",
+              ("-in_err-descend", "-then-not-at"), (*args, "budget"), evidence=evidence)
+
+
 def name_actions(target):
     pair = ("state.old", "state.new")
     add = """pub(super) fn add_name(
@@ -1053,7 +1072,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices", "FloatMark", "NumericKind")
+               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices", "FloatMark", "NumericKind", "NumberNodes")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1100,6 +1119,7 @@ def prepare(folder, result, target):
     star_pattern(target)
     float_mark(target)
     numeric_kind(target)
+    numbers(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
