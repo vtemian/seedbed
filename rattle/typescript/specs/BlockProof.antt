@@ -33,7 +33,7 @@ right h = visible (grind) (λ t raw.
         (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) in
     grind only (raw.0, sym, h.1))
 
-plain : {s : List ℕ} {t u : Token} {line : Bool} →
+pub plain : {s : List ℕ} {t u : Token} {line : Bool} →
     ¬ (t.kind ≡ 41) → Following s t u line → scan.Look s t.end u line
 plain _ (scanned look _) = look
 plain not-minus (octal _ kind _ _ _) = absurd (not-minus kind)
@@ -49,15 +49,16 @@ advance cur token kind step =
     let look = plain (grind only (kind, token.0)) step.0.1 in
     grind only (cur.0, cur.1, cur.3, cur.4, token, step.1, look)
 
-abbrev Attempt : Parser → Parser → Step → Type 0
+abbrev pub Attempt : Parser → Parser → Step → Type 0
 Attempt a b r =
     (a.depth < 256 → a.token.kind ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
-    (a.token.kind ≡ 19 → a.depth < 256 → forms.Derive forms.block (enter a) (forms.child b r) r)
+    (a.token.kind ≡ 19 → a.depth < 256 → forms.Derive forms.block (enter a) (forms.child b r) r) ×
+    forms.Jumps a b r
 
 attempt : {a b : Parser} {r : Step} → forms.Derive forms.statement a b r → Attempt a b r
-attempt (forms.dispatch out body _ _ _ _ _) = (out.0.1, body)
+attempt (forms.dispatch out body _ _ _ _ _) = (out.0.1, body, out.2)
 
-abbrev Verified : List ℕ → ℕ → ℕ → List Node → ℕ → List Node → Type 0
+abbrev pub Verified : List ℕ → ℕ → ℕ → List Node → ℕ → List Node → Type 0
 Verified s f i xs j ys =
     ((a : Parser) → Cursor s f i xs a → forms.More a) ×
     ((a b : Parser) (r : Step) → Cursor s f i xs a → Attempt a b r →
@@ -197,7 +198,7 @@ start (semi b _) _ look = (semicolon b look).1
 start (brace b _ _ _) _ look = (brace-look b look).0.1
 
 top : {a b : Parser} {r : Step} → links.Run (links.statement true a b r) → Attempt a b r
-top run = ((links.project run).0.0.1, (links.project run).1.0)
+top run = ((links.project run).0.0.1, (links.project run).1.0, (links.project run).0.2)
 
 statements : {s : List ℕ} {f : ℕ} {ys : List Node} {a p : Parser} →
     Cursor s f 0 [] a → Plan s f 0 [] (length s) ys → file.Prefix a p → Rest s f (length s) ys p

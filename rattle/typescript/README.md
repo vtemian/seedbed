@@ -585,6 +585,13 @@ derivation and any successful budget gives the same tree. `valid`
 proves the structural check for the resulting file. These are properties
 of the grammar alone.
 
+[JumpProof.verify](specs/JumpProof.antt) connects each leaf of this
+grammar to statement dispatch both at file level and in a block.
+It rules out an operand or label when the terminator is present,
+determines how far the semicolon rule advances and proves the exact
+new node and the cursor for the next statement. Changing the grammar
+to assign the return node kind to `debugger` broke this proof.
+
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
