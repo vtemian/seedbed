@@ -1,0 +1,52 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use remember, memo_put
+from ml.SeedbedPython.Types use Memoized, Parser, Parser-coded, seedbed_python-parser-Memo as Memo,
+    Memo-no_match-con, Memo-matched-con
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-Memoized as rule, parser-Memo as entry
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep, follow
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Memo use recorded
+from Rattle.seedbed_python.specs.MemoWrite use Put
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Ok, Option
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Value : Type 0
+Value = Option (rt.parser-Hit rt.tree-NodeId)
+
+abbrev cache : Match → Memo
+cache none = Memo-no_match-con
+cache (some h) = Memo-matched-con h.value h.end
+
+stored : (v : Match) → recorded (hit v) ≡ entry (cache v)
+stored none = refl
+stored (some _) = refl
+
+abbrev finish : Match → Parser → Run match_code
+finish m s = bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄
+    (returned ⦃cα = step_code⦄ (success m)) (λ y. returned ⦃cα = state_code step_code⦄ (y, s))
+
+save : (s : Parser) (p : Count) (w : Memoized) (m : Match) → remember s p w m ≡
+    bind ⦃cα = Parser-coded⦄ ⦃cβ = state_code step_code⦄ (memo_put s p w (cache m)) (finish m)
+save s p w none = refl
+save s p w (some h) = refl
+
+abbrev pub Remember : rt.parser-Parser → rt.parser-Parser → ℕ → rt.parser-Memoized → Value → NativeStep → Type 0
+Remember old new i name v r = (s : Parser) (p : Count) (w : Memoized) (m : Match) →
+    old ≡ state s → i ≡ count p → name ≡ rule w → v ≡ hit m → Agrees match_code hit (remember s p w m) r new
+
+pub remember_model : (old new : rt.parser-Parser) (i : ℕ) (name : rt.parser-Memoized) (v : Value) (r : NativeStep)
+    (e : rt.parser-Memo) → Put old new i name e → (e ≡ recorded v) × (r ≡ Ok v) → Remember old new i name v r
+remember_model old new i name v r e put facts s p w m st pos tag value =
+    let eq = facts.0 ∙ ap recorded value ∙ stored m in
+    let write = put s p w (cache m) st pos tag eq in
+    let code = state_code step_code in
+    let last = follow step_code code _ (success m) (λ y. returned ⦃cα = code⦄ (y, write.0))
+        (success m, write.0) refl refl in
+    let out = save s p w m ∙ follow Parser-coded code _ write.0 (finish m) _ write.1 last in
+    ((success m, write.0), out, λ k. ((facts.1 ∙ ap Ok value) k, write.2 k))

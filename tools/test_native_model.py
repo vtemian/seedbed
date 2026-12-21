@@ -76,6 +76,8 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"parser-memo_get-returns{suffix}-clause-model known = memo_get_model"
             self.assertIn(clause + " known.args.state.now known.args.pos known.args.rule _", self.lib.read_text())
         self.assertIn("ensures { Located memo.old memo.new pos result }", source.read_text())
+        self.assertEqual(self.lib.read_text().count("known.ranges.memo-extra-facts.0"), 3)
+        self.assertEqual(self.lib.read_text().count("known.ranges.state-memo-extra-facts.0"), 2)
         for suffix in ("-then-extra-ne0", "-else-try_from", ""):
             clause = f"parser-extra_index-returns{suffix}-clause-model known = extra_index_model"
             self.assertIn(clause + " known.args.memo.old known.args.memo.new known.args.pos _ known.requires",
@@ -86,6 +88,12 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"parser-memo_put-returns{suffix}-clause-model known = memo_put_model"
             self.assertIn(clause + " known.args.state.old known.args.state.new known.args.pos known.args.rule "
                           "known.args.entry (grind with_elements)", self.lib.read_text())
+        self.assertIn("ensures result_hit { result ≡ Ok found }", source.read_text())
+        self.assertIn("ensures model { remember.Remember state.old state.new pos rule found result }", source.read_text())
+        for suffix, call in (("-else-found", "memo_put"), ("", "memo_put-2")):
+            clause = f"parser-remember-returns{suffix}-clause-model known = remember_model"
+            self.assertIn(clause + " known.args.state.old known.args.state.new known.args.pos known.args.rule "
+                          f"known.args.found _ _ known.{call}.ensures.model", self.lib.read_text())
 
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"

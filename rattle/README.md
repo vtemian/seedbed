@@ -789,20 +789,23 @@ require a valid table. The linked copy exposes the existing `ReadsRow`
 and `ReadsSlot` definitions so the proof can use them directly.
 
 `linked/MemoExtra.antt` compares the index and complete table returned
-by `extra_index` at an in-bounds position when the extra vector's length
-is below `usize::MAX`. A nonzero field gives its predecessor without a
-write. A zero field allocates a row of twelve empty slots and stores its
-one-based index. If that index exceeds 32 bits the table stays unchanged.
+by `extra_index` at an in-bounds position. A nonzero field gives its
+predecessor without a write. A zero field allocates a row of twelve
+empty slots and stores its one-based index. If that index exceeds 32 bits
+the table stays unchanged.
 `linked/Stack.antt` relates the mutable vector access to both the old
 element and the result of writing any replacement.
 
-`linked/MemoWrite.antt` proves that `memo_put` returns the complete
-projected parser state for every rule and entry. A position past the
-last row leaves it unchanged. The two direct slots need no further
-conditions. An indirect write requires the row's one-based index to be
-at most the extra vector's length and that length to be below `usize::MAX`.
-`writable` proves both conditions from the parser's table invariant.
-The comparison includes entries that cannot be represented in a slot.
+`linked/MemoWrite.antt` compares the complete parser state on every
+normal return from `memo_put`. A position past the last row leaves it
+unchanged. For an indirect write, the native vector invariant gives
+room for the index calculation and the successful bounds check proves
+that the extra row exists. Neither comparison assumes a valid table.
+The existing panic contract rules out an index panic on a valid table.
+
+`linked/Remember.antt` uses that write proof for both a hit and a miss.
+The parser returns the original match even if its end is too large
+to store in a slot.
 
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each

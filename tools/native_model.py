@@ -268,11 +268,25 @@ def memo_access(target):
           ("state.now", "pos", "rule"), evidence="(grind default_tactic, grind default_tactic)")
     paths(target, "parser", "extra_index", "fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize>",
           "MemoExtra", "Extra", "extra_index_model", ("-then-extra-ne0", "-else-try_from"),
-          ("memo.old", "memo.new", "pos"), recursive=True, witnesses=("requires",))
+          ("memo.old", "memo.new", "pos"), recursive=True, witnesses=("requires",),
+          evidence="""(grind default_tactic)
+    (grind only (known.ranges.memo-extra-facts.0, known.wide_words.address_space))""")
     paths(target, "parser", "memo_put", "fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)",
           "MemoWrite", "Put", "memo_put_model", ("-then-pos-len",),
           ("state.old", "state.new", "pos", "rule", "entry"), recursive=True, unit=True,
-          evidence="(grind with_elements)")
+          evidence="""(grind with_elements)
+    (grind only (known.ranges.state-memo-extra-facts.0, known.wide_words.address_space))
+    (grind with_elements)""")
+    signature = """fn remember(
+    state: &mut Parser,
+    pos: usize,
+    rule: Memoized,
+    found: Option<Hit<NodeId>>,
+) -> Step<NodeId>"""
+    paths(target, "parser", "remember", signature, "Remember", "Remember", "remember_model", ("-else-found",),
+          ("state.old", "state.new", "pos", "rule", "found"), recursive=True,
+          evidence={"-else-found": "_ known.memo_put.ensures.model (grind, grind)",
+                    "": "_ known.memo_put-2.ensures.model (grind, grind)"})
 
 
 def start_parser(target):
@@ -1413,7 +1427,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
-               "MemoEncode", "MemoExtra", "MemoWrite")
+               "MemoEncode", "MemoExtra", "MemoWrite", "Remember")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

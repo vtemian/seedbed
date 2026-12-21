@@ -23,7 +23,7 @@ from ml.SeedbedPython.Types use MemoTable, MemoRow, ExtraRow, MemoTable-coded, M
 from Rattle.seedbed_python.types use parser-MemoTable as Table
 from Rattle.seedbed_python.specs.Projection use parser-MemoTable as table, parser-MemoRow as base,
     parser-ExtraRow as extra, parser-MemoSlot as slot, many, optional
-from Rattle.seedbed_python.specs.Arena use word_code, Conversion, conversion, limit, max32, cast, fits, over,
+from Rattle.seedbed_python.specs.Arena use word_code, Conversion, conversion, limit, max32, max64, cast, fits, over,
     vector_size, append_room
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Items use access, vector_item, decrement
@@ -164,12 +164,12 @@ exact t p inside room =
 
 abbrev pub Extra : Table → Table → ℕ → Option ℕ → Type 0
 Extra old new i r = (t : MemoTable) (p : Count) → old ≡ table t → i ≡ count p →
-    length old.extra < Usize-max → Returns code view (extra-index t p) (r, new)
+    Returns code view (extra-index t p) (r, new)
 
 pub extra_index_model : (old new : Table) (i : ℕ) (r : Option ℕ) → i < length old.rows →
-    Located old new i r → Extra old new i r
-extra_index_model old new i r inside h t p same pos room =
-    let out = exact t p (grind only (inside, same, pos)) (grind only (room, same)) in
+    Located old new i r → length old.extra < 18446744073709551615 → Extra old new i r
+extra_index_model old new i r inside h room t p same pos =
+    let out = exact t p (grind only (inside, same, pos)) (grind only (room, same, max64)) in
     let loc = subst (λ u. Located u (table out.0.1) i (optional count out.0.0)) (sym same)
         (subst (λ j. Located (table t) (table out.0.1) j (optional count out.0.0)) (sym pos) out.2) in
     (out.0, out.1, grind only (loc, h))

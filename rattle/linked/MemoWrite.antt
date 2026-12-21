@@ -223,10 +223,12 @@ mod _ (s : Parser) (p : Count) (w : Memoized) (e : Memo) (new : rt.parser-Parser
 
 abbrev pub Put : rt.parser-Parser → rt.parser-Parser → ℕ → rt.parser-Memoized → rt.parser-Memo → Type 0
 Put old new j r v = (s : Parser) (p : Count) (w : Memoized) (e : Memo) →
-    old ≡ state s → j ≡ count p → r ≡ rule w → v ≡ entry e → Writable old.memo j r → Expected (memo_put s p w e) new
+    old ≡ state s → j ≡ count p → r ≡ rule w → v ≡ entry e → Expected (memo_put s p w e) new
 
 pub memo_put_model : (old new : rt.parser-Parser) (j : ℕ) (r : rt.parser-Memoized) (v : rt.parser-Memo) →
-    Writes old new j r v → Put old new j r v
-memo_put_model old new j r v h s p w e st pos name value safe =
+    Writes old new j r v → length old.memo.extra < 18446744073709551615 →
+    (j < length old.memo.rows → 2 ≤ index r → (row old.memo j).extra ≤ length old.memo.extra) → Put old new j r v
+memo_put_model old new j r v h room bounded s p w e st pos name value =
+    let safe : Writable old.memo j r = λ inside large. (grind only (room, max64), bounded inside large) in
     exact s p w e new (coe 0 1 (i. Writable (st i).memo (pos i) (name i)) safe)
         (coe 0 1 (i. Writes (st i) new (pos i) (name i) (value i)) h)
