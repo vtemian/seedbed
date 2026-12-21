@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.TreeExamples
 import Spec.TypeScript.Lexical.LiteralProjection
 import Spec.TypeScript.Lexical.Replay
@@ -101,11 +102,42 @@ private def treeJson (src : Source) : Node → IO Json
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
 
+private def literalSources : List (String × String) :=
+  [("null", "  null /*end*/"), ("true", "true;"), ("false", "/*🍐*/false"),
+   ("number", "0xF_F;"), ("number", " 1_2.3e-4"), ("number", ".25\n;"),
+   ("bigint", "0b1_0n"), ("bigint", "99_999n;"),
+   ("string", "'\\uD800';"), ("string", "\"π\\u{1F350}\""),
+   ("regex", "/=x/g"), ("regex", " /*x*/ /[/]\\/b/i;")]
+
+private def literalFile (name text label : String) : IO Json := do
+  let src := Spec.Lexical.utf8_text text
+  let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
+  let ctx := Initial.Context.forFile kind false
+  let call := Initial.run grammar src (ranks.fuel src)
+  let .hit leaf pos first := call .literal ctx 0 | throw (IO.userError s!"No literal in {text}")
+  unless first.marks == [⟨.literal, label, 0, pos⟩] && first.tokens.length == 1 do
+    throw (IO.userError s!"Unexpected literal trace for {text}")
+  let .hit _ stop last := call .terminator ctx pos | throw (IO.userError s!"No terminator in {text}")
+  let .ok eof := Initial.scan src stop .normal ctx.mode | throw (IO.userError s!"Missing EOF in {text}")
+  unless eof.kind == .eof do throw (IO.userError s!"Unconsumed input in {text}")
+  let stmt := Node.inContext ctx ⟨leaf.span.start, stop⟩ .expressionStatement (.child leaf .nil)
+  let statements : Items Node := ⟨⟨0, stop⟩, [stmt], false⟩
+  let endToken := Node.inContext ctx eof.span .endOfFileToken .nil
+  let file := Node.inContext ctx ⟨0, eof.span.stop⟩ .sourceFile (.many statements (.child endToken .nil))
+  let trace := (first.tokens ++ last.tokens ++ [eof]).map fun t => (t.goal.name, t.row)
+  return .mkObj [("name", .str name), ("text", .str text), ("label", .str label),
+    ("tree", ← treeJson src file), ("trace", toJson trace)]
+
 def main : IO Unit := do
   let cases ← Examples.files.mapM fun (name, text, node) => do
     let tree ← treeJson (Spec.Lexical.utf8_text text) node
     return Json.mkObj [("name", .str name), ("text", .str text), ("tree", tree)]
   let contexts := Examples.contexts.map fun (name, text, flags) =>
     Json.mkObj [("name", .str name), ("text", .str text), ("flags", flagsJson flags)]
-  IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases),
+  let mut literals := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    for (label, text) in literalSources do
+      let name := s!"literal{literals.size}.{ext}"
+      literals := literals.push (← literalFile name text label)
+  IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
     ("contexts", toJson contexts)]).compress

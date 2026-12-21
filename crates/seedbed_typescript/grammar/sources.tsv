@@ -304,6 +304,13 @@ ts_string_expression	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expressi
 ts_regex_literal	parser.ts#parsePrimaryExpression	ts,tsx	22	primary_expression.regex
 ts_parenthesized_expression	parser.ts#parseParenthesizedExpression	ts,tsx	22	primary_expression.group
 tsx_jsx_expression	parser.ts#parseUpdateExpression	tsx	61	primary_expression.jsx
+ts_literal_null	parser.ts#parseTokenNode	ts,tsx	22	literal.null
+ts_literal_true	parser.ts#parseTokenNode	ts,tsx	22	literal.true
+ts_literal_false	parser.ts#parseTokenNode	ts,tsx	22	literal.false
+ts_literal_number	parser.ts#parseLiteralLikeNode	ts,tsx	22	literal.number
+ts_literal_bigint	parser.ts#parseLiteralLikeNode	ts,tsx	22	literal.bigint
+ts_literal_string	parser.ts#parseLiteralLikeNode	ts,tsx	22	literal.string
+ts_literal_regex	parser.ts#parsePrimaryExpression	ts,tsx	22	literal.regex
 tsx_self_closing_tag	parser.ts#parseJsxOpeningOrSelfClosingElementOrOpeningFragment	tsx	61	jsx_self_closing_element.tag
 tsx_attribute_expression	parser.ts#parseJsxAttributeValue	tsx	62	jsx_attribute.expression
 ts_angle_assertion	parser.ts#parseTypeAssertion	ts	29	type_assertion.angle

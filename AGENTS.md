@@ -150,8 +150,8 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. `Spec.TypeScript.Full.grammar` defines eight more alternatives for
-semicolons. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 314 alternatives across 79 rules, including the lexical rules and the duplicate
+semicolons and seven for literals. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
+tracks 321 alternatives across 80 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -747,6 +747,12 @@ raw number and BigInt spellings. The compiler normalizes their text, so
 `literalChecker` verifies that value with an independent scan of the same
 source range. Strings also compare their decoded UTF-16 units, including
 isolated surrogates. The regular expression keeps its original spelling.
+
+The direct `literal` probes run the full grammar's literal and terminator
+rules in TS, TSX and declaration files. The test driver supplies the
+expression statement and file wrappers, checks the literal's mark and
+compares the complete tree and token trace through EOF. The raw literal
+rule preserves escape flags on keywords for the later file check.
 
 Run `make ts-tree-probes` for the semicolon comparison. Determine whether
 an expression continues before invoking `terminator`. A written semicolon

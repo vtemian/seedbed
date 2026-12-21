@@ -92,7 +92,7 @@ abbrev resultKind : Rule → ResultKind
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
-  | .left_hand_side | .primary_expression | .jsx_self_closing_element
+  | .left_hand_side | .primary_expression | .literal | .jsx_self_closing_element
   | .jsx_attribute | .concise_body => .node
 
 abbrev Value (r : Rule) : Type := (resultKind r).denote

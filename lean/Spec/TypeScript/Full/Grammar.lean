@@ -1,5 +1,5 @@
 import Spec.TypeScript.Closed
-import Spec.TypeScript.Full.Tree
+import Spec.TypeScript.Full.Rules.Literal
 import Spec.TypeScript.Progress
 
 namespace Spec.TypeScript.Full
@@ -42,6 +42,7 @@ def grammar : Grammar Value
   | .automatic_semicolon => some automaticSemicolon
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
+  | .literal => some literal
   | _ => none
 
 def ranks : Ranks where

@@ -164,6 +164,13 @@ line_terminator_sequence.crlf	ts,tsx	7	lexical	-
 line_terminator_sequence.lf	ts,tsx	7	lexical	-
 line_terminator_sequence.ls	ts,tsx	7	lexical	-
 line_terminator_sequence.ps	ts,tsx	7	lexical	-
+literal.bigint	ts,tsx	22	full	normal.bigIntLiteral
+literal.false	ts,tsx	22	full	normal.kwFalse
+literal.null	ts,tsx	22	full	normal.kwNull
+literal.number	ts,tsx	22	full	normal.numericLiteral
+literal.regex	ts,tsx	22	full	regex.regex
+literal.string	ts,tsx	22	full	normal.stringLiteral
+literal.true	ts,tsx	22	full	normal.kwTrue
 multi_line_comment.block	ts,tsx	7	lexical	-
 multiplicative.divide	ts,tsx	30	initial	many:normal.slash,many:cut:left_hand_side
 multiplicative.operand	ts,tsx	30	initial	left_hand_side

@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { parse, ts } from './oracle.mjs'
+import { compareTrace } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
-const { schema, cases, contexts } = JSON.parse(output)
+const { schema, cases, contexts, literals } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
@@ -19,9 +20,32 @@ function compare({ name, text, tree }, change) {
   assert.deepEqual(file.parseDiagnostics, [], name)
   if (change) change(file.statements[0])
   assert.deepEqual(projectFull(file, layouts), tree, name)
+  return file
 }
 
 for (const sample of cases) compare(sample)
+
+const k = ts.SyntaxKind
+const literalKinds = new Map([
+  ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],
+  ['number', k.NumericLiteral], ['bigint', k.BigIntLiteral], ['string', k.StringLiteral],
+  ['regex', k.RegularExpressionLiteral],
+])
+const missing = new Set([...literalKinds.keys()].flatMap(label => [label + '.ts', label + '.tsx']))
+for (const sample of literals) {
+  const { name, label, trace } = sample
+  const file = compare(sample)
+  assert.equal(file.statements.length, 1, name)
+  const [statement] = file.statements
+  assert.ok(ts.isExpressionStatement(statement), name)
+  assert.equal(statement.expression.kind, literalKinds.get(label), `${name} literal ${label}`)
+  compareTrace(file, trace)
+  for (const [i, [goal]] of trace.entries()) {
+    assert.equal(goal, i === 0 && label === 'regex' ? 'regex' : 'normal', `${name} token ${i} goal`)
+  }
+  if (!file.isDeclarationFile) missing.delete(label + name.slice(name.lastIndexOf('.')))
+}
+assert.equal(missing.size, 0, `Missing literal comparisons for ${[...missing].join(', ')}`)
 
 assert.ok(contexts.length, 'Missing flag comparisons')
 for (const { name, text, flags } of contexts) {
@@ -77,4 +101,5 @@ for (const [index, key, value] of [
   [5, 'hasExtendedUnicodeEscape', false], [6, 'text', '/x/g'],
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
-console.log(`Matched ${cases.length} Lean trees and ${contexts.length} contexts, rejected ${mutations} mutations`)
+console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals and ${contexts.length} contexts, ` +
+  `rejected ${mutations} mutations`)

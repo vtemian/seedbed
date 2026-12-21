@@ -38,6 +38,7 @@ legacy_integer	lexical
 line_continuation	lexical
 line_terminator	lexical
 line_terminator_sequence	lexical
+literal	node
 multi_line_comment	lexical
 multiplicative	node
 no_substitution_template	lexical

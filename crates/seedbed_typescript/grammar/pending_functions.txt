@@ -5,6 +5,13 @@ concise_body.block
 do_while_terminator.ordinary
 do_while_terminator.same_line
 for_separator.explicit
+literal.bigint
+literal.false
+literal.null
+literal.number
+literal.regex
+literal.string
+literal.true
 terminator.automatic
 terminator.explicit
 type_assertion.angle
