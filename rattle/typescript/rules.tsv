@@ -78,7 +78,7 @@ export_bindings	composition	derivation=Modules.ExportBindings	Specifier scan agr
 parse_export	composition	derivation=Links.Export	Declaration lookahead, nested expressions, malformed input recovery and contextual rescanning
 parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type
 parse_return_annotation	composition	derivation=Types.Annotation	Body of the return type and caller context
-parse_return_type	composition	derivation=Types.Return	Predicated type and ordinary type body
+parse_return_type	composition	derivation=Links.Return	Caller context, nested type completeness and source lookahead
 parse_assertion	composition	derivation=Links.Assertion	The asserted type requires a run in conditional mode. Nested type and signature rules still partial
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller selection of generic context and closing delimiter
 constraint_value	composition	derivation=Signatures.ConstraintValue	Recursive runs of the unary operand and exponent
@@ -88,8 +88,8 @@ parse_type_parameters	composition	derivation=Signatures.GenericList	Child type a
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Signatures.FunctionProbe	Assignment operands and computed names in the speculative binding, and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Nested types and signatures, and import attribute runs inside projected types
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Base, signature and lookahead semantics for nested types
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Parameter lists, generic bounds and JSDoc children inside projected types
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic and parameter list children, nested lookahead and JSDoc functions
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
 parse_constituent	composition	derivation=Unions.Constituent	Operand children and determinism of lookahead after union and intersection separators

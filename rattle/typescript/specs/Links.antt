@@ -152,6 +152,7 @@ abbrev pub Atomic : TypeClause
 Atomic = Core modules.NamedSyntax ObjectSyntax ty.Tuple ty.Grouping (Template ty.Entry 205 false 204)
 
 abbrev pub BaseSyntax : modules.Rule
+BaseSyntax (modules.callable mode) a b r = sigs.Callable mode a b r
 BaseSyntax (modules.inference mode) a b r = modules.Infer mode a b r
 BaseSyntax (modules.index m) a b r = ty.TypeIndex m a b r
 BaseSyntax modules.atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
@@ -1132,12 +1133,26 @@ abbrev UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls
 UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
 
+abbrev pub ReturnCalls : {a b : Parser} {r : Step} → ty.Return a b r → Calls
+ReturnCalls {a} (ty.ordinary {b} {r} _ _) = one (typed true a b r)
+ReturnCalls (ty.missing-is _ _ _) = empty
+ReturnCalls (ty.rejected-type {x} {b} {e} _ _ _ _) = one (typed true x b (Err e))
+ReturnCalls (ty.predicate {x} {y} _ _ _ _ _) = one (typed true x y (Ok tt))
+
+abbrev CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
+CallableCalls (sigs.missing-new _ _ _) = empty
+CallableCalls (sigs.callable-generics _ _) = empty
+CallableCalls (sigs.callable-parameters _ _) = empty
+CallableCalls (sigs.missing-arrow _ _) = empty
+CallableCalls (sigs.callable-return _ _ d) = ReturnCalls d
+CallableCalls (sigs.callable-type _ _ d _ _) = ReturnCalls d
+
 abbrev pub TypeCalls : {phase : joins.Phase} {a b : Parser} {r : Step} →
     joins.Derive BaseSyntax phase a b r → Calls
 TypeCalls (joins.scoped d _) = TypeCalls d
 TypeCalls (joins.exhausted _ _ _) = empty
 TypeCalls (joins.binding-error _ _ _ _) = empty
-TypeCalls (joins.signature _ _) = empty
+TypeCalls (joins.signature _ d) = CallableCalls d
 TypeCalls (joins.invalid-union _ d) = UnionCalls d
 TypeCalls (joins.plain head _ _) = UnionCalls head.1
 TypeCalls (joins.invalid-bound h d) = both (UnionCalls h.1.1) (TypeCalls d)
@@ -1814,7 +1829,14 @@ constraint-result d eq = rw (← eq) d
 abbrev pub Infer : Bool → TypeClause
 Infer mode a b r = (d : modules.Infer mode a b r) × Satisfied (InferCalls d)
 
+abbrev pub Return : TypeClause
+Return a b r = (d : ty.Return a b r) × Satisfied (ReturnCalls d)
+
+pub return-result : {a b : Parser} {r t : Step} → Return a b r → r ≡ t → Return a b t
+return-result d eq = rw (← eq) d
+
 abbrev pub BaseType : modules.Rule
+BaseType (modules.callable mode) a b r = (d : sigs.Callable mode a b r) × Satisfied (CallableCalls d)
 BaseType (modules.inference mode) a b r = Infer mode a b r
 BaseType (modules.index m) a b r = Index m a b r
 BaseType modules.atom a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
@@ -2052,7 +2074,7 @@ pub type-syntax : {phase : joins.Phase} {a b : Parser} {r : Step} →
 type-syntax (joins.scoped d eq) = joins.scoped (type-syntax d) eq
 type-syntax (joins.exhausted full eq issue) = joins.exhausted full eq issue
 type-syntax (joins.binding-error room ctor d eq) = joins.binding-error room ctor d eq
-type-syntax (joins.signature room d) = joins.signature room d
+type-syntax (joins.signature room d) = joins.signature room d.0
 type-syntax (joins.invalid-union ordinary d) = joins.invalid-union ordinary (union-syntax d)
 type-syntax (joins.plain head stop eq) = joins.plain (head-syntax head) stop eq
 type-syntax (joins.invalid-bound h d) = joins.invalid-bound (bound-syntax h) (type-syntax d)
@@ -2182,7 +2204,7 @@ unfolding type-syntax head-syntax bound-syntax
 type-children (joins.scoped d _) = type-children d
 type-children (joins.exhausted _ _ _) = tt
 type-children (joins.binding-error _ _ _ _) = tt
-type-children (joins.signature _ _) = tt
+type-children (joins.signature _ d) = d.1
 type-children (joins.invalid-union _ d) = union-children d
 type-children (joins.plain head _ _) = union-children head.1
 type-children (joins.invalid-bound h d) = (union-children h.1.1, type-children d)

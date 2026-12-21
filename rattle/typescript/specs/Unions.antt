@@ -1,8 +1,8 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, mark, close, issue, Expect, Skip
-from Rattle.seedbed_typescript.specs.Modules use Rule, OperandParse
+from Rattle.seedbed_typescript.specs.Modules use Rule, OperandParse, callable
 from Rattle.seedbed_typescript.specs.Types use Constructor, Operand
-from Rattle.seedbed_typescript.specs.Signatures use Callable, FunctionProbe, FailedBinding
+from Rattle.seedbed_typescript.specs.Signatures use FunctionProbe, FailedBinding
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Guard : Bool → Bool → Type 0
@@ -81,7 +81,7 @@ pub data Derive (base : Rule) : Phase → Parser → Parser → Step → Type 0 
     binding-error : {mode : Bool} {a b : Parser} {e : Diagnostic} → a.depth < 256 →
         Constructor (enter a) false → FailedBinding (enter a) e → b ≡ enter a → Derive base (body mode) a b (Err e)
     signature : {mode : Bool} {a b : Parser} {r : Step} → a.depth < 256 →
-        Callable mode (enter a) b r → Derive base (body mode) a b r
+        base (callable mode) (enter a) b r → Derive base (body mode) a b r
     invalid-union : {mode : Bool} {a b : Parser} {e : Diagnostic} → Ordinary a →
         Union base mode (enter a) b (Err e) → Derive base (body mode) a b (Err e)
     plain : {mode : Bool} {a p b : Parser} → Head base mode a p → ¬ (Extends mode p) →

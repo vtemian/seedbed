@@ -79,24 +79,24 @@ parser-types-parse_type-returns-clause-derivation known =
 pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation :
     needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation-goal
 parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation known =
-    rule.ordinary (grind) known.parse_type.ensures.derivation
+    (rule.ordinary (grind) known.parse_type.ensures.derivation, known.parse_type.ensures.run)
 
 pub parser-types-parse_return_type-returns-in_err-expect-clause-derivation :
     needs.parser-types-parse_return_type-returns-in_err-expect-clause-derivation-goal
 parser-types-parse_return_type-returns-in_err-expect-clause-derivation known =
-    rule.missing-is (grind) known.emit.ensures.transition (grind)
+    (rule.missing-is (grind) known.emit.ensures.transition (grind), tt)
 
 pub parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation-goal
 parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation known =
-    rule.rejected-type {x = known.borrow-expect.new}
-        (grind) known.emit.ensures.transition (grind) (grind)
+    (rule.rejected-type {x = known.borrow-expect.new}
+        (grind) known.emit.ensures.transition (grind) (grind), grind)
 
 pub parser-types-parse_return_type-returns-clause-derivation :
     needs.parser-types-parse_return_type-returns-clause-derivation-goal
 parser-types-parse_return_type-returns-clause-derivation known =
-    rule.predicate {x = known.borrow-expect.new} {y = known.borrow-parse_type-2.new}
-        (grind) known.emit.ensures.transition (grind) (grind) (grind)
+    (rule.predicate {x = known.borrow-expect.new} {y = known.borrow-parse_type-2.new}
+        (grind) known.emit.ensures.transition (grind) (grind) (grind), grind)
 
 pub parser-types-parse_assertion-returns-then-not-matches-clause-derivation :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-derivation-goal

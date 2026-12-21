@@ -55,7 +55,7 @@ fn predicate_prefix(p: &Parser) -> bool
 
 #[total]
 fn parse_return_type(p: &mut Parser) -> Step
-    ensures derivation { ty.Return p.old p.new result }
+    ensures derivation { links.Return p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
