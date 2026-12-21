@@ -41,6 +41,7 @@ use Rattle.seedbed_typescript.specs.ExportProof as exports
 use Rattle.seedbed_typescript.specs.DeclarationProof as declarations
 use Rattle.seedbed_typescript.specs.TypeProof as types
 use Rattle.seedbed_typescript.specs.JsxElementProof as elements
+use Rattle.seedbed_typescript.specs.ChainProof as chains
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -112,7 +113,7 @@ step (links.arrow m async a b r) = assignments.arrow m async a b r
 step (links.precedence min a b) = infixes.precedence min a b
 step (links.rejected-infix min a b e) = infixes.rejected-infix min a b e
 step (links.unary-expression a b r) = unary.unary-expression a b r
-step (links.chain _ _ _ _ _ _) = λ _ _ h. h
+step (links.chain ctor heritage deco a b r) = chains.chain ctor heritage deco a b r
 step (links.decoration a b r) = decorators.decoration a b r
 step (links.modifiers member a b r) = mods.modifiers member a b r
 step (links.summary member a b r) = mods.summary member a b r

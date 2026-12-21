@@ -151,4 +151,5 @@ pub mod InvocationProof
 pub mod TailProof
 pub mod AccessProof
 pub mod SuffixAgreement
+pub mod ChainProof
 pub mod Induction

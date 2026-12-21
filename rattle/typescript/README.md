@@ -1068,6 +1068,14 @@ private names, the decorator restriction on indexing, line breaks before non-nul
 assertions, and the final wrapper for a heritage clause. Reporting 1209 in place of
 18030 on optional access to a private name failed the chain proof.
 
+[ChainProof](specs/ChainProof.antt) composes the primary with a loop over suffixes.
+The proof reads a chain prefix backwards to supply the continuation. This handles
+rejected and stalled steps as well as a normal stop. It supplies the last of the
+54 recursive agreement steps, including the constructor, heritage and decorator modes.
+The inventory counts constructors of the linked grammar. It does not measure how
+much of Microsoft's TypeScript language the grammar covers. Removing the chain step
+and reusing the premise failed AnTT.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
