@@ -425,17 +425,20 @@ parser-expression-parse_heritage-returns-in_err-parse_chain-clause-derivation kn
 pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation :
     needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation-goal
 parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation known =
-    (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements), grind)
+    (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements),
+        (grind, λ fresh angle. grind with_elements))
 
 pub parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-derivation :
     needs.parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-derivation-goal
 parser-expression-parse_heritage-returns-in_err-parse_type_arguments-clause-derivation known =
-    (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements), grind)
+    (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements),
+        (grind, λ fresh angle. grind with_elements))
 
 pub parser-expression-parse_heritage-returns-clause-derivation :
     needs.parser-expression-parse_heritage-returns-clause-derivation-goal
 parser-expression-parse_heritage-returns-clause-derivation known =
-    (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements), grind)
+    (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements),
+        (grind, λ fresh angle. grind with_elements))
 
 pub parser-declaration-heritage-loop-p-init :
     needs.parser-declaration-heritage-loop-p-init-goal

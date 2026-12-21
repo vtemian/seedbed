@@ -29,7 +29,7 @@ parse_parameter	composition	derivation=Links.Parameter	Parameter prediction and 
 parse_parameters	composition	derivation=Links.Parameters	Decorator children and contextual scans within individual parameters
 parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch
 parse_method	composition	derivation=Links.Method	Header uniqueness, decorator expressions and caller flags
-heritage	composition	derivation=Links.Heritage	Argument types, template bodies and interface caller linkage
+heritage	composition	derivation=Links.Heritage	Uniqueness of base, separator and clause selection
 parse_class	composition	derivation=Links.Class	Escaped keywords, module reparse, declaration caller and member children outside linked dispatch
 field_end	terminal	transition=Methods.FieldEnd	Scanner lookahead, spelling suggestions and special keyword diagnostics
 parse_field	composition	derivation=Links.ClassField	Nested type completeness, declaration expressions and caller-supplied name and optional marker
@@ -42,7 +42,7 @@ parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statem
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Nested types inside as and satisfies and nested primary bodies
 parse_unary	composition	derivation=Links.Unary	Nested types in assertions and nested primary bodies
 parse_left	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
-parse_heritage	composition	derivation=Links.Base	Linked argument type and template bodies and competing diagnostics on malformed types
+parse_heritage	composition	derivation=Links.Base	Uniqueness of chain stopping and argument selection
 type_args	composition	derivation=Types.Speculate,run=Links.Run	Nested types in speculative arguments and instantiation lookahead consistency
 parse_tail	composition	derivation=Links.Tail	Nested type and expression children and optional calls after instantiation
 parse_chain	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains

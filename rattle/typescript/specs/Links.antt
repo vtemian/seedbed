@@ -865,7 +865,10 @@ FailureCalls (binary.pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
 
 abbrev pub BaseCalls : {a b : Parser} {r : Step} → atoms.Base a b r → Calls
 BaseCalls {a} {b} {r} (atoms.base-error _) = one (chain false false false a b r)
-BaseCalls {a} (atoms.base-chain {p} _ _) = one (chain false false false a p (Ok tt))
+BaseCalls {a} {r = r} (atoms.base-chain {p} _ end) =
+    both (one (chain false false false a p (Ok tt)))
+        (provided (¬ ((gram.last p).kind ≡ 234)) (λ fresh.
+            guarded p.token.kind 30 (λ angle. one (type-arguments p (end.2 fresh angle).0 r))))
 
 abbrev pub HeritageCalls : {a : Parser} {phase : atoms.Phase} {b : Parser} {r : Step} →
     atoms.Heritage a phase b r → Calls
