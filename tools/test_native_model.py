@@ -387,6 +387,23 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ newlines.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_blanks_links_both_success_and_continuation_failure(self):
+        name = "lexer/cursor"
+        (self.root / "src/lexer").mkdir()
+        for file in ("lexer", name):
+            path = f"src/{file}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.newlines(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("blanks_model known.args.source.now known.args.start _ "
+                      "(lexer-cursor-scan_blanks-returns known)", proof)
+        self.assertIn("scan_blanks-returns-in_err-pos-clause-model known = blanks_model", proof)
+        path = f"src/{name}.rt"
+        source = (native_model.link.RATTLE / path).read_text()
+        linked = (self.root / path).read_text()
+        self.assertIn("ensures model { blanks.Scan source.now start result }", linked)
+        self.assertEqual(port_runtime.erase(name, source).split(), port_runtime.erase(name, linked).split())
+
     def test_inserts_proof_only_in_named_function(self):
         source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"
         source += WIDEN.replace("widen", "other") + "\n" + WIDEN

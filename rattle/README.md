@@ -882,6 +882,13 @@ the lexer. With a BOM the cursor starts at byte three and the token
 list contains exactly the mark. Otherwise the cursor starts at zero
 with no tokens.
 
+`linked/Blanks.antt` compares `scan_blanks` on any byte slice and
+starting offset. An induction over the scan budget connects each
+native whitespace and line continuation step to `Spec.Lexical.between_tokens`.
+A backslash must be followed by a newline and at least one more byte.
+Both failure cases report the backslash's offset. The proof recovers
+the exact extracted return value from `scan_blanks_eq`.
+
 `linked/Restore.antt` compares all fields after `restore_indent`
 whenever the indentation level fits in the backing array. At level
 zero the column resets to zero. At a positive level the proof checks

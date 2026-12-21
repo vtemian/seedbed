@@ -51,7 +51,7 @@ choice P d x y false eq = ap width (sym (ite-eq_right P d
 abbrev longest : LeanList ℕ → ℕ → ℕ
 longest xs i = width (Spec-Re-longest Spec-newline (List-drop ⦃cα = ℕ_coded⦄ i xs))
 
-line : (xs : LeanList ℕ) (i : ℕ) → newline (project_bytes xs) i ≡ longest xs i
+pub line : (xs : LeanList ℕ) (i : ℕ) → newline (project_bytes xs) i ≡ longest xs i
 line xs i =
     let s = project_bytes xs in
     let a = get_or s i 0 in

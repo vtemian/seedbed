@@ -600,6 +600,10 @@ def comments(target):
 
 
 def newlines(target):
+    paths(target, "lexer/cursor", "scan_blanks",
+          "pub(crate) fn scan_blanks(source: &[u8], start: usize) -> Result<usize, LexError>",
+          "Blanks", "Scan", "blanks_model", ("-in_err-pos",), ("source.now", "start"),
+          evidence={"": "(lexer-cursor-scan_blanks-returns known)", "-in_err-pos": "(grind default_tactic)"})
     paths(target, "lexer/cursor", "line_end_width", "pub(crate) fn line_end_width(source: &[u8], pos: usize) -> usize",
           "Newlines", "Width", "line_width", ("-then-byte_at-eq10", "-then-is_line_end"), ("source.now", "pos"))
     paths(target, "lexer", "lex_newline", "fn lex_newline(source: &[u8], state: &mut Lexer)",
@@ -626,7 +630,7 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext")
+               "Trace", "TextContext", "Blanks")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
