@@ -38,14 +38,14 @@ the proof terms. The two sequence modes count as one constructor.
 
 | Contract | Count |
 | --- | ---: |
-| Induction step | 45 |
-| Agreement still required | 9 |
+| Induction step | 46 |
+| Agreement still required | 8 |
 | Trivial conclusion | 0 |
 | All | 54 |
 
-**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `template`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `template`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `namespace-body`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
-**Agreement still required** — `typed`, `constraint-body`, `jsx-element`, `chain`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`
+**Agreement still required** — `typed`, `constraint-body`, `jsx-element`, `chain`, `declaration`, `import-statement`, `export-statement`, `class`
 
 **Trivial conclusion** — None
 

@@ -94,4 +94,5 @@ pub mod MemberLook
 pub mod MemberProof
 pub mod PropertyProof
 pub mod TemplateProof
+pub mod NamespaceProof
 pub mod Induction

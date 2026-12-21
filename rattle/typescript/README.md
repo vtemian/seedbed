@@ -741,6 +741,13 @@ middle or final span. It also proves the same loop agrees for template
 literal types given agreement of their type substitutions. Changing the
 expression's root kind from 229 to 228 failed at the final span.
 
+[NamespaceProof](specs/NamespaceProof.antt) distinguishes dotted names,
+external modules and global augmentations. After the name it compares
+a recursive declaration, an ambient semicolon or a block of statements.
+The block proof takes the closing kind as a parameter. Substituting
+an ordinary block (242) for a module block (269) failed at the outer
+declaration's tree equality.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

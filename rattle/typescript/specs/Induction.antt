@@ -34,6 +34,7 @@ use Rattle.seedbed_typescript.specs.FieldProof as fields
 use Rattle.seedbed_typescript.specs.MemberProof as members
 use Rattle.seedbed_typescript.specs.PropertyProof as properties
 use Rattle.seedbed_typescript.specs.TemplateProof as templates
+use Rattle.seedbed_typescript.specs.NamespaceProof as namespaces
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -112,7 +113,7 @@ step (links.summary member a b r) = mods.summary member a b r
 step (links.declaration _ _ _) = λ _ _ h. h
 step (links.import-statement _ _ _ _) = λ _ _ h. h
 step (links.export-statement _ _ _ _) = λ _ _ h. h
-step (links.namespace-body _ _ _ _ _) = λ _ _ h. h
+step (links.namespace-body m k a b r) = namespaces.namespace-body m k a b r
 step (links.class _ _ _ _ _ _) = λ _ _ h. h
 step (links.decorated-class a b r) = decorators.decorated-class a b r
 step (links.destructure part a b r) = bindings.destructure part a b r
