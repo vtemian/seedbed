@@ -37,9 +37,26 @@ if (keywords.length !== 84 || keywords.some(([, kind], i) => kind !== 83 + i)) {
   throw Error('Expected the 84 keyword kinds of TypeScript 5.9.3')
 }
 
+function spellingIndex(entries, [field, ...rest] = [-1, 0, 1, 3]) {
+  if (entries.length === 1) return String(entries[0][1])
+  if (field === undefined) throw Error('Indistinguishable keyword spellings')
+  const groups = new Map()
+  for (const entry of entries) {
+    const key = field === -1 ? entry[0].length : entry[0].charCodeAt(field)
+    if (!Number.isInteger(key)) throw Error('Missing distinguishing byte')
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(entry)
+  }
+  const input = field === -1 ? 'length word' : `get_or word ${field} 0`
+  const choices = [...groups].map(([value, group]) => [value, spellingIndex(group, rest)])
+  const fallback = choices.pop()[1]
+  return choices.reduceRight((tail, [value, index]) =>
+    `cond (eqb (${input}) ${value}) (${index}) (\n    ${tail})`, fallback)
+}
+
 output('specs/Keywords.antt', [
   'from native.List use get_or',
-  'from RattleGenerated.Prelude use List, ℕ, length, ◌≡◌', '',
+  'from RattleGenerated.Prelude use List, ℕ, length, cond, eqb, ◌≡◌', '',
   'pub data Spelling (word : List ℕ) : ℕ → Type 0 where',
   ...keywords.flatMap(([text, kind]) => {
     const bytes = Array.from(text, (c, i) => `get_or word ${i} 0 ≡ ${c.charCodeAt(0)}`)
@@ -49,7 +66,20 @@ output('specs/Keywords.antt', [
   '',
   'pub data Classify (word : List ℕ) : ℕ → Type 0 where',
   '    hit : {k : ℕ} → Spelling word k → Classify word k',
-  '    miss : ((k : ℕ) → Spelling word k → ⊥) → Classify word 80'
+  '    miss : ((k : ℕ) → Spelling word k → ⊥) → Classify word 80',
+  '',
+  'abbrev index : List ℕ → ℕ',
+  'index word =',
+  '    ' + spellingIndex(keywords),
+  '',
+  'identified : {word : List ℕ} {k : ℕ} → Spelling word k → index word ≡ k',
+  ...keywords.map(([text]) => `identified (kw-${text} h) = grind only (h)`),
+  '',
+  'pub unique : {word : List ℕ} {k n : ℕ} → Classify word k → Classify word n → k ≡ n',
+  'unique (hit a) (hit b) = grind only (identified a, identified b)',
+  'unique (hit {k} a) (miss b) = absurd (b k a)',
+  'unique (miss a) (hit {k} b) = absurd (a k b)',
+  'unique (miss _) (miss _) = grind'
 ])
 
 const keywordProof = [
