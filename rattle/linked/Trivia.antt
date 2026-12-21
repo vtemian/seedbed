@@ -21,11 +21,12 @@ from Rattle.seedbed_python.specs.DispatchTable use dispatch
 from Rattle.seedbed_python.specs.Emission use Room
 from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Lines use BreakAt, line_end
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, index_code
 from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact, split, unique
 from RattleGenerated.Prelude use List, Ok, Some, eqb, ◌||◌, ◌⊎◌, inl, inr
-from native.List use get_elem?, length
+from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev State : Type 0
@@ -65,8 +66,8 @@ covered n = eqb n 35 || eqb n 10 || eqb n 13
 
 abbrev Evidence : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Evidence xs old new r n =
-    ((n ≡ 35) × (r ≡ Ok tt) × comments.Lex xs old new) ⊎
-    ((((eqb n 10 || eqb n 13) ≡ true) × (r ≡ Ok tt) × newlines.Lex xs old new) ⊎
+    ((n ≡ 35) × (r ≡ Ok tt) × comments.Checked xs old new) ⊎
+    (((line_end n ≡ true) × (r ≡ Ok tt) × newlines.Checked xs old new) ⊎
      (covered n ≡ false))
 
 unfoldable pub Token : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
@@ -74,10 +75,10 @@ Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → covered i
     (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
     OnReturn code view (lex_token src s) (r, new)
 
-pub token_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
+compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
     old.pos < length xs → get_elem? xs old.pos ≡ Some n → Evidence xs old new r n → Token xs old new r
 unfolding Token comments.Lex newlines.Lex
-token_model xs old new r n inside found h i at valid src s same state z path =
+compare xs old new r n inside found h i at valid src s same state z path =
     let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
     let bytes = same ∙ raw src in
     let a = item byte_code byte src s.pos (grind only (inside, pos, ap length bytes)) in
@@ -89,15 +90,39 @@ token_model xs old new r n inside found h i at valid src s same state z path =
           let op = lex-comment src s in
           let eq : route src s a.0 ≡ write op = grind only (value, hash.0) in
           written op s old new r state hash.1 (comment src s)
-              (λ room. exact model.Lexer-coded project.lexer-Lexer op new (hash.2 room src s same state))
+              (λ room. exact model.Lexer-coded project.lexer-Lexer op new (hash.2.0 room src s same state))
               z (sym (test ∙ eq) ∙ path)
       | inr rest ↦ elim rest [
           | inl line ↦
               let op = lex-newline src s in
               let eq : route src s a.0 ≡ write op = grind only (value, line.0) in
               written op s old new r state line.1 (newline src s)
-                  (λ room. exact model.Lexer-coded project.lexer-Lexer op new (line.2 room src s same state))
+                  (λ room. exact model.Lexer-coded project.lexer-Lexer op new (line.2.0 room src s same state))
                   z (sym (test ∙ eq) ∙ path)
           | inr other ↦ absurd (grind only (other, found, at, valid))
         ]
     ]
+
+abbrev pub Special : List ℕ → ℕ → Type 0
+Special xs i = covered (get_or xs i 0) ≡ true
+
+abbrev pub Effect : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
+Effect xs old new r = (r ≡ Ok tt) ×
+    (((get_or xs old.pos 0 ≡ 35) × comments.Effect xs old new) ⊎
+     (BreakAt xs old.pos × newlines.Effect xs old new))
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
+Checked xs old new r = Token xs old new r × (Special xs old.pos → Effect xs old new r)
+
+pub token_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
+    old.pos < length xs → get_elem? xs old.pos ≡ Some n → Evidence xs old new r n → Checked xs old new r
+token_model xs old new r n inside found h =
+    (compare xs old new r n inside found h, λ special.
+        let eq : get_or xs old.pos 0 ≡ n = grind only (found, get_elem?-eq-get_or xs 0 inside) in
+        elim h [
+          | inl hash ↦ (hash.1, inl (eq ∙ hash.0, hash.2.1))
+          | inr rest ↦ elim rest [
+              | inl line ↦ (line.1, inr (ap line_end eq ∙ line.0, line.2.1))
+              | inr other ↦ absurd (grind only (special, eq, other))
+            ]
+        ])

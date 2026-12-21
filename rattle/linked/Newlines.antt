@@ -29,7 +29,7 @@ from Rattle.seedbed_python.specs.Arena use size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, read, conjunction
 from Rattle.seedbed_python.specs.Comments use raw, byte_code, project_bytes, either
 from Rattle.seedbed_python.specs.Computation use complete
-from Rattle.seedbed_python.specs.Emission use Room, Push
+from Rattle.seedbed_python.specs.Emission use Room, Push, added
 from Rattle.seedbed_python.specs.Lines use line_end, newline
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -143,13 +143,13 @@ Lex xs old new = Room old → (src : Bytes) (s : model.Lexer) → xs ≡ source 
 abbrev reset : rt.lexer-Lexer → ℕ → rt.lexer-Lexer
 reset s n = record s { pos = n; at_line_start = true; line_has_token = false }
 
-pub lex_newline_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (w end : ℕ)
+compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (w end : ℕ)
     (k : rt.token-TokenKind) (after : rt.lexer-Lexer) →
     Width xs old.pos w → Push old after k old.pos end →
     ((end ≡ old.pos + w) × end ≤ length xs × (k ≡ kind old.depth old.line_has_token) ×
       (new ≡ reset after end)) → Lex xs old new
 unfolding Lex Width Push
-lex_newline_model xs old new w end k after scan push facts room src s same state =
+compare xs old new w end k after scan push facts room src s same state =
     let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
     let a = scan src s.pos same pos in
     let len = ap length same in
@@ -165,3 +165,20 @@ lex_newline_model xs old new w end k after scan push facts room src s same state
             (follow model.TokenKind-coded c _ t.0 _ _ t.1
               (follow c c _ p.0 _ _ p.1 refl))),
         facts.3 ∙ (λ i. reset (p.2 i) (stop i)))
+
+abbrev pub Effect : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Effect xs old new =
+    let end = old.pos + newline xs old.pos in
+    new ≡ reset (added old (kind old.depth old.line_has_token) old.pos end) end
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Checked xs old new = Lex xs old new × Effect xs old new
+
+pub lex_newline_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (w end : ℕ)
+    (k : rt.token-TokenKind) (after : rt.lexer-Lexer) →
+    Width xs old.pos w → Push old after k old.pos end →
+    ((end ≡ old.pos + w) × end ≤ length xs × (k ≡ kind old.depth old.line_has_token) ×
+      (new ≡ reset after end) × (w ≡ newline xs old.pos) × (after ≡ added old k old.pos end)) → Checked xs old new
+lex_newline_model xs old new w end k after scan push h =
+    (compare xs old new w end k after scan push (h.0, h.1, h.2, h.3),
+        grind only (h.0, h.2, h.3, h.4, h.5))

@@ -1048,6 +1048,13 @@ updated state. It derives space for the token from the extracted
 write. The other paths through `lex_token` prove that the byte is
 outside these three cases.
 
+The native `Checked` clauses also keep the exact token and cursor
+changes for the next iteration. A comment ends at EOF or just before
+a line break. A newline advances by its full width and resets both
+line flags. Each path appends one token and returns success. These
+facts follow directly from the native calls even before comparing
+their results with a return of the extracted lexer.
+
 `linked/Code.antt` follows `lex_code` through the line-start check,
 the blank scan and the final bounds test. The proof checks which
 state survives each error. On success it clears the line-start flag

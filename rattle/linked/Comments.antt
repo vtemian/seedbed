@@ -20,7 +20,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.Computation use complete
-from Rattle.seedbed_python.specs.Emission use Room, Push
+from Rattle.seedbed_python.specs.Emission use Room, Push, added
 from Rattle.seedbed_python.specs.Items use slice, increment
 from Rattle.seedbed_python.specs.Lines use line_end, CommentEnd
 from Rattle.seedbed_python.specs.Results use Returns
@@ -103,11 +103,11 @@ unfoldable pub Lex : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
 Lex xs old new = Room old → (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
     Returns model.Lexer-coded project.lexer-Lexer (lex-comment src s) new
 
-pub lex_comment_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (end : ℕ) (after : rt.lexer-Lexer) →
+compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (end : ℕ) (after : rt.lexer-Lexer) →
     old.pos < length xs → Scan xs (old.pos + 1) end → Push old after rt.Comment old.pos end →
     new ≡ record after { pos = end } → Lex xs old new
 unfolding Lex Scan Push
-lex_comment_model xs old new end after inside scan push eq room src s same state =
+compare xs old new end after inside scan push eq room src s same state =
     let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
     let len = ap length (same ∙ raw src) in
     let a = increment byte_code byte src s.pos (grind only (pos, len, inside)) in
@@ -118,3 +118,18 @@ lex_comment_model xs old new end after inside scan push eq room src s same state
           (follow index_code model.Lexer-coded _ b.0 _ _ b.1
             (follow model.Lexer-coded model.Lexer-coded _ p.0 _ _ p.1 refl)),
         eq ∙ (λ i. record (p.2 i) { pos = b.2 i }))
+
+abbrev pub Effect : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Effect xs old new = (j : ℕ) × CommentEnd xs (old.pos + 1) j ×
+    (new ≡ record (added old rt.Comment old.pos j) { pos = j })
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Checked xs old new = Lex xs old new × Effect xs old new
+
+pub lex_comment_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (end : ℕ) (after : rt.lexer-Lexer) →
+    old.pos < length xs → Scan xs (old.pos + 1) end → Push old after rt.Comment old.pos end →
+    ((new ≡ record after { pos = end }) × CommentEnd xs (old.pos + 1) end ×
+        (after ≡ added old rt.Comment old.pos end)) → Checked xs old new
+lex_comment_model xs old new end after inside scan push h =
+    (compare xs old new end after inside scan push h.0,
+        (end, h.1, h.0 ∙ (λ i. record (h.2 i) { pos = end })))

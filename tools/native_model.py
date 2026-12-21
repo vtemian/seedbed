@@ -687,7 +687,7 @@ def comments(target):
     paths(target, "lexer/cursor", "scan_comment", "pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize",
           "Comments", "Scan", "scan_model", (), ("source.now", "start"))
     paths(target, "lexer", "lex_comment", "fn lex_comment(source: &[u8], state: &mut Lexer)",
-          "Comments", "Lex", "lex_comment_model", (), ("source.now", "state.old", "state.new"), unit=True,
+          "Comments", "Checked", "lex_comment_model", (), ("source.now", "state.old", "state.new"), unit=True,
           witnesses=("scan_comment-end.result", "borrow-push.new", "requires",
                      "scan_comment-end.ensures.model", "push.ensures.model"))
 
@@ -700,7 +700,7 @@ def newlines(target):
     paths(target, "lexer/cursor", "line_end_width", "pub(crate) fn line_end_width(source: &[u8], pos: usize) -> usize",
           "Newlines", "Width", "line_width", ("-then-byte_at-eq10", "-then-is_line_end"), ("source.now", "pos"))
     paths(target, "lexer", "lex_newline", "fn lex_newline(source: &[u8], state: &mut Lexer)",
-          "Newlines", "Lex", "lex_newline_model", (), ("source.now", "state.old", "state.new"), unit=True,
+          "Newlines", "Checked", "lex_newline_model", (), ("source.now", "state.old", "state.new"), unit=True,
           witnesses=("line_end_width.result", "end.result", "after-if-depth-eq0.kind", "borrow-push.new",
                      "line_end_width.ensures.model", "push.ensures.model"))
 
@@ -723,7 +723,7 @@ def lex_token(target):
           ]
     ])"""
     paths(target, "lexer", "lex_token", "fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
-          "Trivia", "Token", "token_model", branches, ("source.now", "state.old", "state.new"),
+          "Trivia", "Checked", "token_model", branches, ("source.now", "state.old", "state.new"),
           witnesses=("element-source.value", "requires", "element-source.is"), evidence=evidence)
 
 

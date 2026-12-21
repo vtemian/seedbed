@@ -26,14 +26,14 @@ from Rattle.seedbed_python.specs.Finish use end
 from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Items use slice_size
 from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
-from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens, line_end
+from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens
 from Rattle.seedbed_python.specs.Restore use Fits
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, Count, index_code
 from Rattle.seedbed_python.specs.TokenErrors use code as result_code, error, passed
 from Rattle.seedbed_python.specs.Trace use split, OnReturn, exact, unique
-from RattleGenerated.Prelude use List, Ok, Err, Some, eqb, cond, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, Ok, Err, Some, eqb, cond, ◌&&◌, ◌⊎◌, inl, inr
 from native.List use length, get_elem?, get_elem?-eq-get_or, get_or
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
@@ -61,7 +61,7 @@ abbrev pub Covered : List ℕ → State → Type 0
 Covered xs old = (mid : State) → Prefix xs old mid → Ready xs mid.pos
 
 abbrev pub Special : List ℕ → ℕ → Type 0
-Special xs i = (eqb (get_or xs i 0) 35 || line_end (get_or xs i 0)) ≡ true
+Special = trivia.Special
 
 pub unmoved : (xs : List ℕ) (old mid : State) → Special xs old.pos → Prefix xs old mid → mid ≡ old
 unmoved xs old mid special (inl run) = (run.1.1 (grind only special)).0
@@ -98,7 +98,7 @@ abbrev Ending : List ℕ → State → State → checked.Native → blanks.Nativ
 Ending xs old new r (Err e) = (new ≡ old) × (r ≡ Err e)
 Ending xs old new r (Ok j) =
     let t = record old { pos = j } in
-    (j < length xs × trivia.Token xs t new r) ⊎ (length xs ≤ j × (new ≡ t) × (r ≡ Ok tt))
+    (j < length xs × trivia.Checked xs t new r) ⊎ (length xs ≤ j × (new ≡ t) × (r ≡ Ok tt))
 
 abbrev Output : List ℕ → State → State → checked.Native → blanks.Native → Type 0
 Output xs old new r v = ReadsBlanks xs old.pos v × Ending xs old new r v
@@ -123,7 +123,7 @@ ending xs old new r src s (success i) same state ready h =
           let eq = first ∙ ite-eq_left (Nat-Ltᵖ x y) (Nat-dec_lt x y) (to_lt x y (grind only (more.0, len)))
               Op c (lex_token src t) (returned ⦃cα = code⦄ (success Unit-unit, t)) in
           let b = ready x h.0 more.0 in
-          λ z path. more.1 b.0 b.1 b.2 src t same at z (sym eq ∙ path)
+          λ z path. more.1.0 b.0 b.1 b.2 src t same at z (sym eq ∙ path)
       | inr stop ↦
           let eq = first ∙ ite-eq_right (Nat-Ltᵖ x y) (Nat-dec_lt x y)
               (λ p. absurd (grind only (stop.0, len, from_lt x y p)))

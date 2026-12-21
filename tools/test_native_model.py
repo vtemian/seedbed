@@ -466,7 +466,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("known.scan_comment-end.result known.borrow-push.new known.requires", proof)
         self.assertIn("known.scan_comment-end.ensures.model known.push.ensures.model", proof)
-        for file, clause in (("lexer", "Lex source.now state.old state.new"),
+        for file, clause in (("lexer", "Checked source.now state.old state.new"),
                              ("lexer/cursor", "Scan source.now start result")):
             path = f"src/{file}.rt"
             source = (native_model.link.RATTLE / path).read_text()
@@ -480,7 +480,7 @@ class ImplementationLinks(unittest.TestCase):
         lexer.write_text(original)
         native_model.lex_token(self.root)
         linked = lexer.read_text()
-        self.assertIn("ensures model { trivia.Token source.now state.old state.new result }", linked)
+        self.assertIn("ensures model { trivia.Checked source.now state.old state.new result }", linked)
         proof = self.lib.read_text()
         for path in ("-then-not-starts_number", "-in_err-end", "-in_34", "-then-is_quote",
                      "-in_err-end-2", "-else-starts_name", ""):
@@ -533,7 +533,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"lexer-cursor-line_end_width-returns{branch}-clause-model known = line_width", proof)
         self.assertIn("known.end.result known.after-if-depth-eq0.kind known.borrow-push.new", proof)
         self.assertIn("known.line_end_width.ensures.model known.push.ensures.model", proof)
-        for file, clause in (("lexer", "Lex source.now state.old state.new"),
+        for file, clause in (("lexer", "Checked source.now state.old state.new"),
                              ("lexer/cursor", "Width source.now pos result")):
             path = f"src/{file}.rt"
             source = (native_model.link.RATTLE / path).read_text()
