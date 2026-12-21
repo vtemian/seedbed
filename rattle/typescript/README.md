@@ -674,6 +674,12 @@ the default type, then copies the saved nodes. Agreement includes the entire res
 the diagnostic when a child or the copy fails. Weakening state preservation after the copy to
 token equality alone prevented AnTT from proving agreement.
 
+[GenericProof](specs/GenericProof.antt) discharges the type-parameter list step for both
+conditional type modes. It compares modifier sequences including the repeated static guard,
+the contextual name or its diagnostic, the constraint and default, and every separator
+through the closing angle or first failure. Changing the item node from TypeParameter (169)
+to Parameter (170) broke the proof at the tree action.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
