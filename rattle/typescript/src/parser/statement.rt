@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.Functional as functional };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
@@ -596,6 +597,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
 fn parse_jump(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.jump mark p.old p.new result) }
     ensures derivation { forms.Jump mark p.old p.new result }
+    ensures agreement { functional.JumpAgreement mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (forms.jump p.old.token.kind) p.new }

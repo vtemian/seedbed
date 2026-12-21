@@ -610,6 +610,17 @@ determines how far the semicolon rule advances and proves the exact
 new node and the cursor for the next statement. Changing the grammar
 to assign the return node kind to `debugger` broke this proof.
 
+[Functional.JumpAgreement](specs/Functional.antt) is a separate
+postcondition of `parse_jump`. It covers labels and errors as well as
+bare jumps. Every linked run starting at the same state and mark
+must agree with the actual final state and status when the rule
+calls no expression. This includes a line break after `throw`, where
+the rule creates an empty identifier. Requiring only that this step
+keep the current depth broke the proof. A jump with an expression
+retains its exact sequence run. Agreement for that child implies
+agreement for the entire jump. The remaining obligation in this case
+is uniqueness for that sequence.
+
 [StatementProof.Agrees](specs/StatementProof.antt) requires both public
 entry points to return the unique tree for any file in this grammar
 with a derivation at depth budget 256 or less. The induction compiles
