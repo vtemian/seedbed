@@ -6,12 +6,13 @@ use crate::unicode::{PART, START};
 use crate::Token;
 
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
+ghost { use Rattle.seedbed_typescript.specs.Utf8 as utf8 };
 ghost { use Rattle.seedbed_typescript.specs.Escapes as escapes };
 ghost { use Rattle.seedbed_typescript.specs.Spelling as spelling };
 
 #[total]
 pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize)
-    ensures decoded { identifier.Decoded s.now i result.0 result.1 }
+    ensures decoded { utf8.Exact s.now i result.0 result.1 }
     ensures { 0 < result.1 × (i < length s.now → i + result.1 ≤ length s.now) }
 {
     let b = byte_at(s, i);

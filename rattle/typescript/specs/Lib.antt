@@ -4,6 +4,7 @@ pub mod Greater
 pub mod Tree
 pub mod Tables
 pub mod Identifier
+pub mod Utf8
 pub mod Escapes
 pub mod Spelling
 pub mod Keywords

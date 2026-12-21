@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
 mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.Utf8 as utf8
 use Rattle.seedbed_typescript.specs.Escapes as escapes
 use Rattle.seedbed_typescript.specs.Spelling as spelling
 use Rattle.seedbed_typescript.specs.Quoted as quoted
@@ -19,18 +20,18 @@ from std.Path use refl
 pub name-decode-returns-then-b-le127-clause-decoded :
     needs.name-decode-returns-then-b-le127-clause-decoded-goal
 name-decode-returns-then-b-le127-clause-decoded known =
-    rule.ascii (grind) (grind)
+    utf8.exact (rule.ascii (grind) (grind))
 
 pub name-decode-returns-else-b-ge240-clause-decoded :
     needs.name-decode-returns-else-b-ge240-clause-decoded-goal
 name-decode-returns-else-b-ge240-clause-decoded known =
-    rule.invalid (grind) (grind)
+    utf8.exact (rule.invalid (grind) (grind))
 
 pub name-decode-returns-then-sub-width-clause-decoded :
     needs.name-decode-returns-then-sub-width-clause-decoded-goal
 name-decode-returns-then-sub-width-clause-decoded known =
-    rule.short {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
-        {v = known.after-if-b-ge0.value-field-1} (grind) (grind)
+    utf8.exact (rule.short {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
+        {v = known.after-if-b-ge0.value-field-1} (grind) (grind))
 
 pub name-decode-loop-j-init :
     needs.name-decode-loop-j-init-goal
@@ -40,7 +41,7 @@ name-decode-loop-j-init known =
 pub name-decode-returns-then-not-matches-clause-decoded :
     needs.name-decode-returns-then-not-matches-clause-decoded-goal
 name-decode-returns-then-not-matches-clause-decoded known =
-    rule.broken known.loop-j.invariant.5 (grind) (grind with_elements)
+    utf8.exact (rule.broken known.loop-j.invariant.5 (grind) (grind with_elements))
 
 pub name-decode-loop-j-preserved :
     needs.name-decode-loop-j-preserved-goal
@@ -52,13 +53,13 @@ name-decode-loop-j-preserved known =
 pub name-decode-returns-then-matches-clause-decoded :
     needs.name-decode-returns-then-matches-clause-decoded-goal
 name-decode-returns-then-matches-clause-decoded known =
-    rule.overlong-or-invalid {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
-        {v = known.loop-j.value} (grind) (grind)
+    utf8.exact (rule.overlong-or-invalid {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
+        {v = known.loop-j.value} (grind) (grind))
 
 pub name-decode-returns-clause-decoded :
     needs.name-decode-returns-clause-decoded-goal
 name-decode-returns-clause-decoded known =
-    rule.scalar {min = known.after-if-b-ge0.value-field-2} (grind) (grind)
+    utf8.exact (rule.scalar {min = known.after-if-b-ge0.value-field-2} (grind) (grind))
 
 abbrev rising : ℕ × ℕ → List (ℕ × ℕ) → Bool
 rising _ [] = true
@@ -106,7 +107,7 @@ pub parser-context-suffix-loop-i-preserved :
     needs.parser-context-suffix-loop-i-preserved-goal
 parser-context-suffix-loop-i-preserved known =
     (grind, grind, rw known.i.is
-        (rule.extend known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded (grind)))
+        (rule.extend known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded.0 (grind)))
 
 pub name-escaped-returns-then-byte_at-ne117-clause-trace :
     needs.name-escaped-returns-then-byte_at-ne117-clause-trace-goal

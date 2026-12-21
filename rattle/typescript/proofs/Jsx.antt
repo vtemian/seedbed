@@ -240,7 +240,7 @@ pub parser-context-text_start-loop-i-preserved :
     needs.parser-context-text_start-loop-i-preserved-goal
 parser-context-text_start-loop-i-preserved known =
     (grind, grind, rw known.i.is
-        (rule.skip known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded (grind) (grind)))
+        (rule.skip known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded.0 (grind) (grind)))
 
 pub parser-context-text_end-loop-i-init :
     needs.parser-context-text_end-loop-i-init-goal
