@@ -987,6 +987,13 @@ a bind and pass the intermediate value through the native contracts.
 This proves agreement whenever the extracted computation returns.
 Termination of the extracted tokenizer is a separate obligation.
 
+`linked/LexStep.antt` checks the mode chosen by `lex_step` on
+every extracted return. The proof identifies the same context
+and the call that produced that return. In code mode it also
+compares the result and all state fields under the conditions of
+`linked/Code.antt`. In text mode, verifying the effects of the
+selected `lex_text` call remains open.
+
 `linked/Implicit.antt` compares `ends_inside_a_line` with the extracted
 implicit terminator test. It returns true exactly when the source has
 at least one byte after the optional BOM and its final byte is neither

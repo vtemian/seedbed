@@ -746,6 +746,16 @@ def lex_code(target):
           ("source.now", "state.old", "state.new"), evidence=evidence)
 
 
+def lex_step(target):
+    evidence = """(elim known.match-text_context.branch [
+        | inl text ↦ inl (text.in-Some.field-0, grind only text.in-Some.is)
+        | inr run ↦ inr (grind only run.in-None.is, grind only (run.value-is, run.lex_code.ensures.model))
+    ])"""
+    paths(target, "lexer", "lex_step", "fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
+          "LexStep", "Step", "lex_step_model", (), ("source.now", "state.old", "state.new"),
+          witnesses=("text_context.result", "text_context.ensures.model"), evidence=evidence)
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
@@ -765,7 +775,7 @@ def prepare(folder, result, target):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code")
+               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -826,6 +836,7 @@ def prepare(folder, result, target):
     newlines(target)
     lex_token(target)
     lex_code(target)
+    lex_step(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

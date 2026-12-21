@@ -504,6 +504,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("more.lex_token.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
+    def test_lex_step_uses_the_complete_context_and_the_selected_code_call(self):
+        lexer = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(original)
+        native_model.lex_code(self.root)
+        native_model.lex_step(self.root)
+        linked = lexer.read_text()
+        self.assertIn("ensures model { lexstep.Step source.now state.old state.new result }", linked)
+        proof = self.lib.read_text()
+        self.assertIn("lexer-lex_step-returns-clause-model known = lex_step_model", proof)
+        self.assertIn("known.text_context.result known.text_context.ensures.model", proof)
+        self.assertIn("elim known.match-text_context.branch", proof)
+        self.assertIn("run.lex_code.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
+
     def test_newline_proof_uses_width_depth_and_appended_token(self):
         (self.root / "src/lexer").mkdir()
         for file in ("lexer", "lexer/cursor"):
