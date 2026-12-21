@@ -628,7 +628,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures statements { statements.Agrees source.now result }
     ensures invalid { invalid.Exact source.now result }
     ensures alternatives { agreement.Agreement program.Parse source.now tsx result }
-    ensures sufficient { agreement.Sufficient source.now tsx result }
+    ensures exact { agreement.Exact program.Parse source.now tsx result }
     ensures verdict { program.Reading source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {

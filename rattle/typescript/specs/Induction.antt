@@ -162,3 +162,66 @@ Ready {g} run = (k : Goal) → Visit g run k → Contract k false
 pub resolve : {g : Goal} → (run : Run g) → Ready run → Contract g true
 resolve (node {g} d next) solve =
     step g d (λ c h. resolve (next c h) (λ k path. solve k (down h path))) (solve g here)
+
+automatic : (g : Goal) → Contract g false
+automatic (links.probe _ _ _ _) = tt
+automatic (links.doc-value _ _ _) = tt
+automatic (links.doc-parameter _ _ _) = tt
+automatic (links.arrow-signature _ _ _) = tt
+automatic (links.arrow-probe _ _ _) = tt
+automatic (links.type-parameters _ _ _ _) = tt
+automatic (links.type-arguments _ _ _) = tt
+automatic (links.constraint-body _ _ _) = tt
+automatic (links.parameter _ _ _ _) = tt
+automatic (links.parameters _ _ _ _ _) = tt
+automatic (links.annotation _ _ _ _ _) = tt
+automatic (links.typed _ _ _ _) = tt
+automatic (links.jsx-element _ _ _) = tt
+automatic (links.template _ _ _ _) = tt
+automatic (links.seq true _ _ _) = tt
+automatic (links.seq false _ _ _) = tt
+automatic (links.arrow _ _ _ _ _) = tt
+automatic (links.precedence _ _ _) = tt
+automatic (links.rejected-infix _ _ _ _) = tt
+automatic (links.unary-expression _ _ _) = tt
+automatic (links.chain _ _ _ _ _ _) = tt
+automatic (links.decoration _ _ _) = tt
+automatic (links.modifiers _ _ _ _) = tt
+automatic (links.summary _ _ _ _) = tt
+automatic (links.declaration _ _ _) = tt
+automatic (links.import-statement _ _ _ _) = tt
+automatic (links.export-statement _ _ _ _) = tt
+automatic (links.namespace-body _ _ _ _ _) = tt
+automatic (links.class _ _ _ _ _ _) = tt
+automatic (links.decorated-class _ _ _) = tt
+automatic (links.destructure _ _ _ _) = tt
+automatic (links.binding-variable _ _ _ _) = tt
+automatic (links.variable-statement _ _ _) = tt
+automatic (links.variables _ _ _ _) = tt
+automatic (links.initialize _ _ _) = tt
+automatic (links.property-name _ _ _) = tt
+automatic (links.field _ _ _ _ _ _ _) = tt
+automatic (links.class-member _ _ _) = tt
+automatic (links.method _ _ _ _ _ _ _ _ _) = tt
+automatic (links.function _ _ _ _ _ _ _ _) = tt
+automatic (links.property _ _ _) = tt
+automatic (links.operand _ _ _) = tt
+automatic (links.expression _ _ _) = tt
+automatic (links.condition _ _ _) = tt
+automatic (links.iteration _ _ _ _) = tt
+automatic (links.jump _ _ _ _) = tt
+automatic (links.selection _ _ _ _) = tt
+automatic (links.cases _ _ _) = tt
+automatic (links.clause _ _ _ _ _) = tt
+automatic (links.handler _ _ _ _) = tt
+automatic (links.control _ _ _ _) = tt
+automatic (links.required _ _ _) = tt
+automatic (links.statement _ _ _ _) = tt
+automatic (links.prefix _ _) = tt
+automatic (links.block _ _ _) = tt
+
+pub ready : {g : Goal} → (run : Run g) → Ready run
+ready _ k _ = automatic k
+
+pub agreement : {g : Goal} → Run g → Contract g true
+agreement run = resolve run (ready run)

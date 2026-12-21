@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ⊤, List, length, Option, Some, None, [], ◌∷◌, ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ⊤, ◌↔◌, List, length, Option, Some, None, [], ◌∷◌, ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Links use Run, statement, project
@@ -253,16 +253,25 @@ checked-determined {s} {out = actual} (Ok nodes, first, x) h out (other, second,
           grind only (x.1 invalid, status.1 invalid)
     ]
 
-abbrev pub Sufficient : List ℕ → Bool → Output → Type 0
-Sufficient s tsx out =
-    (d : Parse s tsx out) × (Ready d → (other : Output) → Parse s tsx other → out ≡ other)
+end-ready : {a b p : Parser} {r : Step} → (h : Halt a b r p) →
+    EndReady {a = a} {b = b} {p = p} {r = r} h
+end-ready {r = Ok _} _ = tt
+end-ready {r = Err _} (_, inl run) = induction.ready run
+end-ready {r = Err _} (_, inr stuck) = induction.ready stuck.0.1
 
-abbrev pub CheckedSufficient : List ℕ → Bool → Output → Type 0
-CheckedSufficient s tsx out =
-    (d : Checked s tsx out) × (Ready d.1 → (other : Output) → Checked s tsx other → out ≡ other)
+prepared : {a b x : Parser} {r : Step} {p : Parser} → (t : Trace a b r x p) → Prepared {a = a} t
+prepared {a} {b} {r = r} (done end) = end-ready {a = a} {b = b} {r = r} end
+prepared {a} (more head rest) = (induction.ready head.0.1, prepared {a = a} rest)
 
-pub sufficient : {s : List ℕ} {tsx : Bool} {out : Output} → Parse s tsx out → Sufficient s tsx out
-sufficient d = (d, determined d)
+pub ready : {s : List ℕ} {tsx : Bool} {out : Output} → (d : Parse s tsx out) → Ready d
+ready (a, b, r, _, (x, pre, stop), _) =
+    prepared {a = a} {b = b} {x = x} {r = r} {p = a} (rewind pre (done stop))
 
-pub checked-sufficient : {s : List ℕ} {tsx : Bool} {out : Output} → Checked s tsx out → CheckedSufficient s tsx out
-checked-sufficient d = (d, checked-determined d)
+abbrev pub Exact : (List ℕ → Bool → Output → Type 0) → List ℕ → Bool → Output → Type 0
+Exact spec s tsx out = (other : Output) → ((out ≡ other) ↔ spec s tsx other)
+
+pub exact : {s : List ℕ} {tsx : Bool} {out : Output} → Parse s tsx out → Exact Parse s tsx out
+exact d other = (λ eq. rw (← eq) d, determined d (ready d) other)
+
+pub checked-exact : {s : List ℕ} {tsx : Bool} {out : Output} → Checked s tsx out → Exact Checked s tsx out
+checked-exact d other = (λ eq. rw (← eq) d, checked-determined d (ready d.1) other)

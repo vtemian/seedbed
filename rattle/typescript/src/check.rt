@@ -79,7 +79,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures statements { statements.Agrees source.now result }
     ensures invalid { invalid.Exact source.now result }
     ensures alternatives { agreement.Agreement program.Checked source.now tsx result }
-    ensures sufficient { agreement.CheckedSufficient source.now tsx result }
+    ensures exact { agreement.Exact program.Checked source.now tsx result }
     ensures verdict { program.Verdict source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {

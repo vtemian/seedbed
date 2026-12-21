@@ -5,16 +5,17 @@ and three Linux executables are written in Rattle. TypeScript 5.9.3 supplies the
 test oracle and the spelling and numbering data for generated tables. The
 executables do not invoke TypeScript, Node, Rust, Python or an external parser.
 
-**Verdict.** Rattle can build a fast native frontend and check useful functional
-contracts on its implementation. AnTT checks termination of the whole library,
-including the recursive parser. Both public parsers have an exact source-to-tree
-proof for files of nested blocks, empty statements and bare jumps with
-trivia. They also have exact rejection proofs for 257 opening braces
-and for invalid statement starts after such a file prefix.
-Functional verification of the full language is still partial.
-The full TypeScript specification and rule-by-rule correctness proofs needed
-for Rust/Lean parity remain open. Passing the comparisons below does not
-establish language equivalence. Use trusted inputs only.
+**Verdict.** AnTT checks termination of the whole library and an exact result
+contract for both public parsers. For every byte string, dialect and proposed
+output, the implemented parser returns that output if and only if the
+[operational grammar](specs/File.antt) derives it. The comparison includes all
+node rows or the first diagnostic. The grammar uses the parser's 256-level
+depth limit. Its recursive agreement proof covers all 54 linked goals.
+
+Rust/Lean parity remains open. This result leaves the language coverage of
+the grammar, stability under more depth, contextual scanner correspondence
+and recursive interpretation of the flat tree to check separately. Known
+compiler differences appear below. Use trusted inputs only.
 
 ## Reproduce
 
@@ -522,12 +523,13 @@ shows that the check pass cannot change this result. The boundary test
 also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
-[Induction.resolve](specs/Induction.antt) combines local agreement
+[Induction.agreement](specs/Induction.antt) combines local agreement
 proofs by structural induction on the runs in [Links](specs/Links.antt).
-`Visit` follows a required child of that exact derivation. `Ready`
-requires the outstanding premises at the visited calls. In [Contract](specs/Obligations.antt),
-`false` gives the premise and `true` the conclusion. A `Proved` case
-needs no premise at that node. Its children can still have open goals.
+`Visit` follows a required child of that exact derivation. In
+[Contract](specs/Obligations.antt), `false` gives the premise and `true`
+the conclusion. The `automatic` lemma discharges the premise in every
+case, including both sequence modes. Restoring even one open premise
+for chains made this lemma fail. Thus `resolve` applies to every run.
 On a complete rule the conclusion compares the entire parser state
 and result against any run from the same input. A partial list instead
 has to work with any legal continuation.
@@ -1076,15 +1078,16 @@ The inventory counts constructors of the linked grammar. It does not measure how
 much of Microsoft's TypeScript language the grammar covers. Removing the chain step
 and reusing the premise failed AnTT.
 
-[FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
-are public parser postconditions. Each supplies a derivation for
-the actual output. If its visited calls satisfy the premises above,
-every derivation from the same source and dialect gives that output.
-The comparison needs no such premise on the competing derivation.
-The proof includes the last statement when it fails or stalls, and
-the diagnostic selected after the structural check. Dropping the
-premises for a failing last statement broke both the comparison
-of two errors and the exclusion of a further successful step.
+[FileProof.Exact](specs/FileProof.antt) is the `exact` postcondition of
+[parse](src/parser.rt) with `File.Parse` and [parse_checked](src/check.rt)
+with `File.Checked`. Both directions hold without assumptions on the source
+or a competing derivation. Each exit supplies a run for the actual result.
+Transport along equality gives the forward direction. In reverse, the proof
+walks the actual file prefix, supplying agreement for every statement run
+and for a final failed or stalled statement. It compares with any other
+derivation, accounting for EOF emission, diagnostic priority and the check.
+The output equality includes all kinds, byte spans and subtree indices on
+success, and the diagnostic code and byte offset on failure.
 
 [FileProof.Agreement](specs/FileProof.antt) compares the actual result
 of each public parser with any other derivation of its file contract
@@ -1101,9 +1104,8 @@ successful statement to leave one extra level of depth broke this
 proof. Both statements must select the same recursive child and
 disagree on its result. If that child is a jump, it must have an
 expression operand, with two conflicting sequence runs immediately
-after the keyword. This excludes even labelled jumps. The `unique`
-corollary requires ruling out the remaining conflicts at every
-reachable statement. This premise remains open for the full grammar.
+after the keyword. This excludes even labelled jumps. The stronger `exact`
+postconditions above rule out different outputs directly.
 
 [DispatchProof.step](specs/DispatchProof.antt) reduces agreement of
 statement runs to agreement of the child actually selected. It works
@@ -1723,11 +1725,10 @@ For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
 suites matched. These suites are outside the main totals.
 
-The parser lacks a complete grammar relation, proofs
-of the full semantics of recursive productions, equivalence
-of acceptance and rejection, and general correctness of contextual rescans,
-diagnostics and tree construction. Structural checks alone permit trees that
-could never arise from the source. Rattle's compiler verdicts apply within its
+The proof covers the implemented grammar. Correspondence with the full
+TypeScript language remains open, including contextual rescans, error recovery
+and the interpretation of node relationships. Structural checks alone permit
+trees that could never arise from the source. Rattle's compiler verdicts apply within its
 [trust and resource assumptions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md),
 including possible stack exhaustion. The annotation inventory and the compiler
 verdicts cannot substitute for these missing specifications.
@@ -1742,7 +1743,8 @@ postcondition. All 121 tracked rules have grammar clauses. The current
 inventory places 110 under composition and 11 under terminal. Every
 primary alternative now requires a terminal transition or the matching
 child derivations. These counts describe the form of the contracts.
-Proofs of uniqueness and completeness remain open.
+Uniqueness for file derivations follows from `FileProof.exact`.
+Completeness relative to TypeScript 5.9.3 remains open.
 
 - `terminal` gives the token choice, diagnostic and state transition for
   both outcomes, relative to the input parser and the lookahead relation.
@@ -1790,10 +1792,9 @@ a cast type to start on its operator broke loop preservation.
 
 The [type entry proof](specs/TypeStart.antt) excludes the empty type
 before the closing angle in `<>[]`. Both parsers report 1110 at that angle.
-Valid starts still need stronger results. For example the entry relation
-alone can refuse an ordinary type name with no lexical issue.
-Nested type derivations, context-sensitive rescans and source-to-tree
-uniqueness remain open.
+The entry relation alone can refuse an ordinary type name with no lexical
+issue. The file proof also requires the recursive type derivations. Two
+whole-file derivations must now agree on the result.
 
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
