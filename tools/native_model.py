@@ -492,6 +492,12 @@ def contexts(target):
           witnesses=("top.result", "top.ensures.model"))
 
 
+def restore_indent(target):
+    paths(target, "lexer/indentation", "restore_indent", "fn restore_indent(state: &mut Lexer)",
+          "Restore", "Restore", "restore_model", ("-then-levels-eq0",), ("state.old", "state.new"),
+          unit=True, recursive=True)
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -536,7 +542,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts")
+               "Implicit", "Contexts", "Restore")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -582,6 +588,7 @@ def prepare(folder, result, target):
     lexer_start(target)
     implicit_line(target)
     contexts(target)
+    restore_indent(target)
     emission(target)
     comments(target)
     newlines(target)

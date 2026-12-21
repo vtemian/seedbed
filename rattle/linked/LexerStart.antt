@@ -48,7 +48,7 @@ state = code model.Lexer-coded
 abbrev Run : Type 0
 Run = Computation model.closed-a4868e96740f ⦃cα = state⦄
 
-abbrev column : model.Column
+abbrev pub column : model.Column
 column = record { tab_to_eight = zero; tab_as_one = zero }
 
 abbrev fresh : model.Lexer

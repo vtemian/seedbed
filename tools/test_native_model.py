@@ -241,6 +241,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("strings_closed_model known.args.state.now _ known.top.result known.top.ensures.model", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_restoring_indentation_covers_the_base_and_stacked_columns(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.restore_indent(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { restore.Restore state.old state.new }", linked)
+        proof = self.lib.read_text()
+        for path in ("-then-levels-eq0", ""):
+            self.assertIn(f"lexer-indentation-restore_indent-returns{path}-clause-model known = "
+                          "restore_model known.args.state.old known.args.state.new", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
