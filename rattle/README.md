@@ -807,6 +807,13 @@ The existing panic contract rules out an index panic on a valid table.
 The parser returns the original match even if its end is too large
 to store in a slot.
 
+`linked/Cached.antt` compares `memoized` and `left_recursive` for
+all fourteen rules whenever the extracted lookup returns a saved
+match or miss. It uses the native `memo_get` result to choose the
+same branch, then checks the exact answer and unchanged parser state.
+An `Unknown` entry runs a new parse or starts the growth loop. Those
+paths need separate proofs.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the

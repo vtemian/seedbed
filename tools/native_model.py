@@ -205,8 +205,11 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
         if header + anchor in text:
             anchor = header + anchor
         function = f"impl-{owner}-{function}"
-    elif "#[inline]\n" + anchor in text:
-        anchor = "#[inline]\n" + anchor
+    else:
+        for attribute in ("#[inline]", "#[inline(always)]"):
+            if attribute + "\n" + anchor in text:
+                anchor = attribute + "\n" + anchor
+                break
     text = link.replace_once(text, anchor, anchor if start.rstrip() in text else start + anchor)
     marker = "    total_if {" if recursive else "{\n"
     index = text.index("\n" + indent + marker, text.index(anchor))
@@ -287,6 +290,20 @@ def memo_access(target):
           ("state.old", "state.new", "pos", "rule", "found"), recursive=True,
           evidence={"-else-found": "_ known.memo_put.ensures.model (grind, grind)",
                     "": "_ known.memo_put-2.ensures.model (grind, grind)"})
+
+
+def cached_calls(target):
+    for function, model, branches in (("memoized", "Simple", ("-in_err-found",)), ("left_recursive", "Left", ())):
+        signature = f"""fn {function}(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    rule: Memoized,
+) -> Step<NodeId>"""
+        paths(target, "parser", function, signature, "Cached", model, model.lower(), branches,
+              ("source.now", "state.old", "state.new", "pos", "budget", "rule"), recursive=True,
+              witnesses=("memo_get.result", "memo_get.ensures.model"))
 
 
 def start_parser(target):
@@ -1427,7 +1444,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
-               "MemoEncode", "MemoExtra", "MemoWrite", "Remember")
+               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1440,6 +1457,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
     memo_slots(target)
     memo_access(target)
+    cached_calls(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",
              "Significant", "significant_model")

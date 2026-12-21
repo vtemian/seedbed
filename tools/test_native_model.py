@@ -95,6 +95,24 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(clause + " known.args.state.old known.args.state.new known.args.pos known.args.rule "
                           f"known.args.found _ _ known.{call}.ensures.model", self.lib.read_text())
 
+    def test_cached_parser_calls_keep_inlining_and_use_the_observed_read(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.cached_calls(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+        self.assertIn("#[inline(always)]\nfn memoized(", linked)
+        self.assertIn("#[inline]\nfn left_recursive(", linked)
+        self.assertEqual(linked.count("use Rattle.seedbed_python.specs.Cached as cached"), 1)
+        for function, model, suffix in (("memoized", "Simple", "-in_err-found"), ("memoized", "Simple", ""),
+                                        ("left_recursive", "Left", "")):
+            self.assertIn(f"cached.{model} source.now state.old state.new pos budget rule result", linked)
+            clause = f"parser-{function}-returns{suffix}-clause-model known = {model.lower()}"
+            self.assertIn(clause + " known.args.source.now known.args.state.old known.args.state.new known.args.pos "
+                          "known.args.budget known.args.rule _ known.memo_get.result known.memo_get.ensures.model",
+                          self.lib.read_text())
+
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
