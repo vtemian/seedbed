@@ -90,3 +90,43 @@ radix-unique {s} {start} {base} {missing} head a b =
     let x = ((a.2 lt).10 (grind only (head.1))).0 base missing head in
     let y = ((b.2 lt).10 (grind only (head.1))).0 base missing head in
     prefixed-unique x y
+
+pub literal-number-returns-in_120-clause-scan :
+    needs.literal-number-returns-in_120-clause-scan-goal
+literal-number-returns-in_120-clause-scan known =
+    rule.radixed (grind with_elements) known.prefixed.ensures.prefix
+
+pub literal-number-returns-in_111-clause-scan :
+    needs.literal-number-returns-in_111-clause-scan-goal
+literal-number-returns-in_111-clause-scan known =
+    rule.radixed (grind with_elements) known.prefixed-in_111.ensures.prefix
+
+pub literal-number-returns-in_98-clause-scan :
+    needs.literal-number-returns-in_98-clause-scan-goal
+literal-number-returns-in_98-clause-scan known =
+    rule.radixed (grind with_elements) known.prefixed-in_98.ensures.prefix
+
+pub literal-number-prove-3 :
+    needs.literal-number-prove-3-goal
+literal-number-prove-3 known =
+    (known.if-fraction.i, known.if-fraction.t.code, known.if-fraction.t.offset, known.prove-2,
+        grind, grind, λ yes. elim known.if-exponent.branch [
+          | inl step ↦ (step.borrow-digits-then-exponent.new.code, step.borrow-digits-then-exponent.new.offset,
+              grind only (step), grind only (step), grind only (step))
+          | inr absent ↦ absurd (grind only (yes, absent))
+        ])
+
+pub literal-number-returns-then-legacy-clause-scan :
+    needs.literal-number-returns-then-legacy-clause-scan-goal
+literal-number-returns-then-legacy-clause-scan known =
+    rule.leading {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
+        {code = known.if-exponent.t.code} {pos = known.if-exponent.t.offset}
+        (grind only (known.prove-3, known.if-legacy-2, known.bad-then-legacy.ensures)) (grind) (grind) (grind) (grind)
+
+pub literal-number-returns-clause-scan :
+    needs.literal-number-returns-clause-scan-goal
+literal-number-returns-clause-scan known =
+    rule.ordinary {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
+        {i = known.if-exponent.i} {code = known.if-exponent.t.code} {pos = known.if-exponent.t.offset}
+        (grind only (known.prove-3, known.if-legacy-2))
+        (grind only (known.after-if-not-fraction.branch, known.after-if-exponent.branch, known.numeric_tail.ensures.suffix))

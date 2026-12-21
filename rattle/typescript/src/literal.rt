@@ -127,6 +127,7 @@ fn numeric_tail(s: &[u8], start: usize, i: usize, kind: usize, scientific: bool,
 #[total]
 pub(crate) fn number(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
+    ensures scan { numbers.Scan s.now start result }
     ensures radix { numbers.Radices s.now start result }
     ensures legacy { numbers.Legacy s.now start result }
     ensures category { (result.kind ≡ 9) ⊎ (result.kind ≡ 10) }
@@ -158,6 +159,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
     } else if !dot {
         i = digits(s, i, 10, !zero, &mut t);
     }
+    prove! { numbers.Whole s.now start legacy dot i t.code t.offset };
     let fraction = dot || byte_at(s, i) == b'.';
     if fraction {
         if !dot {
@@ -165,6 +167,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
         }
         i = digits(s, i, 10, false, &mut t);
     }
+    prove! { numbers.Fraction s.now start legacy fraction i t.code t.offset };
     let exponent = matches!(byte_at(s, i), b'e' | b'E');
     if exponent {
         i += 1;
@@ -177,6 +180,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
         }
         i = end;
     }
+    prove! { numbers.Power s.now start legacy fraction exponent i t.code t.offset };
     if legacy {
         return Token::bad(kind, start, i, 1489, start);
     }

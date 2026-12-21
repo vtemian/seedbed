@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use Bool, List, ℕ, length, ◌⊎◌, eqb, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use Bool, List, ℕ, length, ◌⊎◌, eqb, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ◌||◌, ◌&&◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Quoted use Notice
@@ -102,3 +102,45 @@ Suffix s start i kind scientific code pos t =
     (128 ≤ b → (x : Token) × Name s i x ×
         (x.kind ≡ 0 → Follower i code pos false t) ×
         (¬ (x.kind ≡ 0) → Follower i code pos true t))
+
+abbrev pub Whole : List ℕ → ℕ → Bool → Bool → ℕ → ℕ → ℕ → Type 0
+Whole s start legacy dot i code pos =
+    ((base missing : ℕ) → ¬ (Radix s start base missing)) ×
+    dot ≡ eqb (get_or s start 0) 46 × ((legacy ≡ true) ↔ LeadingZero s start) ×
+    (legacy ≡ true → (j : ℕ) × Octal s start j × digit (get_or s j 0) ≡ true ×
+        End digit s j i × code ≡ 0 × pos ≡ 0) ×
+    (legacy ≡ false → dot ≡ true → i ≡ start + 1 × code ≡ 0 × pos ≡ 0) ×
+    (legacy ≡ false → dot ≡ false →
+        Digits s (start + 1) 10 (cond (eqb (get_or s start 0) 48) false true) 0 0 i code pos)
+
+abbrev pub Fraction : List ℕ → ℕ → Bool → Bool → ℕ → ℕ → ℕ → Type 0
+Fraction s start legacy fraction j kept at =
+    (dot : Bool) × (i code pos : ℕ) × Whole s start legacy dot i code pos ×
+    fraction ≡ (dot || eqb (get_or s i 0) 46) ×
+    (fraction ≡ true → Digits s (cond dot i (i + 1)) 10 false code pos j kept at) ×
+    (fraction ≡ false → j ≡ i × kept ≡ code × at ≡ pos)
+
+abbrev pub Power : List ℕ → ℕ → Bool → Bool → Bool → ℕ → ℕ → ℕ → Type 0
+Power s start legacy fraction exponent j kept at =
+    (i code pos : ℕ) × Fraction s start legacy fraction i code pos ×
+    exponent ≡ (eqb (get_or s i 0) 101 || eqb (get_or s i 0) 69) ×
+    (exponent ≡ false → j ≡ i × kept ≡ code × at ≡ pos) ×
+    (exponent ≡ true →
+        let sign = get_or s (i + 1) 0 in
+        let first = cond (eqb sign 43 || eqb sign 45) (i + 2) (i + 1) in
+        (d q : ℕ) × Digits s first 10 false code pos j d q ×
+        (j ≡ first → Notice d q 1124 first kept at) ×
+        (¬ (j ≡ first) → kept ≡ d × at ≡ q))
+
+pub data Scan (s : List ℕ) (start : ℕ) (t : Token) : Type 0 where
+    radixed : {base missing : ℕ} → Radix s start base missing → Prefixed s start base missing t → Scan s start t
+    octal : LeadingZero s start → Octal s start t.end → digit (get_or s t.end 0) ≡ false →
+        t.start ≡ start → t.kind ≡ 9 → t.code ≡ 1121 → t.offset ≡ start → Scan s start t
+    leading : {fraction exponent : Bool} {code pos : ℕ} →
+        Power s start true fraction exponent t.end code pos →
+        t.start ≡ start → t.kind ≡ 9 → t.code ≡ 1489 → t.offset ≡ start → Scan s start t
+    ordinary : {fraction exponent : Bool} {i code pos : ℕ} →
+        Power s start false fraction exponent i code pos →
+        (let bigint = cond (fraction || exponent) false (eqb (get_or s i 0) 110) in
+         Suffix s start (cond bigint (i + 1) i) (cond bigint 10 9) (exponent && cond fraction false true) code pos t) →
+        Scan s start t
