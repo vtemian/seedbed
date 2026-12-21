@@ -496,7 +496,6 @@ impl<'a> Parser<'a> {
     #[total]
     fn leave(&mut self)
         requires { 0 < self.old.depth }
-        ensures frame { grammar.Frame self.old self.new }
         ensures transition { self.new ≡ record self.old { depth = self.old.depth - 1 } }
         ensures { self.new.depth + 1 ≡ self.old.depth }
     {

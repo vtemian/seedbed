@@ -66,7 +66,8 @@ Start file a b r =
     (256 ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) ×
     (a.depth < 256 → k ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
     (a.depth < 256 → Misplaced (enter a) false ⊎
-        (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a))
+        (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a)) ×
+    (a.depth < 256 → ¬ (r ≡ Ok tt) → a.depth < b.depth)
 
 abbrev pub JumpKind : ℕ → Type 0
 JumpKind k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111)

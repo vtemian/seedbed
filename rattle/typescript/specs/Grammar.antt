@@ -20,7 +20,8 @@ Span m p =
 abbrev pub Frame : Parser → Parser → Type 0
 Frame a b =
     a.source ≡ b.source × a.tsx ≡ b.tsx × length a.nodes ≤ length b.nodes ×
-    (¬ (a.error ≡ None) → b.error ≡ a.error) ×
+    ((¬ (a.error ≡ None) → b.error ≡ a.error) ×
+        a.depth ≤ b.depth × (a.depth ≤ 256 → b.depth ≤ 256)) ×
     ((i : ℕ) (d : Node) → i < length a.nodes → get_or b.nodes i d ≡ get_or a.nodes i d)
 
 abbrev pub Step : Type 0

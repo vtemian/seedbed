@@ -501,7 +501,15 @@ use the token end with measure zero at EOF. A guard failure returns an error. Te
 alone gives no guarantee that a valid file avoids those errors.
 
 Every recursive production satisfies `Grammar.Frame` on both success and
-failure. The source and TSX mode are unchanged. If a lexical diagnostic
+failure. The final depth is at least the initial depth. When the initial
+depth is at most 256, the final depth is at most 256. A statement that
+starts below the cap and fails ends strictly deeper because only success
+reaches `leave`. The `leave` helper has its own exact transition that
+decrements depth and preserves every other field. For both public entry
+points a complete file ends at depth zero. A refused parse witnesses a
+final state at depth at most 256. Tightening that limit to 255 broke the
+verdict proofs for both a pending diagnostic and a parser failure.
+The source and TSX mode are unchanged. If a lexical diagnostic
 is pending at entry, its exact code and offset survive the call. A failed
 probe still restores the original error slot, including an empty one.
 The full conditions for introducing a new diagnostic remain open.

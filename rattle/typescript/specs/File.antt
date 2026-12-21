@@ -84,11 +84,11 @@ Checked source tsx result =
 abbrev pub Complete : List ℕ → Bool → List Node → Type 0
 Complete source tsx nodes =
     (a b : Parser) × Initial source tsx a × File a b (Ok tt) × b.error ≡ None ×
-    nodes ≡ b.nodes × Roots nodes 0 × Source nodes (length source)
+    nodes ≡ b.nodes × Roots nodes 0 × Source nodes (length source) × b.depth ≡ 0
 
 abbrev pub Refusal : List ℕ → Bool → Diagnostic → Type 0
 Refusal source tsx e =
-    (a b : Parser) × Initial source tsx a ×
+    (a b : Parser) × Initial source tsx a × b.depth ≤ 256 ×
     (((status : Step) × File a b status × b.error ≡ Some e) ⊎
         (File a b (Err e) × b.error ≡ None))
 
