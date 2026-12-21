@@ -689,6 +689,19 @@ position. The `nth` contract requires a unique kind at every distance.
 At distance one this kind matches the next parser token even with the
 offset adjustment. Changing the prediction distance to two broke the proof.
 
+[TerminalProof](specs/TerminalProof.antt) proves that each of the 11
+terminal contracts in [the inventory](rules.tsv) determines the full
+next state and status, including errors, for fixed arguments. This
+covers contextual and ordinary names, property, module and attribute
+names, entity names on both sides of a dot, mapped modifiers, JSDoc
+paths, class field and type member endings. The same holds for
+`expect`, `ident`, semicolon insertion and optional token emission.
+Two JSDoc path scans must stop at the same delimiter or end of input.
+The proof also covers offsets already past the source, which cannot
+advance. Leaving the missing-name diagnostic unconstrained at EOF
+broke uniqueness. These results still require the caller to choose
+the correct input state, mark and context.
+
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The

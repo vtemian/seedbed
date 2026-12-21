@@ -1,6 +1,6 @@
 function	scope	clauses	remaining
-identifier_name	terminal	transition=Grammar.IdentifierName	Significant scan and rescanning invalid identifiers
-context_identifier	terminal	grammar=Prediction.ContextIdentifier	Significant scan and incoming async and generator flags
+identifier_name	terminal	transition=Grammar.IdentifierName	Source agreement of the opening token after contextual rescans
+context_identifier	terminal	grammar=Prediction.ContextIdentifier	Entry token and incoming async and generator flags
 file	composition	run=File.File	Scanner determinism, recursive type gaps and module context
 attribute_string	composition	derivation=Jsx.AttributeString	Incoming quote token and trivia must agree with the source
 parse_regex	composition	derivation=Atoms.Regex	Source consistency of the opening slash and recovery after earlier syntax errors
@@ -20,7 +20,7 @@ module	composition	derivation=Links.Module	Declaration lookahead, competing lexi
 decorator	composition	derivation=Links.Decorator	Uniqueness of the operand chain and its nested expressions
 scan_modifiers	composition	derivation=Links.Summary	Uniqueness of decorator chains, list stopping and caller selection
 parse_modifiers	composition	derivation=Links.ModifierList	Uniqueness of decorator chains and mode selection
-literal_property	terminal	transition=Grammar.Property	Significant scan
+literal_property	terminal	transition=Grammar.Property	Entry token and property name selection
 parse_property_name	composition	derivation=Links.PropertyName	Nested type and declaration bodies and contextual rescans
 initializer	composition	derivation=Links.Initializer	Recursive operand alternatives outside linked dispatch and caller flags
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	Nested expression grammar and computed property rescans
@@ -31,7 +31,7 @@ parse_function	composition	derivation=Links.Function	Declaration modifiers, para
 parse_method	composition	derivation=Links.Method	Header uniqueness, decorator expressions and caller flags
 heritage	composition	derivation=Links.Heritage	Uniqueness of base, separator and clause selection
 parse_class	composition	derivation=Links.Class	Escaped keywords, module reparse, declaration caller and member children outside linked dispatch
-field_end	terminal	transition=Methods.FieldEnd	Scanner lookahead, spelling suggestions and special keyword diagnostics
+field_end	terminal	transition=Methods.FieldEnd	Selection of name, start and flags, spelling suggestions and special keyword diagnostics
 parse_field	composition	derivation=Links.ClassField	Nested type completeness, declaration expressions and caller-supplied name and optional marker
 class_member	composition	derivation=Links.Member	Quoted constructors, member prediction and binding patterns
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Declaration bodies, class decorators, type arguments and contextual rescans
@@ -63,12 +63,12 @@ parse_for	composition	derivation=Statements.Derive,run=Links.Run	Recursive type 
 parse_switch	composition	derivation=Statements.Derive,run=Links.Run	Contextual rescanning, nested expression gaps and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive,run=Links.Run	Recursive type and expression subrules and contextual rescanning
 parse_jump	composition	derivation=Statements.Jump,run=Links.Run	Contextual identifier flags, operand subrules and file-level module detection
-module_name	terminal	transition=Grammar.Module	Significant scan
+module_name	terminal	transition=Grammar.Module	Entry token and caller selection of module name mode
 parse_specifier	composition	derivation=Modules.Specifier	Significant lookahead consistency and escaped contextual keywords
 parse_specifiers	composition	derivation=Modules.Specifiers	Child name scans, escaped keywords and declaration dispatch
 parse_module_specifier	composition	derivation=Modules.ModuleSpecifier,run=Links.Run	Context-sensitive scanning and semantics of nested expression alternatives
 parse_module_source	composition	derivation=Links.ModuleSource	Expression alternatives, malformed option recovery and context flags supplied by callers
-attribute_name	terminal	transition=Modules.AttributeName	Significant scan
+attribute_name	terminal	transition=Modules.AttributeName	Entry token and caller choice of attribute key position
 parse_attribute_list	composition	derivation=Links.AttributeList	Child expression semantics and caller selection of the list mark
 parse_alias	composition	derivation=Links.Alias	Selection of type-only aliases, nested expression semantics and coherent lookahead
 import_bindings	composition	derivation=Modules.Bindings	Specifier scan agreement and selection by the import clause
@@ -99,11 +99,11 @@ parse_infer	composition	derivation=Links.Infer	The optional bound retains its bo
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
 parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	Contextual scans and uniqueness of type operands and signatures
 parse_doc_value	composition	derivation=Links.DocValue	Uniqueness of predicate and type runs in value parameters
-parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
+parse_doc_path	terminal	transition=Types.DocPath	Selection of the opening module keyword and raw path mode
 parse_doc_parameter	composition	derivation=Links.DocParameter	JSDoc scanner mode and namepath termination at whitespace
 parse_jsdoc_function	composition	derivation=Links.DocFunction	List uniqueness and leading asterisks on continued lines
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
-entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
+entity_right	terminal	transition=Modules.EntityRight	Caller selection of strict mode and source consistency before the dot
 entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments
 parse_reference	composition	derivation=Modules.Reference	Nested type and signature rules, source consistency of qualified names and angle rescans
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
@@ -119,4 +119,4 @@ parse_members	composition	derivation=Links.Members	Nested member completeness an
 parse_index_signature	composition	derivation=Links.IndexSignature	Parameter binding children, nested types and caller selection
 parse_member	composition	derivation=Links.TypeMember	Generic bounds, modifier and lookahead semantics
 parse_signature	composition	derivation=Links.Signature	Decorators, header uniqueness and caller selection of kind
-member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark
+member_end	terminal	transition=Grammar.MemberEnd	Caller selection of the member mark and kind

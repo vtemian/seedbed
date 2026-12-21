@@ -53,3 +53,4 @@ pub mod Atoms
 pub mod Classes
 pub mod Modules
 pub mod Unions
+pub mod TerminalProof
