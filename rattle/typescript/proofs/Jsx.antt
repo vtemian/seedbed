@@ -356,6 +356,13 @@ pub parser-context-closing_name-returns-clause-derivation :
 parser-context-closing_name-returns-clause-derivation known =
     rule.paired {p = known.borrow-reset.new} (grind) (grind) (grind) (grind with_elements)
 
+pub parser-context-parse_jsx-prove :
+    needs.parser-context-parse_jsx-prove-goal
+parser-context-parse_jsx-prove known =
+    ((known.borrow-expect.new, known.borrow-tag_name.new,
+        grind, grind, grind, grind, grind, grind, grind, grind),
+     grind only (known.at.ensures, known.if-at.branch))
+
 pub parser-context-parse_jsx-prove-2 :
     needs.parser-context-parse_jsx-prove-2-goal
 parser-context-parse_jsx-prove-2 known =
@@ -385,27 +392,27 @@ pub parser-context-parse_jsx-returns-in-Err-clause-derivation :
     needs.parser-context-parse_jsx-returns-in-Err-clause-derivation-goal
 parser-context-parse_jsx-returns-in-Err-clause-derivation known =
     links.checked-jsx (rule.bad-types {p = known.borrow-expect.new} {x = known.borrow-tag_name.new}
-        {err = known.in-Err.field-0} (grind) (grind) (grind) (grind) (grind) (grind)) tt
+        {err = known.in-Err.field-0} (grind) (grind) (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-context-parse_jsx-returns-in_err-attributes-clause-derivation :
     needs.parser-context-parse_jsx-returns-in_err-attributes-clause-derivation-goal
 parser-context-parse_jsx-returns-in_err-attributes-clause-derivation known =
     let attrs = links.attrs-result known.attributes.ensures.derivation known.in_err-attributes.is in
-    rw known.end-p (links.checked-jsx (rule.bad-attributes known.prove attrs.0) attrs.1)
+    rw known.end-p (links.checked-jsx (rule.bad-attributes known.prove.0 attrs.0) (known.prove.1, attrs.1))
 
 pub parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation :
     needs.parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation-goal
 parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation known =
     let attrs = links.attrs-result known.attributes.ensures.derivation known.in_ok-attributes.is in
     links.checked-jsx (rule.self-closing {q = known.borrow-eat.new} {z = known.borrow-expect-then-eat.new}
-        known.prove attrs.0 (grind) (grind) (grind)) attrs.1
+        known.prove.0 attrs.0 (grind) (grind) (grind)) (known.prove.1, attrs.1)
 
 pub parser-context-parse_jsx-returns-then-eat-clause-derivation :
     needs.parser-context-parse_jsx-returns-then-eat-clause-derivation-goal
 parser-context-parse_jsx-returns-then-eat-clause-derivation known =
     let attrs = links.attrs-result known.attributes.ensures.derivation known.in_ok-attributes.is in
     links.checked-jsx (rule.self-closing {q = known.borrow-eat.new} {z = known.borrow-expect-then-eat.new}
-        known.prove attrs.0 (grind) (grind) (grind)) attrs.1
+        known.prove.0 attrs.0 (grind) (grind) (grind)) (known.prove.1, attrs.1)
 
 pub parser-context-parse_jsx-returns-in_err-expect-3-clause-derivation :
     needs.parser-context-parse_jsx-returns-in_err-expect-3-clause-derivation-goal

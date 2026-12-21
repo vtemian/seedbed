@@ -551,7 +551,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
                 return Err(jsx_type_error(p, name, error));
             }
         }
-        prove! { jsx.Named args.p.old first last name p.old };
+        prove! { links.JsxNamed args.p.old first last name p.old };
         attributes(p)?;
         if p.eat(SLASH) {
             p.expect(GREATER_THAN)?;

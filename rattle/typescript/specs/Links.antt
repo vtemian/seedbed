@@ -585,17 +585,20 @@ ChildrenCalls (jsx.text-eof pre _ _ _ _) = ForestCalls pre
 ChildrenCalls (jsx.text-error pre _ _ _ _) = ForestCalls pre
 ChildrenCalls (jsx.no-progress pre d _ _) = both (ForestCalls pre) (ChildCalls d)
 
+abbrev pub TagArguments : Parser → Parser → Calls
+TagArguments y x = guarded y.token.kind 30 (λ _. one (type-arguments y x (Ok tt)))
+
 abbrev pub HeadCalls : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → jsx.Head a f i j loc p → Calls
 HeadCalls (jsx.fragment _ _ _ _ _ _) = empty
-HeadCalls (jsx.named _ _ attrs _) = JsxListCalls attrs
+HeadCalls (jsx.named {x} name _ attrs _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 
 abbrev pub JsxElementCalls : {a b : Parser} {r : Step} → jsx.Element a b r → Calls
 JsxElementCalls (jsx.depth _ _) = empty
 JsxElementCalls (jsx.angle _ _) = empty
 JsxElementCalls (jsx.bad-tag _ _ _) = empty
-JsxElementCalls (jsx.bad-types _ _ _ _ _ _) = empty
-JsxElementCalls (jsx.bad-attributes _ attrs) = JsxListCalls attrs
-JsxElementCalls (jsx.self-closing _ attrs _ _ _) = JsxListCalls attrs
+JsxElementCalls (jsx.bad-types {x} {b} {err} _ _ _ _ _ _) = one (type-arguments x b (Err err))
+JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 x) (JsxListCalls attrs)
+JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
 
@@ -1358,9 +1361,12 @@ JsxHead a f i j loc q = (h : jsx.Head a f i j loc q) × Satisfied (HeadCalls h)
 pub attrs-result : {a b : Parser} {r s : Step} → JsxAttributes a b r → r ≡ s → JsxAttributes a b s
 attrs-result d h = rw (← h) d
 
-pub jsx-named : {a x p q : Parser} {f : Bool} {i j loc : ℕ} → jsx.Named a i j loc x →
+abbrev pub JsxNamed : Parser → ℕ → ℕ → ℕ → Parser → Type 0
+JsxNamed a i j loc x = (d : jsx.Named a i j loc x) × Satisfied (TagArguments d.1 x)
+
+pub jsx-named : {a x p q : Parser} {f : Bool} {i j loc : ℕ} → JsxNamed a i j loc x →
     f ≡ false → JsxAttributes x p (Ok tt) → ¬ (p.token.kind ≡ 44) → q ≡ p → JsxHead a f i j loc q
-jsx-named h test attrs stop eq = rw eq (jsx.named h test attrs.0 stop, attrs.1)
+jsx-named h test attrs stop eq = rw eq (jsx.named h.0 test attrs.0 stop, (h.1, attrs.1))
 
 pub kids-result : {n loc : ℕ} {f : Bool} {a b : Parser} {r s : Step} → JsxChildren n f a b r →
     n ≡ loc → r ≡ s → JsxChildren loc f a b s
