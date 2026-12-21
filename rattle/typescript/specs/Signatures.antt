@@ -428,17 +428,6 @@ FunctionProbe a answer = (d : Function a answer) × ProbeBinding d
 abbrev pub FailedBinding : Parser → Diagnostic → Type 0
 FailedBinding a e = (d : predict.BindingDepth a e) × Binding target d.0 d.1 (Err e)
 
-pub checked-binding : {a p x : Parser} {r : Step} {result : Result Bool Diagnostic} →
-    predict.Head a p → Pattern p → Bound p x r → Binding target p x r →
-    ((answer : Bool) → result ≡ Ok answer → predict.AfterBinding x r answer) →
-    ((e : Diagnostic) → result ≡ Err e → r ≡ Err e × e.code ≡ 2321) →
-    elim result [ | Ok answer ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
-checked-binding {p = p} {x = x} {r = r} {result = Ok answer} h pat d run ok _ =
-    (predict.binding {p = p} {x = x} {r = r} h pat d (ok answer (λ i. Ok answer)), run)
-checked-binding {p = p} {x = x} {result = Err e} h pat d run _ bad =
-    let fail = bad e (λ i. Err e) in
-    ((p, x, h, pat, rw (← fail.0) d, fail.1), rw (← fail.0) run)
-
 abbrev pub CallableHead : Bool → Parser → Parser → Type 0
 CallableHead ctor a p =
     (ctor ≡ true × Constructor a true × (z : Parser) × Take 128 a z × Expect 105 z p (Ok tt)) ⊎

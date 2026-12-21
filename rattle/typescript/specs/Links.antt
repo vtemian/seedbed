@@ -19,7 +19,7 @@ use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
-from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, length, ⊤, Result, Bool, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
@@ -1180,6 +1180,15 @@ OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
 OperandTypeCalls (modules.suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 OperandTypeCalls (modules.suffix-end pre _) = PostfixTypeCalls pre
 
+abbrev FunctionTestCalls : {a : Parser} {answer : Bool} → predict.Function a answer → Calls
+FunctionTestCalls (predict.angle _ _) = empty
+FunctionTestCalls (predict.direct _ _) = empty
+FunctionTestCalls (predict.binding {p} {x} {r} _ _ _ _) = one (destructure sigs.target p x r)
+FunctionTestCalls (predict.named _ _ _) = empty
+
+abbrev FailedTestCalls : {a : Parser} {e : Diagnostic} → sigs.FailedBinding a e → Calls
+FailedTestCalls {e = e} d = one (destructure sigs.target d.0.0 d.0.1 (Err e))
+
 abbrev ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
     joins.Constituent BaseSyntax mode union inter a b r → Calls
 ConstituentCalls (joins.probe-error _ _ _) = empty
@@ -2007,6 +2016,12 @@ annotated-return {q} colon skipped d =
     checked-annotation (λ absent. absurd (absent colon), λ _. (q, skipped, λ _. d.0, λ bad. absurd (grind only (bad))))
         (λ _. (λ _. d.1, λ bad. absurd (grind only (bad))))
 
+abbrev pub FunctionProbe : Parser → Bool → Type 0
+FunctionProbe a answer = (d : sigs.FunctionProbe a answer) × Satisfied (FunctionTestCalls d.0)
+
+abbrev pub FailedBinding : Parser → Diagnostic → Type 0
+FailedBinding a e = (d : sigs.FailedBinding a e) × Satisfied (FailedTestCalls {a = a} {e = e} d)
+
 abbrev pub BaseType : modules.Rule
 BaseType (modules.callable mode) a b r = (d : sigs.Callable mode a b r) × Satisfied (CallableCalls d)
 BaseType (modules.inference mode) a b r = Infer mode a b r
@@ -2097,6 +2112,17 @@ Binding part a b r = sigs.Binding part a b r × Run (destructure part a b r)
 pub checked-binding : {part : sigs.BindingPart} {a b : Parser} {r : Step} →
     (d : sigs.Binding part a b r) → Satisfied (BindingCalls d) → Binding part a b r
 checked-binding d calls = (d, node d (supply (BindingCalls d) calls))
+
+pub checked-function-probe : {a p x : Parser} {r : Step} {result : Result Bool Diagnostic} →
+    predict.Head a p → predict.Pattern p → predict.Bound p x r → Binding sigs.target p x r →
+    ((answer : Bool) → result ≡ Ok answer → predict.AfterBinding x r answer) →
+    ((e : Diagnostic) → result ≡ Err e → r ≡ Err e × e.code ≡ 2321) →
+    elim result [ | Ok answer ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
+checked-function-probe {p = p} {x = x} {r = r} {result = Ok answer} h pat d run ok _ =
+    ((predict.binding {p = p} {x = x} {r = r} h pat d (ok answer (λ i. Ok answer)), run.0), run.1)
+checked-function-probe {p = p} {x = x} {result = Err e} h pat d run _ bad =
+    let fail = bad e (λ i. Err e) in
+    (((p, x, h, pat, rw (← fail.0) d, fail.1), rw (← fail.0) run.0), rw (← fail.0) run.1)
 
 pub checked-variable : {allow : Bool} {a b : Parser} {r : Step} →
     (d : decl.Variable allow a b r) → Satisfied (VariableCalls d) → Run (binding-variable allow a b r)
