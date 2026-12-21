@@ -525,7 +525,7 @@ The proof of rejection allows arbitrary trailing bytes.
 [Induction.resolve](specs/Induction.antt) combines local agreement
 proofs by structural induction on the runs in [Links](specs/Links.antt).
 `Visit` follows a required child of that exact derivation. `Ready`
-requires the outstanding premises at the visited calls. In `Contract`,
+requires the outstanding premises at the visited calls. In [Contract](specs/Obligations.antt),
 `false` gives the premise and `true` the conclusion. A `Proved` case
 needs no premise at that node. Its children can still have open goals.
 On a complete rule the conclusion compares the entire parser state

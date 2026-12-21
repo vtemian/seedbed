@@ -1,88 +1,15 @@
-from RattleGenerated.Prelude use ⊤, ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
 from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Run, node
-from Rattle.seedbed_typescript.specs.Functional use Fixed, Rule, jump-step
+from Rattle.seedbed_typescript.specs.Functional use Fixed, jump-step
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
 use Rattle.seedbed_typescript.specs.SequenceProof as commas
 use Rattle.seedbed_typescript.specs.DispatchProof as dispatch
-
-abbrev Unique : {A : Type 0} → (Parser → Parser → A → Goal) → Parser → Parser → A → Type 0
-Unique {A} f a b r = (c : Parser) (s : A) → Run (f a c s) → b ≡ c × r ≡ s
-
-abbrev binary : ℕ → Rule
-binary min a b (Ok _) = links.precedence min a b
-binary min a b (Err e) = links.rejected-infix min a b e
-
-abbrev Proved : Bool → Type 0 → Type 0
-Proved false _ = ⊤
-Proved true conclusion = conclusion
-
-abbrev pub Contract : Goal → Bool → Type 0
-Contract (links.probe heritage a b r) _ = Unique (links.probe heritage) a b r
-Contract (links.doc-value a b r) _ = Fixed links.doc-value a b r
-Contract (links.doc-parameter a b r) _ = Fixed links.doc-parameter a b r
-Contract (links.arrow-signature a b r) _ = Fixed links.arrow-signature a b r
-Contract (links.arrow-probe a b r) _ = Unique links.arrow-probe a b r
-Contract (links.type-parameters mode a b r) _ = Fixed (links.type-parameters mode) a b r
-Contract (links.type-arguments a b r) _ = Fixed links.type-arguments a b r
-Contract (links.constraint-body a b r) _ = Fixed links.constraint-body a b r
-Contract (links.parameter mode a b r) _ = Fixed (links.parameter mode) a b r
-Contract (links.parameters bracket mode a b r) _ = Fixed (links.parameters bracket mode) a b r
-Contract (links.annotation mode returned a b r) _ = Fixed (links.annotation mode returned) a b r
-Contract (links.typed mode a b r) _ = Fixed (links.typed mode) a b r
-Contract (links.jsx-element a b r) _ = Fixed links.jsx-element a b r
-Contract (links.template tagged a b r) _ = Fixed (links.template tagged) a b r
-Contract (links.seq true a b r) mode = Proved mode (Fixed (links.seq true) a b r)
-Contract (links.seq false a b _) mode = Proved mode (commas.Prefix (Fixed links.operand) a b)
-Contract (links.arrow m async a b r) _ = Fixed (links.arrow m async) a b r
-Contract (links.precedence min a b) _ = Fixed (binary min) a b (Ok tt)
-Contract (links.rejected-infix min a b e) _ = Fixed (binary min) a b (Err e)
-Contract (links.unary-expression a b r) _ = Fixed links.unary-expression a b r
-Contract (links.chain ctor heritage deco a b r) _ = Fixed (links.chain ctor heritage deco) a b r
-Contract (links.decoration a b r) _ = Fixed links.decoration a b r
-Contract (links.modifiers member a b r) _ = Unique (links.modifiers member) a b r
-Contract (links.summary member a b r) _ = Unique (links.summary member) a b r
-Contract (links.declaration a b r) _ = Fixed links.declaration a b r
-Contract (links.import-statement m a b r) _ = Fixed (links.import-statement m) a b r
-Contract (links.export-statement m a b r) _ = Fixed (links.export-statement m) a b r
-Contract (links.namespace-body m k a b r) _ = Fixed (links.namespace-body m k) a b r
-Contract (links.class m expr exported a b r) _ = Fixed (links.class m expr exported) a b r
-Contract (links.decorated-class a b r) _ = Fixed links.decorated-class a b r
-Contract (links.destructure part a b r) _ = Fixed (links.destructure part) a b r
-Contract (links.binding-variable allow a b r) _ = Fixed (links.binding-variable allow) a b r
-Contract (links.variable-statement a b r) _ = Fixed links.variable-statement a b r
-Contract (links.variables loop a b r) _ = Fixed (links.variables loop) a b r
-Contract (links.initialize a b r) _ = Fixed links.initialize a b r
-Contract (links.property-name a b r) _ = Fixed links.property-name a b r
-Contract (links.field m k start opt a b r) _ = Fixed (links.field m k start opt) a b r
-Contract (links.class-member a b r) _ = Fixed links.class-member a b r
-Contract (links.method m k async gen obj exported a b r) _ = Fixed (links.method m k async gen obj exported) a b r
-Contract (links.function m expr async def exported a b r) _ = Fixed (links.function m expr async def exported) a b r
-Contract (links.property a b r) _ = Fixed links.property a b r
-Contract (links.operand a b r) _ = Fixed links.operand a b r
-Contract (links.expression a b r) _ = Fixed links.expression a b r
-Contract (links.condition a b r) _ = Fixed links.condition a b r
-Contract (links.iteration m a b r) _ = Fixed (links.iteration m) a b r
-Contract (links.jump m a b r) mode = Proved mode (Fixed (links.jump m) a b r)
-Contract (links.selection m a b r) _ = Fixed (links.selection m) a b r
-Contract (links.cases g a b) _ = ⊤
-Contract (links.clause g c k a b) _ = ⊤
-Contract (links.handler m a b r) _ = Fixed (links.handler m) a b r
-Contract (links.control m a b r) _ = Fixed (links.control m) a b r
-Contract (links.required a b r) _ = Fixed links.required a b r
-Contract (links.statement file a b r) mode = Proved mode (Fixed (links.statement file) a b r)
-Contract (links.prefix a b) mode = Proved mode (blocks.Prefix (Fixed (links.statement false)) a b)
-Contract (links.block a b r) mode = Proved mode (Fixed links.block a b r)
-
-abbrev pub Children : (g : Goal) → Local g → Type 0
-Children g d = (child : Goal) → Needs g d child → Contract child true
-
-abbrev pub Advance : Goal → Type 0
-Advance g = (d : Local g) → Children g d → Contract g false → Contract g true
+pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
     Contract (dispatch.rule i a b r) true → Fixed (dispatch.rule i) a b r

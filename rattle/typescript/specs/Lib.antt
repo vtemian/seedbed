@@ -59,4 +59,5 @@ pub mod SequenceProof
 pub mod PredictionProof
 pub mod DispatchProof
 pub mod BlockAgreement
+pub mod Obligations
 pub mod Induction
