@@ -735,6 +735,12 @@ modifier selection through the method, accessor, shorthand or explicit value. It
 the contextual name test before consuming the key and both optional punctuation marks.
 Using the ordinary property assignment node (304) for a shorthand (305) broke agreement.
 
+[TemplateProof](specs/TemplateProof.antt) compares the raw or tagged scan,
+the expression with `in` enabled, the rescan at the closing brace and each
+middle or final span. It also proves the same loop agrees for template
+literal types given agreement of their type substitutions. Changing the
+expression's root kind from 229 to 228 failed at the final span.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

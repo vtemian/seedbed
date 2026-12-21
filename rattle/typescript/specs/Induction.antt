@@ -33,6 +33,7 @@ use Rattle.seedbed_typescript.specs.SwitchProof as switches
 use Rattle.seedbed_typescript.specs.FieldProof as fields
 use Rattle.seedbed_typescript.specs.MemberProof as members
 use Rattle.seedbed_typescript.specs.PropertyProof as properties
+use Rattle.seedbed_typescript.specs.TemplateProof as templates
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -98,7 +99,7 @@ step (links.parameters bracket mode a b r) = params.parameters bracket mode a b 
 step (links.annotation mode returned a b r) = returns.annotation mode returned a b r
 step (links.typed _ _ _ _) = λ _ _ h. h
 step (links.jsx-element _ _ _) = λ _ _ h. h
-step (links.template _ _ _ _) = λ _ _ h. h
+step (links.template tagged a b r) = templates.template tagged a b r
 step (links.seq done a b r) = sequence done a b r
 step (links.arrow m async a b r) = assignments.arrow m async a b r
 step (links.precedence min a b) = infixes.precedence min a b
