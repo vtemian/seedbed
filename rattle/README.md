@@ -1237,6 +1237,13 @@ retries after a minus only if the first call missed. Both paths
 through `negate` build a unary minus around the returned operand ID
 and preserve its end position. The new node starts at the minus.
 
+`linked/ComplexNumbers.antt` follows both operands through `complex`
+and `parse_complex_number`. A successful node contains the signed
+real and imaginary node IDs in order, the selected binary operator,
+and the range through the imaginary operand. A miss in the addition
+alternative starts the subtraction attempt at the original position
+with the parser state left by that miss. An error stops the choice.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

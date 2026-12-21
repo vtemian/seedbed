@@ -272,6 +272,27 @@ class ImplementationLinks(unittest.TestCase):
                                  bool(first) and suffix in second)
         self.assertEqual(proof.count("known.negated_number.ensures.model"), 1)
 
+    def test_complex_numbers_use_both_child_states_and_the_selected_operator(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.complex_numbers(self.root)
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", source.read_text()).split())
+        proof = self.lib.read_text()
+        real = ("-in_err-found", "-else-found")
+        imag = ("-in_err-found-2", "-else-found-2", "")
+        for suffix in (*real, "-then-not-at", *imag):
+            clause = f"pattern-complex-returns{suffix}-clause-model known = pair_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.borrow-parse_signed_real_number.new", body)
+            self.assertEqual("known.complex_token.ensures.value" in body, suffix not in real)
+            self.assertEqual("known.borrow-parse_imaginary_number.new" in body, suffix in imag)
+            self.assertEqual("known.complex_operator.ensures.value" in body, not suffix)
+            self.assertEqual("known.finish.ensures.model" in body, not suffix)
+        self.assertEqual(proof.count("known.complex-found.ensures.model"), 3)
+        self.assertEqual(proof.count("known.complex.ensures.model"), 1)
+
     def test_name_actions_use_the_range_and_push_before_reporting_a_conversion(self):
         for module in ("action", "string"):
             path = f"src/parser/{module}.rt"

@@ -957,10 +957,12 @@ def star_pattern(target):
 def hit_outcomes(finish, repeat=False):
     err = "in_err-found-2" if repeat else "in_err-found"
     hit = "in-Some-found" if repeat else "in-Some"
+    success = finish if isinstance(finish, dict) else {"": finish}
     return {
         f"-{err}": f"inl (known.{err}.field-0, grind default_tactic, grind default_tactic, grind default_tactic)",
         "-else-found": "inr (inl (grind default_tactic, (grind default_tactic)))",
-        "": f"inr (inr (known.{hit}.field-0, grind default_tactic, {finish}))",
+        **{suffix: f"inr (inr (known.{hit}.field-0, grind default_tactic, {term}))"
+           for suffix, term in success.items()},
     }
 
 
@@ -1000,6 +1002,35 @@ def signed_numbers(target):
     ):
         paths(target, "parser/pattern", fn, pattern_signature(fn), "SignedNumbers", model, proof,
               tuple(k for k in evidence if k), (*args, "budget"), evidence=evidence)
+
+
+def complex_numbers(target):
+    args = ("source.now", "state.old", "state.new", "pos", "budget")
+    signature = """fn complex(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Complex,
+) -> Step<NodeId>"""
+    finish = "(known.complex_operator.result, known.complex_operator.ensures.value, known.finish.ensures.model)"
+    cases = {"-then-not-at": "inr (grind default_tactic)"}
+    for suffix, outcome in hit_outcomes(finish, repeat=True).items():
+        branch = "-else-found-2" if suffix == "-else-found" else suffix
+        cases[branch] = f"""inl (grind default_tactic, (known.borrow-parse_imaginary_number.new,
+        known.parse_imaginary_number-found.result, known.parse_imaginary_number-found.ensures.model, {outcome}))"""
+    first = hit_outcomes({suffix: f"(known.complex_token.result, known.complex_token.ensures.value, {case})"
+                          for suffix, case in cases.items()})
+    pair = {k: f"""(known.borrow-parse_signed_real_number.new, known.parse_signed_real_number-found.result,
+        known.parse_signed_real_number-found.ensures.model, {outcome})""" for k, outcome in first.items()}
+    paths(target, "parser/pattern", "complex", signature, "ComplexNumbers", "Pair", "pair_model",
+          tuple(k for k in pair if k), (*args, "which"), evidence=pair)
+    alternatives = {"-in_err-budget": "(grind default_tactic)"}
+    for suffix, choice in choice_evidence("complex", "known.complex.ensures.model").items():
+        alternatives[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {choice}))"
+    fn = "parse_complex_number"
+    paths(target, "parser/pattern", fn, pattern_signature(fn), "ComplexNumbers", "Complex", "complex_model",
+          tuple(k for k in alternatives if k), args, evidence=alternatives)
 
 
 def wildcard(target):
@@ -1135,7 +1166,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
-               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "KeywordLookup", "KeywordSlots")
+               "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
+               "KeywordLookup", "KeywordSlots")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1187,6 +1219,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)
+    complex_numbers(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

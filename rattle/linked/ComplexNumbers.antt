@@ -1,0 +1,111 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Proofs.Parser.KvBase use or_else_g
+from ml.SeedbedPython.FunsPart001 use parse_signed_real_number, parse_imaginary_number, complex_token,
+    complex-operator, complex, parse-complex_number, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Cases use Model-complex_token, Model-complex_operator
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Hit, Found, Act, Post, Good, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.Choices use Choice, choose
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List
+from std.Path use refl, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Sign : Type 0
+Sign = rt.parser-pattern-Complex
+
+abbrev sign : Sign → model.Complex
+sign rt.parser-pattern-Complex.Add = model.Complex-Add-con
+sign rt.parser-pattern-Complex.Subtract = model.Complex-subtract-con
+
+project_sign : (w : Sign) → w ≡ project.parser-pattern-Complex (sign w)
+project_sign rt.parser-pattern-Complex.Add = refl
+project_sign rt.parser-pattern-Complex.Subtract = refl
+
+abbrev build : Count → Sign → Found → Act
+build p w x s y =
+    bind ⦃cα = model.Operator-coded⦄ ⦃cβ = state_code step_code⦄ (complex-operator (sign w))
+        (λ op. finish s (model.NodeKind-Expr-con (model.Expr-bin_op-con x.value op y.value)) p y.end)
+
+abbrev Binary : Parser → ℕ → Sign → NativeStep → Hit → Post
+Binary new i w r left mid right =
+    (op : rt.tree-Operator) × Model-complex_operator w op ×
+    Finish mid new (rt.tree-NodeKind.Expr (rt.tree-Expr.BinOp left.value op right.value)) i right.end r
+
+abbrev view : Found → Hit
+view = project.parser-Hit project.tree-NodeId
+
+binary : (new : Parser) (i : ℕ) (w : Sign) (r : NativeStep) (p : Count) (x : Found) →
+    i ≡ count p → Good (build p w x) (Binary new i w r (view x)) new r
+unfolding Finish
+binary new i w r p x pos mid s y same h =
+    let op = h.1 (sign w) (project_sign w) in
+    let node = model.NodeKind-Expr-con (model.Expr-bin_op-con x.value op.0 y.value) in
+    let a = h.2 s node p y.end same
+        (λ u. rt.tree-NodeKind.Expr (rt.tree-Expr.BinOp (view x).value (op.2 u) (view y).value)) pos refl in
+    (a.0, follow model.Operator-coded (state_code step_code) (complex-operator (sign w)) op.0 _ a.0 op.1 a.1, a.2)
+
+abbrev join : Bytes → Count → Count → Sign → Act
+join src p d w s x =
+    bind ⦃cα = model.TokenKind-coded⦄ ⦃cβ = state_code step_code⦄ (complex_token (sign w))
+        (λ k. read s x.end k (λ j. wrap parse_imaginary_number (build p w x) src s j d))
+
+abbrev Right : List ℕ → Parser → ℕ → ℕ → Sign → NativeStep → Post
+Right xs new i d w r mid left =
+    (k : rt.token-TokenKind) × Model-complex_token w k × Cases mid new left.end k r
+        (Call parse_imaginary_number xs mid new (left.end + 1) d r (Binary new i w r left))
+
+right_side : (xs : List ℕ) (new : Parser) (i d : ℕ) (w : Sign) (r : NativeStep) (src : Bytes) (p depth : Count) →
+    xs ≡ source src → i ≡ count p → d ≡ count depth → Good (join src p depth w) (Right xs new i d w r) new r
+right_side xs new i d w r src p depth bytes pos budget mid s x same h =
+    let k = h.1 (sign w) (project_sign w) in
+    let j = (view x).end in
+    let P = Binary new i w r (view x) in
+    let f = wrap parse_imaginary_number (build p w x) in
+    let a = scan mid new j h.0 r (Call parse_imaginary_number xs mid new (j + 1) d r P)
+        h.2 s x.end k.0 (λ n. f src s n depth) same refl k.2
+        (λ call n next. apply_call parse_imaginary_number (build p w x) P xs mid new (j + 1) d r
+            call (binary new i w r p x pos) src s n depth bytes same next budget) in
+    (a.0, follow model.TokenKind-coded (state_code step_code) (complex_token (sign w)) k.0 _ a.0 k.1 a.1, a.2)
+
+abbrev part : Sign → Rule
+part w src s p d = complex src s p d (sign w)
+
+abbrev pub Pair : List ℕ → Parser → Parser → ℕ → ℕ → Sign → NativeStep → Type 0
+Pair xs old new i d w r = Exact (part w) xs old new i d r
+
+pub pair_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Sign) (r : NativeStep) →
+    Call parse_signed_real_number xs old new i d r (Right xs new i d w r) → Pair xs old new i d w r
+pair_model xs old new i d w r h src s p depth bytes same pos budget =
+    apply_call parse_signed_real_number (join src p depth w) (Right xs new i d w r) xs old new i d r h
+        (right_side xs new i d w r src p depth bytes pos budget) src s p depth bytes same pos budget
+
+abbrev plus : Rule
+plus = part rt.parser-pattern-Complex.Add
+
+abbrev minus : Rule
+minus = part rt.parser-pattern-Complex.Subtract
+
+abbrev Alternatives : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Alternatives xs old new i d r = Choice word_code project.tree-NodeId plus xs old new i d r
+    (λ mid. Exact minus xs mid new i d r)
+
+abbrev pub Complex : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Complex = Exact parse-complex_number
+
+pub complex_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Alternatives xs old new i n r) → Complex xs old new i d r
+complex_model xs old new i d r h =
+    down (or_else_g ⦃cT = word_code⦄ plus minus) xs old new i d r (λ n. Alternatives xs old new i n r) h
+        (λ n a. choose word_code project.tree-NodeId plus minus xs old new i n r
+            (λ mid. Exact minus xs mid new i n r) a (λ _ b. b))
