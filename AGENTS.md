@@ -174,9 +174,9 @@ See the [first slice measurements and proof templates](plans/2026-12-20-typescri
 for the exact scope, stack measurements and cost of speculative parsing.
 
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
-and all four lexical goals. This covers leading trivia, Unicode names and escapes,
+and all seven lexical goals. This covers leading trivia, Unicode names and escapes,
 all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
-regular expression boundaries and all ordinary punctuation. The number scanner takes
+template fragments, regular expression boundaries and ordinary punctuation. The number scanner takes
 a leading dot only when the next byte is an ASCII digit. `numberLead_iff` proves
 that this dispatch test and the numeric grammar agree.
 The parser accepts `NumericLiteral` tokens
@@ -264,6 +264,15 @@ UTF-16 value recovered by repeated calls to `replay_template_unit`.
 including all combinations of fixed, braced, hex and invalid escapes in each
 fragment kind. It checks the recovered byte range for each three-digit decimal
 escape prefix against the compiler's diagnostic span.
+
+At a backtick, `templateStart` reports invalid escapes. The other goals allow
+them on the initial scan. At a closing brace, only `templateContinuation` and
+`taggedTemplateContinuation` resume a template. The latter preserves invalid
+escapes. Trivia before the brace belongs to the resumed token. If the brace
+is missing at EOF the scanner returns EOF and the parser must diagnose the
+missing delimiter. An unfinished tail of plain text gives TS1160 at EOF.
+Run `make ts-scan ONLY=template` for nested templates, type placeholders,
+competing goals and errors. The initial parser does not yet accept templates.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
@@ -411,7 +420,7 @@ identify the first failing part. `digits_error` characterizes each separator err
 by the valid digits before it and the bytes at the first malformed separator.
 
 `scan_numeric_literal_spec` and `scan_bigint_spec` prove agreement on every input and
-byte offset. All four scanner goals use the same numeric rule. In `1..x` the first dot
+byte offset. All seven scanner goals use the same numeric rule. In `1..x` the first dot
 belongs to the number and the second starts property access. A dot followed by a
 decimal digit starts a fraction. Tree projection reads the original span to recover
 the radix, separator and exponent flags, preserving the spelling even if the compiler
@@ -454,7 +463,7 @@ entire value and that the spans reconstruct the raw bytes. On failure the first
 diagnostic and its byte offset must agree. Malformed UTF-8 goes directly to both
 byte readers.
 
-All four scanner goals read ordinary strings at a quote. A `StringLiteral` token
+All seven scanner goals read ordinary strings at a quote. A `StringLiteral` token
 keeps the fixed and braced Unicode escape flags. The full literal reader also
 reports hex escapes. A continued line inside a string does not count as a line
 break in its leading trivia. Quoted JSX attribute text needs its own scanner goal.
