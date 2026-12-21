@@ -521,6 +521,18 @@ def save_stacks(target):
           witnesses=("requires",))
 
 
+def indent(target):
+    signature = "fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>"
+    cases = {
+        "-then-levels-ge99": "(inl (grind default_tactic))",
+        "-then-tab_as_one-tab_as_one": "(inr (inl (grind default_tactic)))",
+        "": """(inr (inr (grind, grind, refl, known.borrow-save_indent.new,
+        known.save_indent.ensures.model, known.push.ensures.model)))""",
+    }
+    paths(target, "lexer/indentation", "lex_indent", signature, "Indent", "Lex", "indent_model",
+          tuple(key for key in cases if key), ("state.old", "state.new", "column", "start", "end"), evidence=cases)
+
+
 def restore_indent(target):
     paths(target, "lexer/indentation", "restore_indent", "fn restore_indent(state: &mut Lexer)",
           "Restore", "Restore", "restore_model", ("-then-levels-eq0",), ("state.old", "state.new"),
@@ -639,7 +651,7 @@ def prepare(folder, result, target):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks", "Stack", "Saves")
+               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -686,6 +698,7 @@ def prepare(folder, result, target):
     implicit_line(target)
     contexts(target)
     save_stacks(target)
+    indent(target)
     restore_indent(target)
     dedent_loop(target)
     dedents(target)

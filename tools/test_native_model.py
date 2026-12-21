@@ -294,6 +294,21 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(f"lexer/{file}", source).split(),
                              port_runtime.erase(f"lexer/{file}", linked).split())
 
+    def test_indent_uses_the_saved_stack_and_push_only_on_success(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.indent(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { indent.Lex state.old state.new column start end result }", linked)
+        proof = self.lib.read_text()
+        for branch in ("-then-levels-ge99", "-then-tab_as_one-tab_as_one", ""):
+            self.assertIn(f"lex_indent-returns{branch}-clause-model known = indent_model", proof)
+        self.assertEqual(proof.count("known.save_indent.ensures.model, known.push.ensures.model"), 1)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_restoring_indentation_covers_the_base_and_stacked_columns(self):
         name = "lexer/indentation"
         target = self.root / f"src/{name}.rt"

@@ -897,6 +897,16 @@ grows by one element. `linked/Saves.antt` uses that proof for both
 of 99 and 149 respectively, all eleven lexer fields agree, including
 the contents of slots above the new stack depth.
 
+`linked/Indent.antt` follows every return from `lex_indent`. At
+99 levels it reports `TooManyIndentLevels`. Below that limit the
+one-column tab comparison can still give `InconsistentTabs`. Both
+errors preserve the entire state. Success saves the old column,
+sets the new column and position and emits one `Indent` token with
+the requested range. This comparison applies whenever the extracted
+operation returns. `linked/Capacity.antt` recovers the capacity bound
+for that token from the successful vector operation itself. Exceeding
+the model's size limit produces an effect distinct from a return.
+
 `linked/Restore.antt` compares all fields after `restore_indent`
 whenever the indentation level fits in the backing array. At level
 zero the column resets to zero. At a positive level the proof checks
