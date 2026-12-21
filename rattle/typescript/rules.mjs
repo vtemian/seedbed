@@ -38,12 +38,17 @@ export function declared(module, relation, load = read) {
   const pattern = new RegExp('^(abbrev pub|pub data) ' + relation + ' ', 'm')
   const body = load('specs/' + module + '.antt')
   if (pattern.test(body)) return true
-  const exported = /^pub from Rattle\.seedbed_typescript\.specs\.(\w+) 256 use ([\w, -]+)$/gm
-  for (const [, target, names] of body.matchAll(exported)) {
+  const exported = /^pub from Rattle\.seedbed_typescript\.specs\.(\w+)( 256)? use ([\w, -]+)$/gm
+  for (const [, target, budget, names] of body.matchAll(exported)) {
     if (!names.split(', ').includes(relation)) continue
     const rules = load('specs/' + target + '.antt')
-    const header = /^mod (\w+) \(\w+ : ℕ\) where$/m.exec(rules)
-    if (header?.[1] === target && pattern.test(rules)) return true
+    if (!pattern.test(rules)) continue
+    if (budget) {
+      const header = /^mod (\w+) \(\w+ : ℕ\) where$/m.exec(rules)
+      if (header?.[1] === target) return true
+    } else if (!/^\s*mod\s/m.test(rules)) {
+      return true
+    }
   }
   return false
 }

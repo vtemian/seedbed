@@ -36,6 +36,23 @@ test('a budgeted rule requires a public specialization and a declaration', () =>
   assert.ok(!check(rule, def.replace('Second', 'Third')))
 })
 
+test('a budget-independent import requires a matching unparameterized declaration', () => {
+  const rule = 'pub from Rattle.seedbed_typescript.specs.Terminals use Regex, Pattern'
+  const def = 'pub data Regex : Type 0 where\n'
+  const check = (line, body = def) => declared('View', 'Regex', path => {
+    if (path === 'specs/View.antt') return line
+    assert.equal(path, 'specs/Terminals.antt')
+    return body
+  })
+  assert.ok(check(rule))
+  assert.ok(!check(rule.replace('pub ', '')))
+  assert.ok(!check(rule.replace('Regex', 'RegexMove')))
+  assert.ok(!check(rule.replace(' use', ' 256 use')))
+  assert.ok(!check(rule, def.replace('Regex', 'Pattern')))
+  assert.ok(!check(rule, 'mod Terminals (cap : ℕ) where\n' + def))
+  assert.ok(!check(rule, 'mod Terminals (x : Bool) where\n' + def))
+})
+
 test('partial proofs retain a description of the gap', () => {
   const absent = file.split('\t').slice(0, 3).join('\t') + '\t'
   assert.throws(() => inventory(table.replace(file, absent)), /Bad scope or gap/)
