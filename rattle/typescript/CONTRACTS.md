@@ -68,10 +68,13 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `unary-expression` | [UnaryReplay.lift](specs/UnaryReplay.antt) |
 | `precedence` | [BinaryReplay.accepted](specs/BinaryReplay.antt) |
 | `rejected-infix` | [BinaryReplay.rejected](specs/BinaryReplay.antt) |
+| `decoration` | [ModifierReplay.decorate](specs/ModifierReplay.antt) |
+| `modifiers` | [ModifierReplay.lift](specs/ModifierReplay.antt) |
+| `summary` | [ModifierReplay.flags](specs/ModifierReplay.antt) |
 
-**Declared** 11 of 54
+**Declared** 14 of 54
 
-**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

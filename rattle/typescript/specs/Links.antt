@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use DecoratorCalls, DecoratorStep, ModifierPrefixCalls, ModifierCalls
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use SummaryCalls, ModifiedCalls
 pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use InfixCalls, FailureCalls
 pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use UnaryHeadCalls, UnaryCalls
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseCalls, HeritageCalls
@@ -667,9 +669,6 @@ ClassCalls (classes.stalled {p} {b} pre _ _ _ _) =
     both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
 ClassCalls (classes.end-class pre _ _ _) = ClassPrefixCalls pre
 
-abbrev ModifiedCalls : {a p : Parser} → sigs.Modified a p → Calls
-ModifiedCalls {a} {p} d = one (modifiers false a p (Ok d.0))
-
 abbrev pub DecoratedCalls : {a b : Parser} {r : Step} → methods.Decorated a b r → Calls
 DecoratedCalls {a} (methods.modifiers-failed {b} {d} _ _ _ _) = one (modifiers false a b (Err d))
 DecoratedCalls (methods.absent-class _ d _ _) = ModifiedCalls d
@@ -889,31 +888,6 @@ TypeDeclarationCalls (methods.interface-bases {p} _ h parents) =
     both (one (type-parameters true h.0 p (Ok tt))) (HeritageCalls parents)
 TypeDeclarationCalls (methods.interface-declaration {p} _ h parents body _) =
     both (one (type-parameters true h.0 p (Ok tt))) (both (HeritageCalls parents) (TypeBodyCalls body))
-
-abbrev pub DecoratorCalls : {a b : Parser} {r : Step} → sigs.Decorator a b r → Calls
-DecoratorCalls (sigs.too-deep _ _ _) = empty
-DecoratorCalls (sigs.operand-error {p} {b} {e} _ _) = one (chain false false true p b (Err e))
-DecoratorCalls (sigs.decorated {p} {x} _ _ _) = one (chain false false true p x (Ok tt))
-
-abbrev DecoratorStep : Parser → Parser → Calls
-DecoratorStep a b = guarded a.token.kind 60 (λ _. one (decoration a b (Ok tt)))
-
-abbrev pub ModifierPrefixCalls : {member : Bool} {a p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
-    sigs.ModifierPrefix member a p phase seen f → Calls
-ModifierPrefixCalls sigs.begin = empty
-ModifierPrefixCalls (sigs.applied {p} {q} pre _ _ _) = both (ModifierPrefixCalls pre) (DecoratorStep p q)
-
-abbrev pub ModifierCalls : {member : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
-    sigs.Modifiers member a b r → Calls
-ModifierCalls (sigs.exhausted pre _) = ModifierPrefixCalls pre
-ModifierCalls (sigs.decorator-error {p} {b} {e} pre _ _) =
-    both (ModifierPrefixCalls pre) (one (decoration p b (Err e)))
-ModifierCalls (sigs.stalled-modifier {p} {b} pre _ _ _) = both (ModifierPrefixCalls pre) (DecoratorStep p b)
-
-abbrev pub SummaryCalls : {member : Bool} {a b : Parser} {r : Result Flags Diagnostic} →
-    sigs.Summary member a b r → Calls
-SummaryCalls {r = Ok _} d = ModifierPrefixCalls d.2
-SummaryCalls {r = Err _} d = ModifierCalls d
 
 abbrev pub DispatchCalls : {a b : Parser} {r : Step} → Dispatch a b r → Calls
 DispatchCalls {a} (bad-modifiers {b} {e} _) = one (summary false a b (Err e))

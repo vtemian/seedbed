@@ -637,6 +637,11 @@ from its operator broke replay.
 casts, successful prefix and recursive right operand. Retaining only
 the prefix on failure lost the rejected operand and broke replay.
 
+[ModifierReplay](specs/ModifierReplay.antt) covers `decoration`,
+`modifiers` and `summary`. It keeps each phase, the static marker,
+the flags and the recursive decorator calls. An empty call list for
+a successful modifier summary broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -209,7 +209,7 @@ parser-declaration-scan_modifiers-returns-clause-derivation known =
 pub parser-declaration-decorator-returns-in_err-enter-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-enter-clause-derivation-goal
 parser-declaration-decorator-returns-in_err-enter-clause-derivation known =
-    links.checked-decorator (rule.too-deep (grind) (grind) (grind)) tt
+    links.checked-decorator (rule.decorator-depth (grind) (grind) (grind)) tt
 
 pub parser-declaration-decorator-returns-in_err-parse_left-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-parse_left-clause-derivation-goal

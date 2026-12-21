@@ -66,6 +66,7 @@ pub mod Types
 pub mod TypeStart
 pub mod BinaryRules
 pub mod Binary
+pub mod ModifierRules
 pub mod Signatures
 pub mod Declarations
 pub mod Methods
@@ -194,4 +195,5 @@ pub mod ChainReplay
 pub mod HeritageReplay
 pub mod UnaryReplay
 pub mod BinaryReplay
+pub mod ModifierReplay
 pub mod Induction

@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, enter, depth-limit
 from Rattle.seedbed_typescript.specs.Statements use Finish, child
 from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Signatures use Decorator, too-deep, operand-error, decorated
+from Rattle.seedbed_typescript.specs.Signatures use Decorator, decorator-depth, operand-error, decorated
 from Rattle.seedbed_typescript.specs.Methods use
     Earlier, MissingClass, Decorated, modifiers-failed, absent-class, class-depth, expression-class
 from Rattle.seedbed_typescript.specs.Links use Goal, Needs, node, chain, modifiers
@@ -15,7 +15,7 @@ use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.BodyProof as body
 
 pub at : {a b : Parser} {r : Step} → Decorator a b r → a.token.kind ≡ 60
-at (too-deep token _ _) = token
+at (decorator-depth token _ _) = token
 at (operand-error h _) = h.0
 at (decorated h _ _) = h.0
 
@@ -37,7 +37,7 @@ operand a b c r s (inr x) (inr y) =
 
 project : (mode : Bool) {a b : Parser} {r : Step} → (d : Decorator a b r) →
     ((g : Goal) → Needs (links.decoration a b r) d g → Evidence mode g) → Operand mode a b r
-project _ (too-deep _ ge e) _ = inl (ge, e.0, grind only (e.1))
+project _ (decorator-depth _ ge e) _ = inl (ge, e.0, grind only (e.1))
 project _ (operand-error {p} {b} h _) run = inr (h.1, p, b, h.2, run _ refl, refl)
 project _ (decorated {p} {x} h _ eq) run = inr (h.1, p, x, h.2, run _ refl, eq)
 
