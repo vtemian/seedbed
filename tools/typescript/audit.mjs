@@ -26,7 +26,7 @@ function rows(text, header) {
   })
 }
 
-const parserResults = new Set(['node', 'items', 'delimited', 'terminator'])
+const parserResults = new Set(['node', 'items', 'delimited', 'terminator', 'access', 'chain'])
 
 export function readResultKinds(text) {
   const results = new Map()

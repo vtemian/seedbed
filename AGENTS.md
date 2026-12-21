@@ -157,7 +157,7 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals and yield.
 Twelve alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 490 alternatives across 132 rules, including the lexical rules and the duplicate
+tracks 502 alternatives across 134 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -725,6 +725,12 @@ The file rule returns a statement list. The file entry point adds EOF
 and constructs the source file. Delimited lists retain both the outer
 and inner spans. Lexical rules and later checks have separate entry
 points and cannot return a parser value.
+
+The `access` result describes one operation on an expression. An
+`AccessStep` pairs that operation with its exclusive end. The `chain`
+result keeps a `?.` node, a required first step and a list of implicit
+continuations. The ordinary and constructor suffixes use the same
+step type. An empty chain cannot be constructed.
 
 `make ts-grammar` checks the result of every rule against the phase of
 each completed alternative. `make ts-ast` checks each projected rule

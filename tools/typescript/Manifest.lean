@@ -18,6 +18,8 @@ def resultText : ResultKind → String
   | .items => "items"
   | .delimited => "delimited"
   | .terminator => "terminator"
+  | .access => "access"
+  | .chain => "chain"
   | .lexical => "lexical"
   | .check => "check"
 

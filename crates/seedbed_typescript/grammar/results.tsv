@@ -76,7 +76,9 @@ numeric_literal	lexical
 object_binding_pattern	node
 object_literal	node
 octal_integer	lexical
+optional_chain	chain
 optional_chain_punctuator	lexical
+optional_suffix	access
 parameter_list	delimited
 primary_expression	node
 private_identifier	lexical

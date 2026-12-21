@@ -56,8 +56,24 @@ structure Delimited where
   items : Items Node
   deriving Repr
 
+inductive AccessAction (α : Type) where
+  | call (args : Items α)
+  | tagged (template : α)
+  | property (name : α)
+  | element (index : α)
+  | nonNull
+
+structure AccessStep (α : Type) where
+  access : AccessAction α
+  stop : Nat
+
+structure Chain (α : Type) where
+  questionDot : α
+  first : AccessStep α
+  rest : List (AccessStep α)
+
 inductive ResultKind where
-  | node | items | delimited | terminator | lexical | check
+  | node | items | delimited | terminator | access | chain | lexical | check
   deriving DecidableEq, Repr
 
 abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
@@ -65,6 +81,8 @@ abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
   | .items => Items node
   | .delimited => delimited
   | .terminator => Terminator
+  | .access => AccessAction node
+  | .chain => Chain node
   | .lexical | .check => Empty
 
 abbrev ResultKind.denote := ResultKind.interpret Node Delimited
@@ -74,6 +92,8 @@ abbrev resultKind : Rule → ResultKind
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator => .terminator
   | .type_arguments | .type_parameters | .parameter_list | .arguments
   | .type_arguments_in_expression => .delimited
+  | .optional_suffix => .access
+  | .optional_chain => .chain
   | .duplicate_jsx_attribute => .check
   | .source_character | .utf8_sequence | .conflict_marker
   | .white_space | .line_terminator | .line_terminator_sequence => .lexical

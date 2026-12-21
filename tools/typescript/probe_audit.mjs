@@ -62,8 +62,9 @@ const results = resultHeader + 'duplicate_jsx_attribute\tcheck\nfile\tnode\n' +
   'file2\titems\nfile_tail\tdelimited\nline_terminator_sequence\tlexical\n'
 const verify = text => auditResults(resultManifest, text)
 verify(results)
-for (const kind of ['lexical', 'check', 'node', 'items', 'delimited', 'terminator']) {
-  const parser = ['node', 'items', 'delimited', 'terminator'].includes(kind)
+const parserKinds = ['node', 'items', 'delimited', 'terminator', 'access', 'chain']
+for (const kind of ['lexical', 'check', ...parserKinds]) {
+  const parser = parserKinds.includes(kind)
   for (const [current, valid] of [
     ['node', parser], ['items', true], ['lexical', kind === 'lexical'], ['check', kind === 'check'],
   ]) {
@@ -77,6 +78,7 @@ for (const invalid of [
   results.replace('file2\titems\n', ''), results + 'unknown\tnode\n',
   results.replace('file2\titems', 'file\titems'), results.replace('file2', 'file3'),
   results.replace('file2\titems', 'file2\titems\nfile2\titems'),
+  results.replace('file\tnode', 'file\taccess\nfile\tchain'),
   results.replace('file2\titems\nfile_tail\tdelimited', 'file_tail\tdelimited\nfile2\titems'),
   results.replace('items', 'unknown'), results.replace('items', ''), results.replace('items', 'items\tnode'),
 ]) assert.throws(() => verify(invalid))
@@ -111,7 +113,7 @@ for (const body of [full('normal.identifier'), shared('normal.identifier|normal.
   assert.throws(() => check(body, lineSource.replace('line_terminator_sequence.lf', 'file.elements')),
     /Wrong phase/)
   assert.throws(() => check(body + 'file.other\tts,tsx\t70\tcheck\t-\n', row), /Mixed phases/)
-  for (const kind of ['node', 'items', 'delimited', 'terminator']) {
+  for (const kind of parserKinds) {
     auditResults(body, resultHeader + `file\t${kind}\n`)
   }
   for (const kind of ['lexical', 'check']) {

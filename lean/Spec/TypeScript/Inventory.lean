@@ -39,6 +39,7 @@ inductive Rule where
   | binding_element | binding_property | rest_binding | initializer
   | template_expression | template_span | tagged_template | tagged_template_span
   | arguments | argument | member_expression | new_expression | property_access | element_access
+  | optional_chain | optional_suffix
   | type_arguments_in_expression
   deriving DecidableEq
 
@@ -185,6 +186,10 @@ def Rule.alts : Rule → List Entry
   | .new_expression => group 26 .both ["constructor", "arguments"]
   | .property_access => group 26 .both ["name", "private"]
   | .element_access => group 26 .both ["brackets"]
+  | .optional_chain => group 27 .both ["start", "property", "element", "call", "tagged", "non_null"]
+  | .optional_suffix =>
+      group 27 .both ["property", "element", "call", "tagged"] ++
+      group 28 .both ["generic_call", "generic_tagged"]
   | .type_arguments_in_expression =>
       group 28 .both ["list", "call", "template", "line_break", "binary", "boundary"]
   | .literal => group 22 .both ["null", "true", "false", "number", "bigint", "string", "regex"]

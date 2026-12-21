@@ -34,16 +34,8 @@ def elementAccess : Body .element_access Node :=
   .tag ⟨"brackets", by decide⟩ (.map (fun e => e.value)
     (.delimited (tok .leftBracket) (.within .allowIn (.ref .expression)) (requiredRight .rightBracket)))
 
-inductive Access where
-  | call (args : Initial.Items Node)
-  | tagged (template : Node)
-  | property (name : Node)
-  | element (index : Node)
-  | nonNull
-
-structure Suffix where
-  access : Access
-  stop : Nat
+abbrev Access := Initial.AccessAction Node
+abbrev Suffix := Initial.AccessStep Node
 
 def Suffix.apply (ctx : Initial.Context) (head : Node) (s : Suffix) : Node :=
   let span := ⟨head.span.start, s.stop⟩
@@ -71,7 +63,7 @@ def callSuffix : Body .left_hand_side Delimited :=
   .tag ⟨"call", by decide⟩ (.ref .arguments)
 
 def taggedSuffix {r} (label : Alternative r) : Body r Access :=
-  .tag label (.map Access.tagged (.ref .tagged_template))
+  .tag label (.map Initial.AccessAction.tagged (.ref .tagged_template))
 
 def propertySuffix {r} (label : Alternative r) : Body r Access :=
   .tag label (.map (fun (_, name) => .property name)
