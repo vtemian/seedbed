@@ -24,6 +24,8 @@ from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, ◌&&◌, con
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
     type-arguments : Parser → Parser → Step → Goal
+    parameter : Bool → Parser → Parser → Step → Goal
+    parameters : Bool → Bool → Parser → Parser → Step → Goal
     annotation : Bool → Bool → Parser → Parser → Step → Goal
     typed : Bool → Parser → Parser → Step → Goal
     constraint-body : Parser → Parser → Step → Goal
@@ -162,6 +164,8 @@ abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
 Local (type-arguments a b r) = ty.Arguments a b r
 Local (constraint-body a b r) = joins.Derive BaseSyntax (joins.body false) a b r
+Local (parameter mode a b r) = sigs.ParameterRun mode a b r
+Local (parameters bracket mode a b r) = sigs.ParametersIn bracket mode a b r
 Local (annotation mode returned a b r) = ty.AnnotationMode mode returned a b r
 Local (typed mode a b r) = joins.Derive BaseSyntax (joins.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
@@ -1151,6 +1155,36 @@ AnnotationCalls mode returned a b r d = guarded a.token.kind 59 (λ h.
     both (provided (returned ≡ true) (λ yes. ReturnCalls (entry.2 yes)))
         (provided (returned ≡ false) (λ _. one (typed mode entry.0 b r))))
 
+abbrev ParameterCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.ParameterRun mode a b r → Calls
+ParameterCalls (sigs.modifier-error _) = empty
+ParameterCalls (sigs.modified-this _ _ _) = empty
+ParameterCalls {mode} (sigs.this-error {x} {b} {e} _ _ _ _) = one (annotation mode false x b (Err e))
+ParameterCalls {mode} (sigs.this-parameter {x} {y} _ _ _ _ _) = one (annotation mode false x y (Ok tt))
+ParameterCalls (sigs.forbidden _ _) = empty
+ParameterCalls (sigs.target-error _ _) = empty
+ParameterCalls {mode} (sigs.annotation-error {y} {b} {e} _ _) = one (annotation mode false y b (Err e))
+ParameterCalls {mode} (sigs.default-error {y} {z} {b} {e} _ _ _) =
+    both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e)))
+ParameterCalls {mode} (sigs.named {y} {z} {u} _ _ _ _) =
+    both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))
+
+abbrev ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → sigs.Prefix bracket mode a b → Calls
+ParameterPrefixCalls (sigs.left _) = empty
+ParameterPrefixCalls {mode} (sigs.item {p} {x} pre _ _ _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
+
+abbrev ParametersCalls : {bracket mode : Bool} {a b : Parser} {r : Step} →
+    sigs.ParametersIn bracket mode a b r → Calls
+ParametersCalls (sigs.left-error _) = empty
+ParametersCalls (sigs.unexpected pre _) = ParameterPrefixCalls pre
+ParametersCalls {mode} (sigs.rejected {p} {b} {e} pre _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p b (Err e)))
+ParametersCalls {mode} (sigs.stalled {p} {x} pre _ _ _ _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
+ParametersCalls (sigs.stop pre _ _) = ParameterPrefixCalls pre
+ParametersCalls {mode} (sigs.final {p} {x} pre _ _ _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
+
 abbrev CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
 CallableCalls (sigs.missing-new _ _ _) = empty
 CallableCalls (sigs.callable-generics _ _) = empty
@@ -1180,6 +1214,8 @@ abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
 Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
 Needs (constraint-body _ _ _) d g = Need (TypeCalls d) g
+Needs (parameter _ _ _ _) d g = Need (ParameterCalls d) g
+Needs (parameters _ _ _ _ _) d g = Need (ParametersCalls d) g
 Needs (annotation mode returned a b r) d g = Need (AnnotationCalls mode returned a b r d) g
 Needs (typed _ _ _ _) d g = Need (TypeCalls d) g
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
@@ -1259,6 +1295,23 @@ pub checked-template : {tagged : Bool} {a b : Parser} {r : Step} →
     (d : Template Substituted 240 tagged 229 (mark a) a b r) → Satisfied (TemplateCalls d) →
     ExpressionTemplate tagged a b r
 checked-template d calls = node d (supply (TemplateCalls d) calls)
+
+abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
+Parameter mode a b r = sigs.ParameterRun mode a b r × Run (parameter mode a b r)
+
+pub checked-parameter : {mode : Bool} {a b : Parser} {r : Step} →
+    (d : sigs.ParameterRun mode a b r) → Satisfied (ParameterCalls d) → Parameter mode a b r
+checked-parameter d calls = (d, node d (supply (ParameterCalls d) calls))
+
+abbrev pub ParameterPrefix : Bool → Bool → Parser → Parser → Type 0
+ParameterPrefix bracket mode a p = (pre : sigs.Prefix bracket mode a p) × Satisfied (ParameterPrefixCalls pre)
+
+abbrev pub Parameters : Bool → Bool → Parser → Parser → Step → Type 0
+Parameters bracket mode a b r = sigs.ParametersIn bracket mode a b r × Run (parameters bracket mode a b r)
+
+pub checked-parameters : {bracket mode : Bool} {a b : Parser} {r : Step} →
+    (d : sigs.ParametersIn bracket mode a b r) → Satisfied (ParametersCalls d) → Parameters bracket mode a b r
+checked-parameters d calls = (d, node d (supply (ParametersCalls d) calls))
 
 abbrev pub Initializer : Parser → Parser → Step → Type 0
 Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)

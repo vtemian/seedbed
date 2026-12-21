@@ -543,7 +543,7 @@ fn binding_element(p: &mut Parser, array: bool) -> Step
 
 #[total]
 fn parse_parameter(p: &mut Parser, conditional: bool) -> Step
-    ensures derivation { sigs.ParameterRun conditional p.old p.new result }
+    ensures derivation { links.Parameter conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 170 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -583,7 +583,7 @@ fn parameter_start(k: usize) -> bool
 
 #[total]
 pub(super) fn parse_parameters(p: &mut Parser, bracket: bool, conditional: bool) -> Step
-    ensures derivation { sigs.ParametersIn bracket conditional p.old p.new result }
+    ensures derivation { links.Parameters bracket conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

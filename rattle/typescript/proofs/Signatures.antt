@@ -50,43 +50,48 @@ parser-declaration-parse_method-returns-clause-derivation known =
 pub parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation-goal
 parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation known =
-    rule.left-error (grind)
+    links.checked-parameters (rule.left-error (grind)) tt
 
 pub parser-declaration-parse_parameters-loop-p-init :
     needs.parser-declaration-parse_parameters-loop-p-init-goal
 parser-declaration-parse_parameters-loop-p-init known =
-    (grind, grind with_elements, rule.left (grind))
+    (grind, grind with_elements, (rule.left (grind), tt))
 
 pub parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation-goal
 parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation known =
-    rule.unexpected known.loop-p.invariant.2 (grind)
+    let pre = known.loop-p.invariant.2 in
+    links.checked-parameters (rule.unexpected pre.0 (grind)) pre.1
 
 pub parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation-goal
 parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation known =
-    rule.rejected known.loop-p.invariant.2 (grind with_elements)
+    let pre = known.loop-p.invariant.2 in
+    links.checked-parameters (rule.rejected pre.0 (grind with_elements)) (pre.1, grind)
 
 pub parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation-goal
 parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation known =
-    rule.stalled {x = known.borrow-parse_parameter.new} known.loop-p.invariant.2
-        (grind with_elements) (grind) (grind) (grind)
+    let pre = known.loop-p.invariant.2 in
+    links.checked-parameters (rule.stalled {x = known.borrow-parse_parameter.new} pre.0
+        (grind with_elements) (grind) (grind) (grind)) (pre.1, grind)
 
 pub parser-declaration-parse_parameters-loop-p-preserved :
     needs.parser-declaration-parse_parameters-loop-p-preserved-goal
 parser-declaration-parse_parameters-loop-p-preserved known =
+    let pre = known.loop-p.invariant.2 in
     (grind, grind with_elements,
-     rule.item {x = known.borrow-parse_parameter.new} known.loop-p.invariant.2
-        (grind with_elements) (grind) (grind))
+     (rule.item {x = known.borrow-parse_parameter.new} pre.0
+        (grind with_elements) (grind) (grind), (pre.1, grind)))
 
 pub parser-declaration-parse_parameters-returns-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-clause-derivation-goal
 parser-declaration-parse_parameters-returns-clause-derivation known =
+    let pre = known.loop-p.invariant.2 in
     elim known.after-loop-p.branch [
-      | inl last ↦ rule.final {x = known.after-loop-p.p} known.loop-p.invariant.2
-          (grind with_elements) (grind) (grind)
-      | inr end ↦ rule.stop known.loop-p.invariant.2 (grind) (grind)
+      | inl last ↦ links.checked-parameters (rule.final {x = known.after-loop-p.p} pre.0
+          (grind with_elements) (grind) (grind)) (pre.1, grind)
+      | inr end ↦ links.checked-parameters (rule.stop pre.0 (grind) (grind)) pre.1
     ]
 
 pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation :
@@ -108,62 +113,62 @@ parser-types-parse_index_signature-returns-clause-derivation known =
 pub parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation known =
-    rule.modifier-error (grind with_elements)
+    links.checked-parameter (rule.modifier-error (grind with_elements)) tt
 
 pub parser-declaration-parse_parameter-returns-then-len-first-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-then-len-first-clause-derivation-goal
 parser-declaration-parse_parameter-returns-then-len-first-clause-derivation known =
-    rule.modified-this (grind with_elements) (grind) (grind)
+    links.checked-parameter (rule.modified-this (grind with_elements) (grind) (grind)) tt
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation known =
-    rule.this-error {q = known.borrow-parse_modifiers.new} {x = known.borrow-emit.new}
-        (grind with_elements) (grind) known.emit.ensures.transition (grind)
+    links.checked-parameter (rule.this-error {q = known.borrow-parse_modifiers.new} {x = known.borrow-emit.new}
+        (grind with_elements) (grind) known.emit.ensures.transition (grind)) (grind)
 
 pub parser-declaration-parse_parameter-returns-then-at-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-then-at-clause-derivation-goal
 parser-declaration-parse_parameter-returns-then-at-clause-derivation known =
-    rule.this-parameter {q = known.borrow-parse_modifiers.new} {x = known.borrow-emit.new}
+    links.checked-parameter (rule.this-parameter {q = known.borrow-parse_modifiers.new} {x = known.borrow-emit.new}
         {y = known.borrow-parse_annotation.new}
-        (grind with_elements) (grind) known.emit.ensures.transition (grind) (grind)
+        (grind with_elements) (grind) known.emit.ensures.transition (grind) (grind)) (grind)
 
 pub parser-declaration-parse_parameter-returns-then-matches-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-then-matches-clause-derivation-goal
 parser-declaration-parse_parameter-returns-then-matches-clause-derivation known =
-    rule.forbidden {p = known.borrow-take.new}
-        (known.borrow-parse_modifiers.new, grind with_elements, grind, grind) (grind)
+    links.checked-parameter (rule.forbidden {p = known.borrow-take.new}
+        (known.borrow-parse_modifiers.new, grind with_elements, grind, grind) (grind)) tt
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation known =
-    rule.target-error {p = known.borrow-take.new}
-        (known.borrow-parse_modifiers.new, grind with_elements, grind, grind) (grind with_elements)
+    links.checked-parameter (rule.target-error {p = known.borrow-take.new}
+        (known.borrow-parse_modifiers.new, grind with_elements, grind, grind) (grind with_elements)) tt
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation known =
-    rule.annotation-error {y = known.borrow-take-2.new}
+    links.checked-parameter (rule.annotation-error {y = known.borrow-take-2.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
-         grind with_elements, grind) (grind)
+         grind with_elements, grind) (grind)) (grind)
 
 pub parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation known =
-    rule.default-error {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
+    links.checked-parameter (rule.default-error {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
-         grind with_elements, grind) (grind) (grind)
+         grind with_elements, grind) (grind) (grind)) (grind, grind)
 
 pub parser-declaration-parse_parameter-returns-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-clause-derivation-goal
 parser-declaration-parse_parameter-returns-clause-derivation known =
-    rule.named {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
+    links.checked-parameter (rule.named {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
         {u = known.borrow-initializer.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
-         grind with_elements, grind) (grind) (grind) (grind)
+         grind with_elements, grind) (grind) (grind) (grind)) (grind, grind)
 
 pub parser-declaration-scan_modifiers-loop-p-init :
     needs.parser-declaration-scan_modifiers-loop-p-init-goal
