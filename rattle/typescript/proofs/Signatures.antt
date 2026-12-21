@@ -759,19 +759,22 @@ parser-declaration-type_declaration-returns-in_err-expect-clause-derivation know
 pub parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation-goal
 parser-declaration-type_declaration-returns-in_err-alias_type-clause-derivation known =
-    (method.alias-value {q = known.borrow-expect.new} (grind) known.prove-2 (grind) (grind), tt)
+    let rhs = links.alias-type-result known.alias_type.ensures.derivation known.in_err-alias_type.is in
+    rw known.end-p (method.alias-value {q = known.borrow-expect.new} (grind) known.prove-2 (grind) rhs.0, rhs.1)
 
 pub parser-declaration-type_declaration-returns-in_err-semi-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-semi-clause-derivation-goal
 parser-declaration-type_declaration-returns-in_err-semi-clause-derivation known =
+    let rhs = links.alias-type-result known.alias_type.ensures.derivation known.in_ok-alias_type.is in
     (method.alias-declaration {q = known.borrow-expect.new} {x = known.borrow-alias_type.new}
-        {y = known.borrow-semi.new} (grind) known.prove-2 (grind) (grind) (grind) (grind), tt)
+        {y = known.borrow-semi.new} (grind) known.prove-2 (grind) rhs.0 (grind) (grind), rhs.1)
 
 pub parser-declaration-type_declaration-returns-then-alias-clause-derivation :
     needs.parser-declaration-type_declaration-returns-then-alias-clause-derivation-goal
 parser-declaration-type_declaration-returns-then-alias-clause-derivation known =
+    let rhs = links.alias-type-result known.alias_type.ensures.derivation known.in_ok-alias_type.is in
     (method.alias-declaration {q = known.borrow-expect.new} {x = known.borrow-alias_type.new}
-        {y = known.borrow-semi.new} (grind) known.prove-2 (grind) (grind) (grind) (grind), tt)
+        {y = known.borrow-semi.new} (grind) known.prove-2 (grind) rhs.0 (grind) (grind), rhs.1)
 
 pub parser-declaration-type_declaration-returns-in_err-heritage-clause-derivation :
     needs.parser-declaration-type_declaration-returns-in_err-heritage-clause-derivation-goal

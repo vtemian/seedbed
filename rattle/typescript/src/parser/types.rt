@@ -342,7 +342,7 @@ fn parameter_tail(k: usize, next: usize) -> bool
 
 #[total]
 pub(super) fn alias_type(p: &mut Parser) -> Step
-    ensures derivation { ty.AliasType p.old p.new result }
+    ensures derivation { links.AliasType p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

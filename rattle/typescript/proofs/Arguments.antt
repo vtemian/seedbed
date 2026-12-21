@@ -520,3 +520,9 @@ parser-types-predicate_prefix-returns-clause-prediction known =
           | inr next ↦ (grind, λ name. (next.peek_same_line.result, next.peek_same_line.ensures.prediction, grind))
         ]
     ]
+
+pub parser-types-alias_type-returns-then-nth-ne25-clause-derivation :
+    needs.parser-types-alias_type-returns-then-nth-ne25-clause-derivation-goal
+parser-types-alias_type-returns-then-nth-ne25-clause-derivation known =
+    ((λ _. (known.nth.result, known.nth.ensures.trace, λ _. grind, λ dot. absurd (known.if-nth-ne25.is dot)),
+      λ other. absurd (grind)), (λ other. absurd (grind), λ _ dot. absurd (known.if-nth-ne25.is dot)))

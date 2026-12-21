@@ -14,7 +14,7 @@ children	composition	derivation=Links.JsxChildren	Consistency of raw and signifi
 closing_name	composition	derivation=Jsx.ClosingName	Enclosing tag recovery and comparison of identifiers recovered from malformed escapes
 parse_jsx	composition	derivation=Links.JsxElement	Nested type rules, scanner agreement at raw boundaries and enclosing element recovery
 parse_declaration	composition	derivation=Links.Declaration	Decorator expressions, variable initializers and nested type semantics
-type_declaration	composition	derivation=Links.TypeDeclaration	Child type semantics, generic constraints and selection after modifiers
+type_declaration	composition	derivation=Links.TypeDeclaration	Generic constraints, nested types and selection after modifiers
 enumeration	composition	derivation=Links.Enum	Nested declaration and type children and lexical error priority
 module	composition	derivation=Links.Module	Declaration lookahead, competing lexical errors and nested declarations outside the linked dispatch
 decorator	composition	derivation=Signatures.Decorator	Primary bodies and generic decorator diagnostics
@@ -87,7 +87,7 @@ type_parameter_tail	composition	derivation=Signatures.GenericTail	Lookahead dete
 parse_type_parameters	composition	derivation=Signatures.GenericList	Child type and constraint expression semantics
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Signatures.FunctionProbe	Assignment operands and computed names in the speculative binding, and deterministic lookahead
-alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosing declaration
+alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
 parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Nested types and signatures, and import attribute runs inside projected types
 type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Base, signature and lookahead semantics for nested types
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch

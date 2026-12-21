@@ -929,14 +929,19 @@ ExportCalls (modules.bad-list _ _) = empty
 ExportCalls (modules.bad-reexport _ d) = SourceCalls d
 ExportCalls (modules.exported h _ _) = ExportHeadCalls h
 
+abbrev AliasTypeCalls : (a b : Parser) → (r : Step) → ty.AliasType a b r → Calls
+AliasTypeCalls a b r d =
+    both (unless a.token.kind 141 (one (typed true a b r)))
+        (guarded a.token.kind 141 (λ h. guarded (d.0 h).0 25 (λ _. one (typed true a b r))))
+
 abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
 TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
 TypeDeclarationCalls (methods.alias-line _ _ _ _ _) = empty
 TypeDeclarationCalls (methods.bad-type-name _) = empty
 TypeDeclarationCalls (methods.bad-type-parameters _ _) = empty
 TypeDeclarationCalls (methods.alias-equals _ _ _) = empty
-TypeDeclarationCalls (methods.alias-value _ _ _ _) = empty
-TypeDeclarationCalls (methods.alias-declaration _ _ _ _ _ _) = empty
+TypeDeclarationCalls (methods.alias-value {q} {b} {e} _ _ _ d) = AliasTypeCalls q b (Err e) d
+TypeDeclarationCalls (methods.alias-declaration {q} {x} _ _ _ d _ _) = AliasTypeCalls q x (Ok tt) d
 TypeDeclarationCalls (methods.interface-bases _ _ parents) = HeritageCalls parents
 TypeDeclarationCalls (methods.interface-declaration _ _ parents body _) =
     both (HeritageCalls parents) (TypeBodyCalls body)
@@ -1687,6 +1692,12 @@ heritage-result d h = rw (← h) d
 
 pub type-body-result : {a b : Parser} {r s : Step} → TypeBody a b r → r ≡ s → TypeBody a b s
 type-body-result d h = rw (← h) d
+
+abbrev pub AliasType : Parser → Parser → Step → Type 0
+AliasType a b r = (d : ty.AliasType a b r) × Satisfied (AliasTypeCalls a b r d)
+
+pub alias-type-result : {a b : Parser} {r t : Step} → AliasType a b r → r ≡ t → AliasType a b t
+alias-type-result d eq = rw (← eq) d
 
 abbrev pub TypeDeclaration : Mark → Parser → Parser → Step → Type 0
 TypeDeclaration m a b r = (d : methods.TypeDeclaration m a b r) × Satisfied (TypeDeclarationCalls d)
