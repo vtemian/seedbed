@@ -73,6 +73,8 @@ jsx_text	seedbed_typescript.scanner.jsx.scan_jsx_text_spec	Proofs.TypeScript.Lex
 -	seedbed_typescript.scanner.jsx.jsx_text_whitespace	Proofs.TypeScript.Lexical.JsxText	seedbed_typescript.coverage.jsx_text_whitespace
 -	seedbed_typescript.scanner.jsx.jsx_text_error	Proofs.TypeScript.Lexical.JsxText	seedbed_typescript.coverage.jsx_text_error
 -	seedbed_typescript.scanner.scan_correct	Proofs.TypeScript.Lexical.Scan	seedbed_typescript.coverage.scan_correct
+-	seedbed_typescript.scanner.scan_valid	Proofs.TypeScript.Lexical.Scan	seedbed_typescript.coverage.scan_valid
+-	seedbed_typescript.scanner.scan_at_end	Proofs.TypeScript.Lexical.ScanEnd	seedbed_typescript.coverage.scan_at_end
 -	seedbed_typescript.scanner.scan_jsx_resume	Proofs.TypeScript.Lexical.Resume	seedbed_typescript.coverage.scan_jsx_resume
 -	seedbed_typescript.scanner.scan_line_break_iff	Proofs.TypeScript.Lexical.ScanBreak	seedbed_typescript.coverage.scan_line_break_iff
 -	seedbed_typescript.tree.Arena.arena_empty_spec	Proofs.TypeScript.Parser.Arena	seedbed_typescript.coverage.arena_empty

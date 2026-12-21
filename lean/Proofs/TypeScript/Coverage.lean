@@ -27,6 +27,7 @@ import Proofs.TypeScript.Lexical.Resume
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
+import Proofs.TypeScript.Lexical.ScanEnd
 import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.Lexical.ScanTerminator
 import Proofs.TypeScript.Lexical.Start
@@ -487,6 +488,19 @@ theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token
     scanner.scan src pos goal mode ⦃ r =>
       specScan r = Spec.TypeScript.Initial.scan (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ :=
   @scanner.scan_correct
+
+open Spec.TypeScript in
+theorem coverage.scan_valid : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
+    scanner.scan src pos goal mode ⦃ r => ∀ t, r = .Ok t →
+      Token.ValidAt src.length pos.val (specToken t) ∧ t.goal = goal ∧
+        (t.kind ≠ .Eof → pos.val < t.span.stop.val) ⦄ :=
+  @scanner.scan_valid
+
+theorem coverage.scan_at_end :
+    ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) (_ : pos.val = src.length),
+    scanner.scan src pos goal mode ⦃ r => ∃ t, r = .Ok t ∧ t.kind = .Eof ∧ t.span = ⟨pos, pos⟩ ∧
+      t.goal = goal ∧ t.leading.val = [] ∧ t.flags = ⟨false, false⟩ ⦄ :=
+  @scanner.scan_at_end
 
 theorem coverage.scan_jsx_resume : ∀ (src : Slice U8) (pos : Usize) (mode : token.Mode),
     scanner.scan src pos .JsxChild mode ⦃ r => ∀ t, r = .Ok t →

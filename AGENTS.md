@@ -203,6 +203,37 @@ The scanner carries no mode changes from the previous token. A lookahead
 never records tokens, and a failed speculative read leaves the same byte
 available for another goal. Only the file boundary commits EOF.
 
+`scan_correct` covers the token or diagnostic at every byte offset.
+`scan_valid` proves that trivia and the token cover consecutive ranges
+from the requested byte and that a non-EOF token advances. EOF has zero
+width at the source length and can own trailing trivia. `scan_at_end`
+proves that a read starting exactly there always succeeds with EOF,
+plain flags and no trivia, even for a template continuation or JSX child.
+
+The scanner handles malformed literals, escapes, delimiters and trivia
+under the requested goal. The following decisions belong to later
+productions and checks in the [plan](plans/2026-12-19-full-typescript-grammar.md).
+
+| Batch | Responsible stage | Decisions still needed for the full grammar |
+|---|---|---|
+| 18–19, 34, 59 | Parser | Module reparse, directive prologues, restricted line breaks and semicolon insertion |
+| 22–33, 43–51 | Parser | Identifier roles, regex or division, template escape policy, type splits and expression continuations |
+| 52 | Type parser | Compatibility types, including leading asterisks and opaque module paths |
+| 60–65 | TSX parser | Tag pairing, name restrictions, container boundaries and ambiguous generic heads |
+| 66–67 | File checks | First violation, strict names, labels, jumps and control flow |
+| 68–69 | Expression and declaration checks | Assignment targets, resource bindings, parameters, class members, modifiers and decorators |
+| 70 | Type, module and TSX checks | Type and declaration restrictions, file suffixes, attribute and container rules beyond duplicate names |
+| 71–73 | Regex checks | Pattern, groups, references, flags, escapes, classes and Unicode sets within the scanned literal |
+| 74–76 | File entry points and comparisons | Compose checks and repeat trace and tree comparisons on the expanded grammar |
+
+`tools/typescript/probe_namepath.mjs` exercises JSDoc-style syntax reachable
+in ordinary TS and TSX files. In `type T = function(module:pkg.T, number): void`
+the compiler's `JSDocNamepathType` has a range but no token children.
+Its path reader can take standalone backticks and hashes. The parser can
+also skip a lone leading asterisk on a new line while reading parameter
+types. These context-specific reads remain with batch 52. The nine scanner
+goals above do not implement them. JSDoc comment bodies remain trivia.
+
 Lean groups ordinary punctuation by its first byte in `punctuatorTails`. Each group
 has at most six tails in decreasing order of length, with ties allowed.
 `punctuatorCollisions` lists the 45 proper prefix pairs. The `type_open`, `type_close`
