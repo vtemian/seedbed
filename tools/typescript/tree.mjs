@@ -61,15 +61,12 @@ export function identifierValue(spelling) {
   return value
 }
 
-export function projectTree(file) {
-  assert.equal(file.kind, ts.SyntaxKind.SourceFile)
-  assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
-  const view = sourceView(file)
-  const ambient = file.isDeclarationFile ? ts.NodeFlags.Ambient : 0
+export function literalChecker(file) {
   const literals = ts.createScanner(file.languageVersion, false, file.languageVariant, file.text)
   literals.setScriptKind(file.scriptKind)
 
-  function checkLiteral(node, kind, spelling) {
+  return function checkLiteral(node, kind, spelling) {
+    if (kind === 'StringLiteral') assert.ok(!ts.isJsxAttribute(node.parent), 'Unsupported raw JSX attribute')
     literals.setTextPos(node.getStart(file, false))
     assert.equal(literals.scan(), node.kind, spelling)
     assert.equal(literals.getTokenText(), spelling)
@@ -90,6 +87,14 @@ export function projectTree(file) {
       assert.equal(node.numericLiteralFlags, literals.getNumericLiteralFlags(), 'NumericLiteral flags')
     }
   }
+}
+
+export function projectTree(file) {
+  assert.equal(file.kind, ts.SyntaxKind.SourceFile)
+  assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
+  const view = sourceView(file)
+  const ambient = file.isDeclarationFile ? ts.NodeFlags.Ambient : 0
+  const checkLiteral = literalChecker(file)
 
   function list(xs) {
     assert.ok(Array.isArray(xs) && xs.pos <= xs.end, 'Invalid syntax list')
@@ -119,7 +124,6 @@ export function projectTree(file) {
           fields.push(['value', node.text])
           if (spelling.includes('\\u{')) flags |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
         } else if (kind === 'StringLiteral') {
-          assert.ok(!ts.isJsxAttribute(node.parent), 'Unsupported raw JSX attribute')
           checkLiteral(node, kind, spelling)
           fields.push(['value', Array.from({ length: value.length }, (_, i) => value.charCodeAt(i))])
         } else if (kind === 'NumericLiteral' || kind === 'BigIntLiteral') {

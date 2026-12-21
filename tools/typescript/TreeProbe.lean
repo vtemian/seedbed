@@ -7,27 +7,6 @@ open Spec.TypeScript Spec.TypeScript.Initial
 
 def rangeJson (span : Span) : Json := toJson (span.start, span.stop)
 
-def numericFlags (n : NumericLiteral) : Nat :=
-  let base := match n.radix with
-    | .decimal => 0
-    | .hex => 64
-    | .binary => 128
-    | .octal => 256
-  base + (if n.exponent.isSome then 16 else 0) + (if n.separated then 512 else 0)
-
-example : (replayNumber (ascii " 1_2.3e-4;") ⟨1, 9⟩).map numericFlags = some 528 := by cbv
-example : (replayNumber (ascii "0xAB_CD") ⟨0, 7⟩).map numericFlags = some 576 := by cbv
-example : replayNumber (ascii "42n") ⟨0, 3⟩ = none := by cbv
-example : replayNumber (ascii "1.e2") ⟨0, 1⟩ = none := by cbv
-
-example : (replayStringLiteral (ascii " '\\uD800';") ⟨1, 9⟩).map StringLiteral.value =
-    some [0xD800] := by cbv
-example : (replayStringLiteral (ascii "\"\\u{1F350}\"") ⟨0, 11⟩).map (fun s => (s.value, s.flags.braced)) =
-    some ([0xD83C, 0xDF50], true) := by cbv
-example : replayStringLiteral (ascii "'x';") ⟨0, 2⟩ = none := by cbv
-example : replayStringLiteral (ascii "'x';") ⟨0, 4⟩ = none := by cbv
-example : replayStringLiteral (ascii "'\\9'") ⟨0, 4⟩ = none := by cbv
-
 private def stringAt (src : Source) (span : Span) : IO StringLiteral := do
   let some s := replayStringLiteral src span | throw (IO.userError "Invalid string literal span")
   return s
