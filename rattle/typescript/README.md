@@ -688,6 +688,13 @@ an async context or for an exported declaration. Dropping the export condition f
 the annotation child. Successful method completion restores the outer flags before closing
 the node.
 
+[ArrowLook](specs/ArrowLook.antt) proves that candidate detection, the async prefix, TSX
+generic lookahead, typed parameter lookahead and a single unparenthesized parameter agree.
+[ArrowProbeProof](specs/ArrowProbeProof.antt) combines these results with the signature step.
+It compares the restored state on a newline, JSX choice or failed speculation, and the
+consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature
+to roll back diagnostic 2321 broke agreement between rejection and rollback.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

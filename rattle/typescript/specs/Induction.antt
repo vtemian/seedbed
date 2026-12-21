@@ -26,6 +26,7 @@ use Rattle.seedbed_typescript.specs.ModifierProof as mods
 use Rattle.seedbed_typescript.specs.ParameterProof as params
 use Rattle.seedbed_typescript.specs.GenericProof as generics
 use Rattle.seedbed_typescript.specs.MethodProof as methods
+use Rattle.seedbed_typescript.specs.ArrowProbeProof as arrows
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -82,7 +83,7 @@ step (links.probe heritage a b r) = probes.probe heritage a b r
 step (links.doc-value a b r) = returns.doc-value a b r
 step (links.doc-parameter a b r) = arguments.doc-parameter a b r
 step (links.arrow-signature a b r) = methods.arrow-signature a b r
-step (links.arrow-probe _ _ _) = λ _ _ h. h
+step (links.arrow-probe a b r) = arrows.arrow-probe a b r
 step (links.type-parameters mode a b r) = generics.type-parameters mode a b r
 step (links.type-arguments a b r) = arguments.type-arguments a b r
 step (links.constraint-body _ _ _) = λ _ _ h. h

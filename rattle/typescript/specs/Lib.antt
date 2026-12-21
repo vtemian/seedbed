@@ -83,4 +83,6 @@ pub mod CopyProof
 pub mod ConstraintProof
 pub mod GenericProof
 pub mod MethodProof
+pub mod ArrowLook
+pub mod ArrowProbeProof
 pub mod Induction
