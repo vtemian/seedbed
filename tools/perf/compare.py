@@ -80,9 +80,12 @@ def profile(binary: Path) -> dict[str, int]:
 
 
 def compare(baseline: Path, candidate: Path, dhat: bool) -> int:
+    identical = filecmp.cmp(baseline, candidate, shallow=False)
+    if identical:
+        print("Executables are byte-identical. Timing differences measure host variability.")
     before, after = timings(baseline, candidate, corpus())
     failures = []
-    if min(after) > max(before):
+    if not identical and min(after) > max(before):
         failures.append("every candidate end-to-end time exceeds the slowest baseline time")
     if dhat:
         reference, current = profile(baseline), profile(candidate)
@@ -106,6 +109,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.baseline.samefile(args.candidate):
         parser.error("save a separate reference executable before rebuilding")
-    if filecmp.cmp(args.baseline, args.candidate, shallow=False):
-        print("Executables are byte-identical. Timing differences measure host variability.")
     raise SystemExit(compare(args.baseline.resolve(), args.candidate.resolve(), args.dhat))

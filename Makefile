@@ -64,13 +64,16 @@ corpus-ast:
 release: toolchain
 	$(PYTHON) tools/pgo/build.py
 
+PGO_BENCH = target/pgo/$$(rustc --print host-tuple)/release/examples/bench
+
 bench: release
-	$(PYTHON) tools/bench.py --binary target/pgo/$$(rustc --print host-tuple)/release/examples/bench
+	$(PYTHON) tools/bench.py --binary "$(PGO_BENCH)"
 
 bench-compare: toolchain
-	@test -n "$(BASELINE)" || { echo "set BASELINE to the reference bench executable"; exit 1; }
+	@test -f "$(BASELINE)" && test -x "$(BASELINE)" || { echo "set BASELINE to the reference bench executable"; exit 1; }
+	@test ! "$(BASELINE)" -ef "$(PGO_BENCH)" || { echo "save the baseline outside the candidate build"; exit 1; }
 	$(MAKE) release
-	PYTHONPATH=tools $(PYTHON) tools/perf/compare.py "$(BASELINE)" "target/pgo/$$(rustc --print host-tuple)/release/examples/bench" $(if $(filter 1,$(DHAT)),--dhat)
+	PYTHONPATH=tools $(PYTHON) tools/perf/compare.py "$(BASELINE)" "$(PGO_BENCH)" $(if $(filter 1,$(DHAT)),--dhat)
 
 bench-baseline:
 	cargo build --quiet --release --locked --package seedbed_python --example bench

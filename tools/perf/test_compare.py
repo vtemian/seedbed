@@ -31,6 +31,7 @@ class ComparisonTests(unittest.TestCase):
         self.enterContext(redirect_stdout(io.StringIO()))
         self.enterContext(redirect_stderr(io.StringIO()))
         self.enterContext(patch("compare.corpus", return_value=[Path("a.py")]))
+        self.identical = self.enterContext(patch("compare.filecmp.cmp", return_value=False))
         self.run_bench = self.enterContext(patch("compare.run_seedbed", return_value=sample()))
 
     def test_both_orders_and_timing_overlap(self):
@@ -42,6 +43,14 @@ class ComparisonTests(unittest.TestCase):
     def test_consistent_slowdown_fails(self):
         self.run_bench.side_effect = [sample(10), sample(12), sample(13), sample(11)]
         self.assertEqual(compare.compare(self.base, self.new, False), 1)
+
+    def test_identical_executables_still_check_the_workload(self):
+        self.identical.return_value = True
+        self.run_bench.side_effect = [sample(10), sample(12), sample(13), sample(11)]
+        self.assertEqual(compare.compare(self.base, self.new, False), 0)
+        self.run_bench.side_effect = [sample(), ([], 0, 0, [])]
+        with self.assertRaises(ValueError):
+            compare.compare(self.base, self.new, False)
 
     def test_workload_changes_and_incomplete_timings_fail(self):
         paths, size, tokens, reps = sample()

@@ -2119,6 +2119,12 @@ also runs the Rust test suite with that profile. Temporary profiles are removed 
 The compiler flags apply only to the release subprocesses. Translation and Lean verification
 continue to use the same Rust sources and proof obligations.
 
+The Rust guardrails workflow checks formatting, Clippy, structural rules, tests
+and Python fixtures on pull requests and pushes to main. Pull requests also
+compare profile-guided builds of the base and proposed merge on one Linux
+runner. The full translation and proof checks run in the commit hook and the
+release workflow.
+
 The release workflow runs on a manual dispatch or a `v*` tag. It gates native builds on
 `make check`, then trains, builds and tests separately on macOS ARM64, Linux x86-64,
 Linux ARM64 and Windows x86-64. The workflow retains a tar archive per host in Actions.
@@ -2134,8 +2140,10 @@ make bench-compare BASELINE=target/reference-bench
 
 This rebuilds the candidate with PGO. It times both orders over the Python standard
 library with seven repetitions per block. Acceptance, byte and token totals must agree.
-Review the median for each stage. The command fails if all 14 candidate end-to-end
-times exceed the slowest reference time. Overlap alone cannot establish equal speed.
+Review the median for each stage. For different executables, the command fails if
+all 14 candidate end-to-end times exceed the slowest reference time. Identical
+executables still undergo the workload and heap checks. Overlapping times alone
+cannot establish equal speed.
 Rerun on a quiet machine and review any consistent slowdown before merging.
 
 On Linux with Valgrind, add `DHAT=1` to the comparison. The profiler measures
