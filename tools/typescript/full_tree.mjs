@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { projectKind } from './kinds.mjs'
 import { ts } from './oracle.mjs'
 import { sourceView } from './source.mjs'
-import { identifierValue, syntaxKeys } from './tree.mjs'
+import { identifierValue, literalChecker, syntaxKeys } from './tree.mjs'
+
+const literalKinds = new Map([
+  ['number', 'NumericLiteral'], ['bigint', 'BigIntLiteral'], ['string', 'StringLiteral'],
+])
 
 const flagBits = Object.entries({
   ambient: ts.NodeFlags.Ambient,
@@ -33,6 +37,7 @@ export function projectFull(file, schema) {
   assert.equal(file.kind, ts.SyntaxKind.SourceFile)
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
   const view = sourceView(file)
+  const checkLiteral = literalChecker(file)
 
   function visit(node) {
     const kind = projectKind(node.kind)
@@ -67,6 +72,14 @@ export function projectFull(file, schema) {
         assert.equal(typeof value, 'boolean', `${kind}.${name} flag`)
         return value
       }
+      if (role === 'absent') {
+        assert.equal(value, undefined, `${kind}.${name} must be absent`)
+        return null
+      }
+      if (role === 'numericFlags') {
+        assert.ok(ts.isNumericLiteral(node) && name === 'numericLiteralFlags' && Number.isInteger(value))
+        return value
+      }
       const raw = view.raw(node)
       if (role === 'identifier') {
         assert.ok(ts.isIdentifier(node) && name === 'escapedText')
@@ -74,6 +87,14 @@ export function projectFull(file, schema) {
         assert.equal(node.text, decoded, 'Identifier value')
         assert.equal(value, ts.escapeLeadingUnderscores(decoded), 'Identifier escapedText')
         return [raw, decoded]
+      }
+      if (literalKinds.has(role)) {
+        assert.equal(kind, literalKinds.get(role))
+        assert.equal(name, 'text')
+        checkLiteral(node, kind, raw)
+        if (role !== 'string') return raw
+        const units = Array.from({ length: value.length }, (_, i) => value.charCodeAt(i))
+        return [raw, units]
       }
       assert.equal(role, 'spelling', `${kind}.${name} role`)
       assert.equal(name, 'text')

@@ -70,5 +70,11 @@ reject('overload.ts', n => { n.parameters.pos++ })
 reject('attributes.tsx', n => { n.expression.attributes.properties = undefined })
 reject('text.tsx', n => { n.expression.children[0].text = ' ' })
 reject('text.tsx', n => { n.expression.children[0].containsOnlyTriviaWhiteSpaces = false })
+for (const [index, key, value] of [
+  [0, 'kind', ts.SyntaxKind.FalseKeyword], [1, 'kind', ts.SyntaxKind.NullKeyword],
+  [2, 'kind', ts.SyntaxKind.TrueKeyword], [3, 'text', '0xF_F'], [3, 'numericLiteralFlags', 0],
+  [4, 'text', '0b1_0n'], [5, 'text', '🍐\uFFFD'], [5, 'singleQuote', true],
+  [5, 'hasExtendedUnicodeEscape', false], [6, 'text', '/x/g'],
+]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
 console.log(`Matched ${cases.length} Lean trees and ${contexts.length} contexts, rejected ${mutations} mutations`)

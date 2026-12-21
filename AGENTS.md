@@ -737,10 +737,16 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and six hand-built Lean trees
+`make ts-tree-probes` exports the layouts and seven hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+The literal array compares all seven leaf kinds in one file. Preserve the
+raw number and BigInt spellings. The compiler normalizes their text, so
+`literalChecker` verifies that value with an independent scan of the same
+source range. Strings also compare their decoded UTF-16 units, including
+isolated surrogates. The regular expression keeps its original spelling.
 
 Run `make ts-tree-probes` for the semicolon comparison. Determine whether
 an expression continues before invoking `terminator`. A written semicolon

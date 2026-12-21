@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Spec.TypeScript.Full.TreeExamples
+import Spec.TypeScript.Lexical.LiteralProjection
 import Spec.TypeScript.Lexical.Replay
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
@@ -13,6 +14,11 @@ private def role : Slot → String
   | .flag _ => "flag"
   | .derived _ .identifier => "identifier"
   | .derived _ .spelling => "spelling"
+  | .derived _ .number => "number"
+  | .derived _ .numericFlags => "numericFlags"
+  | .derived _ .bigint => "bigint"
+  | .derived _ .string => "string"
+  | .derived _ .absent => "absent"
 
 private def schema := kinds.map fun k => (k.name, k.layout.map fun s => (s.name, role s))
 
@@ -25,11 +31,24 @@ private def flagsJson (f : Flags) : Json := .mkObj [
   ("disallowConditionalTypes", toJson f.disallowConditionalTypes),
   ("inWithStatement", toJson f.inWithStatement)]
 
-private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json := do
+private def spelling (src : Source) (span : Span) : IO String := do
   let bytes := ByteArray.mk ((span.bytes src).map Nat.toUInt8).toArray
   let some raw := String.fromUTF8? bytes | throw (IO.userError "Invalid UTF-8 spelling")
+  return raw
+
+private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json := do
   match value with
-  | .spelling => return .str raw
+  | .absent => return .null
+  | .spelling | .number => return .str (← spelling src span)
+  | .numericFlags =>
+    let some n := replayNumber src span | throw (IO.userError "Invalid numeric literal span")
+    return toJson (numericFlags n)
+  | .bigint =>
+    let some _ := replayBigInt src span | throw (IO.userError "Invalid BigInt literal span")
+    return .str (← spelling src span)
+  | .string =>
+    let some s := replayStringLiteral src span | throw (IO.userError "Invalid string literal span")
+    return toJson (← spelling src span, s.value)
   | .identifier =>
     let some values := replayName src span.start span.stop
       | throw (IO.userError "Invalid identifier spelling")
@@ -37,7 +56,7 @@ private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json
     let chars ← values.mapM fun v =>
       if h : v.isValidChar then pure (Char.ofNatAux v h)
       else throw (IO.userError "Invalid identifier scalar")
-    return toJson (raw, String.ofList chars)
+    return toJson (← spelling src span, String.ofList chars)
 
 private def itemsJson (xs : Items Node) (visit : (x : Node) → x ∈ xs.values → IO Json) :
     IO Json := do

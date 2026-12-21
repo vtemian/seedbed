@@ -45,6 +45,22 @@ example : walk arrayHoles =
     [(.arrayLiteralExpression, ⟨0, 6⟩), (.omittedExpression, ⟨1, 1⟩),
      (.omittedExpression, ⟨2, 2⟩), (.identifier, ⟨3, 4⟩)] := by decide +kernel
 
+def literals : Node :=
+  let elements : List Node :=
+    [.mk ⟨1, 5⟩ .nullKeyword .nil {},
+     .mk ⟨6, 10⟩ .trueKeyword .nil {},
+     .mk ⟨11, 16⟩ .falseKeyword .nil {},
+     .mk ⟨17, 22⟩ .numericLiteral (.derived (.derived .nil)) {},
+     .mk ⟨23, 29⟩ .bigIntLiteral (.derived .nil) {},
+     .mk ⟨30, 47⟩ .stringLiteral (.derived (.derived (.flag true .nil))) {},
+     .mk ⟨48, 53⟩ .regularExpressionLiteral (.derived .nil) {}]
+  .mk ⟨0, 54⟩ .arrayLiteralExpression (.many ⟨⟨1, 53⟩, elements, false⟩ (.flag false .nil)) {}
+
+example : walk literals =
+    [(.arrayLiteralExpression, ⟨0, 54⟩), (.nullKeyword, ⟨1, 5⟩), (.trueKeyword, ⟨6, 10⟩),
+     (.falseKeyword, ⟨11, 16⟩), (.numericLiteral, ⟨17, 22⟩), (.bigIntLiteral, ⟨23, 29⟩),
+     (.stringLiteral, ⟨30, 47⟩), (.regularExpressionLiteral, ⟨48, 53⟩)] := by decide +kernel
+
 def ambientOverload : Node :=
   let flags : Flags := { ambient := true }
   let modifier := Node.mk ⟨0, 7⟩ .declareKeyword .nil flags
@@ -100,6 +116,7 @@ def files : List (String × String × Node) :=
   [file "access.ts" "a?.b!" (expression optionalAccess),
    file "tuple.ts" "type T = [x?: string]" tupleAlias,
    file "array.ts" "[,,x,]" (expression arrayHoles),
+   file "literals.ts" "[null,true,false,0xF_F,0b1_0n,\"\\u{1F350}\\uD800\",/=x/g]" (expression literals),
    file "overload.ts" "declare function f(x: string): void;" ambientOverload,
    file "attributes.tsx" "<A/>" (expression emptyAttributes),
    file "text.tsx" "<A> \n </A>" (expression whiteChild)]

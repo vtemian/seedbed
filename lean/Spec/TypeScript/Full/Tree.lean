@@ -5,7 +5,7 @@ namespace Spec.TypeScript.Full
 open Initial (Items)
 
 inductive Derived where
-  | identifier | spelling
+  | identifier | spelling | number | numericFlags | bigint | string | absent
   deriving DecidableEq, Repr
 
 inductive Slot where
@@ -30,6 +30,8 @@ inductive Fields (α : Type) : List Slot → Type where
 inductive Kind where
   | sourceFile | endOfFileToken | expressionStatement
   | identifier | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
+  | nullKeyword | trueKeyword | falseKeyword
+  | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember
   | functionDeclaration | parameter
@@ -41,7 +43,13 @@ def Kind.layout : Kind → List Slot
   | .expressionStatement | .nonNullExpression => [.child "expression"]
   | .identifier => [.derived "escapedText" .identifier]
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
+  | .nullKeyword | .trueKeyword | .falseKeyword
   | .declareKeyword | .omittedExpression => []
+  | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]
+  | .bigIntLiteral => [.derived "text" .bigint]
+  | .stringLiteral =>
+    [.derived "text" .string, .derived "singleQuote" .absent, .flag "hasExtendedUnicodeEscape"]
+  | .regularExpressionLiteral => [.derived "text" .spelling]
   | .propertyAccessExpression => [.child "expression", .optional "questionDotToken", .child "name"]
   | .arrayLiteralExpression => [.many "elements", .flag "multiLine"]
   | .typeAliasDeclaration =>
