@@ -58,7 +58,8 @@ function checkEdges(id, modes, edges, rules) {
   for (const edge of edges.split(',')) {
     const parts = edge.split(':')
     const target = parts.pop()
-    assert.ok(parts.every(part => ['look', 'attempt', 'cut', 'many', 'guard'].includes(part)),
+    assert.ok(parts.every(part => ['look', 'attempt', 'cut', 'many', 'guard'].includes(part) ||
+      /^scope\([a-z][a-zA-Z0-9]*\)$/.test(part)),
       `Invalid edge prefix ${edge} in ${id}`)
     if (target.includes('.')) {
       const token = /^([a-z][a-zA-Z0-9]*)\.[a-z][a-zA-Z0-9]*$/.exec(target)

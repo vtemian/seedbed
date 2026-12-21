@@ -17,6 +17,32 @@ def resultText : ResultKind → String
   | .lexical => "lexical"
   | .check => "check"
 
+private def functionSuffix : FunctionKind → String
+  | .ordinary => "Ordinary"
+  | .generator => "Generator"
+  | .asyncFunction => "AsyncFunction"
+  | .asyncGenerator => "AsyncGenerator"
+
+private def scopeLabel : Scope → String
+  | .parameters kind => "parameters" ++ functionSuffix kind
+  | .functionBody kind => "functionBody" ++ functionSuffix kind
+  | .conciseArrow false => "conciseArrowSync"
+  | .conciseArrow true => "conciseArrowAsync"
+  | .classBody false => "classBodyUnexported"
+  | .classBody true => "classBodyExported"
+  | .fieldInitializer => "fieldInitializer"
+  | .staticBlock => "staticBlock"
+  | .type => "type"
+  | .conditionalBound => "conditionalBound"
+  | .conditionalArm => "conditionalArm"
+  | .disallowIn => "disallowIn"
+  | .allowIn => "allowIn"
+  | .expression => "expression"
+  | .decorator => "decorator"
+  | .conditionalTrue => "conditionalTrue"
+  | .strict => "strict"
+  | .ambient => "ambient"
+
 def ruleName (rule : Rule) : String := catalogue.2[rule.ctorIdx]'(by cases rule <;> decide)
 
 def terminal (goal : Goal) (kind : TokenKind) : String :=
@@ -42,6 +68,7 @@ def inspect {r} (owner : Option String) (path : List String) :
     let right ← inspect owner path b
     return ⟨left.labels ++ right.labels, left.edges ++ right.edges⟩
   | _, .map _ a => inspect owner path a
+  | _, .within scope a => inspect owner (path ++ [s!"scope({scopeLabel scope})"]) a
   | _, .guard _ a => inspect owner (path ++ ["guard"]) a
   | _, .look a => inspect owner (path ++ ["look"]) a
   | _, .attempt a => inspect owner (path ++ ["attempt"]) a
@@ -62,6 +89,21 @@ example : (inspect none [] tagged.look).toOption.isSome = false := by decide
 example : (inspect none [] tagged).toOption.isSome = true := by decide
 example : ((inspect (r := .jsx_attribute) (some "expression") [] (.name .jsxTag .property)).toOption.map
     EntryInfo.edges) = some [("expression", "jsxTag.propertyName")] := by decide +kernel
+
+example : ((inspect (some "colon") []
+    (.seq (.look (.within (.parameters .asyncGenerator) (.within .type untagged))) untagged)).toOption.map
+    EntryInfo.edges) = some [("colon", "look:scope(parametersAsyncGenerator):scope(type):type"),
+      ("colon", "type")] := by decide +kernel
+
+private def scopedToken : Body .expression Unit :=
+  .within (.classBody true) (.look (.within (.functionBody .ordinary) (.tok .normal .identifier)))
+
+example : ((inspect (some "assignment") [] scopedToken).toOption.map EntryInfo.edges) =
+    some [("assignment", "scope(classBodyExported):look:scope(functionBodyOrdinary):normal.identifier")] :=
+  by decide +kernel
+
+example : (inspect none [] (.look (.within (.conciseArrow false) tagged))).toOption.isSome = false :=
+  by decide +kernel
 
 def describe (rule : Rule) : IO EntryInfo := do
   let some body := grammar rule | return {}

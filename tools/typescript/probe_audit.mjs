@@ -87,6 +87,15 @@ const targets = 'statement.a\tts\t34\tinitial\tnormal.kwNumber,regex.regex\n' +
 const sources = row + 'a\tparser.ts#parseSourceFileWorker\tts\t34\tstatement.a\n' +
   'b\tparser.ts#parseSourceFileWorker\ttsx\t34\tstatement.b\n'
 assert.deepEqual(check(calls + targets, sources), { rules: 2, alternatives: 3 })
+const scoped = initial('look:scope(parametersAsyncGenerator):scope(type):statement,' +
+  'scope(classBodyExported):look:scope(functionBodyOrdinary):normal.identifier')
+assert.deepEqual(check(scoped + targets, sources), { rules: 2, alternatives: 3 })
+assert.throws(() => check(scoped, row), /Unknown rule statement/)
+assert.throws(() => check(scoped.replace('normal.', 'other.') + targets, sources), /Invalid token edge/)
+for (const part of ['scope', 'scope()', 'scope(Type)', 'scope(0)', 'scope(class_body)', 'scope( type)',
+  'scope(type', 'scope(type))', 'scope((type))', 'scope(type)extra', 'scope(type:guard)']) {
+  assert.throws(() => check(scoped.replace('scope(type)', part) + targets, sources), /Invalid edge prefix/)
+}
 assert.throws(() => check(calls, row), /Unknown rule statement/)
 assert.throws(() => check(calls + targets.split('\n')[0] + '\n', row), /Missing tsx body/)
 assert.throws(() => check(calls + 'statement.a\tts,tsx\t34\tpending\t-\n', row), /Missing ts body/)

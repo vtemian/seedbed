@@ -40,6 +40,7 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
         else .hit t t.span.stop { tokens := [t] }
       else .fail .miss
   | _, .ref r => call r ctx pos
+  | _, .within scope a => eval src call (ctx.enter scope) pos a
   | _, .seq a b =>
     match eval src call ctx pos a with
     | .fail reason => .fail reason

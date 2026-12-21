@@ -10,7 +10,7 @@ theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Cal
     (ctx : Context) (e : Form Out owner α) (hg : guarded g after e = true)
     (hle : entry ≤ p) (hp : p ≤ src.length) (ha : after = true → entry < p) :
     Settled src.length p (advances e) (eval src call ctx p e) := by
-  induction e generalizing p after <;> rw [advances, eval] <;> rw [guarded] at hg
+  induction e generalizing ctx p after <;> rw [advances, eval] <;> rw [guarded] at hg
   case here => exact ⟨Nat.le_refl _, hp, by simp⟩
   case tok | name =>
     split
@@ -25,15 +25,16 @@ theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Cal
   case ref s =>
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hg
     exact hr s ctx p hg.1 hle hp (hg.2.imp_left ha)
+  case within scope _ ih => exact ih (ctx.enter scope) hg hle hp ha
   case many a ih =>
     obtain ⟨hx, hy⟩ := Bool.and_eq_true_iff.mp hg
     apply gather_settled _ hp (Nat.lt_succ_self _)
     intro q hq hlen
     rw [← hx]
-    exact ih hy (Nat.le_trans hle hq) hlen (fun h => Nat.lt_of_lt_of_le (ha h) hq)
+    exact ih ctx hy (Nat.le_trans hle hq) hlen (fun h => Nat.lt_of_lt_of_le (ha h) hq)
   case seq a b ia ib =>
     obtain ⟨hx, hy⟩ := Bool.and_eq_true_iff.mp hg
-    have hu := ia hx hle hp ha
+    have hu := ia ctx hx hle hp ha
     split
     next reason h => rw [h] at hu; cases reason <;> exact hu
     next value q xs h =>
@@ -43,7 +44,7 @@ theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Cal
         rcases Bool.or_eq_true_iff.mp he with he | he
         · exact Nat.lt_of_lt_of_le (ha he) hu.1
         · exact Nat.lt_of_le_of_lt hle (hu.2.2 he)
-      have hv := ib hy (Nat.le_trans hle hu.1) hu.2.1 ht
+      have hv := ib ctx hy (Nat.le_trans hle hu.1) hu.2.1 ht
       split
       next reason h' => rw [h'] at hv; cases reason <;> exact hv
       next y last ys h' =>
@@ -56,28 +57,28 @@ theorem eval_settled {Out owner α} {g : Grammar Out} {src : Source} {call : Cal
   case choice a b ia ib =>
     obtain ⟨hx, hy⟩ := Bool.and_eq_true_iff.mp hg
     split
-    · exact (ib hy hle hp ha).weaken (fun h => (Bool.and_eq_true_iff.mp h).2)
-    · exact (ia hx hle hp ha).weaken (fun h => (Bool.and_eq_true_iff.mp h).1)
+    · exact (ib ctx hy hle hp ha).weaken (fun h => (Bool.and_eq_true_iff.mp h).2)
+    · exact (ia ctx hx hle hp ha).weaken (fun h => (Bool.and_eq_true_iff.mp h).1)
   case tag name a ih =>
     split
-    · have h := ih hg hle hp ha
+    · have h := ih ctx hg hle hp ha
       cases he : eval src call ctx p a with
       | fail reason => rw [he] at h; cases reason <;> exact h
       | hit => rw [he] at h; exact h
     · trivial
   case guard f a ih =>
-    have h := ih hg hle hp ha
+    have h := ih ctx hg hle hp ha
     cases he : eval src call ctx p a with
     | fail reason => rw [he] at h; cases reason <;> exact h
     | hit => rw [he] at h; simp only; split <;> first | exact h | trivial
   case look a ih =>
-    have h := ih hg hle hp ha
+    have h := ih ctx hg hle hp ha
     cases he : eval src call ctx p a with
     | fail reason => rw [he] at h; cases reason <;> exact h
     | hit => exact ⟨Nat.le_refl _, hp, by simp⟩
   all_goals
     rename_i a ih
-    have h := ih hg hle hp ha
+    have h := ih ctx hg hle hp ha
     cases he : eval src call ctx p a with
     | fail reason => rw [he] at h; cases reason <;> exact h
     | hit => rw [he] at h; exact h

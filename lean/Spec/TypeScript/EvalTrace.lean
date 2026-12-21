@@ -31,7 +31,7 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
     (hv : ∀ r (c : Context) p, p ≤ src.length → Safe src c.mode p (call r c p))
     {owner : Rule} {α : Type} (e : Form Out owner α) (c : Context) (p : Nat) (hp : p ≤ src.length) :
     Safe src c.mode p (eval src call c p e) := by
-  induction e generalizing p <;> intro a q trace h <;> rw [eval] at h
+  induction e generalizing c p <;> intro a q trace h <;> rw [eval] at h
   case here => cases h; exact .empty hp
   case tok | name =>
     split at h
@@ -44,37 +44,38 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
         exact .one hs hh.2
       · contradiction
   case ref r => exact hv r c p hp a q trace h
+  case within scope _ ih => exact ih (c.enter scope) p hp a q trace h
   case seq _ _ il ir =>
     split at h
     · contradiction
     next v j xs he =>
-      have hs := il p hp v j xs he
+      have hs := il c p hp v j xs he
       split at h
       · contradiction
       next w k ys hr =>
         cases h
-        exact hs.append (ir j hs.bounds.2 w _ ys hr)
+        exact hs.append (ir c j hs.bounds.2 w _ ys hr)
   case map _ _ ih =>
     split at h
     · contradiction
-    next v j xs he => cases h; exact ih p hp v _ _ he
+    next v j xs he => cases h; exact ih c p hp v _ _ he
   case tag _ _ ih =>
     split at h
     · split at h
       · contradiction
-      next v j xs he => cases h; exact ih p hp _ _ xs he
+      next v j xs he => cases h; exact ih c p hp _ _ xs he
     · contradiction
   case guard _ _ ih =>
     split at h
     · contradiction
     next v j xs he =>
       split at h
-      · cases h; exact ih p hp _ _ _ he
+      · cases h; exact ih c p hp _ _ _ he
       · contradiction
   case choice _ _ il ir =>
     split at h
-    · exact ir p hp a q trace h
-    · exact il p hp a q trace h
+    · exact ir c p hp a q trace h
+    · exact il c p hp a q trace h
   case look _ _ =>
     split at h
     · contradiction
@@ -82,12 +83,12 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
   case attempt _ ih =>
     split at h
     · contradiction
-    · exact ih p hp a q trace h
+    · exact ih c p hp a q trace h
   case cut _ ih =>
     split at h
     · contradiction
-    · exact ih p hp a q trace h
-  case many _ ih => exact gather_safe ih _ _ hp a q trace h
+    · exact ih c p hp a q trace h
+  case many _ ih => exact gather_safe (ih c) _ _ hp a q trace h
 
 theorem run_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (r : Rule)
     (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src c.mode p (run grammar src n r c p) := by

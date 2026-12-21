@@ -1,6 +1,6 @@
-import Spec.TypeScript.Context
 import Spec.TypeScript.Inventory
 import Spec.TypeScript.NameRole
+import Spec.TypeScript.Scope
 
 namespace Spec.TypeScript.Initial
 
@@ -15,6 +15,7 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
   | name (goal : Goal) (role : NameRole) : Form Out owner Token
   | ref (r : Rule) : Form Out owner (Out r)
+  | within {α} (scope : Scope) (a : Form Out owner α) : Form Out owner α
   | seq {α β} (a : Form Out owner α) (b : Form Out owner β) : Form Out owner (α × β)
   | map {α β} (f : α → β) (a : Form Out owner α) : Form Out owner β
   | tag {α} (name : Alternative owner) (a : Form Out owner α) : Form Out owner α

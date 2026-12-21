@@ -20,6 +20,7 @@ def advances {Out owner} : {α : Type} → Form Out owner α → Bool
   | _, .here | _, .many _ | _, .look _ => false
   | _, .tok _ _ | _, .name _ _ => true
   | _, .ref r => strict r
+  | _, .within _ a => advances a
   | _, .seq a b => advances a || advances b
   | _, .choice a b => advances a && advances b
   | _, .map _ a | _, .guard _ a | _, .tag _ a | _, .cut a | _, .attempt a => advances a
@@ -27,6 +28,7 @@ def advances {Out owner} : {α : Type} → Form Out owner α → Bool
 def guarded {Out owner} (g : Grammar Out) (after : Bool) : {α : Type} → Form Out owner α → Bool
   | _, .here | _, .tok _ _ | _, .name _ _ => true
   | _, .ref s => (g s).isSome && (after || decide (rank s < rank owner))
+  | _, .within _ a => guarded g after a
   | _, .seq a b => guarded g after a && guarded g (after || advances a) b
   | _, .choice a b => guarded g after a && guarded g after b
   | _, .many a => advances a && guarded g after a

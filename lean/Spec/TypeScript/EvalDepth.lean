@@ -27,39 +27,40 @@ theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
     (h : ∀ r ctx p, Stable (call r ctx p) (call' r ctx p))
     (ctx : Context) (pos : Nat) (term : Form Out owner α) :
     Stable (eval src call ctx pos term) (eval src call' ctx pos term) := by
-  induction term generalizing pos with
+  induction term generalizing ctx pos with
   | here | tok | name => exact .inr rfl
   | ref r => exact h r ctx pos
-  | many a ih => exact gather_stable ih pos _
+  | within scope _ ih => exact ih (ctx.enter scope) pos
+  | many a ih => exact gather_stable (ih ctx) pos _
   | seq a b ia ib =>
     rw [eval, eval]
-    rcases ia pos with he | he
+    rcases ia ctx pos with he | he
     · rw [he]; exact .inl rfl
     rw [he]
     split
     · exact .inr rfl
     next x next first hstep =>
-      rcases ib next with hn | hn
+      rcases ib ctx next with hn | hn
       · rw [hn]; exact .inl rfl
       · rw [hn]; exact .inr rfl
   | choice a b ia ib =>
     rw [eval, eval]
-    rcases ia pos with he | he
+    rcases ia ctx pos with he | he
     · rw [he]; exact .inl rfl
     rw [he]
     split
-    · exact ib pos
+    · exact ib ctx pos
     · exact .inr rfl
   | tag name a ih =>
     rw [eval, eval]
     split
-    · rcases ih pos with he | he
+    · rcases ih ctx pos with he | he
       · rw [he]; exact .inl rfl
       · rw [he]; exact .inr rfl
     · exact .inr rfl
   | map _ _ ih | guard _ _ ih | attempt _ ih | look _ ih | cut _ ih =>
     rw [eval, eval]
-    rcases ih pos with he | he
+    rcases ih ctx pos with he | he
     · rw [he]; exact .inl rfl
     · rw [he]; exact .inr rfl
 
