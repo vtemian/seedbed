@@ -69,7 +69,14 @@ pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 `file` (without the `invalid_*` rules) has a `parse_<rule>` function and a `parse_<rule>_spec`
 theorem, or is listed in `pending_functions.txt` or `pending_proofs.txt` in the same folder (both are empty now). A rule
 must leave a list when it is done, and `theorems.txt` names the top-level theorems that must stay.
-The oracle is `python3.14`.
+Use CPython 3.14.7 as `python3.14` for fixture comparisons. Both CI jobs that
+compare trees read `tools/python-oracle-version`. CPython 3.14.10 preserves
+trailing whitespace in t-string interpolation text, changing the expected
+range for 50 fixtures. For example, the expression in `t"{x }"` spans bytes
+3..4 on 3.14.7 and 3..5 on 3.14.10. See the [CPython changelog](https://docs.python.org/3.14/whatsnew/changelog.html)
+entry for gh-154719. Review the grammar, proofs and fixtures together when
+updating the oracle. The benchmark and release packaging jobs only use
+Python as a build tool or corpus source and can follow the 3.14 series.
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
 
