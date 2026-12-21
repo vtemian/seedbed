@@ -48,8 +48,6 @@ private def scopeLabel : Scope → String
   | .ambient => "ambient"
   | .withStatement => "withStatement"
 
-def ruleName (rule : Rule) : String := catalogue.2[rule.ctorIdx]'(by cases rule <;> decide)
-
 private def stepText : Step → String
   | .scope value => s!"scope({scopeLabel value})"
   | .guard => "guard"
@@ -64,7 +62,7 @@ private def targetText : Target → String
   | .peek goal => s!"{goal.name}.peek"
   | .tok goal kind => s!"{goal.name}.{kind.name}"
   | .name goal role => s!"{goal.name}.{role.label}"
-  | .ref rule => ruleName rule
+  | .ref rule => rule.name
 
 private def edgesFor {r} (label : String) (info : Info r) : List String :=
   info.edges.filterMap fun e =>
@@ -138,7 +136,7 @@ example : parserEntry "call" {} (accessInfo (.ref .type)) =
 
 private def describeGrammar {Out} (g : Grammar Out) (rule : Rule) : IO (Info rule) :=
   match Graph.describe g rule with
-  | .error message => throw (IO.userError s!"{ruleName rule} {message}")
+  | .error message => throw (IO.userError s!"{rule.name} {message}")
   | .ok info => pure info
 
 def main : IO Unit := do
@@ -161,13 +159,13 @@ def main : IO Unit := do
   for task in Proofs.TypeScript.obligations do
     let scope := match task.scope with
       | none => "-"
-      | some (.whole rule) => ruleName rule
+      | some (.whole rule) => rule.name
       | some s@(.selected rule _) =>
-        String.intercalate "," (s.labels.map fun label => s!"{ruleName rule}.{label}")
+        String.intercalate "," (s.labels.map fun label => s!"{rule.name}.{label}")
     IO.println s!"{scope}\t{task.proofName}\t{task.proofModule}\t{task.witnessName}"
   IO.println "\nid\tfunction"
   let functions := Proofs.TypeScript.implementations.flatMap fun entry =>
-    entry.choices.map fun choice => s!"{ruleName entry.rule}.{choice.val}\t{entry.functionName}"
+    entry.choices.map fun choice => s!"{entry.rule.name}.{choice.val}\t{entry.functionName}"
   for row in functions.mergeSort do IO.println row
   IO.println "\nrule\tresult"
   let results := inventory.map fun (name, rule) => s!"{name}\t{resultText (resultKind rule)}"

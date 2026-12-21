@@ -47,7 +47,7 @@ def treeJson (src : Source) : Nat → Node → IO Json
     return .mkObj [("kind", .str kind), ("span", rangeJson node.span), ("fields", toJson values)]
 
 def markJson (m : Mark) : Json :=
-  let name := catalogue.2[m.rule.ctorIdx]'(by cases m.rule <;> decide)
+  let name := m.rule.name
   .arr #[.str (name ++ "." ++ m.label), toJson m.start, toJson m.stop]
 
 def errorJson (kind : String) (pos : Nat) : Json :=

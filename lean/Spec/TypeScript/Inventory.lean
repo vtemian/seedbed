@@ -32,6 +32,13 @@ inductive Rule where
   | update_expression | unary_expression | await_expression | exponentiation_expression
   | additive | relational | equality | bitwise_and | bitwise_xor | bitwise_or | logical_and | logical_or
   | assignment_operator
+  | yield_expression
+  | array_literal | array_elements | array_element | spread_element
+  | object_literal | property_list | property | computed_name
+  | binding_name | array_binding_pattern | object_binding_pattern
+  | binding_element | binding_property | rest_binding | initializer
+  | template_expression | template_span
+  | arguments | argument
   deriving DecidableEq
 
 inductive Modes where
@@ -119,6 +126,7 @@ def Rule.alts : Rule → List Entry
   | .type_arguments => group 44 .both ["list"]
   | .expression => group 31 .both ["assignment", "comma"]
   | .assignment_expression => group 31 .both ["arrow", "conditional", "assign", "yield"]
+  | .yield_expression => group 31 .both ["bare", "value", "delegate"]
   | .assignment_operator => group 31 .both
       ["equal", "plus", "minus", "star", "power", "slash", "percent", "left_shift", "right_shift",
        "unsigned_right_shift", "ampersand", "bar", "caret", "logical_and", "logical_or", "nullish"]
@@ -144,8 +152,28 @@ def Rule.alts : Rule → List Entry
   | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call", "super"]
   | .primary_expression =>
       group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"] ++
-      group 22 .both ["literal", "private", "this", "super"]
-  | .property_name => group 23 .both ["name", "private", "number", "bigint", "string"]
+      group 22 .both ["literal", "private", "this", "super"] ++
+      group 23 .both ["array", "object"] ++ group 25 .both ["template"]
+  | .array_literal => group 23 .both ["brackets"]
+  | .array_elements => group 23 .both ["list"]
+  | .array_element => group 23 .both ["assignment", "spread", "elision"]
+  | .spread_element => group 23 .both ["dots"]
+  | .object_literal => group 23 .both ["braces"]
+  | .property_list => group 23 .both ["list"]
+  | .property => group 23 .both ["assignment", "shorthand", "default", "spread", "method", "getter", "setter"]
+  | .property_name => group 23 .both ["name", "private", "number", "bigint", "string", "computed"]
+  | .computed_name => group 23 .both ["brackets"]
+  | .binding_name => group 24 .both ["identifier", "array", "object"]
+  | .array_binding_pattern => group 24 .both ["brackets"]
+  | .object_binding_pattern => group 24 .both ["braces"]
+  | .binding_element => group 24 .both ["item", "elision"]
+  | .binding_property => group 24 .both ["shorthand", "renamed"]
+  | .rest_binding => group 24 .both ["dots"]
+  | .initializer => group 24 .both ["equal"]
+  | .template_expression => group 25 .both ["literal", "substituted"]
+  | .template_span => group 25 .both ["middle", "tail"]
+  | .arguments => group 26 .both ["parentheses"]
+  | .argument => group 26 .both ["assignment", "spread"]
   | .literal => group 22 .both ["null", "true", "false", "number", "bigint", "string", "regex"]
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier =>
       group 22 .both ["name"]
@@ -183,10 +211,17 @@ def catalogue : Nat × List String := by
     let info ← getConstInfoInduct ``Rule
     Elab.Tactic.closeMainGoal `catalogue (toExpr (info.ctors.length, info.ctors.map (·.getString!)))
 
+theorem catalogue_length : catalogue.2.length = catalogue.1 := by decide +kernel
+
+theorem Rule.index_lt (r : Rule) : r.ctorIdx < catalogue.1 := by cases r <;> decide
+
+def Rule.name (r : Rule) : String :=
+  catalogue.2[r.ctorIdx]'(by rw [catalogue_length]; exact r.index_lt)
+
 def allRules : List Rule := (List.range catalogue.1).map Rule.ofNat
 
 theorem rules_complete (r : Rule) : r ∈ allRules :=
-  List.mem_map.mpr ⟨r.ctorIdx, List.mem_range.mpr (by cases r <;> decide), Rule.ofNat_ctorIdx r⟩
+  List.mem_map.mpr ⟨r.ctorIdx, List.mem_range.mpr r.index_lt, Rule.ofNat_ctorIdx r⟩
 
 def inventory : List (String × Rule) := catalogue.2.zip allRules
 

@@ -70,9 +70,9 @@ abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
 abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
-  | .file => .items
+  | .file | .array_elements | .property_list => .items
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator => .terminator
-  | .type_arguments | .type_parameters | .parameter_list => .delimited
+  | .type_arguments | .type_parameters | .parameter_list | .arguments => .delimited
   | .duplicate_jsx_attribute => .check
   | .source_character | .utf8_sequence | .conflict_marker
   | .white_space | .line_terminator | .line_terminator_sequence => .lexical
@@ -95,6 +95,11 @@ abbrev resultKind : Rule → ResultKind
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression
   | .additive | .relational | .equality | .bitwise_and | .bitwise_xor | .bitwise_or
   | .logical_and | .logical_or | .assignment_operator
+  | .yield_expression | .array_literal | .array_element | .spread_element
+  | .object_literal | .property | .computed_name
+  | .binding_name | .array_binding_pattern | .object_binding_pattern
+  | .binding_element | .binding_property | .rest_binding | .initializer
+  | .template_expression | .template_span | .argument
   | .left_hand_side | .primary_expression | .literal | .jsx_self_closing_element
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier | .private_name
   | .this_expression | .super_keyword | .super_expression | .import_head

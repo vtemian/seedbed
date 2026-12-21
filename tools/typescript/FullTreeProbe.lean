@@ -141,7 +141,7 @@ private def operatorCases : IO (Array Json) := do
   return cases
 
 private def markJson (m : Initial.Mark) : Json :=
-  let rule := catalogue.2[m.rule.ctorIdx]'(by cases m.rule <;> decide)
+  let rule := m.rule.name
   .arr #[.str (rule ++ "." ++ m.label), toJson m.start, toJson m.stop]
 
 private def binaryPairs (assign : Bool) : IO (Array Json) := do
@@ -301,7 +301,7 @@ private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Js
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     for site in subjects do
-      let rule := catalogue.2[site.rule.ctorIdx]'(by cases site.rule <;> decide)
+      let rule := site.rule.name
       let pos := site.before.toUTF8.size
       for word in site.words do
         let text := site.before ++ " /*🍐*/ " ++ word ++ site.after
@@ -356,7 +356,7 @@ private def nameCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     for (fn, context, head) in functions do
       for site in sites do
-        let rule := catalogue.2[site.rule.ctorIdx]'(by cases site.rule <;> decide)
+        let rule := site.rule.name
         let first := head ++ " f(){" ++ site.before
         let pos := first.toUTF8.size
         for word in site.words do

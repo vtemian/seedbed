@@ -155,11 +155,16 @@ primary expression atoms, simple property names, updates, unary and binary expre
 grouping, comma expressions, assignments and conditionals. Ten alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 417 alternatives across 105 rules, including the lexical rules and the duplicate
+tracks 458 alternatives across 125 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
+The inventory includes pending alternatives for arrays, objects, bindings,
+templates, argument lists and yield. Array and binding elements can be
+elisions. Call arguments cannot. The `array_elements` and `property_list`
+results contain the inner list. The `arguments` result also retains the
+parentheses. Track bare, ordinary and delegating yield separately.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
 token trace including goals and leading trivia. Delimited lists have an outer range
