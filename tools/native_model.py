@@ -703,6 +703,23 @@ def keyword_rules(target):
               branches, ("state.old", "state.new", "pos", "budget"), evidence=evidence)
 
 
+def augassign(target):
+    signature = """pub(super) fn parse_augassign(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    _budget: usize,
+) -> Step<Operator>"""
+    branches = ("-then-at", *(f"-then-at-{n}" for n in range(2, 14)))
+    evidence = {}
+    for skipped, branch in enumerate((*branches, "")):
+        hit = "inl (grind default_tactic)" if branch else "grind default_tactic"
+        row = "inr (grind default_tactic, " * skipped + hit + ")" * skipped
+        evidence[branch] = f"(grind default_tactic, {row})"
+    paths(target, "parser/statement", "parse_augassign", signature, "Augassign", "Exact", "augassign_model",
+          branches, ("state.old", "state.new", "pos"), evidence=evidence)
+
+
 def comments(target):
     paths(target, "lexer/cursor", "scan_comment", "pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize",
           "Comments", "Scan", "scan_model", (), ("source.now", "start"))
@@ -799,7 +816,7 @@ def prepare(folder, result, target):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
-               "TokenChoice", "KeywordRules")
+               "TokenChoice", "KeywordRules", "Augassign")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -834,6 +851,7 @@ def prepare(folder, result, target):
     native_file.attach(target)
     native_file.public(target)
     keyword_rules(target)
+    augassign(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

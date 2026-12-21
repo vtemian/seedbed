@@ -1101,6 +1101,13 @@ The comparison preserves the complete parser state on every return.
 These are individual grammar rules. The surrounding statement
 parser and the later checks need their own links.
 
+`linked/Augassign.antt` proves `parse_augassign` against the
+operator table from `Proofs.Parser.AugassignStep`. Each native
+return supplies the preceding misses and either the matched row or
+the end of the table. The proof checks the selected operator and
+the position immediately after it, or a miss without consumption.
+All fourteen paths leave the parser state unchanged.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

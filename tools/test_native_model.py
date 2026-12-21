@@ -51,6 +51,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_augassign_checks_every_preceding_miss_and_the_matching_row(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.augassign(self.root)
+        linked = source.read_text()
+        self.assertIn("ensures model { augassign.Exact state.old state.new pos result }", linked)
+        prefix = "parser-statement-parse_augassign-returns"
+        proofs = [line for line in self.lib.read_text().splitlines() if line.startswith(prefix)]
+        self.assertEqual(len(proofs), 14)
+        for index, line in enumerate(proofs):
+            self.assertEqual(line.count("inr ("), index)
+            self.assertEqual(line.count("inl ("), int(index < 13))
+        self.assertIn("-then-at-13-clause-model", proofs[12])
+        self.assertIn("-returns-clause-model", proofs[13])
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
     def test_links_byte_reads_and_lexer_predicates(self):
         files = {
             "ascii": ("byte_at", "is_digit", "is_line_end", "is_name_start", "is_name_continue"),
