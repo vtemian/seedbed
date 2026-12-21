@@ -362,8 +362,14 @@ fn parse_unary(p: &mut Parser) -> Step
         p.bump();
     }
     prove! { links.UnaryHead args.p.old kind p.old };
+    if matches!(op, PLUS_PLUS | MINUS_MINUS) {
+        parse_left(p, false)?;
+        p.finish(m, kind);
+        p.leave();
+        return Ok(());
+    }
     parse_unary(p)?;
-    if p.at(ASTERISK_ASTERISK) && !matches!(op, PLUS_PLUS | MINUS_MINUS) {
+    if p.at(ASTERISK_ASTERISK) {
         let code = if kind == TYPE_ASSERTION_EXPRESSION {
             17007
         } else {

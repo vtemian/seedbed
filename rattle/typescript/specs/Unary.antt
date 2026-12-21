@@ -52,11 +52,16 @@ pub data Derive : Parser → Parser → Step → Type 0 where
         Expect 30 (Enter a) q (Ok tt) → Entry q b (Err e) → Derive a b (Err e)
     greater-error : {a q x b : Parser} {e : Diagnostic} → Start a 217 →
         Expect 30 (Enter a) q (Ok tt) → Entry q x (Ok tt) → Expect 32 x b (Err e) → Derive a b (Err e)
+    update-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} →
+        Head a k u → Update a.token.kind → LeftSide false u b (Err e) → Derive a b (Err e)
+    update : {a u x b : Parser} {k : ℕ} →
+        Head a k u → Update a.token.kind → LeftSide false u x (Ok tt) →
+        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → Derive a b (Ok tt)
     operand-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} →
-        Head a k u → Derive u b (Err e) → Derive a b (Err e)
+        Head a k u → ¬ (Update a.token.kind) → Derive u b (Err e) → Derive a b (Err e)
     exponent : {a u b : Parser} {e : Diagnostic} {k : ℕ} →
         Head a k u → Derive u b (Ok tt) → Power a b →
         e ≡ record { code = cond (eqb k 217) 17007 17006; offset = a.token.start } → Derive a b (Err e)
     prefix : {a u x b : Parser} {k : ℕ} →
-        Head a k u → Derive u x (Ok tt) → ¬ (Power a x) →
+        Head a k u → ¬ (Update a.token.kind) → Derive u x (Ok tt) → ¬ (Power a x) →
         b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → Derive a b (Ok tt)

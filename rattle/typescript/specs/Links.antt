@@ -838,11 +838,15 @@ UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false false a x (O
 UnaryCalls (unary.depth _ _ _ _ _) = empty
 UnaryCalls (unary.type-error {q} {b} {e} _ _ _) = one (typed true q b (Err e))
 UnaryCalls (unary.greater-error {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
-UnaryCalls (unary.operand-error {u} {b} {e} head _) =
+UnaryCalls (unary.update-error {u} {b} {e} head _ _) =
+    both (UnaryHeadCalls head) (one (chain false false false u b (Err e)))
+UnaryCalls (unary.update {u} {x} head _ _ _) =
+    both (UnaryHeadCalls head) (one (chain false false false u x (Ok tt)))
+UnaryCalls (unary.operand-error {u} {b} {e} head _ _) =
     both (UnaryHeadCalls head) (one (unary-expression u b (Err e)))
 UnaryCalls (unary.exponent {u} {b} head _ _ _) =
     both (UnaryHeadCalls head) (one (unary-expression u b (Ok tt)))
-UnaryCalls (unary.prefix {u} {x} head _ _ _) =
+UnaryCalls (unary.prefix {u} {x} head _ _ _ _) =
     both (UnaryHeadCalls head) (one (unary-expression u x (Ok tt)))
 
 abbrev pub InfixCalls : {done : Bool} {min : ℕ} {a b : Parser} → binary.Chain done min a b → Calls

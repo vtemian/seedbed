@@ -1343,6 +1343,13 @@ function generatedFixtures(test, recovery = false) {
       '08_', '08.5', '08e2', '08.0e2', '08.1_', '08._1', '08.0__2', '08e', '08e+', '08e_', '08.e+n',
       '008.0_1', '008e+9', '09.1n', '09.1__0n', '08e2n', '08a', '-08'
     ].entries()) example('leading-zero-' + i, text, 1)
+    for (const [i, op] of ['++', '--'].entries()) {
+      const operands = ['x', 'x.y', 'a[b]', '(x++)', '(++x)', 'a()', 'new A()', 'x!', 'x ** y', '\nx']
+      const invalid = ['x++', 'x--', '++x', '--x', '+x', '-x', '!x', '~x', 'typeof x', 'void x', 'delete x.y', '<T>x']
+      for (const [j, value] of [...operands, ...invalid].entries()) {
+        example('update-' + i + '-' + j, 'x = ' + op + ' ' + value + ';', Number(j >= operands.length))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
