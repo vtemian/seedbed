@@ -1,0 +1,114 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, end_offset
+from ml.SeedbedPython.FunsPart023 use start_parser
+from ml.SeedbedPython.FunsPart024 use Rule-parse, parse-rule, max_depth
+from ml.SeedbedPython.Types use closed-52e6e0567938 as Answer, closed-c5df1833842a as found_code,
+    closed-9138fac4a1f8 as answer_code, seedbed_python-parser-dispatch-Rule as Key
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow
+from Rattle.seedbed_python.specs.ByteTests use source as bytes
+from Rattle.seedbed_python.specs.Early use code, flow, Tokens, error
+from Rattle.seedbed_python.specs.EmptyParse use initial
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.RuleCalls use Covered, Rule, resolve
+from Rattle.seedbed_python.specs.RuleValues use Parser, Out, output
+from Rattle.seedbed_python.specs.Setup use Start
+from Rattle.seedbed_python.specs.Spans use End
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use index_code
+from RattleGenerated.Prelude use List, Result, Option, Ok, Err, None, Some, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Native : Type 0
+Native = Result (Option rt.parser-RuleMatch) rt.error-ParseError
+
+abbrev Initial : Type 0
+Initial = Result Parser rt.error-ParseError
+
+abbrev matches : Coded (Maybe model.RuleMatch)
+matches = Option-coded ⦃cα = model.RuleMatch-coded⦄
+
+abbrev Exact : Bytes → Tokens → Key → Native → Type 0
+Exact src ts k out = Returns (code matches)
+    (result (project.optional project.parser-RuleMatch) project.error-ParseError) (parse-rule src ts k) out
+
+abbrev pub Public : List ℕ → List rt.token-Token → rt.parser-dispatch-Rule → Native → Type 0
+Public xs tokens rule out = (src : Bytes) (ts : Tokens) (k : Key) → Covered k → xs ≡ bytes src →
+    tokens ≡ view (source ts) → rule ≡ project.parser-dispatch-Rule k → Exact src ts k out
+
+abbrev Complete : Parser → Out → Native → Type 0
+Complete state (Err e) out = out ≡ Err e
+Complete state (Ok None) out = out ≡ Ok None
+Complete state (Ok (Some z)) out = (n : ℕ) × End state 0 z.end n ×
+    (out ≡ Ok (Some record { tree = state.arena; value = z.value; end = n }))
+
+abbrev c : Coded (Returned (Maybe model.RuleMatch) model.ParseError)
+c = code matches
+
+residual : (e : model.ParseError) →
+    bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = c⦄ (returned ⦃cα = model.ParseError-coded⦄ e)
+        (λ x. returned ⦃cα = c⦄ (failure x)) ≡ returned ⦃cα = c⦄ (failure e)
+residual e = bind_tc_ok model.ParseError model.ParseError-coded _ c e (λ x. returned ⦃cα = c⦄ (failure x))
+
+mod _ (src : Bytes) (ts : Tokens) (k : Key) (s t : model.Parser) (out : Native)
+    (start : start_parser ts ≡ returned ⦃cα = code model.Parser-coded⦄ (success s)) where
+  finish : (q : Answer) →
+      Rule-parse k src s first max_depth ≡ returned ⦃cα = state_code answer_code⦄ (q, t) →
+      Complete (project.parser-Parser t) (output q) out → Exact src ts k out
+  unfolding End
+  finish (failure e) called h =
+      (failure e, follow (code model.Parser-coded) c _ (success s) _ _ start
+          (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
+            (follow (state_code answer_code) c _ _ _ _ called
+              (follow (flow found_code) c _ (ControlFlow-break-con (failure e)) _ _ refl (residual e)))), h)
+  finish (success Option-none-con) called h =
+      (success Option-none-con, follow (code model.Parser-coded) c _ (success s) _ _ start
+          (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
+            (follow (state_code answer_code) c _ _ _ _ called
+              (follow (flow found_code) c _ (ControlFlow-continue-con Option-none-con) _ _ refl refl))), h)
+  finish (success (Option-some-con z)) called h =
+      let end = h.1 t first z.end refl refl refl in
+      let value : model.RuleMatch = record { tree = t.arena; value = z.value; end = end.0 } in
+      (success (Option-some-con value), follow (code model.Parser-coded) c _ (success s) _ _ start
+          (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
+            (follow (state_code answer_code) c _ _ _ _ called
+              (follow (flow found_code) c _ (ControlFlow-continue-con (Option-some-con z)) _ _ refl
+                (follow index_code c (end_offset t first z.end) end.0 _ _ end.1 refl)))),
+        h.2 ∙ (λ i. Ok (Some record { tree = project.tree-Tree t.arena; value = project.parser-RuleValue z.value;
+            end = end.2 i })))
+
+abbrev Evidence : List ℕ → rt.parser-dispatch-Rule → Initial → Native → Type 0
+Evidence xs rule r out =
+    ((e : rt.error-ParseError) × (r ≡ Err e) × (out ≡ Err e)) ⊎
+    ((old : Parser) × (new : Parser) × (r ≡ Ok old) × (found : Out) × (v : Out) × Rule rule xs old new 0 800 found ×
+        (found ≡ v) × Complete new v out)
+
+pub public_rule : (xs : List ℕ) (tokens : List rt.token-Token) (rule : rt.parser-dispatch-Rule)
+    (out : Native) (r : Initial) → Start tokens r → Evidence xs rule r out → Public xs tokens rule out
+unfolding Start max_depth
+public_rule xs tokens rule out r start ev src ts k proof text same key =
+    let u = start ts same in
+    elim ev [
+      | inl bad ↦
+          let e = error u.0 bad.0 (sym bad.1 ∙ u.2) in
+          let eq = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) e.1 in
+          (failure e.0, follow (code model.Parser-coded) c _ (failure e.0) _ _ eq
+              (follow (flow model.Parser-coded) c _ (ControlFlow-break-con (failure e.0)) _ _ refl (residual e.0)),
+            bad.2 ∙ ap Err e.2)
+      | inr h ↦
+          let x = initial u.0 h.0 (sym h.2 ∙ u.2) in
+          let eq = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
+          let method = subst (λ f. f xs h.0 h.1 0 800 h.3) (ap Rule key ∙ resolve k proof) h.5 in
+          let a = method src x.0 first max_depth text x.2 refl refl in
+          let done = subst (λ v. Complete h.1 v out) (sym h.6) h.7 in
+          finish src ts k x.0 a.0.1 out eq a.0.0 a.1 (subst (λ z. Complete z.1 z.0 out) a.2 done)
+    ]

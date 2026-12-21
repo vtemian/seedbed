@@ -25,7 +25,9 @@ SPECS = """use ml.SeedbedPython.Types as model
 use ml.SeedbedPython.FunsPart023 as early
 use ml.SeedbedPython.FunsPart024 as late
 use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.RuleValues use Domain, Free, Call, Cases, select
+from std.Path use refl, ◌≡◌
 """
 
 IMPORTS = """use ml.SeedbedPython.Types as model
@@ -67,6 +69,66 @@ def evidence(owner, fn, adapter, field, model):
           way.{fn}.result way.{field}.result {parsed} way.{field}.ensures.model"""
 
 
+def outer(target, paths, source):
+    groups = {owner.replace("Rule", ""): owner for owner in RULES}
+    variants = re.findall(r"Self::(\w+)\(rule\) => rule\.parse\(", source.split("impl Rule {", 1)[1])
+    if not groups.keys() <= set(variants):
+        raise ValueError("missing rule group")
+    cases = []
+    specs = "\nabbrev pub Rule : rt.parser-dispatch-Rule → Domain\n"
+    for variant in variants:
+        proof = "tt"
+        if variant in groups:
+            specs += f"Rule (rt.parser-dispatch-Rule.{variant} k) = {groups[variant]} k\n"
+            proof = f"way.parse-in-{variant}.ensures.model"
+        cases.append(f"(_, _, way.in-{variant}.is, way.value-is, {proof})")
+    specs += """Rule _ = Free
+
+pub select_Rule : Cases Rule
+select_Rule = select Rule
+
+pub data Covered : model.seedbed_python-parser-dispatch-Rule → Type 0 where
+"""
+    proofs = """
+pub resolve : (k : model.seedbed_python-parser-dispatch-Rule) → Covered k →
+    Rule (project.parser-dispatch-Rule k) ≡ Call (late.Rule-parse k)
+"""
+    for variant, owner in groups.items():
+        tag = variant if variant == "String" else variant.lower()
+        for name in RULES[owner]:
+            leaf = name.replace("-", "_").removeprefix("parse_")
+            specs += f"  cover_{leaf} : Covered (model.Rule-{tag}-con model.{owner}-{leaf}-con)\n"
+            proofs += f"resolve _ cover_{leaf} = refl\n"
+    paths(target, "parser/dispatch", "parse", SIGNATURE, "RuleCalls", "Rule", "select_Rule", (),
+          ("self", "source.now", "state.old", "state.new", "pos", "budget"), owner="Rule", recursive=True,
+          evidence=branches(cases))
+    return specs + proofs
+
+
+def public_rule(target, paths):
+    signature = """pub fn parse_rule(
+    source: &[u8],
+    tokens: &[Token],
+    rule: Rule,
+) -> Result<Option<RuleMatch>, ParseError>"""
+
+    def called(value, result):
+        return f"""inr (known.in_ok-state.field-0, known.borrow-parse.new, known.in_ok-state.is,
+          known.parse-found.result, {value}, known.parse-found.ensures.model, grind default_tactic, {result})"""
+
+    hit = called("Ok (Some way.in-Some.field-0)",
+                 "(way.end_offset-end.result, way.end_offset-end.ensures.model, way.value-is)")
+    miss = called("Ok None", "way.value-is")
+    evidence = {
+        "-in_err-state": "(inl (known.in_err-state.field-0, known.in_err-state.is, grind default_tactic))",
+        "-in_err-found": "(" + called("Err known.in_err-found.field-0", "grind default_tactic") + ")",
+        "": f"(elim known.match-found.branch [\n      | inl way ↦ {hit}\n      | inr way ↦ {miss} ])",
+    }
+    paths(target, "parser", "parse_rule", signature, "PublicRule", "Public", "public_rule",
+          ("-in_err-state", "-in_err-found"), ("source.now", "tokens.now", "rule"),
+          witnesses=("start_parser-state.result", "start_parser-state.ensures.model"), evidence=evidence)
+
+
 def attach(target, paths):
     source = (target / "src/parser/dispatch.rt").read_text()
     specs = SPECS
@@ -98,7 +160,8 @@ def attach(target, paths):
         paths(target, "parser/dispatch", "parse", SIGNATURE, "RuleCalls", owner, f"select_{owner}", (),
               ("self", "source.now", "state.old", "state.new", "pos", "budget"), owner=owner, recursive=True,
               evidence=branches(cases))
-    (target / "specs/RuleCalls.antt").write_text(specs)
+    (target / "specs/RuleCalls.antt").write_text(specs + outer(target, paths, source))
     lib = target / "proofs/Lib.antt"
     anchor = "from Rattle.seedbed_python.crate.needs use\n"
     lib.write_text(link.replace_once(lib.read_text(), anchor, IMPORTS + anchor))
+    public_rule(target, paths)

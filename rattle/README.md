@@ -1223,6 +1223,15 @@ ten pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
+`linked/PublicRule.antt` follows the same 17 rules through the public
+`parse_rule` entry point. The generated `RuleCalls.Covered` type lists
+one constructor per rule. For each of them, every source and token
+slice gives the same answer as the extracted `parse-rule`. This includes
+startup failures, errors from the child, misses and the entire
+`RuleMatch` on success. A success uses the returned arena and rule
+value, then computes the end byte from the final token position.
+This proof makes no assumption that the tokens came from the source.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current

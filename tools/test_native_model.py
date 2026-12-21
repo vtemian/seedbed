@@ -59,6 +59,9 @@ class ImplementationLinks(unittest.TestCase):
 
     def test_dispatch_uses_the_child_state_and_the_conversion_for_each_covered_arm(self):
         source = self.root / "src/parser/dispatch.rt"
+        parser = self.root / "src/parser.rt"
+        entry = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        parser.write_text(entry)
         original = (native_model.link.RATTLE / "src/parser/dispatch.rt").read_text()
         source.write_text(original)
         specs = self.root / "specs"
@@ -69,6 +72,16 @@ class ImplementationLinks(unittest.TestCase):
                          port_runtime.erase("parser/dispatch", linked).split())
         proof = self.lib.read_text()
         models = (specs / "RuleCalls.antt").read_text()
+        self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
+        self.assertEqual(models.count(" : Covered ("), 17)
+        self.assertEqual(models.count("resolve _ cover_"), 17)
+        self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
+        for suffix in ("-in_err-state", "-in_err-found", ""):
+            clause = f"parser-parse_rule-returns{suffix}-clause-model known = public_rule"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.start_parser-state.ensures.model", body)
+            self.assertEqual("known.parse-found.ensures.model" in body, suffix != "-in_err-state")
+            self.assertEqual("way.end_offset-end.ensures.model" in body, not suffix)
         self.assertEqual(models.count(" = Call ("), 17)
         self.assertEqual(proof.count("rule_call "), 17)
         for owner, names in native_rules.RULES.items():
@@ -78,6 +91,9 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(body.count("way.value-is"), block.count("Self::"))
             for name in names:
                 self.assertIn(f"way.{name.replace('-', '_')}.ensures.model", body)
+                leaf = name.replace("-", "_").removeprefix("parse_")
+                self.assertIn(f"cover_{leaf} : Covered (", models)
+                self.assertIn(f"resolve _ cover_{leaf} = refl", models)
         self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)

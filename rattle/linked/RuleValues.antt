@@ -38,7 +38,7 @@ view f = result (project.optional (project.parser-Hit f)) project.error-ParseErr
 abbrev pub Out : Type 0
 Out = Step rt.parser-RuleValue
 
-abbrev output : Answer → Out
+abbrev pub output : Answer → Out
 output = view project.parser-RuleValue
 
 abbrev Link : {A X : Type 0} → (A → X) → (Input A → Run) → Step X → Out → Type 0

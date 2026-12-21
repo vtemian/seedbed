@@ -74,7 +74,7 @@ mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
               (follow (flow match_code) c _ (ControlFlow-break-con (failure e)) _ _ refl (residual e)))),
         h.1.1 (project.error-ParseError e) refl)
 
-initial : (r : Returned model.Parser model.ParseError) (state : rt.parser-Parser) →
+pub initial : (r : Returned model.Parser model.ParseError) (state : rt.parser-Parser) →
     Ok state ≡ result project.parser-Parser project.error-ParseError r →
     (s : model.Parser) × (r ≡ success s) × (state ≡ project.parser-Parser s)
 initial (success s) state h = (s, refl, grind only h)
