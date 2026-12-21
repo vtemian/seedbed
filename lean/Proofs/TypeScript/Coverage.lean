@@ -32,6 +32,7 @@ import Proofs.TypeScript.Lexical.StringEscape
 import Proofs.TypeScript.Lexical.StringHex
 import Proofs.TypeScript.Lexical.StringLiteral
 import Proofs.TypeScript.Lexical.StringReplay
+import Proofs.TypeScript.Lexical.TemplateEscape
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -363,6 +364,21 @@ theorem coverage.regexp_literal_boundary : ∀ (src : Slice U8) (pos : Usize),
     scanner.regexp.scan_regexp_literal src pos ⦃ r => ∀ actual, r = .Ok (some actual) →
       scanner.regexp.Boundary (specSource src) pos.val (scanner.regexp.specLiteral actual) ⦄ :=
   @scanner.regexp.regexp_literal_boundary
+
+theorem coverage.scan_template_escape : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_template_escape src pos tagged ⦃ r =>
+      specLex (Option.map scanner.template.specUnit) r =
+        Spec.TypeScript.templateEscape (specSource src) pos.val tagged ⦄ :=
+  @scanner.template.scan_template_escape_spec
+
+theorem coverage.template_escape_recovery : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_template_escape src pos tagged ⦃ r => ∀ span issue,
+      r = .Ok (some (.Invalid span issue)) →
+      tagged = true ∧ span.start = pos ∧ pos.val < span.stop.val ∧
+      span.stop.val ≤ (specSource src).length ∧
+      Spec.TypeScript.AsciiRange (specSource src) pos.val span.stop.val ∧
+      (scanner.template.scan_template_escape src pos false ⦃ strict => strict = .Err issue ⦄) ⦄ :=
+  @scanner.template.template_escape_recovery
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>

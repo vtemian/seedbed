@@ -1,13 +1,6 @@
 concise_body.block
 no_substitution_template.invalid_escape
 no_substitution_template.valid
-template_escape.braced
-template_escape.continuation
-template_escape.fixed
-template_escape.hex
-template_escape.identity
-template_escape.invalid
-template_escape.simple
 template_head.invalid_escape
 template_head.valid
 template_middle.invalid_escape
