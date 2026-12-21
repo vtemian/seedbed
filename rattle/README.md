@@ -841,14 +841,13 @@ state for the next iteration. An error stops the loop with that
 error. At EOF the proof calls `finish` on the matched state.
 The public contract compares the whole result on every such return.
 
-`linked/Lexical.antt` applies `tokenize_correct` to the particular
-extracted return value corresponding to the native result. On these
-paths the proof takes an extracted byte slice that projects to the input.
-When twice the source length plus two fits in `usize`, the public
-return agrees with `Spec.Lexical.tokens`. The comparison preserves
-every token kind and both endpoints of every range, or the error
-and its byte offset. The size bound comes from the lexical theorem.
-The comparison with the extracted computation still holds without it.
+`linked/Lexical.antt` uses `tokenize_correct` to obtain a concrete
+extracted return for every source where twice the byte count plus
+two fits in `usize`. On covered sources, the native result therefore
+agrees with `Spec.Lexical.tokens`. The comparison preserves every
+token kind and both endpoints of every range, or the error and its
+byte offset. Without the size bound, the loop proof still establishes
+agreement whenever the extracted computation returns.
 
 For this build, `tools/native_xid.py` regenerates the proofs of 37
 Unicode table certificates after checking the original declarations
@@ -1192,7 +1191,12 @@ lexical specification, then applies the public `parse_checked`
 contract to that same stream. The extracted parser reads the vector
 returned by the extracted tokenizer. The native result is the projection
 of its successful tree, with a single module node and empty lists.
-This composition does not assume either call succeeded.
+The same proof covers three one-byte files that enter the loop.
+CR and LF each produce a nonlogical newline and EOF. A single
+`#` produces a comment, a zero-width nonlogical newline and EOF.
+The proof checks those exact streams against the lexical specification
+and shows that filtering leaves just EOF. None of these five file
+proofs assumes either call succeeded.
 
 `linked/Agreement.antt` applies the ported
 `tokenize_then_parse_checked_correct` theorem to those two extracted
@@ -1202,8 +1206,11 @@ for the very tree projected to the native result. On success this
 includes the specification parse for all sufficiently large fuel,
 the meaning of the root, consumption through EOF and acceptance by
 the specification checks. The proof uses the 64-bit target and requires
-twice the byte count plus four to fit in `usize`. Both file cases
-above discharge that bound directly. The transfer lemma works for
+twice the byte count plus four to fit in `usize`. The five file cases
+above discharge that bound directly. For any covered source within
+that bound, the public contract also gives the whole-file proof if
+the native tokenizer succeeds and filtering leaves just EOF.
+The transfer lemma works for
 arbitrary extracted returns after successful tokenization, including
 parse errors. Applying it to other native paths requires their own
 return equalities.
@@ -1218,7 +1225,8 @@ The build rechecks the imported AnTT definitions, compares the executable
 tokens with the extraction inputs and checks that all quoted MIR modules
 and the optimized benchmark are byte-identical between the linked and
 ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
-The whole-file result for general input still needs the lexer loop,
+The whole-file result for general input still needs the remaining token
+and interpolated text cases in the lexer loop,
 the remaining parser paths and the checks on nonempty trees.
 
 ## Comparing the two Rattle builds

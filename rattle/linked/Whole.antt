@@ -1,10 +1,11 @@
-from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌, ◌*◌, ◌+◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌, ◌*◌, ◌+◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-property
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Aeneas.Std.Scalar.Core use UScalar-of_nat_core, UScalarTy-U8-con, Usize-max
 from ml.Aeneas.Std.SliceDef use Slice-from, Slice-from_val
 from ml.Base.NatLaws use ble_of_le
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
 from ml.Init.Prelude use List as LeanList, List-length, List-nil-con as nil, List-cons-con as cons, Nat-le_of_ble-eq_true
 from ml.SeedbedPython.FunsPart024 use tokenize, parse_checked
 use ml.SeedbedPython.Types as model
@@ -19,16 +20,20 @@ from Rattle.seedbed_python.specs.CheckedEmpty use Checked
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Declaration use Ready
 from Rattle.seedbed_python.specs.Inputs use view, values
-from Rattle.seedbed_python.specs.Lexical use Correct, expected
+from Rattle.seedbed_python.specs.Lexical use Correct, expected, realize
 from Rattle.seedbed_python.specs.ParserInput use filtered, eof
 from Rattle.seedbed_python.specs.Quiet use Empty
+from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.TokenErrors use Exact, Native, observe, tokens
+from Rattle.seedbed_python.specs.TokenLoop use Covered
 from Rattle.seedbed_python.specs.TokenStartup use Outcome, early, no_body
+from Rattle.seedbed_python.specs.Trace use exact
+from Rattle.seedbed_python.specs.Trivia use covered
 from Rattle.seedbed_python.specs.Utf8Bytes use mark
-from RattleGenerated.Prelude use Ok, Some, cond, length, inl, inr
+from RattleGenerated.Prelude use Ok, Some, cond, length, inl, inr, true
 from native.List use get_elem?
 from std.List use List, [], ◌∷◌, filter_map
 from std.Logic use ◌⊎◌
@@ -98,25 +103,76 @@ abbrev File : Bytes → Native → Type 0
 File src r = (ts : Stream) × (r ≡ Ok ts) × (v : Vector) ×
     (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) × Parsed src v ts
 
+compose : (src : Bytes) (r : Native) (ts : Stream) → Returns tokens observe (tokenize src) r →
+    2 * length (source src) + 4 ≤ Usize-max → r ≡ Ok ts → Marker (filtered ts) → File src r
+compose src r ts a size ok marker =
+    let b = recover a.0 ts (sym ok ∙ a.2) in
+    let run = a.1 ∙ ap (returned ⦃cα = tokens⦄) b.1 in
+    let complete = file src b.0 size run in
+    (ts, ok, b.0, run, b.2, parse src b.0 ts b.2 marker complete)
+
 chain : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → Outcome xs r → Bare xs → File src r
 unfolding Exact Correct
 chain xs r src same h bare =
     let s = shape xs bare in
     let v = no_body xs r h s.0 in
     let ok = v.1 src same (grind only (s.0, max64)) ∙ s.2 in
-    let a = v.0 src same in
-    let b = recover a.0 s.1 (sym ok ∙ a.2) in
-    let run = a.1 ∙ ap (returned ⦃cα = tokens⦄) b.1 in
-    let complete = file src b.0 (grind only (s.0, same, max64)) run in
-    (s.1, ok, b.0, run, b.2, parse src b.0 s.1 b.2 s.3 complete)
+    compose src r s.1 (v.0 src same) (grind only (s.0, same, max64)) ok s.3
+
+abbrev Verified : List ℕ → Native → Bytes → Type 0
+Verified xs r src = Returns tokens observe (tokenize src) r × (r ≡ expected xs) ×
+    ((ts : Stream) → 2 * length xs + 4 ≤ Usize-max → r ≡ Ok ts → Marker (filtered ts) → File src r)
+
+verify : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → Outcome xs r → Covered xs →
+    2 * length xs + 2 ≤ Usize-max → Verified xs r src
+unfolding Exact
+verify xs r src same h ready room =
+    let a = realize xs r src same room (elim h [
+      | inl done ↦ exact tokens observe (tokenize src) r (done.0 src same)
+      | inr run ↦ run.6 ready src same
+    ]) in
+    (a.0, a.1, λ ts size. compose src r ts a.0 (grind only (same, size)))
+
+one : (x : ℕ) → covered x ≡ true → Covered (x ∷ [])
+one x yes_byte zero s initial fits inside =
+    (grind only initial.2, λ mid prefix j ready lt.
+        (x, ap (get_elem? (x ∷ [])) {y = 0} (grind only lt), yes_byte))
+one x yes_byte (suc n) s history fits inside = absurd (grind only (history.4, inside))
+
+abbrev newline : ℕ → rt.token-Token
+newline i = record { kind = rt.NonLogicalNewline; range = record { start = i; end = 1 } }
+
+abbrev Single : List ℕ → Type 0
+Single xs = (xs ≡ 35 ∷ []) ⊎ ((xs ≡ 10 ∷ []) ⊎ (xs ≡ 13 ∷ []))
+
+abbrev Example : List ℕ → Type 0
+Example xs = Covered xs × (length xs ≡ 1) × (ts : Stream) × (expected xs ≡ Ok ts) × Marker (filtered ts)
+
+example : (xs : List ℕ) → Single xs → Example xs
+unfolding filter_map Nat-bitwise
+example xs (inl hash) =
+    let t : rt.token-Token = record { kind = rt.Comment; range = record { start = 0; end = 1 } } in
+    subst Example (sym hash) (one 35 refl, refl, t ∷ newline 1 ∷ eof 1 ∷ [], refl, (refl, refl))
+example xs (inr (inl lf)) =
+    subst Example (sym lf) (one 10 refl, refl, newline 0 ∷ eof 1 ∷ [], refl, (refl, refl))
+example xs (inr (inr cr)) =
+    subst Example (sym cr) (one 13 refl, refl, newline 0 ∷ eof 1 ∷ [], refl, (refl, refl))
+
+single : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → Outcome xs r → Single xs → File src r
+single xs r src same h byte =
+    let e = example xs byte in
+    let a = verify xs r src same h e.0 (grind only (e.1, max64)) in
+    a.2 e.2 (grind only (e.1, max64)) (a.1 ∙ e.3) e.4
 
 abbrev pub Public : List ℕ → Native → Type 0
 Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
     (¬ (Valid xs 0 (length xs) × Ready xs) → 2 * length xs + 2 ≤ Usize-max → r ≡ expected xs) ×
-    (Bare xs → File src r)
+    (Bare xs → File src r) × (Covered xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src) ×
+    (Single xs → File src r)
 
 pub attach : (xs : List ℕ) (r : Native) → Octets xs → length xs < 18446744073709551616 → Outcome xs r → Public xs r
 unfolding Correct
 attach xs r bytes fits h =
     let s = input xs bytes fits in
-    (h, s.0, s.1, (λ bad. (early xs r h bad).1 s.0 s.1), chain xs r s.0 s.1 h)
+    (h, s.0, s.1, (λ bad. (early xs r h bad).1 s.0 s.1), chain xs r s.0 s.1 h,
+        verify xs r s.0 s.1 h, single xs r s.0 s.1 h)
