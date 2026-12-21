@@ -123,4 +123,5 @@ pub mod TypeSuffixProof
 pub mod TypeOperandProof
 pub mod TypeStepProof
 pub mod TypeRecursionProof
+pub mod MappedProof
 pub mod Induction

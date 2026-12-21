@@ -938,6 +938,12 @@ of the linked type grammar. Both the type and constraint conclusions
 still require atomic type agreement. Allowing a conditional type at
 the top of the constraint broke the first recursive branch.
 
+[MappedProof](specs/MappedProof.antt) connects the mapped parameter,
+optional key remapping, modifiers, value annotation and remaining
+members to the child runs. Asking for `readonly` in place of `?`
+after the bracket in Rattle broke the successful transition and
+the modifier error proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
