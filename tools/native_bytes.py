@@ -108,6 +108,24 @@ exact-{name} = link {args} {spec} table-{name}
 """
 
 
+def dispatch():
+    cases = "((λ _. refl),\n     " * 256 + "tt" + ")" * 256
+    return f"""from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.SeedbedPython.FunsPart023 use lex_token
+from ml.SeedbedPython.Types use Lexer, closed-ea8581e486c2 as code
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Dispatch use route, convert
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from std.Path use refl, ◌≡◌
+
+pub dispatch : (src : Bytes) (s : Lexer) → lex_token src s ≡
+    bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)
+dispatch src s = convert _ (route src s) _
+    {cases}
+"""
+
+
 def attach(target, paths):
     proofs = [PRELUDE]
     for file, signature, op, spec, output in FUNCTIONS:
@@ -116,3 +134,4 @@ def attach(target, paths):
         paths(target, file, name, signature, "ByteResults", f"Exact-{name}", f"exact-{name}", (),
               (args.split(":")[0],))
     (target / "specs/ByteResults.antt").write_text("".join(proofs))
+    (target / "specs/DispatchTable.antt").write_text(dispatch())

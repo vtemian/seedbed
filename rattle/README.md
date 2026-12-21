@@ -778,6 +778,14 @@ braces, hexadecimal digits in the checker, radix prefixes, string prefix
 bits, literal kinds and interpolation modes. The last two include every
 invalid prefix and the exact raw flag for each interpolation mode.
 
+`linked/Dispatch.antt` separates the first byte read in the extracted
+`lex_token` from the code that handles the byte. The generated
+`DispatchTable` proof checks the selected computation for all 256
+values. It keeps the original read, including its out-of-bounds
+behavior, and distinguishes digits from a dot that needs lookahead.
+Calls such as `lex_number` and `lex_operator` remain in the result.
+Each needs a separate proof of its native behavior.
+
 `linked/ByteTests.antt` also checks all 256 entries of the identifier
 continuation table against the extracted lookup theorem.
 `linked/Utf8Bytes.antt` connects `payload` on bytes from 128 through 255

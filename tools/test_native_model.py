@@ -75,6 +75,10 @@ class ImplementationLinks(unittest.TestCase):
             (self.root / path).write_text(sources[file])
         native_bytes.attach(self.root, native_model.paths)
         tables = (self.root / "specs/ByteResults.antt").read_text()
+        dispatch = (self.root / "specs/DispatchTable.antt").read_text()
+        self.assertIn("lex_token src s ≡", dispatch)
+        self.assertIn("(Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)", dispatch)
+        self.assertEqual(dispatch.count("λ _. refl"), 256)
         lib = self.lib.read_text()
         for name in names:
             body = tables.split(f"table-{name} =\n")[1].split("\n\npub exact-")[0]
