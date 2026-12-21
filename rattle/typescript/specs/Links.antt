@@ -264,18 +264,21 @@ Block (forms.rejected {a} {b} {c} {e} _ _ _) g =
 Block (forms.stalled {a} {b} {c} _ _ _ _ _) g =
     (g ≡ prefix a b) ⊎ (g ≡ statement false b c (Ok tt))
 
-pub data Calls : Type 0 where
+pub data Calls : Type 1 where
     empty : Calls
     one : Goal → Calls
     both : Calls → Calls → Calls
-    guarded : (k n : ℕ) → (k ≡ n → Calls) → Calls
+    provided : (p : Type 0) → (p → Calls) → Calls
     unless : ℕ → ℕ → Calls → Calls
+
+abbrev pub guarded : (k n : ℕ) → (k ≡ n → Calls) → Calls
+guarded k n f = provided (k ≡ n) f
 
 abbrev pub Need : Calls → Goal → Type 0
 Need empty _ = ⊥
 Need (one child) g = g ≡ child
 Need (both x y) g = Need x g ⊎ Need y g
-Need (guarded k n f) g = (h : k ≡ n) × Need (f h) g
+Need (provided p f) g = (h : p) × Need (f h) g
 Need (unless k n child) g = ¬ (k ≡ n) × Need child g
 
 abbrev pub Assignment : {a b : Parser} {r : Step} →
@@ -984,12 +987,47 @@ abbrev pub ThisCalls : {m : Mark} {a b : Parser} {r : Step} → ty.ThisType m a 
 ThisCalls (ty.receiver _ _) = empty
 ThisCalls (ty.narrowed {p} {q} {x} {b} {r} _ _ _ _ _) = one (typed true q x r)
 
+abbrev pub OptionsCalls : {a b : Parser} {r : Step} → modules.Options a b r → Calls
+OptionsCalls (modules.options-open _) = empty
+OptionsCalls (modules.options-key _ _ _) = empty
+OptionsCalls (modules.options-colon _ _) = empty
+OptionsCalls (modules.options-list _ attrs) = AttributeCalls attrs
+OptionsCalls (modules.options-close _ attrs _ _) = AttributeCalls attrs
+
+abbrev ImportTypeCalls : {a z : Parser} {query : Bool} → modules.ImportSource modules.Options a query z → Calls
+ImportTypeCalls (_, _, inl _) = empty
+ImportTypeCalls (_, _, inr d) = OptionsCalls d.3
+
+abbrev ReferenceSourceCalls : {a y : Parser} {query imported : Bool} →
+    modules.ReferenceSource modules.Options a query imported y → Calls
+ReferenceSourceCalls (inl _) = empty
+ReferenceSourceCalls (inr d) = ImportTypeCalls d.2
+
+abbrev ReferenceCalls : {m : Mark} {a b : Parser} {r : Step} →
+    modules.Reference modules.Options m a b r → Calls
+ReferenceCalls (modules.import-open _ _) = empty
+ReferenceCalls (modules.import-type _ _ _) = empty
+ReferenceCalls (modules.import-options _ _ _ d) = OptionsCalls d
+ReferenceCalls (modules.import-close src _) = ImportTypeCalls src
+ReferenceCalls (modules.reference-name src _) = ReferenceSourceCalls src
+ReferenceCalls (modules.reference-args pre _ _) = ReferenceSourceCalls pre.1
+ReferenceCalls (modules.reference-end pre _ _) = ReferenceSourceCalls pre.1
+
+abbrev NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
+    modules.NamedBase modules.Options m a b r → Calls
+NamedCalls {a} d =
+    let k = a.token.kind in
+    both (provided (modules.ReferenceWord k) (λ word. ReferenceCalls (d.0 word)))
+        (both (provided (ty.Primitive k × ¬ (k ≡ 116)) (λ h.
+            let n = d.2 h.0 h.1 in guarded n.0 25 (λ dot. ReferenceCalls (n.2 dot))))
+            (guarded k 131 (λ h. let n = d.3 h in provided (n.0 < 80) (λ small. ReferenceCalls (n.3 small)))))
+
 abbrev AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
 AtomicCalls {a} {b} {r} d =
-    both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
+    both (NamedCalls d.3) (both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
         (both (guarded a.token.kind 23 (λ h. TupleCalls (d.5 h)))
             (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
-                (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h)))))
+                (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h))))))
 
 abbrev BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
 BangCalls (bang-depth _ _ _ _) = empty
@@ -1039,7 +1077,7 @@ ConstituentCalls (joins.function _ _ _ _) = empty
 ConstituentCalls (joins.constructor _ _ _ _ _) = empty
 ConstituentCalls (joins.operand _ d) = OperandTypeCalls d
 
-abbrev Components : (Bool → TypeClause) → Type 0
+abbrev Components : (Bool → TypeClause) → Type 1
 Components part = (active : Bool) (x y : Parser) (r : Step) → part active x y r → Calls
 
 abbrev TypePrefixCalls : {op : ℕ} {part : Bool → TypeClause} {a b : Parser} {active : Bool} →
@@ -1126,7 +1164,7 @@ abbrev pub Satisfied : Calls → Type 0
 Satisfied empty = ⊤
 Satisfied (one g) = Run g
 Satisfied (both x y) = Satisfied x × Satisfied y
-Satisfied (guarded k n f) = (h : k ≡ n) → Satisfied (f h)
+Satisfied (provided p f) = (h : p) → Satisfied (f h)
 Satisfied (unless k n child) = ¬ (k ≡ n) → Satisfied child
 
 pub supply : (calls : Calls) → Satisfied calls → (g : Goal) → Need calls g → Run g
@@ -1134,7 +1172,7 @@ supply empty _ _ impossible = elim impossible [ ]
 supply (one _) run _ eq = rw eq run
 supply (both x y) d g (inl left) = supply x d.0 g left
 supply (both x y) d g (inr right) = supply y d.1 g right
-supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
+supply (provided _ f) d g h = supply (f h.0) (d h.0) g h.1
 supply (unless _ _ child) d g h = supply child (d h.0) g h.1
 
 pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
@@ -1635,13 +1673,6 @@ pub more-attributes : {a b : Parser} {more : Bool} →
     AttributePrefix a more b → more ≡ true → AttributePrefix a true b
 more-attributes d h = rw (← h) d
 
-abbrev pub OptionsCalls : {a b : Parser} {r : Step} → modules.Options a b r → Calls
-OptionsCalls (modules.options-open _) = empty
-OptionsCalls (modules.options-key _ _ _) = empty
-OptionsCalls (modules.options-colon _ _) = empty
-OptionsCalls (modules.options-list _ attrs) = AttributeCalls attrs
-OptionsCalls (modules.options-close _ attrs _ _) = AttributeCalls attrs
-
 abbrev pub Options : Parser → Parser → Step → Type 0
 Options a b r = (d : modules.Options a b r) × Satisfied (OptionsCalls d)
 
@@ -1965,6 +1996,35 @@ type-syntax (joins.else-type h d q t c f) =
 type-syntax (joins.conditional h d q t c f eq) =
     joins.conditional (bound-syntax h) (type-syntax d) q (type-syntax t) c (type-syntax f) eq
 
+import-children : {a z : Parser} {query : Bool} →
+    (d : modules.ImportSource Options a query z) → Satisfied (ImportTypeCalls (import-syntax d))
+unfolding import-syntax
+import-children (_, _, inl _) = tt
+import-children (_, _, inr (_, _, _, opts)) = opts.1
+
+source-children : {a y : Parser} {query imported : Bool} →
+    (d : modules.ReferenceSource Options a query imported y) → Satisfied (ReferenceSourceCalls (source-syntax d))
+unfolding source-syntax
+source-children (inl _) = tt
+source-children (inr (_, _, src, _)) = import-children src
+
+reference-children : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.Reference Options m a b r) → Satisfied (ReferenceCalls (reference-syntax d))
+unfolding reference-syntax base-syntax
+reference-children (modules.import-open _ _) = tt
+reference-children (modules.import-type _ _ _) = tt
+reference-children (modules.import-options _ _ _ d) = d.1
+reference-children (modules.import-close src _) = import-children src
+reference-children (modules.reference-name src _) = source-children src
+reference-children (modules.reference-args (_, src, _) _ _) = source-children src
+reference-children (modules.reference-end (_, src, _) _ _) = source-children src
+
+named-children : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.NamedBase Options m a b r) → Satisfied (NamedCalls (named-syntax d))
+unfolding named-syntax
+named-children d = (λ h. reference-children (d.0 h),
+    (λ h dot. reference-children ((d.2 h.0 h.1).2 dot), λ h small. reference-children ((d.3 h).3 small)))
+
 object-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : ObjectLayer Mapped TypeBody m a b r) → Satisfied (ObjectCalls (project-object d))
 unfolding project-object
@@ -1974,7 +2034,8 @@ object-children (inr d) = d.2.1
 atomic-children : {a b : Parser} {r : Step} → (d : CoreType a b r) → Satisfied (AtomicCalls (core-syntax d))
 unfolding core-syntax object-syntax
 atomic-children d =
-    (λ h. object-children (d.4 h), (λ h. (d.5 h).1, (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1)))
+    (named-children d.3,
+     (λ h. object-children (d.4 h), (λ h. (d.5 h).1, (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1))))
 
 bang-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : NonNull m a b r) → Satisfied (BangCalls (bang-syntax d))
