@@ -146,4 +146,6 @@ pub mod JsxElementProof
 pub mod ItemsProof
 pub mod PrimaryChoice
 pub mod PrimaryProof
+pub mod TypeListProof
+pub mod InvocationProof
 pub mod Induction

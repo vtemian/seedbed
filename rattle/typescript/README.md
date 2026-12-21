@@ -1051,6 +1051,12 @@ child agreements for recursive constructors, groups, collections, functions, cla
 templates. Changing the implementation to close a meta-property as a parenthesized
 expression failed the derivation and tree proofs.
 
+[TypeListProof](specs/TypeListProof.antt) distinguishes heritage type arguments from a
+speculative list, and proves agreement of the instantiation member test, including lookahead
+after `?.`. [InvocationProof](specs/InvocationProof.antt) handles the three invocation forms.
+A tagged template and a call close different nodes and allow another suffix. A constructor
+may omit arguments and stops the chain. Closing the tagged template as a call failed AnTT.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
