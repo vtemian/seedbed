@@ -839,6 +839,12 @@ the three output kinds and restores the incoming async context only
 after the semicolon succeeds. Forcing async mode on return in Rattle
 failed the derivation and context checks.
 
+[EnumProof](specs/EnumProof.antt) compares the enum name, member loop,
+closing brace and restored context. Each member uses its own property
+name and initializer runs. Missing separators, bad starts and stalled
+iterations have separate outcomes. Substituting error 1132 for the
+missing-comma error 1357 in Rattle failed the member proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

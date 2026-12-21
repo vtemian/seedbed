@@ -107,4 +107,5 @@ pub mod ImportClauseProof
 pub mod ImportProof
 pub mod ExportBindingProof
 pub mod ExportProof
+pub mod EnumProof
 pub mod Induction
