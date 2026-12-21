@@ -101,23 +101,23 @@ parser-types-parse_return_type-returns-clause-derivation known =
 pub parser-types-parse_assertion-returns-then-not-matches-clause-derivation :
     needs.parser-types-parse_assertion-returns-then-not-matches-clause-derivation-goal
 parser-types-parse_assertion-returns-then-not-matches-clause-derivation known =
-    rule.bad-subject {q = known.borrow-leaf.new} (grind) (grind)
+    (rule.bad-subject {q = known.borrow-leaf.new} (grind) (grind), tt)
 
 pub parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation-goal
 parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation known =
-    rule.bad-type {p = known.borrow-emit.new} {x = known.borrow-eat.new}
-        (known.borrow-leaf.new, grind, grind, grind) (grind) (grind)
+    (rule.bad-type {p = known.borrow-emit.new} {x = known.borrow-eat.new}
+        (known.borrow-leaf.new, grind, grind, grind) (grind) (grind), grind)
 
 pub parser-types-parse_assertion-returns-clause-derivation :
     needs.parser-types-parse_assertion-returns-clause-derivation-goal
 parser-types-parse_assertion-returns-clause-derivation known =
     elim known.if-eat.branch [
-      | inl typed ↦ rule.asserted {p = known.borrow-emit.new}
+      | inl typed ↦ (rule.asserted {p = known.borrow-emit.new}
             {x = known.borrow-eat.new} {y = typed.borrow-parse_type.new}
-            (known.borrow-leaf.new, grind, grind, grind) (grind) (grind) (grind)
-      | inr bare ↦ rule.bare {p = known.borrow-emit.new}
-            (known.borrow-leaf.new, grind, grind, grind) (grind) (grind)
+            (known.borrow-leaf.new, grind, grind, grind) (grind) (grind) (grind), grind)
+      | inr bare ↦ (rule.bare {p = known.borrow-emit.new}
+            (known.borrow-leaf.new, grind, grind, grind) (grind) (grind), tt)
     ]
 
 pub parser-types-mapped_parameter-returns-in_err-identifier_name-clause-derivation :

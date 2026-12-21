@@ -74,7 +74,7 @@ fn parse_return_type(p: &mut Parser) -> Step
 #[total]
 fn parse_assertion(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 131 }
-    ensures derivation { ty.Assertion mark p.old p.new result }
+    ensures derivation { links.Assertion mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 183 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -654,7 +654,7 @@ pub(super) fn starts_type(k: usize) -> bool
 #[total]
 fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures start { ty.Asserts mark p.old p.new result }
-    ensures derivation { modules.NamedBase links.RefType mark p.old p.new result }
+    ensures derivation { modules.NamedBase links.NamedType mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
     ensures nested { p.old.token.kind ≡ 23 → links.Tuple mark p.old p.new result }
     ensures transition { links.Grouping mark p.old p.new result }
@@ -948,7 +948,7 @@ pub(super) fn entity_name(p: &mut Parser, strict: bool, missing: usize) -> Step
 
 #[total]
 fn parse_reference(p: &mut Parser, mark: Mark) -> Step
-    ensures derivation { modules.Reference links.RefType mark p.old p.new result }
+    ensures derivation { modules.Reference links.NamedType mark p.old p.new result }
     ensures form {
         result ≡ Ok tt → forms.Span mark p.new × length p.old.nodes < length p.new.nodes ×
           ty.Reference (forms.last p.new).kind ×
@@ -965,18 +965,18 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step
     if imported {
         p.expect(OPEN_PAREN)?;
         parse_type(p, true)?;
-        prove! { modules.ImportArgument links.RefType args.p.old query p.old };
+        prove! { modules.ImportArgument links.NamedType args.p.old query p.old };
         if p.eat(COMMA) {
             parse_attributes(p)?;
         }
-        prove! { modules.ImportSource links.RefType args.p.old query p.old };
+        prove! { modules.ImportSource links.NamedType args.p.old query p.old };
         p.expect(CLOSE_PAREN)?;
     }
-    prove! { modules.ReferenceSource links.RefType args.p.old query imported p.old };
+    prove! { modules.ReferenceSource links.NamedType args.p.old query imported p.old };
     if !imported || p.eat(DOT) {
         entity_name(p, false, if imported || !query { 1110 } else { 1003 })?;
     }
-    prove! { modules.ReferenceBase links.RefType args.p.old query imported p.old };
+    prove! { modules.ReferenceBase links.NamedType args.p.old query imported p.old };
     if !p.line && (p.at(LESS_THAN) || (imported || !query) && p.at(LESS_THAN_LESS_THAN)) {
         parse_type_arguments(p)?;
     }

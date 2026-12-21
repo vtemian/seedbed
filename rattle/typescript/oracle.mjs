@@ -1828,6 +1828,21 @@ function generatedFixtures(test, recovery = false) {
       example('asserts-return-' + k, 'declare function f(): asserts ' + word + ';',
         Number(reserved || k === kinds.IsKeyword))
     }
+    const assertionHeads = [
+      'type A = ', 'declare function f(value: unknown): ', 'type F = (value: unknown) => '
+    ]
+    const assertionTypes = [
+      ['T extends U ? A : B', 'T[U][keyof V]', 'T extends infer Q extends P ? Q : never',
+        'import("m").A<B<C>>', '`pre${T}mid${U}`'],
+      ['T extends ? A : B', 'T[', 'import("m").A<,>', '`pre${T}mid${}`', '']
+    ]
+    assertionTypes.forEach((types, invalid) => types.forEach((type, i) => {
+      for (const subject of ['this', 'value', 'type']) {
+        assertionHeads.forEach((start, j) => {
+          example(`asserted-${invalid}-${i}-${subject}-${j}`, start + 'asserts ' + subject + ' is ' + type + ';', invalid)
+        })
+      }
+    }))
     const assertions = [
       'asserts x', 'asserts x is T', 'asserts this is T', 'asserts x | T',
       'asserts x\nis T', 'asserts\nx', 'asserts /*\n*/ x', 'asserts asserts is T'

@@ -114,28 +114,30 @@ Optional k p consumed q = (p.token.kind ≡ k × consumed ≡ true × Skip p q) 
 abbrev pub ReferenceStart : Parser → Bool → Bool → Parser → Type 0
 ReferenceStart a query imported x = (p : Parser) × Optional 114 a query p × Optional 102 p imported x
 
-pub data RefPart : Type 0 where
-    parameter : RefPart
-    options : RefPart
-    arguments : RefPart
+pub data NamedPart : Type 0 where
+    parameter : NamedPart
+    options : NamedPart
+    arguments : NamedPart
+    assertion : Mark → NamedPart
 
-abbrev pub RefRule : Type 1
-RefRule = RefPart → Parser → Parser → Step → Type 0
+abbrev pub NamedRule : Type 1
+NamedRule = NamedPart → Parser → Parser → Step → Type 0
 
-abbrev pub RefSyntax : RefRule
-RefSyntax parameter = Entry
-RefSyntax options = Options
-RefSyntax arguments = Arguments
+abbrev pub NamedSyntax : NamedRule
+NamedSyntax parameter = Entry
+NamedSyntax options = Options
+NamedSyntax arguments = Arguments
+NamedSyntax (assertion m) = Assertion m
 
-abbrev pub ImportArgument : RefRule → Parser → Bool → Parser → Type 0
+abbrev pub ImportArgument : NamedRule → Parser → Bool → Parser → Type 0
 ImportArgument refs a query y = (x p : Parser) × ReferenceStart a query true x ×
     Expect 21 x p (Ok tt) × refs parameter p y (Ok tt)
 
-abbrev pub ImportSource : RefRule → Parser → Bool → Parser → Type 0
+abbrev pub ImportSource : NamedRule → Parser → Bool → Parser → Type 0
 ImportSource refs a query b = (y : Parser) × ImportArgument refs a query y ×
     ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × refs options q b (Ok tt)))
 
-abbrev pub ReferenceSource : RefRule → Parser → Bool → Bool → Parser → Type 0
+abbrev pub ReferenceSource : NamedRule → Parser → Bool → Bool → Parser → Type 0
 ReferenceSource refs a query imported b =
     (imported ≡ false × ReferenceStart a query false b) ⊎
     (imported ≡ true × (z : Parser) × ImportSource refs a query z × Expect 22 z b (Ok tt))
@@ -145,7 +147,7 @@ ReferenceName query imported y b r =
     let missing = cond imported 1110 (cond query 1003 1110) in
     (q : Parser) × ((imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Dot y q)) × Entity false missing q b r
 
-abbrev pub ReferenceBase : RefRule → Parser → Bool → Bool → Parser → Type 0
+abbrev pub ReferenceBase : NamedRule → Parser → Bool → Bool → Parser → Type 0
 ReferenceBase refs a query imported b = (y : Parser) × ReferenceSource refs a query imported y ×
     ((imported ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query imported y b (Ok tt))
 
@@ -153,11 +155,11 @@ abbrev pub HasArguments : Bool → Bool → Parser → Type 0
 HasArguments query imported p = p.line ≡ false ×
     ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((imported ≡ true) ⊎ (query ≡ false))))
 
-abbrev pub ReferenceTail : RefRule → Bool → Bool → Parser → Parser → Type 0
+abbrev pub ReferenceTail : NamedRule → Bool → Bool → Parser → Parser → Type 0
 ReferenceTail refs query imported p x =
     (¬ (HasArguments query imported p) × x ≡ p) ⊎ (HasArguments query imported p × refs arguments p x (Ok tt))
 
-pub data Reference (refs : RefRule) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+pub data Reference (refs : NamedRule) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     import-open : {query : Bool} {x b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
         Expect 21 x b (Err e) → Reference refs m a b (Err e)
     import-type : {query : Bool} {x p b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
@@ -180,7 +182,7 @@ abbrev pub ReferenceWord : ℕ → Type 0
 ReferenceWord k = 80 ≤ k × ¬ (Primitive k) × ¬ (k ≡ 97) × ¬ (k ≡ 100) × ¬ (k ≡ 106) ×
     ¬ (k ≡ 110) × ¬ (k ≡ 112) × ¬ (k ≡ 131)
 
-abbrev pub NamedBase : RefRule → Mark → Parser → Parser → Step → Type 0
+abbrev pub NamedBase : NamedRule → Mark → Parser → Parser → Step → Type 0
 NamedBase refs m a b r =
     let k = a.token.kind in
     let ref = Reference refs m a b r in
@@ -188,7 +190,7 @@ NamedBase refs m a b r =
     (k ≡ 116 → Emit 116 a b × r ≡ Ok tt) ×
     (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×
         (n ≡ 25 → ref) × (¬ (n ≡ 25) → Emit k a b × r ≡ Ok tt)) ×
-    (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → Assertion m a b r) × (n < 80 → ref)) ×
+    (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → refs (assertion m) a b r) × (n < 80 → ref)) ×
     (k ≡ 100 → (n : ℕ) × Nth a 1 n × (n ≡ 21 → DocFunction m a b r) ×
         (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
     (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })

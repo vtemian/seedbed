@@ -79,7 +79,7 @@ parse_export	composition	derivation=Links.Export	Declaration lookahead, nested e
 parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type
 parse_return_annotation	composition	derivation=Types.Annotation	Body of the return type and caller context
 parse_return_type	composition	derivation=Types.Return	Predicated type and ordinary type body
-parse_assertion	composition	derivation=Types.Assertion	Body of the asserted type
+parse_assertion	composition	derivation=Links.Assertion	The asserted type requires a run in conditional mode. Nested type and signature rules still partial
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller selection of generic context and closing delimiter
 constraint_value	composition	derivation=Signatures.ConstraintValue	Recursive runs of the unary operand and exponent
 expression_constraint	composition	derivation=Signatures.ExpressionConstraint	Type body and absence of forward references in the expression
@@ -97,7 +97,7 @@ parse_index_type	composition	derivation=Links.Index	Recursive type required in t
 infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
 parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	Signature and assertion child types, scanner determinism and JSDoc trivia
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	Signature child types, scanner determinism and JSDoc trivia
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode
