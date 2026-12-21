@@ -73,8 +73,9 @@ theorem ti_field_alt (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Tok
           have hk2' := kindAt_of_at toks s1 vend.val .Equal hs1 hlt2 hk2
           have hnext2 := next_lt_at he hs1 hlt2 hk2 (by simp)
           step with ti_field_after_eq_spec h32 toks src seeds hr pos vend x f hf he hfit hC hF s1 g1 hml1 g5 g7 hpl
-            vid vv hmv debug (.opt (some (.tok vend.val))) (by simp [Spec.isSome', hdebug]) ae
-            (by scalar_tac) (by rw [hq]; exact hnext2) as ⟨r4, s4, ha⟩
+            vid vv hmv debug (.opt (some (.tok vend.val))) (by simp [Spec.isSome', hdebug])
+            ⟨hk', hpa, by simpa [specToks] using hvlt, by simp [hk2', hdebug], ⟨vv, hsa⟩⟩
+            ae (by scalar_tac) (by rw [hq]; exact hnext2) (by scalar_tac) as ⟨r4, s4, ha⟩
           obtain ⟨a1, a2, a3, a4, a5, a6⟩ := ha
           rw [hq] at a6
           exact ⟨a1, g2.trans a2, a3, a4, a5,
@@ -87,8 +88,9 @@ theorem ti_field_alt (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Tok
           · exact absurd hyes hno
           have hk2' := kindAt_of_not_at toks s1 vend.val .Equal hs1 hno
           step with ti_field_after_eq_spec h32 toks src seeds hr pos vend x f hf he hfit hC hF s1 g1 hml1 g5 g7 hpl
-            vid vv hmv debug (.opt none) (by simp [Spec.isSome', hdf]) ae
-            (by scalar_tac) (by rw [hq]; exact hvlt) as ⟨r4, s4, ha⟩
+            vid vv hmv debug (.opt none) (by simp [Spec.isSome', hdf])
+            ⟨hk', hpa, by simpa [specToks] using hvlt, by simp [hk2', hdf], ⟨vv, hsa⟩⟩
+            ae (by scalar_tac) (by rw [hq]; exact hvlt) (by scalar_tac) as ⟨r4, s4, ha⟩
           obtain ⟨a1, a2, a3, a4, a5, a6⟩ := ha
           rw [hq] at a6
           exact ⟨a1, g2.trans a2, a3, a4, a5,

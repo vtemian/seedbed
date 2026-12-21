@@ -1,67 +1,21 @@
+import Spec.TstringText
+import Proofs.Parser.Bridge
 import Proofs.Parser.StringHelpers2
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
 @[step]
-theorem token_end_spec (s : Parser) (index : Usize) :
-    string.token_end s index ⦃ _ => True ⦄ := by
-  unfold string.token_end
-  auto_str
-
-@[step]
-theorem last_token_end_spec (s : Parser) (e : Usize) :
-    string.last_token_end s e ⦃ _ => True ⦄ := by
-  unfold string.last_token_end
-  auto_str
-
-@[step]
-theorem token_start_spec (s : Parser) (index : Usize) :
-    string.token_start s index ⦃ _ => True ⦄ := by
-  unfold string.token_start
-  auto_str
-
-@[step]
-theorem stop_start_spec (s : Parser) (index : Usize) (debug : Bool) :
-    string.stop_start s index debug ⦃ _ => True ⦄ := by
-  unfold string.stop_start
-  auto_str
-
-@[step]
-theorem next_found_spec (byte : U8) (next found : Usize) (in_comment : Bool) :
-    string.next_found byte next found in_comment ⦃ _ => True ⦄ := by
-  unfold string.next_found
-  auto_str
-
-@[step]
-theorem next_in_comment_spec (byte : U8) (in_comment : Bool) :
-    string.next_in_comment byte in_comment ⦃ _ => True ⦄ := by
-  unfold string.next_in_comment
-  auto_str
-
-theorem continuation_end_loop_spec (source : Slice U8) (stop index found : Usize) (in_comment : Bool) :
-    string.continuation_end_loop source stop index found in_comment ⦃ _ => True ⦄ := by
-  unfold string.continuation_end_loop
-  split
-  · dsimp only
-    split
-    · have := Slice.len_val source
-      step as ⟨b⟩
-      step as ⟨i1, hi1⟩
-      step as ⟨f⟩
-      step as ⟨c⟩
-      exact continuation_end_loop_spec source stop i1 f c
-    · simp
-  · simp
-termination_by source.length - index.val
-decreasing_by scalar_decr_tac
-
-@[step]
-theorem field_text_end_spec (source : Slice U8) (s : Parser) (value_end : Usize) (debug : Bool) :
-    string.field_text_end source s value_end debug ⦃ _ => True ⦄ := by
-  unfold string.field_text_end string.continuation_end
-  step*
-  exact continuation_end_loop_spec source _ _ _ _
+theorem interpolation_text_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (op delimiter : Usize)
+    (hg : Good toks s) (hp : op.val < toks.val.length) (hd : delimiter.val < toks.val.length) :
+    string.interpolation_text s op delimiter ⦃ r =>
+      specSpan r = Spec.interpolationText (specToks toks) op.val delimiter.val ⦄ := by
+  obtain rfl := hg.1
+  unfold string.interpolation_text
+  step as ⟨l, hl⟩
+  step as ⟨r, hr⟩
+  simp [specSpan, Spec.interpolationText, Spec.tokSpan, specToks, List.getElem?_eq_getElem hp,
+    List.getElem?_eq_getElem hd, specTok, hl, hr]
 
 @[step]
 theorem pieces_added_spec (total extra : Usize) :
