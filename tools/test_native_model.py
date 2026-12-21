@@ -181,11 +181,13 @@ class ImplementationLinks(unittest.TestCase):
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.token_startup(self.root)
         linked = lexer.read_text()
-        self.assertIn("ensures startup_model { startup.Outcome source.now result }", linked)
+        self.assertIn("ensures startup_model { whole.Public source.now result }", linked)
         self.assertIn("now.state.levels ≤ length now.state.outer_indents × Track now.source.now now.state", invariant.read_text())
         proof = self.lib.read_text()
         for branch in ("-in_err-check_text", "-in_err-state", "-in_err-lex_step", ""):
-            self.assertIn(f"lexer-tokenize-returns{branch}-clause-startup_model known", proof)
+            self.assertIn(f"lexer-tokenize-returns{branch}-clause-startup_model known =\n"
+                          "    public_tokens known.args.source.now _ known.ranges.source-items\n"
+                          "      (grind only (known.ranges.source-length, known.wide_words.address_space))", proof)
         self.assertIn("verified_tokens _ _ (text_failure known.args.source.now known.in_err-check_text.field-0", proof)
         self.assertIn("known.check_text.ensures.model (grind only known.in_err-check_text.is)", proof)
         self.assertIn("verified_tokens _ _ (start_failure known.args.source.now known.in_err-state.field-0", proof)

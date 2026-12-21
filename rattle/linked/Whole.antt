@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌, ◌*◌, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-property
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalar-of_nat_core, UScalarTy-U8-con, Usize-max
+from ml.Aeneas.Std.SliceDef use Slice-from, Slice-from_val
+from ml.Base.NatLaws use ble_of_le
+from ml.Init.Prelude use List as LeanList, List-length, List-nil-con as nil, List-cons-con as cons, Nat-le_of_ble-eq_true
+from ml.SeedbedPython.FunsPart024 use tokenize, parse_checked
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Early as parser
+from Rattle.seedbed_python.specs.Arena use max64, size
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckEmpty use Marker
+from Rattle.seedbed_python.specs.CheckedEmpty use Checked
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Declaration use Ready
+from Rattle.seedbed_python.specs.Inputs use view, values
+from Rattle.seedbed_python.specs.Lexical use Correct, expected
+from Rattle.seedbed_python.specs.ParserInput use filtered, eof
+from Rattle.seedbed_python.specs.Quiet use Empty
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenErrors use Exact, Native, observe, tokens
+from Rattle.seedbed_python.specs.TokenStartup use Outcome, early, no_body
+from Rattle.seedbed_python.specs.Utf8Bytes use mark
+from RattleGenerated.Prelude use Ok, Some, cond, length, inl, inr
+from native.List use get_elem?
+from std.List use List, [], ◌∷◌, filter_map
+from std.Logic use ◌⊎◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Octets : List ℕ → Type 0
+Octets xs = (i b : ℕ) → get_elem? xs i ≡ Some b → b < 256
+
+pack : (xs : List ℕ) → Octets xs → (ys : LeanList Byte) × project.many byte ys ≡ xs
+pack [] _ = (nil, refl)
+pack (n ∷ xs) h =
+    let b = UScalar-of_nat_core {ty = UScalarTy-U8-con} n (record { out = to_lt n 256 (h 0 n refl) }) in
+    let rest = pack xs (λ i. h (suc i)) in
+    (cons b rest.0, ap (λ tail. n ∷ tail) rest.1)
+
+input : (xs : List ℕ) → Octets xs → length xs < 18446744073709551616 →
+    (src : Bytes) × xs ≡ source src
+input xs bytes fits =
+    let r = pack xs bytes in
+    let bound : List-length r.0 ≤ Usize-max = grind only (r.1, size byte r.0, fits, max64) in
+    let h = Nat-le_of_ble-eq_true (List-length r.0) Usize-max (ble_of_le bound) in
+    let src = Slice-from ⦃cα = byte_code⦄ r.0 h in
+    let eq = Slice-from_val Byte byte_code r.0 h in
+    (src, sym (raw src ∙ ap (project.many byte) eq ∙ r.1))
+
+abbrev bom : List ℕ
+bom = 239 ∷ 187 ∷ 191 ∷ []
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev Bare : List ℕ → Type 0
+Bare xs = (xs ≡ []) ⊎ (xs ≡ bom)
+
+abbrev Shape : List ℕ → Type 0
+Shape xs = (length xs ≤ cond (mark xs) 3 0) ×
+    (ts : Stream) × (expected xs ≡ Ok ts) × Marker (filtered ts)
+
+shape : (xs : List ℕ) → Bare xs → Shape xs
+unfolding filter_map
+shape xs (inl eq) = subst Shape (sym eq) (grind, eof 0 ∷ [], refl, (refl, refl))
+shape xs (inr eq) =
+    let t : rt.token-Token = record { kind = rt.ByteOrderMark; range = record { start = 0; end = 3 } } in
+    subst Shape (sym eq) (grind, t ∷ eof 3 ∷ [], refl, (refl, refl))
+
+abbrev Vector : Type 0
+Vector = Vec model.Token
+
+recover : (r : model.closed-00febc3eacdf) (ts : Stream) → Ok ts ≡ observe r →
+    (v : Vector) × (r ≡ success v) × (ts ≡ view (values v))
+recover (success v) ts eq = (v, refl, grind only eq)
+recover (failure _) ts eq = absurd (grind only eq)
+
+abbrev slice : Vector → parser.Tokens
+slice = Vec-deref ⦃cT = model.Token-coded⦄
+
+abbrev Parsed : Bytes → Vector → Stream → Type 0
+Parsed src v ts = (out : parser.Native) → Checked ts out →
+    (a : rt.tree-Tree) × (out ≡ Ok a) × Empty a ×
+    (t : parser.Tree) × (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ (success t)) ×
+    (a ≡ project.tree-Tree t)
+
+parse : (src : Bytes) (v : Vector) (ts : Stream) → ts ≡ view (values v) → Marker (filtered ts) → Parsed src v ts
+unfolding Checked
+parse src v ts same marker out h =
+    let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
+    let a = h marker in
+    let p = a.3 src (slice v) (same ∙ ap view (sym path)) in
+    (a.0, a.1, a.2, p.0, p.1, p.2)
+
+abbrev File : Bytes → Native → Type 0
+File src r = (ts : Stream) × (r ≡ Ok ts) × (v : Vector) ×
+    (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) × Parsed src v ts
+
+chain : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → Outcome xs r → Bare xs → File src r
+unfolding Exact Correct
+chain xs r src same h bare =
+    let s = shape xs bare in
+    let v = no_body xs r h s.0 in
+    let ok = v.1 src same (grind only (s.0, max64)) ∙ s.2 in
+    let a = v.0 src same in
+    let b = recover a.0 s.1 (sym ok ∙ a.2) in
+    (s.1, ok, b.0, a.1 ∙ ap (returned ⦃cα = tokens⦄) b.1, b.2, parse src b.0 s.1 b.2 s.3)
+
+abbrev pub Public : List ℕ → Native → Type 0
+Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
+    (¬ (Valid xs 0 (length xs) × Ready xs) → 2 * length xs + 2 ≤ Usize-max → r ≡ expected xs) ×
+    (Bare xs → File src r)
+
+pub attach : (xs : List ℕ) (r : Native) → Octets xs → length xs < 18446744073709551616 → Outcome xs r → Public xs r
+unfolding Correct
+attach xs r bytes fits h =
+    let s = input xs bytes fits in
+    (h, s.0, s.1, (λ bad. (early xs r h bad).1 s.0 s.1), chain xs r s.0 s.1 h)

@@ -1064,20 +1064,34 @@ derives the checker preconditions from this one test and the concrete
 parser result. It rules out allocation failure for the two empty lists
 and the first node, then identifies the returned tree with the projection
 of the extracted result. This theorem takes a supplied token stream.
-Connecting source bytes to that stream requires the tokenizer proof.
+
+`linked/Whole.antt` constructs an extracted input slice for every
+native call to `tokenize`. It uses the byte and length bounds that
+Rattle supplies at all four returns. The new `Public` contract
+therefore needs no caller-supplied slice to compare a text or encoding
+failure with `Spec.Lexical.tokens` under the lexical size bound.
+
+On an empty file the tokenizer returns just EOF at byte zero. On a
+BOM-only file it returns the mark spanning bytes zero through three
+and EOF at byte three. The proof derives these streams from the
+lexical specification, then applies the public `parse_checked`
+contract to that same stream. The extracted parser reads the vector
+returned by the extracted tokenizer. The native result is the projection
+of its successful tree, with a single module node and empty lists.
+This composition does not assume either call succeeded.
 
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.
-This keeps the native proof build small enough to run alongside the
-compiler without changing any proof terms.
+Only the native build uses the shorter proofs of the 37 Unicode
+table certificates described above.
 
 The build rechecks the imported AnTT definitions, compares the executable
 tokens with the extraction inputs and checks that all quoted MIR modules
 and the optimized benchmark are byte-identical between the linked and
 ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
-These links cover individual calls. A whole-file native result proof
-still requires the intervening functions.
+The whole-file result for general input still needs the lexer loop,
+the remaining parser paths and the checks on nonempty trees.
 
 ## Comparing the two Rattle builds
 

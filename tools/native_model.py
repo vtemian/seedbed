@@ -413,8 +413,9 @@ def token_startup(target):
     lexer = target / "src/lexer.rt"
     header = "#[total]\npub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>\n"
     anchor = "\n{\n    check_text(source)?;"
-    clause = "\n    ensures startup_model { startup.Outcome source.now result }"
-    text = link.replace_once(lexer.read_text(), header, f"ghost {{ use {module} as startup }};\n\n{header}")
+    whole = "Rattle.seedbed_python.specs.Whole"
+    clause = "\n    ensures startup_model { whole.Public source.now result }"
+    text = link.replace_once(lexer.read_text(), header, f"ghost {{ use {whole} as whole }};\n\n{header}")
     lexer.write_text(link.replace_once(text, anchor, clause + anchor))
     file = target / "proofs/Invariants.antt"
     bound = "now.state.levels ≤ length now.state.outer_indents;"
@@ -423,6 +424,7 @@ def token_startup(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"from {module} use enter_loop, keep_entry, started, finished, start_failure, verified_tokens\n"
+    imports += f"from {whole} use attach as public_tokens\n"
     imports += "from Rattle.seedbed_python.specs.TokenErrors use text_failure\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     returns = "returns"
@@ -448,6 +450,10 @@ def token_startup(target):
     }
     for ending, proof in proofs.items():
         goal = f"lexer-tokenize-{ending}"
+        if ending.startswith(returns):
+            proof = f"""public_tokens known.args.source.now _ known.ranges.source-items
+      (grind only (known.ranges.source-length, known.wide_words.address_space))
+      ({proof})"""
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
@@ -614,7 +620,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical")
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Whole")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
