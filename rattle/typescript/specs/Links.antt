@@ -1451,7 +1451,7 @@ ParameterCalls {mode} (sigs.named {y} {z} {u} name _ _ _) =
     both (ModifiedCalls name.2.1) (both (one (destructure sigs.target name.0 name.1 (Ok tt)))
         (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))))
 
-abbrev ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → sigs.Prefix bracket mode a b → Calls
+abbrev pub ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → sigs.Prefix bracket mode a b → Calls
 ParameterPrefixCalls (sigs.left _) = empty
 ParameterPrefixCalls {mode} (sigs.item {p} {x} pre _ _ _) =
     both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))

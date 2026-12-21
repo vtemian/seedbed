@@ -651,6 +651,13 @@ flags. The shorter modifier result projects just the async flag.
 Checking for a duplicate `const` in place of a duplicate `static`
 broke the proof that stopping excludes another modifier.
 
+[ParameterProof](specs/ParameterProof.antt) distinguishes a `this`
+receiver with or without preceding modifiers from an ordinary
+parameter. It follows rest and optional markers, destructuring,
+annotations and defaults through both parenthesized and bracketed
+lists. Fixing conditional types to enabled for every parameter
+broke agreement with the caller’s mode.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
