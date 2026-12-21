@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use Primary, literal, super, super-error, import-target, meta, dynamic
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use depth, construct, group, collection, function, decorated, class
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use template, regex, reserved, name, invalid
 pub from Rattle.seedbed_typescript.specs.ItemRules 256 use Body, Element, bad-start, object, hole, spread, value, Comma, Prefix
 pub from Rattle.seedbed_typescript.specs.ItemRules 256 use open-list, next-item, Added, Closing, Items, ended, final-item
 pub from Rattle.seedbed_typescript.specs.ItemRules 256 use failed-item, stalled-item
@@ -12,41 +15,6 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
 from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Primary as PrimaryKind, Lead, Left, Assignment
-
-pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
-    literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary ctor a b (Ok tt)
-    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b → Super ctor b.token.kind → Primary ctor a b (Ok tt)
-    super-error : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a b →
-        ¬ (Super ctor b.token.kind) → Reject 1034 b b e → Primary ctor a b (Err e)
-    import-target : {b : Parser} {e : Diagnostic} → ctor ≡ true → a.token.kind ≡ 102 →
-        Reject 1109 a b e → Primary ctor a b (Err e)
-    meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105) →
-        Nth a 1 25 → Skip a p → Skip p q → IdentifierName q x r → End a 237 x b r → Primary ctor a b r
-    dynamic : {n : ℕ} {b : Parser} → (a.token.kind ≡ 102 × ctor ≡ false) → Nth a 1 n → Import n →
-        Emit 102 a b → Primary ctor a b (Ok tt)
-    depth : {b : Parser} {e : Diagnostic} → Constructor a ⊎ (a.token.kind ≡ 86) →
-        256 ≤ a.depth → Exhausted a b e → Primary ctor a b (Err e)
-    construct : {p x b : Parser} {r : Step} → Constructor a → a.depth < 256 → Skip (enter a) p →
-        Body p x r → End a 215 x (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r → Primary ctor a b r
-    group : {p x b : Parser} {r : Step} → a.token.kind ≡ 21 → Skip a p →
-        Group 22 p x r → End a 218 x b r → Primary ctor a b r
-    collection : {k : ℕ} {x b : Parser} {r : Step} → Delimiters a.token.kind k →
-        Items (cond (eqb k 210) 24 20) a x r → End a k x b r → Primary ctor a b r
-    function : {p b : Parser} {r : Step} →
-        (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100) →
-        Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary ctor a b r
-    decorated : {b : Parser} {r : Step} → a.token.kind ≡ 60 → Body a b r →
-        (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
-    class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < 256 →
-        Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
-        (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
-    template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary ctor a b r
-    regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Primary ctor a b r
-    reserved : {b : Parser} {e : Diagnostic} →
-        (a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true) →
-        Reject 1109 a b e → Primary ctor a b (Err e)
-    name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary ctor a b r
-    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported ctor a n → Reject 1109 a b e → Primary ctor a b (Err e)
 
 abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
 TypeList heritage applied a p =

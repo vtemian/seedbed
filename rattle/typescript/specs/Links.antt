@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use PrimaryCalls
 pub from Rattle.seedbed_typescript.specs.ItemRules 256 use ElementCalls, PrefixCalls, ListCalls, GroupCalls
 pub from Rattle.seedbed_typescript.specs.TypeForms 256 use ParenCalls, ThisCalls, NullableCalls, IndexCalls
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameterCalls, TupleValueCalls, TupleMemberCalls
@@ -640,27 +641,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub PrimaryCalls : Bool → {ctor : Bool} {a b : Parser} {r : Step} → atoms.Primary ctor a b r → Calls
-PrimaryCalls _ (atoms.literal _ _) = empty
-PrimaryCalls _ (atoms.super _ _ _) = empty
-PrimaryCalls _ (atoms.super-error _ _ _ _) = empty
-PrimaryCalls _ (atoms.import-target _ _ _) = empty
-PrimaryCalls _ (atoms.meta _ _ _ _ _ _) = empty
-PrimaryCalls _ (atoms.dynamic _ _ _ _) = empty
-PrimaryCalls _ (atoms.depth _ _ _) = empty
-PrimaryCalls deco (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false deco p x r)
-PrimaryCalls _ (atoms.group _ _ body _) = GroupCalls body
-PrimaryCalls _ (atoms.collection _ items _) = ListCalls items
-PrimaryCalls _ {a = a} (atoms.function {p} {b} {r} _ _ _ _) =
-    one (function (mark a) true (eqb a.token.kind 134) false false p b r)
-PrimaryCalls _ {a = a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
-PrimaryCalls _ {a = a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
-PrimaryCalls _ {a = a} (atoms.template {b} {r} _ _) = one (template false a b r)
-PrimaryCalls _ (atoms.regex _ _) = empty
-PrimaryCalls _ (atoms.reserved _ _) = empty
-PrimaryCalls _ (atoms.name _ _) = empty
-PrimaryCalls _ (atoms.invalid _ _) = empty
 
 abbrev pub NewCalls : {a b : Parser} → (r : atoms.Continue) →
     (a.token.kind ≡ 21 → elim r [

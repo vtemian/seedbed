@@ -604,6 +604,11 @@ distinguishes property calls from expression calls, including spread
 operands. Keeping only the last failed item lost the earlier calls and
 broke the list proof.
 
+[PrimaryReplay](specs/PrimaryReplay.antt) preserves every ordinary
+primary expression alternative. The depth checks on `new` and class
+expressions still permit the same recursive calls. Dropping decorator
+context from the constructor chain broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
