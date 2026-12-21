@@ -11,41 +11,41 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation known =
-    links.checked-method (method.generic-error (grind with_elements)) tt
+    links.checked-method (method.generic-error (grind with_elements)) (grind)
 
 pub parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation known =
     links.checked-method (method.parameter-error {q = known.borrow-parse_type_parameters.new}
-        (grind with_elements) (grind with_elements)) (grind)
+        (grind with_elements) (grind with_elements)) (grind, grind)
 
 pub parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation known =
     links.checked-method (method.return-error
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind)) (grind, grind)
+         grind with_elements, grind with_elements, grind)) (grind, (grind, grind))
 
 pub parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation known =
     links.checked-method (method.block-error {x = known.borrow-parse_return_annotation.new}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind) (grind) (grind)) ((grind, grind), grind)
+         grind with_elements, grind with_elements, grind) (grind) (grind)) ((grind, (grind, grind)), grind)
 
 pub parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation :
     needs.parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation-goal
 parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation known =
     links.checked-method (method.missing {x = known.borrow-parse_return_annotation.new}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) (grind, grind)
+         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) (grind, (grind, grind))
 
 pub parser-declaration-parse_method-returns-clause-derivation :
     needs.parser-declaration-parse_method-returns-clause-derivation-goal
 parser-declaration-parse_method-returns-clause-derivation known =
     links.checked-method (method.complete {x = known.borrow-parse_return_annotation.new} {y = known.if-at.p}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) ((grind, grind), grind)
+         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) ((grind, (grind, grind)), grind)
 
 pub parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation-goal
@@ -540,26 +540,26 @@ parser-types-type_member_start-loop-token-preserved known =
 pub parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation known =
-    (method.signature-generic (grind with_elements), tt)
+    (method.signature-generic (grind with_elements), grind)
 
 pub parser-types-parse_signature-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_parameters-clause-derivation-goal
 parser-types-parse_signature-returns-in_err-parse_parameters-clause-derivation known =
     (method.signature-parameter {q = known.borrow-parse_type_parameters.new}
-        (grind with_elements) (grind with_elements), grind)
+        (grind with_elements) (grind with_elements), (grind, grind))
 
 pub parser-types-parse_signature-returns-then-at-clause-derivation :
     needs.parser-types-parse_signature-returns-then-at-clause-derivation-goal
 parser-types-parse_signature-returns-then-at-clause-derivation known =
     (method.signature-arrow {p = known.borrow-parse_parameters.new}
         (known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements)
-        (grind) (grind) (grind), grind)
+        (grind) (grind) (grind), (grind, grind))
 
 pub parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation-goal
 parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation known =
     (method.signature-return {p = known.borrow-parse_parameters.new}
-        ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind), (grind, grind))
+        ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind), (grind, (grind, grind)))
 
 pub parser-types-parse_signature-returns-in_err-parse_block-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_block-clause-derivation-goal
@@ -567,7 +567,7 @@ parser-types-parse_signature-returns-in_err-parse_block-clause-derivation known 
     (method.signature-body {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         {y = known.borrow-parse_block.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
-        (grind) (grind) (grind), ((grind, grind), grind))
+        (grind) (grind) (grind), ((grind, (grind, grind)), grind))
 
 pub parser-types-parse_signature-returns-then-at-2-clause-derivation :
     needs.parser-types-parse_signature-returns-then-at-2-clause-derivation-goal
@@ -575,14 +575,14 @@ parser-types-parse_signature-returns-then-at-2-clause-derivation known =
     (method.signature-body {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         {y = known.borrow-parse_block.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
-        (grind) (grind) (grind), ((grind, grind), grind))
+        (grind) (grind) (grind), ((grind, (grind, grind)), grind))
 
 pub parser-types-parse_signature-returns-clause-derivation :
     needs.parser-types-parse_signature-returns-clause-derivation-goal
 parser-types-parse_signature-returns-clause-derivation known =
     (method.signature-end {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
-        (grind) (grind), (grind, grind))
+        (grind) (grind), (grind, (grind, grind)))
 
 pub parser-types-parse_member-returns-then-not-type_member_start-clause-derivation :
     needs.parser-types-parse_member-returns-then-not-type_member_start-clause-derivation-goal

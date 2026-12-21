@@ -28,7 +28,7 @@ binding_element	composition	start=Signatures.ElementHead,derivation=Links.Bindin
 parse_parameter	composition	derivation=Links.Parameter	Decorators, nested expression and type completeness
 parse_parameters	composition	derivation=Links.Parameters	Decorator children and contextual scans within individual parameters
 parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch
-parse_method	composition	derivation=Links.Method	Generic constraints, binding patterns, decorator expressions and caller flags
+parse_method	composition	derivation=Links.Method	Header uniqueness, decorator expressions and caller flags
 heritage	composition	derivation=Links.Heritage	Argument types, template bodies and interface caller linkage
 parse_class	composition	derivation=Links.Class	Escaped keywords, module reparse, declaration caller and member children outside linked dispatch
 field_end	terminal	transition=Methods.FieldEnd	Scanner lookahead, spelling suggestions and special keyword diagnostics
@@ -118,5 +118,5 @@ parse_type_body	composition	derivation=Links.TypeBody	Members depend on paramete
 parse_members	composition	derivation=Links.Members	Nested member completeness and incoming context
 parse_index_signature	composition	derivation=Links.IndexSignature	Parameter binding children, nested types and caller selection
 parse_member	composition	derivation=Links.TypeMember	Generic bounds, modifier and lookahead semantics
-parse_signature	composition	derivation=Links.Signature	Generic bounds, binding patterns, decorators and caller selection of kind
+parse_signature	composition	derivation=Links.Signature	Decorators, header uniqueness and caller selection of kind
 member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark

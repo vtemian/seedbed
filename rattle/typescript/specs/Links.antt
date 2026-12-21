@@ -316,20 +316,21 @@ Assignment (assign.conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
     both (one (precedence 1 (enter a) p))
         (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r)))
 
-abbrev SignatureHeader : Parser → Parser → Parser → Parser → Step → Calls
-SignatureHeader q p restored x r =
-    both (one (parameters false true q p (Ok tt))) (one (annotation true true restored x r))
+abbrev SignatureHeader : Parser → Parser → Parser → Parser → Parser → Parser → Step → Calls
+SignatureHeader a generic q p restored x r =
+    both (one (type-parameters true a generic (Ok tt)))
+        (both (one (parameters false true q p (Ok tt))) (one (annotation true true restored x r)))
 
 abbrev MethodHeader : (async gen exported : Bool) → (a x : Parser) → (r : Step) →
     sigs.Header async gen exported a x r → Calls
 MethodHeader async gen exported a x r h =
-    SignatureHeader (context async gen h.0) h.1 (context (a.in_async || exported) a.generator h.1) x r
+    SignatureHeader a h.0 (context async gen h.0) h.1 (context (a.in_async || exported) a.generator h.1) x r
 
 abbrev pub MethodCalls : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
     methods.Method m k async gen obj exported a b r → Calls
-MethodCalls (methods.generic-error _) = empty
-MethodCalls {async} {gen} (methods.parameter-error {q} {b} {e} _ _) =
-    one (parameters false true (context async gen q) b (Err e))
+MethodCalls {a = a} (methods.generic-error {b} {e} _) = one (type-parameters true a b (Err e))
+MethodCalls {async} {gen} {a = a} (methods.parameter-error {q} {b} {e} _ _) =
+    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (context async gen q) b (Err e)))
 MethodCalls {async} {gen} {exported} {a} (methods.return-error {b} {e} h) =
     MethodHeader async gen exported a b (Err e) h
 MethodCalls {async} {gen} {exported} {a} (methods.block-error {x} {b} {e} h _ _) =
@@ -846,18 +847,18 @@ DecoratedCalls {a} (methods.expression-class {p} {b} {r} _ _ _ _) =
     one (class (mark a) true false (enter p) (forms.child b r) r)
 
 abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
-SignatureCalls (methods.signature-generic _) = empty
-SignatureCalls (methods.signature-parameter {q} {b} {e} _ _) =
-    one (parameters false true (context false false q) b (Err e))
-SignatureCalls (methods.signature-arrow {p} h _ _ _) =
-    one (parameters false true (context false false h.0) p (Ok tt))
+SignatureCalls {a} (methods.signature-generic {b} {e} _) = one (type-parameters true a b (Err e))
+SignatureCalls {a} (methods.signature-parameter {q} {b} {e} _ _) =
+    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (context false false q) b (Err e)))
+SignatureCalls {a} (methods.signature-arrow {p} h _ _ _) =
+    both (one (type-parameters true a h.0 (Ok tt))) (one (parameters false true (context false false h.0) p (Ok tt)))
 SignatureCalls {a} (methods.signature-return {p} {b} {e} h) =
-    SignatureHeader (context false false h.0.0) p (sigs.restore a p) b (Err e)
+    SignatureHeader a h.0.0 (context false false h.0.0) p (sigs.restore a p) b (Err e)
 SignatureCalls {a} (methods.signature-body {p} {x} {y} {r} h _ _ _) =
-    both (SignatureHeader (context false false h.0.0) p (sigs.restore a p) x (Ok tt))
+    both (SignatureHeader a h.0.0 (context false false h.0.0) p (sigs.restore a p) x (Ok tt))
         (one (block (context false false x) y r))
 SignatureCalls {a} (methods.signature-end {p} {x} h _ _) =
-    SignatureHeader (context false false h.0.0) p (sigs.restore a p) x (Ok tt)
+    SignatureHeader a h.0.0 (context false false h.0.0) p (sigs.restore a p) x (Ok tt)
 
 abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → methods.TypeMember a b r → Calls
 TypeMemberCalls (methods.bad-start _ _) = empty
