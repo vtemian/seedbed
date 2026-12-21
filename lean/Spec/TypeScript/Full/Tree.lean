@@ -6,6 +6,7 @@ open Initial (Items)
 
 inductive Derived where
   | identifier | spelling | number | numericFlags | bigint | string | absent
+  | templateText | templateRaw | templateFlags | templateExtended
   deriving DecidableEq, Repr
 
 inductive Slot where
@@ -37,6 +38,8 @@ inductive Kind where
   | nullKeyword | trueKeyword | falseKeyword
   | thisKeyword | superKeyword | importKeyword | metaProperty
   | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
+  | noSubstitutionTemplateLiteral | templateHead | templateMiddle | templateTail
+  | templateExpression | templateSpan | taggedTemplateExpression
   | elementAccessExpression | callExpression
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember
@@ -102,6 +105,13 @@ def Kind.layout : Kind → List Slot
   | .stringLiteral =>
     [.derived "text" .string, .derived "singleQuote" .absent, .flag "hasExtendedUnicodeEscape"]
   | .regularExpressionLiteral => [.derived "text" .spelling]
+  | .noSubstitutionTemplateLiteral | .templateHead | .templateMiddle | .templateTail =>
+    [.derived "text" .templateText, .derived "rawText" .templateRaw,
+     .derived "templateFlags" .templateFlags, .derived "hasExtendedUnicodeEscape" .templateExtended]
+  | .templateExpression => [.child "head", .many "templateSpans"]
+  | .templateSpan => [.child "expression", .child "literal"]
+  | .taggedTemplateExpression =>
+    [.child "tag", .optional "questionDotToken", .optionalMany "typeArguments", .child "template"]
   | .propertyAccessExpression => [.child "expression", .optional "questionDotToken", .child "name"]
   | .elementAccessExpression =>
     [.child "expression", .optional "questionDotToken", .child "argumentExpression"]
@@ -195,6 +205,7 @@ theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
 
 def Kind.fieldKeys : Kind → List String
   | .yieldExpression => ["expression", "asteriskToken"]
+  | .taggedTemplateExpression => ["tag", "typeArguments", "template", "questionDotToken"]
   | .propertyAssignment => ["name", "initializer", "modifiers", "questionToken", "exclamationToken"]
   | .shorthandPropertyAssignment =>
     ["name", "objectAssignmentInitializer", "equalsToken", "modifiers", "questionToken", "exclamationToken"]

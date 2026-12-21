@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.TreeExamples
 import Spec.TypeScript.Lexical.LiteralProjection
+import Spec.TypeScript.Lexical.TemplateProjection
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
 open Spec.TypeScript.Initial (Items)
@@ -20,6 +21,10 @@ private def role : Slot → String
   | .derived _ .numericFlags => "numericFlags"
   | .derived _ .bigint => "bigint"
   | .derived _ .string => "string"
+  | .derived _ .templateText => "templateText"
+  | .derived _ .templateRaw => "templateRaw"
+  | .derived _ .templateFlags => "templateFlags"
+  | .derived _ .templateExtended => "templateExtended"
   | .derived _ .absent => "absent"
 
 private def schema := kinds.map fun k => (k.name, k.fieldKeys, k.layout.map fun s => (s.name, role s))
@@ -46,6 +51,9 @@ private def spelling (src : Source) (span : Span) : IO String := do
   return raw
 
 private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json := do
+  let template : IO TemplateLiteral := do
+    let some t := replayTemplateLiteral src span | throw (IO.userError "Invalid template fragment")
+    return t
   match value with
   | .absent => return .null
   | .spelling | .number => return .str (← spelling src span)
@@ -58,6 +66,10 @@ private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json
   | .string =>
     let some s := replayStringLiteral src span | throw (IO.userError "Invalid string literal span")
     return toJson (← spelling src span, s.value)
+  | .templateText => return toJson (← spelling src span, (← template).value src)
+  | .templateRaw => return .str (← spelling src (← template).body)
+  | .templateFlags => return toJson (templateFlags (← template))
+  | .templateExtended => return if (← template).flags.escapes.braced then .bool true else .null
   | .identifier =>
     let some values := replayName src span.start span.stop
       | throw (IO.userError "Invalid identifier spelling")

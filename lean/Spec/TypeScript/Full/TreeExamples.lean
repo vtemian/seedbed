@@ -167,6 +167,42 @@ example : walk groupedConditional =
      (.questionToken, ⟨7, 8⟩), (.identifier, ⟨8, 9⟩), (.colonToken, ⟨9, 10⟩),
      (.identifier, ⟨10, 11⟩)] := by decide +kernel
 
+private def templateSpan (start : Nat) (literal : Node) : Node :=
+  .mk ⟨start, literal.span.stop⟩ .templateSpan
+    (.child (ident start literal.span.start) (.child literal .nil)) {}
+
+def substitutions : Node :=
+  let head := Node.mk ⟨0, 4⟩ .templateHead (.derived (.derived (.derived (.derived .nil)))) {}
+  let middle := Node.mk ⟨5, 17⟩ .templateMiddle (.derived (.derived (.derived (.derived .nil)))) {}
+  let tail := Node.mk ⟨18, 21⟩ .templateTail (.derived (.derived (.derived (.derived .nil)))) {}
+  let spans := [templateSpan 4 middle, templateSpan 17 tail]
+  .mk ⟨0, 21⟩ .templateExpression (.child head (.many ⟨⟨4, 21⟩, spans, false⟩ .nil)) {}
+
+example : walk substitutions =
+    [(.templateExpression, ⟨0, 21⟩), (.templateHead, ⟨0, 4⟩),
+     (.templateSpan, ⟨4, 17⟩), (.identifier, ⟨4, 5⟩), (.templateMiddle, ⟨5, 17⟩),
+     (.templateSpan, ⟨17, 21⟩), (.identifier, ⟨17, 18⟩), (.templateTail, ⟨18, 21⟩)] := by
+  decide +kernel
+
+def tagged : Node :=
+  let head := Node.mk ⟨3, 7⟩ .templateHead (.derived (.derived (.derived (.derived .nil)))) {}
+  let tail := Node.mk ⟨8, 12⟩ .templateTail (.derived (.derived (.derived (.derived .nil)))) {}
+  let value := Node.mk ⟨3, 12⟩ .templateExpression
+    (.child head (.many ⟨⟨7, 12⟩, [templateSpan 7 tail], false⟩ .nil)) {}
+  .mk ⟨0, 12⟩ .taggedTemplateExpression
+    (.child (ident 0 3) (.optional none (.optionalMany none (.child value .nil)))) {}
+
+example : walk tagged =
+    [(.taggedTemplateExpression, ⟨0, 12⟩), (.identifier, ⟨0, 3⟩),
+     (.templateExpression, ⟨3, 12⟩), (.templateHead, ⟨3, 7⟩),
+     (.templateSpan, ⟨7, 12⟩), (.identifier, ⟨7, 8⟩), (.templateTail, ⟨8, 12⟩)] := by
+  decide +kernel
+
+def plainTemplate : Node :=
+  .mk ⟨0, 6⟩ .noSubstitutionTemplateLiteral (.derived (.derived (.derived (.derived .nil)))) {}
+
+example : walk plainTemplate = [(.noSubstitutionTemplateLiteral, ⟨0, 6⟩)] := by decide +kernel
+
 private def expression (e : Node) : Node :=
   .mk e.span .expressionStatement (.child e .nil) {}
 
@@ -192,7 +228,10 @@ def files : List (String × String × Node) :=
    file "nestedMeta.ts" "[import.foo,f(import.m\\u0065ta),import.meta]" (expression nestedMeta)
      { possiblyContainsImportMeta := true },
    file "privateMeta.ts" "new.#\\u{61}" (expression privateMeta),
-   file "groupedConditional.ts" "((a,b))?x:y" (expression groupedConditional)]
+   file "groupedConditional.ts" "((a,b))?x:y" (expression groupedConditional),
+   file "template.ts" "`a${x}\\u{1F350}${y}z`" (expression substitutions),
+   file "tagged.tsx" "tag`a${x}\\8`" (expression tagged),
+   file "plainTemplate.ts" "`ab\\n`" (expression plainTemplate)]
 
 private def probe (name text : String) (ctx : Initial.Context) : String × String × Flags :=
   (name, text, .ofContext ctx)

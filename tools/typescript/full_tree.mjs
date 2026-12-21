@@ -3,11 +3,35 @@ import { projectKind } from './kinds.mjs'
 import { ts } from './oracle.mjs'
 import { identifierToken, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
+import { scanTemplate } from './template.mjs'
 import { identifierValue, literalChecker, syntaxKeys } from './tree.mjs'
 
 const literalKinds = new Map([
   ['number', 'NumericLiteral'], ['bigint', 'BigIntLiteral'], ['string', 'StringLiteral'],
 ])
+
+function utf16Units(value) {
+  return Array.from({ length: value.length }, (_, i) => value.charCodeAt(i))
+}
+
+function checkTemplate(file, view, node) {
+  const k = ts.SyntaxKind
+  const f = ts.TokenFlags
+  const continuation = node.kind === k.TemplateMiddle || node.kind === k.TemplateTail
+  const template = continuation ? node.parent.parent : node.kind === k.TemplateHead ? node.parent : node
+  const tagged = ts.isTaggedTemplateExpression(template.parent) && template.parent.template === template
+  const token = scanTemplate(file, view.offset(node.pos), tagged)
+  assert.deepEqual(token.errors, [])
+  assert.equal(token.kind, node.kind)
+  assert.deepEqual([token.start, token.stop], view.span(node))
+  const last = node.kind === k.NoSubstitutionTemplateLiteral || node.kind === k.TemplateTail
+  assert.equal(node.rawText, token.raw.slice(1, last ? -1 : -2))
+  assert.equal(node.text, token.value)
+  assert.equal(node.templateFlags, token.flags & f.TemplateLiteralLikeFlags)
+  const extended = Boolean(token.flags & f.ExtendedUnicodeEscape)
+  assert.equal(Object.hasOwn(node, 'hasExtendedUnicodeEscape'), extended)
+  assert.equal(node.hasExtendedUnicodeEscape, extended ? true : undefined)
+}
 
 const flagBits = Object.entries({
   ambient: ts.NodeFlags.Ambient,
@@ -50,7 +74,10 @@ export function projectFull(file, schema, root = file) {
     const entry = schema.get(kind)
     assert.ok(entry, `Unsupported syntax kind ${kind}`)
     const [keys, layout] = entry
-    assert.deepEqual(syntaxKeys(file, node), keys, `${kind} fields`)
+    const template = ts.isTemplateLiteralKind(node.kind)
+    if (template) checkTemplate(file, view, node)
+    const expectedKeys = template && !node.hasExtendedUnicodeEscape ? keys.slice(0, -1) : keys
+    assert.deepEqual(syntaxKeys(file, node), expectedKeys, `${kind} fields`)
     const children = []
     ts.forEachChild(node, child => { children.push(child) })
     let index = 0
@@ -63,6 +90,13 @@ export function projectFull(file, schema, root = file) {
 
     function field(name, role) {
       const value = node[name]
+      if (template) {
+        if (role === 'templateText' && name === 'text') return [view.raw(node), utf16Units(value)]
+        if (role === 'templateRaw' && name === 'rawText') return value
+        if (role === 'templateFlags' && name === 'templateFlags') return value
+        if (role === 'templateExtended' && name === 'hasExtendedUnicodeEscape') return value ?? null
+        assert.fail(`Unexpected ${kind} field ${name} with role ${role}`)
+      }
       if (value === undefined && (role === 'optional' || role === 'optionalMany')) return null
       if (role === 'child' || role === 'optional') return child(value)
       if (role === 'many' || role === 'optionalMany') {
@@ -102,8 +136,7 @@ export function projectFull(file, schema, root = file) {
         assert.equal(name, 'text')
         checkLiteral(node, kind, raw)
         if (role !== 'string') return raw
-        const units = Array.from({ length: value.length }, (_, i) => value.charCodeAt(i))
-        return [raw, units]
+        return [raw, utf16Units(value)]
       }
       assert.equal(role, 'spelling', `${kind}.${name} role`)
       assert.equal(name, 'text')

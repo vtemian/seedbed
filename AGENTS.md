@@ -803,10 +803,18 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and fifteen hand-built Lean trees
+`make ts-tree-probes` exports the layouts and eighteen hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+Template fragments retain their complete spelling, the raw body without
+delimiters, the cooked UTF-16 units and the four template flag bits.
+`replayTemplateLiteral_of_scan` proves that replay of the exact span
+recovers the same fragment for tagged and untagged scans. A braced
+Unicode escape adds the field `hasExtendedUnicodeEscape` with value
+`true`. Otherwise the field is absent. The tree probes check the own
+keys and rescan each fragment in its enclosing template's lexical goal.
 
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.
