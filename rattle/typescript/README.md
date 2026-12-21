@@ -621,6 +621,17 @@ retains its exact sequence run. Agreement for that child implies
 agreement for the entire jump. The remaining obligation in this case
 is uniqueness for that sequence.
 
+[SequenceProof.Agreement](specs/SequenceProof.antt) turns the actual
+comma-expression run into a sequence of assignment runs in source
+order. It retains the failing assignment or stalled step when present.
+An intermediate prefix can end at a comma. A complete success cannot.
+If each assignment on this path is determined, the full sequence is
+determined as well. This follows by comparing the first assignment,
+the emitted commas, the right operands, the binary nodes built after
+each operand and the positions used by the progress check. Reversing
+the stalled-step inequality broke both the conversion and the proof
+that a stalled step cannot also advance.
+
 [StatementProof.Agrees](specs/StatementProof.antt) requires both public
 entry points to return the unique tree for any file in this grammar
 with a derivation at depth budget 256 or less. The induction compiles

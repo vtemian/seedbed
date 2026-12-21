@@ -34,7 +34,7 @@ parse_class	composition	derivation=Links.Class	Escaped keywords, module reparse,
 field_end	terminal	transition=Methods.FieldEnd	Selection of name, start and flags, spelling suggestions and special keyword diagnostics
 parse_field	composition	derivation=Links.ClassField	Nested type completeness, declaration expressions and caller-supplied name and optional marker
 class_member	composition	derivation=Links.Member	Quoted constructors, member prediction and binding patterns
-parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Declaration bodies, class decorators, type arguments and contextual rescans
+parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,agreement=SequenceProof.Agreement	Uniqueness of the assignment at each visited operand, including any last failure
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield, operand uniqueness and contextual rescans
 arrow_start	composition	derivation=Links.ArrowProbe	Uniqueness of the probe including parenthesized lookahead and signature attempts
 arrow_signature	composition	derivation=Links.ArrowSignature	Uniqueness of parameter, generic list and return type runs
