@@ -1057,6 +1057,11 @@ after `?.`. [InvocationProof](specs/InvocationProof.antt) handles the three invo
 A tagged template and a call close different nodes and allow another suffix. A constructor
 may omit arguments and stops the chain. Closing the tagged template as a call failed AnTT.
 
+[TailProof](specs/TailProof.antt) composes type argument selection with each possible
+continuation. It proves agreement on where the chain stops, whether to parse another
+suffix, and which errors take precedence. Swapping the two diagnostic codes for
+a missing optional call after type argument selection failed verification.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

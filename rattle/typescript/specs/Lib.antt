@@ -148,4 +148,5 @@ pub mod PrimaryChoice
 pub mod PrimaryProof
 pub mod TypeListProof
 pub mod InvocationProof
+pub mod TailProof
 pub mod Induction
