@@ -92,6 +92,9 @@ abbrev resultKind : Rule → ResultKind
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
+  | .update_expression | .unary_expression | .await_expression | .exponentiation_expression
+  | .additive | .relational | .equality | .bitwise_and | .bitwise_xor | .bitwise_or
+  | .logical_and | .logical_or | .assignment_operator
   | .left_hand_side | .primary_expression | .literal | .jsx_self_closing_element
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier | .private_name
   | .this_expression | .super_keyword | .super_expression | .import_head

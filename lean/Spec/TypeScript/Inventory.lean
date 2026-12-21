@@ -29,6 +29,9 @@ inductive Rule where
   | identifier_reference | binding_identifier | label_identifier | property_identifier | private_name
   | this_expression | super_keyword | super_expression | import_head | identifier_or_keyword | meta_property
   | property_name
+  | update_expression | unary_expression | await_expression | exponentiation_expression
+  | additive | relational | equality | bitwise_and | bitwise_xor | bitwise_or | logical_and | logical_or
+  | assignment_operator
   deriving DecidableEq
 
 inductive Modes where
@@ -114,13 +117,31 @@ def Rule.alts : Rule → List Entry
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference"]
   | .type_arguments => group 44 .both ["list"]
-  | .expression => group 31 .both ["assignment"]
-  | .assignment_expression => group 31 .both ["arrow", "conditional"]
+  | .expression => group 31 .both ["assignment", "comma"]
+  | .assignment_expression => group 31 .both ["arrow", "conditional", "assign", "yield"]
+  | .assignment_operator => group 31 .both
+      ["equal", "plus", "minus", "star", "power", "slash", "percent", "left_shift", "right_shift",
+       "unsigned_right_shift", "ampersand", "bar", "caret", "logical_and", "logical_or", "nullish"]
   | .arrow_function => group 33 .both ["generic"]
-  | .conditional_expression => group 31 .both ["binary"]
-  | .shift => group 30 .both ["operand", "right"]
-  | .multiplicative => group 30 .both ["operand", "divide"]
-  | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call"]
+  | .conditional_expression => group 31 .both ["binary", "ternary"]
+  | .logical_or => group 30 .both ["operand", "or", "nullish"]
+  | .logical_and | .bitwise_and => group 30 .both ["operand", "and"]
+  | .bitwise_or => group 30 .both ["operand", "or"]
+  | .bitwise_xor => group 30 .both ["operand", "xor"]
+  | .equality => group 30 .both ["operand", "equal", "not_equal", "strict_equal", "strict_not_equal"]
+  | .relational => group 30 .both
+      ["operand", "less", "greater", "less_equal", "greater_equal", "instanceof", "in", "as", "satisfies"]
+  | .shift => group 30 .both ["operand", "right", "left", "unsigned_right"]
+  | .additive => group 30 .both ["operand", "plus", "minus"]
+  | .multiplicative => group 30 .both ["operand", "divide", "multiply", "remainder"]
+  | .exponentiation_expression => group 29 .both ["unary", "power"]
+  | .unary_expression =>
+      group 29 .both ["update", "plus", "minus", "tilde", "not", "delete", "typeof", "void", "await"] ++
+      group 29 .ts ["assertion"]
+  | .await_expression => group 29 .both ["operand"]
+  | .update_expression => group 29 .both
+      ["operand", "pre_increment", "pre_decrement", "post_increment", "post_decrement"]
+  | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call", "super"]
   | .primary_expression =>
       group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"] ++
       group 22 .both ["literal", "private", "this", "super"]

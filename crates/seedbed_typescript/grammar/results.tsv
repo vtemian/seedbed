@@ -1,11 +1,17 @@
 rule	result
+additive	node
 annotation	node
 arrow_function	node
 assignment_expression	node
+assignment_operator	node
 automatic_semicolon	terminator
+await_expression	node
 bigint	lexical
 binary_integer	lexical
 binding_identifier	node
+bitwise_and	node
+bitwise_or	node
+bitwise_xor	node
 concise_body	node
 conditional_expression	node
 conflict_marker	lexical
@@ -15,8 +21,10 @@ digits	lexical
 division_punctuator	lexical
 do_while_terminator	terminator
 duplicate_jsx_attribute	check
+equality	node
 escape_sequence	lexical
 exponent	lexical
+exponentiation_expression	node
 expression	node
 file	items
 for_separator	terminator
@@ -44,6 +52,8 @@ line_continuation	lexical
 line_terminator	lexical
 line_terminator_sequence	lexical
 literal	node
+logical_and	node
+logical_or	node
 meta_property	node
 multi_line_comment	lexical
 multiplicative	node
@@ -63,6 +73,7 @@ regexp_class	lexical
 regexp_escape	lexical
 regexp_flags	lexical
 regexp_literal	lexical
+relational	node
 shift	node
 single_line_comment	lexical
 source_character	lexical
@@ -87,7 +98,9 @@ type_open	lexical
 type_parameter	node
 type_parameters	delimited
 type_prefix	lexical
+unary_expression	node
 unicode_escape	lexical
+update_expression	node
 utf8_sequence	lexical
 variable_statement	node
 white_space	lexical

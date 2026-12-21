@@ -154,8 +154,11 @@ These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms and simple property names. Both grammars use
 `primary_expression.name`.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 346 alternatives across 92 rules, including the lexical rules and the duplicate
-JSX attribute check.
+tracks 417 alternatives across 105 rules, including the lexical rules and the duplicate
+JSX attribute check. The operator inventory names both the operand and
+the suffixes at each binary level. Keep each suffix pending until its
+grammar consumes the operator and its right operand. The `assignment_operator`
+rule tracks all sixteen assignment tokens separately.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
 token trace including goals and leading trivia. Delimited lists have an outer range
