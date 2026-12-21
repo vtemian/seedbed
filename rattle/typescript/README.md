@@ -695,6 +695,12 @@ It compares the restored state on a newline, JSX choice or failed speculation, a
 consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature
 to roll back diagnostic 2321 broke agreement between rejection and rollback.
 
+[AssignmentProof](specs/AssignmentProof.antt) discharges both arrow bodies and assignment
+expressions. It uses the probe outcome to separate a lambda from an infix expression, checks
+the contextual yield choice, and compares the assignment target, conditional branches and
+recursive right operand. The error state includes the restored `no_in` flag before checking
+the colon. Forcing it to false failed on a missing colon.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

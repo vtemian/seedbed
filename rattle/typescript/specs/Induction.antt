@@ -27,6 +27,7 @@ use Rattle.seedbed_typescript.specs.ParameterProof as params
 use Rattle.seedbed_typescript.specs.GenericProof as generics
 use Rattle.seedbed_typescript.specs.MethodProof as methods
 use Rattle.seedbed_typescript.specs.ArrowProbeProof as arrows
+use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -94,7 +95,7 @@ step (links.typed _ _ _ _) = λ _ _ h. h
 step (links.jsx-element _ _ _) = λ _ _ h. h
 step (links.template _ _ _ _) = λ _ _ h. h
 step (links.seq done a b r) = sequence done a b r
-step (links.arrow _ _ _ _ _) = λ _ _ h. h
+step (links.arrow m async a b r) = assignments.arrow m async a b r
 step (links.precedence min a b) = infixes.precedence min a b
 step (links.rejected-infix min a b e) = infixes.rejected-infix min a b e
 step (links.unary-expression a b r) = unary.unary-expression a b r
@@ -119,7 +120,7 @@ step (links.class-member _ _ _) = λ _ _ h. h
 step (links.method m k async gen obj exported a b r) = methods.method m k async gen obj exported a b r
 step (links.function m expr async def exported a b r) = methods.function m expr async def exported a b r
 step (links.property _ _ _) = λ _ _ h. h
-step (links.operand _ _ _) = λ _ _ h. h
+step (links.operand a b r) = assignments.operand a b r
 step (links.expression a b r) = bodies.expression a b r
 step (links.condition a b r) = composition.condition a b r
 step (links.iteration _ _ _ _) = λ _ _ h. h

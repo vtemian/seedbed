@@ -1,0 +1,186 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Emit, mark, close, enter, depth-limit, issue
+from Rattle.seedbed_typescript.specs.Statements use child
+from Rattle.seedbed_typescript.specs.Assignments use
+    Derive, assignment, End, Finish, Operator, Invalid, Yields, More
+from Rattle.seedbed_typescript.specs.Links use Goal, Need, node, Assignment, arrow-probe
+from Rattle.seedbed_typescript.specs.Obligations use Advance, binary
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.DispatchProof use restore
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Assignments as assign
+use Rattle.seedbed_typescript.specs.UnaryProof as unary
+use Rattle.seedbed_typescript.specs.InfixProof as infixes
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+end : (m : Mark) (a x y b c : Parser) (r s : Step) →
+    End m a x b r → End m a y c s → x ≡ y × r ≡ s → b ≡ c × r ≡ s
+end _ _ _ _ _ _ _ _ l u eq = grind only (eq, l, u)
+
+pub arrow : (m : Mark) (async : Bool) (a b : Parser) (r : Step) → Advance (links.arrow m async a b r)
+arrow _ _ _ _ _ (assign.forbidden _ l) _ _ _ _ (node (assign.forbidden _ u) _) = grind only (l, u)
+arrow _ _ _ _ _ (assign.forbidden h _) _ _ _ _ (node (assign.block k _ _) _) = absurd (grind only (h, k))
+arrow _ _ _ _ _ (assign.block k _ _) _ _ _ _ (node (assign.forbidden h _) _) = absurd (grind only (h, k))
+arrow _ _ _ _ _ (assign.forbidden h _) _ _ _ _ (node (assign.expression n _ _ _) _) = absurd (n h)
+arrow _ _ _ _ _ (assign.expression n _ _ _) _ _ _ _ (node (assign.forbidden h _) _) = absurd (n h)
+arrow _ _ _ _ _ (assign.block h _ _) _ _ _ _ (node (assign.expression _ n _ _) _) = absurd (n h)
+arrow _ _ _ _ _ (assign.expression _ n _ _) _ _ _ _ (node (assign.block h _ _) _) = absurd (n h)
+arrow m _ a b r (assign.block {x = x} _ _ l) left _ c s (node (assign.block {x = y} _ _ u) right) =
+    end m a x y b c r s l u (left _ refl y s (right _ refl))
+arrow m _ a b r (assign.expression {x = x} _ _ _ l) left _ c s (node (assign.expression {x = y} _ _ _ u) right) =
+    end m a x y b c r s l u (left _ refl y s (right _ refl))
+
+abbrev Right : Parser → ℕ → Clause
+Right a k mode p b r = (x : Parser) × Evidence mode (links.operand p x r) × Finish a k x b r
+
+right : (a : Parser) (k : ℕ) → Agrees (Right a k)
+right _ _ _ b c r s l u =
+    restore {b = b} {c = c} {r = r} {s = s} (grind only (l.1 u.0 s u.1, l.2, u.2))
+
+abbrev Colon : Parser → Parser → Clause
+Colon a q mode x b r =
+    let p = record x { no_in = q.no_in } in
+    (¬ (x.token.kind ≡ 59) × b ≡ p × r ≡ Err (issue p.token 1005)) ⊎
+    (x.token.kind ≡ 59 × (y : Parser) × Emit 59 p y × Right a 228 mode y b r)
+
+colon : (a q : Parser) → Agrees (Colon a q)
+colon _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+colon _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+colon _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+colon a q x b c r s (inr l) (inr u) =
+    right a 228 l.1 b c r s l.3 (rw (move.emit {a = record x { no_in = q.no_in }} {k = 59} l.2 u.2) u.3)
+
+abbrev Test : Parser → Clause
+Test a mode q = Then (Call links.operand) (Colon a q) mode (record q { no_in = false })
+
+test : (a : Parser) → Agrees (Test a)
+test a q = bind {f = Call links.operand} {g = Colon a q}
+    (λ _ _ j _ z h d. h j z d) (colon a q) (record q { no_in = false })
+
+data Suffix (a : Parser) (mode : Bool) (p : Parser) : Parser → Step → Type 0 where
+    plain : {b : Parser} → ¬ (p.token.kind ≡ 58) → ¬ (Operator p) → enter b ≡ p → Suffix a mode p b (Ok tt)
+    invalid : {b : Parser} {e : Diagnostic} → Operator p → Invalid p → b ≡ p × e ≡ issue p.token 1005 →
+        Suffix a mode p b (Err e)
+    assign-op : {q b : Parser} {r : Step} → Operator p → ¬ (Invalid p) → Emit p.token.kind p q →
+        Right a 227 mode q b r → Suffix a mode p b r
+    choose : {q b : Parser} {r : Step} → p.token.kind ≡ 58 → Emit 58 p q → Test a mode q b r → Suffix a mode p b r
+
+suffix : (a : Parser) → Agrees (Suffix a)
+suffix _ _ _ _ _ _ (plain _ _ l) (plain _ _ u) = grind only (l, u)
+suffix _ _ _ _ _ _ (plain _ n _) (invalid h _ _) = absurd (n h)
+suffix _ _ _ _ _ _ (plain _ n _) (assign-op h _ _ _) = absurd (n h)
+suffix _ _ _ _ _ _ (plain n _ _) (choose h _ _) = absurd (n h)
+suffix _ _ _ _ _ _ (invalid h _ _) (plain _ n _) = absurd (n h)
+suffix _ _ _ _ _ _ (assign-op h _ _ _) (plain _ n _) = absurd (n h)
+suffix _ _ _ _ _ _ (choose h _ _) (plain n _ _) = absurd (n h)
+suffix _ _ _ _ _ _ (invalid _ _ l) (invalid _ _ u) = grind only (l, u)
+suffix _ _ _ _ _ _ (invalid _ h _) (assign-op _ n _ _) = absurd (n h)
+suffix _ _ _ _ _ _ (assign-op _ n _ _) (invalid _ h _) = absurd (n h)
+suffix _ _ _ _ _ _ (invalid h _ _) (choose k _ _) = absurd (grind only (h, k))
+suffix _ _ _ _ _ _ (choose k _ _) (invalid h _ _) = absurd (grind only (h, k))
+suffix _ _ _ _ _ _ (assign-op h _ _ _) (choose k _ _) = absurd (grind only (h, k))
+suffix _ _ _ _ _ _ (choose k _ _) (assign-op h _ _ _) = absurd (grind only (h, k))
+suffix a p b c r s (assign-op {q} _ _ l x) (assign-op _ _ u y) =
+    right a 227 q b c r s x (rw (move.emit {a = p} {k = p.token.kind} l u) y)
+suffix a p b c r s (choose {q} _ l x) (choose _ u y) =
+    test a q b c r s x (rw (move.emit {a = p} {k = 58} l u) y)
+
+data Ordinary (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    error : {b : Parser} {e : Diagnostic} → Evidence mode (arrow-probe (enter a) b (Err e)) → Ordinary mode a b (Err e)
+    lambda : {q b : Parser} {async : Bool} {r : Step} → Evidence mode (arrow-probe (enter a) q (Ok (Some async))) →
+        Evidence mode (links.arrow (mark a) async q (child b r) r) → Ordinary mode a b r
+    decline : {b : Parser} {r : Step} → Evidence mode (arrow-probe (enter a) (enter a) (Ok None)) →
+        Then (Call (binary 1)) (Suffix a) mode (enter a) b r → Ordinary mode a b r
+
+ordinary : Agrees Ordinary
+ordinary _ _ c _ _ (error l) (error {e = e} u) = grind only (l c (Err e) u)
+ordinary _ _ _ _ _ (error l) (lambda {q} {async = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
+ordinary a _ _ _ _ (error l) (decline u _) = absurd (grind only (l (enter a) (Ok None) u))
+ordinary _ _ c _ _ (lambda l _) (error {e = e} u) = absurd (grind only (l c (Err e) u))
+ordinary a _ _ _ _ (lambda l _) (decline u _) = absurd (grind only (l (enter a) (Ok None) u))
+ordinary _ _ c _ _ (decline l _) (error {e = e} u) = absurd (grind only (l c (Err e) u))
+ordinary _ _ _ _ _ (decline l _) (lambda {q} {async = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
+ordinary _ b c r s (lambda {async = f} l x) (lambda {q} {async = g} u y) =
+    let eq = l q (Ok (Some g)) u in
+    let same : f ≡ g = grind only (eq.1) in
+    restore {b = b} {c = c} {r = r} {s = s} (x (child c s) s (rw (same, eq.0) y))
+ordinary a b c r s (decline _ x) (decline _ y) =
+    bind {f = Call (binary 1)} {g = Suffix a} (infixes.operands 1) (suffix a) (enter a) b c r s x y
+
+yields : (a : Parser) → Yields a true → Yields a false → ⊥
+yields a l u =
+    let cases : (a.token.kind ≡ 127) ⊎ ¬ (a.token.kind ≡ 127) = grind in
+    elim cases [
+      | inr h ↦ grind only (l.0 h)
+      | inl h ↦
+          let modes : (a.generator ≡ true) ⊎ (a.generator ≡ false) = grind in
+          elim modes [
+            | inl m ↦ grind only (u.1 h m)
+            | inr m ↦ grind only (unary.operand {a = enter a} (l.2 h m) (u.2 h m))
+          ]
+    ]
+
+abbrev Yield : Parser → Clause
+Yield a mode p b r =
+    (¬ (More p) × enter b ≡ close (mark a) 230 p × r ≡ Ok tt) ⊎
+    (More p × (q : Parser) × Take 42 p q × Right a 230 mode q b r)
+
+yielded : (a : Parser) → Agrees (Yield a)
+yielded _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+yielded _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+yielded _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+yielded a p b c r s (inr l) (inr u) =
+    right a 230 l.1 b c r s l.3 (rw (terminal.take {k = 42} {a = p} l.2 u.2) u.3)
+
+abbrev Plan : Clause
+Plan mode a b r =
+    (256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < 256 × ((Yields a true × (p : Parser) × Skip (enter a) p × Yield a mode p b r) ⊎
+        (Yields a false × Ordinary mode a b r)))
+
+agree : Agrees Plan
+agree _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+agree _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+agree _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+agree a b c r s (inr (_, inl l)) (inr (_, inl u)) =
+    yielded a l.1 b c r s l.3 (rw (move.skip {a = enter a} l.2 u.2) u.3)
+agree a _ _ _ _ (inr (_, inl l)) (inr (_, inr u)) = absurd (yields a l.0 u.0)
+agree a _ _ _ _ (inr (_, inr l)) (inr (_, inl u)) = absurd (yields a u.0 l.0)
+agree a b c r s (inr (_, inr l)) (inr (_, inr u)) = ordinary a b c r s l.1 u.1
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Derive assignment a b r) →
+    ((g : Goal) → Need (Assignment d) g → Evidence mode g) → Plan mode a b r
+plan _ (assign.depth ge e) _ = inl (ge, e.0, grind only (e.1))
+plan _ (assign.bare-yield {p = p} d h eq) _ = inr (d.0, inl (d.1, p, d.2, inl (h, eq, refl)))
+plan _ (assign.yielded {p = p} {q} {x} d h take _ eq) calls =
+    inr (d.0, inl (d.1, p, d.2, inr (h, q, take, (x, calls _ refl, eq))))
+plan _ (assign.probe-error d _) calls = inr (d.0, inr (d.1, error (calls _ refl)))
+plan _ (assign.lambda d _ _) calls =
+    inr (d.0, inr (d.1, lambda (calls _ (inl refl)) (calls _ (inr refl))))
+plan _ (assign.infix-error d _) calls =
+    inr (d.0.0, inr (d.0.1, decline (calls _ (inl refl)) (stop (calls _ (inr refl)))))
+plan _ (assign.plain d n h eq) calls =
+    inr (d.0.0.0, inr (d.0.0.1, decline (calls _ (inl refl))
+        (next (calls _ (inr refl)) (plain n h eq))))
+plan _ (assign.invalid d h k e) calls =
+    inr (d.0.0.0, inr (d.0.0.1, decline (calls _ (inl refl))
+        (next (calls _ (inr refl)) (invalid h k e))))
+plan _ (assign.assign {x = x} d h n emit _ eq) calls =
+    inr (d.0.0.0, inr (d.0.0.1, decline (calls _ (inl refl))
+        (next (calls _ (inr (inl refl))) (assign-op h n emit (x, calls _ (inr (inr refl)), eq)))))
+plan _ (assign.true-error t _) calls =
+    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (calls _ (inl refl))
+        (next (calls _ (inr (inl refl))) (choose t.1 t.2 (stop (calls _ (inr (inr refl))))))))
+plan _ (assign.missing-colon t _ h e) calls =
+    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (calls _ (inl refl))
+        (next (calls _ (inr (inl refl))) (choose t.1 t.2
+            (next (calls _ (inr (inr refl))) (inl (h, e.0, grind only (e.1))))))))
+plan _ (assign.conditional {y = y} {z} t _ h emit _ eq) calls =
+    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (calls _ (inl refl))
+        (next (calls _ (inr (inl refl))) (choose t.1 t.2
+            (next (calls _ (inr (inr (inl refl)))) (inr (h, y, emit, (z, calls _ (inr (inr (inr refl))), eq))))))))
+
+pub operand : (a b : Parser) (r : Step) → Advance (links.operand a b r)
+operand a b r d left _ c s (node y right) = agree a b c r s (plan true d left) (plan false y right)
