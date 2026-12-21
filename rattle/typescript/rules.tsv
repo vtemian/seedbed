@@ -98,9 +98,9 @@ infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is
 parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
 parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
 parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	JSDoc signature children, contextual scans and uniqueness of type operands
-parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
+parse_doc_value	composition	derivation=Links.DocValue	Uniqueness of predicate and type runs in value parameters
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
-parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode
+parse_doc_parameter	composition	derivation=Links.DocParameter	JSDoc scanner mode and namepath termination at whitespace
 parse_jsdoc_function	composition	derivation=Types.DocFunction	Child type derivations and leading asterisks on continued lines
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead

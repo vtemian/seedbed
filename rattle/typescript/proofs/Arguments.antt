@@ -347,15 +347,21 @@ parser-types-parse_base-returns-in_58-clause-rescan known =
 pub parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation :
     needs.parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation-goal
 parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation known =
-    rule.missing-value {variadic = known.eat-variadic.result} {p = known.borrow-eat.new} (grind) (grind)
+    let ret = links.return-result known.parse_return_type.ensures.derivation known.in_err-parse_return_type.is in
+    rw known.end-p (links.checked-doc-value
+        (rule.missing-value {variadic = known.eat-variadic.result} {p = known.borrow-eat.new} (grind) ret.0)
+        ret.1)
 
 pub parser-types-parse_doc_value-returns-clause-derivation :
     needs.parser-types-parse_doc_value-returns-clause-derivation-goal
 parser-types-parse_doc_value-returns-clause-derivation known =
-    rule.parameter-value {variadic = known.eat-variadic.result} {p = known.borrow-eat.new}
-        {q = known.borrow-parse_return_type.new} {x = known.if-variadic.p}
-        (grind) (grind) (grind with_elements) (grind)
-        ((λ equal. (known.borrow-eat-2.new, grind, grind with_elements)), grind)
+    let ret = links.return-result known.parse_return_type.ensures.derivation known.in_ok-parse_return_type.is in
+    links.checked-doc-value
+        (rule.parameter-value {variadic = known.eat-variadic.result} {p = known.borrow-eat.new}
+            {q = known.borrow-parse_return_type.new} {x = known.if-variadic.p}
+            (grind) ret.0 (grind with_elements) (grind)
+            ((λ equal. (known.borrow-eat-2.new, grind, grind with_elements)), grind))
+        ret.1
 
 pub parser-types-parse_doc_path-returns-then-matches-clause-transition :
     needs.parser-types-parse_doc_path-returns-then-matches-clause-transition-goal
@@ -377,27 +383,37 @@ parser-types-parse_doc_path-returns-clause-transition known =
 pub parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation known =
-    rule.doc-invalid (grind) (grind)
+    links.checked-doc-parameter
+        (rule.doc-invalid (grind) (grind))
+        tt
 
 pub parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-in_err-expect-clause-derivation known =
-    rule.doc-colon {q = known.borrow-emit.new} (grind) (grind) (grind) (grind)
+    links.checked-doc-parameter
+        (rule.doc-colon {q = known.borrow-emit.new} (grind) (grind) (grind) (grind))
+        tt
 
 pub parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-in_err-parse_doc_path-clause-derivation known =
-    rule.doc-item {x = known.borrow-parse_doc_path.new} known.prove (grind) (grind)
+    links.checked-doc-parameter
+        (rule.doc-item {x = known.borrow-parse_doc_path.new} known.prove (grind) (grind))
+        (λ other. grind)
 
 pub parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-in_err-parse_doc_value-clause-derivation known =
-    rule.doc-item {x = known.borrow-parse_doc_value.new} known.prove (grind) (grind)
+    links.checked-doc-parameter
+        (rule.doc-item {x = known.borrow-parse_doc_value.new} known.prove (grind) (grind))
+        (λ other. grind)
 
 pub parser-types-parse_doc_parameter-returns-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-clause-derivation known =
-    rule.doc-item {x = known.if-at-2.p} known.prove (grind) (grind)
+    links.checked-doc-parameter
+        (rule.doc-item {x = known.if-at-2.p} known.prove (grind) (grind))
+        (λ other. grind)
 
 pub parser-types-parse_jsdoc_function-loop-p-init :
     needs.parser-types-parse_jsdoc_function-loop-p-init-goal

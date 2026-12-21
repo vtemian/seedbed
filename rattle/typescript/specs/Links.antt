@@ -24,6 +24,8 @@ from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some,
 
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
+    doc-value : Parser → Parser → Step → Goal
+    doc-parameter : Parser → Parser → Step → Goal
     arrow-signature : Parser → Parser → Step → Goal
     arrow-probe : Parser → Parser → arrows.ResultOfProbe → Goal
     type-parameters : Bool → Parser → Parser → Step → Goal
@@ -169,6 +171,8 @@ BaseSyntax modules.atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang At
 
 abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
+Local (doc-value a b r) = ty.DocValue a b r
+Local (doc-parameter a b r) = ty.DocParameter a b r
 Local (arrow-signature a b r) = arrows.Signature a b r
 Local (arrow-probe a b r) = arrows.Probe a b r
 Local (type-parameters mode a b r) = sigs.GenericList mode a b r
@@ -1333,6 +1337,15 @@ ReturnCalls (ty.missing-is _ _ _) = empty
 ReturnCalls (ty.rejected-type {x} {b} {e} _ _ _ _) = one (typed true x b (Err e))
 ReturnCalls (ty.predicate {x} {y} _ _ _ _ _) = one (typed true x y (Ok tt))
 
+abbrev DocValueCalls : {a b : Parser} {r : Step} → ty.DocValue a b r → Calls
+DocValueCalls (ty.missing-value _ d) = ReturnCalls d
+DocValueCalls (ty.parameter-value _ d _ _ _) = ReturnCalls d
+
+abbrev DocParameterCalls : {a b : Parser} {r : Step} → ty.DocParameter a b r → Calls
+DocParameterCalls (ty.doc-invalid _ _) = empty
+DocParameterCalls (ty.doc-colon _ _ _ _) = empty
+DocParameterCalls (ty.doc-item {p} {x} {r = r} _ _ _) = unless p.token.kind 144 (one (doc-value p x r))
+
 abbrev AnnotationCalls : (mode returned : Bool) → (a b : Parser) → (r : Step) →
     ty.AnnotationMode mode returned a b r → Calls
 AnnotationCalls mode returned a b r d = guarded a.token.kind 59 (λ h.
@@ -1417,6 +1430,8 @@ TypeCalls (joins.conditional h d _ t _ f _) =
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
+Needs (doc-value _ _ _) d g = Need (DocValueCalls d) g
+Needs (doc-parameter _ _ _) d g = Need (DocParameterCalls d) g
 Needs (arrow-signature _ _ _) d g = Need (ArrowSignatureCalls d) g
 Needs (arrow-probe _ _ _) d g = Need (ArrowProbeCalls d) g
 Needs (type-parameters _ _ _ _) d g = Need (GenericListCalls d) g
@@ -1483,6 +1498,20 @@ supply (both x y) d g (inl left) = supply x d.0 g left
 supply (both x y) d g (inr right) = supply y d.1 g right
 supply (provided _ f) d g h = supply (f h.0) (d h.0) g h.1
 supply (unless _ _ child) d g h = supply child (d h.0) g h.1
+
+abbrev pub DocValue : Parser → Parser → Step → Type 0
+DocValue a b r = ty.DocValue a b r × Run (doc-value a b r)
+
+pub checked-doc-value : {a b : Parser} {r : Step} → (d : ty.DocValue a b r) →
+    Satisfied (DocValueCalls d) → DocValue a b r
+checked-doc-value d calls = (d, node d (supply (DocValueCalls d) calls))
+
+abbrev pub DocParameter : Parser → Parser → Step → Type 0
+DocParameter a b r = ty.DocParameter a b r × Run (doc-parameter a b r)
+
+pub checked-doc-parameter : {a b : Parser} {r : Step} → (d : ty.DocParameter a b r) →
+    Satisfied (DocParameterCalls d) → DocParameter a b r
+checked-doc-parameter d calls = (d, node d (supply (DocParameterCalls d) calls))
 
 abbrev pub ArrowSignature : Parser → Parser → Step → Type 0
 ArrowSignature a b r = arrows.Signature a b r × Run (arrow-signature a b r)

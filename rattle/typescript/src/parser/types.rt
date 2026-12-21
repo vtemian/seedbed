@@ -794,7 +794,7 @@ fn starts_doc_parameter(p: &Parser) -> bool
 
 #[total]
 fn parse_doc_value(p: &mut Parser) -> Step
-    ensures derivation { ty.DocValue p.old p.new result }
+    ensures derivation { links.DocValue p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -846,7 +846,7 @@ fn parse_doc_path(p: &mut Parser) -> Step
 
 #[total]
 fn parse_doc_parameter(p: &mut Parser) -> Step
-    ensures derivation { ty.DocParameter p.old p.new result }
+    ensures derivation { links.DocParameter p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
