@@ -398,7 +398,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
         parse_type_parameters(p, conditional)?;
         prove! { sigs.CallableGenerics conditional constructor (grammar.enter args.p.old) p.old };
         parse_parameters(p, false, conditional)?;
-        prove! { sigs.CallableParameters conditional constructor (grammar.enter args.p.old) p.old };
+        prove! { links.CallableParameters conditional constructor (grammar.enter args.p.old) p.old };
         p.expect(EQUALS_GREATER_THAN)?;
         parse_return_type(p)?;
         p.finish(

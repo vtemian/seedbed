@@ -310,16 +310,29 @@ Assignment (assign.conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
     both (one (precedence 1 (enter a) p))
         (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r)))
 
+abbrev SignatureHeader : Parser → Parser → Parser → Parser → Step → Calls
+SignatureHeader q p restored x r =
+    both (one (parameters false true q p (Ok tt))) (one (annotation true true restored x r))
+
+abbrev MethodHeader : (async gen exported : Bool) → (a x : Parser) → (r : Step) →
+    sigs.Header async gen exported a x r → Calls
+MethodHeader async gen exported a x r h =
+    SignatureHeader (context async gen h.0) h.1 (context (a.in_async || exported) a.generator h.1) x r
+
 abbrev pub MethodCalls : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
     methods.Method m k async gen obj exported a b r → Calls
 MethodCalls (methods.generic-error _) = empty
-MethodCalls (methods.parameter-error _ _) = empty
-MethodCalls (methods.return-error _) = empty
-MethodCalls {async} {gen} (methods.block-error {x} {b} {e} _ _ _) =
-    one (block (context async gen x) b (Err e))
-MethodCalls (methods.missing _ _ _ _) = empty
-MethodCalls {async} {gen} (methods.complete {x} {y} _ _ _ _) =
-    guarded x.token.kind 19 (λ _. one (block (context async gen x) y (Ok tt)))
+MethodCalls {async} {gen} (methods.parameter-error {q} {b} {e} _ _) =
+    one (parameters false true (context async gen q) b (Err e))
+MethodCalls {async} {gen} {exported} {a} (methods.return-error {b} {e} h) =
+    MethodHeader async gen exported a b (Err e) h
+MethodCalls {async} {gen} {exported} {a} (methods.block-error {x} {b} {e} h _ _) =
+    both (MethodHeader async gen exported a x (Ok tt) h) (one (block (context async gen x) b (Err e)))
+MethodCalls {async} {gen} {exported} {a} (methods.missing {x} h _ _ _) =
+    MethodHeader async gen exported a x (Ok tt) h
+MethodCalls {async} {gen} {exported} {a} (methods.complete {x} {y} h _ _ _) =
+    both (MethodHeader async gen exported a x (Ok tt) h)
+        (guarded x.token.kind 19 (λ _. one (block (context async gen x) y (Ok tt))))
 
 abbrev pub FunctionCalls : {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
     methods.Function m expr async def exported a b r → Calls
@@ -783,14 +796,17 @@ DecoratedCalls {a} (methods.expression-class {p} {b} {r} _ _ _ _) =
 
 abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
 SignatureCalls (methods.signature-generic _) = empty
-SignatureCalls (methods.signature-parameter _ _) = empty
-SignatureCalls (methods.signature-arrow _ _ _ _) = empty
-SignatureCalls {a} (methods.signature-return {p} {b} {e} _) =
-    one (annotation true true (sigs.restore a p) b (Err e))
-SignatureCalls {a} (methods.signature-body {p} {x} {y} {r} _ _ _ _) =
-    both (one (annotation true true (sigs.restore a p) x (Ok tt))) (one (block (context false false x) y r))
-SignatureCalls {a} (methods.signature-end {p} {x} _ _ _) =
-    one (annotation true true (sigs.restore a p) x (Ok tt))
+SignatureCalls (methods.signature-parameter {q} {b} {e} _ _) =
+    one (parameters false true (context false false q) b (Err e))
+SignatureCalls (methods.signature-arrow {p} h _ _ _) =
+    one (parameters false true (context false false h.0) p (Ok tt))
+SignatureCalls {a} (methods.signature-return {p} {b} {e} h) =
+    SignatureHeader (context false false h.0.0) p (sigs.restore a p) b (Err e)
+SignatureCalls {a} (methods.signature-body {p} {x} {y} {r} h _ _ _) =
+    both (SignatureHeader (context false false h.0.0) p (sigs.restore a p) x (Ok tt))
+        (one (block (context false false x) y r))
+SignatureCalls {a} (methods.signature-end {p} {x} h _ _) =
+    SignatureHeader (context false false h.0.0) p (sigs.restore a p) x (Ok tt)
 
 abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → methods.TypeMember a b r → Calls
 TypeMemberCalls (methods.bad-start _ _) = empty
@@ -1188,10 +1204,13 @@ ParametersCalls {mode} (sigs.final {p} {x} pre _ _ _) =
 abbrev CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
 CallableCalls (sigs.missing-new _ _ _) = empty
 CallableCalls (sigs.callable-generics _ _) = empty
-CallableCalls (sigs.callable-parameters _ _) = empty
-CallableCalls (sigs.missing-arrow _ _) = empty
-CallableCalls (sigs.callable-return _ _ d) = ReturnCalls d
-CallableCalls (sigs.callable-type _ _ d _ _) = ReturnCalls d
+CallableCalls {mode} (sigs.callable-parameters {q} {b} {e} _ _) =
+    one (parameters false mode q b (Err e))
+CallableCalls {mode} (sigs.missing-arrow {x} h _) = one (parameters false mode h.0 x (Ok tt))
+CallableCalls {mode} (sigs.callable-return {x} h _ d) =
+    both (one (parameters false mode h.0 x (Ok tt))) (ReturnCalls d)
+CallableCalls {mode} (sigs.callable-type {x} h _ d _ _) =
+    both (one (parameters false mode h.0 x (Ok tt))) (ReturnCalls d)
 
 abbrev pub TypeCalls : {phase : joins.Phase} {a b : Parser} {r : Step} →
     joins.Derive BaseSyntax phase a b r → Calls
@@ -1312,6 +1331,10 @@ Parameters bracket mode a b r = sigs.ParametersIn bracket mode a b r × Run (par
 pub checked-parameters : {bracket mode : Bool} {a b : Parser} {r : Step} →
     (d : sigs.ParametersIn bracket mode a b r) → Satisfied (ParametersCalls d) → Parameters bracket mode a b r
 checked-parameters d calls = (d, node d (supply (ParametersCalls d) calls))
+
+abbrev pub CallableParameters : Bool → Bool → Parser → Parser → Type 0
+CallableParameters mode ctor a x =
+    (h : sigs.CallableParameters mode ctor a x) × Run (parameters false mode h.0 x (Ok tt))
 
 abbrev pub Initializer : Parser → Parser → Step → Type 0
 Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)

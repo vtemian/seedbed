@@ -28,7 +28,7 @@ binding_element	composition	start=Signatures.ElementHead,derivation=Signatures.B
 parse_parameter	composition	derivation=Links.Parameter	Decorators, binding patterns and nested type completeness
 parse_parameters	composition	derivation=Links.Parameters	Binding and decorator children inside individual parameters
 parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch
-parse_method	composition	derivation=Links.Method	Parameter and return type children, declaration and control statement bodies, caller flags and kind
+parse_method	composition	derivation=Links.Method	Generic constraints, binding patterns, decorator expressions and caller flags
 heritage	composition	derivation=Links.Heritage	Argument types, template bodies and interface caller linkage
 parse_class	composition	derivation=Links.Class	Escaped keywords, module reparse, declaration caller and member children outside linked dispatch
 field_end	terminal	transition=Methods.FieldEnd	Scanner lookahead, spelling suggestions and special keyword diagnostics
@@ -88,8 +88,8 @@ parse_type_parameters	composition	derivation=Signatures.GenericList	Child type a
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Signatures.FunctionProbe	Assignment operands and computed names in the speculative binding, and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Parameter lists, generic bounds and JSDoc children inside projected types
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic and parameter list children, nested lookahead and JSDoc functions
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Generic bounds, index signatures and JSDoc children inside projected types
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic bounds and defaults, nested lookahead and JSDoc functions
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
 parse_constituent	composition	derivation=Unions.Constituent	Operand children and determinism of lookahead after union and intersection separators
@@ -118,5 +118,5 @@ parse_type_body	composition	derivation=Links.TypeBody	Members depend on paramete
 parse_members	composition	derivation=Links.Members	Per-member annotation and parameter children, incoming context
 parse_index_signature	composition	derivation=Signatures.Index	Parameter and result type bodies, caller selection
 parse_member	composition	derivation=Links.TypeMember	Index parameter and annotation children, recursive calls outside linked expression and block grammar
-parse_signature	composition	derivation=Links.Signature	Generic bounds, parameter children and caller selection of kind
+parse_signature	composition	derivation=Links.Signature	Generic bounds, binding patterns, decorators and caller selection of kind
 member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark
