@@ -28,7 +28,7 @@ Op = Run match_code
 abbrev Call : Type 0
 Call = Bytes → Parser → Count → Count → Memoized → Op
 
-abbrev replay : Parser → Memo → Op
+abbrev pub replay : Parser → Memo → Op
 replay s m = bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄ (memo_found m)
     (λ r. returned ⦃cα = state_code step_code⦄ (r, s))
 

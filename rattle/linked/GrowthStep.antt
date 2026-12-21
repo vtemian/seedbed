@@ -1,0 +1,156 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
+    Aeneas-Std-bind as bind, bind_tc_ok, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, inst_decidable_eq_bool,
+    Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use memo_put, stop_growth, remember-match_1
+from ml.SeedbedPython.FunsPart023 use grow-loop
+from ml.SeedbedPython.FunsPart024 use grow-loop-eq_def, first_round, memo_dispatch
+from ml.SeedbedPython.Types use Memoized, Parser, Parser-coded, seedbed_python-parser-Memo as Memo,
+    Memo-matched-con as matched, ParseError, ParseError-coded
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, Step, follow
+from Rattle.seedbed_python.specs.Cached use replay
+from Rattle.seedbed_python.specs.ChildNode use Found
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use flow
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Steps use resume
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from std.Logic use ◌⊎◌, ◌≢◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev code : Coded (Step × Parser)
+code = state_code step_code
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev swapped : Coded (Parser × Step)
+swapped = Prod-coded Parser ⦃cα = Parser-coded⦄ Step ⦃cβ = step_code⦄
+
+abbrev swap : Op → Run swapped
+swap op = bind ⦃cα = code⦄ ⦃cβ = swapped⦄ op
+    (uncurry (λ r t. returned ⦃cα = swapped⦄ (t, r)))
+
+abbrev choose : Count → Count → Count → Op → Op → Run swapped
+choose p d e x y = ite (Eqᵖ Count e p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p⦄
+    (ite (Nat-Ltᵖ 0 (count d)) ⦃h = Nat-dec_lt 0 (count d)⦄ (swap x) (swap y)) (swap y)
+
+abbrev pub First : ℕ → ℕ → ℕ → Type 0
+First i d j = (j ≡ i) × (0 < d)
+
+abbrev pub Selected : Count → Count → Count → Op → Op → Step → Parser → Type 0
+Selected p d e x y r t =
+    let first = First (count p) (count d) (count e) in
+    let out = returned ⦃cα = code⦄ (r, t) in
+    (first × (x ≡ out)) ⊎ ((¬ first) × (y ≡ out))
+
+chosen : (p d e : Count) (x y : Op) (r : Step) (t : Parser) → Selected p d e x y r t →
+    choose p d e x y ≡ returned ⦃cα = swapped⦄ (t, r)
+chosen p d e x y r t h =
+    let q = Eqᵖ Count e p in
+    let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p in
+    let u = Nat-Ltᵖ 0 (count d) in
+    let v = Nat-dec_lt 0 (count d) in
+    let c = Aeneas-Std-Result-coded ⦃cα = swapped⦄ in
+    let check = ite u ⦃h = v⦄ (swap x) (swap y) in
+    let yes = λ (eq : count e ≡ count p). ite-eq_left q dec
+        (≡ᵖ_intro Count e p (UScalar-eq_of_val_eq UScalarTy-Usize-con e p eq)) (Run swapped) c check (swap y) in
+    let turn = λ (op : Op) (eq : op ≡ returned ⦃cα = code⦄ (r, t)).
+        follow code swapped op (r, t) (uncurry (λ a s. returned ⦃cα = swapped⦄ (s, a))) (t, r) eq refl in
+    elim h [
+      | inl a ↦ yes a.0.0 ∙ ite-eq_left u v (to_lt 0 (count d) a.0.1) (Run swapped) c (swap x) (swap y) ∙ turn x a.1
+      | inr b ↦
+          let split : (count e ≡ count p) ⊎ (count e ≢ count p) = grind in
+          elim split [
+            | inl same ↦ yes same ∙ ite-eq_right u v (λ z. b.0 (same, from_lt 0 (count d) z))
+                (Run swapped) c (swap x) (swap y) ∙ turn y b.1
+            | inr diff ↦ ite-eq_right q dec (λ z. diff (ap count (≡ᵖ_elim Count index_code e p z)))
+                (Run swapped) c check (swap y) ∙ turn y b.1
+          ]
+    ]
+
+mod _ (src : Bytes) (s : Parser) (p d : Count) (w : Memoized) (m : Memo) (e : Count) (t : Parser) where
+  abbrev start : Op
+  start = grow-loop src s p d w m e
+
+  abbrev pub Stored : Type 0
+  Stored = memo_put s p w m ≡ returned ⦃cα = Parser-coded⦄ t
+
+  abbrev pub Tested : Bool → Type 0
+  Tested b = stop_growth t w p e ≡ returned ⦃cα = Bool-coded⦄ b
+
+  abbrev pub Called : Step → Parser → Type 0
+  Called = Selected p d e (first_round src t p d w) (memo_dispatch src t p d w)
+
+  abbrev next : Parser → Found → Op
+  next u z = grow-loop src u p d w (matched z.value z.end) z.end
+
+  abbrev better : Parser → Found → Op
+  better u z = ite (Nat-Ltᵖ (count e) (count z.end)) ⦃h = Nat-dec_lt (count e) (count z.end)⦄
+      (next u z) (replay u m)
+
+  abbrev accept : Match → Parser → Op
+  accept v u = remember-match_1 (λ _. Op) v (λ _. replay u m) (better u)
+
+  abbrev finish : Parser × Step → Op
+  finish = uncurry (λ u v. resume match_code match_code accept (v, u))
+
+  abbrev run : Parser → Op
+  run a = bind ⦃cα = swapped⦄ ⦃cβ = code⦄
+      (choose p d e (first_round src a p d w) (memo_dispatch src a p d w)) finish
+
+  abbrev decide : Parser → Bool → Op
+  decide a b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (replay a m) (run a)
+
+  abbrev check : Parser → Op
+  check a = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (stop_growth a w p e) (decide a)
+
+  open_step : (b : Bool) → Stored → Tested b → start ≡ decide t b
+  open_step b put stop = grow-loop-eq_def src s p d w m e ∙
+      advance Parser-coded code _ t check put ∙ advance Bool-coded code _ b (decide t) stop
+
+  pub stopped : Stored → Tested true → start ≡ replay t m
+  stopped = open_step true
+
+  mod _ (put : Stored) (go : Tested false) (u : Parser) where
+    result : (r : Step) → Called r u → start ≡ resume match_code match_code accept (r, u)
+    result r h = open_step false put go ∙
+        advance swapped code _ (u, r) finish (chosen p d e _ _ r u h)
+
+    pub failed : (err : ParseError) → Called (failure err) u → start ≡ returned ⦃cα = code⦄ (failure err, u)
+    failed err h = result (failure err) h ∙
+        follow (flow match_code) code _ (ControlFlow-break-con (failure err)) _ _ refl
+            (advance step_code code _ (failure err) _
+              (bind_tc_ok ParseError ParseError-coded Step step_code err
+                (λ v. returned ⦃cα = step_code⦄ (failure v))))
+
+    passed : (v : Match) → Called (success v) u → start ≡ accept v u
+    passed v h = result (success v) h ∙ advance (flow match_code) code _ (ControlFlow-continue-con v) _ refl
+
+    pub missed : Called (success none) u → start ≡ replay u m
+    missed = passed none
+
+    pub stalled : (z : Found) → Called (success (some z)) u → count z.end ≤ count e → start ≡ replay u m
+    stalled z h le =
+        let i = count e in
+        let j = count z.end in
+        passed (some z) h ∙ ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+            (λ q. absurd (grind only (le, from_lt i j q))) Op
+            (Aeneas-Std-Result-coded ⦃cα = code⦄) (next u z) (replay u m)
+
+    pub improved : (z : Found) → Called (success (some z)) u → count e < count z.end → start ≡ next u z
+    improved z h gt =
+        let i = count e in
+        let j = count z.end in
+        passed (some z) h ∙ ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j gt)
+            Op (Aeneas-Std-Result-coded ⦃cα = code⦄) (next u z) (replay u m)

@@ -819,6 +819,14 @@ position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening
 parenthesis or opening square bracket keeps the loop going.
 
+`linked/GrowthStep.antt` unfolds one iteration of the extracted
+`grow` loop given the cache write, stopping test and selected child
+return. Only the initial position with a positive budget selects
+`first_round`. A strictly longer match starts a new iteration with
+that match. A miss or shorter or equal match returns the prior best
+with the child's updated state. An error keeps that state as well.
+The native loop must supply the call results on each iteration.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the
