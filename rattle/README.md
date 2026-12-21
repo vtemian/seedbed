@@ -1131,6 +1131,13 @@ the absent string prefix, the returned node ID and the next token
 position. It compares the final arena on both success and failure.
 An unmatched token leaves the state unchanged.
 
+`linked/NameActions.antt` follows `add_name` through the token
+range and arena push for each expression context. `store_name`
+uses store context. `parse_fstring_conversion` requires `!` and
+a name, creates the name in load context and advances two tokens.
+The proof checks both lookahead failures, exhausted depth, the
+exact node ID on success and the state returned on allocation failure.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

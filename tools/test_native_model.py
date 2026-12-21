@@ -118,6 +118,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
         self.assertIn("known.singleton_kind.ensures.value, known.finish.ensures.model", proof)
 
+    def test_name_actions_use_the_range_and_push_before_reporting_a_conversion(self):
+        for module in ("action", "string"):
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.name_actions(self.root)
+        proof = self.lib.read_text()
+        for module in ("action", "string"):
+            path = f"src/parser/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(f"parser/{module}", original).split(),
+                             port_runtime.erase(f"parser/{module}", linked).split())
+        self.assertIn("known.node_range-range.ensures.model known.push.ensures.model", proof)
+        self.assertIn("known.add_name.ensures.model", proof)
+        for suffix in ("-in_err-descend", "-then-not-at", "-in_err-name", ""):
+            self.assertIn(f"parse_fstring_conversion-returns{suffix}-clause-model known = conversion_model", proof)
+        self.assertEqual(proof.count("known.add_name-name.ensures.model"), 2)
+
     def test_wildcard_checks_the_soft_word_before_finishing(self):
         source = self.root / "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()

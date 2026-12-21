@@ -765,6 +765,35 @@ def single_node(target):
          known.singleton_kind.ensures.value, known.finish.ensures.model)))"""})
 
 
+def name_actions(target):
+    pair = ("state.old", "state.new")
+    add = """pub(super) fn add_name(
+    state: &mut Parser,
+    ctx: ExprContext,
+    pos: usize,
+) -> Result<NodeId, ParseError>"""
+    paths(target, "parser/action", "add_name", add, "NameActions", "Add", "name_model", (), (*pair, "ctx", "pos"),
+          witnesses=("node_range-range.result", "borrow-push.new", "node_range-range.ensures.model",
+                     "push.ensures.model"), recursive=True)
+    paths(target, "parser/action", "store_name",
+          "pub(super) fn store_name(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError>",
+          "NameActions", "Store", "store_model", (), (*pair, "pos"), recursive=True,
+          evidence="known.add_name.ensures.model")
+    conversion = """pub(super) fn parse_fstring_conversion(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId>"""
+    called = """(grind default_tactic, λ _.
+        ((λ _. (known.add_name-name.result, grind default_tactic, known.add_name-name.ensures.model,
+          grind default_tactic)), grind default_tactic))"""
+    skip = dict.fromkeys(("-in_err-descend", "-then-not-at"), "(grind default_tactic)")
+    paths(target, "parser/string", "parse_fstring_conversion", conversion, "NameActions", "Conversion",
+          "conversion_model", (*skip, "-in_err-name"), (*pair, "pos", "budget"),
+          evidence={**skip, "-in_err-name": called, "": called})
+
+
 def wildcard(target):
     signature = """pub(super) fn parse_wildcard_pattern(
     source: &[u8],
@@ -901,7 +930,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard")
+               "Wildcard", "NameActions")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -942,6 +971,7 @@ def prepare(folder, result, target):
     single_node(target)
     constants(target)
     wildcard(target)
+    name_actions(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
