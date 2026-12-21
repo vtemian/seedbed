@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, true, false
+from ml.Init.Prelude use Unit-unit
+from ml.SeedbedPython.FunsPart023 use lex_token, lex-comment, lex-newline
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.Comments as comments
+use Rattle.seedbed_python.specs.Newlines as newlines
+from Rattle.seedbed_python.specs.ByteTests use byte, source
+from Rattle.seedbed_python.specs.Capacity use token_room
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use write, route
+from Rattle.seedbed_python.specs.DispatchTable use dispatch
+from Rattle.seedbed_python.specs.Emission use Room
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact, split, unique
+from RattleGenerated.Prelude use List, Ok, Some, eqb, ◌||◌, ◌⊎◌, inl, inr
+from native.List use get_elem?, length
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = Run model.Lexer-coded
+
+abbrev Needs : model.Lexer → State → Type 0
+Needs s op = (v : model.Lexer) → op ≡ returned ⦃cα = model.Lexer-coded⦄ v → Room (project.lexer-Lexer s)
+
+comment : (src : Bytes) (s : model.Lexer) → Needs s (lex-comment src s)
+comment src s v eq =
+    let c = model.Lexer-coded in
+    let a = split index_code c _ _ v eq in
+    let b = split index_code c _ _ v a.2 in
+    let p = split c c _ _ v b.2 in
+    token_room s model.TokenKind-comment-con s.pos b.0 p.0 p.1
+
+newline : (src : Bytes) (s : model.Lexer) → Needs s (lex-newline src s)
+newline src s v eq =
+    let c = model.Lexer-coded in
+    let a = split index_code c _ _ v eq in
+    let b = split index_code c _ _ v a.2 in
+    let k = split model.TokenKind-coded c _ _ v b.2 in
+    let p = split c c _ _ v k.2 in
+    token_room s k.0 s.pos b.0 p.0 p.1
+
+pub written : (op : State) (s : model.Lexer) (old new : rt.lexer-Lexer) (r : checked.Native) →
+    old ≡ project.lexer-Lexer s → r ≡ Ok tt → Needs s op →
+    (Room old → OnReturn model.Lexer-coded project.lexer-Lexer op new) →
+    OnReturn code view (write op) (r, new)
+written op s old new r state ok need compare z eq =
+    let a = split model.Lexer-coded code op (λ t. returned ⦃cα = code⦄ (success Unit-unit, t)) z eq in
+    let t = compare (grind only (state, need a.0 a.1)) a.0 a.1 in
+    (λ i. (ok i, t i)) ∙ ap view (unique code (success Unit-unit, a.0) z a.2)
+
+abbrev pub covered : ℕ → Bool
+covered n = eqb n 35 || eqb n 10 || eqb n 13
+
+abbrev Evidence : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
+Evidence xs old new r n =
+    ((n ≡ 35) × (r ≡ Ok tt) × comments.Lex xs old new) ⊎
+    ((((eqb n 10 || eqb n 13) ≡ true) × (r ≡ Ok tt) × newlines.Lex xs old new) ⊎
+     (covered n ≡ false))
+
+unfoldable pub Token : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
+Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → covered i ≡ true →
+    (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    OnReturn code view (lex_token src s) (r, new)
+
+pub token_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
+    old.pos < length xs → get_elem? xs old.pos ≡ Some n → Evidence xs old new r n → Token xs old new r
+unfolding Token comments.Lex newlines.Lex
+token_model xs old new r n inside found h i at valid src s same state z path =
+    let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
+    let bytes = same ∙ raw src in
+    let a = item byte_code byte src s.pos (grind only (inside, pos, ap length bytes)) in
+    let value : n ≡ byte a.0 = grind only (found, bytes, pos, a.2) in
+    let test = dispatch src s ∙ advance byte_code code (Slice-index_usize ⦃cα = byte_code⦄ src s.pos)
+        a.0 (route src s) a.1 in
+    elim h [
+      | inl hash ↦
+          let op = lex-comment src s in
+          let eq : route src s a.0 ≡ write op = grind only (value, hash.0) in
+          written op s old new r state hash.1 (comment src s)
+              (λ room. exact model.Lexer-coded project.lexer-Lexer op new (hash.2 room src s same state))
+              z (sym (test ∙ eq) ∙ path)
+      | inr rest ↦ elim rest [
+          | inl line ↦
+              let op = lex-newline src s in
+              let eq : route src s a.0 ≡ write op = grind only (value, line.0) in
+              written op s old new r state line.1 (newline src s)
+                  (λ room. exact model.Lexer-coded project.lexer-Lexer op new (line.2 room src s same state))
+                  z (sym (test ∙ eq) ∙ path)
+          | inr other ↦ absurd (grind only (other, found, at, valid))
+        ]
+    ]

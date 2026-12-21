@@ -1024,6 +1024,14 @@ proof checks the end position, the token append and the reset of both
 line flags. Only a line with a token at bracket depth zero produces
 `Newline`. All other line endings produce `NonLogicalNewline`.
 
+`linked/Trivia.antt` connects both calls to the native `lex_token`
+dispatch. For a hash, CR or LF at the cursor, the proof compares
+the indexed byte, selects the corresponding extracted computation
+and checks its return against both the native result and the full
+updated state. It derives space for the token from the extracted
+write. The other paths through `lex_token` prove that the byte is
+outside these three cases.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

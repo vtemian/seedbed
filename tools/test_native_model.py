@@ -472,6 +472,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_token_dispatch_uses_the_indexed_byte_and_both_trivia_calls(self):
+        lexer = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(original)
+        native_model.lex_token(self.root)
+        linked = lexer.read_text()
+        self.assertIn("ensures model { trivia.Token source.now state.old state.new result }", linked)
+        proof = self.lib.read_text()
+        for path in ("-then-not-starts_number", "-in_err-end", "-in_34", "-then-is_quote",
+                     "-in_err-end-2", "-else-starts_name", ""):
+            self.assertIn(f"lexer-lex_token-returns{path}-clause-model known = token_model", proof)
+        self.assertEqual(proof.count("known.element-source.value known.requires known.element-source.is"), 7)
+        self.assertIn("hash.lex_comment.ensures.model", proof)
+        self.assertIn("line.lex_newline.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
+
     def test_newline_proof_uses_width_depth_and_appended_token(self):
         (self.root / "src/lexer").mkdir()
         for file in ("lexer", "lexer/cursor"):

@@ -702,6 +702,28 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_token(target):
+    evidence = dict.fromkeys(("-then-not-starts_number", "-in_err-end", "-in_34", "-then-is_quote",
+                              "-in_err-end-2", "-else-starts_name"), "(inr (inr (grind default_tactic)))")
+    branches = tuple(evidence)
+    evidence[""] = """(elim known.after-if-byte-ge48.branch [
+        | inl numeric ↦ inr (inr (grind only numeric.after-if-byte-ge48-2.branch))
+        | inr rest ↦ elim rest [
+            | inl hash ↦ inl (grind only hash.in_35.is, refl, hash.lex_comment.ensures.model)
+            | inr other ↦ elim other [
+                | inl line ↦ inr (inl (grind only line.in_10.is, refl, line.lex_newline.ensures.model))
+                | inr names ↦ inr (inr (elim names [
+                    | inl word ↦ grind only word.in_default.is
+                    | inr name ↦ grind only name.in_default.is
+                  ]))
+              ]
+          ]
+    ])"""
+    paths(target, "lexer", "lex_token", "fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
+          "Trivia", "Token", "token_model", branches, ("source.now", "state.old", "state.new"),
+          witnesses=("element-source.value", "requires", "element-source.is"), evidence=evidence)
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
@@ -721,7 +743,7 @@ def prepare(folder, result, target):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch")
+               "LexerTry", "LineStart", "Dispatch", "Trivia")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -780,6 +802,7 @@ def prepare(folder, result, target):
     emission(target)
     comments(target)
     newlines(target)
+    lex_token(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 
