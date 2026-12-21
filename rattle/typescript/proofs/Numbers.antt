@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use ThisTarget, refl, Bool, false, List, ℕ, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
 mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Numbers as rule
@@ -13,3 +13,64 @@ pub literal-digits-loop-i-preserved :
     needs.literal-digits-loop-i-preserved-goal
 literal-digits-loop-i-preserved known =
     (grind, grind, rw known.i.is (rule.more known.loop-i.invariant.2 (grind) (grind with_elements)))
+
+fast-bound : {s : List ℕ} {start base i j : ℕ} →
+    rule.Fast s start base i → rule.Fast s start base j → i ≤ j
+fast-bound {base = base} {i = i} {j = j} left right =
+    let bad : j < i → ⊥ = λ less.
+        let ten : base ≡ 10 = grind only (left, right, less) in
+        let a = left.0 ten in
+        let b = right.0 ten in
+        let before = a.0.2 j b.0.0 less in
+        let stop = b.1 (grind only (less, a.0, b.0)) in
+        grind only (before, stop) in
+    grind only (bad)
+
+fast-before : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos : ℕ} →
+    rule.Fast s start base i → rule.Prefix s start base after initial offset j code pos → i ≤ j
+fast-before a (rule.fast b) = fast-bound a b
+fast-before a (rule.more pre _ _) = grind only (fast-before a pre)
+
+prefix-bound : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    rule.Digits s start base after initial offset j d q → i ≤ j
+prefix-bound (rule.fast a) b = fast-before a b.0
+prefix-bound (rule.more pre room step) b =
+    let le = prefix-bound pre b in grind only (le, room, step, b.1)
+
+prefix-unique : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    rule.Prefix s start base after initial offset j d q → i ≡ j → code ≡ d × pos ≡ q
+prefix-unique (rule.fast _) (rule.fast _) _ = (refl, refl)
+prefix-unique (rule.fast a) (rule.more pre _ _) eq = absurd (grind only (fast-before a pre, eq))
+prefix-unique (rule.more pre _ _) (rule.fast b) eq = absurd (grind only (fast-before b pre, eq))
+prefix-unique (rule.more pre _ a) (rule.more other _ b) eq =
+    let same = prefix-unique pre other (grind only (eq)) in grind only (eq, same, a, b)
+
+pub digits-unique : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Digits s start base after initial offset i code pos →
+    rule.Digits s start base after initial offset j d q → i ≡ j × code ≡ d × pos ≡ q
+digits-unique {i = i} {j = j} a b =
+    let eq : i ≡ j = grind only (prefix-bound a.0 b, prefix-bound b.0 a) in
+    let same = prefix-unique a.0 b.0 eq in (eq, same.0, same.1)
+
+separator-issue : {start base : ℕ} {after : Bool} {i next code at d pos : ℕ} →
+    rule.Separator start base after i next code at d pos →
+    (d ≡ code × pos ≡ at) ⊎ (code ≡ 0 × ((d ≡ 6188 × pos ≡ i) ⊎ (d ≡ 6189 × pos ≡ i + 1)))
+separator-issue {start} {base} {after} {i} {next} step =
+    let leading : (i ≡ start × after ≡ false) ⊎ ¬ (i ≡ start × after ≡ false) = grind in
+    let sep : (next ≡ 95) ⊎ ¬ (next ≡ 95) = grind in
+    let digit : rule.Digit base next ⊎ ¬ (rule.Digit base next) = grind in
+    grind only (leading, sep, digit, step)
+
+pub digit-issue : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i code pos : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    start ≤ i × ((code ≡ initial × pos ≡ offset) ⊎
+        (initial ≡ 0 × start ≤ pos × ((code ≡ 6188 × pos < i) ⊎ (code ≡ 6189 × pos ≤ i))))
+digit-issue (rule.fast first) = grind only (first)
+digit-issue (rule.more pre _ step) =
+    let prior = digit-issue pre in
+    elim step [
+      | inl digit ↦ grind only (prior, digit)
+      | inr separator ↦ grind only (prior, separator-issue separator.1)
+    ]
