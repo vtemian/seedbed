@@ -43,6 +43,19 @@ theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
       rcases ib ctx next with hn | hn
       · rw [hn]; exact .inl rfl
       · rw [hn]; exact .inr rfl
+  | suffix _ _ _ ia ib =>
+    rw [eval, eval]
+    rcases ia ctx pos with he | he
+    · rw [he]; exact .inl rfl
+    rw [he]
+    split
+    · exact .inr rfl
+    next x next first hstep =>
+      split
+      · rcases ib ctx next with hn | hn
+        · rw [hn]; exact .inl rfl
+        · rw [hn]; exact .inr rfl
+      · exact .inr rfl
   | choice a b ia ib =>
     rw [eval, eval]
     rcases ia ctx pos with he | he

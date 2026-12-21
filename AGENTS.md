@@ -743,6 +743,12 @@ the list's inner byte range and controls empty lists and trailing commas
 independently. `Form.delimited` commits after the opener. Wrap it in
 `attempt` when a failed list should allow another parse.
 
+`Form.suffix` parses the head once. A predicate on the context and head
+decides whether to try the tail. Skipping it costs no scanner requests.
+Skipping and an ordinary miss both preserve the head's cursor and trace.
+Other failures propagate. The grammar graph marks only the tail's edges
+with `suffix`. See `Spec.TypeScript.Suffix` for the evaluator laws.
+
 `Initial.Cost.fileRequests` models scanner requests for one evaluation
 of `runFile`, including probes, retries, the last failed repetition and
 the EOF check. It uses the evaluator's replies to select the same branches.

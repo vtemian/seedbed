@@ -58,6 +58,19 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
       next w k ys hr =>
         cases h
         exact hs.append (ir c j hs.bounds.2 w _ ys hr)
+  case suffix _ _ _ il ir =>
+    split at h
+    · contradiction
+    next v j xs he =>
+      have hs := il c p hp v j xs he
+      split at h
+      · split at h
+        · cases h; exact hs
+        · contradiction
+        next w k ys hr =>
+          cases h
+          exact hs.append (ir c j hs.bounds.2 w _ ys hr)
+      · cases h; exact hs
   case map _ _ ih =>
     split at h
     · contradiction

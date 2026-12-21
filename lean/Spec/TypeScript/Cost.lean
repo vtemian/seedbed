@@ -17,6 +17,11 @@ def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) 
       match eval src call ctx pos a with
       | .fail _ => 0
       | .hit _ q _ => requests src call charge ctx q b
+  | _, .suffix allow head tail =>
+    requests src call charge ctx pos head +
+      match eval src call ctx pos head with
+      | .fail _ => 0
+      | .hit x q _ => if allow ctx x then requests src call charge ctx q tail else 0
   | _, .choice a b =>
     requests src call charge ctx pos a +
       match eval src call ctx pos a with
@@ -45,7 +50,7 @@ def fileRequests (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) 
 def width (len : Nat) : {α : Type} → Form Out r α → Nat
   | _, .here | _, .context => 0
   | _, .peek _ | _, .tok _ _ | _, .name _ _ | _, .ref _ => 1
-  | _, .seq a b | _, .choice a b => width len a + width len b
+  | _, .seq a b | _, .suffix _ a b | _, .choice a b => width len a + width len b
   | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a
   | _, .look a | _, .attempt a | _, .cut a => width len a
   | _, .many a => (len + 1) * width len a
@@ -61,6 +66,12 @@ theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c 
   case seq _ _ ia ib | choice _ _ ia ib =>
     rw [Nat.add_mul]
     apply Nat.add_le_add (ia ctx pos)
+    split <;> first | exact ib ctx _ | exact Nat.zero_le _
+  case suffix _ _ _ ia ib =>
+    rw [Nat.add_mul]
+    apply Nat.add_le_add (ia ctx pos)
+    split
+    · exact Nat.zero_le _
     split <;> first | exact ib ctx _ | exact Nat.zero_le _
   case tag _ _ ih => split <;> first | exact ih ctx pos | exact Nat.zero_le _
   case map _ _ ih | guard _ _ ih | look _ ih | attempt _ ih | cut _ ih => exact ih ctx pos

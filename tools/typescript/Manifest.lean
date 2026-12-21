@@ -57,6 +57,7 @@ private def stepText : Step → String
   | .attempt => "attempt"
   | .cut => "cut"
   | .many => "many"
+  | .suffix => "suffix"
 
 private def targetText : Target → String
   | .peek goal => s!"{goal.name}.peek"
@@ -78,6 +79,21 @@ example : sample (r := .jsx_attribute) ⟨"expression", by decide⟩ (.name .jsx
 example : sample (r := .statement) ⟨"expression", by decide⟩
     (.seq (.peek .normal) (.look (.peek .normal))) =
     some ["normal.peek", "look:normal.peek"] := by decide +kernel
+
+example : sample (r := .assignment_expression) ⟨"assign", by decide⟩
+    (.within .expression (.suffix (fun _ _ => false) (.ref .conditional_expression)
+      (.cut (.ref .assignment_expression)))) =
+    some ["scope(expression):conditional_expression", "scope(expression):suffix:cut:assignment_expression"] :=
+  by decide +kernel
+
+private def taggedSuffix : Form (fun _ => Token) .assignment_expression (Token × Option Token) :=
+  .suffix (fun _ _ => true)
+    (.tag ⟨"conditional", by decide⟩ (.ref .conditional_expression))
+    (.tag ⟨"assign", by decide⟩ (.ref .assignment_operator))
+
+example : ((Graph.inspect none [] taggedSuffix).toOption.map fun info =>
+    (edgesFor "conditional" info, edgesFor "assign" info)) =
+    some (["conditional_expression"], ["suffix:assignment_operator"]) := by decide +kernel
 
 example : sample (r := .statement) ⟨"expression", by decide⟩
     (.within .withStatement (.ref .expression)) =

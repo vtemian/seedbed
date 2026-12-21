@@ -50,7 +50,7 @@ theorem eval_congr {Out : Rule → Type} {r : Rule} {α : Type}
       cases h
       have he := agrees ⟨label, path, .ref s⟩ (by simp) s rfl
       rw [eval, eval, he]
-  | seq a b ia ib | choice a b ia ib =>
+  | seq a b ia ib | choice a b ia ib | suffix _ a b ia ib =>
     rw [inspect] at h
     obtain ⟨x, y, hx, hy, rfl⟩ := append_ok h
     have ha := ia hx (fun e he => agrees e (List.mem_append_left _ he)) ctx p

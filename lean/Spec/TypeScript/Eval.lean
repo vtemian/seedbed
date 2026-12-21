@@ -53,6 +53,16 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
       match eval src call ctx next b with
       | .fail reason => .fail reason
       | .hit y last rest => .hit (x, y) last (first.append rest)
+  | _, .suffix allow head tail =>
+    match eval src call ctx pos head with
+    | .fail reason => .fail reason
+    | .hit x next first =>
+      if allow ctx x then
+        match eval src call ctx next tail with
+        | .fail .miss => .hit (x, none) next first
+        | .fail reason => .fail reason
+        | .hit y last rest => .hit (x, some y) last (first.append rest)
+      else .hit (x, none) next first
   | _, .map f a =>
     match eval src call ctx pos a with
     | .fail reason => .fail reason

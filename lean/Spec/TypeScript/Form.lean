@@ -19,6 +19,8 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | ref (r : Rule) : Form Out owner (Out r)
   | within {α} (scope : Scope) (a : Form Out owner α) : Form Out owner α
   | seq {α β} (a : Form Out owner α) (b : Form Out owner β) : Form Out owner (α × β)
+  | suffix {α β} (allow : Context → α → Bool) (head : Form Out owner α)
+      (tail : Form Out owner β) : Form Out owner (α × Option β)
   | map {α β} (f : α → β) (a : Form Out owner α) : Form Out owner β
   | tag {α} (name : Alternative owner) (a : Form Out owner α) : Form Out owner α
   | guard {α} (f : Context → α → Bool) (a : Form Out owner α) : Form Out owner α
