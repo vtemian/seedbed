@@ -58,6 +58,7 @@ pub mod TypeEntry
 pub mod EntryReplay
 pub mod TypeArguments
 pub mod AnnotationRules
+pub mod DocRules
 pub mod Types
 pub mod TypeStart
 pub mod Binary
@@ -173,4 +174,5 @@ pub mod SuffixAgreement
 pub mod ChainProof
 pub mod ArgumentReplay
 pub mod AnnotationReplay
+pub mod DocReplay
 pub mod Induction

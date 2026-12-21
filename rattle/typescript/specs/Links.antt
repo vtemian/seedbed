@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocParameterCalls
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use ProbeCalls, TypeItemCalls, TypeArgumentCalls
 pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
@@ -1157,23 +1159,6 @@ ReferenceCalls (modules.reference-end pre (inl _) _) = ReferenceSourceCalls pre.
 ReferenceCalls (modules.reference-end {p} {x} pre (inr _) _) =
     both (ReferenceSourceCalls pre.1) (one (type-arguments p x (Ok tt)))
 
-abbrev pub DocPrefixCalls : {a p : Parser} → ty.DocPrefix a p → Calls
-DocPrefixCalls (ty.doc-open _ _ _) = empty
-DocPrefixCalls (ty.doc-more {p} {x} pre _ _ _ _) =
-    both (DocPrefixCalls pre) (one (doc-parameter p x (Ok tt)))
-
-abbrev pub DocListCalls : {a p : Parser} → ty.DocList a p → Calls
-DocListCalls (ty.doc-end pre _) = DocPrefixCalls pre
-DocListCalls (ty.doc-final {p} {b} pre _ _ _) = both (DocPrefixCalls pre) (one (doc-parameter p b (Ok tt)))
-
-abbrev pub DocFunctionCalls : {m : Mark} {a b : Parser} {r : Step} → ty.DocFunction m a b r → Calls
-DocFunctionCalls (ty.doc-no-open _ _ _) = empty
-DocFunctionCalls (ty.doc-failed {p} {b} {e} pre _ _) = both (DocPrefixCalls pre) (one (doc-parameter p b (Err e)))
-DocFunctionCalls (ty.doc-stalled {p} {x} pre _ _ _ _ _) = both (DocPrefixCalls pre) (one (doc-parameter p x (Ok tt)))
-DocFunctionCalls (ty.doc-no-close items _) = DocListCalls items
-DocFunctionCalls (ty.doc-result {p} {q} {x} {r = r} items _ _ _) =
-    both (DocListCalls items) (one (annotation true true q x r))
-
 abbrev pub NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
     modules.NamedBase modules.NamedSyntax m a b r → Calls
 NamedCalls {a} d =
@@ -1285,15 +1270,6 @@ SeparatedCalls collect (joins.done pre item _ _) = both (TypePrefixCalls collect
 abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls
 UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
-
-abbrev DocValueCalls : {a b : Parser} {r : Step} → ty.DocValue a b r → Calls
-DocValueCalls (ty.missing-value _ d) = ReturnCalls d
-DocValueCalls (ty.parameter-value _ d _ _ _) = ReturnCalls d
-
-abbrev DocParameterCalls : {a b : Parser} {r : Step} → ty.DocParameter a b r → Calls
-DocParameterCalls (ty.doc-invalid _ _) = empty
-DocParameterCalls (ty.doc-colon _ _ _ _) = empty
-DocParameterCalls (ty.doc-item {p} {x} {r = r} _ _ _) = unless p.token.kind 144 (one (doc-value p x r))
 
 abbrev ParameterCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.ParameterRun mode a b r → Calls
 ParameterCalls {a = a} (sigs.modifier-error {b} {e} _) = one (modifiers false a b (Err e))

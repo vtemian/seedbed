@@ -552,7 +552,7 @@ the missing-operand proof.
 calls, pairs and calls that depend on a premise. [TemplateReplay](specs/TemplateReplay.antt)
 applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
-the earlier calls on that path broke the proof. 5 of 54 steps have
+the earlier calls on that path broke the proof. 7 of 54 steps have
 this proof. The remaining steps and composition over recursive runs
 are open. This count is separate from the fixed-cap agreement proof.
 
@@ -581,6 +581,12 @@ call into the larger budget. Dropping that call broke the rollback proof.
 is a return annotation. It also transports assertions and alias values.
 Forcing conditional types on broke agreement. Treating a failed predicate
 type as unconditionally ordinary broke replay.
+
+[DocReplay](specs/DocReplay.antt) covers `doc-value` and `doc-parameter`.
+The JSDoc function type retains earlier parameters when a later one
+fails, including rest markers, receivers and optional wrappers.
+A module path skips the ordinary value call. Requiring it on that
+branch broke replay.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
