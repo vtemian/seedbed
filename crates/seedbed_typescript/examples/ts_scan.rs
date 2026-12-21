@@ -16,14 +16,14 @@ use seedbed_typescript::{
     replay_template_unit, replay_unit, scan, scan_bigint, scan_binary_integer,
     scan_contextual_punctuator, scan_contextual_word, scan_decimal_integer, scan_digits,
     scan_division_punctuator, scan_exponent, scan_fraction, scan_hex_integer, scan_identifier_name,
-    scan_identifier_part, scan_identifier_start, scan_jsx_identifier, scan_keyword,
-    scan_legacy_integer, scan_line_terminator_sequence, scan_no_substitution_template,
-    scan_numeric_literal, scan_octal_integer, scan_optional_chain_punctuator,
-    scan_private_identifier, scan_punctuator, scan_regexp_body, scan_regexp_class,
-    scan_regexp_escape, scan_regexp_flags, scan_regexp_literal, scan_source_character,
-    scan_string_literal, scan_template_escape, scan_template_head, scan_template_middle,
-    scan_template_tail, scan_type_close, scan_type_open, scan_type_prefix, scan_unicode_escape,
-    scan_utf8_sequence, validate_utf8,
+    scan_identifier_part, scan_identifier_start, scan_jsx_attribute_string, scan_jsx_delimiter,
+    scan_jsx_identifier, scan_jsx_text, scan_keyword, scan_legacy_integer,
+    scan_line_terminator_sequence, scan_no_substitution_template, scan_numeric_literal,
+    scan_octal_integer, scan_optional_chain_punctuator, scan_private_identifier, scan_punctuator,
+    scan_regexp_body, scan_regexp_class, scan_regexp_escape, scan_regexp_flags,
+    scan_regexp_literal, scan_source_character, scan_string_literal, scan_template_escape,
+    scan_template_head, scan_template_middle, scan_template_tail, scan_type_close, scan_type_open,
+    scan_type_prefix, scan_unicode_escape, scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -673,6 +673,24 @@ fn punctuator_field(hit: Option<(TokenKind, usize)>) -> String {
     }
 }
 
+fn jsx_row(bytes: &[u8], pos: usize) -> String {
+    let delimiter = punctuator_field(scan_jsx_delimiter(bytes, pos));
+    let attribute = match scan_jsx_attribute_string(bytes, pos) {
+        Ok(Some(Span { start, stop })) => format!("{start}:{stop}"),
+        Ok(None) => String::from("none"),
+        Err(error) => diagnostic(error),
+    };
+    let text = match scan_jsx_text(bytes, pos) {
+        Ok(Some(item)) => {
+            let Span { start, stop } = item.span;
+            format!("{start}:{stop}:{}", u8::from(item.all_white_spaces))
+        }
+        Ok(None) => String::from("none"),
+        Err(error) => diagnostic(error),
+    };
+    format!("{delimiter}\t{attribute}\t{text}")
+}
+
 fn punctuation_row(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> String {
     [
         punctuator_field(scan_punctuator(bytes, pos, mode)),
@@ -764,6 +782,7 @@ fn main() -> io::Result<()> {
     let utf8 = env::args_os().skip(1).eq(["utf8"]);
     let unit = env::args_os().skip(1).eq(["unit"]);
     let names = env::args_os().skip(1).eq(["names"]);
+    let jsx = env::args_os().skip(1).eq(["jsx"]);
     let digits = env::args_os().skip(1).eq(["digits"]);
     let prefixed = env::args_os().skip(1).eq(["prefixed"]);
     let decimal_mode = env::args_os().skip(1).eq(["decimal"]);
@@ -773,11 +792,11 @@ fn main() -> io::Result<()> {
     let templates = env::args_os().skip(1).eq(["templates"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
     let numeric = digits || prefixed || decimal_mode || numbers;
-    if !(has_mode || utf8 || unit || names || numeric || strings || regex || templates || line_mode)
-    {
+    let literals = numeric || strings || regex || templates;
+    if !(has_mode || utf8 || unit || names || jsx || literals || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|regex|templates|scan|punct|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|jsx|digits|prefixed|decimal|numbers|strings|regex|templates|scan|punct|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -824,6 +843,8 @@ fn main() -> io::Result<()> {
             unit_row(&bytes, pos)
         } else if names {
             names_row(&bytes, pos)?
+        } else if jsx {
+            jsx_row(&bytes, pos)
         } else if digits {
             digits_row(&bytes, pos)
         } else if prefixed {
@@ -846,11 +867,22 @@ fn main() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Goal, LexError, Mode, diagnostic, scan, scan_row, scan_string_literal, string_value,
-        template_value, templates_row,
+        Goal, LexError, Mode, diagnostic, jsx_row, scan, scan_row, scan_string_literal,
+        string_value, template_value, templates_row,
     };
     use seedbed_typescript::{Span, StringQuote, TokenFlags, scan_template_head};
     use std::io::ErrorKind;
+
+    #[test]
+    fn jsx_columns_report_each_reader_at_the_same_byte() {
+        assert_eq!(jsx_row(b"x</", 1), "lessSlash:3\tnone\tnone");
+        assert_eq!(jsx_row(b"x'v'{", 1), "none\t1:4\t1:4:0");
+        assert_eq!(jsx_row(b"x \n<", 1), "none\tnone\t1:3:1");
+        assert_eq!(
+            jsx_row(b"x'>", 1),
+            "none\tunterminatedString:3\tunexpectedJsxGreater:2"
+        );
+    }
 
     #[test]
     fn template_replay_requires_both_delimiters_and_whole_units() {

@@ -49,6 +49,7 @@ make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean
 make ts-punct    # compare punctuation spellings, adjacent pairs and contextual splits
 make ts-regex    # compare regular expression boundaries, classes, escapes and flags
 make ts-templates # compare template fragments, escape errors, raw spans and cooked values
+make ts-jsx       # compare JSX child delimiters, text, whitespace flags and raw attributes
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -101,7 +102,7 @@ after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
 `make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-strings`,
-`ts-punct`, `ts-regex`, `ts-templates`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`ts-punct`, `ts-regex`, `ts-templates`, `ts-jsx`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -330,6 +331,14 @@ raw bytes through the first matching quote. Escapes and entities keep their
 spelling, and line breaks are legal. With a space or comment before the
 quote the compiler falls back to ordinary string scanning.
 `tools/typescript/probe_jsx_attributes.mjs` checks both values and spans.
+
+`make ts-jsx` compares Lean and Rust with the compiler in both dialects.
+Each request checks the delimiter kind and end, the raw quoted span,
+the child text span and whitespace flag, or the first error and byte offset.
+Malformed bytes and invalid positions go directly to Lean and Rust.
+`jsx_text_boundary` proves that a successful Rust read stops before the
+next child delimiter or at EOF. `jsx_text_error` identifies the first
+failing step after a sequence of valid characters.
 
 The independent identifier data in `Spec.TypeScript.Lexical.UnicodeData` comes from
 [Unicode 15.1.0 DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt)

@@ -1,4 +1,6 @@
 import Spec.TypeScript.Lexical.IdentifierUnit
+import Spec.TypeScript.Lexical.JsxAttributeString
+import Spec.TypeScript.Lexical.JsxText
 import Spec.TypeScript.Lexical.KeywordToken
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Projection
@@ -224,6 +226,15 @@ private def punctuatorField : Option PunctuatorHit → String
   | some (kind, stop) => s!"{kind.name}:{stop}"
   | none => "none"
 
+def jsxQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  let span (s : Span) := s!"{s.start}:{s.stop}"
+  let child (t : JsxText) := s!"{span t.span}:{t.allWhiteSpaces.toNat}"
+  return String.intercalate "\t" [
+    punctuatorField (jsxDelimiter src pos),
+    readerField span (jsxAttributeString src pos),
+    readerField child (jsxText src pos)]
+
 private def punctuationRow (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : String :=
   let endField (p : Option Nat) := (p.map toString).getD "none"
   String.intercalate "\t" [
@@ -257,8 +268,9 @@ def main (args : List String) : IO Unit := do
     | ["numbers"] => pure numbersQuery
     | ["strings"] => pure stringsQuery
     | ["templates"] => pure templatesQuery
+    | ["jsx"] => pure jsxQuery
     | ["regex"] => pure regexQuery
     | _ => throw (IO.userError
-        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers, strings, templates or regex")
+        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers, strings, templates, jsx or regex")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))
