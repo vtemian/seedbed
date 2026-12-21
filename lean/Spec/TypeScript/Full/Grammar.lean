@@ -14,10 +14,10 @@ abbrev Value (r : Rule) := Initial.ResultKind.interpret Node Delimited (Initial.
 
 abbrev Body (r : Rule) := Form Value r
 
-private def written {r : Rule} (label : Alternative r) : Body r Terminator :=
+def written {r : Rule} (label : Alternative r) : Body r Terminator :=
   .tag label (.map (fun t => .written t.span) (.tok .normal .semicolon))
 
-private def inserted {r : Rule} (label : Alternative r) (site : SemicolonSite) (why : Insertion) :
+def inserted {r : Rule} (label : Alternative r) (site : SemicolonSite) (why : Insertion) :
     Body r Terminator :=
   .tag label (.map (fun (p, _) => .inserted p why)
     (.seq .here (.guard (fun _ t => decide (insertion site t = some why)) (.peek .normal))))

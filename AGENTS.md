@@ -713,8 +713,11 @@ preceding line break, including one in a block comment. After `do … while`,
 positions in a classic `for` header require a written semicolon.
 
 The comparison supplies the byte where the enclosing production finishes
-its operand. It checks the full grammar's reply and committed tokens against
-`Initial.termination` and the compiler's statement or delimiter boundaries.
+its operand. It checks the grammar's result against the compiler's statement
+or delimiter boundaries. `Full.termination_exact` proves that every non-exhausted
+call agrees with `Initial.termination` and the expected token and rule traces,
+including on a miss or scanner failure. `Full.implicit_termination` proves
+that insertion leaves the cursor unchanged and contributes no tokens.
 The compiler parses a line break before `=>` and reports TS1200 later.
 After `throw`, a line break can leave a zero-width operand with later TS1142.
 
