@@ -444,7 +444,7 @@ pub(super) fn initializer(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_binding(p: &mut Parser) -> Step
-    ensures derivation { sigs.Binding sigs.target p.old p.new result }
+    ensures derivation { links.Binding sigs.target p.old p.new result }
     ensures start { sigs.BindingName p.old p.new result }
     ensures pattern { predict.Pattern p.old → predict.Bound p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
@@ -511,7 +511,7 @@ fn element_start(array: bool, k: usize) -> bool
 
 #[total]
 fn binding_element(p: &mut Parser, array: bool) -> Step
-    ensures derivation { sigs.Binding (sigs.element array) p.old p.new result }
+    ensures derivation { links.Binding (sigs.element array) p.old p.new result }
     ensures start { sigs.ElementHead array p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -535,7 +535,7 @@ fn binding_element(p: &mut Parser, array: bool) -> Step
             parse_binding(p)?;
         }
     }
-    prove! { sigs.Binding (sigs.selected array) args.p.old p.old (Ok tt) };
+    prove! { links.Binding (sigs.selected array) args.p.old p.old (Ok tt) };
     initializer(p)?;
     p.finish(item, BINDING_ELEMENT);
     Ok(())

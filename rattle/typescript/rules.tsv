@@ -23,8 +23,8 @@ parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	composition	derivation=Links.PropertyName	Nested type and declaration bodies and contextual rescans
 initializer	composition	derivation=Links.Initializer	Recursive operand alternatives outside linked dispatch and caller flags
-parse_binding	composition	start=Signatures.BindingName,derivation=Signatures.Binding	Assignment operands and computed name expressions
-binding_element	composition	start=Signatures.ElementHead,derivation=Signatures.Binding	Assignment operands and computed name expressions
+parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	Nested expression grammar and computed property rescans
+binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	Nested expression grammar and computed property rescans
 parse_parameter	composition	derivation=Links.Parameter	Decorators, binding patterns and nested type completeness
 parse_parameters	composition	derivation=Links.Parameters	Binding and decorator children inside individual parameters
 parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch

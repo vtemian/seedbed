@@ -43,6 +43,7 @@ pub data Goal : Type 0 where
     namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
     class : Mark → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
+    destructure : sigs.BindingPart → Parser → Parser → Step → Goal
     binding-variable : Bool → Parser → Parser → Step → Goal
     variable-statement : Parser → Parser → Step → Goal
     variables : Bool → Parser → Parser → Step → Goal
@@ -182,6 +183,7 @@ Local (export-statement m a b r) = modules.Export m a b r
 Local (namespace-body m k a b r) = forms.Module m k a b r
 Local (class m expr exported a b r) = classes.Class m expr exported a b r
 Local (decorated-class a b r) = methods.Decorated a b r
+Local (destructure part a b r) = sigs.Binding part a b r
 Local (binding-variable allow a b r) = decl.Variable allow a b r
 Local (variable-statement a b r) = forms.VariableStatement a b r
 Local (variables loop a b r) = decl.Variables loop a b r
@@ -501,6 +503,37 @@ SelectionCalls (forms.statement-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _ _)
     both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
 SelectionCalls (forms.clause-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _) = one (clause g c k a p)
 SelectionCalls (forms.case-close {g} {m} {a} {p} _ _ _ _) = one (cases g a p)
+
+abbrev PatternItem : Parser → Parser → Parser → Step → Calls
+PatternItem a p x r =
+    both (one (destructure sigs.items a p (Ok tt))) (one (destructure (sigs.element (sigs.arrayMode a)) p x r))
+
+abbrev DestinationCalls : {array : Bool} {a x : Parser} → sigs.Destination array a x → Calls
+DestinationCalls {array} dest = provided (array ≡ false) (λ obj.
+    let key = dest.1 obj in one (property-name key.0 key.1 (Ok tt)))
+
+abbrev pub BindingCalls : {part : sigs.BindingPart} {a b : Parser} {r : Step} → sigs.Binding part a b r → Calls
+BindingCalls (sigs.simple _ _) = empty
+BindingCalls (sigs.depth-error _ _ _) = empty
+BindingCalls (sigs.opened _ _ _ _) = empty
+BindingCalls (sigs.another {a} {p} {x} _ _ _ _ _) = PatternItem a p x (Ok tt)
+BindingCalls (sigs.stopped {a} {p} _ _ _) = one (destructure sigs.items a p (Ok tt))
+BindingCalls (sigs.last-item {a} {p} {x} _ _ _ _ _) = PatternItem a p x (Ok tt)
+BindingCalls (sigs.stalled-item {a} {p} {x} _ _ _ _ _ _) = PatternItem a p x (Ok tt)
+BindingCalls (sigs.item-error {a} {p} {b} {e} _ _ _) = PatternItem a p b (Err e)
+BindingCalls (sigs.invalid-element _ _) = empty
+BindingCalls (sigs.omitted _ _ _) = empty
+BindingCalls (sigs.key-error {p} {b} {e} _ _ _) = one (property-name p b (Err e))
+BindingCalls (sigs.colon-error {p} {q} _ _ _ _) = one (property-name p q (Ok tt))
+BindingCalls (sigs.nested-error {x} {b} {e} dest _) =
+    both (DestinationCalls dest) (one (destructure sigs.target x b (Err e)))
+BindingCalls (sigs.nested {x} {b} dest _) =
+    both (DestinationCalls dest) (one (destructure sigs.target x b (Ok tt)))
+BindingCalls (sigs.shorthand {p} {b} _ _ _) = one (property-name p b (Ok tt))
+BindingCalls (sigs.initializer-error {array} {a} {x} {b} {e} _ _) =
+    both (one (destructure (sigs.selected array) a x (Ok tt))) (one (initialize x b (Err e)))
+BindingCalls (sigs.initialized {array} {a} {x} {y} _ _ _) =
+    both (one (destructure (sigs.selected array) a x (Ok tt))) (one (initialize x y (Ok tt)))
 
 abbrev pub VariableCalls : {allow : Bool} {a b : Parser} {r : Step} → decl.Variable allow a b r → Calls
 VariableCalls (decl.private-name _ _) = empty
@@ -1260,6 +1293,7 @@ Needs (export-statement _ _ _ _) d g = Need (ExportCalls d) g
 Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
 Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
 Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
+Needs (destructure _ _ _ _) d g = Need (BindingCalls d) g
 Needs (binding-variable _ _ _ _) d g = Need (VariableCalls d) g
 Needs (variable-statement a b r) d g = g ≡ VariableList {a = a} {b = b} r d
 Needs (variables _ _ _ _) d g = Need (ListVariables d) g
@@ -2048,6 +2082,13 @@ checked-cases d calls = node d (supply (CasesCalls d) calls)
 pub checked-clause : {g c : Mark} {k : ℕ} {a b : Parser} →
     (d : forms.Derive (forms.clause g c k) a b (Ok tt)) → Satisfied (ClauseCalls d) → Run (clause g c k a b)
 checked-clause d calls = node d (supply (ClauseCalls d) calls)
+
+abbrev pub Binding : sigs.BindingPart → Parser → Parser → Step → Type 0
+Binding part a b r = sigs.Binding part a b r × Run (destructure part a b r)
+
+pub checked-binding : {part : sigs.BindingPart} {a b : Parser} {r : Step} →
+    (d : sigs.Binding part a b r) → Satisfied (BindingCalls d) → Binding part a b r
+checked-binding d calls = (d, node d (supply (BindingCalls d) calls))
 
 pub checked-variable : {allow : Bool} {a b : Parser} {r : Step} →
     (d : decl.Variable allow a b r) → Satisfied (VariableCalls d) → Run (binding-variable allow a b r)
