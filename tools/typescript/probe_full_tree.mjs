@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains,
+  expressionErrors, awaits, yields, yieldChains, bindings,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -420,6 +420,68 @@ for (const { name, text, context, tree, trace, marks } of yieldChains) {
 }
 assert.equal(missingChains.size, 0, `Missing yield chains for ${[...missingChains].join(', ')}`)
 
+const bindingIds = new Set([
+  'binding_name.identifier', 'binding_name.array', 'binding_name.object',
+  'array_binding_pattern.brackets', 'object_binding_pattern.braces',
+  'binding_element.item', 'binding_element.elision', 'binding_property.shorthand',
+  'binding_property.renamed', 'rest_binding.dots', 'initializer.equal',
+])
+const missingBindings = new Set([...bindingIds, 'loop', 'async', 'error'].flatMap(id => [id + '.ts', id + '.tsx']))
+for (const { name, text, tree, trace, marks, code, start } of bindings) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const ext = name.slice(name.lastIndexOf('.'))
+  if (code) {
+    const [first] = file.parseDiagnostics
+    assert.equal(first?.code, code, text)
+    assert.equal(view.offset(first.start), start, text)
+    missingBindings.delete('error' + ext)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [outer] = file.statements
+  const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
+  const loop = ts.isForStatement(stmt)
+  const node = (loop ? stmt.initializer : stmt.declarationList).declarations[0].name
+  assert.equal(node.flags & (ts.NodeFlags.DisallowInContext | AwaitContext),
+    loop ? ts.NodeFlags.DisallowInContext : stmt === outer ? 0 : AwaitContext, text)
+  if (loop || stmt !== outer) missingBindings.delete((loop ? 'loop' : 'async') + ext)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  for (const [goal, row] of trace) assert.equal(goal, row.startsWith('regex\t') ? 'regex' : 'normal', text)
+  const expected = []
+  function visit(n, index, siblings) {
+    function mark(id, end = n.end) {
+      expected.push([id, view.offset(n.pos), view.offset(end)])
+      missingBindings.delete(id + ext)
+    }
+    if (ts.isArrayBindingPattern(n)) {
+      mark('binding_name.array')
+      mark('array_binding_pattern.brackets')
+    } else if (ts.isObjectBindingPattern(n)) {
+      mark('binding_name.object')
+      mark('object_binding_pattern.braces')
+    } else if (ts.isBindingElement(n)) {
+      if (ts.isArrayBindingPattern(n.parent)) mark('binding_element.item')
+      else mark(n.propertyName ? 'binding_property.renamed' : 'binding_property.shorthand')
+    } else if (ts.isOmittedExpression(n) && ts.isArrayBindingPattern(n.parent)) {
+      const comma = siblings[index + 1]
+      assert.equal(comma?.kind, k.CommaToken, text)
+      mark('binding_element.elision', comma.end)
+    } else if (ts.isBindingElement(n.parent)) {
+      if (n === n.parent.dotDotDotToken) mark('rest_binding.dots')
+      if (n.kind === k.EqualsToken) mark('initializer.equal', n.parent.initializer.end)
+      if (n === n.parent.name && (n.parent.propertyName || ts.isArrayBindingPattern(n.parent.parent))) {
+        mark('binding_name.identifier')
+      }
+    } else if (n === node) mark('binding_name.identifier')
+    if (!ts.isToken(n)) n.getChildren(file).forEach(visit)
+  }
+  visit(node)
+  assert.deepEqual(marks.filter(([id]) => bindingIds.has(id)), expected, text)
+}
+assert.equal(missingBindings.size, 0, `Missing bindings for ${[...missingBindings].join(', ')}`)
+
 const roles = new Map([
   ['identifier_reference', s => s.expression],
   ['binding_identifier', s => s.declarationList?.declarations[0]?.name],
@@ -615,4 +677,5 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
-  `${contexts.length} contexts, checked ${expressionErrors.length} expression errors, rejected ${mutations} mutations`)
+  `${bindings.length} bindings and ${contexts.length} contexts, checked ${expressionErrors.length} expression errors, ` +
+  `rejected ${mutations} mutations`)

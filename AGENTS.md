@@ -149,10 +149,11 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 141 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 152 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, arrays, objects, spreads, calls, computed property names, updates, unary and binary
-expressions, grouping, comma expressions, assignments, conditionals and yield. Eleven alternatives have both
+primary expression atoms, arrays, objects, spreads, calls, computed property names, binding patterns,
+updates, unary and binary expressions, grouping, comma expressions, assignments, conditionals
+and yield. Eleven alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 458 alternatives across 125 rules, including the lexical rules and the duplicate
@@ -160,7 +161,7 @@ JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for methods, accessors, bindings
+The inventory includes pending alternatives for methods, accessors
 and templates. Array and binding elements can be
 elisions. Call arguments cannot. The `array_elements` and `property_list`
 results contain the inner list. The `arguments` result also retains the
@@ -825,6 +826,16 @@ property values allow `in`. Object spreads inherit the outer restriction.
 `propertyList_order` applies `commaItems_order` to show strict separation
 of member spans given containment of each member in its consumed range.
 Modifiers, methods and accessors still need their own rules.
+
+`Full.bindingName` accepts binding identifiers and nested array or
+object patterns. In `{x, k: y}` the first element has no separate
+property name. The second keeps `k` and `y` as distinct children.
+`Node.binding_inj` shows that the rest token, property name, binding
+name and initializer can be recovered independently. Holes have no
+binding fields. Both patterns allow `in` within the list, even when
+the pattern itself occurs in a `for` initializer. A rest element
+can have a default or trailing comma in the raw tree. Restrictions
+on their use belong to the later checks.
 
 `Full.BinaryOp` pairs each of the 42 binary operator tokens with a
 distinct tree kind, including assignment and comma. The probe scans

@@ -6,7 +6,7 @@ annotation.colon	ts,tsx	43	initial	normal.colon,type
 argument.assignment	ts,tsx	26	full	scope(allowIn):scope(expression):assignment_expression
 argument.spread	ts,tsx	26	full	scope(allowIn):scope(expression):spread_element
 arguments.parentheses	ts,tsx	26	full	normal.leftParen,cut:argument,cut:many:normal.comma,cut:many:argument,cut:normal.comma,cut:normal.rightParen
-array_binding_pattern.brackets	ts,tsx	24	pending	-
+array_binding_pattern.brackets	ts,tsx	24	full	normal.leftBracket,cut:scope(allowIn):many:binding_element,cut:scope(allowIn):many:suffix:cut:normal.comma,cut:scope(allowIn):many:suffix:cut:look:normal.rightBracket,cut:normal.rightBracket
 array_element.assignment	ts,tsx	23	full	assignment_expression
 array_element.elision	ts,tsx	23	full	normal.comma
 array_element.spread	ts,tsx	23	full	spread_element
@@ -42,14 +42,14 @@ bigint.decimal	ts,tsx	9	lexical	-
 bigint.hex	ts,tsx	9	lexical	-
 bigint.octal	ts,tsx	9	lexical	-
 binary_integer.prefix	ts,tsx	9	lexical	-
-binding_element.elision	ts,tsx	24	pending	-
-binding_element.item	ts,tsx	24	pending	-
+binding_element.elision	ts,tsx	24	full	normal.comma
+binding_element.item	ts,tsx	24	full	rest_binding,cut:binding_name,binding_name,initializer
 binding_identifier.name	ts,tsx	22	full	normal.ordinaryName
-binding_name.array	ts,tsx	24	pending	-
-binding_name.identifier	ts,tsx	24	pending	-
-binding_name.object	ts,tsx	24	pending	-
-binding_property.renamed	ts,tsx	24	pending	-
-binding_property.shorthand	ts,tsx	24	pending	-
+binding_name.array	ts,tsx	24	full	array_binding_pattern
+binding_name.identifier	ts,tsx	24	full	binding_identifier
+binding_name.object	ts,tsx	24	full	object_binding_pattern
+binding_property.renamed	ts,tsx	24	full	rest_binding,cut:property_name,property_name,cut:normal.colon,cut:binding_name,initializer
+binding_property.shorthand	ts,tsx	24	full	rest_binding,binding_identifier,guard:look:normal.colon,initializer
 bitwise_and.and	ts,tsx	30	full	many:normal.ampersand,many:cut:equality
 bitwise_and.operand	ts,tsx	30	full	equality
 bitwise_or.operand	ts,tsx	30	full	bitwise_xor
@@ -147,7 +147,7 @@ identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
 import_head.angle	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 import_head.arguments	ts,tsx	22	full	normal.kwImport,guard:normal.peek
-initializer.equal	ts,tsx	24	pending	-
+initializer.equal	ts,tsx	24	full	normal.equal,cut:assignment_expression
 jsx_attribute.expression	tsx	62	initial	jsxTag.propertyName,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
 jsx_attribute_string.double	tsx	14	lexical	-
 jsx_attribute_string.single	tsx	14	lexical	-
@@ -254,7 +254,7 @@ numeric_literal.decimal	ts,tsx	9	lexical	-
 numeric_literal.hex	ts,tsx	9	lexical	-
 numeric_literal.leading_dot	ts,tsx	9	lexical	-
 numeric_literal.octal	ts,tsx	9	lexical	-
-object_binding_pattern.braces	ts,tsx	24	pending	-
+object_binding_pattern.braces	ts,tsx	24	full	normal.leftBrace,cut:scope(allowIn):binding_property,cut:scope(allowIn):many:normal.comma,cut:scope(allowIn):many:binding_property,cut:scope(allowIn):normal.comma,cut:normal.rightBrace
 object_literal.braces	ts,tsx	23	full	normal.leftBrace,cut:normal.peek,cut:property_list,cut:normal.rightBrace
 octal_integer.prefix	ts,tsx	9	lexical	-
 optional_chain_punctuator.question_dot	ts,tsx	11	lexical	-
@@ -364,7 +364,7 @@ relational.less	ts,tsx	30	full	many:normal.less,many:cut:shift
 relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	pending	-
-rest_binding.dots	ts,tsx	24	pending	-
+rest_binding.dots	ts,tsx	24	full	normal.ellipsis
 shift.left	ts,tsx	30	full	many:normal.leftShift,many:cut:additive
 shift.operand	ts,tsx	30	shared	multiplicative|additive
 shift.right	ts,tsx	30	shared	many:normal.rightShift,many:cut:multiplicative|many:normal.rightShift,many:cut:additive

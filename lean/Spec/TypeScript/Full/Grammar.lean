@@ -1,5 +1,6 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.Array
+import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Yield
@@ -58,6 +59,13 @@ def grammar : Grammar Value
   | .property_list => some propertyList
   | .property => some property
   | .computed_name => some computedName
+  | .binding_name => some bindingName
+  | .array_binding_pattern => some arrayBindingPattern
+  | .object_binding_pattern => some objectBindingPattern
+  | .binding_element => some bindingElement
+  | .binding_property => some bindingProperty
+  | .rest_binding => some restBinding
+  | .initializer => some initializer
   | .argument => some argument
   | .arguments => some arguments
   | .property_name => some propertyName
@@ -86,8 +94,9 @@ def grammar : Grammar Value
 def ranks : Ranks where
   rank := fun
     | .terminator | .super_expression | .identifier_or_keyword => 1
-    | .primary_expression | .property_name => 1
+    | .primary_expression | .property_name | .binding_name => 1
     | .do_while_terminator | .left_hand_side | .property => 2
+    | .binding_element | .binding_property => 2
     | .update_expression | .property_list => 3
     | .unary_expression => 4
     | .exponentiation_expression => 5

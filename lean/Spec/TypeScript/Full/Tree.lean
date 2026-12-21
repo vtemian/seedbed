@@ -48,6 +48,7 @@ inductive Kind where
   | yieldExpression | spreadElement
   | objectLiteralExpression | computedPropertyName | propertyAssignment
   | shorthandPropertyAssignment | spreadAssignment | exclamationToken
+  | arrayBindingPattern | objectBindingPattern | bindingElement | dotDotDotToken
   | asteriskAsteriskToken | asteriskToken | slashToken | percentToken | plusToken | minusToken
   | lessThanLessThanToken | greaterThanGreaterThanToken | greaterThanGreaterThanGreaterThanToken
   | lessThanToken | greaterThanToken | lessThanEqualsToken | greaterThanEqualsToken
@@ -94,7 +95,7 @@ def Kind.layout : Kind → List Slot
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
-  | .declareKeyword | .omittedExpression | .exclamationToken => []
+  | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []
   | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]
   | .bigIntLiteral => [.derived "text" .bigint]
@@ -116,7 +117,9 @@ def Kind.layout : Kind → List Slot
      .optional "equalsToken", .optional "objectAssignmentInitializer"]
   | .typeAliasDeclaration =>
     [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .child "type"]
-  | .tupleType => [.many "elements"]
+  | .tupleType | .arrayBindingPattern | .objectBindingPattern => [.many "elements"]
+  | .bindingElement =>
+    [.optional "dotDotDotToken", .optional "propertyName", .child "name", .optional "initializer"]
   | .namedTupleMember =>
     [.optional "dotDotDotToken", .child "name", .optional "questionToken", .child "type"]
   | .functionDeclaration =>

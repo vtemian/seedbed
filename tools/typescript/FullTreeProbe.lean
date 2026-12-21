@@ -343,6 +343,38 @@ private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Js
           ("tree", ← treeJson src n), ("trace", toJson trace)])
   return cases
 
+private def bindingCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["x", "[]", "{}", "{a: [b=1,,...r], [k]:x}", "{a, b=1,...c,}",
+                "[ /*π*/ , ...r /*a*/ = 1, ]", "[...[x,y]]", "{#x:y,1n:x,if:z}",
+                "{[a,b]:[π=/x/g], ...r}", "[{a:b=1},,]", "{...a:b=1}"]
+  let errors := [("[x=]", 1109), ("{a=}", 1109), ("{x:}", 1003), ("[...]", 1003)]
+  for ext in ["ts", "tsx"] do
+    let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
+    for (before, after, ctx, tests) in
+        [("const", "=v;", root, plain.map (·, 0) ++ errors),
+         ("for(const", "=v;;);", root.enter .disallowIn,
+          [("[a = x in y, {b:c}]", 0), ("{[x in y]: a = b in c}", 0)]),
+         ("async function f(){const", "=v;}", root.enter (.functionBody .asyncFunction),
+          [("{await, x=await z}", 0), ("[await, y=await /x/g]", 0)])] do
+      for (input, code) in tests do
+        let name := s!"binding{cases.size}.{ext}"
+        let head := before ++ " /*🍐*/ " ++ input
+        let text := head ++ after
+        let src := Spec.Lexical.utf8_text text
+        let result := Initial.run grammar src (ranks.fuel src) .binding_name ctx before.toUTF8.size
+        let fields ← match result with
+          | .hit n stop tr => do
+            unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+          | .fail (.syntaxError p) => do
+            if code == 0 then throw (IO.userError text)
+            pure [("code", toJson code), ("start", toJson p)]
+          | _ => throw (IO.userError s!"Unexpected binding result in {text}")
+        cases := cases.push (Json.mkObj (("name", .str name) :: ("text", .str text) :: fields))
+  return cases
+
 private def functions : List (Initial.FunctionKind × String × String) :=
   [(.ordinary, "ordinary", "function"), (.generator, "generator", "function*"),
    (.asyncFunction, "asyncFunction", "async function"),
@@ -460,6 +492,6 @@ def main : IO Unit := do
     ("leftHandSides", toJson ((kinds.filter Kind.isLeftHandSide).map Kind.name)),
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
-    ("awaits", .arr (← awaitCases)),
+    ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress
