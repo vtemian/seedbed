@@ -47,6 +47,7 @@ make corpus-ast     # compare trees with ast.parse on the python3.14 standard li
 make release    # native profile-guided release of the library and executables
 make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
+make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
 ```
 
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
@@ -68,7 +69,14 @@ pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 `file` (without the `invalid_*` rules) has a `parse_<rule>` function and a `parse_<rule>_spec`
 theorem, or is listed in `pending_functions.txt` or `pending_proofs.txt` in the same folder (both are empty now). A rule
 must leave a list when it is done, and `theorems.txt` names the top-level theorems that must stay.
-The oracle is `python3.14`.
+Use CPython 3.14.7 as `python3.14` for fixture comparisons. Both CI jobs that
+compare trees read `tools/python-oracle-version`. CPython 3.14.10 preserves
+trailing whitespace in t-string interpolation text, changing the expected
+range for 50 fixtures. For example, the expression in `t"{x }"` spans bytes
+3..4 on 3.14.7 and 3..5 on 3.14.10. See the [CPython changelog](https://docs.python.org/3.14/whatsnew/changelog.html)
+entry for gh-154719. Review the grammar, proofs and fixtures together when
+updating the oracle. The benchmark and release packaging jobs only use
+Python as a build tool or corpus source and can follow the 3.14 series.
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
 
@@ -694,6 +702,29 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
   test names with `test_`.
 - No `print!`, `eprintln!` or `dbg!` in library code.
 - Functions stay under 100 lines, 5 arguments and 4 levels of nesting.
+- `make clippy` checks all targets for unnecessary collections, unused results and
+  avoidable allocations. Clippy flags estimated stack frames above 16 KiB and
+  large by-value arguments above 128 bytes where its lint applies. Keep the
+  nesting limit tests too. A single frame estimate cannot bound a recursive parse.
+- A second Clippy pass on libraries applies the cognitive complexity threshold
+  of 20. It also checks for discarded errors and must-use values, eager fallback
+  calls, string addition and direct string slicing. Examples can translate errors
+  into their own protocols. Test functions can group related assertions.
+
+### Rust design review
+
+Use the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html)
+and [Rust Design Patterns](https://rust-unofficial.github.io/patterns/) for new APIs.
+Prefer opaque identifiers when mixing indices would be a bug. Borrow input slices
+and use ranges for source text. Check who owns a value before cloning or boxing it.
+See Microsoft's [patterns book](https://microsoft.github.io/RustTraining/rust-patterns-book/)
+and [engineering guidelines](https://microsoft.github.io/rust-guidelines/).
+
+Keep the verified subset below. An idiom that requires closures can usually be
+expressed with a plain branch. For changes to scanning, parsing, allocation or tree
+layout, compare both release builds including destruction. Use the
+[Rust Performance Book](https://nnethercote.github.io/perf-book/) to choose measurements.
+A consistent slowdown calls for investigation even if the automated limits pass.
 
 Not enforced, still expected:
 
@@ -2095,11 +2126,41 @@ also runs the Rust test suite with that profile. Temporary profiles are removed 
 The compiler flags apply only to the release subprocesses. Translation and Lean verification
 continue to use the same Rust sources and proof obligations.
 
+The Rust guardrails workflow checks formatting, Clippy, structural rules, tests
+and Python fixtures on pull requests and pushes to main. Pull requests also
+compare profile-guided builds of the base and proposed merge on one Linux
+runner. The full translation and proof checks run in the commit hook and the
+release workflow.
+
 The release workflow runs on a manual dispatch or a `v*` tag. It gates native builds on
 `make check`, then trains, builds and tests separately on macOS ARM64, Linux x86-64,
 Linux ARM64 and Windows x86-64. The workflow retains a tar archive per host in Actions.
 
 ## Speed
+
+Save the reference executable after `make release` before rebuilding in the same checkout.
+
+```sh
+cp "target/pgo/$(rustc --print host-tuple)/release/examples/bench" target/reference-bench
+make bench-compare BASELINE=target/reference-bench
+```
+
+This rebuilds the candidate with PGO. It times both orders over the Python standard
+library with seven repetitions per block. Acceptance, byte and token totals must agree.
+Review the median for each stage. For different executables, the command fails if
+all 14 candidate end-to-end times exceed the slowest reference time. Identical
+executables still undergo the workload and heap checks. Overlapping times alone
+cannot establish equal speed.
+Rerun on a quiet machine and review any consistent slowdown before merging.
+
+On Linux with Valgrind, add `DHAT=1` to the comparison. The profiler measures
+`ast.py`, `tokenize.py`, `collections/__init__.py` and `json/decoder.py` from the
+same interpreter in both builds. Subtracting zero repetitions from one removes
+startup and input selection. The remaining work includes all four benchmark stages,
+their setup, timing and output. More allocated bytes or blocks fail the comparison.
+Instruction counts are reported for review. The ordinary Rust tests also bound
+type sizes and retained buffer capacity and exercise source ranges and checked
+parsing under byte mutations and truncation.
 
 `make bench` runs `make release` and passes its `bench` executable to `tools/bench.py`.
 `make bench-baseline` runs the same script on a plain release build. Both are separate
