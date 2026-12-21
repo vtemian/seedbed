@@ -33,6 +33,8 @@ import Proofs.TypeScript.Lexical.StringHex
 import Proofs.TypeScript.Lexical.StringLiteral
 import Proofs.TypeScript.Lexical.StringReplay
 import Proofs.TypeScript.Lexical.TemplateEscape
+import Proofs.TypeScript.Lexical.TemplateReplay
+import Proofs.TypeScript.Lexical.TemplateStep
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -379,6 +381,19 @@ theorem coverage.template_escape_recovery : ∀ (src : Slice U8) (pos : Usize) (
       Spec.TypeScript.AsciiRange (specSource src) pos.val span.stop.val ∧
       (scanner.template.scan_template_escape src pos false ⦃ strict => strict = .Err issue ⦄) ⦄ :=
   @scanner.template.template_escape_recovery
+
+theorem coverage.scan_template_step : ∀ (src : Slice U8) (pos : Usize) (tagged : Bool),
+    scanner.template.scan_template_step src pos tagged ⦃ r =>
+      specLex scanner.template.specStep r =
+        Spec.TypeScript.templateStep (specSource src) pos.val tagged ⦄ :=
+  @scanner.template.scan_template_step_spec
+
+theorem coverage.replay_template_unit : ∀ (src : Slice U8) (pos stop : Usize),
+    scanner.template.replay_template_unit src pos stop ⦃ r =>
+      r.map (scanner.template.specValue (specSource src)) =
+        (Spec.TypeScript.replayTemplateUnit (specSource src) pos.val stop.val).map
+          (scanner.template.viewUnit (specSource src)) ⦄ :=
+  @scanner.template.replay_template_unit_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
