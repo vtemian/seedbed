@@ -39,20 +39,17 @@ abbrev pub Cases : Parser → Parser → ℕ → rt.token-TokenKind → NativeSt
 Cases old new i token r P =
     (Has old.tokens i token × P) ⊎ ((¬ Has old.tokens i token) × (r ≡ Ok None) × (new ≡ old))
 
-pub scan : (old new : Parser) (i : ℕ) (token : rt.token-TokenKind) (r : NativeStep) (P : Type 0) →
-    Cases old new i token r P → (s : model.Parser) (p : Count) (k : model.TokenKind) (f : Body) →
+pub select : (old new : Parser) (i : ℕ) (token : rt.token-TokenKind) (r : NativeStep) (P : Type 0) →
+    Cases old new i token r P → (s : model.Parser) (p : Count) (k : model.TokenKind) (op : Run match_code) →
     old ≡ project.parser-Parser s → i ≡ count p → token ≡ project.token-TokenKind k →
-    (P → (j : Count) → i + 1 ≡ count j → Agrees match_code hit (f j) r new) →
-    Agrees match_code hit (read s p k f) r new
-scan old new i token r P h s p k f same pos tag body =
+    (P → Seen s p k → Agrees match_code hit op r new) →
+    Agrees match_code hit (choose (state_code step_code) s p k op (miss s)) r new
+select old new i token r P h s p k op same pos tag body =
     let c = state_code step_code in
     let at : Has old.tokens i token ≡ Seen s p k = λ u. Has (same u).tokens (pos u) (tag u) in
-    pick c s p k (accept p f) (miss s) (update step) (r, new)
+    pick c s p k op (miss s) (update step) (r, new)
         (λ seen. elim h [
-          | inl yes_hit ↦
-              let a = consume s p k seen in
-              let b = body yes_hit.1 a.0 (ap (λ n. n + 1) pos ∙ a.2) in
-              (b.0, follow index_code c _ a.0 f b.0 a.1 b.1, b.2)
+          | inl yes_hit ↦ body yes_hit.1 seen
           | inr absent ↦ absurd (absent.0 (subst (λ X. X) (sym at) seen))
         ])
         (λ failed. elim h [
@@ -63,6 +60,17 @@ scan old new i token r P h s p k f same pos tag body =
                     (λ v. returned ⦃cα = c⦄ (v, s)),
                 λ j. (absent.1 j, (absent.2 ∙ same) j))
         ])
+
+pub scan : (old new : Parser) (i : ℕ) (token : rt.token-TokenKind) (r : NativeStep) (P : Type 0) →
+    Cases old new i token r P → (s : model.Parser) (p : Count) (k : model.TokenKind) (f : Body) →
+    old ≡ project.parser-Parser s → i ≡ count p → token ≡ project.token-TokenKind k →
+    (P → (j : Count) → i + 1 ≡ count j → Agrees match_code hit (f j) r new) →
+    Agrees match_code hit (read s p k f) r new
+scan old new i token r P h s p k f same pos tag body =
+    select old new i token r P h s p k (accept p f) same pos tag (λ yes_hit seen.
+        let a = consume s p k seen in
+        let b = body yes_hit a.0 (ap (λ n. n + 1) pos ∙ a.2) in
+        (b.0, follow index_code (state_code step_code) _ a.0 f b.0 a.1 b.1, b.2))
 
 abbrev name : rt.text-TextRange → rt.tree-NodeKind
 name span = rt.tree-NodeKind.Expr (rt.tree-Expr.Name span rt.tree-ExprContext.Load)

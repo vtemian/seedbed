@@ -87,6 +87,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
         self.assertIn("known.singleton_kind.ensures.value, known.finish.ensures.model", proof)
 
+    def test_constants_propagate_push_errors_and_only_construct_on_a_match(self):
+        for module in ("action", "pattern"):
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.constants(self.root)
+        proof = self.lib.read_text()
+        for module in ("action", "pattern"):
+            path = f"src/parser/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        for suffix in ("-in_err-node", ""):
+            self.assertIn(f"parser-action-push_constant-returns{suffix}-clause-model known =", proof)
+        self.assertEqual(proof.count("known.push-node.ensures.model"), 2)
+        self.assertIn("known.node_range-range.ensures.model known.push_constant.ensures.model", proof)
+        self.assertIn("constant_singleton-returns-then-not-at-clause-model known =", proof)
+        self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
+        self.assertEqual(proof.count("known.add_constant.ensures.model"), 1)
+
     def test_links_byte_reads_and_lexer_predicates(self):
         files = {
             "ascii": ("byte_at", "is_digit", "is_line_end", "is_name_start", "is_name_continue"),

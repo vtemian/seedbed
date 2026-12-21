@@ -1116,6 +1116,14 @@ and literal kinds for `None`, `True` or `False` and builds a
 singleton pattern. Both proofs follow the range calculation
 through `finish` and compare the entire returned state.
 
+`linked/Constants.antt` follows the same three tokens through
+`constant_singleton` when a pattern needs a constant expression.
+The token test supplies the index bound for `add_constant` and
+`push_constant`. The proof checks the literal kind and range,
+the absent string prefix, the returned node ID and the next token
+position. It compares the final arena on both success and failure.
+An unmatched token leaves the state unchanged.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

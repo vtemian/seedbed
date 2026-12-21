@@ -740,6 +740,28 @@ def single_node(target):
          known.singleton_kind.ensures.value, known.finish.ensures.model)))"""})
 
 
+def constants(target):
+    pair = ("state.old", "state.new")
+    paths(target, "parser/action", "push_constant",
+          "fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>",
+          "Constants", "Push", "push_literal", ("-in_err-node",), (*pair, "value", "pos"), recursive=True,
+          witnesses=("borrow-push.new", "push-node.result", "push-node.ensures.model"),
+          evidence="(grind default_tactic) (grind default_tactic)")
+    paths(target, "parser/action", "add_constant",
+          "pub(super) fn add_constant(state: &mut Parser, literal: LiteralKind, pos: usize) -> Step<NodeId>",
+          "Constants", "Add", "add_literal", (), (*pair, "literal", "pos"), recursive=True,
+          witnesses=("node_range-range.result", "node_range-range.ensures.model"),
+          evidence="known.push_constant.ensures.model")
+    paths(target, "parser/pattern", "constant_singleton",
+          "fn constant_singleton(state: &mut Parser, pos: usize, which: Singleton) -> Step<NodeId>",
+          "Constants", "Constant", "constant_model", ("-then-not-at",), (*pair, "pos", "which"),
+          witnesses=("singleton_token.result", "singleton_token.ensures.value"),
+          evidence={"-then-not-at": "(inr (grind default_tactic))",
+                    "": """(inl (grind default_tactic,
+        (known.singleton_kind.result, grind default_tactic, known.singleton_kind.ensures.value,
+         known.add_constant.ensures.model)))"""})
+
+
 def comments(target):
     paths(target, "lexer/cursor", "scan_comment", "pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize",
           "Comments", "Scan", "scan_model", (), ("source.now", "start"))
@@ -836,7 +858,7 @@ def prepare(folder, result, target):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
-               "TokenChoice", "KeywordRules", "Augassign", "SingleNode")
+               "TokenChoice", "KeywordRules", "Augassign", "SingleNode", "Constants")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -873,6 +895,7 @@ def prepare(folder, result, target):
     keyword_rules(target)
     augassign(target)
     single_node(target)
+    constants(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
