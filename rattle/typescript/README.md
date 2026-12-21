@@ -913,6 +913,12 @@ It uses the constraint child even when the parser discards its
 result. Testing for a colon instead of a question mark in Rattle
 broke both successful constraint branches.
 
+[TypeSuffixProof](specs/TypeSuffixProof.antt) compares the line and
+type-start lookahead for a single postfix step, then the non-nullable,
+nullable, array and indexed-access outcomes. It requires the linked
+index type run when the bracket contains a type. Emitting an array
+for indexed access in Rattle broke the node comparison.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

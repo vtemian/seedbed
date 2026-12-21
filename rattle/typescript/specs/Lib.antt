@@ -119,4 +119,5 @@ pub mod CallableProof
 pub mod SeparatedProof
 pub mod UnionProof
 pub mod InferProof
+pub mod TypeSuffixProof
 pub mod Induction
