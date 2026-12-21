@@ -361,6 +361,55 @@ def separated_item(target):
           })
 
 
+def repeat_separated(target):
+    module = "Rattle.seedbed_python.specs.Repeat"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-repeat_separated = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;"""
+    new = old[:-1] + """ ×
+      TrackRepeat now.args.source.now now.args.state.old now.args.budget now.args.which now.args.sequence
+          now.state.old now.sequence;"""
+    file.write_text(f"from {module} use Track as TrackRepeat\n" + link.replace_once(file.read_text(), old, new))
+    signature = """fn repeat_separated(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    which: Separated,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError>"""
+    args = ("source.now", "state.old", "budget", "which", "sequence")
+    call = """known.loop-found.state
+    (record { items = known.loop-found.sequence-items; end = known.loop-found.sequence-end })
+    known.borrow-separated_item.new known.separated_item-found.result
+    known.loop-found.invariant.1 known.separated_item-found.ensures.model"""
+    stop = f"{call} (grind default_tactic)"
+    paths(target, "parser", "repeat_separated", signature, "Repeat", "Repeat", "end_repeat",
+          ("-in_err-found",), (*args, "state.new"), recursive=True, evidence={
+              "-in_err-found": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
+              "": f"""{stop}
+    (elim known.after-match-found-2.branch [
+      | inl way ↦ (Ok (Some way.in-Some.field-0), grind default_tactic, (way.if-end-end.is, refl))
+      | inr way ↦ (Ok None, grind default_tactic, refl)
+    ])""",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_repeat, keep_repeat\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"begin_repeat {inputs}"),
+        ("preserved", f"""keep_repeat {inputs} {call}
+    known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is (grind default_tactic)"""),
+    ):
+        goal = f"parser-repeat_separated-loop-found-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = (grind default_tactic, {proof})
+"""
+    lib.write_text(text)
+
+
 def statements(target):
     source = target / "src/parser/statement.rt"
     repeat = """fn repeat_statement(
@@ -1258,7 +1307,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep")
+               "RepeatStep", "Repeat")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1314,6 +1363,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_alias(target)
     singletons(target)
     separated_item(target)
+    repeat_separated(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)

@@ -145,6 +145,28 @@ class ImplementationLinks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected separated item"):
             native_model.separated_item(self.root)
 
+    def test_repeat_separated_tracks_the_sequence_and_parser_through_every_exit(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.repeat_separated(self.root)
+        self.assertEqual(port_runtime.erase("parser", original).split(),
+                         port_runtime.erase("parser", source.read_text()).split())
+        loop = invariant.read_text().split("parser-repeat_separated = record {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("Preserves now.args.state.old now.state.old ×", loop)
+        self.assertIn("TrackRepeat now.args.source.now now.args.state.old now.args.budget now.args.which", loop)
+        self.assertIn("loop-found-measure = λ now. 18446744073709551616 - now.sequence.end", loop)
+        proof = self.lib.read_text()
+        self.assertIn("begin_repeat known.args.source.now", proof)
+        for path, key in (("loop-found-preserved", "known.borrow-push.new"),
+                          ("returns-in_err-found-clause-model", "known.in_err-found.is"),
+                          ("returns-clause-model", "known.after-match-found-2.branch")):
+            body = proof.split(f"parser-repeat_separated-{path} known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.loop-found.invariant.1 known.separated_item-found.ensures.model", body)
+            self.assertIn(key, body)
+
     def test_import_alias_uses_the_second_name_range_only_after_a_complete_as_clause(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

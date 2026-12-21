@@ -1258,6 +1258,15 @@ hit appends exactly one node and resumes at its end. If the sequence
 length is bounded by the current position, the larger end fits in a
 machine word and leaves room for that append.
 
+`linked/Repeat.antt` connects the native `repeat_separated` loop to
+that equation. The invariant relates the original call to the remaining
+computation at the current parser and sequence. It keeps both the
+existing frame condition and the length bound through each push.
+For `CommaImportFromAsName` and any initial sequence whose length is
+at most its end, the loop returns the same sequence or error and the
+same parser state as the extracted function. Other variants still
+need proofs of their children in `Separated.antt`.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
