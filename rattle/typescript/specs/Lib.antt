@@ -53,6 +53,7 @@ pub mod ExpressionReplay
 pub mod TemplateRules
 pub mod TemplateReplay
 pub mod Expressions
+pub mod UnaryRules
 pub mod Unary
 pub mod TypeEntry
 pub mod EntryReplay
@@ -190,4 +191,5 @@ pub mod PrimaryReplay
 pub mod TailReplay
 pub mod ChainReplay
 pub mod HeritageReplay
+pub mod UnaryReplay
 pub mod Induction

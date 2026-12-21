@@ -65,10 +65,11 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `doc-value` | [DocReplay.value](specs/DocReplay.antt) |
 | `doc-parameter` | [DocReplay.parameter](specs/DocReplay.antt) |
 | `chain` | [ChainReplay.lift](specs/ChainReplay.antt) |
+| `unary-expression` | [UnaryReplay.lift](specs/UnaryReplay.antt) |
 
-**Declared** 8 of 54
+**Declared** 9 of 54
 
-**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `precedence`, `rejected-infix`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use UnaryHeadCalls, UnaryCalls
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseCalls, HeritageCalls
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use SuffixCalls, ChainCalls
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use NewCalls, CallArguments, TaggedCalls, TypeCall, TailCalls
@@ -644,30 +645,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → unary.Head a k b → Calls
-UnaryHeadCalls (unary.operator _ _ _) = empty
-UnaryHeadCalls (unary.assertion {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
-
-abbrev pub UnaryCalls : {a b : Parser} {r : Step} → unary.Derive a b r → Calls
-UnaryCalls (unary.jsx {a} {b} {r} _ _ _ _ _) = one (jsx-element a b r)
-UnaryCalls (unary.invalid-tag _ _ _ _ _) = empty
-UnaryCalls (unary.left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))
-UnaryCalls (unary.bare {a} {b} _ _) = one (chain false false false a b (Ok tt))
-UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false false a x (Ok tt))
-UnaryCalls (unary.depth _ _ _ _ _) = empty
-UnaryCalls (unary.type-error {q} {b} {e} _ _ _) = one (typed true q b (Err e))
-UnaryCalls (unary.greater-error {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
-UnaryCalls (unary.update-error {u} {b} {e} head _ _) =
-    both (UnaryHeadCalls head) (one (chain false false false u b (Err e)))
-UnaryCalls (unary.update {u} {x} head _ _ _) =
-    both (UnaryHeadCalls head) (one (chain false false false u x (Ok tt)))
-UnaryCalls (unary.operand-error {u} {b} {e} head _ _) =
-    both (UnaryHeadCalls head) (one (unary-expression u b (Err e)))
-UnaryCalls (unary.exponent {u} {b} head _ _ _) =
-    both (UnaryHeadCalls head) (one (unary-expression u b (Ok tt)))
-UnaryCalls (unary.prefix {u} {x} head _ _ _ _) =
-    both (UnaryHeadCalls head) (one (unary-expression u x (Ok tt)))
 
 abbrev pub InfixCalls : {done : Bool} {min : ℕ} {a b : Parser} → binary.Chain done min a b → Calls
 InfixCalls (binary.first {a} {b} _) = one (unary-expression (enter a) b (Ok tt))
