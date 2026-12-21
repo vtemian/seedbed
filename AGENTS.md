@@ -149,10 +149,10 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 128 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 132 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
-primary expression atoms, arrays, spreads, simple property names, updates, unary and binary expressions,
-grouping, comma expressions, assignments, conditionals and yield. Ten alternatives have both
+primary expression atoms, arrays, spreads, calls, simple property names, updates, unary and binary
+expressions, grouping, comma expressions, assignments, conditionals and yield. Eleven alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 458 alternatives across 125 rules, including the lexical rules and the duplicate
@@ -160,8 +160,8 @@ JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for objects, bindings,
-templates and argument lists. Array and binding elements can be
+The inventory includes pending alternatives for objects, bindings
+and templates. Array and binding elements can be
 elisions. Call arguments cannot. The `array_elements` and `property_list`
 results contain the inner list. The `arguments` result also retains the
 parentheses.
@@ -807,6 +807,15 @@ while its mark and token trace extend through that comma. `arrayItems_order`
 proves that children occur in source order inside the list, provided each
 child's span lies within the bytes its rule consumed. Array members and
 spread operands inherit the enclosing restriction on `in`.
+
+`Full.arguments` accepts empty lists and trailing commas. An argument
+can be an assignment expression or a spread. Both clear decorator
+context and permit `in`, even in `for (f(x in y);;);`. The callee and
+call keep their original context. `arguments_hit` locates both
+parentheses and the inner list separately. In `f(x) (y)` the second
+suffix mark starts at the space. The second call contains the first
+call as its callee. `call_spans` and `callSuffixes_order` prove that
+the calls keep the same starting byte and end at successive closers.
 
 `Full.BinaryOp` pairs each of the 42 binary operator tokens with a
 distinct tree kind, including assignment and comma. The probe scans

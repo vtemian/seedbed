@@ -53,6 +53,8 @@ def grammar : Grammar Value
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
   | .spread_element => some spreadElement
+  | .argument => some argument
+  | .arguments => some arguments
   | .property_name => some propertyName
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
@@ -96,7 +98,7 @@ def ranks : Ranks where
     | .logical_or => 15
     | .conditional_expression => 16
     | .assignment_expression => 17
-    | .expression | .array_element => 18
+    | .expression | .array_element | .argument => 18
     | .array_elements => 19
     | _ => 0
   strict := fun

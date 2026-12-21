@@ -1,12 +1,8 @@
-import Spec.TypeScript.Full.Rules.Atoms
+import Spec.TypeScript.Full.Rules.Call
 
 namespace Spec.TypeScript.Full
 
 open Initial (opt tok)
-
-def leftHandSide : Body .left_hand_side Node :=
-  .choice (.tag ⟨"super", by decide⟩ (.ref .super_expression))
-    (.tag ⟨"primary", by decide⟩ (.ref .primary_expression))
 
 def prefixUnary {r : Rule} (label : Alternative r) (kind : TokenKind)
     (h : kind ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang])

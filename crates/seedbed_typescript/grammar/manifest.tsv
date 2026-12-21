@@ -3,9 +3,9 @@ additive.minus	ts,tsx	30	full	many:normal.minus,many:cut:multiplicative
 additive.operand	ts,tsx	30	full	multiplicative
 additive.plus	ts,tsx	30	full	many:normal.plus,many:cut:multiplicative
 annotation.colon	ts,tsx	43	initial	normal.colon,type
-argument.assignment	ts,tsx	26	pending	-
-argument.spread	ts,tsx	26	pending	-
-arguments.parentheses	ts,tsx	26	pending	-
+argument.assignment	ts,tsx	26	full	scope(allowIn):scope(expression):assignment_expression
+argument.spread	ts,tsx	26	full	scope(allowIn):scope(expression):spread_element
+arguments.parentheses	ts,tsx	26	full	normal.leftParen,cut:argument,cut:many:normal.comma,cut:many:argument,cut:normal.comma,cut:normal.rightParen
 array_binding_pattern.brackets	ts,tsx	24	pending	-
 array_element.assignment	ts,tsx	23	full	assignment_expression
 array_element.elision	ts,tsx	23	full	normal.comma
@@ -205,7 +205,7 @@ keyword.while	ts,tsx	8	lexical	-
 keyword.with	ts,tsx	8	lexical	-
 keyword.yield	ts,tsx	8	lexical	-
 label_identifier.name	ts,tsx	22	full	guard:normal.ordinaryName
-left_hand_side.call	ts,tsx	26	initial	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen
+left_hand_side.call	ts,tsx	26	shared	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen|many:arguments
 left_hand_side.primary	ts,tsx	27	shared	guard:primary_expression|primary_expression
 left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.propertyName
 left_hand_side.super	ts,tsx	26	full	super_expression

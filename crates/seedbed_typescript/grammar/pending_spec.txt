@@ -1,6 +1,3 @@
-argument.assignment
-argument.spread
-arguments.parentheses
 array_binding_pattern.brackets
 binding_element.elision
 binding_element.item

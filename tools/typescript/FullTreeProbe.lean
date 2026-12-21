@@ -174,7 +174,8 @@ private def expressionCases : IO (Array Json) := do
     for loop in [false, true] do
       let texts := if loop then
           ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g",
-           "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]"]
+           "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]",
+           "f(a in b,...c in d)", "f([x in y])(a in b)"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
@@ -189,7 +190,11 @@ private def expressionCases : IO (Array Json) := do
            "[]", "[\n /*π*/ ]", "[,]", "[,,]", "[a]", "[a,]", "[a,,]", "[,,a,...b,]",
            "/*🍐*/ [ /*🍐*/ , /*α*/ , 𐐀, ... /*π*/x , /*β*/ ]", "[//π\n, x]", "[a,\nb]",
            "[[a,,], ...[b, ...c], []]", "[(a,b), c=d, ...e=f]", "[...a,b,]=v",
-           "[a in b, ...c in d]", "[.../x/g, x ? [a] : [b]]"]
+           "[a in b, ...c in d]", "[.../x/g, x ? [a] : [b]]",
+           "f()", "f\n(x)", "f(x)(...a,b,) (g(c), h()())", "f(a=b,...c=d,)",
+           "a/*🍐*/ ( 𐐀 , ...b /*α*/ ) /*π*/ ( /*🍐*/ )", "f(x++,...(a,b),.../x/g)",
+           "[f(),...g(v)](a,(b,c),...[d])", "(g())(a)", "super /*🍐*/ (x)()",
+           "f(x) ** y", "yield(x) ** y", "f(await(x),yield(x))"]
       for input in texts do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -211,11 +216,12 @@ private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
   let powers := ["+x ** y", "-x ** y", "~x ** y", "!x ** y", "delete x ** y",
                  "typeof x ** y", "void x ** y", "await ** y", "await++ ** y",
-                 "x ** -y ** z", "/*🍐*/ -x ** y", "a + typeof (x) ** y"]
+                 "x ** -y ** z", "/*🍐*/ -x ** y", "a + typeof (x) ** y", "await(x) ** y"]
   let arrays := [("[...,x]", 1109), ("[.../rx/, ...]", 1109), ("[x,=]", 1137),
                  ("[x,", 1005), ("[a...x]", 1005), ("[/*π*/x;", 1005)]
+  let calls := [("f(,x)", 1135), ("f(x,,)", 1135), ("f(...)", 1109), ("f(x,", 1005)]
   for ext in ["ts", "tsx"] do
-    for (text, code) in powers.map (·, 17006) ++ arrays do
+    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
@@ -342,7 +348,8 @@ private def awaitCases : IO (Array Json) := do
       let pos := before.toUTF8.size
       for input in ["await x", "await #x", "await 0", "await 0n", "await 's'", "await this",
                     "await null", "await await 1", "await +x", "await -x", "await /x/g",
-                    "await\nx", "await/*\n*/x", "await\u0085x", "await/*🍐*/x"] do
+                    "await\nx", "await/*\n*/x", "await\u0085x", "await/*🍐*/x",
+                    "await(x)(y)", "f(await(x),yield(x))"] do
         let text := before ++ " /*🍐*/ " ++ input ++ ";}"
         let src := Spec.Lexical.utf8_text text
         let name := s!"await{cases.size}.{ext}"
@@ -370,7 +377,8 @@ private def yieldCases (direct : Bool) : IO (Array Json) := do
       let extra := if fn == .generator || fn == .asyncGenerator then
           ["yield /=x/g", "yield (a,b)", "yield /*🍐*/ * /*x*/ x", "yield ++x"] else []
       let chains := ["yield x=y,z", "x = yield y", "a?yield x:yield y", "yield yield x",
-                     "yield x = yield y", "yield +x", "yield /x/g", "yield\nx", "(yield) ** 2"]
+                     "yield x = yield y", "yield +x", "yield /x/g", "yield\nx", "(yield) ** 2",
+                     "yield(x)(y)", "g(yield(x),await(x))"]
       let more := if fn == .generator || fn == .asyncGenerator then
           ["yield* yield x", "yield* x=y,z"] else ["x + yield in y", "yield\nin y"]
       let inputs := if direct then examples ++ extra else chains ++ more

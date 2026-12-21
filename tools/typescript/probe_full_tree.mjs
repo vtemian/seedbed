@@ -147,6 +147,7 @@ const expressionIds = new Set([
   ...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values(),
   'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
   'array_element.assignment', 'array_element.elision', 'array_element.spread', 'spread_element.dots',
+  'left_hand_side.call', 'arguments.parentheses', 'argument.assignment', 'argument.spread',
 ].flat())
 const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop } of expressions) {
@@ -167,17 +168,25 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
     expected.push([id, view.offset(start), view.offset(end)])
   }
   function visit(n, index, siblings) {
-    if (ts.isArrayLiteralExpression(n.parent) && n.parent.elements.includes(n)) {
+    const call = ts.isCallExpression(n.parent)
+    if (call && n.kind === k.OpenParenToken) {
+      mark('left_hand_side.call', n.pos, n.parent.end)
+      mark('arguments.parentheses', n.pos, n.parent.end)
+    }
+    const array = ts.isArrayLiteralExpression(n.parent) && n.parent.elements.includes(n)
+    if (array || (call && n.parent.arguments.includes(n))) {
+      const rule = array ? 'array_element' : 'argument'
       if (ts.isOmittedExpression(n)) {
+        assert.ok(array, text)
         const comma = siblings[index + 1]
         assert.equal(comma?.kind, k.CommaToken, text)
         assert.equal(comma.pos, n.pos, text)
         mark('array_element.elision', n.pos, comma.end)
       } else if (ts.isSpreadElement(n)) {
-        mark('array_element.spread', n.pos, n.end)
+        mark(rule + '.spread', n.pos, n.end)
         mark('spread_element.dots', n.pos, n.end)
       } else {
-        mark('array_element.assignment', n.pos, n.end)
+        mark(rule + '.assignment', n.pos, n.end)
       }
     }
     if (ts.isArrayLiteralExpression(n)) {
