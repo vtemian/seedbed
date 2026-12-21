@@ -8,8 +8,9 @@ executables do not invoke TypeScript, Node, Rust, Python or an external parser.
 **Verdict.** Rattle can build a fast native frontend and check useful functional
 contracts on its implementation. AnTT checks termination of the whole library,
 including the recursive parser. Both public parsers have an exact source-to-tree
-proof for files of nested blocks and empty statements without trivia, and
-an exact rejection proof for files starting with 257 opening braces.
+proof for files of nested blocks, empty statements and bare jumps with
+trivia. They also have exact rejection proofs for 257 opening braces
+and for invalid statement starts after such a file prefix.
 Functional verification of the full language is still partial.
 The full TypeScript specification and rule-by-rule correctness proofs needed
 for Rust/Lean parity remain open. Passing the comparisons below does not
@@ -522,15 +523,19 @@ also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
 [InvalidFile.Exact](specs/InvalidFile.antt) specifies another forced
-rejection for both public parsers. After zero or more empty statements,
-the next significant token may be any of the 31
+rejection for both public parsers. After any complete sequence in
+[StatementGrammar](specs/StatementGrammar.antt) at a budget of at most
+256, the next significant token may be any of the 31
 [invalid statement starts](specs/Statements.antt). Trivia can occur
 before and between tokens. The suffix is unrestricted once the scanner
 has identified that token. An existing scanner diagnostic on the token
 takes priority. Otherwise `catch`, `default` and `finally` require 1005
 and the other 28 require 1128, all at the token start. The proof shows
-that each semicolon advances without consuming a depth unit, the
-invalid start forces failure and the diagnostic is unique. When the
+that each preceding statement advances and restores the depth budget.
+The invalid start forces failure and the diagnostic is unique even
+across different budgets. Extending the prefix derivation to a budget
+of 255 instead of 256 broke the proof. A separate lemma embeds any
+number of clean empty statements at budget one. When the
 first visible token is invalid, an alternative premise selects it
 from the raw token vector. Changing the expected code for `finally`
 to 1128 broke the proof.

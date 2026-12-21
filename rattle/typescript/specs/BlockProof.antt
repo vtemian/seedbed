@@ -209,7 +209,7 @@ start empty last look =
 start (semi b _) _ look = (semicolon b look).1
 start (brace b _ _ _) _ look = (brace-look b look).0.1
 
-top : {a b : Parser} {r : Step} → links.Run (links.statement true a b r) → Attempt a b r
+pub top : {a b : Parser} {r : Step} → links.Run (links.statement true a b r) → Attempt a b r
 top run = ((links.project run).0.0.1, (links.project run).1.0, (links.project run).0.2)
 
 statements : {s : List ℕ} {f j : ℕ} {ys : List Node} {a p : Parser} →

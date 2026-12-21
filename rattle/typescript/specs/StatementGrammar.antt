@@ -50,7 +50,12 @@ leaf-unique (inr x) (inl y) = absurd (grind only (x.0, y.0))
 leaf-unique (inr x) (inr y) = terminator-unique x.1 y.1
 
 abbrev pub Stop : List ℕ → ℕ → Type 0
-Stop s i = (t : Token) × At s i t × ((t.kind ≡ 20) ⊎ (t.kind ≡ 1))
+Stop s i = (t : Token) × (line : Bool) × Look s i t line ×
+    ¬ (t.kind ≡ 19) × ¬ (t.kind ≡ 27) × ¬ (Bare t.kind)
+
+stop : {s : List ℕ} {i : ℕ} {t : Token} →
+    At s i t → ((t.kind ≡ 20) ⊎ (t.kind ≡ 1)) → Stop s i
+stop {t} d k = (t, d.0, d.1, grind only (k), grind only (k), grind only (k))
 
 pub data Forest (s : List ℕ) : ℕ → ℕ → List Node → ℕ → List Node → Type 0 where
     empty : {f i : ℕ} {xs : List Node} → Forest s f i xs i xs
@@ -83,11 +88,11 @@ extend {f} (suc extra) d =
 pub unique : {s : List ℕ} {f g i j k : ℕ} {xs ys zs : List Node} →
     Forest s f i xs j ys → Stop s j → Forest s g i xs k zs → Stop s k → j ≡ k × ys ≡ zs
 unique empty _ empty _ = (grind, grind)
-unique empty end (leaf y h _) _ = absurd (grind only (same end.1 y, end.2, h))
-unique empty end (block y k _ _ _ _) _ = absurd (grind only (same end.1 y, end.2, k))
-unique (leaf x h _) _ empty end = absurd (grind only (same x end.1, end.2, h))
+unique empty end (leaf y h _) _ = absurd (grind only (look.unique end.2 y.1, end.3, end.4, end.5, h))
+unique empty end (block y k _ _ _ _) _ = absurd (grind only (look.unique end.2 y.1, end.3, end.4, end.5, k))
+unique (leaf x h _) _ empty end = absurd (grind only (look.unique x.1 end.2, end.3, end.4, end.5, h))
 unique (leaf x h _) _ (block y k _ _ _ _) _ = absurd (grind only (same x y, h, k))
-unique (block x k _ _ _ _) _ empty end = absurd (grind only (same x end.1, end.2, k))
+unique (block x k _ _ _ _) _ empty end = absurd (grind only (look.unique x.1 end.2, end.3, end.4, end.5, k))
 unique (block x k _ _ _ _) _ (leaf y h _) _ = absurd (grind only (same x y, h, k))
 unique {s} {g} {k} {xs} {zs} (leaf {k = mid} {t = t} x h tail) l (leaf {k = off} y u rest) r =
     let eq = same x y in
@@ -98,7 +103,7 @@ unique {s} {g} {k} {xs} {zs} (block {k = mid} {zs = body} {t} {u} x _ left a ca 
     (block {f = g2} {k = off} {zs = other} {u = v} y _ right b cb rest) r =
     let eq = same x y in
     let second : Forest s g2 t.end xs off other = rw eq right in
-    let inner = unique left (u, a, inl ca) second (v, b, inl cb) in
+    let inner = unique left (stop a (inl ca)) second (stop b (inl cb)) in
     let close = same {u = v} a (rw inner.0 b) in
     let next : Forest s g u.end (body ++ [ node 242 t.start u.end xs ]) k zs =
         grind only (eq, inner, close, rest) in
@@ -113,7 +118,7 @@ pub stable : {s : List ℕ} {f start : ℕ} {ys : List Node} → File s f start 
 stable d =
     (d, λ extra. (d.0, d.1, d.2, d.3, d.4, extend extra d.5, d.6, d.7, d.8, d.9),
      λ g other zs h. (grind only (same h.3 d.3, d.4, h.4),
-         (unique h.5 (h.1, h.6, inr h.7) d.5 (d.1, d.6, inr d.7)).1))
+         (unique h.5 (stop h.6 (inr h.7)) d.5 (stop d.6 (inr d.7))).1))
 
 pub leaf-span : {s : List ℕ} {i j : ℕ} {t : Token} →
     At s i t → Leaf s t j → i ≤ t.start × t.start < j × j ≤ length s
