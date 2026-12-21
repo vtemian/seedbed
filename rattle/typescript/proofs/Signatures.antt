@@ -537,7 +537,7 @@ pub parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-d
     needs.parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation-goal
 parser-types-parse_signature-returns-in_err-parse_return_annotation-clause-derivation known =
     (method.signature-return {p = known.borrow-parse_parameters.new}
-        ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind), tt)
+        ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind), grind)
 
 pub parser-types-parse_signature-returns-in_err-parse_block-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_block-clause-derivation-goal
@@ -545,7 +545,7 @@ parser-types-parse_signature-returns-in_err-parse_block-clause-derivation known 
     (method.signature-body {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         {y = known.borrow-parse_block.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
-        (grind) (grind) (grind), grind)
+        (grind) (grind) (grind), (grind, grind))
 
 pub parser-types-parse_signature-returns-then-at-2-clause-derivation :
     needs.parser-types-parse_signature-returns-then-at-2-clause-derivation-goal
@@ -553,14 +553,14 @@ parser-types-parse_signature-returns-then-at-2-clause-derivation known =
     (method.signature-body {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         {y = known.borrow-parse_block.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
-        (grind) (grind) (grind), grind)
+        (grind) (grind) (grind), (grind, grind))
 
 pub parser-types-parse_signature-returns-clause-derivation :
     needs.parser-types-parse_signature-returns-clause-derivation-goal
 parser-types-parse_signature-returns-clause-derivation known =
     (method.signature-end {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
-        (grind) (grind), tt)
+        (grind) (grind), grind)
 
 pub parser-types-parse_member-returns-then-not-type_member_start-clause-derivation :
     needs.parser-types-parse_member-returns-then-not-type_member_start-clause-derivation-goal

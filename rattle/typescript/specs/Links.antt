@@ -24,6 +24,7 @@ from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, ◌&&◌, con
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → atoms.Continue → Goal
     type-arguments : Parser → Parser → Step → Goal
+    annotation : Bool → Bool → Parser → Parser → Step → Goal
     typed : Bool → Parser → Parser → Step → Goal
     constraint-body : Parser → Parser → Step → Goal
     jsx-element : Parser → Parser → Step → Goal
@@ -161,6 +162,7 @@ abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
 Local (type-arguments a b r) = ty.Arguments a b r
 Local (constraint-body a b r) = joins.Derive BaseSyntax (joins.body false) a b r
+Local (annotation mode returned a b r) = ty.AnnotationMode mode returned a b r
 Local (typed mode a b r) = joins.Derive BaseSyntax (joins.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
@@ -779,9 +781,12 @@ abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → m
 SignatureCalls (methods.signature-generic _) = empty
 SignatureCalls (methods.signature-parameter _ _) = empty
 SignatureCalls (methods.signature-arrow _ _ _ _) = empty
-SignatureCalls (methods.signature-return _) = empty
-SignatureCalls (methods.signature-body {x} {y} {r} _ _ _ _) = one (block (context false false x) y r)
-SignatureCalls (methods.signature-end _ _ _) = empty
+SignatureCalls {a} (methods.signature-return {p} {b} {e} _) =
+    one (annotation true true (sigs.restore a p) b (Err e))
+SignatureCalls {a} (methods.signature-body {p} {x} {y} {r} _ _ _ _) =
+    both (one (annotation true true (sigs.restore a p) x (Ok tt))) (one (block (context false false x) y r))
+SignatureCalls {a} (methods.signature-end {p} {x} _ _ _) =
+    one (annotation true true (sigs.restore a p) x (Ok tt))
 
 abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → methods.TypeMember a b r → Calls
 TypeMemberCalls (methods.bad-start _ _) = empty
@@ -1139,6 +1144,13 @@ ReturnCalls (ty.missing-is _ _ _) = empty
 ReturnCalls (ty.rejected-type {x} {b} {e} _ _ _ _) = one (typed true x b (Err e))
 ReturnCalls (ty.predicate {x} {y} _ _ _ _ _) = one (typed true x y (Ok tt))
 
+abbrev AnnotationCalls : (mode returned : Bool) → (a b : Parser) → (r : Step) →
+    ty.AnnotationMode mode returned a b r → Calls
+AnnotationCalls mode returned a b r d = guarded a.token.kind 59 (λ h.
+    let entry = d.1 h in
+    both (provided (returned ≡ true) (λ yes. ReturnCalls (entry.2 yes)))
+        (provided (returned ≡ false) (λ _. one (typed mode entry.0 b r))))
+
 abbrev CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
 CallableCalls (sigs.missing-new _ _ _) = empty
 CallableCalls (sigs.callable-generics _ _) = empty
@@ -1168,6 +1180,7 @@ abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
 Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
 Needs (constraint-body _ _ _) d g = Need (TypeCalls d) g
+Needs (annotation mode returned a b r) d g = Need (AnnotationCalls mode returned a b r d) g
 Needs (typed _ _ _ _) d g = Need (TypeCalls d) g
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
@@ -1834,6 +1847,30 @@ Return a b r = (d : ty.Return a b r) × Satisfied (ReturnCalls d)
 
 pub return-result : {a b : Parser} {r t : Step} → Return a b r → r ≡ t → Return a b t
 return-result d eq = rw (← eq) d
+
+checked-annotation : {mode returned : Bool} {a b : Parser} {r : Step} →
+    (d : ty.AnnotationMode mode returned a b r) → Satisfied (AnnotationCalls mode returned a b r d) →
+    Run (annotation mode returned a b r)
+checked-annotation {mode} {returned} {a} {b} {r} d calls =
+    node d (supply (AnnotationCalls mode returned a b r d) calls)
+
+pub no-annotation : {mode returned : Bool} {a b : Parser} {r : Step} →
+    ¬ (a.token.kind ≡ 59) → b ≡ a → r ≡ Ok tt → Run (annotation mode returned a b r)
+no-annotation absent same ok =
+    checked-annotation ((λ _. (same, ok)), λ h. absurd (absent h)) (λ h. absurd (absent h))
+
+pub annotated : {mode : Bool} {a q b : Parser} {r : Step} →
+    a.token.kind ≡ 59 → Skip a q → ty.EntryMode mode q b r → Run (typed mode q b r) →
+    Run (annotation mode false a b r)
+annotated {q} colon skipped d run =
+    checked-annotation (λ absent. absurd (absent colon), λ _. (q, skipped, λ bad. absurd (grind only (bad)), λ _. d))
+        (λ _. (λ bad. absurd (grind only (bad)), λ _. run))
+
+pub annotated-return : {a q b : Parser} {r : Step} →
+    a.token.kind ≡ 59 → Skip a q → Return q b r → Run (annotation true true a b r)
+annotated-return {q} colon skipped d =
+    checked-annotation (λ absent. absurd (absent colon), λ _. (q, skipped, λ _. d.0, λ bad. absurd (grind only (bad))))
+        (λ _. (λ _. d.1, λ bad. absurd (grind only (bad))))
 
 abbrev pub BaseType : modules.Rule
 BaseType (modules.callable mode) a b r = (d : sigs.Callable mode a b r) × Satisfied (CallableCalls d)

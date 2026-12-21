@@ -526,3 +526,31 @@ pub parser-types-alias_type-returns-then-nth-ne25-clause-derivation :
 parser-types-alias_type-returns-then-nth-ne25-clause-derivation known =
     ((λ _. (known.nth.result, known.nth.ensures.trace, λ _. grind, λ dot. absurd (known.if-nth-ne25.is dot)),
       λ other. absurd (grind)), (λ other. absurd (grind), λ _ dot. absurd (known.if-nth-ne25.is dot)))
+
+pub parser-types-parse_annotation-returns-in_err-parse_type-clause-run :
+    needs.parser-types-parse_annotation-returns-in_err-parse_type-clause-run-goal
+parser-types-parse_annotation-returns-in_err-parse_type-clause-run known =
+    links.annotated {q = known.borrow-eat.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_annotation-returns-clause-run :
+    needs.parser-types-parse_annotation-returns-clause-run-goal
+parser-types-parse_annotation-returns-clause-run known =
+    elim known.if-eat.branch [
+      | inl parsed ↦ links.annotated {q = known.borrow-eat.new} (grind) (grind) (grind) (grind)
+      | inr absent ↦ links.no-annotation (grind) (grind) (grind)
+    ]
+
+pub parser-types-parse_return_annotation-returns-in_err-parse_return_type-clause-run :
+    needs.parser-types-parse_return_annotation-returns-in_err-parse_return_type-clause-run-goal
+parser-types-parse_return_annotation-returns-in_err-parse_return_type-clause-run known =
+    links.annotated-return {q = known.borrow-eat.new} (grind) (grind)
+            (links.return-result known.parse_return_type.ensures.derivation known.in_err-parse_return_type.is)
+
+pub parser-types-parse_return_annotation-returns-clause-run :
+    needs.parser-types-parse_return_annotation-returns-clause-run-goal
+parser-types-parse_return_annotation-returns-clause-run known =
+    elim known.if-eat.branch [
+      | inl parsed ↦ links.annotated-return {q = known.borrow-eat.new} (grind) (grind)
+            (links.return-result parsed.parse_return_type.ensures.derivation parsed.in_ok-parse_return_type.is)
+      | inr absent ↦ links.no-annotation (grind) (grind) (grind)
+    ]

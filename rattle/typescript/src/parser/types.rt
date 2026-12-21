@@ -15,6 +15,7 @@ ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.AnnotationMode conditional false p.old p.new result }
+    ensures run { links.Run (links.annotation conditional false p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -28,6 +29,7 @@ pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
 #[total]
 pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
     ensures derivation { ty.Annotation true p.old p.new result }
+    ensures run { links.Run (links.annotation true true p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

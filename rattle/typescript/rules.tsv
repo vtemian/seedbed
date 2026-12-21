@@ -76,8 +76,8 @@ import_clause	composition	derivation=Modules.Clause	Default name prediction and 
 parse_import	composition	derivation=Links.Import	Spelling of phases and consistency of lookahead
 export_bindings	composition	derivation=Modules.ExportBindings	Specifier scan agreement and recovery after missing from clauses
 parse_export	composition	derivation=Links.Export	Declaration lookahead, nested expressions, malformed input recovery and contextual rescanning
-parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type
-parse_return_annotation	composition	derivation=Types.Annotation	Body of the return type and caller context
+parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run	Nested types and caller selection of conditional mode
+parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	Caller context and nested type completeness
 parse_return_type	composition	derivation=Links.Return	Caller context, nested type completeness and source lookahead
 parse_assertion	composition	derivation=Links.Assertion	The asserted type requires a run in conditional mode. Nested type and signature rules still partial
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller selection of generic context and closing delimiter
@@ -118,5 +118,5 @@ parse_type_body	composition	derivation=Links.TypeBody	Members depend on paramete
 parse_members	composition	derivation=Links.Members	Per-member annotation and parameter children, incoming context
 parse_index_signature	composition	derivation=Signatures.Index	Parameter and result type bodies, caller selection
 parse_member	composition	derivation=Links.TypeMember	Index parameter and annotation children, recursive calls outside linked expression and block grammar
-parse_signature	composition	derivation=Links.Signature	Parameter defaults, type children and caller selection of kind
+parse_signature	composition	derivation=Links.Signature	Generic bounds, parameter children and caller selection of kind
 member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark
