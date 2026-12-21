@@ -567,6 +567,15 @@ After the protected block, the missing-handler diagnostic requires
 both `catch` and `finally` to be absent. Removing the second test
 broke agreement at a `finally` token.
 
+[CommaProof](specs/CommaProof.antt) compares two continuations of a
+comma-separated list. It covers the closing delimiter, a final element
+without a comma, an element error, a stalled separator and a subsequent
+element. Allowing a comma to continue the list without strict progress
+broke the proof that a stall excludes continuation.
+[PatternProof](specs/PatternProof.antt) uses that result for array and
+object binding targets. A prefix such as `{a,` may extend further.
+The comparison needs agreement on the elements of the completed run.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

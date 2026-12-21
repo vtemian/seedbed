@@ -59,6 +59,8 @@ pub mod SequenceProof
 pub mod PredictionProof
 pub mod DispatchProof
 pub mod BlockAgreement
+pub mod CommaProof
+pub mod PatternProof
 pub mod Obligations
 pub mod BodyProof
 pub mod Composition

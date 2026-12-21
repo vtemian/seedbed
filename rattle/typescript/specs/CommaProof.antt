@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use Ok, Err, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue
+from Rattle.seedbed_typescript.specs.Types use Separator
+from Rattle.seedbed_typescript.specs.Functional use Property
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Test : Type 1
+Test = Parser → Type 0
+
+pub data Tail (more end : Test) (final item : Property) : Parser → Step → Parser → Type 0 where
+    stop : {p b : Parser} {r : Step} → end p → final p b r → Tail more end final item b r p
+    fail : {p b : Parser} {e : Diagnostic} → more p → item p b (Err e) → Tail more end final item b (Err e) p
+    last : {p x b : Parser} {r : Step} → more p → item p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
+        final x b r → Tail more end final item b r p
+    stuck : {p x b : Parser} {e : Diagnostic} → more p → item p x (Ok tt) → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Tail more end final item b (Err e) p
+    next : {p x q b : Parser} {r : Step} → more p → item p x (Ok tt) → Separator x q →
+        p.token.start < q.token.start → Tail more end final item b r q → Tail more end final item b r p
+
+abbrev pub Agree : Property → Property → Type 0
+Agree f g = (a b c : Parser) (r s : Step) → f a b r → g a c s → b ≡ c × r ≡ s
+
+pub separator : {x y b c : Parser} → x ≡ y → Separator x b → Separator y c → b ≡ c
+separator {x} eq left right = move.skip {a = x} left.1 (rw eq right.1)
+
+pub finish : {more end : Test} {final f g : Property} →
+    ((p : Parser) → more p → end p → ⊥) → Agree final final → Agree f g →
+    {b c : Parser} {r s : Step} {p : Parser} →
+    Tail more end final f b r p → Tail more end final g c s p → b ≡ c × r ≡ s
+finish _ close _ {b} {c} {r} {s} {p} (stop _ x) (stop _ y) = close p b c r s x y
+finish apart _ _ (stop e _) (fail m _) = absurd (apart _ m e)
+finish apart _ _ (stop e _) (last m _ _ _) = absurd (apart _ m e)
+finish apart _ _ (stop e _) (stuck m _ _ _ _) = absurd (apart _ m e)
+finish apart _ _ (stop e _) (next m _ _ _ _) = absurd (apart _ m e)
+finish apart _ _ (fail m _) (stop e _) = absurd (apart _ m e)
+finish apart _ _ (last m _ _ _) (stop e _) = absurd (apart _ m e)
+finish apart _ _ (stuck m _ _ _ _) (stop e _) = absurd (apart _ m e)
+finish apart _ _ (next m _ _ _ _) (stop e _) = absurd (apart _ m e)
+finish _ _ item {b} {c} {r} {s} {p} (fail _ x) (fail _ y) = item p b c r s x y
+finish _ _ item {b} {r = r} {p = p} (fail _ x) (last {x = v} _ y _ _) =
+    absurd (grind only (item p b v r (Ok tt) x y))
+finish _ _ item {b} {r = r} {p = p} (fail _ x) (stuck {x = v} _ y _ _ _) =
+    absurd (grind only (item p b v r (Ok tt) x y))
+finish _ _ item {b} {r = r} {p = p} (fail _ x) (next {x = v} _ y _ _ _) =
+    absurd (grind only (item p b v r (Ok tt) x y))
+finish _ _ item {c = c} {s = s} {p} (last {x = u} _ x _ _) (fail _ y) =
+    absurd (grind only (item p u c (Ok tt) s x y))
+finish _ _ item {c = c} {s = s} {p} (stuck {x = u} _ x _ _ _) (fail _ y) =
+    absurd (grind only (item p u c (Ok tt) s x y))
+finish _ _ item {c = c} {s = s} {p} (next {x = u} _ x _ _ _) (fail _ y) =
+    absurd (grind only (item p u c (Ok tt) s x y))
+finish _ close item {b} {c} {r} {s} {p} (last {x = u} _ x _ xs) (last {x = v} _ y _ ys) =
+    close u b c r s xs (rw (item p u v (Ok tt) (Ok tt) x y).0 ys)
+finish _ _ item {p = p} (last {x = u} _ x h _) (stuck {x = v} _ y sep _ _) =
+    absurd (h (grind only (item p u v (Ok tt) (Ok tt) x y, sep.0)))
+finish _ _ item {p = p} (stuck {x = u} _ x sep _ _) (last {x = v} _ y h _) =
+    absurd (h (grind only (item p u v (Ok tt) (Ok tt) x y, sep.0)))
+finish _ _ item {p = p} (last {x = u} _ x h _) (next {x = v} _ y sep _ _) =
+    absurd (h (grind only (item p u v (Ok tt) (Ok tt) x y, sep.0)))
+finish _ _ item {p = p} (next {x = u} _ x sep _ _) (last {x = v} _ y h _) =
+    absurd (h (grind only (item p u v (Ok tt) (Ok tt) x y, sep.0)))
+finish _ _ item {p = p} (stuck {x = u} _ x a _ e) (stuck {x = v} _ y b _ d) =
+    grind only (separator (item p u v (Ok tt) (Ok tt) x y).0 a b, e, d)
+finish _ _ item {p = p} (stuck {x = u} _ x a le _) (next {x = v} _ y b gt _) =
+    absurd (grind only (separator (item p u v (Ok tt) (Ok tt) x y).0 a b, le, gt))
+finish _ _ item {p = p} (next {x = u} _ x a gt _) (stuck {x = v} _ y b le _) =
+    absurd (grind only (separator (item p u v (Ok tt) (Ok tt) x y).0 a b, le, gt))
+finish apart close item {c = c} {s = s} {p} (next {x = u} _ x a _ xs) (next {x = v} _ y b _ ys) =
+    finish apart close item {c = c} {s = s} xs (rw (separator (item p u v (Ok tt) (Ok tt) x y).0 a b) ys)
