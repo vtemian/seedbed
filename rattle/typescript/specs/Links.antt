@@ -635,20 +635,27 @@ IndexSignatureCalls {a} (sigs.signature {q} {x} _ _ _) =
 abbrev pub MemberCalls : {a b : Parser} {r : Step} → classes.Member a b r → Calls
 MemberCalls (classes.invalid _ _) = empty
 MemberCalls (classes.semicolon _ _ _ _) = empty
-MemberCalls (classes.modifier-error _ _) = empty
-MemberCalls (classes.static-block {q} {x} {r} _ _ _ _ _) = one (block (context true false q) x r)
-MemberCalls (classes.missing _ _ _ _) = empty
-MemberCalls (classes.index _ _ d) = IndexSignatureCalls d
-MemberCalls (classes.accessor-error {q} {b} {e} _ _ _) = one (property-name q b (Err e))
-MemberCalls {a} (classes.accessor {q} {x} {b} {k} {r} _ _ _ _) =
-    both (one (property-name q x (Ok tt))) (one (method (mark a) k false false false false x b r))
-MemberCalls {a} (classes.constructor {x} {b} {r} _ _ _ _) =
-    one (method (mark a) 177 false false false false x b r)
-MemberCalls (classes.name-error {q} {b} {e} _ _ _) = one (property-name q b (Err e))
-MemberCalls {a} (classes.method {async} {gen} {q} {x} {y} {b} {r} _ _ _ _) =
-    both (one (property-name q x (Ok tt))) (one (method (mark a) 175 async gen false false y b r))
-MemberCalls {a} (classes.field {opt} {q} {x} {y} {b} {r} _ _ _ _) =
-    both (one (property-name q x (Ok tt))) (one (field (mark a) q.token.kind q.token.start opt y b r))
+MemberCalls {a} (classes.modifier-error {b} {e} _ _) = one (modifiers true a b (Err e))
+MemberCalls {a} (classes.static-block {async} {p} {q} {x} {r} _ _ _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (block (context true false q) x r))
+MemberCalls {a} (classes.missing {async} {b} _ _ _ _) = one (modifiers true a b (Ok async))
+MemberCalls {a} (classes.index {async} {p} _ _ d) =
+    both (one (modifiers true a p (Ok async))) (IndexSignatureCalls d)
+MemberCalls {a} (classes.accessor-error {async} {p} {q} {b} {e} _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
+MemberCalls {a} (classes.accessor {async} {p} {q} {x} {b} {k} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (method (mark a) k false false false false x b r)))
+MemberCalls {a} (classes.constructor {async} {p} {x} {b} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (method (mark a) 177 false false false false x b r))
+MemberCalls {a} (classes.name-error {async} {p} {q} {b} {e} _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
+MemberCalls {a} (classes.method {async} {gen} {p} {q} {x} {y} {b} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (method (mark a) 175 async gen false false y b r)))
+MemberCalls {a} (classes.field {async} {opt} {p} {q} {x} {y} {b} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (field (mark a) q.token.kind q.token.start opt y b r)))
 
 abbrev pub ContainerCalls : {attribute spread : Bool} {a b : Parser} {r : Step} →
     jsx.Container attribute spread a b r → Calls
@@ -882,12 +889,15 @@ ClassCalls (classes.stalled {p} {b} pre _ _ _ _) =
     both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
 ClassCalls (classes.end-class pre _ _ _) = ClassPrefixCalls pre
 
+abbrev ModifiedCalls : {a p : Parser} → sigs.Modified a p → Calls
+ModifiedCalls {a} {p} d = one (modifiers false a p (Ok d.0))
+
 abbrev pub DecoratedCalls : {a b : Parser} {r : Step} → methods.Decorated a b r → Calls
-DecoratedCalls (methods.modifiers-failed _ _ _ _) = empty
-DecoratedCalls (methods.absent-class _ _ _ _) = empty
-DecoratedCalls (methods.class-depth _ _ _) = empty
-DecoratedCalls {a} (methods.expression-class {p} {b} {r} _ _ _ _) =
-    one (class (mark a) true false (enter p) (forms.child b r) r)
+DecoratedCalls {a} (methods.modifiers-failed {b} {d} _ _ _ _) = one (modifiers false a b (Err d))
+DecoratedCalls (methods.absent-class _ d _ _) = ModifiedCalls d
+DecoratedCalls (methods.class-depth start _ _) = ModifiedCalls start.1
+DecoratedCalls {a} (methods.expression-class {p} {b} {r} start _ _ _) =
+    both (ModifiedCalls start.1) (one (class (mark a) true false (enter p) (forms.child b r) r))
 
 abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
 SignatureCalls {a} (methods.signature-generic {b} {e} _) = one (type-parameters true a b (Err e))
@@ -1158,19 +1168,25 @@ SummaryCalls {r = Ok _} d = ModifierPrefixCalls d.2
 SummaryCalls {r = Err _} d = ModifierCalls d
 
 abbrev pub DispatchCalls : {a b : Parser} {r : Step} → Dispatch a b r → Calls
-DispatchCalls (bad-modifiers _) = empty
-DispatchCalls {a} (decl-export {p} {b} {f} {r} _ _) = one (export-statement (mark a) p b r)
-DispatchCalls {a} (decl-import {p} {b} {f} {r} _ _) = one (import-statement (mark a) p b r)
+DispatchCalls {a} (bad-modifiers {b} {e} _) = one (summary false a b (Err e))
+DispatchCalls {a} (decl-export {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (export-statement (mark a) p b r))
+DispatchCalls {a} (decl-import {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (import-statement (mark a) p b r))
 DispatchCalls {a} (decl-function {p} {b} {f} {r} _ _) =
-    one (function (mark a) false f.asynchronous f.defaulted f.exported p b r)
-DispatchCalls {a} (decl-class {p} {b} {f} {r} _ _) = one (class (mark a) false f.exported p b r)
-DispatchCalls (decl-type _ _ d) = TypeDeclarationCalls d
-DispatchCalls (decl-enum _ _ d) = EnumCalls d
-DispatchCalls {a} (decl-module {p} {x} {b} {f} {r} _ _) = one (namespace-body (mark a) p.token.kind x b r)
-DispatchCalls (missing-module _ _ _ _ _ _) = empty
-DispatchCalls (bad-list {p} {b} {f} {e} _ _ _) = one (variables false p b (Err e))
-DispatchCalls (decl-list {p} {x} _ _ _ _ _) = one (variables false p x (Ok tt))
-DispatchCalls (missing-declaration _ _ _) = empty
+    both (one (summary false a p (Ok f))) (one (function (mark a) false f.asynchronous f.defaulted f.exported p b r))
+DispatchCalls {a} (decl-class {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (class (mark a) false f.exported p b r))
+DispatchCalls {a} (decl-type {p} {f} _ _ d) = both (one (summary false a p (Ok f))) (TypeDeclarationCalls d)
+DispatchCalls {a} (decl-enum {p} {f} _ _ d) = both (one (summary false a p (Ok f))) (EnumCalls d)
+DispatchCalls {a} (decl-module {p} {x} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (namespace-body (mark a) p.token.kind x b r))
+DispatchCalls {a} (missing-module {p} {f} _ _ _ _ _ _) = one (summary false a p (Ok f))
+DispatchCalls {a} (bad-list {p} {b} {f} {e} _ _ _) =
+    both (one (summary false a p (Ok f))) (one (variables false p b (Err e)))
+DispatchCalls {a} (decl-list {p} {x} {f} _ _ _ _ _) =
+    both (one (summary false a p (Ok f))) (one (variables false p x (Ok tt)))
+DispatchCalls {a} (missing-declaration {p} {f} _ _ _) = one (summary false a p (Ok f))
 
 abbrev ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls

@@ -186,7 +186,7 @@ parser-declaration-class_member-returns-then-eat-clause-derivation known =
 pub parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation-goal
 parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation known =
-    links.checked-class-member (classes.modifier-error (grind) (grind)) tt
+    links.checked-class-member (classes.modifier-error (grind) (grind)) (grind with_elements)
 
 pub parser-declaration-class_member-returns-in_err-parse_block-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-parse_block-clause-derivation-goal
@@ -205,14 +205,14 @@ parser-declaration-class_member-returns-then-nth-eq19-clause-derivation known =
 pub parser-declaration-class_member-returns-then-not-matches-clause-derivation :
     needs.parser-declaration-class_member-returns-then-not-matches-clause-derivation-goal
 parser-declaration-class_member-returns-then-not-matches-clause-derivation known =
-    links.checked-class-member (classes.missing {async = known.in_ok-asynchronous.field-0} (grind) (grind) (grind) (grind)) tt
+    links.checked-class-member (classes.missing {async = known.in_ok-asynchronous.field-0} (grind) (grind) (grind) (grind)) (grind with_elements)
 
 pub parser-declaration-class_member-returns-then-is_index_signature-clause-derivation :
     needs.parser-declaration-class_member-returns-then-is_index_signature-clause-derivation-goal
 parser-declaration-class_member-returns-then-is_index_signature-clause-derivation known =
     let index = links.at-index known.mark-mark.ensures.transition known.parse_index_signature.ensures.derivation in
     links.checked-class-member (classes.index {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
-        (grind) (grind) index.0) index.1
+        (grind) (grind) index.0) (grind, index.1)
 
 pub parser-declaration-class_member-returns-in_err-parse_property_name-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-parse_property_name-clause-derivation-goal
@@ -481,7 +481,7 @@ parser-declaration-module-loop-p-preserved known =
 pub parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation-goal
 parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation known =
-    links.checked-declaration (links.bad-modifiers (grind)) tt
+    links.checked-declaration (links.bad-modifiers (grind)) (grind with_elements)
 
 pub parser-declaration-parse_declaration-returns-in_95-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-in_95-clause-derivation-goal
@@ -527,26 +527,26 @@ pub parser-declaration-parse_declaration-returns-in_120-clause-derivation :
 parser-declaration-parse_declaration-returns-in_120-clause-derivation known =
     let d : links.TypeDeclaration (mark known.args.p.old) known.borrow-scan_modifiers.new known.args.p.new
         known.type_declaration.result = grind with_elements in
-    links.checked-declaration (links.decl-type known.prove (grind) d.0) d.1
+    links.checked-declaration (links.decl-type known.prove (grind) d.0) (grind with_elements, d.1)
 
 pub parser-declaration-parse_declaration-returns-in_94-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-in_94-clause-derivation-goal
 parser-declaration-parse_declaration-returns-in_94-clause-derivation known =
     let d : links.Enum (mark known.args.p.old) known.borrow-scan_modifiers.new known.args.p.new
         known.enumeration.result = grind with_elements in
-    links.checked-declaration (links.decl-enum known.prove (grind) d.0) d.1
+    links.checked-declaration (links.decl-enum known.prove (grind) d.0) (grind with_elements, d.1)
 
 pub parser-declaration-parse_declaration-returns-then-at-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-then-at-clause-derivation-goal
 parser-declaration-parse_declaration-returns-then-at-clause-derivation known =
     links.checked-declaration
-        (links.missing-module known.prove (grind) (grind) (grind) (grind) (grind)) tt
+        (links.missing-module known.prove (grind) (grind) (grind) (grind) (grind)) (grind with_elements)
 
 pub parser-declaration-parse_declaration-returns-then-exported-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-then-exported-clause-derivation-goal
 parser-declaration-parse_declaration-returns-then-exported-clause-derivation known =
     links.checked-declaration
-        (links.missing-module known.prove (grind) (grind) (grind) (grind) (grind)) tt
+        (links.missing-module known.prove (grind) (grind) (grind) (grind) (grind)) (grind with_elements)
 
 pub parser-declaration-parse_declaration-returns-in_144-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-in_144-clause-derivation-goal
@@ -557,9 +557,9 @@ parser-declaration-parse_declaration-returns-in_144-clause-derivation known =
 pub parser-declaration-parse_declaration-returns-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-clause-derivation-goal
 parser-declaration-parse_declaration-returns-clause-derivation known =
-    rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) tt)
+    rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) (grind with_elements))
 
 pub parser-declaration-parse_declaration-returns-then-start-start-clause-derivation :
     needs.parser-declaration-parse_declaration-returns-then-start-start-clause-derivation-goal
 parser-declaration-parse_declaration-returns-then-start-start-clause-derivation known =
-    rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) tt)
+    rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) (grind with_elements))
