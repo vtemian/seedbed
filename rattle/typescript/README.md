@@ -1032,6 +1032,13 @@ the entire state and result, with recursive calls supplied by the
 induction. Swapping the offsets for missing fragment and element
 closers in the parser broke four implementation obligations.
 
+[ItemsProof](specs/ItemsProof.antt) compares argument lists,
+array elements and object members. It covers the lookahead for
+`import`, elisions, spreads, separator progress, restoration of the
+outer `in` mode and errors. It takes agreement of property and
+operand calls. Moving an omitted expression to the next comma's
+start failed the node proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
