@@ -10,7 +10,7 @@ from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.KeywordRules use gate, miss
 from Rattle.seedbed_python.specs.NumericKind use Number
 from Rattle.seedbed_python.specs.ParserInput use begin
-from Rattle.seedbed_python.specs.PatternNodes use Exact
+from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
 from Rattle.seedbed_python.specs.Spans use Range
 from Rattle.seedbed_python.specs.Steps use Agrees

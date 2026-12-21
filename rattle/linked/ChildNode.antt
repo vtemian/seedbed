@@ -1,0 +1,102 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Init.Prelude use Option-none-con, Option-some-con
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use miss, with_depth, enter
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Rule : Type 0
+Rule = Bytes → model.Parser → Count → Count → Run match_code
+
+abbrev pub Exact : Rule → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Exact f xs old new i d r = (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Agrees match_code hit (f src s p depth) r new
+
+abbrev pub Depth : Parser → Parser → ℕ → ℕ → NativeStep → (ℕ → Type 0) → Type 0
+Depth old new i d r P = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × P n)
+
+abbrev pub descend : Rule → Rule
+descend f src s p d = enter match_code s p d (f src s p)
+
+pub down : (f : Rule) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (P : ℕ → Type 0) →
+    Depth old new i d r P → ((n : ℕ) → P n → Exact f xs old new i n r) → Exact (descend f) xs old new i d r
+down f xs old new i d r P h next src s p depth bytes same pos budget =
+    with_depth match_code hit s p depth (f src s p) r new
+        (λ z. let a = h.0 (budget ∙ z) in
+              (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), a.1 ∙ same))
+        (λ n left.
+          let child = h.1 (grind only (left, budget)) in
+          next child.0 child.2 src s p n bytes same pos (grind only (left, budget, child.1)))
+
+abbrev pub Hit : Type 0
+Hit = rt.parser-Hit rt.tree-NodeId
+
+abbrev pub Found : Type 0
+Found = model.seedbed_python-parser-Hit Word
+
+abbrev pub Act : Type 0
+Act = model.Parser → Found → Run match_code
+
+abbrev pub Post : Type 1
+Post = Parser → Hit → Type 0
+
+abbrev pub Good : Act → Post → Parser → NativeStep → Type 0
+Good act P new r = (mid : Parser) (s : model.Parser) (z : Found) → mid ≡ project.parser-Parser s →
+    P mid (project.parser-Hit project.tree-NodeId z) → Agrees match_code hit (act s z) r new
+
+abbrev After : Post → Parser → Parser → NativeStep → Option Hit → Type 0
+After P mid new r None = Miss mid new r
+After P mid new r (Some z) = P mid z
+
+abbrev pub Outcome : Post → Parser → Parser → NativeStep → NativeStep → Type 0
+Outcome P mid new r v =
+    ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+    ((v ≡ Ok None) × Miss mid new r) ⊎ ((z : Hit) × (v ≡ Ok (Some z)) × P mid z)
+
+abbrev pub resume : Act → Match → model.Parser → Run match_code
+resume act found s = elim found [ Option-none-con ↦ miss s | Option-some-con z ↦ act s z ]
+
+pub on_hit : (act : Act) (P : Post) (mid new : Parser) (r v : NativeStep) (op : Run match_code) →
+    Agrees match_code hit op v mid → Outcome P mid new r v → Good act P new r →
+    Agrees match_code hit (attempt match_code match_code (resume act) op) r new
+on_hit act P mid new r v op called h good =
+    let pass = Passed (After P mid new r) r new mid in
+    let q : pass v = elim h [
+      | inl failure ↦ subst pass (sym failure.1) (failure.2, failure.3)
+      | inr success ↦ elim success [
+          | inl missed ↦ subst pass (sym missed.0) missed.1
+          | inr found ↦ subst pass (sym found.1) found.2
+        ]
+    ] in
+    chain match_code match_code (resume act) hit hit mid new r (After P mid new r) op v called q
+        (λ found. elim found as (λ x. (t : model.Parser) → mid ≡ project.parser-Parser t →
+            After P mid new r (hit x) → Agrees match_code hit (resume act x t) r new) [
+          | Option-none-con ↦ λ t eq a. absent t new r (a.0, a.1 ∙ eq)
+          | Option-some-con z ↦ λ t eq a. good mid t z eq a
+        ])
+
+abbrev pub Call : Rule → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Post → Type 0
+Call f xs old new i d r P = (mid : Parser) × (v : NativeStep) × Exact f xs old mid i d v × Outcome P mid new r v
+
+abbrev pub wrap : Rule → Act → Rule
+wrap f act src s p d = attempt match_code match_code (resume act) (f src s p d)
+
+pub apply_call : (f : Rule) (act : Act) (P : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call f xs old new i d r P → Good act P new r → Exact (wrap f act) xs old new i d r
+apply_call f act P xs old new i d r h good src s p depth bytes same pos budget =
+    on_hit act P h.0 new r h.1 (f src s p depth) (h.2 src s p depth bytes same pos budget) h.3 good

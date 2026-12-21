@@ -12,7 +12,7 @@ from Rattle.seedbed_python.specs.Actions use state_code, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Early use code
-from Rattle.seedbed_python.specs.PatternNodes use Exact, Depth, down
+from Rattle.seedbed_python.specs.ChildNode use Exact, Depth, down
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count

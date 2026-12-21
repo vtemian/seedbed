@@ -1146,8 +1146,10 @@ includes the entire arena on allocation failure. The proof for
 `parse_double_star_pattern` also checks the leading `**` and passes
 the remaining depth and next position to the same target rule.
 
-`linked/PatternNodes.antt` compares the result and parser state after
-the child rule in `parse_capture_pattern`, `star_capture` and
+`linked/ChildNode.antt` passes the child's node ID and end position
+to the next parser action. Its proof tracks the state returned by
+the child on every path. `linked/PatternNodes.antt` uses that result
+for the child rule in `parse_capture_pattern`, `star_capture` and
 `star_wildcard`. A miss keeps that state, and an error propagates
 unchanged. Only a hit reaches `finish`. In `*name` the name range
 starts one token before the child's end, while the pattern range
