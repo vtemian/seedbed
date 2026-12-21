@@ -1,9 +1,7 @@
 concise_body.block
 left_hand_side.instantiation
-left_hand_side.non_null
 left_hand_side.optional
 member_expression.instantiation
-member_expression.non_null
 property.getter
 property.method
 property.setter

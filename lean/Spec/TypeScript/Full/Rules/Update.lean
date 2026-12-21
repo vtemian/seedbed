@@ -11,9 +11,6 @@ def prefixUnary {r : Rule} (label : Alternative r) (kind : TokenKind)
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .prefixUnaryExpression
       (.token kind h (.child operand .nil))) (.seq (tok kind) (.cut arg)))
 
-def postfixToken (kind : TokenKind) : Body .update_expression Token :=
-  .guard (fun _ t => !t.precedingLineBreak) (tok kind)
-
 def postfixUpdate (label : Alternative .update_expression) (kind : TokenKind)
     (h : kind ∈ [TokenKind.increment, .decrement]) : Body .update_expression (Node → Node) :=
   .tag label (.mapWithContext (fun ctx t operand =>

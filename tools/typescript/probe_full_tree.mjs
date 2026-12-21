@@ -153,6 +153,7 @@ const expressionIds = new Set([
   'left_hand_side.import_meta', 'primary_expression.new_target',
   'primary_expression.new', 'new_expression.constructor', 'new_expression.arguments',
   'member_expression.primary', 'member_expression.property', 'member_expression.element', 'member_expression.tagged',
+  'left_hand_side.non_null', 'member_expression.non_null',
   'primary_expression.object', 'object_literal.braces', 'property_list.list',
   'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
   'property_name.computed', 'computed_name.brackets',
@@ -161,13 +162,20 @@ const expressionIds = new Set([
   'left_hand_side.tagged', 'tagged_template.literal', 'tagged_template.substituted',
   'tagged_template_span.expression', 'tagged_template_span.middle', 'tagged_template_span.tail',
 ].flat())
-const missingExpressions = new Set([...expressionIds, 'loop'].flatMap(id => [id + '.ts', id + '.tsx']))
-for (const { name, text, tree, trace, marks, loop } of expressions) {
+const missingExpressions = new Set([...expressionIds, 'loop', 'split'].flatMap(id => [id + '.ts', id + '.tsx']))
+for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   const file = parse(name, text)
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [stmt] = file.statements
   assert.equal(typeof loop, 'boolean', text)
-  assert.equal(file.statements.length, 1, text)
+  assert.equal(file.statements.length, split ? 2 : 1, text)
+  if (split) {
+    const tail = file.statements[1].expression
+    assert.ok(ts.isPrefixUnaryExpression(tail) && tail.operator === k.ExclamationToken, text)
+    assert.deepEqual(projectFull(file, layouts, tail), split.tree, text)
+    compareTrace(file, split.trace, tail)
+    assert.deepEqual(split.trace.map(([goal]) => goal), ['normal', 'normal'], text)
+  }
   assert.ok(loop ? ts.isForStatement(stmt) : ts.isExpressionStatement(stmt), text)
   const node = loop ? stmt.initializer : stmt.expression
   assert.ok(node, text)
@@ -199,6 +207,9 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
     } else if (ts.isElementAccessExpression(n.parent) && n.kind === k.OpenBracketToken) {
       mark(suffix + '.element', n.pos, n.parent.end)
       mark('element_access.brackets', n.pos, n.parent.end)
+    } else if (ts.isNonNullExpression(n.parent) && n.kind === k.ExclamationToken) {
+      assert.equal(n.pos, n.parent.expression.end, text)
+      mark(suffix + '.non_null', n.pos, n.end)
     }
     const array = ts.isArrayLiteralExpression(n.parent) && n.parent.elements.includes(n)
     if (array || (call && n.parent.arguments?.includes(n))) {
@@ -221,7 +232,7 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
       mark('new_expression.constructor', n.pos, n.expression.end)
       let base = n.expression
       while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base) ||
-             ts.isTaggedTemplateExpression(base)) {
+             ts.isTaggedTemplateExpression(base) || ts.isNonNullExpression(base)) {
         members.add(base)
         base = ts.isTaggedTemplateExpression(base) ? base.tag : base.expression
       }
@@ -281,6 +292,7 @@ for (const { name, text, tree, trace, marks, loop } of expressions) {
     const ext = name.slice(name.lastIndexOf('.'))
     for (const [id] of expected) missingExpressions.delete(id + ext)
     if (loop) missingExpressions.delete('loop' + ext)
+    if (split) missingExpressions.delete('split' + ext)
   }
 }
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)

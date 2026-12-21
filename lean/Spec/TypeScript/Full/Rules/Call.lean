@@ -39,6 +39,7 @@ inductive Access where
   | tagged (template : Node)
   | property (name : Node)
   | element (index : Node)
+  | nonNull
 
 structure Suffix where
   access : Access
@@ -55,6 +56,7 @@ def Suffix.apply (ctx : Initial.Context) (head : Node) (s : Suffix) : Node :=
       (.child head (.optional none (.child name .nil)))
   | .element index => .inContext ctx span .elementAccessExpression
       (.child head (.optional none (.child index .nil)))
+  | .nonNull => .inContext ctx span .nonNullExpression (.child head .nil)
 
 def takenSuffix {r} (action : Body r Access) : Body r Suffix :=
   .map (fun (item, stop) => ⟨item, stop⟩) (.seq action .here)
@@ -79,12 +81,20 @@ def elementSuffix {r} (label : Alternative r) : Body r Access :=
   .tag label (.map (fun (_, index) => .element index)
     (.seq (.guard (fun ctx _ => !ctx.flags.decorator) .context) (.ref .element_access)))
 
-def memberSuffix {r} (property element tagged : Alternative r) : Body r Access :=
-  .choice (propertySuffix property) (.choice (elementSuffix element) (taggedSuffix tagged))
+def postfixToken {r : Rule} (kind : TokenKind) : Body r Token :=
+  .guard (fun _ t => !t.precedingLineBreak) (tok kind)
+
+def nonNullSuffix {r} (label : Alternative r) : Body r Access :=
+  .tag label (.map (fun _ => .nonNull) (postfixToken .bang))
+
+def memberSuffix {r} (property element tagged nonNull : Alternative r) : Body r Access :=
+  .choice (propertySuffix property) (.choice (elementSuffix element)
+    (.choice (taggedSuffix tagged) (nonNullSuffix nonNull)))
 
 def accessSuffix : Body .left_hand_side Suffix :=
   takenSuffix (.choice (.map (fun args => .call args.items) callSuffix)
-    (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩ ⟨"tagged", by decide⟩))
+    (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
+      ⟨"tagged", by decide⟩ ⟨"non_null", by decide⟩))
 
 def leftHandSide : Body .left_hand_side Node :=
   .mapWithContext (fun ctx (head, xs) => xs.foldl (Suffix.apply ctx) head)

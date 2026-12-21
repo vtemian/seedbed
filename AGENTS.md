@@ -149,11 +149,11 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 179 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 181 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, dynamic imports,
-computed property names, binding patterns, updates, unary and binary expressions,
+computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals and yield.
 Twelve alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -163,7 +163,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors,
-optional chains, non-null assertions and type arguments in expressions.
+optional chains and type arguments in expressions.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -870,7 +870,7 @@ closing bracket gets TS1005 after trivia. Ordinary bracket access stops
 in decorator context, leaving the bracket for the enclosing rule.
 
 `Full.memberExpression` parses the constructor after `new`. It can
-take property, index and tagged template suffixes. The first ungrouped
+take property, index, non-null and tagged template suffixes. The first ungrouped
 argument list belongs to `Full.newExpression`. In `new new F()` only
 the inner constructor has arguments. The outer list is absent, while
 the inner list is present and empty. Subsequent calls and accesses
@@ -910,6 +910,14 @@ Both node kinds store the operator as a scalar and the operand as their
 only child. `updateOperand_lineBreak` proves that a preceding line break
 on the next token leaves it untouched, including after a block comment.
 In `x\n++y` the first update ends immediately after `x`.
+
+The same line-break guard applies to the non-null assertion in both
+a constructor and an ordinary expression. `nonNullSuffix_hit` proves
+that a successful suffix consumes exactly one same-line `!`.
+`nonNullSuffix_lineBreak` proves that after a line break the unary rule
+can read that same token at the original position. The probes compare
+both expressions and check that the inserted terminator consumes no
+bytes, including when a comment contains the line break.
 
 `Full.unaryExpression` recurses for `+`, `-`, `!`, `~`, `delete`, `typeof`
 and `void`. The first four use a scalar operator. Each keyword has a

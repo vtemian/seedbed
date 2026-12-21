@@ -233,21 +233,37 @@ private def expressionCases : IO (Array Json) := do
            "new a.tag`x`(b)", "new tag`${a.b}`[y].M(b)", "new C()`x`(y)",
            "new new new F()().x[y]()", "new (a.b())(x)", "new (import.meta.C)(x)",
            "new new.target.C(x)", "new C(import('m'), new D, ...xs,)",
-           "/*🍐*/ new /*π*/ a.b[x.y] /*🍐*/ ( /*π*/ x )"]
-      for input in texts do
+           "/*🍐*/ new /*π*/ a.b[x.y] /*🍐*/ ( /*π*/ x )",
+           "a!", "a!!", "a!++", "++a!", "!a!.x", "a! ** b", "a! + !b",
+           "a!()", "f()!.x![y]!", "tag!`x`!", "a /*🍐*/ ! /*π*/ !", "a\u0085!",
+           "new a!().b!", "new a!.b[x]!()", "new tag!`a`!", "new (x!)!"]
+      let splits := if loop then [] else [("a", "\n!b"), ("x!", "/*🍐\n*/!b"), ("new a", "\r\n!b")]
+      for (input, rest) in texts.map (·, "") ++ splits do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let outer := Initial.Context.forFile kind false
         let ctx := if loop then outer.enter .disallowIn else outer
         let before := if loop then "for (" else ""
-        let text := before ++ input ++ (if loop then ";;);" else "")
+        let text := before ++ input ++ (if loop then ";;);" else rest)
         let src := Spec.Lexical.utf8_text text
-        let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .expression ctx before.toUTF8.size
+        let run := Initial.run grammar src (ranks.fuel src)
+        let .hit n stop tr := run .expression ctx before.toUTF8.size
           | throw (IO.userError s!"Expected expression in {text}")
         unless stop == before.toUTF8.size + input.toUTF8.size do
           throw (IO.userError s!"Incomplete expression in {text}")
+        let mut split := Json.null
+        unless rest.isEmpty do
+          let .hit (.inserted p .lineBreak) q _ := run .terminator ctx stop
+            | throw (IO.userError s!"Missing line break in {text}")
+          let .hit second last tail := run .expression ctx q
+            | throw (IO.userError s!"Missing second expression in {text}")
+          unless p == stop && q == stop && last == src.length do
+            throw (IO.userError s!"Unexpected statement boundary in {text}")
+          split := Json.mkObj [("tree", ← treeJson src second),
+            ("trace", toJson (tail.tokens.map fun t => (t.goal.name, t.row)))]
         let trace := tr.tokens.map fun t => (t.goal.name, t.row)
         cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("loop", toJson loop),
+          ("split", split),
           ("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))])
   return cases
 
@@ -260,7 +276,8 @@ private def expressionErrors : IO (Array Json) := do
                  ("[x,", 1005), ("[a...x]", 1005), ("[/*π*/x;", 1005)]
   let calls := [("f(,x)", 1135), ("f(x,,)", 1135), ("f(...)", 1109), ("f(x,", 1005)]
   let constructors := [("new ;", 1109), ("new import.meta", 1109), ("new import('m')", 1109),
-                       ("new C?.x", 1209), ("new C?.()", 1209), ("new a.b /*🍐*/ ?.c()", 1209)]
+                       ("new C?.x", 1209), ("new C?.()", 1209), ("new a.b /*🍐*/ ?.c()", 1209),
+                       ("new a!?.b", 1209)]
   let members := [("a.", 1003), ("a. ;", 1003), ("a.\nx in y", 1003), ("a.\n#x in y", 1003),
                   ("a[]", 1011), ("a[ ]", 1011), ("a[ /*🍐*/ ]", 1011), ("a[", 1109),
                   ("a[ b", 1005), ("a[ b    ", 1005), ("a[x /*🍐*/ )", 1005),

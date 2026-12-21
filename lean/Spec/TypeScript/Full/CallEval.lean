@@ -19,6 +19,9 @@ theorem property_children (ctx : Context) (head name : Node) (stop : Nat) :
 theorem element_children (ctx : Context) (head index : Node) (stop : Nat) :
     (Suffix.apply ctx head ⟨.element index, stop⟩).children = [head, index] := by rfl
 
+theorem nonNull_children (ctx : Context) (head : Node) (stop : Nat) :
+    (Suffix.apply ctx head ⟨.nonNull, stop⟩).children = [head] := by rfl
+
 theorem Suffix.apply_span (ctx : Context) (head : Node) (s : Suffix) :
     (s.apply ctx head).span = ⟨head.span.start, s.stop⟩ := by
   obtain ⟨a, stop⟩ := s

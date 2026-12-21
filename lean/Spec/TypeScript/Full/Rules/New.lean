@@ -5,7 +5,8 @@ namespace Spec.TypeScript.Full
 open Initial (opt tok)
 
 def constructorSuffix : Body .member_expression Suffix :=
-  takenSuffix (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩ ⟨"tagged", by decide⟩)
+  takenSuffix (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
+    ⟨"tagged", by decide⟩ ⟨"non_null", by decide⟩)
 
 def memberExpression : Body .member_expression Node :=
   .mapWithContext (fun ctx (head, xs) => xs.foldl (Suffix.apply ctx) head)
