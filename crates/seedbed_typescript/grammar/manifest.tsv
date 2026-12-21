@@ -113,6 +113,7 @@ division_punctuator.slash_assign	ts,tsx	11	lexical	-
 do_while_terminator.ordinary	ts,tsx	19	full	terminator
 do_while_terminator.same_line	ts,tsx	19	full	guard:normal.peek
 duplicate_jsx_attribute.repeated_name	tsx	70	check	-
+element_access.brackets	ts,tsx	26	pending	-
 equality.equal	ts,tsx	30	full	many:normal.equalEqual,many:cut:relational
 equality.not_equal	ts,tsx	30	full	many:normal.notEqual,many:cut:relational
 equality.operand	ts,tsx	30	full	relational
@@ -206,9 +207,16 @@ keyword.with	ts,tsx	8	lexical	-
 keyword.yield	ts,tsx	8	lexical	-
 label_identifier.name	ts,tsx	22	full	guard:normal.ordinaryName
 left_hand_side.call	ts,tsx	26	shared	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen|many:arguments
+left_hand_side.element	ts,tsx	26	pending	-
+left_hand_side.import	ts,tsx	26	pending	-
+left_hand_side.import_meta	ts,tsx	26	pending	-
+left_hand_side.instantiation	ts,tsx	28	pending	-
+left_hand_side.non_null	ts,tsx	27	pending	-
+left_hand_side.optional	ts,tsx	27	pending	-
 left_hand_side.primary	ts,tsx	27	shared	guard:primary_expression|primary_expression
 left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.propertyName
 left_hand_side.super	ts,tsx	26	full	super_expression
+left_hand_side.tagged	ts,tsx	25	pending	-
 legacy_escape.non_octal_decimal	ts,tsx	10	lexical	-
 legacy_escape.octal	ts,tsx	10	lexical	-
 legacy_integer.decimal	ts,tsx	9	lexical	-
@@ -239,6 +247,12 @@ logical_and.operand	ts,tsx	30	full	bitwise_or
 logical_or.nullish	ts,tsx	30	full	many:normal.nullish,many:cut:logical_and
 logical_or.operand	ts,tsx	30	full	logical_and
 logical_or.or	ts,tsx	30	full	many:normal.logicalOr,many:cut:logical_and
+member_expression.element	ts,tsx	26	pending	-
+member_expression.instantiation	ts,tsx	28	pending	-
+member_expression.non_null	ts,tsx	27	pending	-
+member_expression.primary	ts,tsx	26	pending	-
+member_expression.property	ts,tsx	26	pending	-
+member_expression.tagged	ts,tsx	25	pending	-
 meta_property.import	ts,tsx	26	full	normal.kwImport,normal.dot,cut:identifier_or_keyword
 meta_property.new	ts,tsx	26	full	normal.kwNew,normal.dot,cut:identifier_or_keyword
 multi_line_comment.block	ts,tsx	7	lexical	-
@@ -246,6 +260,8 @@ multiplicative.divide	ts,tsx	30	shared	many:normal.slash,many:cut:left_hand_side
 multiplicative.multiply	ts,tsx	30	full	many:normal.star,many:cut:exponentiation_expression
 multiplicative.operand	ts,tsx	30	shared	left_hand_side|exponentiation_expression
 multiplicative.remainder	ts,tsx	30	full	many:normal.percent,many:cut:exponentiation_expression
+new_expression.arguments	ts,tsx	26	pending	-
+new_expression.constructor	ts,tsx	26	pending	-
 no_substitution_template.invalid_escape	ts,tsx	13	lexical	-
 no_substitution_template.valid	ts,tsx	13	lexical	-
 numeric_literal.bigint	ts,tsx	9	lexical	-
@@ -266,6 +282,8 @@ primary_expression.integer	ts,tsx	22	initial	normal.numericLiteral
 primary_expression.jsx	tsx	61	initial	jsx_self_closing_element
 primary_expression.literal	ts,tsx	22	full	literal
 primary_expression.name	ts,tsx	22	shared	normal.ordinaryName|identifier_reference
+primary_expression.new	ts,tsx	26	pending	-
+primary_expression.new_target	ts,tsx	26	pending	-
 primary_expression.object	ts,tsx	23	full	object_literal
 primary_expression.private	ts,tsx	22	full	private_name
 primary_expression.regex	ts,tsx	22	initial	regex.regex
@@ -282,6 +300,8 @@ property.method	ts,tsx	23	pending	-
 property.setter	ts,tsx	23	pending	-
 property.shorthand	ts,tsx	23	full	identifier_reference,normal.question,normal.bang,guard:look:normal.colon
 property.spread	ts,tsx	23	full	normal.ellipsis,cut:assignment_expression
+property_access.name	ts,tsx	26	pending	-
+property_access.private	ts,tsx	26	pending	-
 property_identifier.name	ts,tsx	22	full	normal.propertyName
 property_list.list	ts,tsx	23	full	property,many:normal.comma,many:property,normal.comma
 property_name.bigint	ts,tsx	23	full	normal.bigIntLiteral
@@ -386,6 +406,11 @@ super_expression.call	ts,tsx	22	full	super_keyword,guard:normal.peek
 super_expression.element	ts,tsx	22	full	super_keyword,cut:guard:normal.peek
 super_expression.property	ts,tsx	22	full	super_keyword,guard:normal.peek
 super_keyword.token	ts,tsx	22	full	normal.kwSuper
+tagged_template.literal	ts,tsx	25	pending	-
+tagged_template.substituted	ts,tsx	25	pending	-
+tagged_template_span.expression	ts,tsx	25	pending	-
+tagged_template_span.middle	ts,tsx	25	pending	-
+tagged_template_span.tail	ts,tsx	25	pending	-
 template_escape.braced	ts,tsx	13	lexical	-
 template_escape.continuation	ts,tsx	13	lexical	-
 template_escape.fixed	ts,tsx	13	lexical	-
@@ -399,6 +424,7 @@ template_head.invalid_escape	ts,tsx	13	lexical	-
 template_head.valid	ts,tsx	13	lexical	-
 template_middle.invalid_escape	ts,tsx	13	lexical	-
 template_middle.valid	ts,tsx	13	lexical	-
+template_span.expression	ts,tsx	25	pending	-
 template_span.middle	ts,tsx	25	pending	-
 template_span.tail	ts,tsx	25	pending	-
 template_tail.invalid_escape	ts,tsx	13	lexical	-
@@ -414,6 +440,12 @@ trivia.white_space	ts,tsx	7	lexical	-
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
 type_arguments.list	ts,tsx	44	initial	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater
+type_arguments_in_expression.binary	ts,tsx	28	pending	-
+type_arguments_in_expression.boundary	ts,tsx	28	pending	-
+type_arguments_in_expression.call	ts,tsx	28	pending	-
+type_arguments_in_expression.line_break	ts,tsx	28	pending	-
+type_arguments_in_expression.list	ts,tsx	28	pending	-
+type_arguments_in_expression.template	ts,tsx	28	pending	-
 type_assertion.angle	ts	29	pending	-
 type_close.greater	ts,tsx	11	lexical	-
 type_close.greater_equal	ts,tsx	11	lexical	-

@@ -37,8 +37,9 @@ inductive Rule where
   | object_literal | property_list | property | computed_name
   | binding_name | array_binding_pattern | object_binding_pattern
   | binding_element | binding_property | rest_binding | initializer
-  | template_expression | template_span
-  | arguments | argument
+  | template_expression | template_span | tagged_template | tagged_template_span
+  | arguments | argument | member_expression | new_expression | property_access | element_access
+  | type_arguments_in_expression
   deriving DecidableEq
 
 inductive Modes where
@@ -149,11 +150,15 @@ def Rule.alts : Rule → List Entry
   | .await_expression => group 29 .both ["operand"]
   | .update_expression => group 29 .both
       ["operand", "pre_increment", "pre_decrement", "post_increment", "post_decrement"]
-  | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call", "super"]
+  | .left_hand_side =>
+      group 27 .both ["primary", "non_null", "optional"] ++
+      group 26 .both ["property", "call", "super", "element", "import", "import_meta"] ++
+      group 25 .both ["tagged"] ++ group 28 .both ["instantiation"]
   | .primary_expression =>
       group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"] ++
       group 22 .both ["literal", "private", "this", "super"] ++
-      group 23 .both ["array", "object"] ++ group 25 .both ["template"]
+      group 23 .both ["array", "object"] ++ group 25 .both ["template"] ++
+      group 26 .both ["new", "new_target"]
   | .array_literal => group 23 .both ["brackets"]
   | .array_elements => group 23 .both ["list"]
   | .array_element => group 23 .both ["assignment", "spread", "elision"]
@@ -170,10 +175,18 @@ def Rule.alts : Rule → List Entry
   | .binding_property => group 24 .both ["shorthand", "renamed"]
   | .rest_binding => group 24 .both ["dots"]
   | .initializer => group 24 .both ["equal"]
-  | .template_expression => group 25 .both ["literal", "substituted"]
-  | .template_span => group 25 .both ["middle", "tail"]
+  | .template_expression | .tagged_template => group 25 .both ["literal", "substituted"]
+  | .template_span | .tagged_template_span => group 25 .both ["expression", "middle", "tail"]
   | .arguments => group 26 .both ["parentheses"]
   | .argument => group 26 .both ["assignment", "spread"]
+  | .member_expression =>
+      group 26 .both ["primary", "property", "element"] ++ group 25 .both ["tagged"] ++
+      group 27 .both ["non_null"] ++ group 28 .both ["instantiation"]
+  | .new_expression => group 26 .both ["constructor", "arguments"]
+  | .property_access => group 26 .both ["name", "private"]
+  | .element_access => group 26 .both ["brackets"]
+  | .type_arguments_in_expression =>
+      group 28 .both ["list", "call", "template", "line_break", "binary", "boundary"]
   | .literal => group 22 .both ["null", "true", "false", "number", "bigint", "string", "regex"]
   | .identifier_reference | .binding_identifier | .label_identifier | .property_identifier =>
       group 22 .both ["name"]

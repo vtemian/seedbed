@@ -156,13 +156,17 @@ updates, unary and binary expressions, grouping, comma expressions, assignments,
 and yield. Eleven alternatives have both
 initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 458 alternatives across 125 rules, including the lexical rules and the duplicate
+tracks 490 alternatives across 132 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for methods, accessors
-and templates. Array and binding elements can be
+The inventory includes pending alternatives for methods, accessors,
+templates, member access, constructors and type arguments in expressions.
+Tagged and ordinary templates have separate rules for their fragments.
+The constructor's `member_expression` can accept a tag but must leave
+the argument list for `new_expression`. The latter can omit its list.
+Array and binding elements can be
 elisions. Call arguments cannot. The `array_elements` and `property_list`
 results contain the inner list. The `arguments` result also retains the
 parentheses.

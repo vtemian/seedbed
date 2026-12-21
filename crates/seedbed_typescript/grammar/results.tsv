@@ -31,6 +31,7 @@ digits	lexical
 division_punctuator	lexical
 do_while_terminator	terminator
 duplicate_jsx_attribute	check
+element_access	node
 equality	node
 escape_sequence	lexical
 exponent	lexical
@@ -65,9 +66,11 @@ line_terminator_sequence	lexical
 literal	node
 logical_and	node
 logical_or	node
+member_expression	node
 meta_property	node
 multi_line_comment	lexical
 multiplicative	node
+new_expression	node
 no_substitution_template	lexical
 numeric_literal	lexical
 object_binding_pattern	node
@@ -79,6 +82,7 @@ primary_expression	node
 private_identifier	lexical
 private_name	node
 property	node
+property_access	node
 property_identifier	node
 property_list	items
 property_name	node
@@ -100,6 +104,8 @@ string_character	lexical
 string_literal	lexical
 super_expression	node
 super_keyword	node
+tagged_template	node
+tagged_template_span	node
 template_escape	lexical
 template_expression	node
 template_head	lexical
@@ -111,6 +117,7 @@ this_expression	node
 trivia	lexical
 type	node
 type_arguments	delimited
+type_arguments_in_expression	delimited
 type_assertion	node
 type_close	lexical
 type_open	lexical
