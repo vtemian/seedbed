@@ -54,6 +54,8 @@ pub mod TemplateRules
 pub mod TemplateReplay
 pub mod Expressions
 pub mod Unary
+pub mod TypeEntry
+pub mod EntryReplay
 pub mod Types
 pub mod TypeStart
 pub mod Binary

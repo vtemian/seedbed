@@ -563,6 +563,13 @@ have a code other than 2321. Substituting an empty call list for the
 failed binding broke the proof. The lemma covers the lookahead and its
 obligation. Replaying the binding itself is a separate step.
 
+[EntryReplay](specs/EntryReplay.antt) proves that an ordinary
+[TypeEntry](specs/TypeEntry.antt) derivation starts strictly below its cap.
+Changing the exhausted branch to require strict overflow broke this step.
+Dispatch, missing-type rejection, root and span constraints and restoration
+of the async and generator flags survive extension. These are local entry
+contracts. A recursive type derivation also needs the chosen body.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

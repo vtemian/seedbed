@@ -7,6 +7,11 @@ abbrev pub Clear : {A : Type 0} → Result A Diagnostic → Type 0
 Clear (Ok _) = ⊤
 Clear (Err e) = ¬ (e.code ≡ 2321)
 
+pub refusal : {A : Type 0} {r : Result A Diagnostic} {e : Diagnostic} →
+    Clear r → r ≡ Err e → ¬ (e.code ≡ 2321)
+refusal {r = Ok _} _ eq = absurd (grind only (eq))
+refusal {r = Err _} ok eq = grind only (ok, eq)
+
 abbrev pub Ordinary : Goal → Type 0
 Ordinary (goals.probe _ _ _ r) = Clear r
 Ordinary (goals.doc-value _ _ r) = Clear r
