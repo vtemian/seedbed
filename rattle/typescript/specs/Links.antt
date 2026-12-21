@@ -1,3 +1,11 @@
+pub from Rattle.seedbed_typescript.specs.Goals use Goal,
+    probe, doc-value, doc-parameter, arrow-signature, arrow-probe, type-parameters, type-arguments, parameter, parameters,
+    annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
+    unary-expression, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
+    class, decorated-class, destructure, binding-variable, variable-statement, variables, initialize, property-name, field,
+    class-member, method, function, property, operand, expression, condition, iteration, jump,
+    selection, cases, clause, handler, control, required, statement, prefix, block
+pub from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, both, provided, unless, guarded, Need
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, Frame, enter, mark, Skip, close, issue, Expect, Template
 use Rattle.seedbed_typescript.specs.Grammar as gram
@@ -21,62 +29,6 @@ use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-
-pub data Goal : Type 0 where
-    probe : Bool → Parser → Parser → atoms.Continue → Goal
-    doc-value : Parser → Parser → Step → Goal
-    doc-parameter : Parser → Parser → Step → Goal
-    arrow-signature : Parser → Parser → Step → Goal
-    arrow-probe : Parser → Parser → arrows.ResultOfProbe → Goal
-    type-parameters : Bool → Parser → Parser → Step → Goal
-    type-arguments : Parser → Parser → Step → Goal
-    parameter : Bool → Parser → Parser → Step → Goal
-    parameters : Bool → Bool → Parser → Parser → Step → Goal
-    annotation : Bool → Bool → Parser → Parser → Step → Goal
-    typed : Bool → Parser → Parser → Step → Goal
-    constraint-body : Parser → Parser → Step → Goal
-    jsx-element : Parser → Parser → Step → Goal
-    template : Bool → Parser → Parser → Step → Goal
-    seq : Bool → Parser → Parser → Step → Goal
-    arrow : Mark → Bool → Parser → Parser → Step → Goal
-    precedence : ℕ → Parser → Parser → Goal
-    rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
-    unary-expression : Parser → Parser → Step → Goal
-    chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
-    decoration : Parser → Parser → Step → Goal
-    modifiers : Bool → Parser → Parser → Result Bool Diagnostic → Goal
-    summary : Bool → Parser → Parser → Result Flags Diagnostic → Goal
-    declaration : Parser → Parser → Step → Goal
-    import-statement : Mark → Parser → Parser → Step → Goal
-    export-statement : Mark → Parser → Parser → Step → Goal
-    namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
-    class : Mark → Bool → Bool → Parser → Parser → Step → Goal
-    decorated-class : Parser → Parser → Step → Goal
-    destructure : sigs.BindingPart → Parser → Parser → Step → Goal
-    binding-variable : Bool → Parser → Parser → Step → Goal
-    variable-statement : Parser → Parser → Step → Goal
-    variables : Bool → Parser → Parser → Step → Goal
-    initialize : Parser → Parser → Step → Goal
-    property-name : Parser → Parser → Step → Goal
-    field : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Goal
-    class-member : Parser → Parser → Step → Goal
-    method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
-    function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
-    property : Parser → Parser → Step → Goal
-    operand : Parser → Parser → Step → Goal
-    expression : Parser → Parser → Step → Goal
-    condition : Parser → Parser → Step → Goal
-    iteration : Mark → Parser → Parser → Step → Goal
-    jump : Mark → Parser → Parser → Step → Goal
-    selection : Mark → Parser → Parser → Step → Goal
-    cases : Mark → Parser → Parser → Goal
-    clause : Mark → Mark → ℕ → Parser → Parser → Goal
-    handler : Mark → Parser → Parser → Step → Goal
-    control : Mark → Parser → Parser → Step → Goal
-    required : Parser → Parser → Step → Goal
-    statement : Bool → Parser → Parser → Step → Goal
-    prefix : Parser → Parser → Goal
-    block : Parser → Parser → Step → Goal
 
 abbrev pub Substituted : Parser → Parser → Step → Type 0
 Substituted a b r =
@@ -292,23 +244,6 @@ Block (forms.rejected {a} {b} {c} {e} _ _ _) g =
     (g ≡ prefix a b) ⊎ (g ≡ statement false b c (Err e))
 Block (forms.stalled {a} {b} {c} _ _ _ _ _) g =
     (g ≡ prefix a b) ⊎ (g ≡ statement false b c (Ok tt))
-
-pub data Calls : Type 1 where
-    empty : Calls
-    one : Goal → Calls
-    both : Calls → Calls → Calls
-    provided : (p : Type 0) → (p → Calls) → Calls
-    unless : ℕ → ℕ → Calls → Calls
-
-abbrev pub guarded : (k n : ℕ) → (k ≡ n → Calls) → Calls
-guarded k n f = provided (k ≡ n) f
-
-abbrev pub Need : Calls → Goal → Type 0
-Need empty _ = ⊥
-Need (one child) g = g ≡ child
-Need (both x y) g = Need x g ⊎ Need y g
-Need (provided p f) g = (h : p) × Need (f h) g
-Need (unless k n child) g = ¬ (k ≡ n) × Need child g
 
 abbrev Declined : Parser → Calls → Calls
 Declined a calls = both (one (arrow-probe (enter a) (enter a) (Ok None))) calls

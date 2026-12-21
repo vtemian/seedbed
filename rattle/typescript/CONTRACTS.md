@@ -31,7 +31,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## Agreement of recursive calls
 
-These counts classify the contracts for [linked goals](specs/Links.antt) in
+These counts classify the contracts for [linked goals](specs/Goals.antt) in
 [the induction](specs/Induction.antt). An induction step can still depend on
 agreement for its children. The inventory reads declarations only. AnTT checks
 the proof terms. The two sequence modes count as one constructor.

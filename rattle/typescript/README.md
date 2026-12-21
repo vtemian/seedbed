@@ -1800,7 +1800,10 @@ Completeness relative to TypeScript 5.9.3 remains open.
 - `pending` still needs the body grammar. Bounds and termination can
   already be proved for such a function.
 
-`Links.Calls` collects recursive obligations from a local derivation.
+[Goals](specs/Goals.antt) defines the same 54 kinds of recursive call at
+every budget. Each records the states and, when applicable, the result.
+[Links](specs/Links.antt) reexports these names and specifies which calls
+each local derivation needs. `Calls` collects those obligations.
 For a list it combines the obligations of the preceding items with those
 of the next element. A shorthand property requires a run for its default
 expression only when the equals token is present. `Satisfied` packages

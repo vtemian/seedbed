@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.Goals use BindingPart, target, items, element, selected
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Frame, Reject, Root, enter, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit, Property
@@ -185,12 +186,6 @@ abbrev pub Destination : Bool → Parser → Parser → Type 0
 Destination array a x =
     (array ≡ true → Spread true a x) ×
     (array ≡ false → (p q : Parser) × Key a p q × Rename p q × Expect 59 q x (Ok tt))
-
-pub data BindingPart : Type 0 where
-    target : BindingPart
-    items : BindingPart
-    element : Bool → BindingPart
-    selected : Bool → BindingPart
 
 pub data Binding : BindingPart → Parser → Parser → Step → Type 0 where
     simple : {a b : Parser} {r : Step} →

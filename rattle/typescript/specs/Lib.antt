@@ -27,6 +27,7 @@ pub mod LookProof
 pub mod Names
 pub mod Budget
 pub mod Grammar
+pub mod Goals
 pub mod Prediction
 pub mod Movement
 pub mod Statements
