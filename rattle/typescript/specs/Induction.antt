@@ -16,6 +16,7 @@ use Rattle.seedbed_typescript.specs.HandlerProof as handlers
 use Rattle.seedbed_typescript.specs.BindingProof as bindings
 use Rattle.seedbed_typescript.specs.VariableProof as variables
 use Rattle.seedbed_typescript.specs.VariableListProof as lists
+use Rattle.seedbed_typescript.specs.ReturnProof as returns
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -69,7 +70,7 @@ sequence true a _ _ (expr.stalled {b = p} {rhs} {stop} _ comma _ root le e) next
 
 pub step : (g : Goal) → Advance g
 step (links.probe _ _ _ _) = λ _ _ h. h
-step (links.doc-value _ _ _) = λ _ _ h. h
+step (links.doc-value a b r) = returns.doc-value a b r
 step (links.doc-parameter _ _ _) = λ _ _ h. h
 step (links.arrow-signature _ _ _) = λ _ _ h. h
 step (links.arrow-probe _ _ _) = λ _ _ h. h
@@ -78,7 +79,7 @@ step (links.type-arguments _ _ _) = λ _ _ h. h
 step (links.constraint-body _ _ _) = λ _ _ h. h
 step (links.parameter _ _ _ _) = λ _ _ h. h
 step (links.parameters _ _ _ _ _) = λ _ _ h. h
-step (links.annotation _ _ _ _ _) = λ _ _ h. h
+step (links.annotation mode returned a b r) = returns.annotation mode returned a b r
 step (links.typed _ _ _ _) = λ _ _ h. h
 step (links.jsx-element _ _ _) = λ _ _ h. h
 step (links.template _ _ _ _) = λ _ _ h. h

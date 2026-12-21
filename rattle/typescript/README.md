@@ -600,6 +600,13 @@ priority broke the proof that stopping excludes another item. Each
 completed list restores the outer `in` mode. A variable statement also
 checks its explicit or implicit terminator.
 
+[ReturnProof](specs/ReturnProof.antt) follows an optional colon into
+either an ordinary type or a return annotation. A contextual name
+followed on the same line by `is` selects a predicate. A one-way
+implication would allow the ordinary type branch at the same token.
+The same comparison applies between the spread and optional markers
+of a JSDoc parameter value.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

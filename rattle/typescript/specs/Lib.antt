@@ -69,4 +69,5 @@ pub mod HandlerProof
 pub mod BindingProof
 pub mod VariableProof
 pub mod VariableListProof
+pub mod ReturnProof
 pub mod Induction
