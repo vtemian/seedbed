@@ -653,7 +653,13 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     };
     let result = file(&mut p);
     let pending = if let Err(d) = result {
-        if d.code == 2321 { None } else { p.error }
+        if d.code == 2321 {
+            None
+        } else if let Some(first) = p.error {
+            if d.code == 1490 && first.offset != 0 { None } else { Some(first) }
+        } else {
+            None
+        }
     } else {
         p.error
     };
@@ -822,6 +828,13 @@ mod tests {
         input.extend_from_slice(b"A>+x;");
         assert!(matches!(parse(&input, tsx), Err(e) if e.code == 2321 && e.offset == offset));
         assert!(matches!(crate::parse_checked(&input, tsx), Err(e) if e.code == 2321 && e.offset == offset));
+    }
+
+    #[test]
+    fn non_text_marker_order() {
+        assert!(matches!(parse(b"x\xef\xbf\xbd", false), Err(e) if e.code == 1490 && e.offset == 0));
+        assert!(matches!(parse(b"x;01;\xef\xbf\xbd", false), Err(e) if e.code == 1490 && e.offset == 0));
+        assert!(matches!(parse(b"01;\xef\xbf\xbd", false), Err(e) if e.code == 1121 && e.offset == 0));
     }
 
     #[test]

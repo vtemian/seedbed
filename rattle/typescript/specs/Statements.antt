@@ -202,7 +202,8 @@ abbrev pub nameError : ℕ → ℕ → Parser → Diagnostic
 nameError k start p =
     let t = p.token in
     let blank = eqb t.kind 19 in
-    let ordinary : Diagnostic = record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = start } in
+    let keyword : Diagnostic = record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = start } in
+    let ordinary = cond (eqb t.kind 8) (issue t 1434) keyword in
     let missing = issue t (cond blank 1437 2819) in
     cond (eqb k 156) (issue t (cond (eqb t.kind 64) 1439 2457))
         (cond (eqb k 120) (issue t (cond blank 1438 2427))

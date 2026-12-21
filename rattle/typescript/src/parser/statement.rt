@@ -144,6 +144,7 @@ fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
         TYPE_KW => p.fail(if p.at(EQUALS) { 1439 } else { 2457 }),
         INTERFACE_KW => p.fail(if p.at(OPEN_BRACE) { 1438 } else { 2427 }),
         MODULE_KW | NAMESPACE_KW => p.fail(if p.at(OPEN_BRACE) { 1437 } else { 2819 }),
+        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => p.fail(1434),
         _ => {
             let code = match head {
                 LET_KW => 1440,

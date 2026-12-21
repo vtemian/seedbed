@@ -1388,6 +1388,9 @@ function generatedFixtures(test, recovery = false) {
     const markerText = ['//\ufffd', '/*\ufffd*/', '"\ufffd"', '/\ufffd/', '`a${1}\ufffd`', '/x[\ufffd]/.test(s)']
     markerText.forEach((s, i) => example('nontext-quoted-' + i, s, 0))
     example('nontext-jsx', '<A>\ufffdx</A>', 0, '.tsx')
+    const markerPriority = ['x\ufffd', 'x;01;\ufffd', 'x; 01\ufffd', 'let\ufffd', 'let x = 1\ufffd',
+      'let x; y\ufffd', 'x;0_1;\ufffd', 'x;00;\ufffd', '\n -01;\ufffd', '01; x;\ufffd']
+    markerPriority.forEach((s, i) => example('nontext-order-' + i, s, 1))
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

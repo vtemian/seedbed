@@ -109,7 +109,9 @@ same scalar but does not constitute a marker. The 17 marker cases include
 neighboring code points, an escaped spelling, comments and quoted text.
 Contextual scanning permits this character in a regular expression,
 a template continuation or JSX text even when the raw scan sees a marker.
-The earlier verified binary disagreed on five first diagnostics.
+Ten further cases combine markers with identifier statements and earlier
+scanner errors. Before both changes, the verified binary disagreed on 14
+of the 27 first-diagnostic or tree comparisons.
 
 The last full verified run below is at `913332bb`. All 26 Rattle unit tests passed.
 
@@ -509,7 +511,10 @@ and returns 2321 at the current token start, even when that token has a
 scanner error. [Pending](specs/File.antt) gives depth exhaustion priority
 over an earlier lexical error at the file boundary. This matters when an
 unfinished speculative path would have discarded that error on rollback.
-Other failures still yield to the pending error. Error 2321 propagates out of speculative type
+When a non-text marker competes with a pending error, the earlier error
+wins a tie at byte zero. A pending error at a later byte yields to 1490.
+Reversing the offset test broke the file proofs. Other failures still
+yield to the pending error. Error 2321 propagates out of speculative type
 arguments, ambiguous arrow signatures and function-type binding lookahead.
 The binding probe also restores the checkpoint on this exit. This proves
 how the three probes handle an incoming depth error. Stability under a
