@@ -1826,6 +1826,12 @@ apply this to every production of the two smaller source grammars.
 `completed` appends EOF and the file root and obtains the layout of all rows.
 Starting that root at the end of the body broke the proof.
 
+[ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
+child interval backwards. If every earlier node has a valid layout,
+removing the rightmost child preserves and reflects validity of the
+remaining interval. A child beginning before the lower bound refutes
+the whole interval. Rejecting equality too broke that lemma.
+
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
 occupies a nonempty interval ending in a statement node whose `first`
