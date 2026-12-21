@@ -661,7 +661,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures run { ty.Literals mark p.old p.new result }
     ensures rescan { ty.Rescanned mark p.old p.new result }
     ensures failure { ty.InvalidBase p.old p.new result }
-    ensures template { p.old.token.kind ≡ 16 → grammar.Template ty.Entry 205 false 204 mark p.old p.new result }
+    ensures template { p.old.token.kind ≡ 16 → links.TypeTemplate mark p.old p.new result }
     ensures bang { p.old.token.kind ≡ 54 → links.NonNull mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
@@ -1013,7 +1013,7 @@ fn parse_attributes(p: &mut Parser) -> Step
 #[total]
 fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 16 }
-    ensures derivation { grammar.Template ty.Entry 205 false 204 mark p.old p.new result }
+    ensures derivation { links.TypeTemplate mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 204 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

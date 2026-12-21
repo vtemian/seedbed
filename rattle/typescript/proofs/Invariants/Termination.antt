@@ -12,7 +12,7 @@ use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Signatures as sigs
-from Rattle.seedbed_typescript.specs.Grammar use Frame, mark, TemplatePrefix
+from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 use Rattle.seedbed_typescript.crate.given as given
 
@@ -427,7 +427,7 @@ parser-types-parse_template_type-size p _ = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-types-parse_template_type {𝓁} : given.parser-types-parse_template_type-given {𝓁, _}
 parser-types-parse_template_type = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × TemplatePrefix ty.Entry 205 false now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.TypeSpanPrefix now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

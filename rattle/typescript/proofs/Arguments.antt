@@ -472,38 +472,43 @@ parser-types-parse_base-returns-in_54-clause-bang known =
 pub parser-types-parse_template_type-loop-p-init :
     needs.parser-types-parse_template_type-loop-p-init-goal
 parser-types-parse_template_type-loop-p-init known =
-    (grind, grind with_elements, gram.template-head (grind) (grind))
+    (grind, grind with_elements, (gram.template-head (grind) (grind), tt))
 
 pub parser-types-parse_template_type-loop-p-preserved :
     needs.parser-types-parse_template_type-loop-p-preserved-goal
 parser-types-parse_template_type-loop-p-preserved known =
-    (grind, grind with_elements, gram.template-more {x = known.borrow-parse_type.new}
-        known.loop-p.invariant.2 (grind)
-        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind))
+    (grind, grind with_elements, (gram.template-more {x = known.borrow-parse_type.new}
+        known.loop-p.invariant.2.0 (grind)
+        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind),
+        (known.loop-p.invariant.2.1, grind)))
 
 pub parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation-goal
 parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation known =
-    gram.template-error known.loop-p.invariant.2 (grind)
+    (gram.template-error known.loop-p.invariant.2.0 (grind),
+        (known.loop-p.invariant.2.1, grind))
 
 pub parser-types-parse_template_type-returns-then-not-at-clause-derivation :
     needs.parser-types-parse_template_type-returns-then-not-at-clause-derivation-goal
 parser-types-parse_template_type-returns-then-not-at-clause-derivation known =
-    gram.template-brace known.loop-p.invariant.2 (grind) (grind) (grind)
+    (gram.template-brace known.loop-p.invariant.2.0 (grind) (grind) (grind),
+        (known.loop-p.invariant.2.1, grind))
 
 pub parser-types-parse_template_type-returns-then-last-clause-derivation :
     needs.parser-types-parse_template_type-returns-then-last-clause-derivation-goal
 parser-types-parse_template_type-returns-then-last-clause-derivation known =
-    gram.template-tail {x = known.borrow-parse_type.new} {y = known.borrow-finish.new}
-        known.loop-p.invariant.2 (grind)
-        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind)
+    (gram.template-tail {x = known.borrow-parse_type.new} {y = known.borrow-finish.new}
+        known.loop-p.invariant.2.0 (grind)
+        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind),
+        (known.loop-p.invariant.2.1, grind))
 
 pub parser-types-parse_template_type-returns-in_err-progress-clause-derivation :
     needs.parser-types-parse_template_type-returns-in_err-progress-clause-derivation-goal
 parser-types-parse_template_type-returns-in_err-progress-clause-derivation known =
-    gram.template-stalled {x = known.borrow-parse_type.new}
-        known.loop-p.invariant.2 (grind)
-        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind) (grind)
+    (gram.template-stalled {x = known.borrow-parse_type.new}
+        known.loop-p.invariant.2.0 (grind)
+        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind) (grind),
+        (known.loop-p.invariant.2.1, grind))
 
 pub parser-types-predicate_prefix-returns-clause-prediction :
     needs.parser-types-predicate_prefix-returns-clause-prediction-goal
