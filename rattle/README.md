@@ -1080,6 +1080,20 @@ returned by the extracted tokenizer. The native result is the projection
 of its successful tree, with a single module node and empty lists.
 This composition does not assume either call succeeded.
 
+`linked/Agreement.antt` applies the ported
+`tokenize_then_parse_checked_correct` theorem to those two extracted
+returns. It instantiates the universal token argument with the actual
+vector, then uses the parser return equality to recover `CheckedAgrees`
+for the very tree projected to the native result. On success this
+includes the specification parse for all sufficiently large fuel,
+the meaning of the root, consumption through EOF and acceptance by
+the specification checks. The proof uses the 64-bit target and requires
+twice the byte count plus four to fit in `usize`. Both file cases
+above discharge that bound directly. The transfer lemma works for
+arbitrary extracted returns after successful tokenization, including
+parse errors. Applying it to other native paths requires their own
+return equalities.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

@@ -24,6 +24,8 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.CheckedFileTokenize", "tokenize_then_parse_checked_correct"),
+    ("Proofs.CheckedFile", "CheckedAgrees"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
     ("SeedbedPython.FunsPart024", "tokenize-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
@@ -620,7 +622,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Whole")
+               "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "Finish", "Lexical", "Agreement", "Whole")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

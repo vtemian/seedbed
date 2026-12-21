@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌, ◌*◌, ◌+◌
-from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-property
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-property
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Aeneas.Std.Scalar.Core use UScalar-of_nat_core, UScalarTy-U8-con, Usize-max
@@ -11,6 +11,7 @@ use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.Early as parser
+from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, file
 from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
@@ -73,30 +74,25 @@ shape xs (inr eq) =
     let t : rt.token-Token = record { kind = rt.ByteOrderMark; range = record { start = 0; end = 3 } } in
     subst Shape (sym eq) (grind, t ∷ eof 3 ∷ [], refl, (refl, refl))
 
-abbrev Vector : Type 0
-Vector = Vec model.Token
-
 recover : (r : model.closed-00febc3eacdf) (ts : Stream) → Ok ts ≡ observe r →
     (v : Vector) × (r ≡ success v) × (ts ≡ view (values v))
 recover (success v) ts eq = (v, refl, grind only eq)
 recover (failure _) ts eq = absurd (grind only eq)
 
-abbrev slice : Vector → parser.Tokens
-slice = Vec-deref ⦃cT = model.Token-coded⦄
-
 abbrev Parsed : Bytes → Vector → Stream → Type 0
 Parsed src v ts = (out : parser.Native) → Checked ts out →
     (a : rt.tree-Tree) × (out ≡ Ok a) × Empty a ×
     (t : parser.Tree) × (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ (success t)) ×
-    (a ≡ project.tree-Tree t)
+    (a ≡ project.tree-Tree t) × Agrees src v (success t)
 
-parse : (src : Bytes) (v : Vector) (ts : Stream) → ts ≡ view (values v) → Marker (filtered ts) → Parsed src v ts
+parse : (src : Bytes) (v : Vector) (ts : Stream) → ts ≡ view (values v) → Marker (filtered ts) →
+    Complete src v → Parsed src v ts
 unfolding Checked
-parse src v ts same marker out h =
+parse src v ts same marker complete out h =
     let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
     let a = h marker in
     let p = a.3 src (slice v) (same ∙ ap view (sym path)) in
-    (a.0, a.1, a.2, p.0, p.1, p.2)
+    (a.0, a.1, a.2, p.0, p.1, p.2, complete (success p.0) p.1)
 
 abbrev File : Bytes → Native → Type 0
 File src r = (ts : Stream) × (r ≡ Ok ts) × (v : Vector) ×
@@ -110,7 +106,9 @@ chain xs r src same h bare =
     let ok = v.1 src same (grind only (s.0, max64)) ∙ s.2 in
     let a = v.0 src same in
     let b = recover a.0 s.1 (sym ok ∙ a.2) in
-    (s.1, ok, b.0, a.1 ∙ ap (returned ⦃cα = tokens⦄) b.1, b.2, parse src b.0 s.1 b.2 s.3)
+    let run = a.1 ∙ ap (returned ⦃cα = tokens⦄) b.1 in
+    let complete = file src b.0 (grind only (s.0, same, max64)) run in
+    (s.1, ok, b.0, run, b.2, parse src b.0 s.1 b.2 s.3 complete)
 
 abbrev pub Public : List ℕ → Native → Type 0
 Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
