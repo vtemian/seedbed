@@ -680,6 +680,14 @@ the contextual name or its diagnostic, the constraint and default, and every sep
 through the closing angle or first failure. Changing the item node from TypeParameter (169)
 to Parameter (170) broke the proof at the tree action.
 
+[MethodProof](specs/MethodProof.antt) composes type parameters, value parameters and the
+return annotation for both arrows and methods. It compares block bodies, semicolon endings,
+missing bodies and function names. Parameter and block parsing use the declared async and
+generator flags. The return annotation uses the outer generator flag and enables async in
+an async context or for an exported declaration. Dropping the export condition failed at
+the annotation child. Successful method completion restores the outer flags before closing
+the node.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

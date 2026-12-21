@@ -25,6 +25,7 @@ use Rattle.seedbed_typescript.specs.DecoratorProof as decorators
 use Rattle.seedbed_typescript.specs.ModifierProof as mods
 use Rattle.seedbed_typescript.specs.ParameterProof as params
 use Rattle.seedbed_typescript.specs.GenericProof as generics
+use Rattle.seedbed_typescript.specs.MethodProof as methods
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -80,7 +81,7 @@ pub step : (g : Goal) → Advance g
 step (links.probe heritage a b r) = probes.probe heritage a b r
 step (links.doc-value a b r) = returns.doc-value a b r
 step (links.doc-parameter a b r) = arguments.doc-parameter a b r
-step (links.arrow-signature _ _ _) = λ _ _ h. h
+step (links.arrow-signature a b r) = methods.arrow-signature a b r
 step (links.arrow-probe _ _ _) = λ _ _ h. h
 step (links.type-parameters mode a b r) = generics.type-parameters mode a b r
 step (links.type-arguments a b r) = arguments.type-arguments a b r
@@ -114,8 +115,8 @@ step (links.initialize a b r) = variables.initialize a b r
 step (links.property-name a b r) = variables.property-name a b r
 step (links.field _ _ _ _ _ _ _) = λ _ _ h. h
 step (links.class-member _ _ _) = λ _ _ h. h
-step (links.method _ _ _ _ _ _ _ _ _) = λ _ _ h. h
-step (links.function _ _ _ _ _ _ _ _) = λ _ _ h. h
+step (links.method m k async gen obj exported a b r) = methods.method m k async gen obj exported a b r
+step (links.function m expr async def exported a b r) = methods.function m expr async def exported a b r
 step (links.property _ _ _) = λ _ _ h. h
 step (links.operand _ _ _) = λ _ _ h. h
 step (links.expression a b r) = bodies.expression a b r
