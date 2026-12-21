@@ -5,6 +5,7 @@ use crate::parser::precedence;
 use crate::{Diagnostic, Node, parse};
 
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
+ghost { use Rattle.seedbed_typescript.specs.Forest as forest };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
 ghost { use Rattle.seedbed_typescript.specs.VerdictProof as verdict };
@@ -42,6 +43,22 @@ fn binary(nodes: &[Node], i: usize, node: Node) -> bool
 }
 
 #[total]
+fn children(nodes: &[Node], lo: usize, hi: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × forest.Layout nodes.now hi }
+    ensures { (result ≡ true) ↔ forest.Forest nodes.now lo hi }
+{
+    let mut pos = hi;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        if n.first < lo {
+            return false;
+        }
+        pos = n.first;
+    }
+    true
+}
+
+#[total]
 fn spans(nodes: &[Node], size: usize) -> bool
     ensures { (result ≡ true) ↔ tree.Prefix nodes.now size (length nodes.now) }
 {
@@ -49,6 +66,9 @@ fn spans(nodes: &[Node], size: usize) -> bool
     while i < nodes.len() {
         let n = nodes[i];
         if n.first > i || n.start > n.end || n.end > size {
+            return false;
+        }
+        if !children(nodes, n.first, i) {
             return false;
         }
         if n.kind == BINARY_EXPRESSION && !binary(nodes, i, n) {
@@ -123,6 +143,20 @@ mod tests {
         nodes[3] = plus;
         nodes[4].end = s.len() + 1;
         assert!(!check(&nodes, s.len()));
+    }
+
+    #[test]
+    fn rejects_crossing_subtrees() {
+        let source = b"{{;}}";
+        let Ok(mut nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        assert!(check(&nodes, source.len()));
+        assert_eq!(nodes[1].first, 0);
+        assert_eq!(nodes[2].first, 0);
+        nodes[2].first = 1;
+        assert!(!check(&nodes, source.len()));
     }
 
     #[test]

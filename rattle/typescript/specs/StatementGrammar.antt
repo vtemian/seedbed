@@ -159,4 +159,4 @@ first (_, found _ _ sig, _) = grind only (sig.1, sig.2 (grind))
 pub valid : {s : List ℕ} {f start : ℕ} {ys : List Node} →
     File s f start ys → tree.File (finish start (length s) ys) (length s)
 valid d = valid-at (grind only (first d.3, d.4))
-    (shape d.5 (λ i n lt _. absurd (grind only (lt, with_elements)))).2
+    (shape d.5 (λ i n lt _. absurd (grind only (lt, with_elements)))).2 (grows d.5)

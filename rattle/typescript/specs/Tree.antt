@@ -1,4 +1,5 @@
 from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.specs.Forest use Forest
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from RattleGenerated.Prelude use Bool, true, false, ◌+◌, List, [], ◌∷◌, ◌++◌, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
 from native.List use get_elem?, get_or
@@ -27,7 +28,7 @@ Span size i node = node.first ≤ i × node.start ≤ node.end × node.end ≤ s
 abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
 Prefix nodes size stop =
     (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
-        Span size i n × (n.kind ≡ 227 → Binary nodes i n)
+        Span size i n × (n.kind ≡ 227 → Binary nodes i n) × Forest nodes n.first i
 
 abbrev pub File : List Node → ℕ → Type 0
 File nodes size =

@@ -1749,7 +1749,7 @@ verdicts cannot substitute for these missing specifications.
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and remaining work.
 The scope records what the statement of a local contract covers.
-The verified library at `2d83a20c` has 269 total functions, each with a
+The current library has 270 functions marked total, each with a
 postcondition. All 121 tracked rules have grammar clauses. The current
 inventory places 110 under composition and 11 under terminal. Every
 primary alternative now requires a terminal transition or the matching
@@ -1832,6 +1832,16 @@ removing the rightmost child preserves and reflects validity of the
 remaining interval. A child beginning before the lower bound refutes
 the whole interval. Rejecting equality too broke that lemma.
 
+The [checker](src/check.rt) enforces this layout for every node. Its
+`children` loop starts at the parent's index and jumps to the first
+row of each preceding subtree. The index strictly decreases because
+the child has already been checked. The loop succeeds exactly when the
+whole interval before the parent is a forest. Changing the runtime
+comparison to reject equality failed the loop and return proofs.
+The public regression test checks `{{;}}` before and after corrupting the
+outer block's subtree start. The check concerns row boundaries. It
+does not require that every child span fit inside its parent's span.
+
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
 occupies a nonempty interval ending in a statement node whose `first`
@@ -1840,8 +1850,8 @@ after that root. The empty file uses zero intervals. The
 [induction on the file prefix](proofs/Lib.antt) uses preservation of
 earlier nodes through the remaining statements and final two appends.
 Both `parse` and `parse_checked` guarantee this on success. Changing
-`first` to the exclusive end broke the induction step. A separate proof
-is still needed for the internal child structure of each interval.
+`first` to the exclusive end broke the induction step. The checked parser also
+requires a recursive child layout for each statement root.
 
 [Verdict](specs/File.antt) distinguishes the public outcomes of
 `parse_checked`. Success requires a complete file derivation ending at

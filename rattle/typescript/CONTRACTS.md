@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 269 |
+| Total with postcondition | 270 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 269 |
+| All | 270 |
 
 ## Grammar obligations
 
@@ -55,7 +55,7 @@ the proof terms. The two sequence modes count as one constructor.
 
 ## [src/check.rt](src/check.rt)
 
-**Total with postcondition** — `binary_operator`, `binary`, `spans`, `check`, `parse_checked`
+**Total with postcondition** — `binary_operator`, `binary`, `children`, `spans`, `check`, `parse_checked`
 
 ## [src/kind.rt](src/kind.rt)
 

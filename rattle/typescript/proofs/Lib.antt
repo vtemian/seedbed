@@ -24,6 +24,9 @@ pub mod Signatures
 pub mod Switch
 pub mod Unary
 
+from Rattle.seedbed_typescript.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
+use Rattle.seedbed_typescript.specs.ForestCheck as children
+
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
 
@@ -570,3 +573,14 @@ lexer-scan-returns-then-marker-clause-spelling known = raw.exact (grind default_
 
 pub lexer-scan-returns-clause-spelling {𝓁} : lexer-scan-returns-clause-spelling-goal {𝓁}
 lexer-scan-returns-clause-spelling known = raw.exact (grind default_tactic)
+
+pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
+check-children-loop-pos-preserved known =
+    children.step {xs = known.args.nodes.now} {lo = known.args.lo} {hi = known.args.hi}
+        {pos = known.loop-pos.pos} {i = known.loop-pos.pos - 1} {n = known.element-nodes.value}
+        known.loop-pos.invariant known.loop-pos-test.is (grind) known.requires.1
+        known.element-nodes.is known.if-first-lo.is known.requires.2
+
+pub check-children-returns {𝓁} : check-children-returns-goal {𝓁}
+check-children-returns known =
+    (λ _. children.end known.loop-pos.invariant known.loop-pos-test.is, λ _. grind)

@@ -102,12 +102,13 @@ shape (brace _ inside r tail) good =
     (grind only (mid.0, end.0), grind only (mid.1, end.1, with_elements), end.2)
 
 pub valid-at : {size start : ℕ} {ys : List Node} →
-    start ≤ size → Simple size ys → tree.File (finish-at start size ys) size
-valid-at {size} {start} {ys} lt body =
+    start ≤ size → Simple size ys → growth.Grows [] ys → tree.File (finish-at start size ys) size
+valid-at {size} {start} {ys} lt body grows =
+    let layout = completed start size grows in
     let eof = push {x = node 1 size size ys} body (grind) (grind) in
     let root = push {x = node 308 start size []} eof (grind only (lt, with_elements)) (grind) in
     (grind with_elements, λ i n lt lookup.
-        let safe = root i n lt lookup in (safe.0, λ bad. absurd (safe.1 bad)),
+        let safe = root i n lt lookup in (safe.0, λ bad. absurd (safe.1 bad), (layout i n lt lookup).1),
         λ x y last previous.
           let found = earlier (ys ++ [ node 1 size size ys ]) (node 308 start size [])
               (grind with_elements) previous in
@@ -115,7 +116,7 @@ valid-at {size} {start} {ys} lt body =
 
 pub valid : {s : List ℕ} {f : ℕ} {ys : List Node} →
     File s f ys → tree.File (finish (length s) ys) (length s)
-valid d = valid-at (grind) (shape d (λ i n lt _. absurd (grind only (lt, with_elements)))).2
+valid d = valid-at (grind) (shape d (λ i n lt _. absurd (grind only (lt, with_elements)))).2 (grows d)
 
 abbrev pub Stop : List ℕ → ℕ → Type 0
 Stop s i = (i ≡ length s) ⊎ Byte s i 125

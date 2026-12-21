@@ -13,7 +13,8 @@ from Rattle.seedbed_typescript.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
-from Rattle.seedbed_typescript.crate.given use check-spans-given
+from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children-given
+from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
 from Rattle.seedbed_typescript.specs.Grammar use Frame
@@ -51,6 +52,12 @@ abbrev pub name-contains {𝓁} : name-contains-given {𝓁, _}
 name-contains = record {
   loop-lo = λ now. Search now.ranges.now now.c now.lo now.hi;
   loop-lo-measure = λ now. now.hi - now.lo;
+}
+
+abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
+check-children = record {
+  loop-pos = λ now. Remaining now.nodes.now now.lo now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
 }
 
 abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
