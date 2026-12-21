@@ -537,10 +537,15 @@ BindingCalls (sigs.initialized {array} {a} {x} {y} _ _ _) =
 
 abbrev pub VariableCalls : {allow : Bool} {a b : Parser} {r : Step} → decl.Variable allow a b r → Calls
 VariableCalls (decl.private-name _ _) = empty
-VariableCalls (decl.name-error _ _) = empty
-VariableCalls (decl.annotation-error _ _) = empty
-VariableCalls (decl.initializer-error {q} {x} {b} {e} _ _ _) = one (initialize x b (Err e))
-VariableCalls (decl.declared {q} {x} {y} _ _ _ _) = one (initialize x y (Ok tt))
+VariableCalls {a = a} (decl.name-error {b} {e} _ _) = one (destructure sigs.target a b (Err e))
+VariableCalls {a = a} (decl.annotation-error {q} {b} {e} name _) =
+    both (one (destructure sigs.target a name.0 (Ok tt))) (one (annotation true false q b (Err e)))
+VariableCalls {a = a} (decl.initializer-error {q} {x} {b} {e} name _ _) =
+    both (one (destructure sigs.target a name.0 (Ok tt)))
+        (both (one (annotation true false q x (Ok tt))) (one (initialize x b (Err e))))
+VariableCalls {a = a} (decl.declared {q} {x} {y} name _ _ _) =
+    both (one (destructure sigs.target a name.0 (Ok tt)))
+        (both (one (annotation true false q x (Ok tt))) (one (initialize x y (Ok tt))))
 
 abbrev pub VariableSteps : {loop : Bool} {a p : Parser} → decl.Prefix loop a p → Calls
 VariableSteps (decl.begin _ _ _) = empty
@@ -1220,12 +1225,15 @@ ParameterCalls (sigs.modified-this _ _ _) = empty
 ParameterCalls {mode} (sigs.this-error {x} {b} {e} _ _ _ _) = one (annotation mode false x b (Err e))
 ParameterCalls {mode} (sigs.this-parameter {x} {y} _ _ _ _ _) = one (annotation mode false x y (Ok tt))
 ParameterCalls (sigs.forbidden _ _) = empty
-ParameterCalls (sigs.target-error _ _) = empty
-ParameterCalls {mode} (sigs.annotation-error {y} {b} {e} _ _) = one (annotation mode false y b (Err e))
-ParameterCalls {mode} (sigs.default-error {y} {z} {b} {e} _ _ _) =
-    both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e)))
-ParameterCalls {mode} (sigs.named {y} {z} {u} _ _ _ _) =
-    both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))
+ParameterCalls (sigs.target-error {p} {b} {e} _ _) = one (destructure sigs.target p b (Err e))
+ParameterCalls {mode} (sigs.annotation-error {y} {b} {e} name _) =
+    both (one (destructure sigs.target name.0 name.1 (Ok tt))) (one (annotation mode false y b (Err e)))
+ParameterCalls {mode} (sigs.default-error {y} {z} {b} {e} name _ _) =
+    both (one (destructure sigs.target name.0 name.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e))))
+ParameterCalls {mode} (sigs.named {y} {z} {u} name _ _ _) =
+    both (one (destructure sigs.target name.0 name.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt))))
 
 abbrev ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → sigs.Prefix bracket mode a b → Calls
 ParameterPrefixCalls (sigs.left _) = empty

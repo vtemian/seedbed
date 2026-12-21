@@ -143,7 +143,7 @@ pub parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-deriv
     needs.parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation known =
     links.checked-parameter (rule.target-error {p = known.borrow-take.new}
-        (known.borrow-parse_modifiers.new, grind with_elements, grind, grind) (grind with_elements)) tt
+        (known.borrow-parse_modifiers.new, grind with_elements, grind, grind) (grind with_elements)) (grind)
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation-goal
@@ -151,7 +151,7 @@ parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-deri
     links.checked-parameter (rule.annotation-error {y = known.borrow-take-2.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
-         grind with_elements, grind) (grind)) (grind)
+         grind with_elements, grind) (grind)) (grind, grind)
 
 pub parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation-goal
@@ -159,7 +159,7 @@ parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation 
     links.checked-parameter (rule.default-error {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
-         grind with_elements, grind) (grind) (grind)) (grind, grind)
+         grind with_elements, grind) (grind) (grind)) (grind, (grind, grind))
 
 pub parser-declaration-parse_parameter-returns-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-clause-derivation-goal
@@ -168,7 +168,7 @@ parser-declaration-parse_parameter-returns-clause-derivation known =
         {u = known.borrow-initializer.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
-         grind with_elements, grind) (grind) (grind) (grind)) (grind, grind)
+         grind with_elements, grind) (grind) (grind) (grind)) (grind, (grind, grind))
 
 pub parser-declaration-scan_modifiers-loop-p-init :
     needs.parser-declaration-scan_modifiers-loop-p-init-goal

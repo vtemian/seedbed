@@ -25,8 +25,8 @@ parse_property_name	composition	derivation=Links.PropertyName	Nested type and de
 initializer	composition	derivation=Links.Initializer	Recursive operand alternatives outside linked dispatch and caller flags
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	Nested expression grammar and computed property rescans
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	Nested expression grammar and computed property rescans
-parse_parameter	composition	derivation=Links.Parameter	Decorators, binding patterns and nested type completeness
-parse_parameters	composition	derivation=Links.Parameters	Binding and decorator children inside individual parameters
+parse_parameter	composition	derivation=Links.Parameter	Decorators, nested expression and type completeness
+parse_parameters	composition	derivation=Links.Parameters	Decorator children and contextual scans within individual parameters
 parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch
 parse_method	composition	derivation=Links.Method	Generic constraints, binding patterns, decorator expressions and caller flags
 heritage	composition	derivation=Links.Heritage	Argument types, template bodies and interface caller linkage
@@ -54,14 +54,14 @@ parse_primary	composition	derivation=Links.Primary	All alternatives require term
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Ambiguous lookahead, nested type subrules and file-level module detection
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Contextual identifier and nested type semantics
-parse_variables	composition	derivation=Declarations.Variables,run=Links.Run	Contextual starts, binding patterns and annotation types
-parse_variable	composition	derivation=Declarations.Variable,run=Links.Run	Nested types, binding patterns and definite assignment permission
+parse_variables	composition	derivation=Declarations.Variables,run=Links.Run	Contextual starts, nested types and expressions
+parse_variable	composition	derivation=Declarations.Variable,run=Links.Run	Nested types, expression alternatives and definite assignment permission
 condition	composition	derivation=Statements.Condition,run=Links.Run	Contextual rescans and nested expression gaps
 parse_control	composition	derivation=Statements.Derive,run=Links.Run	Recursive type, expression and nested statement gaps
 required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contextual starts outside the invalid set and child dispatch gaps
-parse_for	composition	derivation=Statements.Derive,run=Links.Run	Type annotations, expression lookahead and contextual token identity
+parse_for	composition	derivation=Statements.Derive,run=Links.Run	Recursive type alternatives, expression lookahead and contextual token identity
 parse_switch	composition	derivation=Statements.Derive,run=Links.Run	Contextual rescanning, nested expression gaps and unclassified clause starts
-parse_try	composition	derivation=Statements.Derive,run=Links.Run	Binding pattern defaults, annotations and recursive type subrules
+parse_try	composition	derivation=Statements.Derive,run=Links.Run	Recursive type and expression subrules and contextual rescanning
 parse_jump	composition	derivation=Statements.Jump,run=Links.Run	Contextual identifier flags, operand subrules and file-level module detection
 module_name	terminal	transition=Grammar.Module	Significant scan
 parse_specifier	composition	derivation=Modules.Specifier	Significant lookahead consistency and escaped contextual keywords
