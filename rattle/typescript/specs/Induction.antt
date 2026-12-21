@@ -28,6 +28,7 @@ use Rattle.seedbed_typescript.specs.GenericProof as generics
 use Rattle.seedbed_typescript.specs.MethodProof as methods
 use Rattle.seedbed_typescript.specs.ArrowProbeProof as arrows
 use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
+use Rattle.seedbed_typescript.specs.IterationProof as iterations
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
@@ -123,7 +124,7 @@ step (links.property _ _ _) = λ _ _ h. h
 step (links.operand a b r) = assignments.operand a b r
 step (links.expression a b r) = bodies.expression a b r
 step (links.condition a b r) = composition.condition a b r
-step (links.iteration _ _ _ _) = λ _ _ h. h
+step (links.iteration m a b r) = iterations.iteration m a b r
 step (links.jump m a b r) = λ d next _. jump-step d (λ p x t h. next (links.seq true p x t) h)
 step (links.selection _ _ _ _) = λ _ _ h. h
 step (links.cases _ _ _) = λ _ _ h. h

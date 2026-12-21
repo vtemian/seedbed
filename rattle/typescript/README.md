@@ -701,6 +701,12 @@ the contextual yield choice, and compares the assignment target, conditional bra
 recursive right operand. The error state includes the restored `no_in` flag before checking
 the colon. Forcing it to false failed on a missing colon.
 
+[IterationProof](specs/IterationProof.antt) compares the optional await keyword, initializer,
+three header forms, required statement and closing tree action of a for loop. It handles
+both empty slots in a traditional header and preserves the expression context on errors.
+Removing the await guard for a missing `of` prevented the proof from ruling out a valid
+`in` loop on the same tokens.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
