@@ -670,6 +670,18 @@ each completed alternative. `make ts-ast` checks each projected rule
 result against `results.tsv` before comparing it with Rust. For a chain
 of suffixes the result belongs to the entire invocation.
 
+`Initial.Graph.describe` collects typed edges from each grammar body.
+`peek` returns the scanned token, including EOF and its leading trivia,
+without advancing the cursor or adding to the trace. It propagates lexical
+errors. Use `look` or `attempt` to suppress them during speculation.
+
+`Graph.closed g keep` checks that each selected rule has a body with
+distinct labels and every call stays in the selection. This includes calls
+inside lookahead, optional branches and retries. `Graph.run_congr` proves
+that changing the remaining bodies preserves each selected rule's full
+reply at every depth. `GraphSlice.lean` checks the initial parser and
+proves that direct runs of its type grammar agree with that parser.
+
 ## Python architecture
 
 The shape follows ruff's hand-written lexer and parser and ty's data conventions, except in the

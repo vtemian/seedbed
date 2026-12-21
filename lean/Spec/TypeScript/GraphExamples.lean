@@ -1,3 +1,4 @@
+import Spec.TypeScript.Closed
 import Spec.TypeScript.Eval
 import Spec.TypeScript.Graph
 
@@ -61,5 +62,36 @@ example : rejects (.tag named emptyBody) = true := by decide +kernel
 example : rejects emptyBody = true := by decide +kernel
 example : (inspect none [] (.look identifier)).toOption = none := by decide +kernel
 example : (inspect none [] (.look (.within .type identifier))).toOption = none := by decide +kernel
+
+private def fileOnly (r : Rule) : Bool := decide (r = .file)
+private def withPrimary (r : Rule) : Bool := fileOnly r || decide (r = .primary_expression)
+
+example : closed tokenGrammar withPrimary = true := by decide +kernel
+example : closed tokenGrammar fileOnly = false := by decide +kernel
+example : closed tokenGrammar (fun r => decide (r = .primary_expression)) = true := by decide +kernel
+
+private def replaceFile (body : Grammar.body Tokens .file) : Grammar Tokens
+  | .file => some body
+  | r => tokenGrammar r
+
+private def lookOnly : Grammar Tokens :=
+  replaceFile (action elements Prod.snd
+    (.seq (.look (.within .expression (.ref .primary_expression))) (.tok .normal .identifier)))
+
+private def attemptOnly : Grammar Tokens :=
+  replaceFile (.tag elements (.choice (.tok .normal .identifier) (.attempt (.ref .primary_expression))))
+
+example : closed lookOnly withPrimary = true := by decide +kernel
+example : closed lookOnly fileOnly = false := by decide +kernel
+example : closed attemptOnly withPrimary = true := by decide +kernel
+example : closed attemptOnly fileOnly = false := by decide +kernel
+
+private def missing : Grammar Tokens := replaceFile (.tag elements (.ref .expression))
+private def withExpression (r : Rule) : Bool := fileOnly r || decide (r = .expression)
+
+example : closedAt missing withExpression .file = true := by decide +kernel
+example : closedAt missing withExpression .expression = false := by decide +kernel
+example : closed missing withExpression = false := by decide +kernel
+example : closedAt (replaceFile (.tok .normal .identifier)) fileOnly .file = false := by decide +kernel
 
 end Spec.TypeScript.Initial.GraphExamples
