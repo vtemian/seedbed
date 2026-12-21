@@ -102,4 +102,5 @@ pub mod EntityProof
 pub mod SpecifierProof
 pub mod AttributeProof
 pub mod SourceProof
+pub mod AliasProof
 pub mod Induction

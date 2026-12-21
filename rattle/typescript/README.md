@@ -808,6 +808,12 @@ on the same line starts an attribute list. It also compares the
 outer braces, key and optional comma of import-type options. Treating
 a string module name as an identifier failed the emission proof.
 
+[AliasProof](specs/AliasProof.antt) uses the token after `require`
+to separate a qualified alias from an external module reference.
+It compares the source, both parentheses and the final semicolon,
+including early errors. Substituting the import-equals wrapper for
+the external reference wrapper failed the tree comparison.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
