@@ -651,8 +651,17 @@ In `await\nx;y;export {};` all three final statements do.
 
 `make ts-file-kinds` compares the cursor with two compiler parses per file.
 The first disables module detection. The second uses the pinned profile.
-The probe supplies the first pass marks and final statement ends in bytes.
+The probe supplies the module indicator from the first tree, that pass's
+marks and the final statement ends in bytes. In `await /import.meta/ + x;`
+the first tree contains two divisions and a module indicator. A nonambient
+file gets a second pass in which the divisions and indicator become a
+single regex. The final tree is a script. No third pass follows.
 The full grammar still needs to produce those marks and boundaries itself.
+
+The compiler can also set an import hint during a failed lookahead.
+In `x < import.meta` both import flags are set even though the final tree
+has no dynamic import. Look for an explicit top-level module indicator
+first and then the first reachable `import.meta` with that decoded name.
 
 The compiler probes in `tools/typescript/probe_context.mjs` exercise
 function signatures, arrow bodies, class members, conditional expressions

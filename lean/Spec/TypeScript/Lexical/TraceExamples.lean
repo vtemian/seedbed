@@ -28,6 +28,15 @@ example : tokens "/x/g" [.normal, .normal] = none := by with_unfolding_all rfl
 example : tokens "/x/g" [.regex, .normal] =
     some [(.regex, 0, 4), (.eof, 4, 4)] := by with_unfolding_all rfl
 
+example : tokens "await /import.meta/ + x;" (List.replicate 10 .normal) =
+    some [(.kwAwait, 0, 5), (.slash, 6, 7), (.kwImport, 7, 13), (.dot, 13, 14),
+      (.identifier, 14, 18), (.slash, 18, 19), (.plus, 20, 21), (.identifier, 22, 23),
+      (.semicolon, 23, 24), (.eof, 24, 24)] := by with_unfolding_all rfl
+
+example : tokens "await /import.meta/ + x;" [.normal, .regex, .normal, .normal, .normal, .normal] =
+    some [(.kwAwait, 0, 5), (.regex, 6, 19), (.plus, 20, 21), (.identifier, 22, 23),
+      (.semicolon, 23, 24), (.eof, 24, 24)] := by with_unfolding_all rfl
+
 example : tokens ">>" [.typeDelimiter, .typeDelimiter, .normal] =
     some [(.greater, 0, 1), (.greater, 1, 2), (.eof, 2, 2)] := by with_unfolding_all rfl
 

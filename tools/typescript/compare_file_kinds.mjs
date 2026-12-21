@@ -74,6 +74,29 @@ for (const [kind, paths] of Object.entries(profiles)) {
   }
 }
 
+const { PossiblyContainsDynamicImport: dynamic, PossiblyContainsImportMeta: meta } = ts.NodeFlags
+for (const name of ['module.ts', 'module.tsx']) {
+  for (const [text, flags, indicator] of [
+    ['import.meta', meta, 'import.meta'],
+    ['import.\\u006deta', meta, 'import.\\u006deta'],
+    ['import.unknown', meta], ['import.#meta', meta], ['new.meta', 0],
+    ['import("m")', dynamic], ['type T = import("m").T', dynamic],
+    ['import.defer', 0], ['import.defer("m")', dynamic], ['import.d\\u{65}fer("m")', dynamic],
+    ['import.defer?.("m")', 0], ['import.defer<T>("m")', dynamic],
+    ['import.defer<<T>()=>T>("m")', 0], ['import.defer< <T>()=>T>("m")', dynamic],
+    ['import < x', dynamic], ['import.defer < x', dynamic],
+    ['x < import.meta', dynamic | meta, 'import.meta'], ['x < import.defer', dynamic],
+    ['import.meta; export {}', meta, 'export {}'],
+  ]) {
+    const file = parse(name, text)
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.equal(file.flags, flags, text)
+    assert.equal(ts.isExternalModule(file), indicator !== undefined, text)
+    assert.equal(file.externalModuleIndicator?.getText(file), indicator, text)
+    assert.equal(ts.isFileProbablyExternalModule(file), file.externalModuleIndicator, text)
+  }
+}
+
 for (const name of ['//host.d.ts', '//host.d.css.ts', '\\\\host.d.css.ts', 'file://host.d.css.ts',
   'C://host.d.css.ts', '//host/style.d.css.ts', 'file://host/style.d.css.ts']) {
   const file = parse(name, '')

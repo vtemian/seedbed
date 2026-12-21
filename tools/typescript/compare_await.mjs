@@ -7,7 +7,7 @@ const active = node => Number(Boolean(node.flags & ts.NodeFlags.AwaitContext))
 const possible = node => Number(Boolean(node.transformFlags & ts.TransformFlags.ContainsPossibleTopLevelAwait))
 const cases = []
 
-function probe(name, text, diagnostics = []) {
+function probe(name, text, diagnostics = [], inspect) {
   const file = parse(name, text)
   const first = ts.createSourceFile(name, text, {
     languageVersion: ts.ScriptTarget.ESNext,
@@ -19,6 +19,8 @@ function probe(name, text, diagnostics = []) {
   assert.equal(ts.isExternalModule(first), false)
   assert.deepEqual(first.parseDiagnostics, [], text)
   assert.deepEqual(file.parseDiagnostics.map(d => [d.code, ...after.diagnostic(d)]), diagnostics, text)
+  const indicator = ts.isFileProbablyExternalModule(first)
+  if (inspect) inspect(first, file, indicator)
   const originals = new Map()
   const marks = first.statements.map(node => {
     const start = before.offset(node.pos)
@@ -35,10 +37,33 @@ function probe(name, text, diagnostics = []) {
     assert.deepEqual(after.span(node), before.span(original), text)
     return 'k' + start
   })
-  const input = [name, Number(ts.isExternalModule(file)), marks.join(','), ends.join(',')].join('|')
+  const input = [name, Number(Boolean(indicator)), marks.join(','), ends.join(',')].join('|')
   const expected = decisions.join(',')
   cases.push({ input, expected, text })
   return expected
+}
+
+function slashProbe(name, property, next, marker) {
+  const text = 'await /import.' + property + '/ + x; ' + next
+  const k = ts.SyntaxKind
+  return probe(name, text, [], (first, file, indicator) => {
+    assert.equal(indicator?.kind, marker, text)
+    const original = first.statements[0].expression
+    assert.equal(original.operatorToken.kind, k.SlashToken, text)
+    assert.equal(original.left.operatorToken.kind, k.SlashToken, text)
+    assert.equal(original.left.right.kind, k.MetaProperty, text)
+    const replay = Boolean(indicator) && !file.isDeclarationFile
+    const retained = replay && marker === k.MetaProperty ? undefined : marker
+    assert.equal(file.externalModuleIndicator?.kind, retained, text)
+    assert.ok(file.flags & ts.NodeFlags.PossiblyContainsImportMeta, text)
+    const result = file.statements[0].expression
+    if (replay) {
+      assert.equal(result.operatorToken.kind, k.PlusToken, text)
+      assert.equal(result.left.kind, k.AwaitExpression, text)
+      assert.equal(result.left.expression.kind, k.RegularExpressionLiteral, text)
+      assert.equal(result.left.expression.text, '/import.' + property + '/', text)
+    } else assert.equal(result.operatorToken.kind, k.SlashToken, text)
+  })
 }
 
 for (const suffix of ['ts', 'tsx', 'mts', 'cts', 'd.ts', 'd.mts', 'd.cts', 'd.css.ts']) {
@@ -57,6 +82,11 @@ for (const suffix of ['ts', 'tsx', 'mts', 'cts', 'd.ts', 'd.mts', 'd.cts', 'd.cs
   probe(name, 'class C{p=await(x)}export{}')
   probe(name, 'async function f(){await(x);} export {};')
   probe(name, 'await(x); function f(){ return import.meta.url; }')
+  assert.equal(slashProbe(name, 'meta', 'await(y);', ts.SyntaxKind.MetaProperty), ambient ? 'k0,k24' : 'a,a')
+  assert.equal(slashProbe(name, 'm\\u0065ta', 'y;', ts.SyntaxKind.MetaProperty), ambient ? 'k0,k29' : 'a,k29')
+  assert.equal(slashProbe(name, 'foo', 'await(y);', undefined), 'k0,k23')
+  assert.equal(slashProbe(name, 'meta', 'export {};', ts.SyntaxKind.ExportDeclaration),
+    ambient ? 'k0,k24' : 'a,k24')
 }
 
 for (const name of ['await.ts', 'await.tsx']) {
