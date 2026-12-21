@@ -539,6 +539,14 @@ These counts are separate from functions, rule contracts and tests.
 Marking assignment as proved without a corresponding induction step
 failed verification.
 
+[BodyProof](specs/BodyProof.antt) handles the cycle between required
+bodies and labelled statements. A misplaced token selects a diagnostic
+or a restricted expression depending on the keyword and available depth.
+A label parses a body after the colon. The proof compares the full
+sequence with `in` enabled, restores the outer mode and distinguishes
+labels, standalone `declare`, missing separators and ordinary statements.
+Disabling `in` on the label path broke the proof.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

@@ -60,4 +60,5 @@ pub mod PredictionProof
 pub mod DispatchProof
 pub mod BlockAgreement
 pub mod Obligations
+pub mod BodyProof
 pub mod Induction
