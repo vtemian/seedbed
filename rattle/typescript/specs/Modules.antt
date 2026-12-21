@@ -224,6 +224,7 @@ pub data Part : Type 0 where
     index : Mark → Part
     inference : Bool → Part
     callable : Bool → Part
+    function-test : Bool → Part
 
 abbrev pub Rule : Type 1
 Rule = Part → Parser → Parser → Step → Type 0

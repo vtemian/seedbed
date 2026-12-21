@@ -89,10 +89,10 @@ parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested
 function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
 alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
 parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Generic bounds, mapped types and JSDoc children inside projected types
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic bounds and defaults, nested lookahead and JSDoc functions
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Generic bounds and defaults, contextual scans and JSDoc functions
 parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
 parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
-parse_constituent	composition	derivation=Unions.Constituent	Operand children and determinism of lookahead after union and intersection separators
+parse_constituent	composition	derivation=Unions.Constituent	Operand subrules and uniqueness of significant lookahead after union and intersection separators
 parse_index_type	composition	derivation=Links.Index	Recursive type required in the indexed case including failure. Child type rules still partial
 infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
 parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial

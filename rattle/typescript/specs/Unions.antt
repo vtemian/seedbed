@@ -1,8 +1,7 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, mark, close, issue, Expect, Skip
-from Rattle.seedbed_typescript.specs.Modules use Rule, OperandParse, callable
+from Rattle.seedbed_typescript.specs.Modules use Rule, OperandParse, callable, function-test
 from Rattle.seedbed_typescript.specs.Types use Constructor, Operand
-from Rattle.seedbed_typescript.specs.Signatures use FunctionProbe, FailedBinding
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Guard : Bool → Bool → Type 0
@@ -10,16 +9,16 @@ Guard union intersection = (union ≡ true) ⊎ (intersection ≡ true)
 
 pub data Constituent (base : Rule) (mode union intersection : Bool)
         (a : Parser) : Parser → Step → Type 0 where
-    probe-error : {b : Parser} {e : Diagnostic} → Guard union intersection → FailedBinding a e →
+    probe-error : {b : Parser} {e : Diagnostic} → Guard union intersection → base (function-test false) a a (Err e) →
         b ≡ a → Constituent base mode union intersection a b (Err e)
-    function : {b : Parser} {e : Diagnostic} → Guard union intersection → FunctionProbe a true →
+    function : {b : Parser} {e : Diagnostic} → Guard union intersection → base (function-test true) a a (Ok tt) →
         b ≡ a → e ≡ record { code = cond intersection 1387 1385; offset = a.end } →
         Constituent base mode union intersection a b (Err e)
-    constructor : {b : Parser} {e : Diagnostic} → Guard union intersection → FunctionProbe a false →
+    constructor : {b : Parser} {e : Diagnostic} → Guard union intersection → base (function-test false) a a (Ok tt) →
         Constructor a true → b ≡ a → e ≡ record { code = cond intersection 1388 1386; offset = a.end } →
         Constituent base mode union intersection a b (Err e)
     operand : {b : Parser} {r : Step} →
-        (Guard union intersection → FunctionProbe a false × Constructor a false) →
+        (Guard union intersection → base (function-test false) a a (Ok tt) × Constructor a false) →
         OperandParse base mode a b r → Constituent base mode union intersection a b r
 
 abbrev pub Lead : ℕ → Parser → Bool → Parser → Type 0
@@ -56,11 +55,11 @@ IntersectionType k = Operand k ⊎ (k ≡ 194)
 abbrev pub UnionType : ℕ → Type 0
 UnionType k = IntersectionType k ⊎ (k ≡ 193)
 
-abbrev pub Ordinary : Parser → Type 0
-Ordinary a = a.depth < 256 × Constructor (enter a) false × FunctionProbe (enter a) false
+abbrev pub Ordinary : Rule → Parser → Type 0
+Ordinary base a = a.depth < 256 × Constructor (enter a) false × base (function-test false) (enter a) (enter a) (Ok tt)
 
 abbrev pub Head : Rule → Bool → Parser → Parser → Type 0
-Head base mode a p = Ordinary a × Union base mode (enter a) p (Ok tt)
+Head base mode a p = Ordinary base a × Union base mode (enter a) p (Ok tt)
 
 abbrev pub Extends : Bool → Parser → Type 0
 Extends mode p = mode ≡ true × p.line ≡ false × p.token.kind ≡ 96
@@ -79,10 +78,10 @@ pub data Derive (base : Rule) : Phase → Parser → Parser → Step → Type 0 
     exhausted : {mode : Bool} {a b : Parser} {e : Diagnostic} → 256 ≤ a.depth →
         b ≡ a → e ≡ depth-limit a → Derive base (body mode) a b (Err e)
     binding-error : {mode : Bool} {a b : Parser} {e : Diagnostic} → a.depth < 256 →
-        Constructor (enter a) false → FailedBinding (enter a) e → b ≡ enter a → Derive base (body mode) a b (Err e)
+        Constructor (enter a) false → base (function-test false) (enter a) (enter a) (Err e) → b ≡ enter a → Derive base (body mode) a b (Err e)
     signature : {mode : Bool} {a b : Parser} {r : Step} → a.depth < 256 →
         base (callable mode) (enter a) b r → Derive base (body mode) a b r
-    invalid-union : {mode : Bool} {a b : Parser} {e : Diagnostic} → Ordinary a →
+    invalid-union : {mode : Bool} {a b : Parser} {e : Diagnostic} → Ordinary base a →
         Union base mode (enter a) b (Err e) → Derive base (body mode) a b (Err e)
     plain : {mode : Bool} {a p b : Parser} → Head base mode a p → ¬ (Extends mode p) →
         b ≡ record p { depth = a.depth } → Derive base (body mode) a b (Ok tt)

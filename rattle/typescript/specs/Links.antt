@@ -156,6 +156,8 @@ abbrev pub Atomic : TypeClause
 Atomic = Core modules.NamedSyntax ObjectSyntax ty.Tuple ty.Grouping (Template ty.Entry 205 false 204)
 
 abbrev pub BaseSyntax : modules.Rule
+BaseSyntax (modules.function-test answer) a _ r =
+    elim r [ | Ok _ ↦ sigs.FunctionProbe a answer | Err e ↦ sigs.FailedBinding a e ]
 BaseSyntax (modules.callable mode) a b r = sigs.Callable mode a b r
 BaseSyntax (modules.inference mode) a b r = modules.Infer mode a b r
 BaseSyntax (modules.index m) a b r = ty.TypeIndex m a b r
@@ -1191,10 +1193,11 @@ FailedTestCalls {e = e} d = one (destructure sigs.target d.0.0 d.0.1 (Err e))
 
 abbrev ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
     joins.Constituent BaseSyntax mode union inter a b r → Calls
-ConstituentCalls (joins.probe-error _ _ _) = empty
-ConstituentCalls (joins.function _ _ _ _) = empty
-ConstituentCalls (joins.constructor _ _ _ _ _) = empty
-ConstituentCalls (joins.operand _ d) = OperandTypeCalls d
+ConstituentCalls {a = a} (joins.probe-error {e = e} _ d _) = FailedTestCalls {a = a} {e = e} d
+ConstituentCalls (joins.function _ d _ _) = FunctionTestCalls d.0
+ConstituentCalls (joins.constructor _ d _ _ _) = FunctionTestCalls d.0
+ConstituentCalls {union = union} {inter = inter} (joins.operand head d) =
+    both (provided (joins.Guard union inter) (λ g. FunctionTestCalls (head g).0.0)) (OperandTypeCalls d)
 
 abbrev Components : (Bool → TypeClause) → Type 1
 Components part = (active : Bool) (x y : Parser) (r : Step) → part active x y r → Calls
@@ -1278,22 +1281,25 @@ CallableCalls (sigs.missing-arrow h _) = CallableParamCalls h
 CallableCalls (sigs.callable-return h _ d) = both (CallableParamCalls h) (ReturnCalls d)
 CallableCalls (sigs.callable-type h _ d _ _) = both (CallableParamCalls h) (ReturnCalls d)
 
+abbrev TypeHeadCalls : {mode : Bool} {a p : Parser} → joins.Head BaseSyntax mode a p → Calls
+TypeHeadCalls h = both (FunctionTestCalls h.0.2.0) (UnionCalls h.1)
+
 abbrev pub TypeCalls : {phase : joins.Phase} {a b : Parser} {r : Step} →
     joins.Derive BaseSyntax phase a b r → Calls
 TypeCalls (joins.scoped d _) = TypeCalls d
 TypeCalls (joins.exhausted _ _ _) = empty
-TypeCalls (joins.binding-error _ _ _ _) = empty
+TypeCalls (joins.binding-error {a} {e = e} _ _ d _) = FailedTestCalls {a = enter a} {e = e} d
 TypeCalls (joins.signature _ d) = CallableCalls d
-TypeCalls (joins.invalid-union _ d) = UnionCalls d
-TypeCalls (joins.plain head _ _) = UnionCalls head.1
-TypeCalls (joins.invalid-bound h d) = both (UnionCalls h.1.1) (TypeCalls d)
-TypeCalls (joins.question h d _) = both (UnionCalls h.1.1) (TypeCalls d)
-TypeCalls (joins.then-type h d _ t) = both (UnionCalls h.1.1) (both (TypeCalls d) (TypeCalls t))
-TypeCalls (joins.colon h d _ t _) = both (UnionCalls h.1.1) (both (TypeCalls d) (TypeCalls t))
+TypeCalls (joins.invalid-union h d) = both (FunctionTestCalls h.2.0) (UnionCalls d)
+TypeCalls (joins.plain head _ _) = TypeHeadCalls head
+TypeCalls (joins.invalid-bound h d) = both (TypeHeadCalls h.1) (TypeCalls d)
+TypeCalls (joins.question h d _) = both (TypeHeadCalls h.1) (TypeCalls d)
+TypeCalls (joins.then-type h d _ t) = both (TypeHeadCalls h.1) (both (TypeCalls d) (TypeCalls t))
+TypeCalls (joins.colon h d _ t _) = both (TypeHeadCalls h.1) (both (TypeCalls d) (TypeCalls t))
 TypeCalls (joins.else-type h d _ t _ f) =
-    both (UnionCalls h.1.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
+    both (TypeHeadCalls h.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
 TypeCalls (joins.conditional h d _ t _ f _) =
-    both (UnionCalls h.1.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
+    both (TypeHeadCalls h.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
@@ -2044,6 +2050,8 @@ checked-callable-head {ctor = false} _ f =
     let yes = f (grind) in (inr (grind, yes.0, yes.1.0, yes.2), yes.1.1)
 
 abbrev pub BaseType : modules.Rule
+BaseType (modules.function-test answer) a _ r =
+    elim r [ | Ok _ ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
 BaseType (modules.callable mode) a b r = (d : sigs.Callable mode a b r) × Satisfied (CallableCalls d)
 BaseType (modules.inference mode) a b r = Infer mode a b r
 BaseType (modules.index m) a b r = Index m a b r
@@ -2263,10 +2271,10 @@ operand-syntax (modules.suffix-end pre k) = modules.suffix-end (postfix-syntax p
 
 constituent-syntax : {mode union inter : Bool} {a b : Parser} {r : Step} →
     joins.Constituent BaseType mode union inter a b r → joins.Constituent BaseSyntax mode union inter a b r
-constituent-syntax (joins.probe-error guard d eq) = joins.probe-error guard d eq
-constituent-syntax (joins.function guard fn eq issue) = joins.function guard fn eq issue
-constituent-syntax (joins.constructor guard fn ctor eq issue) = joins.constructor guard fn ctor eq issue
-constituent-syntax (joins.operand head d) = joins.operand head (operand-syntax d)
+constituent-syntax (joins.probe-error guard d eq) = joins.probe-error guard d.0 eq
+constituent-syntax (joins.function guard fn eq issue) = joins.function guard fn.0 eq issue
+constituent-syntax (joins.constructor guard fn ctor eq issue) = joins.constructor guard fn.0 ctor eq issue
+constituent-syntax (joins.operand head d) = joins.operand (λ g. ((head g).0.0, (head g).1)) (operand-syntax d)
 
 abbrev Transfer : (Bool → TypeClause) → (Bool → TypeClause) → Type 0
 Transfer part out = (active : Bool) (a b : Parser) (r : Step) → part active a b r → out active a b r
@@ -2289,8 +2297,11 @@ union-syntax : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseType mode a b r → joins.Union BaseSyntax mode a b r
 union-syntax d = list-syntax (λ _ _ _ _ inner. list-syntax (λ _ _ _ _ item. constituent-syntax item) inner) d
 
+ordinary-syntax : {a : Parser} → joins.Ordinary BaseType a → joins.Ordinary BaseSyntax a
+ordinary-syntax h = (h.0, h.1, h.2.0)
+
 head-syntax : {mode : Bool} {a p : Parser} → joins.Head BaseType mode a p → joins.Head BaseSyntax mode a p
-head-syntax h = (h.0, union-syntax h.1)
+head-syntax h = (ordinary-syntax h.0, union-syntax h.1)
 
 bound-syntax : {mode : Bool} {a q : Parser} → joins.Bound BaseType mode a q → joins.Bound BaseSyntax mode a q
 bound-syntax h = (h.0, head-syntax h.1, h.2, h.3)
@@ -2299,9 +2310,9 @@ pub type-syntax : {phase : joins.Phase} {a b : Parser} {r : Step} →
     joins.Derive BaseType phase a b r → joins.Derive BaseSyntax phase a b r
 type-syntax (joins.scoped d eq) = joins.scoped (type-syntax d) eq
 type-syntax (joins.exhausted full eq issue) = joins.exhausted full eq issue
-type-syntax (joins.binding-error room ctor d eq) = joins.binding-error room ctor d eq
+type-syntax (joins.binding-error room ctor d eq) = joins.binding-error room ctor d.0 eq
 type-syntax (joins.signature room d) = joins.signature room d.0
-type-syntax (joins.invalid-union ordinary d) = joins.invalid-union ordinary (union-syntax d)
+type-syntax (joins.invalid-union ordinary d) = joins.invalid-union (ordinary-syntax ordinary) (union-syntax d)
 type-syntax (joins.plain head stop eq) = joins.plain (head-syntax head) stop eq
 type-syntax (joins.invalid-bound h d) = joins.invalid-bound (bound-syntax h) (type-syntax d)
 type-syntax (joins.question h d q) = joins.question (bound-syntax h) (type-syntax d) q
@@ -2387,10 +2398,10 @@ operand-children (modules.suffix-end pre _) = postfix-children pre
 constituent-children : {mode union inter : Bool} {a b : Parser} {r : Step} →
     (d : joins.Constituent BaseType mode union inter a b r) → Satisfied (ConstituentCalls (constituent-syntax d))
 unfolding constituent-syntax
-constituent-children (joins.probe-error _ _ _) = tt
-constituent-children (joins.function _ _ _ _) = tt
-constituent-children (joins.constructor _ _ _ _ _) = tt
-constituent-children (joins.operand _ d) = operand-children d
+constituent-children (joins.probe-error _ d _) = d.1
+constituent-children (joins.function _ d _ _) = d.1
+constituent-children (joins.constructor _ d _ _ _) = d.1
+constituent-children (joins.operand head d) = (λ g. (head g).0.1, operand-children d)
 
 abbrev Preserves : {part out : Bool → TypeClause} → Transfer part out → Components out → Type 0
 Preserves {part} convert collect = (flag : Bool) (x y : Parser) (r : Step) (d : part flag x y r) →
@@ -2424,23 +2435,28 @@ union-children d =
         (λ _ _ _ _ inner. list-children (λ _ _ _ _ item. constituent-syntax item)
             (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ _ item. constituent-children item) inner) d
 
+head-children : {mode : Bool} {a p : Parser} → (h : joins.Head BaseType mode a p) →
+    Satisfied (TypeHeadCalls (head-syntax h))
+unfolding head-syntax ordinary-syntax
+head-children h = (h.0.2.1, union-children h.1)
+
 pub type-children : {phase : joins.Phase} {a b : Parser} {r : Step} →
     (d : joins.Derive BaseType phase a b r) → Satisfied (TypeCalls (type-syntax d))
-unfolding type-syntax head-syntax bound-syntax
+unfolding type-syntax head-syntax bound-syntax ordinary-syntax
 type-children (joins.scoped d _) = type-children d
 type-children (joins.exhausted _ _ _) = tt
-type-children (joins.binding-error _ _ _ _) = tt
+type-children (joins.binding-error _ _ d _) = d.1
 type-children (joins.signature _ d) = d.1
-type-children (joins.invalid-union _ d) = union-children d
-type-children (joins.plain head _ _) = union-children head.1
-type-children (joins.invalid-bound h d) = (union-children h.1.1, type-children d)
-type-children (joins.question h d _) = (union-children h.1.1, type-children d)
-type-children (joins.then-type h d _ t) = (union-children h.1.1, (type-children d, type-children t))
-type-children (joins.colon h d _ t _) = (union-children h.1.1, (type-children d, type-children t))
+type-children (joins.invalid-union h d) = (h.2.1, union-children d)
+type-children (joins.plain head _ _) = head-children head
+type-children (joins.invalid-bound h d) = (head-children h.1, type-children d)
+type-children (joins.question h d _) = (head-children h.1, type-children d)
+type-children (joins.then-type h d _ t) = (head-children h.1, (type-children d, type-children t))
+type-children (joins.colon h d _ t _) = (head-children h.1, (type-children d, type-children t))
 type-children (joins.else-type h d _ t _ f) =
-    (union-children h.1.1, (type-children d, (type-children t, type-children f)))
+    (head-children h.1, (type-children d, (type-children t, type-children f)))
 type-children (joins.conditional h d _ t _ f _) =
-    (union-children h.1.1, (type-children d, (type-children t, type-children f)))
+    (head-children h.1, (type-children d, (type-children t, type-children f)))
 
 pub checked-constraint : {a b : Parser} {r : Step} →
     joins.Derive BaseType (joins.body false) a b r → Run (constraint-body a b r)
