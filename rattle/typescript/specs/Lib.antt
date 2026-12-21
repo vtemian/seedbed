@@ -61,6 +61,7 @@ pub mod DispatchProof
 pub mod BlockAgreement
 pub mod CommaProof
 pub mod PatternProof
+pub mod Switch
 pub mod Obligations
 pub mod BodyProof
 pub mod Composition
@@ -87,4 +88,5 @@ pub mod ArrowLook
 pub mod ArrowProbeProof
 pub mod AssignmentProof
 pub mod IterationProof
+pub mod SwitchProof
 pub mod Induction

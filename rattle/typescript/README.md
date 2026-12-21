@@ -707,6 +707,13 @@ both empty slots in a traditional header and preserves the expression context on
 Removing the await guard for a missing `of` prevented the proof from ruling out a valid
 `in` loop on the same tokens.
 
+[Switch](specs/Switch.antt) and [SwitchProof](specs/SwitchProof.antt) prove agreement for
+switch statements. A prefix can end between clauses or inside one. Its contract accepts any
+legal continuation in that phase, with the original switch mark, clause mark and node kind.
+The proof follows the discriminant, labels and nested statements on both paths, including
+the two distinct checks for progress. Allowing equality in the advancing branch made it
+overlap the stalled branch and broke agreement.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,

@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ⊤, ℕ, Bool, true, false, Ok, Err, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Run
 from Rattle.seedbed_typescript.specs.Functional use Fixed, Rule
+use Rattle.seedbed_typescript.specs.Switch as selection
 use Rattle.seedbed_typescript.specs.PatternProof as patterns
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
@@ -65,9 +66,9 @@ Contract (links.expression a b r) mode = Proved mode (Fixed links.expression a b
 Contract (links.condition a b r) mode = Proved mode (Fixed links.condition a b r)
 Contract (links.iteration m a b r) mode = Proved mode (Fixed (links.iteration m) a b r)
 Contract (links.jump m a b r) mode = Proved mode (Fixed (links.jump m) a b r)
-Contract (links.selection m a b r) _ = Fixed (links.selection m) a b r
-Contract (links.cases g a b) _ = ⊤
-Contract (links.clause g c k a b) _ = ⊤
+Contract (links.selection m a b r) mode = Proved mode (Fixed (links.selection m) a b r)
+Contract (links.cases g a b) mode = Proved mode (selection.Prefix true g selection.outer a b)
+Contract (links.clause g c k a b) mode = Proved mode (selection.Prefix true g (selection.inner c k) a b)
 Contract (links.handler m a b r) mode = Proved mode (Fixed (links.handler m) a b r)
 Contract (links.control m a b r) mode = Proved mode (Fixed (links.control m) a b r)
 Contract (links.required a b r) mode = Proved mode (Fixed links.required a b r)

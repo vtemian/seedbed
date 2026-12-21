@@ -38,16 +38,16 @@ the proof terms. The two sequence modes count as one constructor.
 
 | Contract | Count |
 | --- | ---: |
-| Induction step | 38 |
-| Agreement still required | 14 |
-| Trivial conclusion | 2 |
+| Induction step | 41 |
+| Agreement still required | 13 |
+| Trivial conclusion | 0 |
 | All | 54 |
 
-**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `method`, `function`, `operand`, `expression`, `condition`, `iteration`, `jump`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `decoration`, `modifiers`, `summary`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `method`, `function`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
-**Agreement still required** — `typed`, `constraint-body`, `jsx-element`, `template`, `chain`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `field`, `class-member`, `property`, `selection`
+**Agreement still required** — `typed`, `constraint-body`, `jsx-element`, `template`, `chain`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `field`, `class-member`, `property`
 
-**Trivial conclusion** — `cases`, `clause`
+**Trivial conclusion** — None
 
 ## [src/ascii.rt](src/ascii.rt)
 
