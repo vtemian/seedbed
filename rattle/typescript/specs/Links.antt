@@ -1249,19 +1249,19 @@ OptionsCalls (modules.options-colon _ _) = empty
 OptionsCalls (modules.options-list _ attrs) = AttributeCalls attrs
 OptionsCalls (modules.options-close _ attrs _ _) = AttributeCalls attrs
 
-abbrev ParameterCall : {a y : Parser} {query : Bool} → modules.ImportArgument modules.NamedSyntax a query y → Calls
+abbrev pub ParameterCall : {a y : Parser} {query : Bool} → modules.ImportArgument modules.NamedSyntax a query y → Calls
 ParameterCall {y} d = one (typed true d.1 y (Ok tt))
 
-abbrev ImportTypeCalls : {a z : Parser} {query : Bool} → modules.ImportSource modules.NamedSyntax a query z → Calls
+abbrev pub ImportTypeCalls : {a z : Parser} {query : Bool} → modules.ImportSource modules.NamedSyntax a query z → Calls
 ImportTypeCalls (_, arg, inl _) = ParameterCall arg
 ImportTypeCalls (_, arg, inr d) = both (ParameterCall arg) (OptionsCalls d.3)
 
-abbrev ReferenceSourceCalls : {a y : Parser} {query imported : Bool} →
+abbrev pub ReferenceSourceCalls : {a y : Parser} {query imported : Bool} →
     modules.ReferenceSource modules.NamedSyntax a query imported y → Calls
 ReferenceSourceCalls (inl _) = empty
 ReferenceSourceCalls (inr d) = ImportTypeCalls d.2
 
-abbrev ReferenceCalls : {m : Mark} {a b : Parser} {r : Step} →
+abbrev pub ReferenceCalls : {m : Mark} {a b : Parser} {r : Step} →
     modules.Reference modules.NamedSyntax m a b r → Calls
 ReferenceCalls (modules.import-open _ _) = empty
 ReferenceCalls (modules.import-type {p} {b} {e} _ _ _) = one (typed true p b (Err e))

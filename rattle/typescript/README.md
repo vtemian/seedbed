@@ -957,6 +957,8 @@ Rewriting that node to a rest element in Rattle broke the proof.
 
 [DocFunctionProof](specs/DocFunctionProof.antt) proves agreement for JSDoc function types given the parameter and annotation calls. It includes the opening and closing parentheses, stalled lists, failed parameters and the final function type span. Changing the required closing parenthesis to a bracket failed the implementation proof.
 
+[ReferenceProof](specs/ReferenceProof.antt) proves agreement for type references, queries and import types. It compares both optional keywords, the import argument and options, qualified names, line-sensitive type arguments, spans and diagnostics given agreement of recursive calls. Substituting a type reference node for an import type failed the derivation and tree checks.
+
 [FileProof.Sufficient and CheckedSufficient](specs/FileProof.antt)
 are public parser postconditions. Each supplies a derivation for
 the actual output. If its visited calls satisfy the premises above,
