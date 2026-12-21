@@ -795,6 +795,16 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def numeric_kind(target):
+    early = dict.fromkeys(("-then-end-len", "-then-last-eq74", "-then-base-eq66"), "(grind default_tactic)")
+    checked = """(grind default_tactic, λ _. (grind default_tactic, λ _.
+        (grind default_tactic, λ _. (known.has_float_mark.result, known.has_float_mark.ensures.model,
+         grind default_tactic))))"""
+    paths(target, "parser/action", "number_kind", "fn number_kind(source: &[u8], range: TextRange) -> LiteralKind",
+          "NumericKind", "Number", "kind_model", (*early, "-then-has_float_mark"), ("source.now", "range"),
+          evidence={**early, "-then-has_float_mark": checked, "": checked})
+
+
 def name_actions(target):
     pair = ("state.old", "state.new")
     add = """pub(super) fn add_name(
@@ -1043,7 +1053,7 @@ def prepare(folder, result, target):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices", "FloatMark")
+               "Wildcard", "NameActions", "Capture", "PatternNodes", "Choices", "FloatMark", "NumericKind")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1089,6 +1099,7 @@ def prepare(folder, result, target):
     pattern_nodes(target)
     star_pattern(target)
     float_mark(target)
+    numeric_kind(target)
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)

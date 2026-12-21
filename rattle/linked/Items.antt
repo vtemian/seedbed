@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-val, Vec-index,
     Vec-index-slice-index, Vec-index_usize, Vec-index_usize_spec, Vec-index_usize_spec-proof_2
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result, Aeneas-Std-Result-ok as returned
@@ -78,17 +78,22 @@ vector_item {A} a f v i below =
     (x, Vec-index-slice-index A a v i ∙ q.1 ∙ ap (returned ⦃cα = a⦄) eq,
         lookup a f xs j ∙ ap (project.optional f) (List-get_elem?-eq-get_elem A a xs j b))
 
+pub difference : (i k : Count) → count k ≤ count i →
+    Returns index_code count (UScalar-sub {ty = UScalarTy-Usize-con} i k) (count i - count k)
+difference i k ordered =
+    let j = count i in
+    let n = count k in
+    let bound = Nat-le_of_ble-eq_true n j (ble_of_le ordered) in
+    let op = UScalar-sub {ty = UScalarTy-Usize-con} i k in
+    let r = complete index_code op (λ v. Andᵖ (Eqᵖ ℕ (count v) (Nat-sub j n)) (Nat-Leᵖ n j))
+        (Usize-sub_spec i k bound) in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (count r.0) (Nat-sub j n)
+        (∧ᵖ_left (Eqᵖ ℕ (count r.0) (Nat-sub j n)) (Nat-Leᵖ n j) r.2) in
+    (r.0, r.1, sym (eq ∙ Nat-sub_native j n))
+
 pub decrement : (i : Count) → 0 < count i →
     Returns index_code count (UScalar-sub {ty = UScalarTy-Usize-con} i one) (count i - 1)
-decrement i positive =
-    let j = count i in
-    let bound = Nat-le_of_ble-eq_true 1 j (ble_of_le positive) in
-    let op = UScalar-sub {ty = UScalarTy-Usize-con} i one in
-    let r = complete index_code op (λ v. Andᵖ (Eqᵖ ℕ (count v) (Nat-sub j 1)) (Nat-Leᵖ 1 j))
-        (Usize-sub_spec i one bound) in
-    let eq = ≡ᵖ_elim ℕ ℕ_coded (count r.0) (Nat-sub j 1)
-        (∧ᵖ_left (Eqᵖ ℕ (count r.0) (Nat-sub j 1)) (Nat-Leᵖ 1 j) r.2) in
-    (r.0, r.1, sym (eq ∙ Nat-sub_native j 1))
+decrement i positive = difference i one positive
 
 pub increment : {A B : Type 0} (a : Coded A) (f : A → B) (xs : Slice A) (i : Count) →
     count i < length (slice a f xs) →

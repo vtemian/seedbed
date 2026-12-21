@@ -1,0 +1,198 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use number_kind, has_float_mark, closed-07836c1086ad as one,
+    closed-42a00af5f58a as zero, closed-e60bd9616aea as octal, number_kind-proof_7, number_kind-proof_6,
+    number_kind-proof_4, number_kind-proof_3, number_kind-proof_1, string-kind-proof_1, string-kind-proof_2
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use Mark, member, select, select_eq
+from Rattle.seedbed_python.specs.Items use item, increment, decrement, difference, slice_size
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, cond
+from native.Decide use dec_lt, dec_le
+from native.List use get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = rt.tree-LiteralKind
+
+abbrev Op : Type 0
+Op = Run model.LiteralKind-coded
+
+abbrev Answer : Op → Kind → Type 0
+Answer = Returns model.LiteralKind-coded project.tree-LiteralKind
+
+abbrev give : model.LiteralKind → Op
+give = returned ⦃cα = model.LiteralKind-coded⦄
+
+abbrev integer : Op
+integer = give model.LiteralKind-Int-con
+
+abbrev imag : List Byte
+imag = U8-of_nat 106 number_kind-proof_7 ∷ U8-of_nat 74 number_kind-proof_6 ∷ []
+
+abbrev bases : List Byte
+bases = U8-of_nat 120 number_kind-proof_4 ∷ U8-of_nat 88 number_kind-proof_3 ∷ octal ∷
+    U8-of_nat 79 number_kind-proof_1 ∷ U8-of_nat 98 string-kind-proof_1 ∷ U8-of_nat 66 string-kind-proof_2 ∷ []
+
+abbrev Has : List ℕ → ℕ → List Byte → Type 0
+Has xs i ks = member (get_or xs i 0) ks ≡ true
+
+abbrev read : Bytes → Count → List Byte → Op → Op → Op
+read src j ks u v = bind ⦃cα = byte_code⦄ ⦃cβ = model.LiteralKind-coded⦄
+    (Slice-index_usize ⦃cα = byte_code⦄ src j) (λ x. select model.LiteralKind-coded x ks u v)
+
+inspect : (xs : List ℕ) (i : ℕ) (src : Bytes) (j : Count) (ks : List Byte) (u v : Op) (k : Kind) →
+    xs ≡ source src → i ≡ count j → i < length xs →
+    (Has xs i ks → Answer u k) → (¬ Has xs i ks → Answer v k) → Answer (read src j ks u v) k
+inspect xs i src j ks u v k same pos inside yes_case no_case =
+    let c = model.LiteralKind-coded in
+    let bytes = same ∙ raw src in
+    let q = item byte_code byte src j (grind only (inside, bytes, pos)) in
+    let eq : get_or xs i 0 ≡ byte q.0 = grind only (q.2, bytes, pos, get_elem?-eq-get_or xs 0 inside) in
+    let b = member (get_or xs i 0) ks in
+    let a : Answer (cond b u v) k = elim b as (λ t. b ≡ t → Answer (cond t u v) k) [
+      | true ↦ yes_case
+      | false ↦ λ h. no_case (grind only h)
+    ] refl in
+    let path = advance byte_code c _ q.0 (λ x. select c x ks u v) q.1 ∙
+        select_eq c q.0 ks u v ∙ ap (λ x. cond (member x ks) u v) (sym eq) in
+    (a.0, path ∙ a.1, a.2)
+
+abbrev at_most : ℕ → ℕ → Op → Op → Op
+at_most i j u v = ite (Nat-Leᵖ i j) ⦃h = Nat-dec_le i j⦄ u v
+
+split : (i j : ℕ) (u v : Op) (k : Kind) → (i ≤ j → Answer u k) → (¬ i ≤ j → Answer v k) →
+    Answer (at_most i j u v) k
+split i j u v k left right =
+    let c = Aeneas-Std-Result-coded ⦃cα = model.LiteralKind-coded⦄ in
+    elim (dec_le i j) [
+      | yes h ↦
+          let a = left h in
+          (a.0, ite-eq_left (Nat-Leᵖ i j) (Nat-dec_le i j) ((le i j).2.1 h) Op c u v ∙ a.1, a.2)
+      | no bad ↦
+          let a = right bad in
+          (a.0, ite-eq_right (Nat-Leᵖ i j) (Nat-dec_le i j)
+              (λ h. absurd (bad ((le i j).2.0 h))) Op c u v ∙ a.1, a.2)
+    ]
+
+abbrev Valid : List ℕ → ℕ → ℕ → Type 0
+Valid xs i end = (i < end) × (end ≤ length xs)
+
+abbrev Base : List ℕ → ℕ → ℕ → Type 0
+Base xs i end = (2 ≤ end - i) × Has xs i (zero ∷ []) × Has xs (i + 1) bases
+
+abbrev Plain : List ℕ → ℕ → ℕ → Kind → Type 0
+Plain xs i end k = (Base xs i end → k ≡ rt.tree-LiteralKind.Int) ×
+    (¬ Base xs i end → (b : Bool) × Mark xs i end b × (k ≡ cond b rt.tree-LiteralKind.Float rt.tree-LiteralKind.Int))
+
+abbrev Facts : List ℕ → ℕ → ℕ → Kind → Type 0
+Facts xs i end k = (¬ Valid xs i end → k ≡ rt.tree-LiteralKind.Int) ×
+    (Valid xs i end → (Has xs (end - 1) imag → k ≡ rt.tree-LiteralKind.Complex) ×
+        (¬ Has xs (end - 1) imag → Plain xs i end k))
+
+abbrev decimal : Bytes → Count → Count → Op
+decimal src p e = decide model.LiteralKind-coded (has_float_mark src p e) (give model.LiteralKind-float-con) integer
+
+abbrev prefix : Bytes → Count → Op → Op
+prefix src p rest = read src p (zero ∷ [])
+    (bind ⦃cα = index_code⦄ ⦃cβ = model.LiteralKind-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+        (λ j. read src j bases integer rest)) rest
+
+abbrev plain : Bytes → Count → Count → Op
+plain src p e =
+    let rest = decimal src p e in
+    bind ⦃cα = index_code⦄ ⦃cβ = model.LiteralKind-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} e p)
+        (λ w. at_most 2 (count w) (prefix src p rest) rest)
+
+classify : (xs : List ℕ) (i end : ℕ) (k : Kind) (src : Bytes) (p e : Count) →
+    xs ≡ source src → i ≡ count p → end ≡ count e → Valid xs i end → Plain xs i end k → Answer (plain src p e) k
+classify xs i end k src p e same pos limit ok h =
+    let c = model.LiteralKind-coded in
+    let rest = decimal src p e in
+    let fallback : ¬ Base xs i end → Answer rest k =
+        λ bad.
+          let m = h.1 bad in
+          let t = m.1 src p e same pos limit in
+          tested c (has_float_mark src p e) (give model.LiteralKind-float-con) integer project.tree-LiteralKind k
+              (m.0 ≡ true) (t.0, t.1, ((λ z. t.2 ∙ z), λ z. sym t.2 ∙ z))
+              (λ yes_mark. (model.LiteralKind-float-con, refl, grind only (m.2, yes_mark)))
+              (λ no_mark. (model.LiteralKind-Int-con, refl, grind only (m.2, no_mark))) in
+    let w = difference e p (grind only (ok.0, limit, pos)) in
+    let a = split 2 (count w.0) (prefix src p rest) rest k
+        (λ large.
+          let width : 2 ≤ end - i = grind only (large, w.2, limit, pos) in
+          let add = increment byte_code byte src p (grind only (ok, pos, same, raw src)) in
+          let test = λ (j : Count). read src j bases integer rest in
+          let op = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+          inspect xs i src p (zero ∷ []) op rest k same pos (grind only ok)
+            (λ lead.
+              let b = inspect xs (i + 1) src add.0 bases integer rest k same ((λ u. pos u + 1) ∙ add.2)
+                  (grind only (ok, width))
+                  (λ base. (model.LiteralKind-Int-con, refl, h.0 (width, lead, base)))
+                  (λ bad. fallback (λ good. bad good.2)) in
+              (b.0, follow index_code c _ add.0 test b.0 add.1 b.1, b.2))
+            (λ bad. fallback (λ good. bad good.1)))
+        (λ small. fallback (λ good. small (grind only (good.0, w.2, limit, pos)))) in
+    (a.0, follow index_code c _ w.0 _ a.0 w.1 a.1, a.2)
+
+abbrev check : Bytes → Count → Count → Op
+check src p e = bind ⦃cα = index_code⦄ ⦃cβ = model.LiteralKind-coded⦄
+    (UScalar-sub {ty = UScalarTy-Usize-con} e one)
+    (λ j. read src j imag (give model.LiteralKind-Complex-con) (plain src p e))
+
+abbrev pub Number : List ℕ → rt.text-TextRange → Kind → Type 0
+Number xs span k = (src : Bytes) (r : model.TextRange) → xs ≡ source src → span ≡ project.text-TextRange r →
+    Answer (number_kind src r) k
+
+pub kind_model : (xs : List ℕ) (span : rt.text-TextRange) (k : Kind) → Facts xs span.start span.end k → Number xs span k
+kind_model xs span k h src r same range =
+    let c = model.LiteralKind-coded in
+    let p = r.start in
+    let e = r.end in
+    let i = span.start in
+    let end = span.end in
+    let pos : i ≡ count p = λ u. (range u).start in
+    let limit : end ≡ count e = λ u. (range u).end in
+    let size = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let n = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let op = check src p e in
+    let tail = ite (Nat-Ltᵖ size (count e)) ⦃h = Nat-dec_lt size (count e)⦄ integer op in
+    split (count e) (count p) integer tail k
+        (λ bad. (model.LiteralKind-Int-con, refl, h.0 (grind only (bad, pos, limit))))
+        (λ room.
+          let code = Aeneas-Std-Result-coded ⦃cα = c⦄ in
+          elim (dec_lt size (count e)) [
+            | yes past ↦ (model.LiteralKind-Int-con,
+                ite-eq_left (Nat-Ltᵖ size (count e)) (Nat-dec_lt size (count e)) (to_lt size (count e) past)
+                    Op code integer op, h.0 (grind only (past, n, limit)))
+            | no fits ↦
+                let valid : Valid xs i end = grind only (room, fits, limit, n, pos) in
+                let cases = h.1 valid in
+                let j = decrement e (grind only room) in
+                let a = inspect xs (end - 1) src j.0 imag (give model.LiteralKind-Complex-con) (plain src p e) k
+                    same ((λ u. limit u - 1) ∙ j.2) (grind only valid)
+                    (λ yes_j. (model.LiteralKind-Complex-con, refl, cases.0 yes_j))
+                    (λ no_j. classify xs i end k src p e same pos limit valid (cases.1 no_j)) in
+                let path = ite-eq_right (Nat-Ltᵖ size (count e)) (Nat-dec_lt size (count e))
+                    (λ q. absurd (fits (from_lt size (count e) q))) Op code integer op in
+                (a.0, path ∙ follow index_code c _ j.0 _ a.0 j.1 a.1, a.2)
+          ])

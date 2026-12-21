@@ -136,6 +136,21 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-index.index known.loop-index.invariant", body)
 
+    def test_number_kind_consults_float_mark_only_after_range_suffix_and_prefix_tests(self):
+        source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(source)
+        native_model.numeric_kind(self.root)
+        linked = self.source.read_text()
+        self.assertEqual(port_runtime.erase("parser/action", source).split(),
+                         port_runtime.erase("parser/action", linked).split())
+        self.assertIn("numerickind.Number source.now range result", linked)
+        proof = self.lib.read_text()
+        early = ("-then-end-len", "-then-last-eq74", "-then-base-eq66")
+        for suffix in (*early, "-then-has_float_mark", ""):
+            clause = f"number_kind-returns{suffix}-clause-model known = kind_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.has_float_mark.ensures.model" in body, suffix not in early)
+
     def test_name_actions_use_the_range_and_push_before_reporting_a_conversion(self):
         for module in ("action", "string"):
             path = f"src/parser/{module}.rt"

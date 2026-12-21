@@ -1168,6 +1168,14 @@ index with the computation at the original start. A byte other than
 `.`, `e` or `E` advances the index by one. Either the requested end
 or the end of the source stops the search, whichever comes first.
 
+`linked/NumericKind.antt` compares `number_kind` on arbitrary byte
+ranges, including empty, reversed and out-of-bounds ranges. It checks
+the imaginary suffix before the binary, octal and hexadecimal prefixes.
+Only the remaining cases consult `has_float_mark`. This accounts for
+the `e` in a hexadecimal digit such as `0xfe` without treating it as
+an exponent. The comparison concerns classification of the supplied
+range. The lexer decides which numeric spellings to accept.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
