@@ -279,6 +279,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn reset(&mut self, i: usize)
         ensures trace { lexeme.Look self.old.source.now i self.new.token self.new.line }
+        ensures restart { look.Restart self.old.source.now i self.new.token self.new.line }
         ensures frame { grammar.Frame self.old self.new }
         ensures transition { self.new ≡ record self.old { token = self.new.token; line = self.new.line; end = i } }
         ensures depth { self.new.depth ≡ self.old.depth }
@@ -298,6 +299,7 @@ impl<'a> Parser<'a> {
     fn bump(&mut self)
         ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Skip self.old self.new }
+        ensures selected { movement.Selected self.old self.new }
         ensures unique { (q : types.parser-Parser) → grammar.Skip self.old q → self.new ≡ q }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {

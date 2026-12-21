@@ -84,8 +84,29 @@ agrees {s} d pre ts start full =
     (parts.0 ++ [ eof (length s) ],
       grind only (parts.1, full.2, append_assoc pre parts.0 [ eof (length s) ]), choose (read d) parts.2)
 
+abbrev pub Window : List ℕ → ℕ → List Token → Type 0
+Window s i ts = (xs : List Token) × Walk s (length s) i xs × ts ≡ xs ++ [ eof (length s) ]
+
+abbrev pub Inspected : List ℕ → ℕ → Bool → Token → Bool → Type 0
+Inspected s i old t line =
+    (xs : List Token) × Walk s t.start i xs × Raw s t.start t × Select s (xs ++ [ t ]) old t line
+
+inspect : {s : List ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} →
+    Read s t line i old → Inspected s i old t line
+inspect (stop d vis eq) = ([], rw (← d.0) done, rw (← d.0) at d, rw eq (take vis))
+inspect (more {t = u} d trivia rest) =
+    let tail = inspect rest in
+    (u ∷ tail.0, item d (grind only (d.1, trivia.0)) tail.1, tail.2, pass trivia tail.3)
+
+abbrev pub Restart : List ℕ → ℕ → Token → Bool → Type 0
+Restart s i t line = Inspected s i false t line ×
+    ((ts : List Token) → Window s i ts → Select s ts false t line)
+
+pub restart : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} → Look s i t line → Restart s i t line
+restart d = (inspect (read d), λ _ suffix. rw suffix.2 (choose (read d) suffix.1))
+
 abbrev pub Exact : List ℕ → ℕ → Token → Bool → Type 0
-Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b) × Agrees s i t a
+Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b) × Agrees s i t a × Restart s i t a
 
 pub exact : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} → Look s i t a → Exact s i t a
-exact d = (d, λ _ _ other. unique d other, agrees d)
+exact d = (d, λ _ _ other. unique d other, agrees d, restart d)

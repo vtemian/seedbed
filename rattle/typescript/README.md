@@ -1297,6 +1297,15 @@ is unique. Starting it with the line flag set broke the agreement proof.
 The boundary premise matters because a regex, template or JSX rescan
 can leave the parser inside a token of the ordinary scan.
 
+[Restart](specs/LookProof.antt) covers arbitrary starting offsets. The actual
+`significant` and `reset` calls supply a sequence of raw trivia leading to
+the selected token, including the line flag, and a raw derivation of the token
+at its own start. Any complete scan from that offset through EOF selects
+the same token and line flag. This allows starts inside an earlier raw token
+without requiring a corresponding boundary in the original vector. The
+`bump` postcondition applies the result at the previous token's end, followed
+by the minus adjustment below. Using its start instead broke the proof.
+
 [Movement](specs/Movement.antt) proves uniqueness of the parser state
 after resetting the cursor, advancing or emitting a token. A minus before
 a token carrying 1121 changes the diagnostic offset to the start of the

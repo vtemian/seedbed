@@ -62,3 +62,17 @@ Prediction p n k =
 
 pub prediction : {p : Parser} {n k : ℕ} → Nth p n k → Prediction p n k
 prediction {p} x = (λ _ y. nth {p = p} x y, λ eq b d. predict {p = p} {b = b} (rw (← eq) x) d)
+
+abbrev pub Adjust : List ℕ → Token → Token → Token → Type 0
+Adjust s p t u =
+    (¬ (p.kind ≡ 41 × t.code ≡ 1121) → u ≡ t) ×
+    (p.kind ≡ 41 → t.code ≡ 1121 → Previous s t.start u.offset × u ≡ record t { offset = u.offset })
+
+pub Selected : Parser → Parser → Type 0
+Selected a b = (t : Token) × look.Restart a.source.now a.token.end t b.line ×
+    Adjust a.source.now a.token t b.token
+
+pub selected : {a b : Parser} → Skip a b → Selected a b
+unfolding Selected
+selected {b = b} ((_, scanned d absent), _) = (b.token, look.restart d, (λ _. refl, λ k h. absurd (absent (k, h))))
+selected ((_, octal {t = t} d k h prev eq), _) = (t, look.restart d, (λ n. absurd (n (k, h)), λ _ _. (prev, eq)))
