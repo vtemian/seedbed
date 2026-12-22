@@ -1037,13 +1037,30 @@ grammar, `full` for a body in the expanding specification, and `shared`
 when both grammars define the same alternative. A shared row separates
 the initial and full edge lists with `|`, in that order. Each grammar
 must resolve its own calls in every supported dialect. Adding a body to
-one grammar preserves the other's coverage. The Rust fixture suites
-select the initial grammar, including shared alternatives. `ProofScope.initial`
+one grammar preserves the other's coverage. The `ts-ast` fixture suite
+selects the initial grammar, including shared alternatives. `ProofScope.initial`
 uses the alternative labels from `Initial.grammar` for the parser theorems.
 On a shared row, keep the original ID for the initial parser. Track the
 full parser separately as `full/<id>` in `pending_functions.txt` and
 `pending_proofs.txt`. A full-only row uses its plain ID. The specification
 and compiler source lists always use plain IDs.
+
+`make ts-generate` writes `src/parser/rule.rs` from the full grammar and
+its result kinds. `Proofs.TypeScript.Parser.Rule.decode_exact` checks that
+each full grammar body has exactly one translated Rust rule ID of its
+declared result kind. `Spec.TypeScript.Full.Stage` selects a closed subset
+for direct Rust calls. Extend `available` only when all calls in the rule,
+including probes, are implemented. Keep the full grammar unchanged when
+expanding this subset.
+
+`full::parse_rule` takes the source, a `full::Parser`, a request and a rule.
+Depth zero reports exhaustion. At positive depth, an unavailable rule
+returns `StageError::Pending` with its exact ID. Only a miss can select
+another alternative or become an absent optional value. Negative lookahead
+restores the live token prefix even on success. The direct name probes in
+`make ts-tree-probes` compare Rust with the same Lean and compiler results
+for bindings, references, labels and dotted property names. The public
+file entry points still use the initial grammar.
 
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
