@@ -65,11 +65,11 @@ Op = Run Bool-coded
 abbrev before : ℕ → ℕ → Op → Op
 before i end k = ite (Nat-Ltᵖ i end) ⦃h = Nat-dec_lt i end⦄ k (done false)
 
-inside : (i end : ℕ) (k : Op) → i < end → before i end k ≡ k
+pub inside : (i end : ℕ) (k : Op) → i < end → before i end k ≡ k
 inside i end k h = ite-eq_left (Nat-Ltᵖ i end) (Nat-dec_lt i end) (to_lt i end h) Op
     (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) k (done false)
 
-outside : (i end : ℕ) (k : Op) → ¬ i < end → before i end k ≡ done false
+pub outside : (i end : ℕ) (k : Op) → ¬ i < end → before i end k ≡ done false
 outside i end k h = ite-eq_right (Nat-Ltᵖ i end) (Nat-dec_lt i end)
     (λ p. absurd (h (from_lt i end p))) Op (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) k (done false)
 

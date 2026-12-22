@@ -967,6 +967,30 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.is_letter.ensures.model", proof)
         self.assertIn("known.is_letter.ensures.model", proof)
 
+    def test_string_kind_searches_only_to_the_verified_prefix_end(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.prefix_end(self.root)
+        native_model.prefix_has(self.root)
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", source.read_text()).split())
+        self.assertIn("prefixhas.Has source.now range lower upper result", source.read_text())
+        self.assertIn("prefixhas.Kind source.now range result", source.read_text())
+        loop = invariant.read_text().split("parser-string-prefix_has = record {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("now.args.range.start ≤ now.index ×", loop)
+        self.assertIn("TrackHas now.args.source.now now.args.range now.args.lower now.args.upper now.end now.index", loop)
+        proof = self.lib.read_text()
+        self.assertIn("known.prefix_end-end.result known.prefix_end-end.ensures.model", proof)
+        self.assertIn("skip_has known.args.source.now known.args.range known.args.lower known.args.upper", proof)
+        for suffix in ("-then-source-upper", ""):
+            clause = f"prefix_has-returns{suffix}-clause-model known = end_has"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.prefix_end-end.result known.loop-index.index known.loop-index.invariant.1", body)
+        self.assertIn("known.prefix_has.result known.prefix_has.ensures.model", proof)
+
     def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)

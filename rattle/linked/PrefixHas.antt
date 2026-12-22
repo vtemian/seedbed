@@ -1,0 +1,125 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.SeedbedPython.FunsPart001 use prefix_has, prefix_has_loop as loop, prefix_end, closed-07836c1086ad as one,
+    string-kind, string-kind-proof_1, string-kind-proof_2
+from ml.SeedbedPython.FunsPart024 use prefix_has_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use inside, outside, member, select, select_eq
+from Rattle.seedbed_python.specs.Items use item, increment
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.PrefixEnd use End
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use tested
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, cond, eqb, ◌||◌
+from native.Decide use dec_lt
+from native.List use get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev Op : Type 0
+Op = Run Bool-coded
+
+mod _ (src : Bytes) (a b : Byte) (e j : Count) where
+  abbrev next : Op
+  next = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop src a b e)
+
+  abbrev check : Byte → Op
+  check x = select Bool-coded x (a ∷ b ∷ []) (done true) next
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j) check
+
+abbrev test : ℕ → ℕ → ℕ → Bool
+test x lower upper = eqb x lower || eqb x upper
+
+mod _ (xs : List ℕ) (span : Span) (lower upper : ℕ) where
+  abbrev ForInputs : (Bytes → model.TextRange → Byte → Byte → Type 0) → Type 0
+  ForInputs P = (src : Bytes) (q : model.TextRange) (a b : Byte) → xs ≡ source src →
+      span ≡ project.text-TextRange q → lower ≡ byte a → upper ≡ byte b → P src q a b
+
+  abbrev pub Track : ℕ → ℕ → Type 0
+  Track end i = ForInputs (λ src q a b. (e : Count) × (j : Count) × (end ≡ count e) × (i ≡ count j) ×
+      (prefix_has src q a b ≡ loop src a b e j))
+
+  pub begin_has : (end : ℕ) → End xs span end → Track end span.start
+  begin_has end h src q a b same eq lo hi =
+      let v = h src q same eq in
+      (v.0, q.start, v.2, (λ j. (eq j).start),
+        advance index_code Bool-coded (prefix_end src q) v.0 (λ e. loop src a b e q.start) v.1)
+
+  abbrev At : ℕ → Bool
+  At i = test (get_or xs i 0) lower upper
+
+  step : (end i : ℕ) (src : Bytes) (a b : Byte) (e j : Count) →
+      xs ≡ source src → lower ≡ byte a → upper ≡ byte b → end ≡ count e → i ≡ count j →
+      i < end → i < length xs → loop src a b e j ≡ cond (At i) (done true) (next src a b e j)
+  step end i src a b e j same lo hi limit pos inside_end valid =
+      let bytes = same ∙ raw src in
+      let x = item byte_code byte src j (grind only (valid, bytes, pos)) in
+      let eq : get_or xs i 0 ≡ byte x.0 = grind only (x.2, bytes, pos, get_elem?-eq-get_or xs 0 valid) in
+      let hit : member (byte x.0) (a ∷ b ∷ []) ≡ At i = grind only (eq, lo, hi) in
+      let rest = next src a b e j in
+      prefix_has_loop-eq_def src a b e j ∙
+          inside (count j) (count e) (inspect src a b e j) (grind only (inside_end, limit, pos)) ∙
+          advance byte_code Bool-coded _ x.0 (check src a b e j) x.1 ∙
+          select_eq Bool-coded x.0 (a ∷ b ∷ []) (done true) rest ∙
+          ap (λ k. cond k (done true) rest) hit
+
+  pub skip_has : (end i after : ℕ) → Track end i →
+      (i < end) × (i < length xs) × (At i ≡ false) × (after ≡ i + 1) → Track end after
+  skip_has end i after track h src q a b same eq lo hi =
+      let z = track src q a b same eq lo hi in
+      let v = increment byte_code byte src z.1 (grind only (same, raw src, z.3, h.1)) in
+      (z.0, v.0, z.2, h.3 ∙ (λ j. z.3 j + 1) ∙ v.2,
+        z.4 ∙ step end i src a b z.0 z.1 same lo hi z.2 z.3 h.0 h.1 ∙
+        ap (λ k. cond k (done true) (next src a b z.0 z.1)) h.2 ∙
+        advance index_code Bool-coded _ v.0 (loop src a b z.0) v.1)
+
+  abbrev pub Has : Bool → Type 0
+  Has r = ForInputs (λ src q a b. Returns Bool-coded (λ x. x) (prefix_has src q a b) r)
+
+  pub end_has : (r : Bool) (end i : ℕ) → Track end i →
+      (i < end → (i < length xs) × (At i ≡ true) × (r ≡ true)) × (¬ i < end → r ≡ false) → Has r
+  end_has r end i track h src q a b same eq lo hi =
+      let z = track src q a b same eq lo hi in
+      elim (dec_lt i end) [
+        | no bad ↦ (false, z.4 ∙ prefix_has_loop-eq_def src a b z.0 z.1 ∙
+            outside (count z.1) (count z.0) (inspect src a b z.0 z.1) (grind only (bad, z.2, z.3)), h.1 bad)
+        | yes valid ↦
+            let hit = h.0 valid in
+            (true, z.4 ∙ step end i src a b z.0 z.1 same lo hi z.2 z.3 valid hit.0 ∙
+                ap (λ k. cond k (done true) (next src a b z.0 z.1)) hit.1, hit.2)
+      ]
+
+abbrev pub Kind : List ℕ → Span → rt.tree-LiteralKind → Type 0
+Kind xs span r = (src : Bytes) (q : model.TextRange) → xs ≡ source src → span ≡ project.text-TextRange q →
+    Returns model.LiteralKind-coded project.tree-LiteralKind (string-kind src q) r
+
+pub string_kind_model : (xs : List ℕ) (span : Span) (r : rt.tree-LiteralKind) (b : Bool) →
+    Has xs span 98 66 b → (b ≡ true → r ≡ rt.tree-LiteralKind.Bytes) × (¬ b ≡ true → r ≡ rt.tree-LiteralKind.Str) →
+    Kind xs span r
+string_kind_model xs span r b h cases src q same eq =
+    let lo = U8-of_nat 98 string-kind-proof_1 in
+    let hi = U8-of_nat 66 string-kind-proof_2 in
+    let a = h src q lo hi same eq refl refl in
+    let c = model.LiteralKind-coded in
+    tested c (prefix_has src q lo hi) (returned ⦃cα = c⦄ model.LiteralKind-bytes-con)
+        (returned ⦃cα = c⦄ model.LiteralKind-str-con) project.tree-LiteralKind r (b ≡ true)
+        (a.0, a.1, (λ e. a.2 ∙ e, λ e. sym a.2 ∙ e))
+        (λ yes. (model.LiteralKind-bytes-con, refl, cases.0 yes))
+        (λ no. (model.LiteralKind-str-con, refl, cases.1 no))

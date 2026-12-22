@@ -1477,6 +1477,39 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def prefix_has(target):
+    module = "Rattle.seedbed_python.specs.PrefixHas"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-prefix_has = record {
+  loop-index = λ now. now.args.range.start ≤ now.index;"""
+    new = old[:-1] + """ ×
+      TrackHas now.args.source.now now.args.range now.args.lower now.args.upper now.end now.index;"""
+    file.write_text(f"from {module} use Track as TrackHas\n" + link.replace_once(file.read_text(), old, new))
+    args = ("source.now", "range", "lower", "upper")
+    signature = "fn prefix_has(source: &[u8], range: TextRange, lower: u8, upper: u8) -> bool"
+    paths(target, "parser/string", "prefix_has", signature, "PrefixHas", "Has", "end_has",
+          ("-then-source-upper",), args, witnesses=("prefix_end-end.result", "loop-index.index", "loop-index.invariant.1"))
+    paths(target, "parser/string", "string_kind", "fn string_kind(source: &[u8], range: TextRange) -> LiteralKind",
+          "PrefixHas", "Kind", "string_kind_model", (), args[:2],
+          witnesses=("prefix_has.result", "prefix_has.ensures.model"))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_has, skip_has\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"begin_has {inputs} known.prefix_end-end.result known.prefix_end-end.ensures.model"),
+        ("preserved", f"""skip_has {inputs} known.prefix_end-end.result known.loop-index.index known.index.result
+    known.loop-index.invariant.1 (grind default_tactic)"""),
+    ):
+        goal = f"parser-string-prefix_has-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = (grind default_tactic, {proof})
+"""
+    lib.write_text(text)
+
+
 def float_mark(target):
     module = "Rattle.seedbed_python.specs.FloatMark"
     file = target / "proofs/Invariants.antt"
@@ -2277,7 +2310,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "PrefixEnd", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
+               "FloatMark", "PrefixEnd", "PrefixHas", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2353,6 +2386,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     star_pattern(target)
     float_mark(target)
     prefix_end(target)
+    prefix_has(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)
