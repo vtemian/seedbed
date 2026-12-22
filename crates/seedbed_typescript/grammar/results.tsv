@@ -265,6 +265,12 @@ qualified_name	node
 readonly_modifier	node
 receiver_check	check
 reference_directive	file
+regex_class	check
+regex_escape	check
+regex_flag	check
+regex_group	check
+regex_pattern	check
+regex_property	check
 regexp_body	lexical
 regexp_class	lexical
 regexp_escape	lexical
