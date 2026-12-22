@@ -16,6 +16,7 @@ pub mod Quoted
 pub mod QuoteProof
 pub mod Numbers
 pub mod NumberProof
+pub mod JsxTokens
 pub mod Jsx
 pub mod Lexeme
 pub mod Maximal

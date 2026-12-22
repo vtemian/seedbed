@@ -791,6 +791,10 @@ right-hand side. Interfaces retain both the heritage list and the body, includin
 It transports the type and enum derivations inline and retains the calls to the selected module,
 function, class or variable rules. Dropping the calls after a type declaration's modifiers broke replay.
 
+[JsxTokens](specs/JsxTokens.antt) isolates the depth-independent JSX rules. These include escaped
+and qualified names, quoted attributes, text runs, closing tag comparisons and the decision between
+the child diagnostic and a missing closing tag. Elements and their recursive calls stay in the JSX grammar.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
