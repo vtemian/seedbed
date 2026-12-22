@@ -20,6 +20,7 @@ import Spec.TypeScript.Full.CheckDecorator
 import Spec.TypeScript.Full.CheckModifier
 import Spec.TypeScript.Full.CheckMember
 import Spec.TypeScript.Full.CheckClassPair
+import Spec.TypeScript.Full.CheckOverload
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -38,6 +39,7 @@ def syntaxChecks : List SyntaxCheck :=
     fieldChecks ++ decoratorChecks ++
     modifierChecks ++
     memberChecks ++ classPairChecks ++
+    overloadChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=

@@ -23,10 +23,12 @@ import { decoratorCases } from './cases_decorator.mjs'
 import { modifierCases } from './cases_modifier.mjs'
 import { memberCases } from './cases_member.mjs'
 import { classPairCases } from './cases_classPair.mjs'
+import { overloadCases } from './cases_overload.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...overloadCases,
   ...classPairCases,
   ...memberCases,
   ...modifierCases,
