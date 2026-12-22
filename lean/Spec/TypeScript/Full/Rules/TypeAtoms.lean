@@ -147,10 +147,16 @@ def TypeSeries.build (s : TypeSeries) (ctx : Initial.Context) (pos : Nat)
     | .union => Node.inContext ctx span .unionType (.many types .nil)
     | .intersection => Node.inContext ctx span .intersectionType (.many types .nil)
 
+def typeOperandBoundary : TokenKind → Bool
+  | .greater | .comma | .rightParen | .rightBracket | .colon | .equal | .arrow => true
+  | _ => false
+
+def typeOperandEnd {r} : Body r Token :=
+  .guard (fun _ t => typeOperandBoundary t.kind) (.peek .typeDelimiter)
+
 def missingConstituent {r} (s : TypeSeries) : Body r Node :=
   missingTypeAt (.guard (fun _ t =>
-    t.kind == .greater || t.kind == .comma || t.kind == .rightParen || t.kind == .rightBracket ||
-      t.kind == .colon || t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
+    typeOperandBoundary t.kind || t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
 
 def typeKeyword {r} (kind : TokenKind) : Body r Token :=
   .validate (fun ctx t =>

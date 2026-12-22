@@ -1083,6 +1083,15 @@ includes the colon in its mark and calls the type grammar directly.
 The type clears both flags and checks its own syntax keywords for escapes.
 In `function f(thi\u0073: thi\u0073);` only the second escape gets TS1260.
 
+`Full.typeOperandBoundary` includes the initializer's `=` and the signature's
+`=>`. During type argument lookahead an omitted annotation target leaves
+these tokens available to their callers. The same applies inside a union,
+type operator, predicate, function result or conditional branch.
+In `f<(x:=1)=>T>(x)` the probe reads the initializer and the arrow, then
+strict replay reports TS1110 at the equals sign. `annotationTarget_probe`
+proves that the missing type has zero width and contributes no trace.
+`annotationTarget_strict` reduces the ordinary target to the type rule.
+
 `Full.parameter` tries the `this` parameter first. The ordinary binding
 mark includes any rest token and ends at the name or binding pattern.
 The optional marker, annotation and default have separate marks.

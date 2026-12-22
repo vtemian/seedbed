@@ -38,6 +38,26 @@ example : (match formal "this", formal "... this", formal "x = /* */ )" with
       tr.marks == [⟨.parameter, "this", 0, 4⟩, ⟨.this_parameter, "this", 0, 4⟩]
     | _, _, _ => false) = true := by decide +kernel
 
+private def probeFormal (text : String) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 60 .parameter ((Initial.Context.root .tsx).enter .typeProbe) 0
+
+example : (match formal "x: /* */ =1", probeFormal "x: /* */ =1" with
+    | .fail (.syntaxError 9), .hit n 11 tr =>
+      n.span == ⟨0, 11⟩ && n.children.map Node.kind == [.identifier, .typeReference, .numericLiteral] &&
+      n.children.map Node.span == [⟨0, 1⟩, ⟨2, 2⟩, ⟨10, 11⟩] &&
+      tr.tokens.map Token.kind == [.identifier, .colon, .equal, .numericLiteral] &&
+      tr.marks.contains ⟨.annotation, "colon", 1, 2⟩ &&
+      tr.marks.contains ⟨.parameter, "default", 2, 11⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match formal "this: )", probeFormal "this: )" with
+    | .fail (.syntaxError 6), .hit n 5 tr =>
+      n.span == ⟨0, 5⟩ && n.children.map Node.kind == [.identifier, .typeReference] &&
+      n.children.map Node.span == [⟨0, 4⟩, ⟨5, 5⟩] &&
+      tr.tokens.map Token.kind == [.kwThis, .colon] &&
+      tr.marks.contains ⟨.annotation, "colon", 4, 5⟩
+    | _, _ => false) = true := by decide +kernel
+
 private def formals (text : String) : Initial.Reply Delimited :=
   Initial.run grammar (Initial.ascii text) 40 .parameter_list
     ((Initial.Context.root .tsx).enter (.parameters .ordinary)) 0

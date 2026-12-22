@@ -14,11 +14,6 @@ def conditionalSeparator (kind : TokenKind) : Body .conditional_type Unit :=
   .choice (.map (fun _ => ()) (.seq probe (opt (tok kind))))
     (.map (fun _ => ()) (requiredRight kind))
 
-def typeOperandEnd {r} : Body r Token :=
-  .guard (fun _ t =>
-    t.kind == .greater || t.kind == .comma || t.kind == .rightParen ||
-    t.kind == .rightBracket || t.kind == .colon) (.peek .typeDelimiter)
-
 def conditionalOperand {r} (scope : Initial.Scope) : Body r Node :=
   .choice (missingTypeAt typeOperandEnd) (.within scope (.ref .type))
 

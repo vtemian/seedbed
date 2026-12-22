@@ -1,12 +1,15 @@
 import Spec.TypeScript.Full.Rules.Object
-import Spec.TypeScript.Full.Rules.TypeArguments
+import Spec.TypeScript.Full.Rules.TypeAtoms
 
 namespace Spec.TypeScript.Full
 
 open Initial (opt tok)
 
+def annotationTarget : Body .annotation Node :=
+  .choice (missingTypeAt typeOperandEnd) (.ref .type)
+
 def annotation : Body .annotation Node :=
-  .tag ⟨"colon", by decide⟩ (.map Prod.snd (.seq (tok .colon) (.cut (.ref .type))))
+  .tag ⟨"colon", by decide⟩ (.map Prod.snd (.seq (tok .colon) (.cut annotationTarget)))
 
 def Node.thisParameter (ctx : Initial.Context) (t : Token) (ty : Option Node) (stop : Nat) : Node :=
   let name := Node.inContext ctx t.span .identifier (.derived .nil)

@@ -7,7 +7,27 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {tr : Derivation} {value : Node}
 
-theorem annotation_hit (hit : eval src call ctx pos annotation = .hit value stop tr) :
+theorem annotationTarget_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos annotationTarget = call .type ctx pos := by
+  simp [annotationTarget, missingTypeAt, eval, strict]
+
+theorem annotationTarget_probe (probe : ctx.flags.typeProbe = true) :
+    eval src call ctx pos annotationTarget =
+      match scan src pos .typeDelimiter ctx.mode with
+      | .error d => .fail (.lexical d)
+      | .ok t =>
+        if typeOperandBoundary t.kind then
+          let name := Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)
+          .hit (Node.reference ctx name none pos) pos {}
+        else call .type ctx pos := by
+  cases hs : scan src pos .typeDelimiter ctx.mode with
+  | error => simp [annotationTarget, missingTypeAt, typeOperandEnd, eval, probe, hs]
+  | ok t =>
+    cases h : typeOperandBoundary t.kind <;>
+      simp [annotationTarget, missingTypeAt, typeOperandEnd, eval, probe, hs, h, Derivation.append]
+
+theorem annotation_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos annotation = .hit value stop tr) :
     ∃ t inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .colon ∧
       call .type ctx t.span.stop = .hit value stop inner ∧
       tr = ⟨t :: inner.tokens, ⟨.annotation, "colon", pos, stop⟩ :: inner.marks⟩ := by
@@ -15,7 +35,8 @@ theorem annotation_hit (hit : eval src call ctx pos annotation = .hit value stop
   obtain ⟨⟨t, _⟩, hp, rfl⟩ := eval_map_hit.mp hm
   obtain ⟨_, _, inner, ht, hc, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
-  exact ⟨t, inner, hs, hk, eval_cut_hit.mp hc, rfl⟩
+  rw [eval_cut_hit, annotationTarget_strict strict] at hc
+  exact ⟨t, inner, hs, hk, hc, rfl⟩
 
 theorem annotation_miss :
     eval src call ctx pos annotation = .fail .miss ↔
@@ -25,7 +46,7 @@ theorem annotation_miss :
   | error => simp [eval, tok, hs, markReply]
   | ok t =>
     by_cases hk : t.kind = .colon
-    · cases hc : call .type ctx t.span.stop with
+    · cases hc : eval src call ctx t.span.stop annotationTarget with
       | fail reason => cases reason <;> simp [eval, tok, hs, hk, hc, markReply]
       | hit => simp [eval, tok, hs, hk, hc, markReply]
     · simp [eval, tok, hs, hk, markReply]
@@ -35,7 +56,7 @@ theorem Node.thisParameter_children (t : Token) (ty : Option Node) :
       Node.inContext ctx t.span .identifier (.derived .nil) :: ty.toList := by
   simp [Node.thisParameter, Node.inContext, Node.children, Fields.children]
 
-theorem thisParameter_hit {d : Nat}
+theorem thisParameter_hit {d : Nat} (strict : ctx.flags.typeProbe = false)
     (hit : run grammar src (d + 2) .this_parameter ctx pos = .hit value stop tr) :
     ∃ t next ty, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .kwThis ∧
       scan src t.span.stop .normal ctx.mode = .ok next ∧
@@ -65,7 +86,7 @@ theorem thisParameter_hit {d : Nat}
   | some target =>
     have hc := eval_opt_some.mp ho
     change eval src (run grammar src d) ctx t.span.stop annotation = _ at hc
-    obtain ⟨next, inner, hn, eq, body, rfl⟩ := annotation_hit hc
+    obtain ⟨next, inner, hn, eq, body, rfl⟩ := annotation_hit strict hc
     exact ⟨t, next, some target, hs, hk, hn, rfl, rfl, Node.thisParameter_children t _,
       eq, inner, body, by simp [Derivation.append]⟩
 
