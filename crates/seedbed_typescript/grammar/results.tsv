@@ -17,6 +17,7 @@ assignment_operator	node
 attribute_entry	node
 automatic_semicolon	terminator
 await_expression	node
+await_using_declaration	node
 bigint	lexical
 binary_integer	lexical
 binding_element	node
@@ -27,7 +28,11 @@ bitwise_and	node
 bitwise_or	node
 bitwise_xor	node
 block	node
+break_statement	node
 call_signature	node
+case_block	node
+case_clause	node
+catch_clause	node
 computed_name	node
 concise_body	node
 conditional_expression	node
@@ -35,13 +40,19 @@ conditional_type	node
 conflict_marker	lexical
 constructor_type	node
 contextual_word	lexical
+continue_statement	node
+debugger_statement	node
 decimal_integer	lexical
 declaration	node
+declaration_list	node
 decorator	node
 decorator_expression	node
 decorator_list	items
+default_clause	node
+definite_assignment	node
 digits	lexical
 division_punctuator	lexical
+do_statement	node
 do_while_terminator	terminator
 duplicate_jsx_attribute	check
 element_access	node
@@ -64,7 +75,11 @@ expression	node
 expression_statement	node
 external_module_reference	node
 file	items
+finally_clause	node
+for_binding	node
+for_init	node
 for_separator	terminator
+for_statement	node
 fraction	lexical
 function_type	node
 global_augmentation	node
@@ -77,6 +92,7 @@ identifier_or_keyword	node
 identifier_part	lexical
 identifier_reference	node
 identifier_start	lexical
+if_statement	node
 import_attributes	node
 import_clause	node
 import_declaration	node
@@ -92,6 +108,7 @@ infer_type	node
 initializer	node
 interface_declaration	node
 intersection_type	node
+iteration_statement	node
 jsdoc_all_type	node
 jsdoc_function_type	node
 jsdoc_namepath_type	node
@@ -110,6 +127,7 @@ jsx_text	lexical
 keyword	lexical
 keyword_type	node
 label_identifier	node
+labelled_statement	node
 left_hand_side	node
 legacy_escape	lexical
 legacy_integer	lexical
@@ -181,6 +199,7 @@ remap	node
 rest_binding	node
 rest_parameter	node
 rest_type	node
+return_statement	node
 shift	node
 signature_return	node
 single_line_comment	lexical
@@ -194,6 +213,7 @@ string_character	lexical
 string_literal	lexical
 super_expression	node
 super_keyword	node
+switch_statement	node
 tagged_template	node
 tagged_template_span	node
 template_escape	lexical
@@ -208,7 +228,9 @@ terminator	terminator
 this_expression	node
 this_parameter	node
 this_type	node
+throw_statement	node
 trivia	lexical
+try_statement	node
 tuple_element	node
 tuple_element_type	node
 tuple_type	node
@@ -237,7 +259,11 @@ unary_expression	node
 unicode_escape	lexical
 union_type	node
 update_expression	node
+using_declaration	node
 utf8_sequence	lexical
+variable_declaration	node
 variable_statement	node
+while_statement	node
 white_space	lexical
+with_statement	node
 yield_expression	node
