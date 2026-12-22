@@ -528,6 +528,18 @@ parser-types-parse_template_type-returns-in_err-progress-clause-derivation known
         (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind) (grind),
         (known.loop-p.invariant.2.1, grind))
 
+pub parser-types-missing_after_dot-returns-clause-prediction :
+    needs.parser-types-missing_after_dot-returns-clause-prediction-goal
+parser-types-missing_after_dot-returns-clause-prediction known =
+    elim known.after-if-line.branch [
+      | inl matched ↦ (grind, λ _. (matched.peek_same_line.result, matched.peek_same_line.ensures.prediction, grind, grind))
+      | inr failed ↦ elim failed.not-then-line.branch [
+          | inl same ↦ (grind, λ h. absurd grind)
+          | inr (inl punct) ↦ (grind, λ h. absurd grind)
+          | inr (inr next) ↦ (grind, λ _. (next.peek_same_line.result, next.peek_same_line.ensures.prediction, grind, grind))
+        ]
+    ]
+
 pub parser-types-predicate_prefix-returns-clause-prediction :
     needs.parser-types-predicate_prefix-returns-clause-prediction-goal
 parser-types-predicate_prefix-returns-clause-prediction known =

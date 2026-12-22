@@ -17,6 +17,12 @@ abbrev pub SameLine : Parser → ℕ → Type 0
 SameLine a k = (t : Token) × (line : Bool) × Look a.source.now a.token.end t line ×
     k ≡ cond line 0 t.kind
 
+abbrev pub AfterDot : Parser → Bool → Type 0
+AfterDot a missing =
+    let candidate = a.line ≡ true × 80 ≤ a.token.kind in
+    (¬ candidate → missing ≡ false) ×
+    (candidate → (k : ℕ) × SameLine a k × (k < 80 → missing ≡ false) × (80 ≤ k → missing ≡ true))
+
 abbrev pub Predicate : Parser → Bool → Type 0
 Predicate a answer =
     let k = a.token.kind in

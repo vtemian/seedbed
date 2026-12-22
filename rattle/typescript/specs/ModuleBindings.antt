@@ -2,7 +2,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier, ImportPhase
 from Rattle.seedbed_typescript.specs.SourceRules 256 use Item
-from Rattle.seedbed_typescript.specs.Types use SameLine
+pub from Rattle.seedbed_typescript.specs.Types use AfterDot
 from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub EntityHead : Bool → ℕ → Parser → Parser → Step → Type 0
@@ -12,12 +12,6 @@ EntityHead strict missing a b r =
     (¬ (k ≡ 1) → strict ≡ true → ContextIdentifier a b r) ×
     (¬ (k ≡ 1) → strict ≡ false →
         elim r [ | Ok _ ↦ 80 ≤ k × Emit 80 a b | Err e ↦ k < 80 × Reject missing a b e ])
-
-abbrev pub AfterDot : Parser → Bool → Type 0
-AfterDot a missing =
-    let candidate = a.line ≡ true × 80 ≤ a.token.kind in
-    (¬ candidate → missing ≡ false) ×
-    (candidate → (k : ℕ) × SameLine a k × (k < 80 → missing ≡ false) × (80 ≤ k → missing ≡ true))
 
 abbrev pub EntityRight : Bool → Parser → Parser → Step → Type 0
 EntityRight strict a b r =

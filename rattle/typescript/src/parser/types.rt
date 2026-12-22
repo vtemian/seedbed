@@ -913,12 +913,19 @@ pub(super) fn entity_head(p: &mut Parser, strict: bool, missing: usize) -> Step
 }
 
 #[total]
+pub(super) fn missing_after_dot(p: &Parser) -> bool
+    ensures prediction { ty.AfterDot p.now result }
+{
+    p.line && p.kind() >= IDENTIFIER && peek_same_line(p) >= IDENTIFIER
+}
+
+#[total]
 pub(super) fn entity_right(p: &mut Parser, strict: bool) -> Step
     ensures transition { modules.EntityRight strict p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
-    if p.line && p.kind() >= IDENTIFIER && peek_same_line(p) >= IDENTIFIER {
+    if missing_after_dot(p) {
         return Err(Diagnostic { code: 1003, offset: p.end });
     }
     if p.at(PRIVATE_IDENTIFIER) {

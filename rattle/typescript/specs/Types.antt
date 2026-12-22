@@ -14,7 +14,7 @@ pub from Rattle.seedbed_typescript.specs.DocRules 256 use path-space, path-ok, R
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-invalid, doc-colon, doc-item, DocEnd, DocPrefix, doc-open
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-more, DocList, doc-end, doc-final, DocFunction, doc-no-open
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-failed, doc-stalled, doc-no-close, doc-result
-pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasType, SameLine, Predicate, Return, ordinary, missing-is
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasType, SameLine, AfterDot, Predicate, Return, ordinary, missing-is
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use rejected-type, predicate, Subject, SubjectError, Asserted
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use Assertion, bad-subject, bare, bad-type, asserted, Asserts
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AnnotationMode, Annotation
