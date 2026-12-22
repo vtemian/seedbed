@@ -860,6 +860,14 @@ operand. Template literal types without substitutions keep invalid escapes.
 The type probes check complete subtrees, token traces and marks inside
 ordinary declarations, loops and async generators.
 
+`run_keyword_type` reduces the eleven alternatives to one token lookup
+and at most one following scan. `keywordType_hit` requires a plain
+spelling, and `keywordType_dotted` proves that every token except
+`void` misses this rule before a dot. `run_literalType_negative`
+identifies the signed literal's two tokens and exact child, or the
+miss or lexical error after the minus. `parenthesizedType_hit` gives
+both directions of the grouping rule, including the inner trace.
+
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.
 The second belongs to the elision and also sets the trailing comma flag.
