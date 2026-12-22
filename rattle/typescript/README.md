@@ -2520,9 +2520,11 @@ characterization from 0 to 1128 broke both directions.
 
 The `refusal` postcondition of `parse_checked` is an equivalence with
 [FileFailure.Reason](specs/FileFailure.antt). An ordinary grammar error must
-persist with the same diagnostic at every budget of at least 256. A failure
-of the final check must have a successful raw derivation at all those budgets
-and no valid recursive view. A depth error requires a matching raw refusal
+persist with the same diagnostic at every budget of at least 256. It
+excludes a successful program tree at every budget. The proof lifts the
+candidate tree and the refusal to a common limit. A failure of the final
+check requires a stable program tree that violates `Well`. A depth error
+requires a matching raw refusal
 at 256 and excludes every ordinary raw result at any limit through 256.
 Extending that exclusion to 257 failed verification.
 
