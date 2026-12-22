@@ -8,10 +8,10 @@ RULES = {
                      "parse-pattern_capture_target"),
     "PatternRule2": ("parse_wildcard_pattern", "parse-star-pattern", "parse_double_star-pattern"),
     "DefinitionRule": ("parse_func_type_comment",),
-    "ImportRule": ("parse_import_name", "parse_import_from_targets", "parse_import_from_as_name",
+    "ImportRule": ("parse_import_name", "parse_import_from", "parse_import_from_targets", "parse_import_from_as_name",
                    "parse_import_from_as_names", "parse-dotted-name", "parse-dotted_as_name", "parse-dotted_as_names"),
     "LambdaRule": ("parse-lambda-param", "parse-lambda-param_no_default", "parse-lambda-kwds"),
-    "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign"),
+    "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign", "parse_import_stmt"),
     "StringRule": ("parse-fstring-conversion",),
     "TargetRule": ("parse_t_lookahead",),
 }
@@ -65,13 +65,13 @@ def branches(arms, match="self"):
 
 
 def evidence(owner, fn, adapter, field, model):
-    if owner == "ImportRule":
+    if owner == "ImportRule" or fn == "parse_import_stmt":
         part = {"parse_import_from_as_name": "leaf", "parse_dotted_name": "early"}.get(fn, "late")
     else:
         part = "definition" if fn == "parse_func_type_comment" else "leaf"
     parsed = f"way.{fn}.ensures.model"
     uses_source = (owner.startswith("Pattern") or (owner == "ImportRule" and part != "leaf")
-                   or fn in {"parse_lambda_param_no_default", "parse_lambda_kwds"})
+                   or fn in {"parse_lambda_param_no_default", "parse_lambda_kwds", "parse_import_stmt"})
     if not uses_source:
         depth = "" if fn == "parse_augassign" else " depth"
         parsed = f"(λ src s p d _ same pos depth. {parsed} src s p d same pos{depth})"
@@ -167,7 +167,9 @@ def attach(target, paths):
             cases.append(f"(_, _, way.in-{variant}.is, way.value-is, {proof})")
         if table:
             raise ValueError(f"missing {owner} dispatch for {sorted(table)}")
-        specs += f"{owner} _ = Free\n\npub select_{owner} : Cases {owner}\nselect_{owner} = select {owner}\n"
+        if len(arms) != len(names):
+            specs += f"{owner} _ = Free\n"
+        specs += f"\npub select_{owner} : Cases {owner}\nselect_{owner} = select {owner}\n"
         paths(target, "parser/dispatch", "parse", SIGNATURE, "RuleCalls", owner, f"select_{owner}", (),
               ("self", "source.now", "state.old", "state.new", "pos", "budget"), owner=owner, recursive=True,
               evidence=branches(cases))

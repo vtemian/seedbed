@@ -1288,17 +1288,18 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 27 arms in eight dispatch groups to the
+`tools/native_rules.py` links 29 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
-`func_type_comment`, `fstring_conversion`, `import_name`, `import_from_targets`,
+`func_type_comment`, `fstring_conversion`, `import_stmt`, `import_name`,
+`import_from`, `import_from_targets`,
 `import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
 `dotted_as_names`, `lambda_param`, `lambda_param_no_default`, `lambda_kwds`
 and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 27 rules through the public
+`linked/PublicRule.antt` follows the same 29 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1401,6 +1402,14 @@ consumes no token, this alternative misses without testing the
 next keyword. Otherwise it requires `import` and uses the same
 target parser and list write. The resulting statement has no
 module name and retains the full relative level.
+
+`linked/Ordered.antt` composes the depth check and ordered choices
+in `parse_import_from` and `parse_import_stmt`. Each miss passes
+the updated parser and the original token position to the next
+alternative. Hits and errors return immediately. The generator
+in `tools/native_choices.py` checks the native call order and
+arguments. AnTT checks the composition against each extracted
+function's defining equation and the native return paths.
 
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance

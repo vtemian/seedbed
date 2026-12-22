@@ -5,6 +5,7 @@ from pathlib import Path
 
 import native_bytes
 import native_check
+import native_choices
 import native_file
 import native_guards
 import native_keywords
@@ -185,7 +186,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 27)
+        self.assertEqual(count, 29)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -214,6 +215,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_dotted_as_name.ensures.model way.from_node-in-DottedAsName.ensures.model", proof)
         self.assertIn("way.parse_dotted_as_names.ensures.model way.from_nodes-in-DottedAsNames.ensures.model", proof)
         self.assertIn("way.parse_import_name.ensures.model way.from_node.ensures.model", proof)
+        self.assertIn("way.parse_import_from.ensures.model way.from_node-in-ImportFrom.ensures.model", proof)
+        self.assertIn("way.parse_import_stmt.ensures.model way.from_node-in-ImportStmt.ensures.model", proof)
+        self.assertNotIn("ImportRule _ = Free", models)
         self.assertIn("way.parse_import_from_targets.ensures.model way.from_nodes.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)
@@ -326,6 +330,36 @@ class ImplementationLinks(unittest.TestCase):
         body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
+
+    def test_ordered_imports_consume_depth_and_use_the_first_miss_state(self):
+        specs = self.root / "specs"
+        specs.mkdir()
+        for file, _, _ in native_choices.RULES:
+            path = f"src/{file}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_choices.attach(self.root, native_model.paths, native_model.pattern_signature, native_model.choice_evidence)
+        generated = (specs / "OrderedCalls.antt").read_text()
+        proof = self.lib.read_text()
+        for file, name, (first, last) in native_choices.RULES:
+            path = f"src/{file}.rt"
+            self.assertEqual(port_runtime.erase(file, (native_model.link.RATTLE / path).read_text()).split(),
+                             port_runtime.erase(file, (self.root / path).read_text()).split())
+            self.assertIn(f"{name}-plan = depth (alt impl.{first} (leaf impl.{last}))", generated)
+            self.assertIn(f"equations.{name}-eq_def src s p d k", generated)
+            for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+                clause = f"{name}-returns{suffix}-clause-model known = {name}_model"
+                body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(f"known.borrow-{first}.new" in body, suffix != "-in_err-budget")
+                self.assertEqual(f"known.{last}.ensures.model" in body, not suffix)
+
+    def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
+        file, name, children = native_choices.RULES[0]
+        source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())
+        with self.assertRaisesRegex(ValueError, "ordered calls"):
+            native_choices.check_body(source, name, children[::-1])
+        fallback = f"{children[-1]}(source, state, pos, budget)"
+        with self.assertRaisesRegex(ValueError, "ordered calls"):
+            native_choices.check_body(source.replace(fallback, fallback.replace("pos,", "pos + 1,")), name, children)
 
     def test_named_import_reads_the_module_range_after_saving_targets(self):
         source = self.root / "src/parser/import.rt"

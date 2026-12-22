@@ -11,6 +11,7 @@ import link_rattle as link
 import native_bytes
 import native_cases
 import native_check
+import native_choices
 import native_deps
 import native_file
 import native_guards
@@ -1420,17 +1421,6 @@ def import_star(target):
           })
 
 
-def three_choices(first, second, last):
-    evidence = choice_evidence(first, "")
-    del evidence[""]
-    for suffix, term in choice_evidence(second, last).items():
-        term = term.replace("known.in_err-found.", "known.in_err-found-2.")
-        term = term.replace("known.in-Some.", "known.in-Some-found.")
-        key = suffix + "-2" if suffix else ""
-        evidence[key] = choice_evidence(first, term)[""]
-    return evidence
-
-
 def import_targets(target):
     first = "parse_import_from_as_names"
     plain = child_call(first, {"-then-at": "(grind default_tactic)", "": "(grind default_tactic)"})
@@ -1438,10 +1428,7 @@ def import_targets(target):
     close = "(known.optional-after.result, known.optional-after.ensures.model, ({} (grind default_tactic)))"
     for suffix, term in child_call(first, {"-then-not-at-2": close.format("inr"), "": close.format("inl")}).items():
         grouped[suffix] = f"(inl (grind default_tactic, {term}))"
-    targets = {"-in_err-budget": "(grind default_tactic)"}
-    calls = three_choices("targets_parenthesised", "targets_plain", "known.targets_star.ensures.model")
-    for suffix, term in calls.items():
-        targets[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
+    targets = native_choices.evidence(("targets_parenthesised", "targets_plain", "targets_star"), choice_evidence)
     for fn, model, proof, evidence in (
         ("targets_plain", "Plain", "targets_plain_model", plain),
         ("targets_parenthesised", "Grouped", "targets_grouped_model", grouped),
@@ -1748,14 +1735,14 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots", "FromImport")
+               "ImportLevel", "SkipDots", "FromImport", "Ordered")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "RuleCalls"))
+                       "ByteResults", "DispatchTable", "OrderedCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -1818,6 +1805,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     skip_dots(target)
     named_import(target)
     relative_import(target)
+    native_choices.attach(target, paths, pattern_signature, choice_evidence)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)
