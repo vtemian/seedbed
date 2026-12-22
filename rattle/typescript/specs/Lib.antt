@@ -313,6 +313,9 @@ pub mod ModifierGrowth
 pub mod PropertyGrowth
 pub mod AnnotationGrowth
 pub mod DocGrowth
+pub mod MethodGrowth
+pub mod MemberGrowth
+pub mod ClassGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

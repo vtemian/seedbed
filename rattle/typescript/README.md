@@ -2283,6 +2283,12 @@ signatures and intrinsic aliases. [DocGrowth](specs/DocGrowth.antt) covers
 JSDoc function arguments and results. Moving the optional parameter’s start
 past its type broke verification.
 
+[MethodGrowth](specs/MethodGrowth.antt) and [MemberGrowth](specs/MemberGrowth.antt)
+track signatures, bodies and fields from their starting marks.
+[ClassGrowth](specs/ClassGrowth.antt) keeps an extra boundary while a
+heritage clause is open. An empty forest in place of its bases failed
+verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
