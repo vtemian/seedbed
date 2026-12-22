@@ -2221,7 +2221,7 @@ apply this to every production of the two smaller source grammars.
 `completed` appends EOF and the file root and obtains the layout of all rows.
 Starting that root at the end of the body broke the proof.
 
-[Growth](specs/Growth.antt) states a separate obligation for the raw parser.
+[Growth](specs/GrowthAt.antt) states a separate obligation for the raw parser.
 Every successful goal appends a forest, or finishes a forest that began
 at an inherited mark. A switch may have both a case block and a clause open.
 Failed goals have no tree obligation. The [inventory](CONTRACTS.md#raw-syntax-tree-construction)

@@ -94,7 +94,7 @@ const report = [
   '', '**Declared** ' + steps.size + ' of ' + (steps.size + pending.length), '',
   '**Pending** ' + (pending.map(quote).join(', ') || 'None'), '',
   '## Raw syntax tree construction', '',
-  'A [growth step](specs/Growth.antt) assumes the child steps for the same derivation.',
+  'A [growth step](specs/GrowthAt.antt) assumes the child steps for the same derivation.',
   'Only successful calls require a forest. Error-only goals are listed separately.',
   'This is an inventory of signatures. The proof for the complete file is separate.', '',
   '| Local step | Proof |', '| --- | --- |',

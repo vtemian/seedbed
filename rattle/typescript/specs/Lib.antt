@@ -291,6 +291,7 @@ pub mod SeparatedReplay
 pub mod UnionReplay
 pub mod Tracking
 pub mod Transitions
+pub mod GrowthAt
 pub mod Growth
 pub mod SequenceGrowth
 pub mod BinaryGrowth

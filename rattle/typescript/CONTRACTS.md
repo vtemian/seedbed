@@ -118,7 +118,7 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 
 ## Raw syntax tree construction
 
-A [growth step](specs/Growth.antt) assumes the child steps for the same derivation.
+A [growth step](specs/GrowthAt.antt) assumes the child steps for the same derivation.
 Only successful calls require a forest. Error-only goals are listed separately.
 This is an inventory of signatures. The proof for the complete file is separate.
 

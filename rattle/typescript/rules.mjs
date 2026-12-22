@@ -150,7 +150,7 @@ export function replay(names, load = read) {
 export function growth(names, load = read) {
   const ordinary = new Set(names)
   const trivial = []
-  const definitions = load('specs/Growth.antt').split('\n').filter(line => /^Growth /.test(line))
+  const definitions = load('specs/GrowthAt.antt').split('\n').filter(line => /^Growth /.test(line))
   for (const line of definitions) {
     const [, name, rhs] = /^Growth \(goal\.([\w-]+) [\w -]+\) = (.*)$/.exec(line) || []
     if (!ordinary.delete(name)) throw Error('Review growth contract ' + line)

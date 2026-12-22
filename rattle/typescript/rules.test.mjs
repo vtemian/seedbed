@@ -118,7 +118,7 @@ test('raw forest growth distinguishes vacuous goals and rejects specialization',
 sequence d next = proof d next
 `
   const scan = (code, rows = contracts) => growth(['seq', 'jump', 'rejected-infix'], path =>
-    path === 'specs/Growth.antt' ? rows.join('\n') : path === 'specs/Lib.antt' ? 'pub mod ExampleGrowth' : code)
+    path === 'specs/GrowthAt.antt' ? rows.join('\n') : path === 'specs/Lib.antt' ? 'pub mod ExampleGrowth' : code)
   const result = scan(source)
   assert.equal(scan(source.replace('full : Bool', 'full : ℕ')).steps.size, 1)
   assert.deepEqual(result.trivial, ['rejected-infix'])
