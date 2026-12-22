@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-mod TailDriver (cap : ℕ) where
+mod TailDriver (cap : ℕ) (deco : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Span, issue, last, close
 from Rattle.seedbed_typescript.specs.Roots use Left
@@ -23,7 +23,7 @@ use Rattle.seedbed_typescript.specs.TemplateDriver cap as templates
 
 abbrev pub Result : Mark → Bool → Bool → Bool → Parser → Type 0
 Result m ctor h opt a =
-    (b : Parser) × (r : Continue) × (d : Tail m ctor h opt a b r) ×
+    (b : Parser) × (r : Continue) × (d : Tail m ctor h opt deco a b r) ×
     ((g : Goal) → Need (TailCalls d) g → Run g) × Done cap a b (erase r) ×
     (r ≡ Ok true → Span m b × Left (last b).kind × length a.nodes < length b.nodes) ×
     (r ≡ Ok false → ctor ≡ false → h ≡ false → opt ≡ false × b ≡ a)
@@ -33,13 +33,13 @@ Prefix h args a p = TypeList h args a p × Run (TypeCall h args a p) ×
     Done cap a p (Ok tt) × (args ≡ false → p ≡ a)
 
 bad : {m : Mark} {ctor h opt : Bool} {a : Parser} (b : Parser) (e : Diagnostic)
-    (d : Tail m ctor h opt a b (Err e)) → ((g : Goal) → Need (TailCalls d) g → Run g) →
+    (d : Tail m ctor h opt deco a b (Err e)) → ((g : Goal) → Need (TailCalls d) g → Run g) →
     Done cap a b (Err e) → Result m ctor h opt a
 bad b e d sub done =
     (b, Err e, d, sub, done, λ eq. absurd (grind only (eq)), λ eq. absurd (grind only (eq)))
 
 more : {m : Mark} {ctor h opt : Bool} {a : Parser} (x : Parser) (k : ℕ) → Left k →
-    (d : Tail m ctor h opt a (close m k x) (Ok true)) → ((g : Goal) → Need (TailCalls d) g → Run g) →
+    (d : Tail m ctor h opt deco a (close m k x) (Ok true)) → ((g : Goal) → Need (TailCalls d) g → Run g) →
     Done cap a x (Ok tt) → Result m ctor h opt a
 more {m} {a = a} x k left d sub done =
     let row = frame.append cap m k x in

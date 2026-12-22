@@ -529,8 +529,8 @@ fn instantiation_member(p: &Parser) -> bool
 }
 
 #[total]
-fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, optional: bool) -> Result<bool, Diagnostic>
-    ensures derivation { links.Tail m constructor heritage optional p.old p.new result }
+fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, optional: bool, decorated: bool) -> Result<bool, Diagnostic>
+    ensures derivation { links.Tail m constructor heritage optional decorated p.old p.new result }
     ensures form {
         result ≡ Ok true → grammar.Span m p.new × expr.Left (grammar.last p.new).kind ×
           length p.old.nodes < length p.new.nodes
@@ -690,7 +690,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
             p.finish(m, ELEMENT_ACCESS_EXPRESSION);
         } else if !optional && !p.line && p.eat(EXCLAMATION) {
             p.finish(m, NON_NULL_EXPRESSION);
-        } else if !parse_tail(p, m, constructor, heritage, optional)? {
+        } else if !parse_tail(p, m, constructor, heritage, optional, decorated)? {
             break;
         }
         prove! { links.Extend constructor heritage decorated args.p.old before p.old };

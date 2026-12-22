@@ -10,26 +10,26 @@ from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
 from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
 from Rattle.seedbed_typescript.specs.AccessProof cap use again, finish
 use Rattle.seedbed_typescript.specs.ChainRules cap as atoms
-use Rattle.seedbed_typescript.specs.TailProof cap as tail
+use Rattle.seedbed_typescript.specs.TailProof as tail
 use Rattle.seedbed_typescript.specs.PrimaryProof cap as primary
 use Rattle.seedbed_typescript.specs.AccessProof cap as access
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
-abbrev pub Last : Mark → Bool → Bool → Bool → Action
-Last m ctor h opt mode q b r = (x : Parser) × tail.Plan m ctor h opt mode q x r ×
+abbrev pub Last : Mark → Bool → Bool → Bool → Bool → Action
+Last m ctor h deco opt mode q b r = (x : Parser) × tail.Plan cap deco m ctor h opt mode q x r ×
     b ≡ elim r [ | Ok more ↦ cond more x (cond h (close m 234 x) x) | Err _ ↦ x ]
 
-last : (m : Mark) (ctor h opt : Bool) → Same (Last m ctor h opt)
-last m ctor h opt q _ _ r s l u =
-    grind only (tail.same m ctor h opt q l.0 u.0 r s l.1 u.1, l.2, u.2)
+last : (m : Mark) (ctor h deco opt : Bool) → Same (Last m ctor h deco opt)
+last m ctor h deco opt q _ _ r s l u =
+    grind only (tail.same cap deco m ctor h opt q l.0 u.0 r s l.1 u.1, l.2, u.2)
 
 pub data Detail (m : Mark) (ctor h deco opt mode : Bool) (q b : Parser) (r : Continue) : Type 0 where
     property : Dot opt q → access.Property m opt mode q b r → Detail m ctor h deco opt mode q b r
     element : {x : Parser} → Bracket deco opt q x → access.Element m mode x b r → Detail m ctor h deco opt mode q b r
     bang : {x : Parser} → Bang opt q → Skip q x → b ≡ close m 236 x → r ≡ Ok true →
         Detail m ctor h deco opt mode q b r
-    other : ¬ (Dot opt q) → ¬ (IndexStart deco opt q) → ¬ (Bang opt q) → Last m ctor h opt mode q b r →
+    other : ¬ (Dot opt q) → ¬ (IndexStart deco opt q) → ¬ (Bang opt q) → Last m ctor h deco opt mode q b r →
         Detail m ctor h deco opt mode q b r
 
 detail : (m : Mark) (ctor h deco opt : Bool) → Same (Detail m ctor h deco opt)
@@ -49,7 +49,7 @@ detail _ _ _ _ _ _ _ _ _ _ (other _ n _ _) (element k _) = absurd (n k.1)
 detail _ _ _ _ _ q _ _ _ _ (bang _ l e t) (bang _ u f v) = grind only (move.skip {a = q} l u, e, f, t, v)
 detail _ _ _ _ _ _ _ _ _ _ (bang k _ _ _) (other _ _ n _) = absurd (n k)
 detail _ _ _ _ _ _ _ _ _ _ (other _ _ n _) (bang k _ _ _) = absurd (n k)
-detail m ctor h _ opt q b c r s (other _ _ _ l) (other _ _ _ u) = last m ctor h opt q b c r s l u
+detail m ctor h deco opt q b c r s (other _ _ _ l) (other _ _ _ u) = last m ctor h deco opt q b c r s l u
 
 abbrev pub Part : Mark → Bool → Bool → Bool → Action
 Part m ctor h deco mode p b r =
@@ -81,11 +81,11 @@ plan _ (atoms.empty {opt} {q} h k z e) _ =
 plan mode {m} {b = b} {r} (atoms.index {opt} {q} {y = y} h k z d e) sub =
     inr (q, opt, h, element k (inr (z, (y, r, primary.grouped mode d sub, finish m 213 y b r e, refl))))
 plan _ (atoms.non-null {q} h k l e) _ = inr (q, false, h, bang k l e refl)
-plan mode {m} {h = h} {b = b} {r} (atoms.continued {opt} {q} k d) sub =
-    inr (q, opt, k.0, other k.1 k.2 k.3 (b, tail.plan mode d sub, stay m h b r))
+plan mode {m} {h = h} {deco} {b = b} {r} (atoms.continued {opt} {q} k d) sub =
+    inr (q, opt, k.0, other k.1 k.2 k.3 (b, tail.plan cap deco mode d sub, stay m h b r))
 
 pub stop : (mode : Bool) {m : Mark} {ctor h deco opt : Bool} {p q x b : Parser} →
-    Fallback ctor deco p opt q → tail.Plan m ctor h opt mode q x (Ok false) →
+    Fallback ctor deco p opt q → tail.Plan cap deco m ctor h opt mode q x (Ok false) →
     b ≡ cond h (close m 234 x) x → Part m ctor h deco mode p b (Ok false)
 stop _ {opt = opt} {q = q} {x} k d e =
     inr (q, opt, k.0, other k.1 k.2 k.3 (x, d, e))

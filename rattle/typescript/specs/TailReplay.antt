@@ -20,9 +20,9 @@ angles h heritage applied a p d =
         same (choice (heritage && eqb a.token.kind 30)
             (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied)) tt tt))
 
-pub tail : {lo hi : ℕ} {m : Mark} {ctor heritage opt : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
-    lo ≤ hi → Clear r → (d : Tail lo m ctor heritage opt a b r) →
-    (u : Tail hi m ctor heritage opt a b r) × Carries (TailCalls lo d) (TailCalls hi u)
+pub tail : {lo hi : ℕ} {m : Mark} {ctor heritage opt deco : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    lo ≤ hi → Clear r → (d : Tail lo m ctor heritage opt deco a b r) →
+    (u : Tail hi m ctor heritage opt deco a b r) × Carries (TailCalls lo d) (TailCalls hi u)
 tail h clear (probe-error test d) = (probe-error test (args.speculate h d clear).0, same clear)
 tail h clear (arguments-error test k d) = (arguments-error test k (args.list h d clear).0, same clear)
 tail {heritage = mode} {a} h _ (tagged {p} {args = t} {r = Ok _} l k d) =

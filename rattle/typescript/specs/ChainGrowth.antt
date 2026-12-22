@@ -20,8 +20,8 @@ choice false _ _ _ _ d = d
 angles : (cap : ℕ) (h applied : Bool) (a p : Parser) → Growth (t.TypeCall cap h applied a p) → Grows a p
 angles _ h applied a p = choice (h && eqb a.token.kind 30) h applied a p
 
-tail : {cap : ℕ} {m : Mark} {ctor h opt : Bool} {a b : Parser} {more : Bool} →
-    (d : t.Tail cap m ctor h opt a b (Ok more)) → All (t.TailCalls cap d) → Across m a b
+tail : {cap : ℕ} {m : Mark} {ctor h opt deco : Bool} {a b : Parser} {more : Bool} →
+    (d : t.Tail cap m ctor h opt deco a b (Ok more)) → All (t.TailCalls cap d) → Across m a b
 tail {cap} {m} {h = h} {a = a} {b} (t.tagged {p} {args = v} _ _ d) next = λ xs start pre.
     let args = angles cap h v a p (next (t.TypeCall cap h v a p) (inl refl)) in
     let body = next (template true p d.1 (Ok tt)) (inr refl) in

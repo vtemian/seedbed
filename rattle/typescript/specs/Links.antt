@@ -397,8 +397,8 @@ pub collection : {ctor deco : Bool} {k : ℕ} {a x b : Parser} {r : Step} → at
     Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary ctor deco a b r
 collection delim items end = (atoms.collection delim items.0 end, items.1)
 
-abbrev pub Tail : Mark → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
-Tail m ctor heritage optional a b r = (d : atoms.Tail m ctor heritage optional a b r) × Satisfied (TailCalls d)
+abbrev pub Tail : Mark → Bool → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
+Tail m ctor heritage optional deco a b r = (d : atoms.Tail m ctor heritage optional deco a b r) × Satisfied (TailCalls d)
 
 pub checked-probe : {heritage : Bool} {a b : Parser} {r : atoms.Continue} →
     (d : ty.Speculate heritage a b r) → Satisfied (ProbeCalls d) → Run (probe heritage a b r)
@@ -407,24 +407,24 @@ checked-probe d calls = node d (supply (ProbeCalls d) calls)
 abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
 TypeList heritage applied a p = atoms.TypeList heritage applied a p × Run (TypeCall heritage applied a p)
 
-pub invoked : {m : Mark} {ctor heritage optional args : Bool} {a p x b : Parser} →
+pub invoked : {m : Mark} {ctor heritage optional deco args : Bool} {a p x b : Parser} →
     TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
-    Items 22 p x (Ok tt) → b ≡ close m 214 x → Tail m ctor heritage optional a b (Ok true)
+    Items 22 p x (Ok tt) → b ≡ close m 214 x → Tail m ctor heritage optional deco a b (Ok true)
 invoked {x} types ordinary start items end =
     (atoms.call types.0 ordinary start (λ i. true, x, items.0, end), (types.1, items.1))
 
-pub failed-call : {m : Mark} {ctor heritage optional args : Bool} {a p b : Parser} {e : Diagnostic} →
+pub failed-call : {m : Mark} {ctor heritage optional deco args : Bool} {a p b : Parser} {e : Diagnostic} →
     TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
-    Items 22 p b (Err e) → Tail m ctor heritage optional a b (Err e)
+    Items 22 p b (Err e) → Tail m ctor heritage optional deco a b (Err e)
 failed-call types ordinary start items = (atoms.call types.0 ordinary start items.0, (types.1, items.1))
 
-pub constructor : {m : Mark} {ctor heritage optional args : Bool} {a p b : Parser} {r : atoms.Continue} →
+pub constructor : {m : Mark} {ctor heritage optional deco args : Bool} {a p b : Parser} {r : atoms.Continue} →
     TypeList heritage args a p → ¬ (atoms.Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) →
     ¬ (args ≡ true × p.token.kind ≡ 25) → (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
     (p.token.kind ≡ 21 → elim r [
         | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
         | Err e ↦ Items 22 p b (Err e)
-    ]) → Tail m ctor heritage optional a b r
+    ]) → Tail m ctor heritage optional deco a b r
 constructor {r = Ok _} types plain ctor dot generic bare lists =
     (atoms.constructor types.0 plain ctor dot generic bare (λ h. ((lists h).0, (lists h).1.0)),
      (types.1, λ h. (lists h).1.1))
@@ -441,7 +441,7 @@ index question bracket valid body end = (atoms.index question bracket valid body
 
 pub continued : {m : Mark} {ctor heritage deco opt : Bool} {p q b : Parser} {r : Step} →
     atoms.Fallback ctor deco p opt q →
-    Tail m ctor heritage opt q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
+    Tail m ctor heritage opt deco q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
     Suffix m ctor heritage deco p b r
 continued start body = (atoms.continued start body.0, body.1)
 
@@ -513,7 +513,7 @@ rejected pre suffix = checked-chain (atoms.rejected pre.0 suffix.0) (pre.1, suff
 
 pub done : {ctor heritage deco opt : Bool} {a p q x b : Parser} →
     ChainPrefix ctor heritage deco a p → atoms.Fallback ctor deco p opt q →
-    Tail (mark a) ctor heritage opt q x (Ok false) →
+    Tail (mark a) ctor heritage opt deco q x (Ok false) →
     b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage deco a b (Ok tt)
 done pre start tail end = checked-chain (atoms.done pre.0 start tail.0 end) (pre.1, tail.1)
 

@@ -18,7 +18,7 @@ from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
 from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 use Rattle.seedbed_typescript.specs.GroupDriver cap as groups
-use Rattle.seedbed_typescript.specs.TailDriver cap as tails
+use Rattle.seedbed_typescript.specs.TailDriver as tails
 
 abbrev pub StepResult : Mark → Bool → Bool → Bool → Parser → Type 0
 StepResult m ctor h deco p =
@@ -28,7 +28,7 @@ StepResult m ctor h deco p =
 
 abbrev pub Stop : Mark → Bool → Bool → Bool → Parser → Type 0
 Stop m ctor h deco p =
-    (opt : Bool) × (q x : Parser) × Fallback ctor deco p opt q × (d : Tail m ctor h opt q x (Ok false)) ×
+    (opt : Bool) × (q x : Parser) × Fallback ctor deco p opt q × (d : Tail m ctor h opt deco q x (Ok false)) ×
     ((g : Goal) → Need (TailCalls d) g → Run g) × Done cap p x (Ok tt) ×
     (ctor ≡ false → h ≡ false → x ≡ p)
 
@@ -49,7 +49,7 @@ more {m} {p = p} x k left d sub done =
         λ _. (row.1.0, rw row.1.1 left, grind only (done.0.2, row.2)))
 
 fallback : (m : Mark) (ctor h deco opt : Bool) (p q : Parser) → Fallback ctor deco p opt q →
-    Done cap p q (Ok tt) → tails.Result m ctor h opt q → Result m ctor h deco p
+    Done cap p q (Ok tt) → tails.Result cap deco m ctor h opt q → Result m ctor h deco p
 fallback m ctor h deco opt p q f pre (b, Err e, d, sub, tail, _, _) =
     inl (bad b e (continued f d) sub (frame.compose p q b pre tail))
 fallback m ctor h deco opt p q f pre (b, Ok true, d, sub, tail, built, _) =
@@ -112,7 +112,7 @@ select m ctor h deco opt p q ready pre cur inputs =
           inl (more x.0 236 (grind) (non-null (rw bang.0 at ready) (rw bang.0 at bang) x.1 refl)
               (λ _ j. absurd j) (frame.compose p q x.0 pre (frame.skip cap q x.0 cur.0 x.1)))
       | inr (inr (inr rest)) ↦
-          fallback m ctor h deco opt p q (ready, rest.0, rest.1, rest.2) pre (tails.total m ctor h opt q cur inputs)
+          fallback m ctor h deco opt p q (ready, rest.0, rest.1, rest.2) pre (tails.total cap deco m ctor h opt q cur inputs)
     ]
 
 pub total : (m : Mark) (ctor h deco : Bool) (p : Parser) → Ready cap 0 p → Inputs (cost cap 8 p) →

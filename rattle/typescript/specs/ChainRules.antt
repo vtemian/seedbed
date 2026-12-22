@@ -53,7 +53,7 @@ pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser →
     non-null : {q x b : Parser} → Ready ctor p false q → Bang false q → Skip q x →
         b ≡ close m 236 x → Suffix m ctor heritage deco p b (Ok tt)
     continued : {opt : Bool} {q b : Parser} {r : Step} → Fallback ctor deco p opt q →
-        Tail m ctor heritage opt q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
+        Tail m ctor heritage opt deco q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
         Suffix m ctor heritage deco p b r
 
 pub data Chain (ctor heritage deco : Bool) (a : Parser) : Bool → Parser → Step → Type 0 where
@@ -70,7 +70,7 @@ pub data Chain (ctor heritage deco : Bool) (a : Parser) : Bool → Parser → St
         Suffix (mark a) ctor heritage deco p b (Ok tt) → b.token.start ≤ p.token.start →
         e ≡ issue b.token 1128 → Chain ctor heritage deco a true b (Err e)
     done : {p q x b : Parser} {opt : Bool} → Chain ctor heritage deco a false p (Ok tt) →
-        Fallback ctor deco p opt q → Tail (mark a) ctor heritage opt q x (Ok false) →
+        Fallback ctor deco p opt q → Tail (mark a) ctor heritage opt deco q x (Ok false) →
         b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage deco a true b (Ok tt)
 
 abbrev pub Extend : Bool → Bool → Bool → Parser → ℕ → Parser → Type 0

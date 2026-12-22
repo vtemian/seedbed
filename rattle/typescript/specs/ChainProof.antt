@@ -11,7 +11,7 @@ use Rattle.seedbed_typescript.specs.LoopProof as loops
 use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.ChainRules cap as atoms
 use Rattle.seedbed_typescript.specs.PrimaryProof cap as primary
-use Rattle.seedbed_typescript.specs.TailProof cap as tail
+use Rattle.seedbed_typescript.specs.TailProof as tail
 use Rattle.seedbed_typescript.specs.SuffixAgreement cap as suffix
 
 abbrev Plan : Bool → Bool → Bool → Clause
@@ -39,9 +39,9 @@ plan mode (atoms.rejected pre d) sub =
     prefix mode pre (λ g k. sub g (inl k)) (loops.fail (suffix.plan mode d (λ g k. sub g (inr k))))
 plan mode (atoms.stalled pre d le e) sub =
     prefix mode pre (λ g k. sub g (inl k)) (loops.stuck (suffix.plan mode d (λ g k. sub g (inr k))) le e)
-plan mode (atoms.done pre start d eq) sub =
+plan mode {deco = deco} (atoms.done pre start d eq) sub =
     prefix mode pre (λ g k. sub g (inl k))
-        (loops.done (suffix.stop mode start (tail.plan mode d (λ g k. sub g (inr k))) eq))
+        (loops.done (suffix.stop mode start (tail.plan cap deco mode d (λ g k. sub g (inr k))) eq))
 
 pub chain : (ctor heritage deco : Bool) (a b : Parser) (r : Step) →
     Advance (links.chain ctor heritage deco a b r)

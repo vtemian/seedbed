@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, inl, inr, refl, ◌≡◌, ◌⊎◌
-mod TailProof (cap : ℕ) where
+mod TailProof (cap : ℕ) (deco : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use close, issue
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Member, Later, Tail
@@ -88,7 +88,7 @@ same m ctor h opt a b c r s (next {p} {args} l d) (next {p = q} {args = x} u e) 
     after m ctor h opt a args p b c r s d (rw flag (rw eq.0 e))
 
 pub plan : (mode : Bool) {m : Mark} {ctor heritage opt : Bool} {a b : Parser} {r : Continue} →
-    (d : Tail m ctor heritage opt a b r) →
+    (d : Tail m ctor heritage opt deco a b r) →
     ((g : Goal) → Need (TailCalls d) g → Evidence mode g) → Plan m ctor heritage opt mode a b r
 plan _ (atoms.probe-error n _) sub = fail (inr (n, sub _ refl))
 plan _ (atoms.arguments-error {e = e} h k _) sub = fail (inl ((h, k), Err e, sub _ refl, refl))

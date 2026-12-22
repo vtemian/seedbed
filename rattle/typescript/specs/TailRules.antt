@@ -32,38 +32,38 @@ Member p result =
     (p.token.kind ≡ 29 → (n : ℕ) × Nth p 1 n × ((result ≡ true) ↔ (80 ≤ n))) ×
     (¬ (p.token.kind ≡ 29) → ((result ≡ true) ↔ (p.token.kind ≡ 25)))
 
-pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser → Continue → Type 0 where
+pub data Tail (m : Mark) (ctor heritage optional deco : Bool) (a : Parser) : Parser → Continue → Type 0 where
     probe-error : {b : Parser} {e : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
-        Speculate heritage a b (Err e) → Tail m ctor heritage optional a b (Err e)
+        Speculate heritage a b (Err e) → Tail m ctor heritage optional deco a b (Err e)
     arguments-error : {b : Parser} {e : Diagnostic} → heritage ≡ true → a.token.kind ≡ 30 →
-        Arguments a b (Err e) → Tail m ctor heritage optional a b (Err e)
+        Arguments a b (Err e) → Tail m ctor heritage optional deco a b (Err e)
     tagged : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
-        Tag p → Wrap Body m 216 p b r → Tail m ctor heritage optional a b r
+        Tag p → Wrap Body m 216 p b r → Tail m ctor heritage optional deco a b r
     new-optional : {b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a b →
-        ctor ≡ true → b.token.kind ≡ 29 → e ≡ issue b.token 1209 → Tail m ctor heritage optional a b (Err e)
+        ctor ≡ true → b.token.kind ≡ 29 → e ≡ issue b.token 1209 → Tail m ctor heritage optional deco a b (Err e)
     new-property : {b : Parser} {e : Diagnostic} → TypeList heritage true a b →
         ctor ≡ true → b.token.kind ≡ 25 → e ≡ record { code = 1477; offset = a.token.start } →
-        Tail m ctor heritage optional a b (Err e)
+        Tail m ctor heritage optional deco a b (Err e)
     constructor : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
         ¬ (Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) → ¬ (args ≡ true × p.token.kind ≡ 25) →
         (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
         (p.token.kind ≡ 21 → elim r [
             | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
             | Err e ↦ Items 22 p b (Err e)
-        ]) → Tail m ctor heritage optional a b r
+        ]) → Tail m ctor heritage optional deco a b r
     call : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
-        ctor ≡ false → p.token.kind ≡ 21 → Wrap (Items 22) m 214 p b r → Tail m ctor heritage optional a b r
+        ctor ≡ false → p.token.kind ≡ 21 → Wrap (Items 22) m 214 p b r → Tail m ctor heritage optional deco a b r
     missing : {p b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a p →
         ctor ≡ false → Later p → optional ≡ true →
-        Reject (cond args 1005 1003) p b e → Tail m ctor heritage optional a b (Err e)
+        Reject (cond args 1005 1003) p b e → Tail m ctor heritage optional deco a b (Err e)
     dot : {b : Parser} {e : Diagnostic} → TypeList heritage true a b → Later b →
         ctor ≡ false → optional ≡ false → heritage ≡ false → Member b true →
-        e ≡ record { code = 1477; offset = a.token.start } → Tail m ctor heritage optional a b (Err e)
+        e ≡ record { code = 1477; offset = a.token.start } → Tail m ctor heritage optional deco a b (Err e)
     instantiate : {p b : Parser} → TypeList heritage true a p → Later p → ctor ≡ false →
         optional ≡ false → heritage ≡ false → Member p false →
-        b ≡ close m 234 p → Tail m ctor heritage optional a b (Ok true)
+        b ≡ close m 234 p → Tail m ctor heritage optional deco a b (Ok true)
     stop : {b : Parser} {args : Bool} → TypeList heritage args a b → Later b → ctor ≡ false →
-        optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional a b (Ok false)
+        optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional deco a b (Ok false)
 
 abbrev pub NewCalls : {a b : Parser} → (r : Continue) →
     (a.token.kind ≡ 21 → elim r [
@@ -87,8 +87,8 @@ abbrev pub TypeCall : Bool → Bool → Parser → Parser → Goal
 TypeCall heritage applied a p =
     cond (heritage && eqb a.token.kind 30) (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied))
 
-abbrev pub TailCalls : {m : Mark} {ctor heritage optional : Bool} {a b : Parser} {r : Continue} →
-    Tail m ctor heritage optional a b r → Calls
+abbrev pub TailCalls : {m : Mark} {ctor heritage optional deco : Bool} {a b : Parser} {r : Continue} →
+    Tail m ctor heritage optional deco a b r → Calls
 TailCalls {heritage} {a} (probe-error {b} {e} _ _) = one (probe heritage a b (Err e))
 TailCalls {a} (arguments-error {b} {e} _ _ _) = one (type-arguments a b (Err e))
 TailCalls {m} {heritage} {a} (tagged {p} {b} {args} {r} _ _ wrap) =
