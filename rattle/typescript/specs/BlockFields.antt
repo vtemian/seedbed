@@ -14,8 +14,7 @@ from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, before
 from Rattle.seedbed_typescript.specs.Fields use Output, skip, finish
 from Rattle.seedbed_typescript.specs.Slots use Token, token, next
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready
-from Rattle.seedbed_typescript.specs.LoopDispatch use resolve
-from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append as extend
+from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append as extend, locate
 use Rattle.seedbed_typescript.specs.NestedCursor cap as cursor
 use Rattle.seedbed_typescript.specs.TreeEncoding as tree
 use Rattle.seedbed_typescript.specs.Fields as fields
@@ -33,7 +32,7 @@ push origin a p b pre (cur, forest) current =
           let ok = d.0.4 refl in
           let k = (last b).kind in
           let v = action p b move.0 ok.0.0 ok.1 in
-          let meanings = resolve cap false p b k v.0 (node d kids) (cur, forest) v.1 in
+          let meanings = locate cap false p b k v.0 (node d kids) (cur, forest) v.1 in
           (add pre.0 k p.token.start b.end v.0,
               grind only (tree.append pre.0 k p.token.start b.end v.0 a.nodes, pre.1, v.1),
               grind only (pre.2, (move.1 cur).3),

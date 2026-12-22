@@ -10,11 +10,25 @@ from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, resolve
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Rattle.seedbed_typescript.specs.StatementAction use Series, start, step
 from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.FileAction use Program
 
+abbrev pub Origin : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
+Origin s i k first stop kids =
+    (cap : ℕ) × (file : Bool) × (a b : Parser) ×
+    s ≡ a.source.now × i ≡ a.end × first ≡ a.token.start × stop ≡ b.end ×
+    Run cap (statement file a b (Ok tt)) × Ready a × Builds a b k kids
+
 abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
-Fields = Meaning
+Fields s i k first stop kids = Meaning s i k first stop kids × Origin s i k first stop kids
+
+pub locate : (cap : ℕ) (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
+    Run cap (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
+    Fields a.source.now a.end k a.token.start b.end kids
+locate cap file a b k kids d cur rows =
+    (resolve cap file a b k kids d cur rows, (cap, file, a, b, refl, refl, refl, refl, d, cur, rows))
 
 pub data Body (s : List ℕ) (origin : ℕ) : View → ℕ → Type 0 where
     empty : Body s origin nil origin
@@ -36,7 +50,7 @@ series {cap} (step {a} {b} {kids = kids} {k} pre d _ kind _ rows) cur zero =
     let current = advance a b earlier.0 move in
     (current, grind only (earlier.1, (move.1 earlier.0.0).3),
         append earlier.2 (rw earlier.1 (next a earlier.0.0)) kind
-            (rw earlier.1 (resolve cap true a b k kids d.1 earlier.0 rows)))
+            (rw earlier.1 (locate cap true a b k kids d.1 earlier.0 rows)))
 
 pub document : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} → Program cap s tsx v → Document s v
 document {cap} {s} {tsx} (a, p, b, body, origin, steps, end, _, eq) =
