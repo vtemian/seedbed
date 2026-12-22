@@ -1239,11 +1239,18 @@ Strict replay reports TS1003 after the private name, TS1110 at the
 comma or TS1005 at the missing closer. In `f<T.#x>+x` the plus vetoes
 the list, so the property access belongs to the comparison instead.
 `typeItems_strict` and `typeClose_strict` show that the ordinary
-rules still require the real items and delimiters. When adding callable
-types, distinguish `f<(T,U>(x)` from `f<(1,U>(x)`. The compiler starts
-a function type in the first case and reports TS1005 at the angle.
-It starts a parenthesized literal type in the second and reports TS1005
-at the comma.
+rules still require the real items and delimiters.
+
+In `f<(T,U>(x)` the probe starts a function type and strict replay
+reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
+literal type and reports TS1005 at the comma. Only a preceding `new`
+or type parameter list can supply a missing parameter list. A missing
+arrow still allows the probe to read the return type or predicate.
+In `f<new Foo>(x)` this reaches the angle, so the parser reports TS1005
+at `Foo`. In `f<new Foo()>(x)` the parentheses prevent the angle match
+and the expression stays a comparison. `missingParameters_result` proves
+that the insertion consumes no bytes or tokens. `callableTail_hit`
+requires actual parentheses and an arrow outside the probe.
 
 `Form.numberAhead` skips ordinary trivia and tests the numeric prefix
 without committing a token. It costs one scanner request and leaves

@@ -15,8 +15,35 @@ theorem signatureDelimiter_hit {kind : TokenKind} {t : Token}
   obtain ⟨hs, rfl, rfl⟩ := peek_hit_iff.mp h
   exact ⟨hs, by simpa using check, rfl, rfl⟩
 
-theorem callableTail_hit {parameters : Delimited}
-    (hit : eval src call ctx pos (callableTail (r := r)) = .hit (parameters, value) stop tr) :
+theorem missingParameters_result {t : Token} (hs : scan src pos .normal ctx.mode = .ok t) :
+    eval src call ctx pos (missingParameters (r := r)) =
+      if ctx.flags.typeProbe && t.kind != .leftParen then
+        .hit ⟨⟨pos, pos⟩, ⟨⟨pos, pos⟩, [], false⟩⟩ pos {}
+      else .fail .miss := by
+  cases hp : ctx.flags.typeProbe <;> by_cases hk : t.kind = .leftParen <;>
+    simp [missingParameters, eval, hp, hs, hk, Derivation.append]
+
+theorem callableParameters_strict (strict : ctx.flags.typeProbe = false) (afterPrefix : Bool)
+    (args : Body r Delimited) :
+    eval src call ctx pos (if afterPrefix then .choice missingParameters args else args) =
+      eval src call ctx pos args := by
+  cases afterPrefix <;> simp [missingParameters, eval, strict]
+
+theorem callableResult_strict (strict : ctx.flags.typeProbe = false) (result : Body r Node) :
+    eval src call ctx pos (.choice probeCallableResult result) = eval src call ctx pos result := by
+  simp [probeCallableResult, eval, strict]
+
+theorem callableResult_probe (probe : ctx.flags.typeProbe = true) (result : Body r Node) :
+    eval src call ctx pos (.choice probeCallableResult result) =
+      cutReply pos (eval src call ctx pos (callableTarget (r := r))) := by
+  rw [eval_choice, probeCallableResult, eval_map, eval_seq]
+  simp only [eval_cut]
+  cases h : eval src call ctx pos (callableTarget (r := r)) with
+  | fail reason => cases reason <;> simp [eval, probe, h, cutReply, bindReply, choiceReply]
+  | hit => simp [eval, probe, h, cutReply, bindReply, choiceReply, Derivation.append]
+
+theorem callableTail_hit {parameters : Delimited} {afterPrefix : Bool} (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos (callableTail (r := r) afterPrefix) = .hit (parameters, value) stop tr) :
     ∃ left q arrow first last,
       scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
       call .parameter_list (ctx.enter (.parameters .ordinary)) pos = .hit parameters q first ∧
@@ -24,7 +51,10 @@ theorem callableTail_hit {parameters : Delimited}
       call .signature_return ctx q = .hit value stop last ∧
       eval src call ctx q (returnAfter (r := r) .arrow) = .hit value stop last ∧
       tr = first.append last := by
+  unfold callableTail at hit
   obtain ⟨q, _, _, ha, hr, rfl⟩ := eval_seq_hit.mp hit
+  rw [callableParameters_strict strict] at ha
+  rw [callableResult_strict strict] at hr
   obtain ⟨⟨left, _⟩, hp, rfl⟩ := eval_map_hit.mp ha
   obtain ⟨_, _, first, hl, hf, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨hs, hk, rfl, rfl⟩ := signatureDelimiter_hit hl
@@ -41,7 +71,8 @@ theorem constructorType_hit (strict : ctx.flags.typeProbe = false)
       scan src ((m.map (·.span.stop)).getD pos) .normal ctx.mode = .ok kw ∧
       kw.kind = .kwNew ∧ kw.flags = .plain ∧
       optReply kw.span.stop (call .type_parameters ctx kw.span.stop) = .hit types q first ∧
-      eval src call ctx q (callableTail (r := .constructor_type)) = .hit (parameters, result) stop last ∧
+      eval src call ctx q (callableTail (r := .constructor_type) true) =
+        .hit (parameters, result) stop last ∧
       value = Node.constructorType ctx pos m kw types parameters result ∧ value.flags = .ofContext ctx ∧
       tr = ⟨m.toList ++ kw :: (first.tokens ++ last.tokens),
         ⟨.constructor_type, if m.isSome then "abstract" else "new", pos, stop⟩ ::

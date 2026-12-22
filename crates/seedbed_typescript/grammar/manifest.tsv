@@ -72,8 +72,8 @@ conflict_marker.base	ts,tsx	7	lexical	-
 conflict_marker.end	ts,tsx	7	lexical	-
 conflict_marker.separator	ts,tsx	7	lexical	-
 conflict_marker.start	ts,tsx	7	lexical	-
-constructor_type.abstract	ts,tsx	48	full	look:normal.kwAbstract,look:normal.kwNew,validate:normal.kwAbstract,validate:normal.kwNew,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return
-constructor_type.new	ts,tsx	48	full	validate:normal.kwNew,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return
+constructor_type.abstract	ts,tsx	48	full	look:normal.kwAbstract,look:normal.kwNew,validate:normal.kwAbstract,validate:normal.kwNew,cut:type_parameters,cut:guard:normal.peek,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
+constructor_type.new	ts,tsx	48	full	validate:normal.kwNew,cut:type_parameters,cut:guard:normal.peek,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
 contextual_word.abstract	ts,tsx	8	lexical	-
 contextual_word.accessor	ts,tsx	8	lexical	-
 contextual_word.any	ts,tsx	8	lexical	-
@@ -151,8 +151,8 @@ file.elements	ts,tsx	18	initial	many:statement
 for_separator.explicit	ts,tsx	19	full	normal.semicolon
 fraction.digits	ts,tsx	9	lexical	-
 fraction.dot	ts,tsx	9	lexical	-
-function_type.generic	ts,tsx	48	full	type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return
-function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:normal.kwThis,look:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return
+function_type.generic	ts,tsx	48	full	type_parameters,cut:guard:normal.peek,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
+function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:normal.kwThis,look:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
 hex_escape.two_digits	ts,tsx	10	lexical	-
 hex_integer.prefix	ts,tsx	9	lexical	-
 identifier_name.sequence	ts,tsx	8	lexical	-

@@ -34,11 +34,12 @@ theorem genericFunctionType_miss :
   cases h : call .type_parameters ctx pos with
   | fail why => cases why <;> simp [bindReply, markReply]
   | hit types q =>
-    cases hc : eval src call ctx q (callableTail (r := .function_type)) with
+    cases hc : eval src call ctx q (callableTail (r := .function_type) true) with
     | fail why => cases why <;> simp [hc, bindReply, cutReply, markReply]
     | hit => simp [hc, bindReply, cutReply, markReply]
 
-theorem functionType_hit (hit : eval src call ctx pos functionType = .hit value stop tr) :
+theorem functionType_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos functionType = .hit value stop tr) :
     ∃ types : Option Delimited, ∃ params result p q front first last,
       (match types with
       | some ts => call .type_parameters ctx pos = .hit ts p front
@@ -58,14 +59,14 @@ theorem functionType_hit (hit : eval src call ctx pos functionType = .hit value 
     obtain ⟨_, _, _, ha, hc, rfl⟩ := eval_seq_hit.mp hs
     obtain ⟨rfl, rfl, _⟩ := functionTypeAhead_hit.mp ha
     obtain ⟨_, q, _, first, last, _, _, hp, _, _, _, hr, rfl⟩ :=
-      callableTail_hit (eval_cut_hit.mp hc)
+      callableTail_hit strict (eval_cut_hit.mp hc)
     exact ⟨none, params, result, _, q, {}, first, last,
       ⟨genericFunctionType_miss.mp miss, rfl, rfl, ha⟩, hp, hr, rfl, rfl, rfl⟩
   · obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
     obtain ⟨⟨ts, params, result⟩, hs, rfl⟩ := eval_mapWithContext_hit.mp hm
     obtain ⟨p, front, _, ht, hc, rfl⟩ := eval_seq_hit.mp hs
     obtain ⟨_, q, _, first, last, _, _, hp, _, _, _, hr, rfl⟩ :=
-      callableTail_hit (eval_cut_hit.mp hc)
+      callableTail_hit strict (eval_cut_hit.mp hc)
     exact ⟨some ts, params, result, p, q, front, first, last, ht, hp, hr, rfl, rfl,
       by simp [Derivation.append]⟩
 

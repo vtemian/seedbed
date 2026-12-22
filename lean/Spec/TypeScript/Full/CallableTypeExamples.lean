@@ -57,4 +57,20 @@ example : (match parsed "A | () => ;", parsed "A & /* */ n\\u0065w()=>C", parsed
     | .fail (.syntaxError 10), .fail (.syntaxError 10), .fail (.syntaxError 14) => true
     | _, _, _ => false) = true := by decide +kernel
 
+private def arguments (text : String) : Initial.Reply Delimited :=
+  let src := Initial.ascii text
+  Initial.eval src (Initial.run grammar src 60) (.root .tsx) 1 (expressionArguments (r := .left_hand_side))
+
+example : (match arguments "f<(T,U>(x)", arguments "f<(1,U>(x)" with
+    | .fail (.syntaxError 6), .fail (.syntaxError 4) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match arguments "f<new F()>(x)", arguments "f<new Foo>(x)" with
+    | .fail .miss, .fail (.syntaxError 6) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match arguments "f<<T>>(x)", arguments "f<() => >(x)" with
+    | .fail (.syntaxError 5), .fail (.syntaxError 8) => true
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.CallableTypeExamples
