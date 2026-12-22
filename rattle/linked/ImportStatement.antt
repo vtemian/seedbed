@@ -1,0 +1,96 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.Proofs.Parser.TotalB use parse_import_name-eq_def
+from ml.SeedbedPython.FunsPart001 use add-list, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse_import_name, parse-dotted_as_names
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down
+from Rattle.seedbed_python.specs.FileTail use hit, deref
+from Rattle.seedbed_python.specs.ImportNames use Dotted, Nodes, Out, view
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit (List rt.tree-NodeId)
+
+mod _ {A : Type 0} (mid new : Parser) (r : Result A rt.error-ParseError) (P : Option Hit → Type 0) where
+  abbrev pub Outcome : Out → Type 0
+  Outcome v = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+      ((v ≡ Ok None) × P None) ⊎ ((h : Hit) × (v ≡ Ok (Some h)) × P (Some h))
+
+  pub passed : (v : Out) → Outcome v → Passed P r new mid v
+  passed v (inl a) = subst (Passed P r new mid) (sym a.1) (a.2, a.3)
+  passed v (inr (inl a)) = subst (Passed P r new mid) (sym a.0) a.1
+  passed v (inr (inr a)) = subst (Passed P r new mid) (sym a.1) a.2
+
+abbrev node : rt.tree-NodeList → rt.tree-NodeKind
+node names = rt.tree-NodeKind.Stmt (rt.tree-Stmt.Import names)
+
+abbrev make : Count → Count → model.NodeList → model.Parser → Run match_code
+make p e names s = finish s (model.NodeKind-Stmt-con (model.Stmt-import-con names)) p e
+
+abbrev resume : Count → Nodes → model.Parser → Run match_code
+resume p v s = elim v [
+  | Option-none-con ↦ miss s
+  | Option-some-con h ↦ attempt model.NodeList-coded match_code (make p h.end)
+      (add-list s (Vec-deref ⦃cT = word_code⦄ h.value))
+]
+
+abbrev body : Rule
+body src s p d = read s p model.TokenKind-kw_import-con
+    (λ j. attempt lists match_code (resume p) (parse-dotted_as_names src s j d))
+
+mod _ (mid new : Parser) (i : ℕ) (r : NativeStep) where
+  abbrev After : Option Hit → Type 0
+  After None = Miss mid new r
+  After (Some h) = (t : Parser) × (v : Result rt.tree-NodeList rt.error-ParseError) ×
+      Model-add_list mid t h.value v × Passed (λ names. Finish t new (node names) i h.end r) r new t v
+
+  next : (p : Count) → i ≡ count p → (v : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s →
+      After (view v) → Agrees match_code hit (resume p v s) r new
+  unfolding Add Finish
+  next p pos Option-none-con s same a = absent s new r (a.0, a.1 ∙ same)
+  next p pos (Option-some-con h) s same a =
+      let call = a.2 s (Vec-deref ⦃cT = word_code⦄ h.value) same (deref h.value) in
+      chain model.NodeList-coded match_code (make p h.end) project.tree-NodeList hit a.0 new r
+          (λ names. Finish a.0 new (node names) i (count h.end) r) _ a.1 call a.3
+          (λ names t st end. end t (model.NodeKind-Stmt-con (model.Stmt-import-con names)) p h.end st refl pos refl)
+
+abbrev Tail : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Tail xs old new i n r = (mid : Parser) × (v : Out) × Dotted xs old mid (i + 1) n v ×
+    Outcome mid new r (After mid new i r) v
+
+abbrev pub Import : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Import = Exact parse_import_name
+
+pub import_statement : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Cases old new i rt.KwImport r (Tail xs old new i n r)) → Import xs old new i d r
+import_statement xs old new i d r h src s p depth bytes same pos budget =
+    let P = λ (n : ℕ). Cases old new i rt.KwImport r (Tail xs old new i n r) in
+    let a = down body xs old new i d r P h
+        (λ n step b t q k text st at size.
+          scan old new i rt.KwImport r (Tail xs old new i n r) step t q model.TokenKind-kw_import-con
+              (λ j. attempt lists match_code (resume q) (parse-dotted_as_names b t j k)) st at refl
+              (λ call j first.
+                let names = call.2 b t j k text st first size in
+                let rest = After call.0 new i r in
+                chain lists match_code (resume q) view hit call.0 new r rest _ call.1 names
+                    (passed call.0 new r rest call.1 call.3) (next call.0 new i r q at)))
+        src s p depth bytes same pos budget in
+    (a.0, parse_import_name-eq_def src s p depth ∙ a.1, a.2)

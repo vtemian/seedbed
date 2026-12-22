@@ -1383,6 +1383,29 @@ def import_names(target):
               tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def import_statement(target):
+    evidence = {
+        "-in_err-budget": "(grind default_tactic)",
+        "-then-not-at": "(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, inr (grind default_tactic)))",
+    }
+    store = {}
+    for suffix, tag, branch, finish in (
+        ("-in_err-list", "Err", "in_err-list", "(refl, known.end-state)"),
+        ("", "Ok", "in_ok-list", "known.finish.ensures.model"),
+    ):
+        value = f"{tag} known.{branch}.field-0"
+        store[suffix] = f"""(known.borrow-add_list.new, {value},
+          change_list known.borrow-parse_dotted_as_names.new known.borrow-add_list.new known.deref.result.now
+            known.in-Some.field-0.value known.add_list-list.result ({value})
+            known.add_list-list.ensures.model known.deref.ensures.value known.{branch}.is, {finish})"""
+    for suffix, term in child_call("parse_dotted_as_names", store).items():
+        evidence[suffix] = f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0,
+        grind default_tactic, inl (grind default_tactic, {term})))"""
+    fn = "parse_import_name"
+    paths(target, "parser/import", fn, pattern_signature(fn), "ImportStatement", "Import", "import_statement",
+          tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def lambda_param(target):
     pair = ("state.old", "state.new", "pos")
     paths(target, "parser/action", "add_arg", "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>",
@@ -1565,7 +1588,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "NodeText", "DottedAlias")
+               "Dotted", "NodeText", "DottedAlias", "ImportStatement")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1628,6 +1651,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     separated_item(target)
     repeat_separated(target)
     import_names(target)
+    import_statement(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)

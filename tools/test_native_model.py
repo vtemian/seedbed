@@ -185,7 +185,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 25)
+        self.assertEqual(count, 26)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -213,6 +213,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_dotted_name.ensures.model way.from_node-in-DottedName.ensures.model", proof)
         self.assertIn("way.parse_dotted_as_name.ensures.model way.from_node-in-DottedAsName.ensures.model", proof)
         self.assertIn("way.parse_dotted_as_names.ensures.model way.from_nodes-in-DottedAsNames.ensures.model", proof)
+        self.assertIn("way.parse_import_name.ensures.model way.from_node.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)
 
@@ -324,6 +325,23 @@ class ImplementationLinks(unittest.TestCase):
         body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
+
+    def test_import_statement_stores_the_alias_list_before_finishing(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.import_statement(self.root)
+        self.assertEqual(port_runtime.erase("parser/import", original).split(),
+                         port_runtime.erase("parser/import", source.read_text()).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-budget", "-then-not-at", "-in_err-found", "-else-found", "-in_err-list", ""):
+            clause = f"parse_import_name-returns{suffix}-clause-model known = import_statement"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_dotted_as_names-found.ensures.model" in body,
+                             suffix not in ("-in_err-budget", "-then-not-at"))
+            for fact in ("known.add_list-list.ensures.model", "known.deref.ensures.value"):
+                self.assertEqual(fact in body, suffix in ("-in_err-list", ""))
+            self.assertEqual("known.finish.ensures.model" in body, not suffix)
 
     def test_dotted_alias_reads_the_node_range_only_after_a_hit(self):
         for name in ("parser/action", "parser/import"):

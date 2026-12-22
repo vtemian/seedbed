@@ -53,7 +53,7 @@ values = vector word_code project.tree-NodeId
 pub empty_eq : [] ≡ values empty
 empty_eq = sym (ap (project.many project.tree-NodeId) (Vec-from_val Word word_code List-nil-con (Vec-new-proof_1 Word)))
 
-deref : (v : Vec Word) → values v ≡ slice word_code project.tree-NodeId (Vec-deref ⦃cT = word_code⦄ v)
+pub deref : (v : Vec Word) → values v ≡ slice word_code project.tree-NodeId (Vec-deref ⦃cT = word_code⦄ v)
 deref v = sym (ap (project.many project.tree-NodeId)
     (Slice-from_val Word word_code (Vec-val ⦃cα = word_code⦄ v) (Vec-property Word word_code v)))
 

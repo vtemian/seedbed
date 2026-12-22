@@ -1288,16 +1288,16 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 25 arms in eight dispatch groups to the
+`tools/native_rules.py` links 26 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
-`func_type_comment`, `fstring_conversion`, `import_from_as_name`,
+`func_type_comment`, `fstring_conversion`, `import_name`, `import_from_as_name`,
 `import_from_as_names`, `dotted_name`, `dotted_as_name`, `dotted_as_names`,
 `lambda_param`, `lambda_param_no_default`, `lambda_kwds` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 25 rules through the public
+`linked/PublicRule.antt` follows the same 26 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1354,6 +1354,12 @@ item after a comma use the same child rule. The proof compares the
 whole list of node IDs and the final token position. It also covers
 depth exhaustion, a missing first name and errors from either the
 first name or a later item.
+
+`linked/ImportStatement.antt` verifies `parse_import_name`. After the
+`import` token, the parser reads the dotted aliases, stores their node
+IDs in the arena and builds a statement spanning the keyword through
+the last alias. A miss or error keeps the parser state from the call
+that produced it, including a failed attempt to store the list.
 
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance

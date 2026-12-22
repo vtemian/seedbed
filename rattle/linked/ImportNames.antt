@@ -31,13 +31,13 @@ from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
-abbrev Out : Type 0
+abbrev pub Out : Type 0
 Out = Result (Option (rt.parser-Hit (List rt.tree-NodeId))) rt.error-ParseError
 
-abbrev Nodes : Type 0
+abbrev pub Nodes : Type 0
 Nodes = Maybe (model.seedbed_python-parser-Hit (Vec Word))
 
-abbrev view : Nodes → Option (rt.parser-Hit (List rt.tree-NodeId))
+abbrev pub view : Nodes → Option (rt.parser-Hit (List rt.tree-NodeId))
 view = project.optional (project.parser-Hit values)
 
 abbrev give : Nodes → model.Parser → Run lists
