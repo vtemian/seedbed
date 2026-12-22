@@ -441,6 +441,7 @@ pub mod JsxClosingDriver
 pub mod JsxHeadDriver
 pub mod JsxElementDriver
 pub mod HeritageBaseDriver
+pub mod HeritageDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

@@ -2943,6 +2943,13 @@ Changing a mismatched name diagnostic to 17015, closing a fragment as
 an element or using an ordinary element for a self-closing tag each
 failed verification.
 
+[HeritageBaseDriver](specs/HeritageBaseDriver.antt) decides contextual
+base starts and handles chains with existing or additional type arguments.
+[HeritageDriver](specs/HeritageDriver.antt) handles the nested lists of
+clauses and bases. Each loop uses its own token-start progress test.
+Reversing the import lookahead after `implements` or returning 1005
+instead of 1109 for an invalid follower after a comma failed verification.
+
 The conditional theorem `settled` derives assignment, function and
 JSX evaluation. Its four remaining inputs cover type expressions,
 chains, classes and type declarations. These must cover errors
