@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { agreement, budgets, growth, inventory, replay } from './rules.mjs'
+import { agreement, budgets, entryPoints, growth, inventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -47,7 +47,8 @@ for (const path of [...files('specs', '.antt'), ...files('proofs', '.antt')]) {
   }
 }
 
-if (counts[2] || counts[3]) throw Error('Every library function must be total')
+if (counts[1] || counts[2] || counts[3]) throw Error('Every library function needs totality and a postcondition')
+entryPoints()
 const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
 const goals = agreement()
@@ -63,6 +64,7 @@ const report = [
   '# TypeScript library contracts', '',
   'Regenerate with `node coverage.mjs --write` after reviewing contract changes.',
   'This inventory counts explicit `#[total]` and `ensures` annotations in production functions.',
+  'The check also pins selected public postconditions in [rules.mjs](rules.mjs) and rejects new entry preconditions.',
   'Bazel checks the corresponding AnTT obligations. Some postconditions only constrain bounds.',
   'See the [proof scope](README.md#proof-scope) for what the contracts establish.', '',
   '| Library functions | Count |', '| --- | ---: |',

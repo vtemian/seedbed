@@ -2,6 +2,7 @@
 
 Regenerate with `node coverage.mjs --write` after reviewing contract changes.
 This inventory counts explicit `#[total]` and `ensures` annotations in production functions.
+The check also pins selected public postconditions in [rules.mjs](rules.mjs) and rejects new entry preconditions.
 Bazel checks the corresponding AnTT obligations. Some postconditions only constrain bounds.
 See the [proof scope](README.md#proof-scope) for what the contracts establish.
 

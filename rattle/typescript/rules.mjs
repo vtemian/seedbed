@@ -224,3 +224,56 @@ export function growth(names, load = read) {
   }
   return { steps, trivial, pending: [...pending] }
 }
+
+const required = {
+  tokenize: ['lexer', {
+    trace: 'TokenProof.Exact source.now result',
+    first: 'SelectDriver.First source.now result',
+    computed: 'result ≡ (RawDriver.tokenize source.now).0',
+    rebuild: 'Rebuild.source source.now result ≡ source.now'
+  }],
+  parse: ['parser', {
+    run: 'File.Parse source.now tsx result',
+    exact: 'FileProof.Exact File.Parse source.now tsx result',
+    stable: 'FileBudget.Raw source.now tsx result',
+    settled: 'FileResult.Raw source.now tsx result',
+    actions: 'ActionResult.Raw source.now tsx result',
+    interpreted: 'FileViewProof.RawAgreement source.now tsx result'
+  }],
+  check: ['check', {
+    recursive: '(result ≡ true) ↔ ViewCheck.Checked nodes.now size'
+  }],
+  parse_checked: ['check', {
+    run: 'File.Checked source.now tsx result',
+    exact: 'FileProof.Exact File.Checked source.now tsx result',
+    stable: 'FileBudget.AfterCheck source.now tsx result',
+    settled: 'FileResult.AfterCheck source.now tsx result',
+    verified: 'CheckedFile.Agrees source.now tsx result',
+    pipeline: 'TokenizedFile.ForTokens source.now tsx result',
+    refusal: 'FileFailure.Agreement source.now tsx result',
+    actions: 'ActionResult.Checked source.now tsx result',
+    consumed: 'FileViewProof.Agreement source.now tsx result'
+  }]
+}
+
+export function entryPoints(load = read) {
+  for (const [name, [module, expected]] of Object.entries(required)) {
+    const source = load('src/' + module + '.rt').split('#[cfg(test)]')[0]
+    const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
+      .map(([, spec, alias]) => [alias, spec]))
+    const heads = /^#\[total\]\npub fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
+    const found = [...source.matchAll(heads)].filter(([, fn]) => fn === name)
+    if (found.length !== 1) throw Error('Missing total entry point ' + name)
+    const head = found[0][2]
+    if (/\brequires\b/.test(head)) throw Error('Conditional entry point ' + name)
+    const clauses = new Map()
+    for (const [, label, body] of head.matchAll(/^ +ensures (\w+) \{([^{}]+)\}$/gm)) {
+      if (clauses.has(label)) throw Error('Repeated clause ' + name + ' ' + label)
+      clauses.set(label, body.trim().replace(/\s+/g, ' ')
+        .replace(/\b(\w+)\./g, (original, alias) => imports.has(alias) ? imports.get(alias) + '.' : original))
+    }
+    for (const [label, body] of Object.entries(expected)) {
+      if (clauses.get(label) !== body) throw Error('Changed entry contract ' + name + ' ' + label)
+    }
+  }
+}

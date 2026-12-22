@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { agreement, budgets, growth, declared, inventory, replay } from './rules.mjs'
+import { agreement, budgets, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -150,4 +150,19 @@ sequence d next = proof d next
   assert.throws(() => scan(source.replace(' a b r)', ' a a r)')), /Restricted/)
   assert.throws(() => scan(source.replace('GoalStep cap', 'GoalStep 256')), /Review growth step/)
   assert.throws(() => scan(source.replace('seq full', 'rejected-infix full')), /Review growth step/)
+})
+
+test('public contracts are unconditional and refer to the promised relations and arguments', () => {
+  entryPoints()
+  const change = (pattern, replacement) => () => entryPoints(path =>
+    readFileSync(path, 'utf8').replace(pattern, replacement))
+  assert.throws(change(/^ +ensures verified.*\n/m, ''), /parse_checked verified/)
+  assert.throws(change('CheckedFile as checkedfile', 'Other as checkedfile'), /parse_checked verified/)
+  assert.throws(change('computed.Raw source.now tsx', 'computed.Raw source.now false'), /parse settled/)
+  assert.throws(change('actions.Raw source.now', 'actions.Checked source.now'), /parse actions/)
+  assert.throws(change('recursive.Checked', 'recursive.Layout'), /check recursive/)
+  assert.throws(change(/^ +ensures computed.*\n/m, ''), /tokenize computed/)
+  assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
+  assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
+  assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
 })
