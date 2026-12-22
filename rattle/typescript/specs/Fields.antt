@@ -9,7 +9,7 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Prim.Native.Nat use ◌-◌
 from native.List use get_elem?-eq-get_or
 
-pub join : View → View → View
+unfoldable pub join : View → View → View
 join left nil = left
 join left (add pre k start stop kids) = add (join left pre) k start stop kids
 

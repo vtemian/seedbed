@@ -128,6 +128,13 @@ the span endpoints free. The encoding proof fixes the actual spans
 when constructing each list. Reversing the endpoints there or changing
 the required child kind to decorator (171) failed verification.
 
+[SignatureFields](specs/SignatureFields.antt) proves that a successful
+arrow signature splits uniquely into its type parameters, value
+parameters and optional result type. The result can be a type predicate.
+The [parser](src/parser/expression.rt) carries this postcondition even
+for a signature parsed speculatively. Swapping the two lists in the
+specification broke both uniqueness and construction.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
