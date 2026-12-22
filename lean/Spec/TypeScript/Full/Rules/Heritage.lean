@@ -28,7 +28,7 @@ def Node.heritageBase (ctx : Initial.Context) (head : Node) (args : Option Delim
 theorem Node.heritageBase_instantiation (ctx : Initial.Context) (head : Node)
     (args : Option Delimited) (stop : Nat) (h : head.kind = .expressionWithTypeArguments) :
     head.heritageBase ctx args stop = head := by
-  rw [Node.heritageBase, if_pos h]
+  rw [Node.heritageBase, ite_eq_left h]
 
 def heritageElement : Body .heritage_element Node :=
   let fallback : Body .heritage_element Delimited :=
