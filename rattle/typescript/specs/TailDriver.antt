@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Span, issue, last, close
 from Rattle.seedbed_typescript.specs.Roots use Left
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Tail, TailCalls, TypeCall, TypeList, Later, Member,
-    arguments-error, tagged, new-optional, new-property, constructor, call, missing, dot, instantiate, stop
+    arguments-error, tagged, new-optional, new-property, new-index, Index, constructor, call, missing, dot, instantiate, stop
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, probe, type-arguments, template
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.MovementDriver use nth
@@ -92,7 +92,8 @@ construct : (m : Mark) (ctor h opt args : Bool) (a p : Parser) → Prefix h args
     Inputs (cost cap 7 p) → ¬ (Tag p) → ctor ≡ true → Result m ctor h opt a
 construct m ctor h opt args a p pre cur inputs other new =
     let cases : (p.token.kind ≡ 29) ⊎ (args ≡ true × p.token.kind ≡ 25) ⊎
-        (¬ (p.token.kind ≡ 29) × ¬ (args ≡ true × p.token.kind ≡ 25)) = grind only (new) in
+        Index args deco p ⊎
+        (¬ (p.token.kind ≡ 29) × ¬ (args ≡ true × p.token.kind ≡ 25) × ¬ (Index args deco p)) = grind only (new) in
     elim cases [
       | inl question ↦
           bad p (issue p.token 1209) (new-optional pre.0 new question refl) (λ _ eq. rw eq pre.1)
@@ -101,23 +102,26 @@ construct m ctor h opt args a p pre cur inputs other new =
           let selected : Prefix h true a p = rw prop.0 at pre in
           bad p (record { code = 1477; offset = a.token.start }) (new-property selected.0 new prop.1 refl)
               (λ _ eq. rw eq selected.1) (pre.2.0, pre.2.1, grind, λ eq. absurd (grind only (eq)))
-      | inr (inr regular) ↦
+      | inr (inr (inl hit)) ↦
+          let selected : Prefix h true a p = rw hit.0 at pre in
+          more p 234 (grind) (new-index selected.0 new hit.1 hit.2 refl) (λ _ eq. rw eq selected.1) pre.2
+      | inr (inr (inr regular)) ↦
           let paren : (p.token.kind ≡ 21) ⊎ ¬ (p.token.kind ≡ 21) = grind only (new) in
           elim paren [
             | inr miss ↦
-                (p, Ok false, constructor pre.0 other new regular.0 regular.1
+                (p, Ok false, constructor pre.0 other new regular.0 regular.1 regular.2
                     (λ _. (refl, refl)) (λ hit. absurd (miss hit)),
                     (λ _ j. elim j [ | inl eq ↦ rw eq pre.1 | inr r ↦ absurd (miss r.0) ]), pre.2,
                     λ eq. absurd (grind only (eq)), λ _ c. absurd (grind only (new, c)))
             | inl hit ↦
                 bind p (items.Listed 22) (items.total 22 p cur (grind only (hit)) inputs)
                     (λ b e err tail.
-                        bad b e (constructor pre.0 other new regular.0 regular.1
+                        bad b e (constructor pre.0 other new regular.0 regular.1 regular.2
                             (λ miss. absurd (miss hit)) (λ _. err.0))
                             (λ g j. elim j [ | inl eq ↦ rw eq pre.1 | inr r ↦ err.1 g r.1 ])
                             (frame.compose a p b pre.2 tail))
                     (λ b d tail.
-                        (b, Ok false, constructor pre.0 other new regular.0 regular.1
+                        (b, Ok false, constructor pre.0 other new regular.0 regular.1 regular.2
                             (λ miss. absurd (miss hit)) (λ _. (refl, d.0)),
                             (λ g j. elim j [ | inl eq ↦ rw eq pre.1 | inr r ↦ d.1 g r.1 ]),
                             frame.compose a p b pre.2 tail, λ eq. absurd (grind only (eq)),

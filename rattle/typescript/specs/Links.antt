@@ -420,16 +420,17 @@ failed-call types ordinary start items = (atoms.call types.0 ordinary start item
 
 pub constructor : {m : Mark} {ctor heritage optional deco args : Bool} {a p b : Parser} {r : atoms.Continue} →
     TypeList heritage args a p → ¬ (atoms.Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) →
-    ¬ (args ≡ true × p.token.kind ≡ 25) → (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
+    ¬ (args ≡ true × p.token.kind ≡ 25) → ¬ (atoms.Index args deco p) →
+    (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
     (p.token.kind ≡ 21 → elim r [
         | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
         | Err e ↦ Items 22 p b (Err e)
     ]) → Tail m ctor heritage optional deco a b r
-constructor {r = Ok _} types plain ctor dot generic bare lists =
-    (atoms.constructor types.0 plain ctor dot generic bare (λ h. ((lists h).0, (lists h).1.0)),
+constructor {r = Ok _} types plain ctor dot generic miss bare lists =
+    (atoms.constructor types.0 plain ctor dot generic miss bare (λ h. ((lists h).0, (lists h).1.0)),
      (types.1, λ h. (lists h).1.1))
-constructor {r = Err _} types plain ctor dot generic bare lists =
-    (atoms.constructor types.0 plain ctor dot generic bare (λ h. (lists h).0), (types.1, λ h. (lists h).1))
+constructor {r = Err _} types plain ctor dot generic miss bare lists =
+    (atoms.constructor types.0 plain ctor dot generic miss bare (λ h. (lists h).0), (types.1, λ h. (lists h).1))
 
 abbrev pub Suffix : Mark → Bool → Bool → Bool → Parser → Parser → Step → Type 0
 Suffix m ctor heritage deco p b r = (d : atoms.Suffix m ctor heritage deco p b r) × Satisfied (SuffixCalls d)

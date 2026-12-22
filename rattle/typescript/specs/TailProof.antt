@@ -31,6 +31,17 @@ construct _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (u.1 (l.0, l.1))
 construct _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (l.1 (u.0, u.1))
 construct _ _ p b c r s (inr (inr l)) (inr (inr u)) = invoke.constructor p b c r s l.2 u.2
 
+abbrev Build : Mark → Parser → Bool → Action
+Build m a args mode p b r =
+    (atoms.Index args deco p × b ≡ close m 234 p × r ≡ Ok true) ⊎
+    (¬ (atoms.Index args deco p) × Construct a args mode p b r)
+
+build : (m : Mark) (a : Parser) (args : Bool) → Same (Build m a args)
+build _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+build _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+build _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+build _ a args p b c r s (inr l) (inr u) = construct a args p b c r s l.1 u.1
+
 abbrev pub Final : Mark → Parser → Bool → Bool → Bool → Action
 Final m a args heritage opt _ p b r =
     (opt ≡ true × b ≡ p × r ≡ Err (issue p.token (cond args 1005 1003))) ⊎
@@ -50,7 +61,7 @@ final _ _ _ _ _ p _ _ _ _ (inr (inr l)) (inr (inr u)) =
 
 pub data After (m : Mark) (ctor heritage opt : Bool) (a : Parser) (args mode : Bool) (p b : Parser) (r : Continue) : Type 0 where
     tagged : Tag p → invoke.Tagged m mode p b r → After m ctor heritage opt a args mode p b r
-    new : ¬ (Tag p) → ctor ≡ true → Construct a args mode p b r → After m ctor heritage opt a args mode p b r
+    new : ¬ (Tag p) → ctor ≡ true → Build m a args mode p b r → After m ctor heritage opt a args mode p b r
     call : ctor ≡ false → p.token.kind ≡ 21 → invoke.Called m mode p b r → After m ctor heritage opt a args mode p b r
     end : ctor ≡ false → Later p → Final m a args heritage opt mode p b r → After m ctor heritage opt a args mode p b r
 
@@ -62,7 +73,7 @@ after _ _ _ _ _ _ _ _ _ _ _ (tagged h _) (call _ k _) = absurd (grind only (h, k
 after _ _ _ _ _ _ _ _ _ _ _ (call _ k _) (tagged h _) = absurd (grind only (h, k))
 after _ _ _ _ _ _ _ _ _ _ _ (tagged h _) (end _ n _) = absurd (n.0 h)
 after _ _ _ _ _ _ _ _ _ _ _ (end _ n _) (tagged h _) = absurd (n.0 h)
-after _ _ _ _ a args p b c r s (new _ _ l) (new _ _ u) = construct a args p b c r s l u
+after m _ _ _ a args p b c r s (new _ _ l) (new _ _ u) = build m a args p b c r s l u
 after _ _ _ _ _ _ _ _ _ _ _ (new _ h _) (call k _ _) = absurd (grind only (h, k))
 after _ _ _ _ _ _ _ _ _ _ _ (call k _ _) (new _ h _) = absurd (grind only (h, k))
 after _ _ _ _ _ _ _ _ _ _ _ (new _ h _) (end k _ _) = absurd (grind only (h, k))
@@ -97,13 +108,16 @@ plan mode {m} {heritage = h} {a} {b} {r} (atoms.tagged {p} {args} l k d) sub =
         (tagged k (invoke.tag m mode p b r d (λ g n. sub g (inr n))))
 plan mode {heritage = h} {a} {b} (atoms.new-optional {args = args} l c k e) sub =
     next (types.list mode h args a b l (sub _ refl))
-        (new (grind only (k)) c (inl (k, refl, grind only (e))))
+        (new (grind only (k)) c (inr (grind only (k), inl (k, refl, grind only (e)))))
 plan mode {heritage = h} {a} {b} (atoms.new-property l c k e) sub =
     next (types.list mode h true a b l (sub _ refl))
-        (new (grind only (k)) c (inr (inl (refl, k, refl, grind only (e)))))
-plan mode {heritage = h} {a} {b} {r} (atoms.constructor {p} {args} l n c k f absent d) sub =
+        (new (grind only (k)) c (inr (grind only (k), inr (inl (refl, k, refl, grind only (e))))))
+plan mode {heritage = h} {a} (atoms.new-index {p} l c u k e) sub =
+    next (types.list mode h true a p l (sub _ refl))
+        (new (grind only (k)) c (inl ((refl, u, k), e, refl)))
+plan mode {heritage = h} {a} {b} {r} (atoms.constructor {p} {args} l n c k f miss absent d) sub =
     next (types.list mode h args a p l (sub _ (inl refl)))
-        (new n c (inr (inr (k, f, invoke.construct mode p b r absent d (λ g t. sub g (inr t))))))
+        (new n c (inr (miss, inr (inr (k, f, invoke.construct mode p b r absent d (λ g t. sub g (inr t)))))))
 plan mode {m} {heritage = h} {a} {b} {r} (atoms.call {p} {args} l c k d) sub =
     next (types.list mode h args a p l (sub _ (inl refl)))
         (call c k (invoke.call m mode p b r d (λ g n. sub g (inr n))))

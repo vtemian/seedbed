@@ -201,17 +201,22 @@ parser-expression-parse_tail-returns-then-at-2-clause-derivation known =
 pub parser-expression-parse_tail-returns-then-at-3-clause-derivation :
     needs.parser-expression-parse_tail-returns-then-at-3-clause-derivation-goal
 parser-expression-parse_tail-returns-then-at-3-clause-derivation known =
+    (rule.new-index {p = known.after-if-heritage.p} (grind) (grind) (grind) (grind) (grind), grind)
+
+pub parser-expression-parse_tail-returns-then-at-4-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-at-4-clause-derivation-goal
+parser-expression-parse_tail-returns-then-at-4-clause-derivation known =
     links.invoked {x = known.borrow-items-then-at.new} known.prove (grind) (grind) (grind) (grind)
 
 pub parser-expression-parse_tail-returns-in_err-items-clause-derivation :
     needs.parser-expression-parse_tail-returns-in_err-items-clause-derivation-goal
 parser-expression-parse_tail-returns-in_err-items-clause-derivation known =
-    links.constructor known.prove (grind) (grind) (grind) (grind) (grind) (grind)
+    links.constructor known.prove (grind) (grind) (grind) (grind) (grind) (grind) (grind)
 
 pub parser-expression-parse_tail-returns-then-constructor-clause-derivation :
     needs.parser-expression-parse_tail-returns-then-constructor-clause-derivation-goal
 parser-expression-parse_tail-returns-then-constructor-clause-derivation known =
-    links.constructor known.prove (grind) (grind) (grind) (grind) (grind) (grind)
+    links.constructor known.prove (grind) (grind) (grind) (grind) (grind) (grind) (grind)
 
 pub parser-expression-parse_tail-returns-in_err-items-2-clause-derivation :
     needs.parser-expression-parse_tail-returns-in_err-items-2-clause-derivation-goal

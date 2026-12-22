@@ -564,6 +564,10 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
                 offset: angle,
             });
         }
+        if applied && !decorated && p.at(OPEN_BRACKET) {
+            p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+            return Ok(true);
+        }
         if p.at(OPEN_PAREN) {
             items(p, CLOSE_PAREN)?;
         }

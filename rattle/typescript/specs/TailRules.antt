@@ -32,6 +32,9 @@ Member p result =
     (p.token.kind ≡ 29 → (n : ℕ) × Nth p 1 n × ((result ≡ true) ↔ (80 ≤ n))) ×
     (¬ (p.token.kind ≡ 29) → ((result ≡ true) ↔ (p.token.kind ≡ 25)))
 
+abbrev pub Index : Bool → Bool → Parser → Type 0
+Index args deco p = args ≡ true × deco ≡ false × p.token.kind ≡ 23
+
 pub data Tail (m : Mark) (ctor heritage optional deco : Bool) (a : Parser) : Parser → Continue → Type 0 where
     probe-error : {b : Parser} {e : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
         Speculate heritage a b (Err e) → Tail m ctor heritage optional deco a b (Err e)
@@ -44,9 +47,11 @@ pub data Tail (m : Mark) (ctor heritage optional deco : Bool) (a : Parser) : Par
     new-property : {b : Parser} {e : Diagnostic} → TypeList heritage true a b →
         ctor ≡ true → b.token.kind ≡ 25 → e ≡ record { code = 1477; offset = a.token.start } →
         Tail m ctor heritage optional deco a b (Err e)
+    new-index : {p b : Parser} → TypeList heritage true a p → ctor ≡ true → deco ≡ false →
+        p.token.kind ≡ 23 → b ≡ close m 234 p → Tail m ctor heritage optional deco a b (Ok true)
     constructor : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
         ¬ (Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) → ¬ (args ≡ true × p.token.kind ≡ 25) →
-        (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
+        ¬ (Index args deco p) → (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
         (p.token.kind ≡ 21 → elim r [
             | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
             | Err e ↦ Items 22 p b (Err e)
@@ -95,7 +100,8 @@ TailCalls {m} {heritage} {a} (tagged {p} {b} {args} {r} _ _ wrap) =
     both (one (TypeCall heritage args a p)) (TaggedCalls {m = m} {a = p} {b = b} r wrap)
 TailCalls {heritage} {a} (new-optional {b} {args} _ _ _ _) = one (TypeCall heritage args a b)
 TailCalls {heritage} {a} (new-property {b} _ _ _ _) = one (TypeCall heritage true a b)
-TailCalls {heritage} {a} (constructor {p} {b} {args} {r} _ _ _ _ _ _ items) =
+TailCalls {heritage} {a} (new-index {p} _ _ _ _ _) = one (TypeCall heritage true a p)
+TailCalls {heritage} {a} (constructor {p} {b} {args} {r} _ _ _ _ _ _ _ items) =
     both (one (TypeCall heritage args a p)) (NewCalls {a = p} {b = b} r items)
 TailCalls {m} {heritage} {a} (call {p} {b} {args} {r} _ _ _ wrap) =
     both (one (TypeCall heritage args a p)) (CallArguments {m = m} {a = p} {b = b} r wrap)

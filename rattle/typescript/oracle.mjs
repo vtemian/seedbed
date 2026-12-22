@@ -1568,6 +1568,23 @@ function generatedFixtures(test, recovery = false) {
         })
       }
     })
+    for (const ext of ['.ts', '.tsx']) {
+      const tails = ['\n[x]()', '/*\n*/[x]<U>(y)', '\n[]', '\n[x]?.()', '\n[x].d(v)']
+      for (const prefix of ['f', 'new f']) {
+        for (const [t, angle] of ['<T>', '<T,U>', '<V<W>>', '<T,>', ' /* a */ <T>'].entries()) {
+          tails.forEach((suffix, j) => {
+            const bad = suffix === '\n[]' || (prefix === 'new f' && suffix.includes('?.'))
+            example('index-' + prefix.length + '-' + t + '-' + j, 'x = ' + prefix + angle + suffix + ';', Number(bad), ext)
+          })
+        }
+      }
+      const controls = [
+        'new new A<T>\n[x]();', 'new A<T>()\n[x]();', 'new A<T>[x]();',
+        'class C { @new A<T>\n[x]() {} }', 'class C { @new A<T>\n[x]: T }',
+        'class C { @(new A<T>\n[x]()) foo() {} }'
+      ]
+      controls.forEach((s, j) => example('index-control-' + j, s, 0, ext))
+    }
     const instantiationTails = [
       ['.x', 1], ['.#p', 1], ['.', 1], ['?.x', 1], ['?.#p', 1], ['?.class', 1],
       ['?.\nname', 1], ['?.\n#private', 1], ['?.', 1], ['?.+3', 1], ['()?.x', 0],

@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Goals use Goal, probe, type-arguments, one
 from Rattle.seedbed_typescript.specs.Replay use Ordinary, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, join, same, guard
 from Rattle.seedbed_typescript.specs.TailRules use TypeList, TypeCall, Tail, TailCalls, probe-error, arguments-error,
-    tagged, new-optional, new-property, constructor, call, missing, dot, instantiate, stop
+    tagged, new-optional, new-property, new-index, constructor, call, missing, dot, instantiate, stop
 from Rattle.seedbed_typescript.specs.ItemReplay use items, body
 use Rattle.seedbed_typescript.specs.ArgumentReplay as args
 
@@ -35,13 +35,15 @@ tail {heritage = mode} {a} {b} h _ (new-optional {args = t} l c k e) =
     let moved = angles h mode t a b l in (new-optional moved.0 c k e, moved.1)
 tail {heritage = mode} {a} {b} h _ (new-property l c k e) =
     let moved = angles h mode true a b l in (new-property moved.0 c k e, moved.1)
-tail {heritage = mode} {a} h _ (constructor {p} {args = t} {r = Ok _} l n c k f absent d) =
+tail {heritage = mode} {a} h _ (new-index {p} l c u k e) =
+    let moved = angles h mode true a p l in (new-index moved.0 c u k e, moved.1)
+tail {heritage = mode} {a} h _ (constructor {p} {args = t} {r = Ok _} l n c k f miss absent d) =
     let moved = angles h mode t a p l in
-    (constructor moved.0 n c k f absent (λ q. ((d q).0, (items h tt (d q).1).0)),
+    (constructor moved.0 n c k f miss absent (λ q. ((d q).0, (items h tt (d q).1).0)),
         join moved.1 (guard (λ q. (items h tt (d q).1).1)))
-tail {heritage = mode} {a} h clear (constructor {p} {args = t} {r = Err _} l n c k f absent d) =
+tail {heritage = mode} {a} h clear (constructor {p} {args = t} {r = Err _} l n c k f miss absent d) =
     let moved = angles h mode t a p l in
-    (constructor moved.0 n c k f absent (λ q. (items h clear (d q)).0),
+    (constructor moved.0 n c k f miss absent (λ q. (items h clear (d q)).0),
         join moved.1 (guard (λ q. (items h clear (d q)).1)))
 tail {heritage = mode} {a} h _ (call {p} {args = t} {r = Ok _} l c k d) =
     let moved = angles h mode t a p l in

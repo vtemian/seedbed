@@ -26,7 +26,10 @@ tail {cap} {m} {h = h} {a = a} {b} (t.tagged {p} {args = v} _ _ d) next = λ xs 
     let args = angles cap h v a p (next (t.TypeCall cap h v a p) (inl refl)) in
     let body = next (template true p d.1 (Ok tt)) (inr refl) in
     finish m 216 d.1 b start (compose (compose pre args) body) d.3
-tail {cap} {h = h} {a = a} {b} (t.constructor {p} {args = v} _ _ _ _ _ absent d) next = λ xs start pre.
+tail {cap} {m} {h = h} {a = a} {b} (t.new-index {p} _ _ _ _ end) next = λ xs start pre.
+    let args = angles cap h true a p (next (t.TypeCall cap h true a p) refl) in
+    finish m 234 p b start (compose pre args) end
+tail {cap} {h = h} {a = a} {b} (t.constructor {p} {args = v} _ _ _ _ _ _ absent d) next = λ xs start pre.
     let args = angles cap h v a p (next (t.TypeCall cap h v a p) (inl refl)) in
     let cases : (p.token.kind ≡ 21) ⊎ ¬ (p.token.kind ≡ 21) = grind in
     elim cases [
