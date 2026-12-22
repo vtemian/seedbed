@@ -1,3 +1,9 @@
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use Mapping, MappedKey, MappedValue, Mapped, bad-readonly
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use bad-left, bad-parameter, bad-remap, bad-right, bad-optional
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use bad-value, bad-separator, mapped-members, TypeName, TypeHead
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use TypeDeclaration, missing-type-name, alias-line, bad-type-name
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use bad-type-parameters, alias-equals, alias-value
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use alias-declaration, interface-bases, interface-declaration
 pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use AccessorKind, Params, Annotated, TypeSignature, signature-generic
 pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use signature-parameter, signature-arrow, signature-return
 pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use signature-body, signature-end, SignatureStart, MemberHead
@@ -18,70 +24,3 @@ pub from Rattle.seedbed_typescript.specs.MethodRules 256 use Accessor, End, Miss
 pub from Rattle.seedbed_typescript.specs.MethodRules 256 use return-error, block-error, missing, complete, FunctionStart
 pub from Rattle.seedbed_typescript.specs.MethodRules 256 use NameError, FunctionName, Function, missing-keyword, invalid-name
 pub from Rattle.seedbed_typescript.specs.MethodRules 256 use function
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject, MemberEnd
-from Rattle.seedbed_typescript.specs.Signatures use Generics
-from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
-from Rattle.seedbed_typescript.specs.Types use Annotation, Entry, MappedParameter, MappedModifier, AliasType
-from Rattle.seedbed_typescript.specs.Atoms use Heritage, complete
-use Rattle.seedbed_typescript.specs.Prediction as predict
-
-abbrev pub Mapping : Parser → Parser → Type 0
-Mapping a x = (p q t : Parser) × Expect 19 a p (Ok tt) × MappedModifier 148 p q (Ok tt) ×
-    Expect 23 q t (Ok tt) × MappedParameter t x (Ok tt)
-
-abbrev pub MappedKey : Parser → Parser → Type 0
-MappedKey a y = (x : Parser) × Mapping a x ×
-    (x.token.kind ≡ 130 → (p : Parser) × Skip x p × Entry p y (Ok tt)) ×
-    (¬ (x.token.kind ≡ 130) → y ≡ x)
-
-abbrev pub MappedValue : Parser → Parser → Type 0
-MappedValue a z = (y q : Parser) × MappedKey a y × Expect 24 y q (Ok tt) × MappedModifier 58 q z (Ok tt)
-
-pub data Mapped (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    bad-readonly : {p b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) →
-        MappedModifier 148 p b (Err e) → Mapped m a b (Err e)
-    bad-left : {p q b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → MappedModifier 148 p q (Ok tt) →
-        Expect 23 q b (Err e) → Mapped m a b (Err e)
-    bad-parameter : {p q t b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → MappedModifier 148 p q (Ok tt) →
-        Expect 23 q t (Ok tt) → MappedParameter t b (Err e) → Mapped m a b (Err e)
-    bad-remap : {x p b : Parser} {e : Diagnostic} → Mapping a x → x.token.kind ≡ 130 → Skip x p →
-        Entry p b (Err e) → Mapped m a b (Err e)
-    bad-right : {y b : Parser} {e : Diagnostic} → MappedKey a y → Expect 24 y b (Err e) → Mapped m a b (Err e)
-    bad-optional : {y q b : Parser} {e : Diagnostic} → MappedKey a y → Expect 24 y q (Ok tt) →
-        MappedModifier 58 q b (Err e) → Mapped m a b (Err e)
-    bad-value : {z b : Parser} {e : Diagnostic} → MappedValue a z → Annotation false z b (Err e) → Mapped m a b (Err e)
-    bad-separator : {z p b : Parser} {e : Diagnostic} → MappedValue a z → Annotation false z p (Ok tt) →
-        Semicolon p b (Err e) → Mapped m a b (Err e)
-    mapped-members : {z p q x b : Parser} {r : Step} → MappedValue a z → Annotation false z p (Ok tt) →
-        Semicolon p q (Ok tt) → Members q x r →
-        b ≡ elim r [ | Ok _ ↦ close m 201 x | Err _ ↦ x ] → Mapped m a b r
-
-abbrev pub TypeName : Parser → Parser → Step → Type 0
-TypeName a b r =
-    (p : Parser) × Skip a p × ¬ (p.token.kind ≡ 1) ×
-    (a.token.kind ≡ 156 → p.line ≡ false) × predict.ContextIdentifier p b r
-
-abbrev pub TypeHead : Parser → Parser → Type 0
-TypeHead a x = (p : Parser) × TypeName a p (Ok tt) × Generics p x (Ok tt)
-
-pub data TypeDeclaration (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    missing-type-name : {b : Parser} {e : Diagnostic} → Skip a b → b.token.kind ≡ 1 →
-        e.code ≡ 1003 → e.offset ≡ b.end → TypeDeclaration m a b (Err e)
-    alias-line : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → Skip a b →
-        ¬ (b.token.kind ≡ 1) → b.line ≡ true → e ≡ issue b.token 1142 → TypeDeclaration m a b (Err e)
-    bad-type-name : {b : Parser} {e : Diagnostic} → TypeName a b (Err e) → TypeDeclaration m a b (Err e)
-    bad-type-parameters : {p b : Parser} {e : Diagnostic} → TypeName a p (Ok tt) →
-        Generics p b (Err e) → TypeDeclaration m a b (Err e)
-    alias-equals : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → TypeHead a p →
-        Expect 64 p b (Err e) → TypeDeclaration m a b (Err e)
-    alias-value : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → TypeHead a p →
-        Expect 64 p q (Ok tt) → AliasType q b (Err e) → TypeDeclaration m a b (Err e)
-    alias-declaration : {p q x y b : Parser} {r : Step} → a.token.kind ≡ 156 → TypeHead a p →
-        Expect 64 p q (Ok tt) → AliasType q x (Ok tt) → Semicolon x y r →
-        b ≡ elim r [ | Ok _ ↦ close m 266 y | Err _ ↦ y ] → TypeDeclaration m a b r
-    interface-bases : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 120 → TypeHead a p →
-        Heritage p complete b (Err e) → TypeDeclaration m a b (Err e)
-    interface-declaration : {p q x b : Parser} {r : Step} → a.token.kind ≡ 120 → TypeHead a p →
-        Heritage p complete q (Ok tt) → TypeBody q x r →
-        b ≡ elim r [ | Ok _ ↦ close m 265 x | Err _ ↦ x ] → TypeDeclaration m a b r

@@ -783,6 +783,10 @@ parsed key when the initializer failed broke the proof.
 accessor bodies, properties and member lists for object types and interfaces.
 Keeping the prefix alone on a rejected member failed verification.
 
+[TypeDeclarationReplay](specs/TypeDeclarationReplay.antt) carries mapped keys, remapping and value
+annotations through the remaining type members. Type aliases retain their generic parameters and
+right-hand side. Interfaces retain both the heritage list and the body, including a failed member.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

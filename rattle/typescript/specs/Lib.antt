@@ -92,6 +92,7 @@ pub mod MethodRules
 pub mod ObjectRules
 pub mod ClassElements
 pub mod TypeMembers
+pub mod TypeDeclarations
 pub mod Methods
 pub mod LoopRules
 pub mod Loops
@@ -257,4 +258,5 @@ pub mod SourceReplay
 pub mod ModuleReplay
 pub mod EnumReplay
 pub mod TypeMemberReplay
+pub mod TypeDeclarationReplay
 pub mod Induction

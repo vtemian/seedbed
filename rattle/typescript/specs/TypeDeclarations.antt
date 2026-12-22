@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TypeDeclarations (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Semicolon, close, issue
+from Rattle.seedbed_typescript.specs.TypeMembers cap use Members, MembersCalls, TypeBody, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageCalls
+from Rattle.seedbed_typescript.specs.AtomStart use complete
+from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, AliasType, AliasTypeCalls
+use Rattle.seedbed_typescript.specs.Prediction as predict
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, empty, type-parameters, typed, annotation
+
+abbrev pub Mapping : Parser → Parser → Type 0
+Mapping a x = (p q t : Parser) × Expect 19 a p (Ok tt) × MappedModifier 148 p q (Ok tt) ×
+    Expect 23 q t (Ok tt) × MappedParameter t x (Ok tt)
+
+abbrev pub MappedKey : Parser → Parser → Type 0
+MappedKey a y = (x : Parser) × Mapping a x ×
+    (x.token.kind ≡ 130 → (p : Parser) × Skip x p × Entry p y (Ok tt)) ×
+    (¬ (x.token.kind ≡ 130) → y ≡ x)
+
+abbrev pub MappedValue : Parser → Parser → Type 0
+MappedValue a z = (y q : Parser) × MappedKey a y × Expect 24 y q (Ok tt) × MappedModifier 58 q z (Ok tt)
+
+pub data Mapped (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    bad-readonly : {p b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) →
+        MappedModifier 148 p b (Err e) → Mapped m a b (Err e)
+    bad-left : {p q b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → MappedModifier 148 p q (Ok tt) →
+        Expect 23 q b (Err e) → Mapped m a b (Err e)
+    bad-parameter : {p q t b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → MappedModifier 148 p q (Ok tt) →
+        Expect 23 q t (Ok tt) → MappedParameter t b (Err e) → Mapped m a b (Err e)
+    bad-remap : {x p b : Parser} {e : Diagnostic} → Mapping a x → x.token.kind ≡ 130 → Skip x p →
+        Entry p b (Err e) → Mapped m a b (Err e)
+    bad-right : {y b : Parser} {e : Diagnostic} → MappedKey a y → Expect 24 y b (Err e) → Mapped m a b (Err e)
+    bad-optional : {y q b : Parser} {e : Diagnostic} → MappedKey a y → Expect 24 y q (Ok tt) →
+        MappedModifier 58 q b (Err e) → Mapped m a b (Err e)
+    bad-value : {z b : Parser} {e : Diagnostic} → MappedValue a z → Annotation false z b (Err e) → Mapped m a b (Err e)
+    bad-separator : {z p b : Parser} {e : Diagnostic} → MappedValue a z → Annotation false z p (Ok tt) →
+        Semicolon p b (Err e) → Mapped m a b (Err e)
+    mapped-members : {z p q x b : Parser} {r : Step} → MappedValue a z → Annotation false z p (Ok tt) →
+        Semicolon p q (Ok tt) → Members q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 201 x | Err _ ↦ x ] → Mapped m a b r
+
+abbrev pub TypeName : Parser → Parser → Step → Type 0
+TypeName a b r =
+    (p : Parser) × Skip a p × ¬ (p.token.kind ≡ 1) ×
+    (a.token.kind ≡ 156 → p.line ≡ false) × predict.ContextIdentifier p b r
+
+abbrev pub TypeHead : Parser → Parser → Type 0
+TypeHead a x = (p : Parser) × TypeName a p (Ok tt) × Generics p x (Ok tt)
+
+pub data TypeDeclaration (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-type-name : {b : Parser} {e : Diagnostic} → Skip a b → b.token.kind ≡ 1 →
+        e.code ≡ 1003 → e.offset ≡ b.end → TypeDeclaration m a b (Err e)
+    alias-line : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → Skip a b →
+        ¬ (b.token.kind ≡ 1) → b.line ≡ true → e ≡ issue b.token 1142 → TypeDeclaration m a b (Err e)
+    bad-type-name : {b : Parser} {e : Diagnostic} → TypeName a b (Err e) → TypeDeclaration m a b (Err e)
+    bad-type-parameters : {p b : Parser} {e : Diagnostic} → TypeName a p (Ok tt) →
+        Generics p b (Err e) → TypeDeclaration m a b (Err e)
+    alias-equals : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → TypeHead a p →
+        Expect 64 p b (Err e) → TypeDeclaration m a b (Err e)
+    alias-value : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → TypeHead a p →
+        Expect 64 p q (Ok tt) → AliasType q b (Err e) → TypeDeclaration m a b (Err e)
+    alias-declaration : {p q x y b : Parser} {r : Step} → a.token.kind ≡ 156 → TypeHead a p →
+        Expect 64 p q (Ok tt) → AliasType q x (Ok tt) → Semicolon x y r →
+        b ≡ elim r [ | Ok _ ↦ close m 266 y | Err _ ↦ y ] → TypeDeclaration m a b r
+    interface-bases : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 120 → TypeHead a p →
+        Heritage p complete b (Err e) → TypeDeclaration m a b (Err e)
+    interface-declaration : {p q x b : Parser} {r : Step} → a.token.kind ≡ 120 → TypeHead a p →
+        Heritage p complete q (Ok tt) → TypeBody q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 265 x | Err _ ↦ x ] → TypeDeclaration m a b r
+
+abbrev pub MappingCalls : {a x : Parser} → Mapping a x → Calls
+MappingCalls d = MappedParameterCalls d.6
+
+abbrev pub MappedKeyCalls : {a y : Parser} → MappedKey a y → Calls
+MappedKeyCalls {a} {y} d = both (MappingCalls {a = a} d.1)
+    (guarded d.0.token.kind 130 (λ h. one (typed true (d.2 h).0 y (Ok tt))))
+
+abbrev pub MappedValueCalls : {a z : Parser} → MappedValue a z → Calls
+MappedValueCalls {a} d = MappedKeyCalls {a = a} d.2
+
+abbrev pub MappedCalls : {m : Mark} {a b : Parser} {r : Step} → Mapped m a b r → Calls
+MappedCalls (bad-readonly _ _) = empty
+MappedCalls (bad-left _ _ _) = empty
+MappedCalls (bad-parameter _ _ _ d) = MappedParameterCalls d
+MappedCalls {a = a} (bad-remap {p = p} {b} {e} h _ _ _) =
+    both (MappingCalls {a = a} h) (one (typed true p b (Err e)))
+MappedCalls {a = a} (bad-right h _) = MappedKeyCalls {a = a} h
+MappedCalls {a = a} (bad-optional h _ _) = MappedKeyCalls {a = a} h
+MappedCalls {a = a} (bad-value {z} {b} {e} h _) =
+    both (MappedValueCalls {a = a} h) (one (annotation true false z b (Err e)))
+MappedCalls {a = a} (bad-separator {z} {p} h _ _) =
+    both (MappedValueCalls {a = a} h) (one (annotation true false z p (Ok tt)))
+MappedCalls {a = a} (mapped-members {z} {p} h _ _ members _) =
+    both (both (MappedValueCalls {a = a} h) (one (annotation true false z p (Ok tt)))) (MembersCalls members)
+
+abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → TypeDeclaration m a b r → Calls
+TypeDeclarationCalls (missing-type-name _ _ _ _) = empty
+TypeDeclarationCalls (alias-line _ _ _ _ _) = empty
+TypeDeclarationCalls (bad-type-name _) = empty
+TypeDeclarationCalls (bad-type-parameters {p} {b} {e} _ _) = one (type-parameters true p b (Err e))
+TypeDeclarationCalls (alias-equals {p} _ h _) = one (type-parameters true h.0 p (Ok tt))
+TypeDeclarationCalls (alias-value {p} {q} {b} {e} _ h _ d) =
+    both (one (type-parameters true h.0 p (Ok tt))) (AliasTypeCalls q b (Err e) d)
+TypeDeclarationCalls (alias-declaration {p} {q} {x} _ h _ d _ _) =
+    both (one (type-parameters true h.0 p (Ok tt))) (AliasTypeCalls q x (Ok tt) d)
+TypeDeclarationCalls (interface-bases {p} _ h parents) =
+    both (one (type-parameters true h.0 p (Ok tt))) (HeritageCalls parents)
+TypeDeclarationCalls (interface-declaration {p} _ h parents body _) =
+    both (one (type-parameters true h.0 p (Ok tt))) (both (HeritageCalls parents) (TypeBodyCalls body))
