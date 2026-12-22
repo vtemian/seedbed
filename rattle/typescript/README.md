@@ -135,6 +135,13 @@ The [parser](src/parser/expression.rt) carries this postcondition even
 for a signature parsed speculatively. Swapping the two lists in the
 specification broke both uniqueness and construction.
 
+[MethodFields](specs/MethodFields.antt) connects the signature and
+optional block to the rows built by `parse_method`. It keeps the original
+declaration mark and any children emitted before the signature. A body
+has an opening brace, an ordered statement list and a closing brace at
+the declaration's end. Function expressions require the body. Substituting
+a module block for the body failed verification.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.

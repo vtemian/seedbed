@@ -10,6 +10,7 @@ use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.MethodFields 256 as fields
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
@@ -50,6 +51,11 @@ parser-declaration-parse_method-returns-clause-derivation known =
     links.checked-method (method.complete {x = known.borrow-parse_return_annotation.new} {y = known.if-at.p}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) ((grind, (grind, grind)), grind)
+
+pub parser-declaration-parse_method-returns-clause-fields :
+    needs.parser-declaration-parse_method-returns-clause-fields-goal
+parser-declaration-parse_method-returns-clause-fields known =
+    fields.derive (parser-declaration-parse_method-returns-clause-derivation known).1
 
 pub parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation-goal

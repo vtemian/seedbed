@@ -525,6 +525,7 @@ pub mod HandlerPath
 pub mod JumpFields
 pub mod SignatureLists
 pub mod SignatureFields
+pub mod MethodFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
