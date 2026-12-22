@@ -18,7 +18,7 @@ theorem View.hexRun_bounds (v : View) (pos acc fuel : Nat) :
     rw [hexRun]
     split
     · exact ⟨Nat.le_refl _, Nat.le_add_right _ _⟩
-    next digit =>
+    next digit _ =>
       obtain ⟨lo, hi⟩ := ih (pos + 1) (min beyond (acc * 16 + digit))
       exact ⟨Nat.le_trans (Nat.le_succ _) lo,
         Nat.le_trans hi (Nat.le_of_eq (Nat.add_right_comm pos 1 fuel))⟩

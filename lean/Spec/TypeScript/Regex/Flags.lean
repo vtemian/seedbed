@@ -4,25 +4,25 @@ namespace Spec.TypeScript.Regex
 
 def flagCodes : List Nat := [100, 103, 105, 109, 115, 117, 118, 121]
 
-def flagFault (scoped : Bool) (seen : List Nat) (code : Nat) : Option Fault :=
+def flagFault (inlineFlags : Bool) (seen : List Nat) (code : Nat) : Option Fault :=
   if !flagCodes.contains code then some .unknownFlag
   else if seen.contains code then some .duplicateFlag
-  else if scoped && ![105, 109, 115].contains code then some .toggleFlag
+  else if inlineFlags && ![105, 109, 115].contains code then some .toggleFlag
   else if (code == 117 && seen.contains 118) || (code == 118 && seen.contains 117) then
     some .conflictingFlags
   else none
 
-private def scanFlags (v : View) (scoped : Bool) (seen : List Nat) (pos : Nat) :
+private def scanFlags (v : View) (inlineFlags : Bool) (seen : List Nat) (pos : Nat) :
     Read (List Nat) :=
   if _h : pos < v.size then
     let c := v.point pos
     if !identifierPartCode c then ⟨seen, pos, []⟩
     else
       let next := pos + max 1 (v.width pos)
-      match flagFault scoped seen c with
-      | none => scanFlags v scoped (c :: seen) next
+      match flagFault inlineFlags seen c with
+      | none => scanFlags v inlineFlags (c :: seen) next
       | some fault =>
-        let tail := scanFlags v scoped seen next
+        let tail := scanFlags v inlineFlags seen next
         {tail with issues := ⟨fault, pos, next⟩ :: tail.issues}
   else ⟨seen, pos, []⟩
 termination_by v.size - pos
