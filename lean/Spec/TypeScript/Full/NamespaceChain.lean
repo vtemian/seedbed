@@ -34,17 +34,20 @@ theorem namespaceSegment_hit
   · have notHash : word.kind ≠ .privateIdentifier := by
       intro eq
       rw [eq] at ok
-      exact (by decide +kernel : NameRole.property.accepts .privateIdentifier ≠ true) ok
+      have reject : NameRole.property.accepts .privateIdentifier ≠ true := by decide +kernel
+      exact reject ok
     simp only [if_pos ok, markReply, choiceReply] at hc
     cases hc
-    exact ⟨dot, word, hs, hk, hw, by simp [propertyWord, ok], rfl, rfl, by rw [if_neg notHash]; rfl⟩
+    exact ⟨dot, word, hs, hk, hw, by simp [propertyWord, ok], rfl, rfl,
+      by simp [notHash, Derivation.append]⟩
   · simp only [if_neg ok, markReply, choiceReply] at hc
     obtain ⟨_, _, hash, rfl⟩ := eval_tag_hit.mp hc
     obtain ⟨_, read, rfl⟩ := eval_mapWithContext_hit.mp hash
     obtain ⟨scanned, kind, rfl, rfl⟩ := normalToken_hit read
     rw [hw] at scanned
     cases scanned
-    exact ⟨dot, _, hs, hk, hw, by simp [propertyWord, kind], rfl, rfl, by rw [if_pos kind]; rfl⟩
+    exact ⟨dot, _, hs, hk, hw, by simp [propertyWord, kind], rfl, rfl,
+      by simp [kind, Derivation.append]⟩
 
 def NamespaceChain (ctx : Context) (ns : Bool) (block : Node) : List Node → Node → Prop
   | [], n => n = block
