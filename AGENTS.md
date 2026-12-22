@@ -159,7 +159,7 @@ grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, angle assertions and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
+tracks 570 alternatives across 150 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -1096,6 +1096,13 @@ The other levels fold left, with `||` and `??` on the same level.
 The `in` suffix requires `allowIn`. Type operands for `as` and `satisfies`
 remain pending. `make ts-tree-probes` compares the trees, tokens and both
 suffix marks for all 25 × 25 ordered pairs in each dialect.
+
+The nine `relational.after_*` alternatives track the operators that can
+resume after a type operand. In `x as number + y` the assertion ends
+at `number` and the addition ends at `y`. In `x + y as number` the
+addition ends at `y` and the assertion ends at `number`. Keep both
+boundaries in the trace. The compiler probes in
+`tools/typescript/probe_assertions.mjs` exercise both orders.
 
 `Full.expression` clears decorator context and folds commas to the left.
 Each pair of parentheses builds its own node. Inside a `for` initializer,

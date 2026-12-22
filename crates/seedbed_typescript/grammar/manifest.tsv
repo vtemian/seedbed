@@ -428,6 +428,15 @@ regexp_escape.character	ts,tsx	12	lexical	-
 regexp_flags.identifier_parts	ts,tsx	12	lexical	-
 regexp_literal.bare	ts,tsx	12	lexical	-
 regexp_literal.flagged	ts,tsx	12	lexical	-
+relational.after_divide	ts,tsx	30	pending	-
+relational.after_left_shift	ts,tsx	30	pending	-
+relational.after_minus	ts,tsx	30	pending	-
+relational.after_multiply	ts,tsx	30	pending	-
+relational.after_plus	ts,tsx	30	pending	-
+relational.after_power	ts,tsx	30	pending	-
+relational.after_remainder	ts,tsx	30	pending	-
+relational.after_right_shift	ts,tsx	30	pending	-
+relational.after_unsigned_right_shift	ts,tsx	30	pending	-
 relational.as	ts,tsx	30	pending	-
 relational.greater	ts,tsx	30	full	many:normal.greater,many:cut:shift
 relational.greater_equal	ts,tsx	30	full	many:normal.greaterEqual,many:cut:shift

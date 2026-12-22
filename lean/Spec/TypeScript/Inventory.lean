@@ -162,7 +162,9 @@ def Rule.alts : Rule → List Entry
   | .bitwise_xor => group 30 .both ["operand", "xor"]
   | .equality => group 30 .both ["operand", "equal", "not_equal", "strict_equal", "strict_not_equal"]
   | .relational => group 30 .both
-      ["operand", "less", "greater", "less_equal", "greater_equal", "instanceof", "in", "as", "satisfies"]
+      ["operand", "less", "greater", "less_equal", "greater_equal", "instanceof", "in", "as", "satisfies",
+       "after_power", "after_multiply", "after_divide", "after_remainder", "after_plus", "after_minus",
+       "after_left_shift", "after_right_shift", "after_unsigned_right_shift"]
   | .shift => group 30 .both ["operand", "right", "left", "unsigned_right"]
   | .additive => group 30 .both ["operand", "plus", "minus"]
   | .multiplicative => group 30 .both ["operand", "divide", "multiply", "remainder"]

@@ -479,6 +479,15 @@ ts_relational_instanceof	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relationa
 ts_relational_in	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.in
 ts_relational_as	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.as
 ts_relational_satisfies	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.satisfies
+ts_relational_after_power	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_power
+ts_relational_after_multiply	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_multiply
+ts_relational_after_divide	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_divide
+ts_relational_after_remainder	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_remainder
+ts_relational_after_plus	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_plus
+ts_relational_after_minus	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_minus
+ts_relational_after_left_shift	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_left_shift
+ts_relational_after_right_shift	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_right_shift
+ts_relational_after_unsigned_right_shift	parser.ts#parseBinaryExpressionRest	ts,tsx	30	relational.after_unsigned_right_shift
 ts_shift_operand	parser.ts#parseBinaryExpressionOrHigher	ts,tsx	30	shift.operand
 ts_shift_left	parser.ts#parseBinaryExpressionRest	ts,tsx	30	shift.left
 ts_right_shift	parser.ts#parseBinaryExpressionRest	ts,tsx	30	shift.right
