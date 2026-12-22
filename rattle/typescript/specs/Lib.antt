@@ -48,6 +48,7 @@ pub mod FileAgreement
 pub mod FileProof
 pub mod VerdictProof
 pub mod TokenizedFile
+pub mod TreeShape
 pub mod TreeMeaning
 pub mod Depth
 pub mod StatementView

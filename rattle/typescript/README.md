@@ -2229,6 +2229,15 @@ the expected source-file kind from 308 to 307 broke the proof. This view
 describes the checked output. It does not independently classify each
 child's role within its production.
 
+[TreeShape.Well](specs/TreeShape.antt) bounds every span and classifies
+the children of every binary expression at any nesting depth. There must be
+exactly three. The left operand starts at the expression’s start, the right
+operand ends at its end, and the intervening operator is a leaf. Neither
+operand may overlap the operator. The independent operator list agrees with
+the precedence and assignment test. Adding the JSX token `</` broke this
+equivalence. The proof constructs the three subtrees from the row indices
+and uses uniqueness of the forest interpretation.
+
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
 a successful grammar run between the corresponding parser states. Its final

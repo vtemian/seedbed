@@ -7,6 +7,7 @@ from Rattle.seedbed_typescript.specs.VerdictProof use Correct
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
 from Rattle.seedbed_typescript.specs.StatementView use Sequence, prefix, bound, width, replay, forget
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.TreeShape use Well, well
 from Rattle.seedbed_typescript.specs.TokenProof use Tokens, eof
 from Rattle.seedbed_typescript.specs.TokenizedFile use Start, initial
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -70,6 +71,7 @@ Accepted s tsx xs =
     Valid xs (length s) × AtEnd p (length s) × Ends s tsx a p × a.token.start + width v ≤ length s ×
     ((cap : ℕ) → 256 ≤ cap → Sequence cap xs a p v) ×
     Means xs 0 (length xs) (FileView a.token.start (length s) v) ×
+    Well (length s) (FileView a.token.start (length s) v) ×
     ((other : View) → Means xs 0 (length xs) other → other ≡ FileView a.token.start (length s) v)
 
 pub accepted : {s : List ℕ} {tsx : Bool} {xs : List Node} →
@@ -83,11 +85,11 @@ accepted {s} {tsx} {xs} (a, b, origin, (p, pre, end), clean, nodes, _, _, _) fil
         λ _ d. (initial d origin, grind only (d.2, with_elements), grind only (d.2, with_elements),
             at-end.0, at-end.1, at-end.2, at-end.3),
         grind only (bound before.1, frame.0), λ _ h. replay h before.1,
-        frame.2, λ _ other. unique other frame.2)
+        frame.2, well file frame.2, λ _ other. unique other frame.2)
 
 pub derived : {s : List ℕ} {tsx : Bool} {xs : List Node} →
     Accepted s tsx xs → (cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Ok xs) × Valid xs (length s)
-derived (a, p, b, _, origin, end, clean, nodes, file, _, _, _, steps, _, _) cap h =
+derived (a, p, b, _, origin, end, clean, nodes, file, _, _, _, steps, _, _, _) cap h =
     ((a, b, Ok tt, origin, (p, forget (steps cap h), end), grind only (clean, nodes)), file)
 
 abbrev pub Agreement : List ℕ → Bool → Output → Type 0
