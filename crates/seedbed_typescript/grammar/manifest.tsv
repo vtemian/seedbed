@@ -2,7 +2,7 @@ id	modes	owner	body	edges
 additive.minus	ts,tsx	30	full	many:normal.minus,many:cut:multiplicative
 additive.operand	ts,tsx	30	full	multiplicative
 additive.plus	ts,tsx	30	full	many:normal.plus,many:cut:multiplicative
-annotation.colon	ts,tsx	43	initial	normal.colon,type
+annotation.colon	ts,tsx	43	shared	normal.colon,type|normal.colon,cut:type
 argument.assignment	ts,tsx	26	full	scope(allowIn):scope(expression):assignment_expression
 argument.spread	ts,tsx	26	full	scope(allowIn):scope(expression):spread_element
 arguments.parentheses	ts,tsx	26	full	normal.leftParen,cut:argument,cut:many:normal.comma,cut:many:argument,cut:normal.comma,cut:normal.rightParen
@@ -559,7 +559,7 @@ template_tail.valid	ts,tsx	13	lexical	-
 terminator.automatic	ts,tsx	18	full	automatic_semicolon
 terminator.explicit	ts,tsx	18	full	normal.semicolon
 this_expression.keyword	ts,tsx	22	full	normal.kwThis
-this_parameter.this	ts,tsx	39	pending	-
+this_parameter.this	ts,tsx	39	full	normal.kwThis,annotation
 this_type.this	ts,tsx	43	full	validate:normal.kwThis
 trivia.hashbang	ts,tsx	7	lexical	-
 trivia.line_terminator	ts,tsx	7	lexical	-

@@ -28,7 +28,6 @@ property.getter
 property.method
 property.setter
 rest_parameter.dots
-this_parameter.this
 type.constructor
 type.function
 type_member_terminator.comma

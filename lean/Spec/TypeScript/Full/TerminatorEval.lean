@@ -45,9 +45,9 @@ theorem run_terminator (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t) :
 
 theorem run_for_separator (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t) :
     run grammar src (d + 1) .for_separator ctx pos = terminationReply .forHeader pos t := by
+  change eval src (run grammar src d) ctx pos forSeparator = _
   by_cases hk : t.kind = .semicolon <;>
-    simp only [run, grammar, forSeparator, written, eval, hs, hk, terminationReply,
-      termination_forHeader] <;> rfl
+    simp only [forSeparator, written, eval, hs, hk, terminationReply, termination_forHeader] <;> rfl
 
 theorem run_do_while_terminator (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t) :
     run grammar src (d + 3) .do_while_terminator ctx pos = terminationReply .doWhile pos t := by
@@ -77,9 +77,20 @@ theorem run_termination (site : SemicolonSite) (d : Nat) :
       | .ok token => terminationReply site pos token := by
   cases hs : scan src pos .normal ctx.mode with
   | error err =>
-    cases site <;>
-      simp only [runTermination, run, grammar, doWhileTerminator, terminator, forSeparator,
-        automaticSemicolon, inserted, written, eval, hs] <;> rfl
+    have failed (n : Nat) : run grammar src (n + 1) .terminator ctx pos = .fail (.lexical err) := by
+      change eval src (run grammar src n) ctx pos terminator = _
+      simp only [terminator, written, eval, hs]
+      rfl
+    cases site with
+    | statement => exact failed (d + 2)
+    | forHeader =>
+      change eval src (run grammar src (d + 2)) ctx pos forSeparator = _
+      simp only [forSeparator, written, eval, hs]
+      rfl
+    | doWhile =>
+      change eval src (run grammar src (d + 2)) ctx pos doWhileTerminator = _
+      simp only [doWhileTerminator, inserted, eval, hs, failed (d + 1)]
+      rfl
   | ok t =>
     cases site with
     | statement => exact run_terminator (d + 1) hs

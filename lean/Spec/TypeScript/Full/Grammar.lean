@@ -9,6 +9,7 @@ import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
+import Spec.TypeScript.Full.Rules.Parameter
 import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Tuple
 import Spec.TypeScript.Full.Rules.TypeArguments
@@ -87,6 +88,8 @@ def grammar : Grammar Value
   | .type_parameters => some typeParameters
   | .modifier => some modifier
   | .modifier_list => some modifierList
+  | .annotation => some annotation
+  | .this_parameter => some thisParameter
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal

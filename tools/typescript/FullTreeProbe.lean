@@ -1106,6 +1106,23 @@ private def functions : List (Initial.FunctionKind × String × String) :=
    (.asyncFunction, "asyncFunction", "async function"),
    (.asyncGenerator, "asyncGenerator", "async function*")]
 
+private def thisParameterCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["this", "th\\u0069s", "\\u{74}his: this", "this: F<await,yield>",
+                "this /*🍐*/ : /*π*/ F<U>", "this:\nT | U"]
+  let errors := [("this:", 1110), ("this: /*🍐*/", 1110), ("th\\u0069s: th\\u0069s", 1260),
+                 ("this: F<T", 1005), ("this: typeof", 1003)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("thisParameter." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (fn, _, head) in functions do
+      let ctx := root.enter (.parameters fn)
+      for (input, code) in plain.map (·, 0) ++ errors do
+        let name := s!"thisParameter{cases.size}.{ext}"
+        cases := cases.push (← markedCase name (head ++ " f(") input ");" code fun src =>
+          Initial.run grammar src (ranks.fuel src) .this_parameter ctx)
+  return cases
+
 private def awaitCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -1222,6 +1239,6 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
-    ("modifiers", .arr (← modifierCases)),
+    ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

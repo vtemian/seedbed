@@ -15,15 +15,17 @@ theorem run_automatic {src : Source} {ctx : Context} {pos : Nat} {t : Token}
       | some .lineBreak =>
         .hit (.inserted pos .lineBreak) pos ⟨[], [⟨.automatic_semicolon, "line_break", pos, pos⟩]⟩
       | _ => .fail .miss := by
+  change eval src (run grammar src d) ctx pos automaticSemicolon = _
   rcases hi : insertion .statement t with _ | (_ | _ | _ | _)
   all_goals
-    simp only [run, grammar, automaticSemicolon, inserted, eval, hs, hi]
+    simp only [automaticSemicolon, inserted, eval, hs, hi]
     rfl
 
 theorem run_automatic_error {src : Source} {ctx : Context} {pos : Nat} {err : Diagnostic}
     (d : Nat) (hs : scan src pos .normal ctx.mode = .error err) :
     run grammar src (d + 1) .automatic_semicolon ctx pos = .fail (.lexical err) := by
-  simp only [run, grammar, automaticSemicolon, inserted, eval, hs]
+  change eval src (run grammar src d) ctx pos automaticSemicolon = _
+  simp only [automaticSemicolon, inserted, eval, hs]
   rfl
 
 end Spec.TypeScript.Full

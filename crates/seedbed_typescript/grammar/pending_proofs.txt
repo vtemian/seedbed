@@ -76,6 +76,7 @@ exponentiation_expression.power
 exponentiation_expression.unary
 expression.comma
 for_separator.explicit
+full/annotation.colon
 full/assignment_expression.conditional
 full/conditional_expression.binary
 full/expression.assignment

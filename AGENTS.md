@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 326 alternatives.
+`Spec.TypeScript.Full.grammar` defines 328 alternatives.
 These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -158,9 +158,9 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
-intersections, unions, conditional types, `infer`, type predicates, return annotations,
+intersections, unions, conditional types, `infer`, type predicates, return annotations, `this` parameters,
 angle assertions, `as`, `satisfies` and instantiation expressions.
-Fifteen alternatives have both initial and full bodies.
+Sixteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 649 alternatives across 180 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -1029,6 +1029,13 @@ each caller require its own delimiter. Both forms enable conditional types
 without clearing yield or await before the predicate test. In
 `A extends () => T extends U ? X : Y ? B : C` the return type consumes
 the first pair of branches and leaves the second pair to the outer type.
+
+`Full.thisParameter` builds an `Identifier` from the `kwThis` token.
+Both fixed and braced escapes can spell this name. The parameter and its
+name inherit the function's yield and await flags. `Full.annotation`
+includes the colon in its mark and calls the type grammar directly.
+The type clears both flags and checks its own syntax keywords for escapes.
+In `function f(thi\u0073: thi\u0073);` only the second escape gets TS1260.
 
 `Full.modifier` reads one of the fifteen keywords with `const` enabled.
 Check the following tokens before reporting an escaped modifier. The
