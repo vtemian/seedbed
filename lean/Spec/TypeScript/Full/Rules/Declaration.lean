@@ -18,28 +18,28 @@ def declarationPrefixStep (word next : Token) : Bool :=
   | .kwStatic => true
   | _ => false
 
-def declarationPrefix : Body .declaration Token :=
+def declarationPrefix {r} : Body r Token :=
   .map Prod.fst (.guard (fun _ (word, next) => declarationPrefixStep word next)
     (.seq (.name .normal .property) (.peek .normal)))
 
-def declarationLead : Body .declaration Token :=
-  let named : Body .declaration Token := .map Prod.fst
+def declarationLead {r} : Body r Token :=
+  let named : Body r Token := .map Prod.fst
     (.seq (.choice (tok .kwType) (tok .kwInterface))
       (.guard (fun _ t => !t.precedingLineBreak) referenceToken))
-  let declared : Body .declaration Token := .map Prod.fst
+  let declared : Body r Token := .map Prod.fst
     (.seq (tok .kwDeclare) (.guard (fun _ t => !t.precedingLineBreak) (tok .kwType)))
-  let exported : Body .declaration Token := .map Prod.fst
+  let exported : Body r Token := .map Prod.fst
     (.seq (tok .kwExport) (.choice (tok .kwDefault) (tok .at)))
-  let enumeration : Body .declaration Token :=
+  let enumeration : Body r Token :=
     .choice (tok .kwEnum) (.map Prod.fst (.seq (tok .kwConst) (tok .kwEnum)))
-  let space : Body .declaration Token := .map Prod.fst
+  let space : Body r Token := .map Prod.fst
     (.seq (.choice (tok .kwModule) (tok .kwNamespace))
       (.guard (fun _ t => !t.precedingLineBreak) (.choice referenceToken (tok .stringLiteral))))
-  let augmentation : Body .declaration Token := .map Prod.fst
+  let augmentation : Body r Token := .map Prod.fst
     (.seq (tok .kwGlobal) (.choice (tok .leftBrace) (.choice (tok .identifier) (tok .kwExport))))
   .choice named (.choice declared (.choice exported (.choice enumeration (.choice space augmentation))))
 
-def declarationStart : Body .declaration Unit :=
+def declarationStart {r} : Body r Unit :=
   .look (.choice (tok .at) (.map Prod.snd (.seq (.many declarationPrefix) declarationLead)))
 
 def declarationWorker : Body .declaration Node :=

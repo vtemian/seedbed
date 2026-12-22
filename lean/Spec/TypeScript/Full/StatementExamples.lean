@@ -39,4 +39,13 @@ example : (match parse "{;", parse "{} = x",
     | .fail (.syntaxError 2), .fail (.syntaxError 3), .fail .miss => true
     | _, _, _ => false) = true := by decide +kernel
 
+private def listItem (text : String) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 70 .statement_list_item (.root .ts) 0
+
+example : (match listItem "private in x", listItem "private\nin x", listItem "private enum E{}" with
+    | .fail .miss, .hit expr 12 tr, .hit decl 16 _ =>
+      expr.kind == .expressionStatement && decl.kind == .enumDeclaration &&
+      tr.tokens.map Token.kind == [.kwPrivate, .kwIn, .identifier]
+    | _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.StatementExamples

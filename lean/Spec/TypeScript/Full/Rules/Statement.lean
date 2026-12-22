@@ -26,8 +26,18 @@ def statement : Body .statement Node :=
       (.choice (.tag ⟨"declaration", by decide⟩ (.ref .declaration))
         (.tag ⟨"expression", by decide⟩ (.ref .expression_statement))))
 
+def statementModifier : TokenKind → Bool
+  | .kwAccessor | .kwPublic | .kwPrivate | .kwProtected | .kwStatic | .kwReadonly => true
+  | _ => false
+
+def statementListStart : Body .statement_list_item Unit :=
+  let word : Body .statement_list_item Token := .name .normal .property
+  let pair := Initial.Form.seq (.guard (fun _ t => statementModifier t.kind) word)
+    (.guard (fun _ t => !t.precedingLineBreak) word)
+  .choice (.negative pair) declarationStart
+
 def statementListItem : Body .statement_list_item Node :=
-  .tag ⟨"statement", by decide⟩ (.ref .statement)
+  .tag ⟨"statement", by decide⟩ (.map Prod.snd (.seq statementListStart (.ref .statement)))
 
 def statementList : Body .statement_list (Items Node) :=
   .tag ⟨"items", by decide⟩ (.map (fun (start, items, stop) => ⟨⟨start, stop⟩, items, false⟩)
