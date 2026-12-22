@@ -24,8 +24,10 @@ example : (match members " readonly [k:K]:V," with
     | _ => false) = true := by decide +kernel
 
 example : (match members "[Symbol.iterator]():I; #p:T", members "x=y" with
-    | .hit a 22 first, .hit b 0 second =>
-      a.values.map Node.kind == [.methodSignature] && first.marks.contains ⟨.type_member, "named", 0, 22⟩ &&
+    | .hit a 27 first, .hit b 0 second =>
+      a.values.map Node.kind == [.methodSignature, .propertySignature] &&
+      first.marks.contains ⟨.type_member, "named", 0, 22⟩ &&
+      first.marks.contains ⟨.property_name, "private", 22, 25⟩ &&
       b.values.isEmpty && second.tokens.isEmpty && second.marks == [⟨.type_member_list, "list", 0, 0⟩]
     | _, _ => false) = true := by decide +kernel
 

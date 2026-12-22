@@ -692,7 +692,7 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'return1110', 'return1260', 'return18016',
   'asserts_predicate.name', 'asserts_predicate.this', 'asserts_predicate.is', 'assertsOnly',
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
-  'primary_type.object', 'type_literal.braces', 'type_member_list.list', 'emptyObjectType',
+  'primary_type.object', 'type_literal.braces', 'type_member_list.list', 'emptyObjectType', 'property_name.private',
   'type_member.signature', 'type_member.modifiers', 'type_member.accessor', 'type_member.index', 'type_member.named',
   'primary_type.mapped', 'mapped_type.braces', 'mapped_type_parameter.in', 'remap.as', 'mappedMembers', 'mappedEmpty',
   'readonly_modifier.readonly', 'readonly_modifier.plus', 'readonly_modifier.minus',
@@ -929,6 +929,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     if (ts.isIdentifier(name)) {
       range('property_name.name', name.pos, name.end)
       range('property_identifier.name', name.pos, name.end)
+    } else if (ts.isPrivateIdentifier(name)) {
+      range('property_name.private', name.pos, name.end)
+      range('private_name.hash', name.pos, name.end)
     } else if (ts.isComputedPropertyName(name)) {
       range('property_name.computed', name.pos, name.end)
       range('computed_name.brackets', name.pos, name.end)

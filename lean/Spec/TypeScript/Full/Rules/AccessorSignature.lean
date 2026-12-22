@@ -5,7 +5,7 @@ namespace Spec.TypeScript.Full
 open Initial (opt tok)
 
 def literalPropertyToken {r} : Body r Token :=
-  .choice (.name .normal .property)
+  .choice (.choice (.name .normal .property) (tok .privateIdentifier))
     (.choice (tok .stringLiteral) (.choice (tok .numericLiteral) (tok .bigIntLiteral)))
 
 def accessorKeyword (getter : Bool) : Body .accessor_signature Token :=

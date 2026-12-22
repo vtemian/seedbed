@@ -1025,6 +1025,7 @@ private def typeCases : IO (Array Json) := do
   let typeLiterals :=
     ["{}", "{ /*🍐*/ }", "{ readonly [k: string]: T }", "{ [Symbol.iterator](): I; new(): C; (): V }",
      "{x:T\ny:U}", "{ get x():T; set x(v:T), }", "{ public readonly x?:T, private m?():U }",
+     "{ #p:T; readonly #q:U; get #x():T; set #x(v:T) }",
      "{ m<T>(x:T):{v:T}; new():{x:T} }", "{ new?():T; get():U; set?:V, }",
      "{ /*π*/ readonly [k:K]:V /*🍐\n*/ x:T, }", "{ [key]?:T; [k?:K]:V; []:U }"]
   let badTypeLiterals :=

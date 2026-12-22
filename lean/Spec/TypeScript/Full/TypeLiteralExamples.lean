@@ -16,7 +16,7 @@ example : (match parseType " { x: {}; y\nz }" with
       tr.marks.contains ⟨.automatic_semicolon, "close_brace", 13, 13⟩
     | _ => false) = true := by decide +kernel
 
-example : (match parseType "{x:T y:U}", parseType "{x:T;", parseType "{#p:T}" with
+example : (match parseType "{x:T y:U}", parseType "{x:T;", parseType "{x=y}" with
     | .fail (.syntaxError 5), .fail (.syntaxError 5), .fail (.syntaxError 1) => true
     | _, _, _ => false) = true := by decide +kernel
 
