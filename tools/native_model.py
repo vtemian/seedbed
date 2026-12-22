@@ -702,6 +702,38 @@ def xid_selection(target):
               ("code",), result="result.now")
 
 
+def scan_prefix(target):
+    module = "Rattle.seedbed_python.specs.PrefixScan"
+    file = target / "proofs/Invariants.antt"
+    old = "loop-pos = λ now. StringPrefix now.source.now now.args.start now.pos now.seen;"
+    new = old[:-1] + " ×\n      TrackPrefix now.source.now now.args.start now.pos now.seen;"
+    file.write_text(f"from {module} use Track as TrackPrefix\n" + link.replace_once(file.read_text(), old, new))
+    read = """known.prefix_letter-letter.result
+        known.loop-pos.invariant.1
+        (known.element-source.value, grind default_tactic, known.element-source.is, known.prefix_letter-letter.ensures.model)"""
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    goal = "lexer-string-scan_prefix-loop-pos"
+    text = link.replace_once(text, f"{goal}-init known = grind\n",
+                             f"{goal}-init known = (grind, prefix_begin known.args.source.now known.args.start)\n")
+    text = link.replace_once(text, f"{goal}-preserved known = grind with_elements\n",
+                             f"""{goal}-preserved known = (grind with_elements,
+    prefix_more known.args.source.now known.args.start known.loop-pos.pos known.loop-pos.seen
+        known.pos.result known.seen.result {read}
+        (grind only (known.if-letter-eq0.is, known.if-seen-ne0.is)) known.pos.is known.seen.is)
+""")
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(text, needs, f"from {module} use prefix_begin, prefix_more\n{needs}"))
+    signature = "pub(crate) fn scan_prefix(source: &[u8], start: usize) -> (usize, u8)"
+    paths(target, "lexer/string", "scan_prefix", signature, "PrefixScan", "Scan", "prefix_end",
+          ("-then-seen-ne0",), ("source.now", "start"), witnesses=("loop-pos.invariant.1",), evidence={
+              "-then-seen-ne0": """(inr (known.prefix_letter-letter.result,
+        (known.element-source.value, grind default_tactic, known.element-source.is, known.prefix_letter-letter.ensures.model),
+        grind only known.after-if-letter-eq0-2.branch))""",
+              "": "(inl (grind default_tactic))",
+          })
+
+
 def scan_name(target):
     module = "Rattle.seedbed_python.specs.ScanName"
     file = target / "proofs/Invariants.antt"
@@ -1862,7 +1894,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
-               "NameWidth", "ScanName", "LexName", "TokenWrite")
+               "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1947,6 +1979,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     range_search(target)
     name_widths(target)
     scan_name(target)
+    scan_prefix(target)
     lex_name(target)
     decode_widths(target)
     source_text(target)

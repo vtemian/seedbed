@@ -1050,6 +1050,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proofs.count("known.start_width-width.ensures.model"), 2)
         self.assertIn("known.scan_name.ensures.model", proofs)
 
+    def test_prefix_scan_keeps_the_native_mask_and_compares_both_results(self):
+        source = self.root / "src/lexer/string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/string.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        for path in (invariant, self.lib):
+            path.write_text((native_model.link.RATTLE / path.relative_to(self.root)).read_text())
+        native_model.scan_prefix(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/string", original).split(), port_runtime.erase("lexer/string", linked).split())
+        self.assertIn("ensures model { prefixscan.Scan source.now start result }", linked)
+        self.assertIn("StringPrefix now.source.now now.args.start now.pos now.seen ×", invariant.read_text())
+        self.assertIn("TrackPrefix now.source.now now.args.start now.pos now.seen", invariant.read_text())
+        proofs = self.lib.read_text()
+        for suffix in ("-then-seen-ne0", ""):
+            self.assertIn(f"lexer-string-scan_prefix-returns{suffix}-clause-model known = prefix_end", proofs)
+        self.assertIn("prefix_begin known.args.source.now known.args.start", proofs)
+        self.assertIn("prefix_more known.args.source.now known.args.start", proofs)
+        self.assertEqual(proofs.count("known.prefix_letter-letter.ensures.model"), 2)
+
     def test_scan_name_links_both_advances_and_all_three_exits(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()

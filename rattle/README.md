@@ -907,6 +907,13 @@ braces, hexadecimal digits in the checker, radix prefixes, string prefix
 bits, literal kinds and interpolation modes. The last two include every
 invalid prefix and the exact raw flag for each interpolation mode.
 
+`linked/PrefixScan.antt` proves that `scan_prefix` returns the same
+stopping offset and bit mask as the extracted loop. It compares each
+letter, the test for an already seen bit and the update of the mask.
+The AND and OR proofs compare individual bits at every index. An
+unrecognized letter or a repeated flag stops the scan without consuming
+that byte. Starting at or beyond EOF returns the start and a zero mask.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256
