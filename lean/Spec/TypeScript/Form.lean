@@ -33,6 +33,7 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | validate {α} (issue : Context → α → Option Nat) (a : Form Out owner α) : Form Out owner α
   | choice {α} (a b : Form Out owner α) : Form Out owner α
   | look {α} (a : Form Out owner α) : Form Out owner Unit
+  | observe {α} (a : Form Out owner α) : Form Out owner α
   | attempt {α} (a : Form Out owner α) : Form Out owner α
   | cut {α} (a : Form Out owner α) : Form Out owner α
   | many {α} (a : Form Out owner α) : Form Out owner (List α)

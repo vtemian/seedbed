@@ -65,7 +65,7 @@ theorem eval_congr {Out : Rule → Type} {r : Rule} {α : Type}
     rw [inspect] at h
     exact ih h agrees (ctx.enter scope) p
   | map _ _ ih | guard _ _ ih | validate _ _ ih | look _ ih | attempt _ ih | cut _ ih
-  | many _ ih | through _ _ ih =>
+  | observe _ ih | many _ ih | through _ _ ih =>
     rw [inspect] at h
     rw [eval, eval]
     simp only [ih h agrees ctx]

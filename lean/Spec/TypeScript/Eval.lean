@@ -139,6 +139,10 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
     match eval src call ctx pos a with
     | .fail reason => .fail reason.speculate
     | .hit _ _ _ => .hit () pos {}
+  | _, .observe a =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason
+    | .hit value _ _ => .hit value pos {}
   | _, .attempt a =>
     match eval src call ctx pos a with
     | .fail reason => .fail reason.speculate

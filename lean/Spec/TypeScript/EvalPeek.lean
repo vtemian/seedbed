@@ -5,6 +5,18 @@ namespace Spec.TypeScript.Initial
 variable {Out : Rule → Type} {owner : Rule} {α : Type} {src : Source} {call : Call Out}
   {ctx : Context} {pos stop : Nat} {goal : Goal} {token : Token} {trace : Derivation}
 
+theorem observe_hit_iff {a : Form Out owner α} {x : α} :
+    eval src call ctx pos (.observe a) = .hit x stop trace ↔
+      (∃ q tr, eval src call ctx pos a = .hit x q tr) ∧ stop = pos ∧ trace = {} := by
+  rw [eval]
+  cases eval src call ctx pos a <;> simp [eq_comm]
+
+theorem observe_fail_iff {a : Form Out owner α} {reason : Failure} :
+    eval src call ctx pos (.observe a) = .fail reason ↔
+      eval src call ctx pos a = .fail reason := by
+  rw [eval]
+  cases eval src call ctx pos a <;> simp
+
 theorem peek_hit_iff :
     eval (owner := owner) src call ctx pos (.peek goal) = .hit token stop trace ↔
       scan src pos goal ctx.mode = .ok token ∧ stop = pos ∧ trace = {} := by
@@ -61,6 +73,10 @@ example : probe "x/*\n*/" (.guard (fun _ t => !t.precedingLineBreak) (.peek .nor
 example : probe "x /[/" (.peek .regex) = .fail (.lexical ⟨.unterminatedRegex, 2⟩) := by
   decide +kernel
 example : probe "x /[/" (.look (.peek .regex)) = .fail .miss := by decide +kernel
+example : probe "x /[/" (.observe (.tok .regex .regex)) =
+    .fail (.lexical ⟨.unterminatedRegex, 2⟩) := by decide +kernel
+example : probe "x*U" (.observe (.map Prod.snd (.seq (tok .star) (.peek .normal)))) =
+    .hit ⟨.identifier, ⟨2, 3⟩, [], .normal, .plain⟩ 1 {} := by decide +kernel
 example : probe "x;" (.many (.peek .normal)) = .fail .noProgress := by decide +kernel
 
 example : probe "x>>" (.seq (.peek .normal) (.tok .typeDelimiter .greater)) =

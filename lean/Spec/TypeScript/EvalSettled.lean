@@ -94,7 +94,7 @@ theorem eval_settled {d : Ranks} {Out owner α} {g : Grammar Out} {src : Source}
     cases he : eval src call ctx p a with
     | fail reason => rw [he] at h; cases reason <;> exact h
     | hit => rw [he] at h; simp only; split <;> first | exact h | trivial
-  case look a ih =>
+  case look a ih | observe a ih =>
     have h := ih ctx hg hle hp ha
     cases he : eval src call ctx p a with
     | fail reason => rw [he] at h; cases reason <;> exact h

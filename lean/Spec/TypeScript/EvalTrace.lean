@@ -103,7 +103,7 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
     split at h
     · exact ir c p hp a q trace h
     · exact il c p hp a q trace h
-  case look _ _ =>
+  case look _ _ | observe _ _ =>
     split at h
     · contradiction
     · cases h; exact .empty hp

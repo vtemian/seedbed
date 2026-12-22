@@ -10,7 +10,7 @@ structure Ranks where
 
 def advances {Out owner} (d : Ranks) : {α : Type} → Form Out owner α → Bool
   | _, .here | _, .context | _, .peek _ | _, .numberAhead | _, .malformedToken
-  | _, .many _ | _, .look _ => false
+  | _, .many _ | _, .look _ | _, .observe _ => false
   | _, .tok _ _ | _, .name _ _ | _, .through _ _ => true
   | _, .ref r => d.strict r
   | _, .within _ a => advances d a
@@ -28,8 +28,8 @@ def guarded {Out owner} (d : Ranks) (g : Grammar Out) (after : Bool) : {α : Typ
   | _, .seq a b | _, .suffix _ a b => guarded d g after a && guarded d g (after || advances d a) b
   | _, .choice a b => guarded d g after a && guarded d g after b
   | _, .many a | _, .through _ a => advances d a && guarded d g after a
-  | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .tag _ a | _, .cut a | _, .attempt a | _, .look a =>
-    guarded d g after a
+  | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .tag _ a | _, .cut a | _, .attempt a
+  | _, .look a | _, .observe a => guarded d g after a
 
 def Settled {α : Type} (len p : Nat) (must : Bool) : Reply α → Prop
   | .hit _ q _ => p ≤ q ∧ q ≤ len ∧ (must = true → p < q)

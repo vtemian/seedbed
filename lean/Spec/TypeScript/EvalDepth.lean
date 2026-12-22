@@ -93,7 +93,7 @@ theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
       · rw [he]; exact .inl rfl
       · rw [he]; exact .inr rfl
     · exact .inr rfl
-  | map _ _ ih | guard _ _ ih | validate _ _ ih | attempt _ ih | look _ ih | cut _ ih =>
+  | map _ _ ih | guard _ _ ih | validate _ _ ih | attempt _ ih | look _ ih | observe _ ih | cut _ ih =>
     rw [eval, eval]
     rcases ih ctx pos with he | he
     · rw [he]; exact .inl rfl
