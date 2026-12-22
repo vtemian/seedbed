@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, false, Ok, Err, refl, inl, inr, ◌≡◌
+from RattleGenerated.Prelude use ⊤, ℕ, false, Ok, Err, refl, inl, inr, ◌≡◌
 mod BodyDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, mark, close
@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.DispatchAt cap use
     Target, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
 from Rattle.seedbed_typescript.specs.DispatchDriver cap use Bodies
 from Rattle.seedbed_typescript.specs.Routes cap use Route, Body
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
 from Rattle.seedbed_typescript.specs.JumpDriver cap use total
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below, within
 use Rattle.seedbed_typescript.specs.EvaluationDriver cap as expr
@@ -60,22 +61,49 @@ Request declared p = declarations.Inputs (cost cap 13 p)
 Request imported p = Below (cost cap 4 p)
 Request evaluated p = expr.Inputs (cost cap 2 p)
 
-abbrev pub Inputs : Parser → Type 0
-Inputs p = (i : Target) → Route i p → Ready cap 6 p → Request i p
+abbrev pub Allowed : Target → Parser → Type 0
+Allowed braced _ = ⊥
+Allowed introduced p = Head p
+Allowed jump _ = ⊤
+Allowed flow _ = ⊤
+Allowed iteration _ = ⊤
+Allowed selection _ = ⊤
+Allowed handler _ = ⊤
+Allowed declared _ = ⊤
+Allowed imported _ = ⊤
+Allowed evaluated _ = ⊤
 
-pub bodies : (p : Parser) → Inputs p → Bodies p
-bodies p evaluate jump k cur =
+allowed : (i : Target) (p : Parser) → Route i p → Allowed i p
+allowed braced _ h = h
+allowed introduced _ h = h.1
+allowed jump _ _ = tt
+allowed flow _ _ = tt
+allowed iteration _ _ = tt
+allowed selection _ _ = tt
+allowed handler _ _ = tt
+allowed declared _ _ = tt
+allowed imported _ _ = tt
+allowed evaluated _ _ = tt
+
+abbrev pub Inputs : Parser → Type 0
+Inputs p = (i : Target) → Allowed i p → Ready cap 6 p → Request i p
+
+pub direct : (p : Parser) → Inputs p → (i : Target) → Allowed i p → Ready cap 6 p → Body i p
+direct p evaluate jump k cur =
     total p cur (λ q _ _ ready smaller.
         let d = within (cost cap 2 p) q ready (grind only (smaller)) (evaluate jump k cur) in
         (d.0, d.1, d.2, d.3))
-bodies p evaluate introduced k cur =
-    let d = lists.total false p k.1 (cur.0, grind only (cur.1)) (evaluate introduced k cur) in
+direct p evaluate introduced k cur =
+    let d = lists.total false p k (cur.0, grind only (cur.1)) (evaluate introduced k cur) in
     variable p cur (d.0, d.1, d.2, d.3)
-bodies p _ braced k _ = absurd k
-bodies p evaluate flow k cur = control.total p cur (evaluate flow k cur)
-bodies p evaluate iteration k cur = loops.total p cur (evaluate iteration k cur)
-bodies p evaluate selection k cur = switch.total p cur (evaluate selection k cur)
-bodies p evaluate handler k cur = handling.total p (cur.0, grind only (cur.1)) (evaluate handler k cur)
-bodies p evaluate declared k cur = declarations.total p cur (evaluate declared k cur)
-bodies p evaluate imported k cur = imports.total (mark p) p cur (evaluate imported k cur)
-bodies p evaluate evaluated k cur = expr.statement p cur (evaluate evaluated k cur)
+direct p _ braced k _ = absurd k
+direct p evaluate flow k cur = control.total p cur (evaluate flow k cur)
+direct p evaluate iteration k cur = loops.total p cur (evaluate iteration k cur)
+direct p evaluate selection k cur = switch.total p cur (evaluate selection k cur)
+direct p evaluate handler k cur = handling.total p (cur.0, grind only (cur.1)) (evaluate handler k cur)
+direct p evaluate declared k cur = declarations.total p cur (evaluate declared k cur)
+direct p evaluate imported k cur = imports.total (mark p) p cur (evaluate imported k cur)
+direct p evaluate evaluated k cur = expr.statement p cur (evaluate evaluated k cur)
+
+pub bodies : (p : Parser) → Inputs p → Bodies p
+bodies p evaluate i route = direct p evaluate i (allowed i p route)

@@ -5,12 +5,11 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use required, statement, block
 from Rattle.seedbed_typescript.specs.DispatchAt cap use
     Target, rule, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
-from Rattle.seedbed_typescript.specs.Routes cap use Route
 from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.RuleBudget use Result, stable, rank-bound
 from Rattle.seedbed_typescript.specs.StatementInduction cap use total, other, supply, statement as evaluate
-from Rattle.seedbed_typescript.specs.BodyDriver cap use bodies
+from Rattle.seedbed_typescript.specs.BodyDriver cap use direct, Allowed
 use Rattle.seedbed_typescript.specs.BlockDriver as blocks
 
 pub item : (file : Bool) (a : Parser) → Ready cap 7 a → Result cap (statement file) a
@@ -43,9 +42,9 @@ ordinary imported _ _ _ h = h
 ordinary introduced _ _ _ h = h
 ordinary evaluated _ _ _ h = h
 
-pub branch : (i : Target) (a : Parser) → Route i a → Ready cap 6 a → Result cap (rule i) a
-branch i a route cur =
+pub branch : (i : Target) (a : Parser) → Allowed i a → Ready cap 6 a → Result cap (rule i) a
+branch i a start cur =
     let n = cost cap 13 a in
     let children = total n in
-    let d = bodies a (supply n a (grind only (cur.1)) children (other n children)) i route cur in
+    let d = direct a (supply n a (grind only (cur.1)) children (other n children)) i start cur in
     (d.0, d.1, stable d.2 (ordinary i a d.0 d.1 d.3.2))
