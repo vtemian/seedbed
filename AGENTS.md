@@ -177,14 +177,14 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-five alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 905 alternatives across 305 rules, including the lexical rules,
+tracks 922 alternatives across 311 rules, including lexical and file operations,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-An empty `pending_spec.txt` only covers the current inventory. File-level processing
-and later syntax checks remain incomplete. The Rust and proof lists track their own remaining work.
+The remaining entries in `pending_spec.txt` cover pass selection and file construction.
+Later syntax checks remain incomplete. The Rust and proof lists track their own remaining work.
 
 The full JSX rules read an opening tag once. The head ends at the end of the attributes.
 The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
@@ -841,6 +841,23 @@ and declarations carrying the export modifier. An internal alias such as
 `import X = A.B` requires that modifier to count. Neither a dynamic import
 nor `export as namespace Lib` alone selects a module. `make ts-tree-probes`
 compares the statement trees and selected byte range across all seven suffixes.
+
+The `file` result kind records operations on a file's trivia or tree. Each
+`Full.FileBody` carries a sample for every alternative in inventory order.
+`Full.filePragmas` reads triple-slash references and AMD directives from the leading
+comments without removing them from the token trace or opening referenced paths.
+`pragmaPrefix_leading` identifies that prefix with the scanner's leading trivia
+on successful reads. A later trivia error preserves earlier directives.
+
+A reference with `no-default-lib="true"` contributes no file. Otherwise the first
+present attribute in the order `types`, `lib`, `path` supplies the file name.
+An invalid resolution mode reports TS1453 on the type name. A malformed reference
+reports TS1084 over the comment. Reassigning a nonempty AMD module name reports
+TS2458 on the new comment, which supplies the next name even when empty.
+The compiler appends these diagnostics after parser errors, by first occurrence
+of the directive kind and then by source order within that kind. Run
+`make ts-tree-probes` to compare byte ranges, names, flags and diagnostic order
+for TS, TSX and declaration files.
 
 The compiler probes in `tools/typescript/probe_context.mjs` exercise
 function signatures, arrow bodies, class members, conditional expressions
