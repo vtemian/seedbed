@@ -16,6 +16,7 @@ assignment_expression	node
 assignment_operator	node
 async_arrow_head	node
 attribute_entry	node
+auto_accessor	node
 automatic_semicolon	terminator
 await_expression	node
 await_using_declaration	node
@@ -34,11 +35,16 @@ call_signature	node
 case_block	node
 case_clause	node
 catch_clause	node
+class_body	delimited
+class_declaration	node
+class_element	node
+class_expression	node
 computed_name	node
 concise_body	node
 conditional_expression	node
 conditional_type	node
 conflict_marker	lexical
+constructor_declaration	node
 constructor_type	node
 contextual_word	lexical
 continue_statement	node
@@ -191,6 +197,7 @@ private_identifier	lexical
 private_name	node
 property	node
 property_access	node
+property_declaration	node
 property_identifier	node
 property_list	items
 property_name	node
@@ -209,6 +216,7 @@ rest_parameter	node
 rest_type	node
 return_annotation	node
 return_statement	node
+semicolon_element	node
 set_accessor	node
 shift	node
 signature_return	node
@@ -220,6 +228,7 @@ spread_element	node
 statement	node
 statement_list	items
 statement_list_item	node
+static_block	node
 string_character	lexical
 string_literal	lexical
 super_expression	node
