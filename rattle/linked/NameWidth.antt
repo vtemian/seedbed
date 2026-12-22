@@ -1,0 +1,146 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.CoreConvertNum use Aeneas-Std-core-convert-num-FromUsizeBool-from as convert
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Aeneas.Std.WP use WP-Spec
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Andᵖ, Eqᵖ, ∧ᵖ_left
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con, Option-some-con, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Lexical.Xid use Table, Tableᵖ, Proofs-Lexical-hits as hits, xid_start-eq, xid_continue_eq
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart023 use start-width, continue_width, is_name-start, is_name_continue, decode,
+    in_ranges, xid_start, xid_continue
+from ml.Spec.Lexical.Names use Spec-xid_start, Spec-xid_continue
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, Matches, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use at_return
+from Rattle.seedbed_python.specs.Decode use Exact
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Names use Rows
+from Rattle.seedbed_python.specs.RangeSearch use Ranges, code, ranges, Search
+from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Spelling use Code
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from Rattle.seedbed_python.specs.Trace use Run
+use Rattle.seedbed_python.specs.Widths as decoded
+from Rattle.seedbed_python.specs.XidSelection use Selection
+from RattleGenerated.Prelude use List, length, Some, None, cond, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run index_code
+
+abbrev ret : Count → Op
+ret = returned ⦃cα = index_code⦄
+
+abbrev Result : Op → ℕ → Type 0
+Result = Returns index_code count
+
+abbrev Select : Type 0
+Select = Word → Run code
+
+abbrev Valid : Select → Type 0
+Valid select = (c : Word) (s : Ranges) → select c ≡ returned ⦃cα = code⦄ s → Table (ranges s)
+
+valid : (select : Select) (spec : ℕ → Bool) →
+    ((c : Word) → WP-Spec ⦃cα = code⦄ (select c) (λ s. Andᵖ (Tableᵖ (ranges s))
+        (Eqᵖ Bool (hits (word c) (ranges s)) (spec (word c))))) → Valid select
+valid select spec h c s eq =
+    let P = λ (t : Ranges). Eqᵖ Bool (hits (word c) (ranges t)) (spec (word c)) in
+    let a = at_return code (select c) s (λ t. Andᵖ (Tableᵖ (ranges t)) (P t)) eq (h c) in
+    record { out = ∧ᵖ_left (Tableᵖ (ranges s)) (P s) a }
+
+converted : (b : Bool) → cond b 1 0 ≡ count (convert b)
+converted true = refl
+converted false = refl
+
+mod _ (select : Select) where
+  abbrev after : decoded.Answer → Op
+  after o = elim o as (λ _. Op) [
+    | Option-none-con ↦ ret zero
+    | Option-some-con v ↦ bind ⦃cα = code⦄ ⦃cβ = index_code⦄ (select v.0)
+        (λ s. decide index_code (in_ranges s v.0) (ret v.1) (ret zero))
+    ]
+
+  abbrev After : ℕ → Code → Type 0
+  After n None = n ≡ 0
+  After n (Some p) = (rs : Rows) × (b : Bool) × Selection select p.0 rs × Search rs p.0 b ×
+      (n ≡ cond b p.1 0)
+
+  checked : Valid select → (n : ℕ) (v : decoded.Answer) → After n (decoded.project v) → Result (after v) n
+  checked ok n Option-none-con h = (zero, refl, h)
+  checked ok n (Option-some-con p) h =
+      let s = h.2 p.0 refl in
+      let found = h.3 s.0 p.0 s.2 refl (ok p.0 s.0 s.1) in
+      let k = λ (t : Ranges). decide index_code (in_ranges t p.0) (ret p.1) (ret zero) in
+      let r = tested index_code (in_ranges s.0 p.0) (ret p.1) (ret zero) count n (h.1 ≡ true)
+          (found.0, found.1, (λ e. found.2 ∙ e, λ e. sym found.2 ∙ e))
+          (λ hit. (p.1, refl, grind only (hit, h.4)))
+          (λ miss. (zero, refl, grind only (miss, h.4))) in
+      (r.0, follow code index_code (select p.0) s.0 k r.0 s.1 r.1, r.2)
+
+  mod _ (test : Byte → Run Bool-coded) where
+    abbrev inspect : Bytes → Count → Byte → Op
+    inspect src i b = ite (Nat-Ltᵖ (byte b) 128) ⦃h = Nat-dec_lt (byte b) 128⦄
+        (bind ⦃cα = Bool-coded⦄ ⦃cβ = index_code⦄ (test b) (λ v. ret (convert v)))
+        (bind ⦃cα = decoded.code⦄ ⦃cβ = index_code⦄ (decode src i) after)
+
+    abbrev width : Bytes → Count → Op
+    width src i = bind ⦃cα = byte_code⦄ ⦃cβ = index_code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src i) (inspect src i)
+
+    abbrev Evidence : List ℕ → ℕ → ℕ → ℕ → Type 0
+    Evidence xs i n b = ((b < 128) × (v : Bool) × Matches test b v × (n ≡ cond v 1 0)) ⊎
+        ((¬ b < 128) × (v : Code) × Exact xs i v × (w : Code) × (v ≡ w) × After n w)
+
+    step : Valid select → (xs : List ℕ) (i n b : ℕ) (src : Bytes) (p : Count) (x : Byte) →
+        xs ≡ source src → i ≡ count p → b ≡ byte x → Evidence xs i n b → Result (inspect src p x) n
+    unfolding Matches Exact
+    step ok xs i n b src p x same pos eq (inl h) =
+        let r = h.2 x eq in
+        let a = ite-eq_left (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128)
+            (to_lt (byte x) 128 (grind only (h.0, eq))) Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄)
+            (bind ⦃cα = Bool-coded⦄ ⦃cβ = index_code⦄ (test x) (λ v. ret (convert v)))
+            (bind ⦃cα = decoded.code⦄ ⦃cβ = index_code⦄ (decode src p) after) in
+        (convert r.0, a ∙ follow Bool-coded index_code (test x) r.0 (λ v. ret (convert v)) _ r.1 refl,
+            h.3 ∙ ap (λ v. cond v 1 0) r.2 ∙ converted r.0)
+    step ok xs i n b src p x same pos eq (inr h) =
+        let d = h.2 src p same pos in
+        let r = checked ok n d.0 (subst (After n) (sym h.4 ∙ d.2) h.5) in
+        let a = ite-eq_right (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128)
+            (λ t. h.0 (subst (λ j. j < 128) (sym eq) (from_lt (byte x) 128 t)))
+            Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄)
+            (bind ⦃cα = Bool-coded⦄ ⦃cβ = index_code⦄ (test x) (λ v. ret (convert v)))
+            (bind ⦃cα = decoded.code⦄ ⦃cβ = index_code⦄ (decode src p) after) in
+        (r.0, a ∙ follow decoded.code index_code (decode src p) d.0 after r.0 d.1 r.1, r.2)
+
+    prove : Valid select → (xs : List ℕ) (i n b : ℕ) → i < length xs → get_elem? xs i ≡ Some b →
+        Evidence xs i n b → (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Result (width src p) n
+    prove ok xs i n b bound read h src p same pos =
+        let bytes = same ∙ raw src in
+        let q = item byte_code byte src p (grind only (bound, bytes, pos)) in
+        let eq : b ≡ byte q.0 = grind only (q.2, bytes, pos, read) in
+        let r = step ok xs i n b src p q.0 same pos eq h in
+        (r.0, follow byte_code index_code _ q.0 (inspect src p) r.0 q.1 r.1, r.2)
+
+abbrev pub Width : (Bytes → Count → Op) → List ℕ → ℕ → ℕ → Type 0
+Width f xs i n = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Result (f src p) n
+
+abbrev pub Initial : List ℕ → ℕ → ℕ → Type 0
+Initial = Width start-width
+
+abbrev pub Subsequent : List ℕ → ℕ → ℕ → Type 0
+Subsequent = Width continue_width
+
+pub initial_width : (xs : List ℕ) (i n b : ℕ) → i < length xs → get_elem? xs i ≡ Some b →
+    Evidence xid_start is_name-start xs i n b → Initial xs i n
+initial_width = prove xid_start is_name-start (valid xid_start Spec-xid_start xid_start-eq)
+
+pub subsequent_width : (xs : List ℕ) (i n b : ℕ) → i < length xs → get_elem? xs i ≡ Some b →
+    Evidence xid_continue is_name_continue xs i n b → Subsequent xs i n
+subsequent_width = prove xid_continue is_name_continue (valid xid_continue Spec-xid_continue xid_continue_eq)

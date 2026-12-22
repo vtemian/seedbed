@@ -702,6 +702,25 @@ def xid_selection(target):
               ("code",), result="result.now")
 
 
+def name_widths(target):
+    for role, name in (("start", "Initial"), ("continue", "Subsequent")):
+        function = f"{role}_width"
+        signature = f"fn {function}(source: &[u8], pos: usize) -> usize"
+        decoded = "known.decode-code.result, known.decode-code.ensures.model"
+        paths(target, "lexer/name", function, signature, "NameWidth", name, f"{name.lower()}_width",
+              ("-then-byte-lt128", "-else-decode"), ("source.now", "pos"),
+              witnesses=("element-source.value", "requires", "element-source.is"),
+              evidence={
+                  "-then-byte-lt128": f"""(inl (grind only known.if-byte-lt128.is, known.is_name_{role}.result,
+        known.is_name_{role}.ensures.model, grind only known.from.ensures.value))""",
+                  "-else-decode": f"""(inr (grind only known.if-byte-lt128.is, {decoded},
+        None, known.in-None.is, refl))""",
+                  "": f"""(inr (grind only known.if-byte-lt128.is, {decoded},
+        Some known.in-Some.field-0, known.in-Some.is, (known.xid_{role}.result.now, known.in_ranges.result,
+        known.xid_{role}.ensures.model, known.in_ranges.ensures.model, grind only known.if-in_ranges.branch)))""",
+              })
+
+
 def range_search(target):
     paths(target, "lexer/name", "in_ranges", "fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool",
           "RangeSearch", "Search", "search_model", ("-else-code-range",), ("ranges.now", "code"))
@@ -1779,7 +1798,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection")
+               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection", "NameWidth")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1862,6 +1881,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     utf8_bytes(target)
     xid_selection(target)
     range_search(target)
+    name_widths(target)
     decode_widths(target)
     source_text(target)
     token_startup(target)

@@ -947,6 +947,13 @@ proofs use the 15 arrays already read by the extracted ordering and
 coverage proofs. AnTT checks each native constant against those rows
 and checks all 13 comparisons that choose between slices.
 
+`linked/NameWidth.antt` proves that `start_width` and `continue_width`
+return the same byte count as Rust at every in-bounds position.
+The ASCII path uses the corresponding byte test. The Unicode path
+uses the decoder, obtains the ordering proof for the selected table
+and applies the binary search proof. Invalid UTF-8 and valid scalars
+outside the selected character class both give zero.
+
 `linked/TextStatus.antt` proves that skipping a valid, NUL-free prefix
 shifts the first error by the byte length of its UTF-8 encoding.
 At the first error, the byte is either a NUL or the start of a suffix

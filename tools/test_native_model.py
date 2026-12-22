@@ -1033,6 +1033,24 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"ensures model {{ {clause} result }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_identifier_widths_compose_the_decoder_selector_and_range_proofs(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.name_widths(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        proofs = self.lib.read_text()
+        for role, name in (("start", "Initial"), ("continue", "Subsequent")):
+            self.assertIn(f"ensures model {{ namewidth.{name} source.now pos result }}", linked)
+            for suffix in ("-then-byte-lt128", "-else-decode", ""):
+                goal = f"lexer-name-{role}_width-returns{suffix}-clause-model known = {name.lower()}_width"
+                self.assertIn(goal, proofs)
+            self.assertIn(f"known.is_name_{role}.ensures.model", proofs)
+            self.assertIn(f"known.xid_{role}.ensures.model, known.in_ranges.ensures.model", proofs)
+        self.assertEqual(proofs.count("known.decode-code.ensures.model"), 4)
+
     def test_xid_selectors_return_the_certified_slice_contents(self):
         source = self.root / "src/lexer/xid.rt"
         source.parent.mkdir()
