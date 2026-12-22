@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use List, ℕ, Bool, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Next, Reset, Skip, Emit, advance, Split, Following, scanned, octal
 from Rattle.seedbed_typescript.specs.Lexeme use Look
@@ -26,9 +26,28 @@ pub agree : {s : List ℕ} {i start stop k : ℕ} {t : Token} {line : Bool} →
     Observed s i start stop k → Look s i t line → t.start ≡ start × t.end ≡ stop × t.kind ≡ k
 agree d h = grind only ((unique d.2 h).0, d.3, d.4, d.5)
 
+abbrev pub Aligned : Point → Type 0
+Aligned x =
+    (stop k : ℕ) × Observed x.5 x.1 x.2 stop k ×
+        ((stop ≡ x.3 × k ≡ x.4) ⊎ (k ≡ 48 × x.4 ≡ 30) ⊎ (k ≡ 32 × Contextual x.4 × ¬ (x.4 ≡ 30)))
+
 abbrev pub Valid : Point → Type 0
 Valid x = x.1 ≤ x.2 × x.2 ≤ x.3 × x.3 ≤ x.0 × (x.4 ≡ 1 → x.2 ≡ x.0) ×
-    (1 < x.4 → x.2 < x.3) × (¬ (Contextual x.4) → Observed x.5 x.1 x.2 x.3 x.4)
+    (1 < x.4 → x.2 < x.3) × Aligned x
+
+abbrev pub Delimiter : ℕ → Type 0
+Delimiter k = ¬ (Contextual k) × ¬ (k ≡ 48)
+
+pub ordinary : {x : Point} → Valid x → ¬ (Contextual x.4) → Observed x.5 x.1 x.2 x.3 x.4
+ordinary {x} cur simple =
+    let same : cur.5.0 ≡ x.3 × cur.5.1 ≡ x.4 = grind only (cur.5.3, simple) in
+    rw (← same.0, ← same.1) cur.5.2
+
+pub delimiter : {x : Point} {k : ℕ} → Valid x → Delimiter k →
+    (x.4 ≡ k ↔ ((start stop : ℕ) × Observed x.5 x.1 start stop k))
+delimiter {x} cur simple =
+    (λ hit. (x.2, x.3, rw (← hit) (ordinary cur (grind only (simple, hit)))),
+     λ seen. grind only (agree cur.5.2 seen.2.2, seen.2.5, cur.5.3, simple))
 
 abbrev pub Moves : Point → Point → Type 0
 Moves x y = Valid x → Valid y × x.0 ≡ y.0 × x.1 ≤ y.1 × x.5 ≡ y.5
@@ -50,8 +69,8 @@ following {line = line} (octal {t = u} d _ _ _ eq) = rw eq (u, line, d, refl, re
 pub bounded : {s : List ℕ} {i : ℕ} {t : Token} →
     Significant (length s) i t → i ≤ length s → Observed s i t.start t.end t.kind →
     Valid (length s, i, t.start, t.end, t.kind, s)
-bounded d room seen = (d.0, d.1, d.2 room, λ k. grind only (d.1, d.2 room, d.5 k),
-    λ k. grind only (d.1, d.4.0, k), λ _. seen)
+bounded {t = t} d room seen = (d.0, d.1, d.2 room, λ k. grind only (d.1, d.2 room, d.5 k),
+    λ k. grind only (d.1, d.4.0, k), (t.end, t.kind, seen, inl (refl, refl)))
 
 pub initial : {cap : ℕ} {s : List ℕ} {tsx : Bool} {p : Parser} → Initial cap s tsx p → Valid (point p)
 initial {s = s} {p = p} h =
@@ -92,12 +111,14 @@ split a b d cur =
     let shift = a.token.kind ≡ 48 × a.token.start < a.token.end in
     let cases : shift ⊎ ¬ shift = grind in
     elim cases [
-      | inl h ↦ rw (d.0 h) (grind only (cur, h))
+      | inl h ↦ let seen = ordinary cur (grind only (h)) in
+          rw (d.0 h) ((cur.0, grind, grind only (cur.2, h), λ e. absurd (grind only (e)), λ _. grind,
+              (a.token.end, a.token.kind, seen, inr (inl (h.0, refl)))), refl, grind, refl)
       | inr h ↦ rw (d.1 h) (identity cur)
     ]
 
 greater : (s : List ℕ) (i : ℕ) →
-    Contextual (longest s i).0 × (1 < (longest s i).0 → i < (longest s i).1)
+    Contextual (longest s i).0 × ¬ ((longest s i).0 ≡ 30) × (1 < (longest s i).0 → i < (longest s i).1)
 greater s i = grind
 
 pub scan : (cap : ℕ) (a b : Parser) → Scan cap a b → Moves (point a) (point b)
@@ -106,6 +127,9 @@ scan _ a b d cur =
     elim cases [
       | inl h ↦
           let range = inside a.source.now a.token.start (grind only (cur.1, cur.2)) in
-          rw (d.1 h) (grind only (cur.0, range, greater a.source.now a.token.start))
+          let changed = greater a.source.now a.token.start in
+          let raw : cur.5.1 ≡ 32 = grind only (cur.5.3, h) in
+          rw (d.1 h) ((cur.0, range.0, range.1, λ e. absurd (range.2 e), changed.2,
+              (cur.5.0, cur.5.1, cur.5.2, inr (inr (raw, changed.0, changed.1)))), refl, grind, refl)
       | inr h ↦ rw (d.0 h) (identity cur)
     ]

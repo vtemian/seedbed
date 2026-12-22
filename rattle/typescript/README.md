@@ -2341,11 +2341,13 @@ cover ordinary transitions, bounded resets, splitting a shift and rescanning
 a greater-than operator. Extending an equals suffix by two bytes instead
 of one broke the rescan bound.
 
-For ordinary lookahead, the invariant records a scan from the preceding
-end. The `agree` lemma identifies its kind and both offsets with any
-independent scan at that byte. The exception list covers all kinds a split
-opening angle or rescanned closing angle can produce, including the
-unknown kind for a mismatched input byte. Every kind above EOF has positive width.
+Every valid cursor has a raw scan from the preceding end at the same
+token start. Its end and kind also agree unless the parser splits `<<`
+or rescans `>`. The `delimiter` equivalence proves both presence and
+absence of ordinary delimiters against an independent scan. The exceptions
+include both raw and contextual operator kinds. Treating raw `<<` as
+an ordinary delimiter broke the reverse implication.
+Every kind above EOF has positive width.
 Consuming one strictly increases the preceding end. These properties
 apply to successful steps with a valid starting cursor.
 
