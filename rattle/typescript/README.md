@@ -2898,11 +2898,19 @@ committed arrow. The ordinary error case includes rejected definite
 signatures and missing arrows. Looking one token too early after `const`
 or accepting `=` in place of `=>` broke verification.
 
-The conditional theorem `settled` now derives function evaluation from
-smaller statement, expression and type calls. Its remaining inputs cover
-assignment expressions, type expressions, chains, JSX elements, classes
-and type declarations. These must cover errors as
-well as successes. The statement and required-body calls below the
+[ArrowBodyDriver](specs/ArrowBodyDriver.antt) uses the committed arrow's
+advance for expression and block bodies.
+[AssignmentTailDriver](specs/AssignmentTailDriver.antt) covers target
+rejection, assignments and both conditional branches after the infix run.
+[ExpressionDriver](specs/ExpressionDriver.antt) constructs the recursive
+assignment result including `yield` and `yield*`. Treating the arrow body
+as a generator, suppressing `in` in the true branch or wrapping a yield as
+an await broke verification.
+
+The conditional theorem `settled` derives both assignment and function
+evaluation. Its five remaining inputs cover type expressions, chains,
+JSX elements, classes and type declarations. These must cover errors
+as well as successes. The statement and required-body calls below the
 current induction bound are available when constructing them.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)

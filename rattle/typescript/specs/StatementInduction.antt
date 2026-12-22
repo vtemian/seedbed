@@ -9,8 +9,7 @@ from Rattle.seedbed_typescript.specs.DispatchAt cap use
 from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, Classes, Types, narrow
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
 from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Elements
-from Rattle.seedbed_typescript.specs.UnaryDriver cap use unaries
-from Rattle.seedbed_typescript.specs.BinaryDriver cap use binaries
+from Rattle.seedbed_typescript.specs.ExpressionDriver cap use expressions, methods
 from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
 from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
@@ -34,9 +33,8 @@ Other n = Below n × Expressions n × Chains n × Elements n × Classes n × Typ
 additional : (n : ℕ) → Children n → Other n → Additional n
 additional n children other =
     let types = entries n other.1 in
-    let unary = unaries n (types, other.2, other.3) in
-    let binary = binaries n types unary in
-    (other.2, functions n children.0 ((other.0, types, other.2), (unary, binary)), other.4, other.5)
+    let inputs = methods n (children.0, (types, other.2, other.3)) other.0 in
+    (other.2, functions n children.0 inputs, other.4, other.5)
 
 bindings : {n : ℕ} → Other n → Variables n
 bindings {n} other = variables n other.0 (entries n other.1)
@@ -89,20 +87,28 @@ extend n children other =
         (λ p cur smaller-call. children.0 p cur (grind only (smaller-call, lt)))
         (inputs n (cost cap 1 a) (grind only (lt)) children other))
 
+abbrev pub Components : ℕ → Type 0
+Components n = Expressions n × Chains n × Elements n × Classes n × Types n
+
+pub complete : (n : ℕ) → Children n → Components n → Other n
+complete n children d =
+    let below = expressions n (children.0, (entries n d.0, d.1, d.2)) in
+    (below, d.0, d.1, d.2, d.3, d.4)
+
 abbrev pub Remaining : Type 0
-Remaining = (n : ℕ) → Children n → Other n
+Remaining = (n : ℕ) → Children n → Components n
 
 pub total : (n : ℕ) → Remaining → Children n
 total zero _ = base
 total (suc n) evaluate =
     let children = total n evaluate in
-    extend n children (evaluate n children)
+    extend n children (complete n children (evaluate n children))
 
 pub file : (s : List ℕ) → Remaining → raw.Statements cap s
 file s evaluate p _ cur _ =
     let n = cost cap 0 p in
     let children = total n evaluate in
-    let d = statement n true p cur (grind only (cur.1)) children (evaluate n children) in
+    let d = statement n true p cur (grind only (cur.1)) children (complete n children (evaluate n children)) in
     (d.0, d.1, d.2, d.3.1, d.3.2)
 
 pub settled : (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Remaining →

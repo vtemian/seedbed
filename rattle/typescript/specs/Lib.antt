@@ -429,6 +429,7 @@ pub mod ArrowPrediction
 pub mod ArrowProbeDriver
 pub mod ArrowBodyDriver
 pub mod AssignmentTailDriver
+pub mod ExpressionDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
