@@ -49,7 +49,7 @@ inductive Kind where
   | typeReference | qualifiedName | typeQuery
   | unionType | intersectionType
   | arrayType | indexedAccessType | typeOperator
-  | jSDocNullableType | jSDocNonNullableType
+  | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
@@ -108,6 +108,7 @@ def Kind.layout : Kind → List Slot
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .anyKeyword | .unknownKeyword | .numberKeyword | .bigIntKeyword | .symbolKeyword
   | .booleanKeyword | .undefinedKeyword | .neverKeyword | .objectKeyword | .thisType
+  | .jSDocAllType | .jSDocUnknownType
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
   | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []

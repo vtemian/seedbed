@@ -79,6 +79,26 @@ example : (match parse "T? -x" with
     | .hit n 2 tr => n.kind == .jSDocNullableType && tr.tokens.map Token.kind == [.identifier, .question]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "*=1", parse "?=1" with
+    | .hit a 1 ta, .hit u 1 tu =>
+      a.kind == .jSDocAllType && u.kind == .jSDocUnknownType &&
+      ta.marks.contains ⟨.jsdoc_all_type, "star", 0, 1⟩ &&
+      tu.marks.contains ⟨.jsdoc_question_type, "unknown", 0, 1⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match parse "??T" with
+    | .hit (.mk _ .jSDocNullableType (.child inner (.flag false .nil)) _) 3 tr =>
+      inner.kind == .jSDocNullableType && inner.span == ⟨1, 3⟩ &&
+      tr.tokens.map (fun t => (t.kind, t.goal)) ==
+        [(.question, .typeDelimiter), (.question, .typeDelimiter), (.identifier, .normal)]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "?T[]", parse "!T[]" with
+    | .hit a 4 _, .hit b 4 _ =>
+      (a.preorder.map Node.kind).take 2 == [.jSDocNullableType, .arrayType] &&
+      (b.preorder.map Node.kind).take 2 == [.arrayType, .jSDocNonNullableType]
+    | _, _ => false) = true := by decide +kernel
+
 example : (match parse "keyof readonly unique symbol[]" with
     | .hit n 30 tr =>
       n.preorder.map Node.kind == [.typeOperator, .typeOperator, .typeOperator, .arrayType, .symbolKeyword] &&
@@ -124,5 +144,7 @@ example : errorAt "A[T  " 5 := by decide +kernel
 example : errorAt "readonly u\\u006Eique symbol" 9 := by decide +kernel
 example : errorAt "keyof /*a*/ .X" 12 := by decide +kernel
 example : errorAt "typeof /*x*/ .X" 13 := by decide +kernel
+example : errorAt "A[?]" 3 := by decide +kernel
+example : errorAt "??=x" 0 := by decide +kernel
 
 end Spec.TypeScript.Full.TypeAtomExamples

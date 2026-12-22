@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Template
@@ -53,6 +54,9 @@ def grammar : Grammar Value
   | .type_operator => some typeOperator
   | .postfix_type => some postfixType
   | .primary_type => some primaryType
+  | .jsdoc_all_type => some jsdocAllType
+  | .jsdoc_question_type => some jsdocQuestionType
+  | .jsdoc_non_nullable_type => some jsdocNonNullableType
   | .keyword_type => some keywordType
   | .this_type => some thisType
   | .literal_type => some literalType

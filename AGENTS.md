@@ -150,14 +150,14 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 270 alternatives.
+`Spec.TypeScript.Full.grammar` defines 277 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, prefix type operators, type queries,
-array and indexed access types, nullable and non-nullable type suffixes,
+array and indexed access types, JSDoc-style type prefixes and suffixes,
 intersections, unions, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -914,6 +914,17 @@ comment. In `/*🍐*/ T![]` that places the child `T!` before its parent
 array. The full tree projection uses `skipTrivia` at the JSDoc node's
 `pos` to find the first syntax byte. For a suffix this must equal the
 operand's start. Marks and token trivia still cover the comment.
+
+`Full.jsdocAllType` consumes the star in `let x:*=1`. A prefix question
+mark also uses the type delimiter goal. In `??T` each `?` starts a
+separate nullable type. The combined assignment token `??=` stays intact.
+Before a comma, closing brace, closing parenthesis, closing angle,
+equals sign or single bar, `?` produces a `JSDocUnknownType` leaf.
+Otherwise it takes a complete type as its operand. A prefix `!` takes
+only a primary type, so `?T[]` wraps the array and `!T[]` wraps its
+element. In this position `keyof`, `readonly`, `unique`, `infer` and
+`new` can start ordinary references. Both prefix wrappers have
+`postfix` set to false.
 
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.

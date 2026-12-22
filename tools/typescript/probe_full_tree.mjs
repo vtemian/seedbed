@@ -239,9 +239,7 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
     expected.push([id, view.offset(start), view.offset(end)])
   }
   function visitType(n) {
-    if (ts.isQualifiedName(n.parent) && n === n.parent.right) mark('property_access.name', n.pos, n.end)
-    if (ts.isToken(n)) goals.push(n.kind === k.LessThanToken || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
-    else n.getChildren(file).forEach(visitType)
+    goals.push(...typeGoals(file, n, mark))
   }
   function visit(n, index, siblings) {
     if (ts.isTypeAssertionExpression(n.parent) && (n === n.parent.type || n.kind === k.GreaterThanToken)) {
@@ -628,6 +626,7 @@ assert.deepEqual(layouts.get('IndexedAccessType'), [
 for (const kind of ['JSDocNullableType', 'JSDocNonNullableType']) {
   assert.deepEqual(layouts.get(kind), [['type', 'postfix'], [['type', 'child'], ['postfix', 'flag']]])
 }
+for (const kind of ['JSDocAllType', 'JSDocUnknownType']) assert.deepEqual(layouts.get(kind), [[], []])
 const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity_name.head',
   'entity_name.qualified', 'entity_name.type_dot', 'qualified_name.dot', 'identifier_or_keyword.hash',
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
@@ -637,6 +636,8 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negati
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
   'postfix_type.array', 'postfix_type.indexed', 'postfix_type.nullable', 'postfix_type.non_nullable', 'mixedPostfix',
+  'primary_type.all', 'primary_type.question', 'primary_type.bang', 'jsdoc_all_type.star',
+  'jsdoc_question_type.unknown', 'jsdoc_question_type.nullable', 'jsdoc_non_nullable_type.bang',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start, error } of types) {
@@ -658,16 +659,25 @@ for (const { name, text, tree, trace, marks, code, start, error } of types) {
   if (loop || stmt !== outer) cover(loop ? 'loop' : 'async')
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
-  checkTypeGoals(trace, text)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
   assert.deepEqual(marks, typeMarks(file, view, node, cover), text)
 }
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
-function checkTypeGoals(trace, text) {
-  for (const [goal, row] of trace) {
-    const angle = row.startsWith('less\t') || row.startsWith('greater\t')
-    assert.equal(goal, angle ? 'typeDelimiter' : 'normal', text)
+function typeGoals(file, root, mark = () => {}) {
+  const goals = []
+  function visit(n) {
+    if (ts.isQualifiedName(n.parent) && n === n.parent.right) mark('property_access.name', n.pos, n.end)
+    if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
+    else if (ts.isJSDocNullableType(n) && n.postfix === false) {
+      goals.push('typeDelimiter')
+      visit(n.type)
+    } else if (ts.isToken(n)) {
+      goals.push(n.kind === k.LessThanToken || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
+    } else n.getChildren(file).forEach(visit)
   }
+  visit(root)
+  return goals
 }
 
 function typeMarks(file, view, node, cover = () => {}) {
@@ -745,16 +755,31 @@ function typeMarks(file, view, node, cover = () => {}) {
       if (n.indexType) visit(n.indexType)
       return
     }
+    range('postfix_type.primary', n.pos, n.end)
+    visitPrimary(n)
+  }
+  function visitPrimary(n, afterBang = false) {
     function mark(id) {
       range(id, n.pos, n.end)
     }
     function atom(kind, rule, label) {
       mark('primary_type.' + kind)
       mark(rule + '.' + label)
-      cover(label)
+      if (!rule.startsWith('jsdoc_')) cover(label)
     }
-    mark('postfix_type.primary')
-    if (ts.isTypeReferenceNode(n) || ts.isTypeQueryNode(n)) {
+    if (ts.isJSDocAllType(n)) {
+      atom('all', 'jsdoc_all_type', 'star')
+    } else if (ts.isJSDocUnknownType(n)) {
+      atom('question', 'jsdoc_question_type', 'unknown')
+    } else if (ts.isJSDocNullableType(n)) {
+      assert.equal(n.postfix, false, text)
+      atom('question', 'jsdoc_question_type', 'nullable')
+      visit(n.type)
+    } else if (ts.isJSDocNonNullableType(n)) {
+      assert.equal(n.postfix, false, text)
+      atom('bang', 'jsdoc_non_nullable_type', 'bang')
+      visitPrimary(n.type, true)
+    } else if (ts.isTypeReferenceNode(n) || ts.isTypeQueryNode(n)) {
       const query = ts.isTypeQueryNode(n)
       const name = query ? n.exprName : n.typeName
       const children = n.getChildren(file)
@@ -764,7 +789,12 @@ function typeMarks(file, view, node, cover = () => {}) {
         else if (!n.typeArguments.length) cover('queryEmpty')
         else if (n.typeArguments.some(arg => arg.typeArguments?.length)) cover('queryNested')
       }
-      mark(query ? 'primary_type.query' : 'primary_type.reference')
+      let head = name
+      while (ts.isQualifiedName(head)) head = head.left
+      if (query) mark('primary_type.query')
+      else if (!afterBang || !['keyof', 'readonly', 'unique', 'infer', 'new'].includes(head.text)) {
+        mark('primary_type.reference')
+      }
       const dot = children.find(child => child.kind === k.DotToken)
       const end = dot?.end ?? name.end
       range(query ? 'type_query.name' : 'type_reference.entity', n.pos, end)
@@ -806,6 +836,7 @@ const fallbackDiagnostics = new Map([
   ['f<T,,U>+x', [[1109, 4]]], ['f<T U>(x)', [[1005, 4]]], ['f<(T>+x', [[1005, 7]]],
   ['f<if>(x)', [[1109, 2], [1005, 4], [1005, 8]]], ['f<T, if>(x)', [[1109, 5], [1005, 7], [1005, 11]]],
   ['f<,>+x', [[1109, 2], [1109, 3]]], ['f<A|>+x', [[1109, 4]]], ['f<A[T>+x', [[1005, 8]]],
+  ['f<??T>(x)', [[1109, 2]]], ['f<(??T)>(x)', [[1109, 3]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)
@@ -843,8 +874,7 @@ for (const { name, text, args, stop, trace, marks, start, code } of expressionTy
   compareTrace(file, trace.slice(0, 1), open)
   compareTrace(file, trace.slice(1, -1), list)
   compareTrace(file, trace.slice(-1), close)
-  checkTypeGoals(trace.slice(0, -1), text)
-  assert.equal(trace.at(-1)[0], 'normal', text)
+  assert.deepEqual(trace.map(([goal]) => goal), ['typeDelimiter', ...typeGoals(file, list), 'normal'], text)
   const label = typeFollow(file, close, loop)
   assert.equal(ts.isCallExpression(owner), label === 'call', text)
   assert.equal(ts.isTaggedTemplateExpression(owner), label === 'template', text)

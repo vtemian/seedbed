@@ -60,12 +60,16 @@ def primaryType : Body .primary_type Node :=
     (.peek .normal)
   let reference : Body .primary_type Node :=
     .choice missingTypeName (.map Prod.snd (.seq lead (.cut (.ref .type_reference))))
+  let jsdoc : Body .primary_type Node :=
+    .choice (.tag ⟨"all", by decide⟩ (.ref .jsdoc_all_type))
+      (.choice (.tag ⟨"question", by decide⟩ (.ref .jsdoc_question_type))
+        (.tag ⟨"bang", by decide⟩ (.ref .jsdoc_non_nullable_type)))
   .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
     (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
         (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
           (.choice (.tag ⟨"query", by decide⟩ (.ref .type_query))
-            (.tag ⟨"reference", by decide⟩ reference)))))
+            (.choice jsdoc (.tag ⟨"reference", by decide⟩ reference))))))
 
 structure TypeBracket where
   index : Option Node
