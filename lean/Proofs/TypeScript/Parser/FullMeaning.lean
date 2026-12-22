@@ -1,0 +1,109 @@
+import Proofs.TypeScript.Parser.FullArena
+open Aeneas Aeneas.Std
+
+namespace seedbed_typescript.parser.full
+
+open Spec.TypeScript
+
+abbrev Table := List (Option Full.Node)
+
+def resolve (t : Table) (i : NodeId) : Option Full.Node :=
+  t[i.val]?.join
+
+def decodeNode (src : Source) (_t : Table) (n : Node) : Option Full.Node :=
+  if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
+    match n.kind with
+    | .Identifier => some (.mk (specSpan n.span) .identifier (.derived .nil) (fullFlags n.context))
+  else none
+
+private def record (src : Source) (t : Table) (n : Node) : Table :=
+  t ++ [decodeNode src t n]
+
+def decode (src : Source) (xs : List Node) : Table :=
+  xs.foldl (record src) []
+
+def Means (src : Source) (a : Parser) (i : NodeId) (v : Full.Node) : Prop :=
+  resolve (decode src a.nodes.val) i = some v
+
+variable {src : Source} {xs ys : List Node} {a b : Parser}
+  {i : NodeId} {v : Full.Node}
+
+private theorem record_all (src : Source) (xs : List Node) (t : Table) :
+    t <+: xs.foldl (record src) t ∧
+      (xs.foldl (record src) t).length = t.length + xs.length := by
+  induction xs generalizing t with
+  | nil => simp
+  | cons n xs ih =>
+    obtain ⟨hp, hl⟩ := ih (record src t n)
+    refine ⟨(List.prefix_append t [decodeNode src t n]).trans hp, ?_⟩
+    rw [List.foldl_cons, hl]
+    simp [record, Nat.add_assoc, Nat.add_comm 1]
+
+@[simp]
+theorem decode_length (src : Source) (xs : List Node) :
+    (decode src xs).length = xs.length := by
+  simpa [decode] using (record_all src xs []).2
+
+theorem decode_prefix (src : Source) (h : xs <+: ys) : decode src xs <+: decode src ys := by
+  obtain ⟨rest, rfl⟩ := h
+  unfold decode
+  rw [List.foldl_append]
+  exact (record_all src rest _).1
+
+theorem resolve_lt {t : Table} (h : resolve t i = some v) : i.val < t.length := by
+  apply Nat.lt_of_not_ge
+  intro hn
+  simp [resolve, List.getElem?_eq_none hn] at h
+
+theorem resolve_prefix (src : Source) (h : xs <+: ys) (hi : i.val < xs.length) :
+    resolve (decode src ys) i = resolve (decode src xs) i := by
+  obtain ⟨rest, he⟩ := decode_prefix src h
+  rw [← he, resolve, List.getElem?_append_left (by simpa using hi)]
+  rfl
+
+theorem resolve_push (src : Source) (n : Node) (hi : i.val = xs.length) :
+    resolve (decode src (xs ++ [n])) i = decodeNode src (decode src xs) n := by
+  have hs : decode src (xs ++ [n]) = decode src xs ++ [decodeNode src (decode src xs) n] := by
+    simp [decode, record, List.foldl_append]
+  rw [hs, resolve, List.getElem?_append_right (by simp [hi])]
+  simp [hi]
+
+theorem Means.lt (h : Means src a i v) : i.val < a.nodes.val.length := by
+  simpa using resolve_lt h
+
+theorem Means.grow (h : Means src a i v) (hp : a.nodes.val <+: b.nodes.val) :
+    Means src b i v := by
+  rw [Means, resolve_prefix src hp h.lt]
+  exact h
+
+theorem Means.lookup (h : Means src a i v) :
+    ∃ n, a.nodes.val[i.val]? = some n ∧
+      decodeNode src (decode src (a.nodes.val.take i.val)) n = some v := by
+  have hi := h.lt
+  refine ⟨a.nodes.val[i.val], List.getElem?_eq_getElem hi, ?_⟩
+  have hp : a.nodes.val.take i.val ++ [a.nodes.val[i.val]] <+: a.nodes.val := by
+    refine ⟨a.nodes.val.drop (i.val + 1), ?_⟩
+    rw [List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hi,
+      List.take_append_drop]
+  have hl : i.val = (a.nodes.val.take i.val).length := by
+    simp [Nat.min_eq_left hi.le]
+  rw [← resolve_push src _ hl, ← resolve_prefix src hp (by simpa using hi)]
+  exact h
+
+theorem resolve_child {parent : NodeId}
+    (h : resolve (decode src (a.nodes.val.take parent.val)) i = some v) :
+    i.val < parent.val ∧ Means src a i v := by
+  have hi : i.val < (a.nodes.val.take parent.val).length := by simpa using resolve_lt h
+  refine ⟨Nat.lt_of_lt_of_le hi (List.length_take_le ..), ?_⟩
+  rw [Means, resolve_prefix src (List.take_prefix ..) hi]
+  exact h
+
+theorem Means.identifier {n : text.Span} {ctx : Initial.Context}
+    (hi : i.val = xs.length)
+    (hn : a.nodes.val = xs ++ [⟨n, project ctx, .Identifier⟩])
+    (hb : n.start.val ≤ n.stop.val ∧ n.stop.val ≤ src.length) :
+    Means src a i (.inContext ctx (specSpan n) .identifier (.derived .nil)) := by
+  rw [Means, hn, resolve_push src _ hi]
+  simp [decodeNode, hb, fullFlags_project, Full.Node.inContext]
+
+end seedbed_typescript.parser.full

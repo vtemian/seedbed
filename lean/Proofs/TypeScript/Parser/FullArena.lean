@@ -1,0 +1,78 @@
+import Proofs.TypeScript.Parser.Trace
+import Spec.TypeScript.Full.Tree
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.full
+
+open Spec.TypeScript
+
+def project (ctx : Initial.Context) : Context :=
+  { ambient := ctx.flags.ambient
+    allow_in := ctx.flags.allowIn
+    yield_context := ctx.flags.yieldContext
+    await_context := ctx.flags.awaitContext
+    decorator := ctx.flags.decorator
+    allow_conditional_type := ctx.flags.allowConditionalType
+    in_with_statement := ctx.flags.inWithStatement }
+
+def fullFlags (c : Context) : Full.Flags :=
+  { ambient := c.ambient
+    disallowIn := !c.allow_in
+    yieldContext := c.yield_context
+    decorator := c.decorator
+    awaitContext := c.await_context
+    disallowConditionalTypes := !c.allow_conditional_type
+    inWithStatement := c.in_with_statement }
+
+theorem fullFlags_project (ctx : Initial.Context) :
+    fullFlags (project ctx) = Full.Flags.ofContext ctx := rfl
+
+@[step]
+theorem Context.root_spec : Context.root ⦃ c => ∀ mode, c = project (.root mode) ⦄ := by
+  rw [Context.root, WP.spec_ok]
+  intro mode
+  rfl
+
+@[step]
+theorem Parser.empty_spec (mode : token.Mode) :
+    Parser.empty mode ⦃ s => s.mode = mode ∧ s.log.Valid ∧ s.log.live.val = 0 ∧
+      s.log.tokens = [] ∧ s.nodes.val = [] ⦄ := by
+  unfold Parser.empty
+  step as ⟨log, hv, hl, ht⟩
+  simp [hv, hl, ht]
+
+@[step]
+theorem Parser.push_spec (s : Parser) (n : Node) (h32 : U32.max < Usize.max) :
+    Parser.push s n ⦃ r out =>
+      (r = .Err .TooLarge ∧ out = s ∧ U32.max < s.nodes.val.length) ∨
+      ∃ id, r = .Ok ⟨id, n.span⟩ ∧ id.val = s.nodes.val.length ∧ id.val ≤ U32.max ∧
+        out.mode = s.mode ∧ out.log = s.log ∧ out.nodes.val = s.nodes.val ++ [n] ⦄ := by
+  unfold Parser.push
+  step as ⟨r, hok, herr⟩
+  cases r with
+  | Ok _ =>
+    simp only []
+    have hle : s.nodes.len.val ≤ U32.max := by
+      by_contra h
+      cases herr (by scalar_tac)
+    step as ⟨v, hv⟩
+    exact Or.inr ⟨s.nodes.len, rfl, by scalar_tac, by scalar_tac, rfl, rfl, hv⟩
+  | Err e =>
+    simp only [WP.spec_ok]
+    refine Or.inl ⟨rfl, rfl, ?_⟩
+    by_contra h
+    obtain ⟨x, hx, _⟩ := hok (by scalar_tac)
+    cases hx
+
+@[step]
+theorem Parser.node_spec (s : Parser) (id : NodeId) :
+    Parser.node s id ⦃ r => r = s.nodes.val[id.val]? ⦄ := by
+  unfold Parser.node
+  dsimp only
+  split
+  · step as ⟨n, hn⟩
+    rw [List.getElem?_eq_getElem (by scalar_tac), hn]
+  · rw [List.getElem?_eq_none (by scalar_tac)]
+    simp
+
+end seedbed_typescript.parser.full
