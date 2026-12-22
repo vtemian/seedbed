@@ -12,6 +12,7 @@ use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.MethodFields 256 as fields
 use Rattle.seedbed_typescript.specs.ModifierFields 256 as modifiers
+use Rattle.seedbed_typescript.specs.FunctionFields 256 as functions
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
@@ -377,6 +378,11 @@ parser-declaration-parse_function-returns-clause-derivation known =
     links.checked-function (method.function {gen = known.take-generator.result} {p = known.borrow-take.new}
         {q = known.if-binding_name.p}
         (known.borrow-expect.new, grind, grind, grind) (grind) (grind)) (grind)
+
+pub parser-declaration-parse_function-returns-clause-fields :
+    needs.parser-declaration-parse_function-returns-clause-fields-goal
+parser-declaration-parse_function-returns-clause-fields known =
+    functions.derive (parser-declaration-parse_function-returns-clause-derivation known).1
 
 pub parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation :
     needs.parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation-goal

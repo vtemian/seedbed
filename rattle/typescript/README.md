@@ -147,6 +147,12 @@ keyword leaves and decorator subtrees determine all four flags returned
 by `scan_modifiers`. Treating a decorator as an async modifier broke
 the construction.
 
+[FunctionFields](specs/FunctionFields.antt) relates the keyword,
+optional generator marker and name to the significant source tokens.
+The generator marker and name, when present, are leaves before the
+signature. An omitted name requires an expression or a default declaration.
+Reversing the default condition broke the proof.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
