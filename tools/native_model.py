@@ -1920,7 +1920,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines",
+               "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",

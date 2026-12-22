@@ -1008,6 +1008,22 @@ state for the next iteration. An error stops the loop with that
 error. At EOF the proof calls `finish` on the matched state.
 The public contract compares the whole result on every such return.
 
+`linked/NameSource.antt` gives a byte test for a family of covered
+sources. Every byte must be an ASCII letter, underscore, space, tab,
+form feed, backslash, CR, LF, `#` or at least 128. This test applies
+inside comments as well. A successful blank scan inside the file
+cannot stop on whitespace or a backslash. No string prefix can lead
+to a quote. Each covered step that continues the loop preserves code
+mode, so the byte test suffices at every subsequent position.
+
+For these sources, when twice the byte count plus two fits in
+`usize`, the native tokenizer returns exactly the specification's
+tokens or error. This includes failed line joins and malformed UTF-8.
+`Whole.pass_example` specializes the public contract to `pass\n`.
+It proves the keyword covers bytes 0 through 3, the newline covers
+byte 4 and EOF is at 5. All three tokens survive filtering and match
+the vector returned by the extracted tokenizer.
+
 `linked/CommentLines.antt` proves coverage by induction on that
 history for any number of comment and blank lines. After an optional
 BOM, each nonempty line must start with `#`. The source condition

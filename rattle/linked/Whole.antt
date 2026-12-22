@@ -22,6 +22,7 @@ use Rattle.seedbed_python.specs.CommentLines as lines
 from Rattle.seedbed_python.specs.Declaration use Ready
 from Rattle.seedbed_python.specs.Inputs use view, values
 from Rattle.seedbed_python.specs.Lexical use Correct, expected, realize
+use Rattle.seedbed_python.specs.NameSource as words
 from Rattle.seedbed_python.specs.ParserInput use filtered, eof
 from Rattle.seedbed_python.specs.Quiet use Empty
 from Rattle.seedbed_python.specs.Results use Returns
@@ -182,7 +183,8 @@ Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
     (¬ (Valid xs 0 (length xs) × Ready xs) → 2 * length xs + 2 ≤ Usize-max → r ≡ expected xs) ×
     (Bare xs → File src r) × (Covered xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src) ×
     (Single xs → File src r) × (lines.Lines xs → 2 * length xs + 2 ≤ Usize-max → Verified xs r src) ×
-    (lines.Lines xs → 2 * length xs + 4 ≤ Usize-max → CommentFile xs r src)
+    (lines.Lines xs → 2 * length xs + 4 ≤ Usize-max → CommentFile xs r src) ×
+    (words.names xs ≡ true → 2 * length xs + 2 ≤ Usize-max → Verified xs r src)
 
 pub attach : (xs : List ℕ) (r : Native) → Octets xs → length xs < 18446744073709551616 → Outcome xs r → Public xs r
 unfolding Correct
@@ -190,4 +192,25 @@ attach xs r bytes fits h =
     let s = input xs bytes fits in
     (h, s.0, s.1, (λ bad. (early xs r h bad).1 s.0 s.1), chain xs r s.0 s.1 h,
         verify xs r s.0 s.1 h, single xs r s.0 s.1 h,
-        (λ quiet. verify xs r s.0 s.1 h (lines.covered xs quiet)), comments xs r s.0 s.1 h)
+        (λ quiet. verify xs r s.0 s.1 h (lines.covered xs quiet)), comments xs r s.0 s.1 h,
+        λ all. verify xs r s.0 s.1 h (words.covered xs all))
+
+abbrev pub pass_line : List ℕ
+pass_line = 112 ∷ 97 ∷ 115 ∷ 115 ∷ 10 ∷ []
+
+abbrev pub pass_tokens : Stream
+pass_tokens =
+    let kw : rt.token-Token = record { kind = rt.KwPass; range = record { start = 0; end = 4 } } in
+    let end : rt.token-Token = record { kind = rt.Newline; range = record { start = 4; end = 5 } } in
+    kw ∷ end ∷ eof 5 ∷ []
+
+pub pass_example : (r : Native) → (h : Public pass_line r) →
+    (r ≡ Ok pass_tokens) × (filtered pass_tokens ≡ pass_tokens) ×
+    (v : Vector) × (tokenize h.1 ≡ returned ⦃cα = tokens⦄ (success v)) × (pass_tokens ≡ view (values v))
+unfolding words.names Nat-bitwise filter_map
+pass_example r h =
+    let a = h.9 refl (grind only max64) in
+    let example : expected pass_line ≡ Ok pass_tokens = refl in
+    let ok = a.1 ∙ example in
+    let b = recover a.0.0 pass_tokens (sym ok ∙ a.0.2) in
+    (ok, refl, b.0, a.0.1 ∙ ap (returned ⦃cα = tokens⦄) b.1, b.2)
