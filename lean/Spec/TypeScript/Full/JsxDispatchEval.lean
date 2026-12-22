@@ -20,12 +20,16 @@ theorem jsxAngle_modes :
   cases h : ctx.mode with
   | ts =>
     left
-    refine ⟨rfl, ?_, ?_⟩ <;> simp [jsxUpdate, unaryJsx, eval_tag, enabled, Rule.alts, group, h]
+    refine ⟨rfl, ?_, ?_⟩
+    · rw [jsxUpdate, eval_tag]
+      simp [enabled, Rule.alts, group, h]
+    · rw [unaryJsx, eval_tag]
+      simp [enabled, Rule.alts, group, h]
   | tsx => exact .inr ⟨rfl, typeAssertion_tsx h⟩
 
 theorem jsxUpdate_declined (miss : eval src call ctx pos jsxAhead = .fail .miss) :
     eval src call ctx pos (.choice jsxUpdate updateOperand) = eval src call ctx pos updateOperand := by
-  rw [eval, jsxUpdate, eval_tag]
+  rw [eval_choice, jsxUpdate, eval_tag]
   split
   · rw [eval, eval, eval, miss]
     rfl
@@ -41,7 +45,7 @@ theorem jsxUpdate_decision (mode : ctx.mode = .tsx)
   rw [jsxUpdate, eval_tag, ite_eq_left (by simp [enabled, Rule.alts, group, mode])]
   rw [eval, eval, eval, ahead]
   simp only [eval, hit, scanNext]
-  cases h : next.kind == .less <;> simp [h, markReply, Derivation.append]
+  cases next.kind == .less <;> simp [markReply, Derivation.append]
 
 theorem unaryJsx_decision (mode : ctx.mode = .tsx)
     (start : scan src pos .normal ctx.mode = .ok first)
@@ -51,8 +55,11 @@ theorem unaryJsx_decision (mode : ctx.mode = .tsx)
         .hit root stop { tr with marks := ⟨.unary_expression, "jsx", pos, stop⟩ :: tr.marks }
       else .fail .miss := by
   rw [unaryJsx, eval_tag, ite_eq_left (by simp [enabled, Rule.alts, group, mode])]
-  simp only [eval, start, hit]
-  cases h : ctx.flags.jsxEntry == .unary && first.kind == .less <;>
-    simp [h, markReply, Derivation.append]
+  simp only [eval, start]
+  by_cases h : (ctx.flags.jsxEntry == .unary && first.kind == .less) = true
+  · simp only [ite_eq_left h, hit]
+    rfl
+  · rw [ite_eq_right h, ite_eq_right h]
+    rfl
 
 end Spec.TypeScript.Full
