@@ -384,6 +384,7 @@ pub mod SequenceDriver
 pub mod GroupDriver
 pub mod EvaluationDriver
 pub mod FlowDriver
+pub mod StatementInduction
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

@@ -2732,6 +2732,20 @@ statements and required bodies have strictly smaller cost. The statement
 premise includes EOF, which can occur after a condition or label. Moving
 the fallback name diagnostic to the previous token end failed verification.
 
+[StatementInduction](specs/StatementInduction.antt) constructs ordinary
+statements and required bodies together by induction on the remaining
+depth and call rank. The [control rules](specs/FlowDriver.antt) cover
+`if`, `with`, `while` and `do`, including optional `else` and a trailing
+semicolon. Replacing that semicolon with a comma or taking two induction
+steps at once failed verification.
+
+The conditional theorem `settled` now needs individual assignments and
+the cases listed in `Pending`. These are `for`, `switch`, `try`, declarations,
+imports and variable lists. The statement and required-body calls below
+the current induction bound are available when proving those cases.
+This is a list of obligations at statement dispatch. Each one may require
+further proofs about expressions, declarations and types.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

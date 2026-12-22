@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, ⊤, ◌<◌, ◌≤◌
+from Prim.Native.Nat use zero, suc
+mod StatementInduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, cost, descend, smaller
+from Rattle.seedbed_typescript.specs.DispatchAt cap use
+    Target, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
+from Rattle.seedbed_typescript.specs.Routes cap use Route
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, Bodies, Inputs, require
+from Rattle.seedbed_typescript.specs.BodyDriver cap use Request, bodies
+use Rattle.seedbed_typescript.specs.BodyDriver cap as dispatch
+from Rattle.seedbed_typescript.specs.SimpleStatement use Answer
+from Rattle.seedbed_typescript.specs.StatementDriver use step
+from Rattle.seedbed_typescript.specs.File use Output
+use Rattle.seedbed_typescript.specs.SettledDriver as raw
+use Rattle.seedbed_typescript.specs.CheckDriver as checked
+
+abbrev pub Children : ℕ → Type 0
+Children n = Statements n × Bodies n
+
+abbrev pub Pending : Target → Type 0
+Pending braced = ⊥
+Pending flow = ⊥
+Pending jump = ⊥
+Pending evaluated = ⊥
+Pending iteration = ⊤
+Pending selection = ⊤
+Pending handler = ⊤
+Pending declared = ⊤
+Pending imported = ⊤
+Pending introduced = ⊤
+
+abbrev pub Other : ℕ → Type 0
+Other n = Below n ×
+    ((a : Parser) (i : Target) → Pending i → Route i a → Ready cap 6 a → cost cap 5 a ≤ n → Request i a)
+
+inputs : (n m : ℕ) → m ≤ n → Children n → Other n → Inputs m
+inputs n m le children other =
+    (λ p cur lt. other.0 p cur (grind only (lt, le)),
+     λ p cur lt. children.1 p cur (grind only (lt, le)))
+
+supply : (n : ℕ) (p : Parser) → cost cap 5 p ≤ n → Children n → Other n → dispatch.Inputs p
+supply _ _ _ _ _ braced k _ = absurd k
+supply n p le children other flow _ _ = inputs n (cost cap 4 p) (grind only (le)) children other
+supply n p le children other evaluated _ _ = inputs n (cost cap 2 p) (grind only (le)) children other
+supply n p le children other jump _ _ = (inputs n (cost cap 2 p) (grind only (le)) children other).0
+supply _ p le _ other iteration k cur = other.1 p iteration tt k cur le
+supply _ p le _ other selection k cur = other.1 p selection tt k cur le
+supply _ p le _ other handler k cur = other.1 p handler tt k cur le
+supply _ p le _ other declared k cur = other.1 p declared tt k cur le
+supply _ p le _ other imported k cur = other.1 p imported tt k cur le
+supply _ p le _ other introduced k cur = other.1 p introduced tt k cur le
+
+pub statement : (n : ℕ) (file : Bool) (a : Parser) → Ready cap 7 a → cost cap 0 a ≤ n →
+    Children n → Other n → Answer cap file a
+statement n file a cur le children other =
+    let room = descend {p = a} cur (grind only (le)) in
+    let less : cost cap 5 (enter a) < cost cap 0 a =
+        smaller {cap = cap} {parent = 0} {child = 5} a (enter a)
+            (grind only (room)) (grind) (grind) (grind) in
+    step cap file a cur
+        (λ p ready _ _ lower. children.0 p ready (grind only (lower, le)))
+        (λ _ _. bodies (enter a) (supply n (enter a) (grind only (less, le)) children other))
+
+pub base : Children 0
+base = (λ _ _ h. absurd (grind only (h)), λ _ _ h. absurd (grind only (h)))
+
+pub extend : (n : ℕ) → Children n → Other n → Children (suc n)
+extend n children other =
+    (λ a ready lt. statement n false a ready (grind only (lt)) children other,
+     λ a ready lt. require a ready
+        (λ p cur smaller-call. children.0 p cur (grind only (smaller-call, lt)))
+        (inputs n (cost cap 1 a) (grind only (lt)) children other))
+
+abbrev pub Remaining : Type 0
+Remaining = (n : ℕ) → Children n → Other n
+
+pub total : (n : ℕ) → Remaining → Children n
+total zero _ = base
+total (suc n) evaluate =
+    let children = total n evaluate in
+    extend n children (evaluate n children)
+
+pub file : (s : List ℕ) → Remaining → raw.Statements cap s
+file s evaluate p _ cur _ =
+    let n = cost cap 0 p in
+    let children = total n evaluate in
+    let d = statement n true p cur (grind only (cur.1)) children (evaluate n children) in
+    (d.0, d.1, d.2, d.3.1, d.3.2)
+
+pub settled : (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Remaining →
+    ((out : Output) × raw.Stable cap s tsx out) × ((out : Output) × checked.Stable cap s tsx out)
+settled s tsx room evaluate =
+    let items = file s evaluate in
+    (raw.total cap s tsx room items, checked.settled cap s tsx room items)
