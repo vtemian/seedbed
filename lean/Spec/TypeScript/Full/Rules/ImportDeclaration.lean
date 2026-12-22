@@ -30,9 +30,13 @@ def moduleRight : Body .module_reference Node :=
 
 def moduleReference : Body .module_reference Node :=
   let first : Body .module_reference Node := .tag ⟨"name", by decide⟩ moduleIdentifier
-  let part : Body .module_reference Node := .tag ⟨"dot", by decide⟩ (.map Prod.snd (.seq (tok .dot) moduleRight))
+  let part : Body .module_reference Node := .tag ⟨"dot", by decide⟩ (.map (fun (_, _, name) => name)
+    (.seq (tok .dot) (.seq (.negative (tok .less)) moduleRight)))
+  let dot : Body .module_reference (Token × Token) :=
+    .tag ⟨"type_dot", by decide⟩ (.seq (tok .dot) (nextKind .less))
   .choice (.tag ⟨"external", by decide⟩ (.ref .external_module_reference))
-    (.mapWithContext (fun ctx (n, rest) => rest.foldl (Node.qualify ctx) n) (.seq first (.many part)))
+    (.mapWithContext (fun ctx (n, rest, _) => rest.foldl (Node.qualify ctx) n)
+      (.seq first (.seq (.many part) (opt dot))))
 
 def importEqualsPart (label : Alternative .import_equals_declaration) (typed : Bool) :
     Body .import_equals_declaration Node :=

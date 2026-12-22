@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 474 alternatives.
+`Spec.TypeScript.Full.grammar` defines 475 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -176,7 +176,7 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Eighteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 770 alternatives across 242 rules, including the lexical rules,
+tracks 771 alternatives across 242 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
@@ -1103,6 +1103,9 @@ the name is `from`. Within braces, `type as X` renames a value while
 relate these decisions to the imported names and derivation.
 Keep `import defer 'm'` distinct in the trace even though the tree has no clause.
 `import('m')` and `import.meta` remain expressions.
+Before a single `<`, an internal import-equals reference consumes a final
+dot without extending the name. The dot in `import A = B.` belongs to the
+declaration if the next line starts with `<T>x` in TS or `<T/>` in TSX.
 
 `Full.exportValue` and `Full.exportPart` enable await while parsing the
 children and restore the original context on the parent. A default interface

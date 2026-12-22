@@ -23,6 +23,14 @@ example : (match parse .import_equals_declaration "import A=B.C;" with
       tr.marks.contains ⟨.module_reference, "dot", 10, 12⟩
     | _ => false) = true := by decide +kernel
 
+example : (match parse .import_equals_declaration "import A = B.\n<T/>;" with
+    | .hit n 13 tr =>
+      n.children.map Node.span == [⟨7, 8⟩, ⟨11, 12⟩] &&
+      tr.marks.contains ⟨.module_reference, "type_dot", 12, 13⟩ &&
+      tr.marks.contains ⟨.automatic_semicolon, "line_break", 13, 13⟩ &&
+      tr.tokens.map Token.kind == [.kwImport, .identifier, .equal, .identifier, .dot]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse .module_reference "require.X" with
     | .hit n 9 tr =>
       n.kind == .qualifiedName && n.children.map Node.span == [⟨0, 7⟩, ⟨8, 9⟩] &&

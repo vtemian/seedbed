@@ -1095,6 +1095,8 @@ private def declarationCases : IO (Array Json) := do
     ("import {x as 'y'} from 'm';", 1003), ("import {type X as class} from 'm';", 1003),
     ("import {x as } from 'm';", 1003), ("import * as if from 'm';", 1359),
     ("import X = A.class;", 1359), ("import X = A.;", 1003), ("import X = require();", 1109),
+    ("import X = A.#x;", 1003), ("import X = A.<T>x;", 1005),
+    ("import A = require('m', x);", 1005), ("import 'm' with {k:1;}", 1005),
     ("import X = requ\\u0069re('m');", 1260), ("import X fr\\u006fm 'm';", 1260),
     ("import {x \\u0061s y} from 'm';", 1260), ("import * from 'm';", 1005),
     ("import 'm' with {x:};", 1109), ("import 'm' assert {k 1};", 1005),
@@ -1110,6 +1112,8 @@ private def declarationCases : IO (Array Json) := do
          ("", "\nx;", root, [("global", 0)]),
          ("", "\nassert(x);", root, [("import 'm'", 0), ("export {x} from 'm'", 0)]),
          ("", "\nwith (x) {}", root, [("export * from 'm'", 0)]),
+         ("", if ext == "tsx" then "\n<T/>;" else "\n<T>x;", root,
+          [("import A = B.", 0), ("import type A = B.C /*π*/ .", 0)]),
          ("async function* f(){", "}", root.enter (.functionBody .asyncGenerator),
           nested.map (·, 0) ++ [("type X<T extends await> = yield", 1109),
             ("import {await} from 'm';", 1003), ("import {x as yield} from 'm';", 1003)])] do

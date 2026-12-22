@@ -74,6 +74,13 @@ export function moduleMarks(file, n, keyword, range, terminator, identifierOrKey
     range(n.isTypeOnly ? 'import_equals_declaration.type' : 'import_equals_declaration.ordinary', keyword.pos, n.end)
     identifier(n.name)
     reference(n.moduleReference)
+    const dot = children.at(-1)
+    if (dot.kind === k.DotToken) {
+      assert.equal(dot.pos, n.moduleReference.end, text)
+      assert.equal(text[ts.skipTrivia(text, dot.end)], '<', text)
+      range('module_reference.type_dot', dot.pos, dot.end)
+      return finish(dot)
+    }
     return finish(n.moduleReference)
   }
   if (ts.isNamespaceExportDeclaration(n)) {

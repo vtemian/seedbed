@@ -938,7 +938,7 @@ const missingDeclarations = new Set([
   'namespace_import.star', 'named_bindings.namespace', 'named_bindings.named', 'import_clause.ordinary',
   'import_clause.type', 'import_clause.defer', 'module_specifier.string', 'module_specifier.expression',
   'import_declaration.side_effect', 'import_declaration.clause', 'import_declaration.deferred_side_effect',
-  'module_reference.external', 'module_reference.name', 'module_reference.dot',
+  'module_reference.external', 'module_reference.name', 'module_reference.dot', 'module_reference.type_dot',
   'external_module_reference.require', 'import_equals_declaration.ordinary', 'import_equals_declaration.type',
   'namespace_export.star', 'export_clause.named', 'export_clause.namespace', 'export_declaration.star',
   'export_declaration.named', 'export_declaration.namespace', 'export_default.expression',
