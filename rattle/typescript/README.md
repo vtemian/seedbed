@@ -3003,10 +3003,11 @@ and type aliases, including the line-break restriction after `type`.
 Reversing the alias line-break test in Rattle broke both the diagnostic
 and the name derivation.
 
-The conditional theorem `settled` derives assignment, function, JSX,
-class, chain and type declaration evaluation. Its remaining input covers
-type expressions, including errors. The statement and required-body calls
-below the current induction bound are available to construct it.
+[TypeExpressionDriver](specs/TypeExpressionDriver.antt) combines callable,
+union and conditional type evaluation. Each recursive call uses a smaller
+cost. The conditional theorem `settled` now requires an operand evaluator
+given the smaller type expressions, statements and member inputs. This
+includes errors in operands and in their postfix operators.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

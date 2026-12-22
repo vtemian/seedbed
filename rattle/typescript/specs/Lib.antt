@@ -472,6 +472,7 @@ pub mod CallableDriver
 pub mod SeparatedDriver
 pub mod UnionDriver
 pub mod ConditionalTypeDriver
+pub mod TypeExpressionDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

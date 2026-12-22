@@ -11,6 +11,7 @@ from Rattle.seedbed_typescript.specs.TypeDeclarationDriver cap use types as decl
 from Rattle.seedbed_typescript.specs.ClassDriver cap use classes
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
 from Rattle.seedbed_typescript.specs.ChainDriver cap use chains
+use Rattle.seedbed_typescript.specs.TypeExpressionDriver cap as evaluate-types
 from Rattle.seedbed_typescript.specs.ExpressionDriver cap use expressions, methods
 from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
@@ -97,19 +98,19 @@ complete n children d =
     (below, d, calls)
 
 abbrev pub Remaining : Type 0
-Remaining = (n : ℕ) → Children n → Expressions n
+Remaining = evaluate-types.Remaining
 
 pub total : (n : ℕ) → Remaining → Children n
 total zero _ = base
 total (suc n) evaluate =
     let children = total n evaluate in
-    extend n children (complete n children (evaluate n children))
+    extend n children (complete n children (evaluate-types.types n children.0 evaluate))
 
 pub file : (s : List ℕ) → Remaining → raw.Statements cap s
 file s evaluate p _ cur _ =
     let n = cost cap 0 p in
     let children = total n evaluate in
-    let d = statement n true p cur (grind only (cur.1)) children (complete n children (evaluate n children)) in
+    let d = statement n true p cur (grind only (cur.1)) children (complete n children (evaluate-types.types n children.0 evaluate)) in
     (d.0, d.1, d.2, d.3.1, d.3.2)
 
 pub settled : (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Remaining →
