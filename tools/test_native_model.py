@@ -504,6 +504,21 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_compound_statements_prove_an_unchanged_miss_for_each_failed_guard(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.compound_guards(self.root)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        children = re.findall(r"let found = compound_(\w+)\(source, state, pos, budget\)\?;", original)
+        self.assertEqual(tuple(children), native_model.COMPOUND)
+        for arm in children:
+            self.assertIn(f"compoundguard.check_{arm} source.now state.old state.new pos budget result",
+                          source.read_text())
+            for suffix in ("-then-not-at", ""):
+                self.assertIn(f"compound_{arm}-returns{suffix}-clause-model known = {arm}_guard", self.lib.read_text())
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())

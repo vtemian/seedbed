@@ -1367,6 +1367,13 @@ The result is `Statements::One` with the same node ID and end as
 child's entire state and cannot reach the multi-statement fallback
 under these conditions.
 
+`linked/CompoundGuard.antt` checks the opening token tests for
+function and class definitions and the `if`, `with`, `for`, `try` and
+`while` alternatives. The tests include decorator and `async`
+prefixes where applicable. When none of a guard's tokens match,
+the native and extracted helpers return a miss without changing
+the parser, even at depth zero. The caller spends depth separately.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

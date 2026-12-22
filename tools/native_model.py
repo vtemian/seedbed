@@ -1225,6 +1225,20 @@ def keyword_statement(target):
           ("source.now", "state.old", "state.new", "pos", "budget", "which"), recursive=True)
 
 
+COMPOUND = ("function_def", "if", "class_def", "with", "for", "try", "while")
+
+
+def compound_guards(target):
+    for arm in COMPOUND:
+        fn = f"compound_{arm}"
+        if arm.endswith("_def"):
+            signature = pattern_signature(fn).removeprefix("pub(super) ")
+        else:
+            signature = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/statement", fn, signature, "CompoundGuard", f"check_{arm}", f"{arm}_guard",
+              ("-then-not-at",), MEMO_ARGS[:-1], recursive=True)
+
+
 def simple_raw(target):
     evidence = dict.fromkeys(("", "-in_err-found", "-in_err-found-2", "-in_err-found-3",
                               "-in-Some", "-in-Some-2", "-in-Some-3"),
@@ -2016,7 +2030,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "MatchStart", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
+               "Wildcard", "MatchStart", "CompoundGuard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
@@ -2080,6 +2094,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     constants(target)
     wildcard(target)
     match_start(target)
+    compound_guards(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)
