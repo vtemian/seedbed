@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl,
+    eqb, cond, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Prefix, begin, advance, Interior, Move, Break, Substitution,
+    delimiter, literal, Scan, outside, closed, splice, line-end, dangling, exhausted
+from Rattle.seedbed_typescript.specs.QuoteProof use Exact, exact, bounds
+use Rattle.seedbed_typescript.specs.QuoteEscape as escape
+
+abbrev token : ℕ → ℕ → ℕ → ℕ → ℕ → Token
+token i j k c p = record { kind = k; start = i; end = j; code = c; offset = p }
+
+abbrev flag : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Token
+flag i j k c p d q = token i j k (cond (eqb c 0) d c) (cond (eqb c 0) q p)
+
+step : (s : List ℕ) (tagged : Bool) (i c p : ℕ) → get_or s i 0 ≡ 92 → i + 1 < length s →
+    (j d q : ℕ) × Move s tagged i c p j d q × i < j × j ≤ length s
+step s tagged i c p slash room =
+    let e = escape.total s i c p room in
+    let join = get_or s (i + 1) 0 ≡ 13 × get_or s (i + 2) 0 ≡ 10 in
+    let cases : join ⊎ ¬ join = grind in
+    let j = elim cases as (λ _. ℕ) [ | inl _ ↦ i + 3 | inr _ ↦ i + 2 ] in
+    let size : (join → j ≡ i + 3) × (¬ join → j ≡ i + 2) × i < j × j ≤ length s =
+        elim cases [ | inl h ↦ grind only (h, with_elements) | inr h ↦ grind only (h, room) ] in
+    (j, cond tagged c e.0, cond tagged p e.1,
+        (λ bad. absurd (bad slash), λ _. (room, size.0, size.1, grind, λ eq. rw eq e.2.0)), size.2, size.3)
+
+abbrev Result : List ℕ → ℕ → Bool → Type 0
+Result s start tagged = (t : Token) × Scan s start tagged t
+
+scan : (n : ℕ) (s : List ℕ) (start : ℕ) (tagged : Bool) (i c p : ℕ) →
+    Prefix s start tagged i c p → i ≤ length s → length s < i + n → Result s start tagged
+scan zero _ _ _ _ _ _ _ room cap = absurd (grind only (room, cap))
+scan (suc n) s start tagged i c p pre room cap =
+    let b = get_or s i 0 in
+    let end = delimiter s start in
+    let k = literal s start in
+    let cases : (i ≡ length s) ⊎ (i < length s × b ≡ end) ⊎
+        (i < length s × Substitution s start i) ⊎
+        (i < length s × ¬ (b ≡ end) × Break s start i) ⊎ Interior s start i = grind only (room) in
+    elim cases [
+      | inl stop ↦
+          (flag start i k c p (cond (eqb end 96) 1160 1002) i,
+              exhausted pre stop (refl, refl, refl) (refl, refl))
+      | inr (inl close) ↦
+          (token start (i + 1) k c p, closed pre close.0 close.1 (refl, refl, refl) refl refl)
+      | inr (inr (inl sub)) ↦
+          (token start (i + 2) (cond (eqb (get_or s start 0) 125) 17 16) c p,
+              splice pre sub.0 sub.1 (refl, refl, refl) refl refl)
+      | inr (inr (inr (inl line))) ↦
+          (flag start i 11 c p 1002 i, line-end pre line.0 line.1 line.2 (refl, refl, refl) (refl, refl))
+      | inr (inr (inr (inr inside))) ↦
+          let more : ¬ (b ≡ 92) ⊎ (b ≡ 92 × i + 1 ≡ length s) ⊎
+              (b ≡ 92 × i + 1 < length s) = grind only (inside.0) in
+          elim more [
+            | inl plain ↦ scan n s start tagged (i + 1) c p
+                (advance pre inside (λ _. (refl, refl, refl), λ eq. absurd (plain eq)))
+                (grind only (inside.0)) (grind only (cap))
+            | inr (inl last) ↦
+                (flag start (length s) k c p 1126 (length s),
+                    dangling pre inside last.0 last.1 (refl, refl, refl) (refl, refl))
+            | inr (inr next) ↦
+                let r = step s tagged i c p next.0 next.1 in
+                scan n s start tagged r.0 r.1 r.2 (advance pre inside r.3) r.5 (grind only (cap, r.4))
+          ]
+    ]
+
+safe-prefix : {s : List ℕ} {start : ℕ} {m : Bool} {i c p : ℕ} →
+    Prefix s start m i c p → ¬ (c ≡ 2321) × start < i
+safe-prefix (begin _) = grind
+safe-prefix {s} {m = m} (advance {i} pre _ move) =
+    let ih = safe-prefix pre in
+    let cases : (get_or s i 0 ≡ 92 × m ≡ false) ⊎ ¬ (get_or s i 0 ≡ 92 × m ≡ false) = grind in
+    elim cases [
+      | inl h ↦ (escape.safe ((move.1 h.0).4 h.1) ih.0, grind only (ih.1, move))
+      | inr h ↦ grind only (h, move, ih)
+    ]
+
+abbrev Safe : ℕ → ℕ → Token → Type 0
+Safe size start t = ¬ (t.code ≡ 2321) × (start < size → start < t.end ×
+    ((t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18)))
+
+pub safe : {s : List ℕ} {start : ℕ} {m : Bool} {t : Token} → Scan s start m t → Safe (length s) start t
+safe (outside le _ code _) = grind only (le, code)
+safe (closed pre _ _ shape code _) = grind only (safe-prefix pre, shape, code)
+safe (splice pre _ _ shape code _) = grind only (safe-prefix pre, shape, code)
+safe (line-end pre _ _ _ shape notice) = grind only (safe-prefix pre, shape, notice)
+safe (dangling pre _ _ eq shape notice) = grind only (safe-prefix pre, eq, shape, notice)
+safe (exhausted pre _ shape notice) = grind only (safe-prefix pre, shape, notice)
+
+pub total : (s : List ℕ) (start : ℕ) (tagged : Bool) →
+    (t : Token) × Exact s start tagged t × Safe (length s) start t ×
+        t.start ≡ start × (start ≤ length s → t.end ≤ length s)
+total s start tagged =
+    let cases : (length s ≤ start) ⊎ (start < length s) = grind in
+    let r : Result s start tagged = elim cases [
+      | inl le ↦ (token start start 0 0 0, outside le (refl, refl, refl) refl refl)
+      | inr lt ↦ scan (suc (length s)) s start tagged (start + 1) 0 0 (begin lt) (grind only (lt)) (grind)
+    ] in
+    (r.0, exact r.1, safe r.1, (bounds r.1).0, (bounds r.1).2)

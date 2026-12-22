@@ -2623,6 +2623,17 @@ byte runs](specs/Runs.antt), [whitespace](specs/SpaceDriver.antt),
 one byte for every whitespace character or omitting the slash of the
 closing comment delimiter failed verification.
 
+The [symbol construction](specs/SymbolDriver.antt) bounds every
+punctuator and line break by the available source bytes.
+[HexDriver](specs/HexDriver.antt) finds the first overflow digit even
+after the accumulator stops changing. It supports both [identifier
+escapes](specs/EscapeDriver.antt) and [quoted escapes](specs/QuoteEscape.antt).
+[QuoteDriver](specs/QuoteDriver.antt) constructs the unique string or
+template scan at any offset in either tagging mode. Every such scan
+excludes the depth diagnostic. Exchanging the EOF diagnostics for
+strings and templates failed verification, as did reporting an unexpected
+character instead of EOF inside an unfinished identifier escape.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
