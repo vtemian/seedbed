@@ -26,8 +26,10 @@ def SourceFile.eof (f : SourceFile src kind) : Node :=
 
 def SourceFile.tree (f : SourceFile src kind) : Node :=
   let hints := sourceHints f.first
-  let flags : Flags := { ambient := kind.ambient, possiblyContainsDynamicImport := hints.dynamic,
-    possiblyContainsImportMeta := hints.meta }
+  let flags : Flags :=
+    { ambient := kind.ambient
+      possiblyContainsDynamicImport := hints.dynamic
+      possiblyContainsImportMeta := hints.importMeta }
   let list : Initial.Items Node := ⟨⟨0, f.selected.stop⟩, f.statements, false⟩
   .mk ⟨0, src.length⟩ .sourceFile (.many list (.child f.eof .nil)) flags
 
@@ -45,7 +47,7 @@ theorem SourceFile.reachable (f : SourceFile src kind) (n : Node) :
       (∃ e ∈ f.selected.items, n ∈ e.node.preorder) ∨ n = f.eof := by
   rw [Node.preorder_eq, f.children]
   have he : f.eof.preorder = [f.eof] := by rw [Node.preorder_eq]; rfl
-  simp [he]
+  simp [he, List.flatMap_map]
 
 theorem SourceFile.replay (f : SourceFile src kind) :
     Initial.replay src 0 (f.trace.tokens.map Token.goal) kind.mode = some f.trace.tokens :=

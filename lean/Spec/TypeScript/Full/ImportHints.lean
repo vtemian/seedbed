@@ -5,11 +5,11 @@ namespace Spec.TypeScript.Full
 
 structure ImportHints where
   dynamic : Bool := false
-  meta : Bool := false
+  importMeta : Bool := false
   deriving DecidableEq, Repr
 
 def ImportHints.merge (a b : ImportHints) : ImportHints :=
-  ⟨a.dynamic || b.dynamic, a.meta || b.meta⟩
+  ⟨a.dynamic || b.dynamic, a.importMeta || b.importMeta⟩
 
 private def deferCall (src : Source) (mode : Mode) (stop : Nat) : Bool :=
   match Initial.scan src stop .normal mode with
@@ -21,7 +21,7 @@ def Node.importHints (src : Source) (mode : Mode) : Node → ImportHints
   | .mk span .metaProperty (.token keyword _ (.child name .nil)) _ =>
     if keyword != .kwImport then {}
     else if name.identifierIs src "defer" then { dynamic := deferCall src mode span.stop }
-    else { meta := true }
+    else { importMeta := true }
   | _ => {}
 
 private def importDot (pos : Nat) : List Token → Bool
@@ -69,5 +69,6 @@ theorem sourceHints_append (xs ys : List (FirstElement src kind)) :
       rw [List.foldl_cons, ih, ImportHints.merge_assoc]
       conv => rhs; arg 2; rw [sourceHints, List.foldl_cons, he, ih]
   rw [sourceHints, List.foldl_append, aux]
+  rfl
 
 end Spec.TypeScript.Full

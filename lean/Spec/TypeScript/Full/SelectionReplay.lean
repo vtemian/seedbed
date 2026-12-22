@@ -15,7 +15,7 @@ theorem Picks.segment (h : Picks again pos cursor items stop eof) :
     rw [← start]
     exact e.segment.append ih
 
-theorem Picks.eof (h : Picks again pos cursor items stop eof) :
+theorem Picks.scannedEof (h : Picks again pos cursor items stop eof) :
     Initial.scan src stop .normal kind.mode = .ok eof ∧ eof.kind = .eof := by
   induction h with
   | finish hs he => exact ⟨hs, he⟩
@@ -24,7 +24,7 @@ theorem Picks.eof (h : Picks again pos cursor items stop eof) :
 theorem Selected.replay (s : Selected again pos cursor) :
     Initial.replay src pos (((s.items.flatMap fun e => e.trace.tokens) ++ [s.eof]).map Token.goal)
       kind.mode = some ((s.items.flatMap fun e => e.trace.tokens) ++ [s.eof]) :=
-  s.valid.segment.finish s.valid.eof.1 s.valid.eof.2
+  s.valid.segment.finish s.valid.scannedEof.1 s.valid.scannedEof.2
 
 theorem Selected.rebuild (s : Selected again 0 cursor) :
     Spec.TypeScript.rebuild src ((s.items.flatMap fun e => e.trace.tokens) ++ [s.eof]) = src :=
