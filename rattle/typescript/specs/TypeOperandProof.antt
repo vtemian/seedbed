@@ -7,8 +7,8 @@ from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, T
 from Rattle.seedbed_typescript.specs.LoopProof use Loop
 from Rattle.seedbed_typescript.specs.UnionProof 256 use Operand
 use Rattle.seedbed_typescript.specs.Modules as forms
-use Rattle.seedbed_typescript.specs.TypeSuffixProof as suffix
-use Rattle.seedbed_typescript.specs.InferProof as infer
+use Rattle.seedbed_typescript.specs.TypeSuffixProof 256 as suffix
+use Rattle.seedbed_typescript.specs.InferProof 256 as infer
 use Rattle.seedbed_typescript.specs.LoopProof as loops
 use Rattle.seedbed_typescript.specs.Movement as move
 

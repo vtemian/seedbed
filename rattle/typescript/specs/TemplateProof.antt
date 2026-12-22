@@ -1,15 +1,16 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TemplateProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use
     Step, close, mark, TemplateToken, Rescan, TemplateSpan, TemplateIssue, TemplatePrefix, Template
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Types use Entry
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, node, seq, typed, Substituted, SpanCalls, TemplateCalls, TypeSpanCalls, TypeTemplateCalls
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call
 from Rattle.seedbed_typescript.specs.LoopProof use Same, Loop, next, done, fail, stuck
-use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.QuoteProof as quotes
 use Rattle.seedbed_typescript.specs.LoopProof as loops

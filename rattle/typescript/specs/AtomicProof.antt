@@ -5,12 +5,12 @@ from Rattle.seedbed_typescript.specs.Types use BaseStart, LiteralStart
 from Rattle.seedbed_typescript.specs.Links use Goal, Need, Atomic, AtomicCalls, Question
 from Rattle.seedbed_typescript.specs.Composition use Clause, Evidence
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.LiteralTypeProof as literal
+use Rattle.seedbed_typescript.specs.LiteralTypeProof 256 as literal
 use Rattle.seedbed_typescript.specs.NamedProof as named
-use Rattle.seedbed_typescript.specs.TemplateProof as template
+use Rattle.seedbed_typescript.specs.TemplateProof 256 as template
 use Rattle.seedbed_typescript.specs.PredicateProof as predicate
 use Rattle.seedbed_typescript.specs.ObjectTypeProof 256 as object
-use Rattle.seedbed_typescript.specs.TupleProof as tuple
+use Rattle.seedbed_typescript.specs.TupleProof 256 as tuple
 
 abbrev pub Raw : Clause
 Raw mode a b r = (d : Atomic a b r) × ((g : Goal) → Need (AtomicCalls d) g → Evidence mode g)

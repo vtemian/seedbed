@@ -33,7 +33,7 @@ use Rattle.seedbed_typescript.specs.SwitchProof 256 as switches
 use Rattle.seedbed_typescript.specs.FieldProof 256 as fields
 use Rattle.seedbed_typescript.specs.MemberProof 256 as members
 use Rattle.seedbed_typescript.specs.PropertyProof 256 as properties
-use Rattle.seedbed_typescript.specs.TemplateProof as templates
+use Rattle.seedbed_typescript.specs.TemplateProof 256 as templates
 use Rattle.seedbed_typescript.specs.NamespaceProof 256 as namespaces
 use Rattle.seedbed_typescript.specs.ClassProof 256 as classes
 use Rattle.seedbed_typescript.specs.ImportProof 256 as imports

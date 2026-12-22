@@ -1,10 +1,12 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod InferProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close
-from Rattle.seedbed_typescript.specs.Modules use EntityHead, InferBound, Infer
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, ConstraintCalls, InferCalls, constraint-body
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-use Rattle.seedbed_typescript.specs.Modules as forms
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
+from Rattle.seedbed_typescript.specs.OperandRules cap use InferBound, Infer
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ConstraintCalls, InferCalls, constraint-body
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.OperandRules cap as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 
