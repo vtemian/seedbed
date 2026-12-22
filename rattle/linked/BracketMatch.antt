@@ -1,0 +1,86 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, decide-eq_true, of_decide-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use closes-last-open
+from ml.SeedbedPython.Types use Lexer
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use access, vector_item, decrement
+from Rattle.seedbed_python.specs.Lookahead use Test, done, settle
+from Rattle.seedbed_python.specs.Operators use Closes
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from native.Decide use dec_le
+from native.List use get_elem?-eq-none
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run Bool-coded
+
+abbrev equal : Byte → Byte → Op
+equal y x = done (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x y).decide
+
+abbrev read : Lexer → Byte → Count → Op
+read s y j = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (access byte_code s.brackets j) (equal y)
+
+abbrev lookup : Lexer → Byte → Op
+lookup s y = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.depth one) (read s y)
+
+probe : (s : Lexer) (y : Byte) → Test (closes-last-open s y) (Closes (state s) (byte y))
+probe s y =
+    let d = count s.depth in
+    let n = count (Vec-len ⦃cα = byte_code⦄ s.brackets) in
+    let len = vector_size byte_code byte s.brackets in
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    let p = Eqᵖ Count s.depth first in
+    let q = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con s.depth first in
+    let miss_op = done false in
+    let next = ite (Nat-Ltᵖ n d) ⦃h = Nat-dec_lt n d⦄ miss_op (lookup s y) in
+    elim (dec_le d 0) [
+      | yes empty ↦
+          let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con s.depth first (grind only empty) in
+          (false, ite-eq_left p q (≡ᵖ_intro Count s.depth first eq) Op c miss_op next, grind only empty)
+      | no pos ↦
+          let start = ite-eq_right p q (λ a. absurd (grind only (pos,
+              ap count (≡ᵖ_elim Count index_code s.depth first a)))) Op c miss_op next in
+          elim (dec_le d n) [
+            | no stale ↦
+                let miss = get_elem?-eq-none (state s).brackets {n = d - 1} (grind only (len, stale)) in
+                (false, start ∙ ite-eq_left (Nat-Ltᵖ n d) (Nat-dec_lt n d)
+                    (to_lt n d (grind only stale)) Op c miss_op (lookup s y), grind only miss)
+            | yes live ↦
+                let step = ite-eq_right (Nat-Ltᵖ n d) (Nat-dec_lt n d)
+                    (λ h. absurd (grind only (live, from_lt n d h))) Op c miss_op (lookup s y) in
+                let j = decrement s.depth (grind only pos) in
+                let x = vector_item byte_code byte s.brackets j.0 (grind only (j.2, live, pos, len)) in
+                let eq = advance index_code Bool-coded _ j.0 (read s y) j.1 ∙
+                    advance byte_code Bool-coded _ x.0 (equal y) x.1 in
+                let a = Eqᵖ Byte x.0 y in
+                let b = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x.0 y in
+                (b.decide, start ∙ step ∙ eq,
+                    (λ h. grind only (pos, j.2, x.2, ap byte (≡ᵖ_elim Byte byte_code x.0 y (of_decide-eq_true a b h))),
+                     λ h. decide-eq_true a b (≡ᵖ_intro Byte x.0 y
+                         (UScalar-eq_of_val_eq UScalarTy-U8-con x.0 y (grind only (j.2, x.2, h.1))))))
+          ]
+    ]
+
+abbrev pub Match : rt.lexer-Lexer → ℕ → Bool → Type 0
+Match old n b = (s : Lexer) (y : Byte) → old ≡ state s → n ≡ byte y → closes-last-open s y ≡ done b
+
+pub bracket_match : (old : rt.lexer-Lexer) (n : ℕ) (b : Bool) → ((b ≡ true) ↔ Closes old n) → Match old n b
+bracket_match old n b iff s y same key =
+    let a = settle (probe s y) b (subst (λ P. (b ≡ true) ↔ P) (λ i. Closes (same i) (key i)) iff) in
+    a.1 ∙ ap done (sym a.2)

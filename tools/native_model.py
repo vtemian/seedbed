@@ -2408,6 +2408,25 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def brackets(target):
+    paths(target, "lexer", "closes_last_open", "fn closes_last_open(state: &Lexer, closing: u8) -> bool",
+          "BracketMatch", "Match", "bracket_match", ("-then-depth-len",), ("state.now", "closing"))
+    args = ("state.old", "state.new", "kind", "closing")
+    signature = "(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>"
+    failed = "(grind only known.end-state, inl (grind default_tactic, known.end-state, refl))"
+    paths(target, "lexer", "open", "fn open" + signature, "Brackets", "Open", "open_model",
+          ("-then-depth-ge200",), args, recursive=True,
+          evidence={"-then-depth-ge200": failed,
+                    "": """(grind only known.emit.ensures.value,
+        inr (grind only known.if-depth-ge200.is, refl, grind default_tactic))"""})
+    paths(target, "lexer", "close", "fn close" + signature, "Brackets", "Close", "close_model",
+          ("-then-not-closes_last_open",), args, recursive=True,
+          witnesses=("closes_last_open.result", "closes_last_open.ensures.model"),
+          evidence={"-then-not-closes_last_open": failed,
+                    "": """(grind only known.emit.ensures.value,
+        inr (grind only known.if-not-closes_last_open.is, grind default_tactic, refl, grind default_tactic))"""})
+
+
 def lex_colon(target):
     paths(target, "lexer/interpolated_string", "lex_colon",
           "pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer)",
@@ -2595,7 +2614,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "OperatorTail", "Colon", "Exclamation", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "Colon", "Exclamation", "OperatorScan",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2753,6 +2773,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     newlines(target)
     lex_exclamation(target)
     lex_colon(target)
+    brackets(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

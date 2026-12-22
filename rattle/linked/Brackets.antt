@@ -1,0 +1,153 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Result use Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-open as opening, close, max_brackets, closes-last-open,
+    seedbed_python-lexer-emit as emit
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, TokenKind, LexError,
+    LexError-unmatched_bracket-con as mismatch, LexError-too_many_nested_brackets-con as deep
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.BracketMatch use Match
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op, write
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, token-TokenKind as tag, error-LexError as error
+from Rattle.seedbed_python.specs.Stack use store, stored, put, increment
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TokenChoice use resolve
+from Rattle.seedbed_python.specs.TokenWrite use written, room, Stable
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev Kind : Type 0
+Kind = rt.token-TokenKind
+
+abbrev pub Checked : (Lexer → TokenKind → Byte → Op) → State → State → Kind → ℕ → Native → Type 0
+Checked f old new t n r = Stable old new × (old.pos < 18446744073709551615 →
+    (s : Lexer) (k : TokenKind) (y : Byte) → old ≡ state s → t ≡ tag k → n ≡ byte y →
+    OnReturn code view (f s k y) (r, new))
+
+abbrev pub Open : State → State → Kind → ℕ → Native → Type 0
+Open = Checked opening
+
+abbrev pub Close : State → State → Kind → ℕ → Native → Type 0
+Close = Checked close
+
+abbrev pub bad : Lexer → LexError → Op
+bad s e = returned ⦃cα = code⦄ (failure e, s)
+
+pub failed : (s : Lexer) (e : LexError) (new : State) (r : Native) → new ≡ state s → r ≡ Err (error e) →
+    OnReturn code view (bad s e) (r, new)
+failed s e new r same err = exact code view (bad s e) (r, new) ((failure e, s), refl, λ i. (err i, same i))
+
+abbrev send : Lexer → TokenKind → Count → Op
+send s k j = write (emit s k j)
+
+abbrev move : Lexer → TokenKind → Op
+move s k = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.pos one) (send s k)
+
+finish : (mid new : State) (t : Kind) (r : Native) (s : Lexer) (k : TokenKind) → mid ≡ state s → t ≡ tag k →
+    mid.pos < 18446744073709551615 → r ≡ Ok tt → Emit mid new t (mid.pos + 1) → OnReturn code view (move s k) (r, new)
+unfolding Emit
+finish mid new t r s k st key small ok call z path =
+    let pos = ap (λ (a : State). a.pos) st in
+    let j = increment s.pos (grind only (pos, small, max64)) in
+    let eq = advance index_code code _ j.0 (send s k) j.1 in
+    written (emit s k j.0) s mid new r st ok (room s k j.0)
+        (λ can. exact Lexer-coded state _ new (call can s k j.0 st key (ap (λ i. i + 1) pos ∙ j.2)))
+        z (sym eq ∙ path)
+
+abbrev raised : State → ℕ → State
+raised old n = record old { depth = old.depth + 1; brackets = put old.brackets old.depth n }
+
+abbrev up : Lexer → TokenKind → Vec Byte → Count → Op
+up s k v d = move (record s { depth = d; brackets = v }) k
+
+abbrev push : Lexer → TokenKind → Vec Byte → Op
+push s k v = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.depth one) (up s k v)
+
+abbrev save : Lexer → TokenKind → Byte → Op
+save s k y = bind ⦃cα = Vec-coded ⦃cα = byte_code⦄⦄ ⦃cβ = code⦄ (store byte_code s.brackets s.depth y) (push s k)
+
+abbrev Opening : State → State → Kind → ℕ → Native → Type 0
+Opening old new t n r = ((200 ≤ old.depth) × (new ≡ old) × (r ≡ Err (rt.TooManyNestedBrackets old.pos))) ⊎
+    ((old.depth < 200) × (r ≡ Ok tt) × Emit (raised old n) new t (old.pos + 1))
+
+pub open_model : (old new : State) (t : Kind) (n : ℕ) (r : Native) → Stable old new × Opening old new t n r →
+    Open old new t n r
+unfolding max_brackets
+open_model old new t n r h =
+    (h.0, λ small s k y st key end z path.
+      let depth = ap (λ (a : State). a.depth) st in
+      let d = count s.depth in
+      let u = Nat-Leᵖ 200 d in
+      let v = Nat-dec_le 200 d in
+      let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+      let stop = bad s (deep s.pos) in
+      elim h.1 [
+        | inl full ↦
+            let eq = ite-eq_left u v ((le 200 d).2.1 (grind only (full.0, depth))) Op c stop (save s k y) in
+            failed s (deep s.pos) new r (full.1 ∙ st) (grind only (full.2, st)) z (sym eq ∙ path)
+        | inr ok ↦
+            let bound : d < 200 = grind only (depth, ok.0) in
+            let test = ite-eq_right u v (λ a. absurd (grind only (bound, (le 200 d).2.0 a))) Op c stop (save s k y) in
+            let b = stored byte_code byte s.brackets s.depth y (grind only (bound, max64)) in
+            let j = increment s.depth (grind only (bound, max64)) in
+            let eq = test ∙ advance (Vec-coded ⦃cα = byte_code⦄) code _ b.0 (push s k) b.1 ∙
+                advance index_code code _ j.0 (up s k b.0) j.1 in
+            let mid = record s { depth = j.0; brackets = b.0 } in
+            let same : raised old n ≡ state mid = (λ i. raised (st i) (end i)) ∙
+                (λ i. record (state s) { depth = j.2 i; brackets = b.2 i }) in
+            finish (raised old n) new t r mid k same key small ok.1 ok.2 z (sym eq ∙ path)
+      ])
+
+abbrev lowered : State → State
+lowered old = record old { depth = old.depth - 1 }
+
+abbrev down : Lexer → TokenKind → Count → Op
+down s k d = move (record s { depth = d }) k
+
+abbrev pop : Lexer → TokenKind → Op
+pop s k = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.depth one) (down s k)
+
+abbrev Closing : State → State → Kind → Native → Bool → Type 0
+Closing old new t r b = ((b ≡ false) × (new ≡ old) × (r ≡ Err (rt.UnmatchedBracket old.pos))) ⊎
+    ((b ≡ true) × (0 < old.depth) × (r ≡ Ok tt) × Emit (lowered old) new t (old.pos + 1))
+
+pub close_model : (old new : State) (t : Kind) (n : ℕ) (r : Native) (b : Bool) → Match old n b →
+    Stable old new × Closing old new t r b → Close old new t n r
+close_model old new t n r b matched h =
+    (h.0, λ small s k y st key end z path.
+      let test = closes-last-open s y in
+      let stop = bad s (mismatch s.pos) in
+      let eq = resolve code test (pop s k) stop {P = b ≡ true} (b, matched s y st end, (λ a. a, λ a. a)) in
+      elim h.1 [
+        | inl miss ↦
+            let reject : close s k y ≡ stop = eq false (grind only miss.0) in
+            failed s (mismatch s.pos) new r (miss.1 ∙ st) (grind only (miss.2, st)) z (sym reject ∙ path)
+        | inr ok ↦
+            let accept : close s k y ≡ pop s k = eq true (grind only ok.0) in
+            let j = decrement s.depth (grind only (st, ok.1)) in
+            let out = accept ∙ advance index_code code _ j.0 (down s k) j.1 in
+            let mid = record s { depth = j.0 } in
+            let same : lowered old ≡ state mid = ap lowered st ∙ (λ i. record (state s) { depth = j.2 i }) in
+            finish (lowered old) new t r mid k same key small ok.2 ok.3 z (sym out ∙ path)
+      ])

@@ -1576,6 +1576,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_bracket_stack_tracks_expected_closers_and_both_failures(self):
+        source = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        source.write_text(original)
+        native_model.brackets(self.root)
+        linked = source.read_text()
+        self.assertIn("bracketmatch.Match state.now closing result", linked)
+        for operation in ("Open", "Close"):
+            self.assertIn(f"brackets.{operation} state.old state.new kind closing result", linked)
+        proof = self.lib.read_text()
+        for name, early in (("open", "depth-ge200"), ("close", "not-closes_last_open"),
+                            ("closes_last_open", "depth-len")):
+            for suffix in ("", f"-then-{early}"):
+                self.assertIn(f"lexer-{name}-returns{suffix}-clause-model known", proof)
+        self.assertIn("known.closes_last_open.result known.closes_last_open.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
+
     def test_colon_compares_ordinary_lookahead_and_the_format_spec_transition(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()

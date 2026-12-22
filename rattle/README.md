@@ -1007,6 +1007,13 @@ single token. At field depth the lexer consumes only the colon and
 changes the top context to a format specification, leaving any equals
 sign for the next scan.
 
+`linked/BracketMatch.antt` compares the expected closing byte in the
+last live slot, including empty and out-of-range stacks.
+`linked/Brackets.antt` checks both ways of saving a closer, the limit
+of 200 open brackets, and the pop before token emission. A mismatch
+or a nesting error leaves the lexer unchanged and identifies the
+offending byte.
+
 `linked/ByteTests.antt` also checks all 256 entries of the identifier
 continuation table against the extracted lookup theorem.
 `linked/Utf8Bytes.antt` connects `payload` on bytes from 128 through 255
