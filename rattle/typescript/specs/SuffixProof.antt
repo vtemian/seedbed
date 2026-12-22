@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, refl, inl, inr, ◌<◌, ◌≡◌, ◌+◌, ◌⊎◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌+◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Identifier use Allowed, Decoded, Suffix, SuffixPrefix, begin, extend
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more, unique
 use Rattle.seedbed_typescript.specs.NameProof as names
@@ -32,3 +32,9 @@ pub suffix : {s : List ℕ} {jsx : Bool} {start i j : ℕ} → Suffix s start js
 suffix {s} {jsx} l u =
     unique {step = Step s jsx} {halt = Halt s jsx} (advance {s = s} {jsx = jsx}) (disjoint {s = s} {jsx = jsx})
         (rewind l.0 (done l.1)) (rewind u.0 (done u.1))
+
+pub bounds : {s : List ℕ} {jsx : Bool} {start stop : ℕ} →
+    SuffixPrefix s start jsx stop → start ≤ length s → start ≤ stop × stop ≤ length s
+bounds begin room = (grind, room)
+bounds (extend pre lt d _) room =
+    (grind only ((bounds pre room).0), utf8.inside d lt)

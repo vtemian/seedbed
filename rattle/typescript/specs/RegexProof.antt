@@ -1,8 +1,9 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌+◌, ◌⊎◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌+◌, ◌⊎◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Atoms use Pattern, RegexMove, Regex, slash, byte, closed, outside, unterminated
 from Rattle.seedbed_typescript.specs.Tokens use line
+from Rattle.seedbed_typescript.specs.Identifier use Suffix
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more, unique
 from Rattle.seedbed_typescript.specs.TerminalProof use Unique
 use Rattle.seedbed_typescript.specs.Movement as move
@@ -69,3 +70,13 @@ regex a b c _ _ (closed {stop = x} l _ h p d) (closed u _ k q e) =
     let eq = boundary l (inr (h, refl, refl)) u (inr (k, refl, refl)) in
     let end = flags.suffix p (rw eq q) in
     (move.emit {a = literal a x} {b = b} {c = c} {k = 14} d (rw end e), refl)
+
+after-slash : {s : List ℕ} {a i : ℕ} {inside escaped : Bool} → Pattern s a i inside escaped → a < i
+after-slash (slash _) = grind
+after-slash (byte d _ _ _) = grind only (after-slash d)
+
+pub bounds : {s : List ℕ} {a i stop : ℕ} →
+    Pattern s a i false false → i < length s → Suffix s (i + 1) false stop → a < stop × stop ≤ length s
+bounds pattern lt suffix =
+    let end = flags.bounds suffix.0 (grind only (lt)) in
+    (grind only (after-slash pattern, end.0), end.1)
