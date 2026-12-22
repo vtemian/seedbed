@@ -186,6 +186,18 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const lessSlash = ['x = a</b/;', 'x = a</b/.source;', 'const a = b</c/g;', 'x = a<// comment\nb;',
+      'x = a </b/;', 'x = a</x/.test(b);', 'x = a</[a-z]/;', 'a</b/;', 'f(a</b/);', 'let x = (a</b/);']
+    const comparison = ['x = a</*c*/ b;', 'x = a< /b/;', 'x = a<\n/b/.x;', 'x = a < /b/;']
+    for (const ext of ['.ts', '.tsx']) {
+      lessSlash.forEach((v, j) => example('less-slash-' + j, v, Number(ext === '.tsx'), ext))
+      comparison.forEach((v, j) => example('less-than-' + j, v, 0, ext))
+    }
+    const closeSlash = ['x = a</foo/>;', 'x = a</foo>;', 'x = a</;', 'const x = <C>{a</b/}</C>;',
+      'const x = <C v={a</b/}/>;', 'const x = <C>{foo</C>;', 'const x = <C v={foo</C></C>;']
+    closeSlash.forEach((v, j) => example('closing-slash-' + j, v, 1, '.tsx'))
+    example('less-jsx-space', 'const x = <C>{a< /b/}</C>;', 0, '.tsx')
+    example('less-jsx-comment', 'const x = <C>{a</*x*/b}</C>;', 0, '.tsx')
     const privateBase = ['a', '(a?.b)', 'a.b', 'a.#f', 'a!.b', 'a[b?.c]', 'f(a?.b)',
       'f(a?.b, x)', '(a?.b)?.c!`x`', 'a?.b!`x`', 'a?.b!!`x`',
       'new C(a?.b)', 'tag`${a?.b}`', '(a?.b!)()', 'a().b!()', '(a?.b).c',

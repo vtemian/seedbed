@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 277 |
+| Total with postcondition | 278 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 277 |
+| All | 278 |
 
 ## Grammar obligations
 
@@ -229,7 +229,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
-**Total with postcondition** — `suffix`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `child_error`, `children`, `same_spelling`, `same_tag`, `closing_name`, `jsx_type_error`, `parse_jsx`
+**Total with postcondition** — `suffix`, `closing_slash`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `child_error`, `children`, `same_spelling`, `same_tag`, `closing_name`, `jsx_type_error`, `parse_jsx`
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 

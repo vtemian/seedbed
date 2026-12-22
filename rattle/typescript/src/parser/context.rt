@@ -4,6 +4,7 @@ use crate::lexer::{marker, wide_space};
 use crate::name::{allowed, decode, escaped};
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -26,6 +27,15 @@ fn suffix(s: &[u8], start: usize, jsx: bool) -> usize
         i += width;
     }
     i
+}
+
+#[total]
+pub(super) fn closing_slash(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ClosingSlash p.now }
+{
+    let i = p.token.end;
+    p.tsx && p.at(LESS_THAN) && i < p.source.len()
+        && byte_at(p.source, i) == b'/' && byte_at(p.source, i + 1) != b'*'
 }
 
 #[total]

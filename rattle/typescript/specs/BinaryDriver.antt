@@ -1,10 +1,11 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
     ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod BinaryDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use enter, Skip, Emit, mark, close
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
 from Rattle.seedbed_typescript.specs.Greater use longest
 from Rattle.seedbed_typescript.specs.Roots use Builds, Binary
 from Rattle.seedbed_typescript.specs.BinaryRules cap use
@@ -92,9 +93,21 @@ right min next a p q lt pre op mid strict (x, Ok _, child, body, _) =
         (λ progress. (pair pre.0 op (project child) refl progress,
             λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r child ]))
 
-test : (k rank min : ℕ) (no-in line : Bool) →
-    Continues k rank min no-in line ⊎ ¬ (Continues k rank min no-in line)
-test k rank min no-in line = grind
+test : (p : Parser) (rank min : ℕ) →
+    let eligible = Continues p.token.kind rank min p.no_in p.line × ¬ (ClosingSlash p) in
+    eligible ⊎ ¬ eligible
+test p rank min =
+    let close : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    elim close [
+      | inl yes-close ↦ inr (λ d. d.1 yes-close)
+      | inr ordinary ↦
+          let eligible = Continues p.token.kind rank min p.no_in p.line in
+          let cases : eligible ⊎ ¬ eligible = grind only (ordinary) in
+          elim cases [
+            | inl op ↦ inl (op, ordinary)
+            | inr stop ↦ inr (λ d. stop d.0)
+          ]
+    ]
 
 step : (min : ℕ) (a p : Parser) → a.depth < cap → Open min a p →
     Entries (cost cap 0 a) → Binaries (cost cap 0 a) → Next min a p
@@ -103,7 +116,7 @@ step min a p lt pre types binaries =
     let op = scanned.0 in
     let d = scanned.1 in
     let k = op.token.kind in
-    let cases = test k (precedence k) min op.no_in op.line in
+    let cases = test op (precedence k) min in
     elim cases [
       | inr stop ↦
           let full = frame.compose (enter a) p op pre.2 d.1 in
@@ -111,7 +124,7 @@ step min a p lt pre types binaries =
           inl (b, Ok tt, node (done pre.0 (op, d.0, stop, grind only ((full.3 refl).0))) pre.1,
               (frame.nested cap a op (Ok tt) lt full).0, λ _. d.2)
       | inl eligible ↦
-          let kind : 1 < k = grind only (eligible.0) in
+          let kind : 1 < k = grind only (eligible.0.0) in
           let width = d.3.0.0.4 kind in
           let choice : ((k ≡ 130) ⊎ (k ≡ 152)) ⊎ (¬ (k ≡ 130) × ¬ (k ≡ 152)) = grind only (kind) in
           elim choice [

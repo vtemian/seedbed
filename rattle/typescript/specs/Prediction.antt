@@ -7,6 +7,7 @@ from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Emit, Reject
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Names use ModuleName
+from native.List use get_or
 
 pub data Steps (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
     here : Steps s first 0 first
@@ -18,6 +19,12 @@ Nth p n k = (t : Token) × Steps p.source.now p.token n t × t.kind ≡ k
 
 abbrev pub Name : ℕ → Type 0
 Name k = (k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)
+
+abbrev pub ClosingSlash : Parser → Type 0
+ClosingSlash p =
+    let i = p.token.end in
+    p.tsx ≡ true × p.token.kind ≡ 30 × i < length p.source.now ×
+    get_or p.source.now i 0 ≡ 47 × ¬ (get_or p.source.now (i + 1) 0 ≡ 42)
 
 abbrev pub Operand : Parser → Bool → Type 0
 Operand a result =

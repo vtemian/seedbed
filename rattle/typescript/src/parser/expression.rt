@@ -285,7 +285,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
         rescan_greater(p);
         let op = p.kind();
         let rank = precedence(op);
-        if !continues(op, rank, min, p.no_in, p.line) {
+        if !continues(op, rank, min, p.no_in, p.line) || closing_slash(p) {
             break;
         }
         if op == AS_KW || op == SATISFIES_KW {

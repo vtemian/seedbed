@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.Roots use Builds, Unary
 from Rattle.seedbed_typescript.specs.UnaryRules cap use Derive, Enter
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
 from Rattle.seedbed_typescript.specs.Greater use longest
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unary-expression, typed, rejected-infix, precedence as infix-goal
 
@@ -23,7 +24,7 @@ Scan a b =
 abbrev pub Eligible : ℕ → Parser → Type 0
 Eligible limit p =
     let k = p.token.kind in
-    Continues k (precedence k) limit p.no_in p.line
+    Continues k (precedence k) limit p.no_in p.line × ¬ (ClosingSlash p)
 
 abbrev pub Begin : Parser → Parser → Type 0
 Begin a b =
