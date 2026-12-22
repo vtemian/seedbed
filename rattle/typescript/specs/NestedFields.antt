@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
+from Rattle.seedbed_typescript.specs.StatementAction use Series, start, step
+from Rattle.seedbed_typescript.specs.Forest use View, Means, add, nil
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode
+from Rattle.seedbed_typescript.specs.BlockFields use Result, visible
+from Rattle.seedbed_typescript.specs.FileAction use Program
+
+pub subrun : {cap : ℕ} {g k : Goal} {d : Run cap g} → Visit cap g d k → Run cap k
+subrun {d = d} here = d
+subrun (down _ path) = subrun path
+
+abbrev pub Seen : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Goal → Type 0
+Seen start _ = ⊥
+Seen {cap} (step {a} {b} pre d _ _ _ _) k =
+    Seen pre k ⊎ Visit cap (statement true a b (Ok tt)) d.1 k
+
+pub extract : {cap : ℕ} {a b : Parser} {v : View} (xs : Series cap a b v) (g : Goal) → Seen xs g → Run cap g
+extract start _ bad = absurd bad
+extract (step pre _ _ _ _ _) g (inl earlier) = extract pre g earlier
+extract (step _ _ _ _ _ _) _ (inr path) = subrun path
+
+abbrev pub Blocks : List ℕ → Bool → View → Type 0
+Blocks s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (block a b (Ok tt)) → Preserves b.nodes (encode tree []) →
+    (v : View) × Result cap a b v × Means (encode tree []) (length a.nodes) (length b.nodes)
+        (add nil 242 a.token.start b.end v)
+
+pub blocks : {s : List ℕ} {tsx : Bool} {tree : View} → Blocks s tsx tree
+blocks {tree = tree} cap p a b path = visible cap {tree = tree} (extract p.5 (block a b (Ok tt)) path)

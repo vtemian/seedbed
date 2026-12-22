@@ -64,8 +64,14 @@ guarantees. Contextual scans use the source at the parser’s restart
 position. The parser does not take a precomputed token vector.
 
 The nested view distinguishes ordered children, binary operand roles
-and the fields of top-level
-`for` statements. Other field roles remain open. Language coverage
+and the fields of `for` statements in the file and in retained blocks.
+[NestedFields](specs/NestedFields.antt) follows calls from the actual
+file derivation to a successful block at any depth. When the block's
+output is a prefix of the final rows, [BlockFields](specs/BlockFields.antt)
+identifies its exact subtree, closing delimiter and ordered statement
+fields. Changing the required closing token to an opening brace broke
+the proof. The prefix condition excludes discarded speculative rows.
+Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
 
