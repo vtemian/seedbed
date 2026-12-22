@@ -79,6 +79,7 @@ pub mod Signatures
 pub mod Declarations
 pub mod Methods
 pub mod Loops
+pub mod ArrowRules
 pub mod Arrows
 pub mod Assignments
 pub mod Links
@@ -212,4 +213,5 @@ pub mod ConstraintReplay
 pub mod GenericReplay
 pub mod CallableReplay
 pub mod HeaderReplay
+pub mod ArrowReplay
 pub mod Induction

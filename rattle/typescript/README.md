@@ -683,6 +683,11 @@ failure was ordinary broke replay.
 see the selected async and generator flags. Return annotations see the restored outer
 context, including the export adjustment. All three child calls survive replay.
 
+[ArrowReplay](specs/ArrowReplay.antt) preserves both the signature and the arrow
+decision. A speculative signature failure can roll back only with evidence that its
+code differs from 2321. Replacing the rejected signature call with an empty set
+of child calls failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
