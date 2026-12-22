@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 338 alternatives.
+`Spec.TypeScript.Full.grammar` defines 341 alternatives.
 These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -158,7 +158,7 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
-intersections, unions, conditional types, `infer`, constructor types, type predicates,
+intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
 return annotations, formal parameters,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Seventeen alternatives have both initial and full bodies.
@@ -170,8 +170,8 @@ grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods and accessors.
 The type inventory separates the initial `type.number` and `type.reference`
-from the full grammar's `type.conditional` and `type.constructor` entries. It tracks the eleven
-primitive keywords, signed and unsigned literal types, qualified names,
+from the full grammar's `type.conditional`, `type.function` and `type.constructor` entries.
+It tracks the eleven primitive keywords, signed and unsigned literal types, qualified names,
 type arguments and parameters, queries, prefix and postfix operators,
 intersections, unions, inference and conditional types. Distinguish the
 dot in `A.B` from the dot before type arguments in `A.<T>`. Only the
@@ -901,6 +901,19 @@ one child. For `-1n` that child is a prefix expression with a BigInt
 operand. Template literal types without substitutions keep invalid escapes.
 The type probes check complete subtrees, token traces and marks inside
 ordinary declarations, loops and async generators.
+
+`Full.functionType` accepts a leading type parameter list or a
+parenthesized signature. After `(`, either `)` or `...` commits to a
+signature. After `this` or a binding name, the deciding tokens are
+`:`, `,`, `?`, `=` or a closing parenthesis followed by `=>`.
+A line break before the arrow is allowed. The lookahead parses a
+binding pattern speculatively. In `([T?])` it fails and leaves the
+grouped tuple type intact. In `([x]) => T` only the committed parse
+contributes a binding pattern to the trace.
+In `f<<T>(x:T)=>T>(g)` the type argument list opens under the type
+delimiter goal and the inner type parameter list opens under the
+normal goal. The compiler can omit the first `<` in its children.
+Check the full `<<` spelling and require both tokens in the trace.
 
 `Full.constructorType` recognizes `new` and `abstract new` before the
 conditional type grammar. The two words may cross a line break.

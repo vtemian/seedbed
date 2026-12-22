@@ -66,9 +66,10 @@ theorem thisType_result :
 
 theorem typeRule_result :
     eval src call ctx pos typeRule =
-      choiceReply (markReply .type "constructor" pos (call .constructor_type (ctx.enter .type) pos))
-        (markReply .type "conditional" pos (call .conditional_type (ctx.enter .type) pos)) := by
+      choiceReply (markReply .type "function" pos (call .function_type (ctx.enter .type) pos))
+        (choiceReply (markReply .type "constructor" pos (call .constructor_type (ctx.enter .type) pos))
+          (markReply .type "conditional" pos (call .conditional_type (ctx.enter .type) pos))) := by
   rw [typeRule, eval_within, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
-    eval_tag, ite_eq_left (by rfl), eval_ref]
+    eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_tag, ite_eq_left (by rfl), eval_ref]
 
 end Spec.TypeScript.Full

@@ -56,6 +56,7 @@ def grammar : Grammar Value
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
   | .type => some typeRule
+  | .function_type => some functionType
   | .constructor_type => some constructorType
   | .conditional_type => some conditionalType
   | .union_type => some unionType
@@ -176,7 +177,7 @@ def ranks : Ranks where
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
-    | .type_predicate | .modifier_list => 1
+    | .type_predicate | .modifier_list | .function_type => 1
     | .type_parameter | .parameter => 2
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2

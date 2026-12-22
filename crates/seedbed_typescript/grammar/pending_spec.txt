@@ -4,8 +4,6 @@ concise_body.block
 decorator.at
 decorator_expression.operand
 decorator_list.decorators
-function_type.generic
-function_type.parenthesized
 jsdoc_function_type.reference
 jsdoc_function_type.signature
 jsdoc_namepath_type.module
@@ -22,6 +20,5 @@ primary_type.jsdoc_function
 property.getter
 property.method
 property.setter
-type.function
 type_member_terminator.comma
 type_member_terminator.semicolon

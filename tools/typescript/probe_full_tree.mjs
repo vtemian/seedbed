@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { projectKind } from './kinds.mjs'
 import { parse, ts } from './oracle.mjs'
-import { compareTrace, scannerDiagnostics, sourceChildren, tokenName } from './scanner.mjs'
+import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { syntaxKeys } from './tree.mjs'
 
@@ -202,13 +202,18 @@ function typeEnd(file, node) {
   return node.getChildren(file).find(c => c.kind === k.GreaterThanToken).end
 }
 
+function splitTypeOpen(n, index, children) {
+  return n.kind === k.SyntaxList && n.pos === n.parent.typeArguments?.pos && children?.[index - 1]?.end < n.pos
+}
+
+const genericFunctionCall = 'f<<T>(x:T)=>T>(g)'
 const splitCalls = ['as(number)', 'satisfies(T)']
 const missingTypedPairs = new Set(['.ts', '.tsx'].flatMap(ext =>
   ['as', 'satisfies'].flatMap(word => infix.flatMap(op => {
     const asserted = op === '&' || op === '|' ? `(a ${word} 0)` : `a ${word} 0`
     return [`${asserted} ${op} c${ext}`, `a ${op} b ${word} 0${ext}`]
   }))))
-const missingExpressions = new Set([...expressionIds, 'loop', 'split', ...splitCalls].flatMap(id =>
+const missingExpressions = new Set([...expressionIds, 'loop', 'split', ...splitCalls, genericFunctionCall].flatMap(id =>
   assertionMarks.includes(id) ? [id + '.ts'] : [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   const file = parse(name, text)
@@ -268,19 +273,21 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
       : implicitBase(n.parent) ? 'optional_chain' : 'left_hand_side'
     const genericChain = n.parent.typeArguments && (suffix === 'optional_suffix' || suffix === 'optional_chain')
     if (n.parent.typeArguments) {
-      if (n.kind === k.LessThanToken) {
+      const gap = splitTypeOpen(n, index, siblings)
+      if (n.kind === k.LessThanToken || gap) {
+        const start = gap ? siblings[index - 1].end : n.pos
         const end = typeEnd(file, n.parent)
         if (genericChain) {
           assert.ok(ts.isCallExpression(n.parent) || ts.isTaggedTemplateExpression(n.parent), text)
           const prefix = n.parent.questionDotToken ? 'optional_suffix.generic_' : 'optional_chain.'
-          mark(prefix + (call ? 'call' : 'tagged'), n.pos, n.parent.end)
+          mark(prefix + (call ? 'call' : 'tagged'), start, n.parent.end)
         } else {
           const rule = ts.isNewExpression(n.parent) ? 'member_expression' : suffix
-          mark(rule + '.instantiation', n.pos, end)
+          mark(rule + '.instantiation', start, end)
         }
-        mark('type_arguments_in_expression.list', n.pos, end)
+        mark('type_arguments_in_expression.list', start, end)
         goals.push('typeDelimiter')
-        return
+        if (!gap) return
       }
       if (n.kind === k.SyntaxList && n.pos === n.parent.typeArguments.pos) return visitType(n)
       if (n.kind === k.GreaterThanToken) {
@@ -401,6 +408,7 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   if (!file.isDeclarationFile) {
     const ext = name.slice(name.lastIndexOf('.'))
     missingTypedPairs.delete(text + ext)
+    if (text === genericFunctionCall) missingExpressions.delete(text + ext)
     for (const [id] of expected) missingExpressions.delete(id + ext)
     if (loop) missingExpressions.delete('loop' + ext)
     if (split) missingExpressions.delete(splitId + ext)
@@ -653,6 +661,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'type.constructor', 'constructor_type.new', 'constructor_type.abstract', 'constructorGeneric',
   'constructorEmpty', 'constructorEscape', 'constructorAlias',
+  'type.function', 'function_type.generic', 'function_type.parenthesized', 'functionAlias', 'splitTypeOpen',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'primary_type.this_predicate', 'type_predicate.this', 'primary_type.asserts',
   'type_or_predicate.type', 'type_or_predicate.predicate', 'type_predicate.name', 'nestedPredicate',
@@ -757,7 +766,8 @@ assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join('
 
 function typeGoals(file, root, mark = () => {}) {
   const goals = []
-  function visit(n) {
+  function visit(n, index, children) {
+    if (splitTypeOpen(n, index, children)) goals.push('typeDelimiter')
     if (ts.isQualifiedName(n.parent) && n === n.parent.right) mark('property_access.name', n.pos, n.end)
     if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
     else if (ts.isJSDocNullableType(n) && n.postfix === false) {
@@ -765,7 +775,7 @@ function typeGoals(file, root, mark = () => {}) {
       visit(n.type)
     } else if (ts.isRegularExpressionLiteral(n)) goals.push('regex')
     else if (ts.isToken(n)) {
-      const open = n.kind === k.LessThanToken && !ts.isConstructorTypeNode(n.parent)
+      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent)
       goals.push(open || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
   }
@@ -811,23 +821,31 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     assert.equal(start, n.end, text)
   }
-  function constructorType(n) {
-    range('type.constructor', n.pos, n.end)
-    range(n.modifiers ? 'constructor_type.abstract' : 'constructor_type.new', n.pos, n.end)
-    if (ts.isTypeAliasDeclaration(n.parent)) cover('constructorAlias')
+  function callableType(n) {
+    const constructor = ts.isConstructorTypeNode(n)
+    const rule = constructor ? 'constructor' : 'function'
+    const label = constructor ? (n.modifiers ? 'abstract' : 'new') : (n.typeParameters ? 'generic' : 'parenthesized')
+    range('type.' + rule, n.pos, n.end)
+    range(rule + '_type.' + label, n.pos, n.end)
+    if (ts.isTypeAliasDeclaration(n.parent)) cover(rule + 'Alias')
     const children = n.getChildren(file)
-    const keyword = children[n.modifiers ? 1 : 0]
-    if (n.modifiers) {
-      assert.deepEqual(n.modifiers.map(m => m.kind), [k.AbstractKeyword], text)
-      assert.deepEqual([n.modifiers.pos, n.modifiers.end], [n.pos, keyword.pos], text)
+    let start = n.pos
+    if (constructor) {
+      const keyword = children[n.modifiers ? 1 : 0]
+      assert.equal(keyword.kind, k.NewKeyword, text)
+      if (n.modifiers) {
+        assert.deepEqual(n.modifiers.map(m => m.kind), [k.AbstractKeyword], text)
+        assert.deepEqual([n.modifiers.pos, n.modifiers.end], [n.pos, keyword.pos], text)
+      }
+      start = keyword.end
     }
     const [open, , close, arrow] = children.slice(-5)
-    assert.deepEqual([keyword.kind, open.kind, close.kind, arrow.kind],
-      [k.NewKeyword, k.OpenParenToken, k.CloseParenToken, k.EqualsGreaterThanToken], text)
+    assert.deepEqual([open.kind, close.kind, arrow.kind],
+      [k.OpenParenToken, k.CloseParenToken, k.EqualsGreaterThanToken], text)
     if (n.typeParameters) {
-      cover(n.typeParameters.length ? 'constructorGeneric' : 'constructorEmpty')
-      expected.push(...typeParameterMarks(file, view, n, keyword.end, open.pos, cover))
-    } else assert.equal(keyword.end, open.pos, text)
+      cover(rule + (n.typeParameters.length ? 'Generic' : 'Empty'))
+      expected.push(...typeParameterMarks(file, view, n, start, open.pos, cover))
+    } else assert.equal(start, open.pos, text)
     assert.deepEqual([n.parameters.pos, n.parameters.end], [open.end, close.pos], text)
     range('parameter_list.parameters', open.pos, close.end)
     for (const p of n.parameters) expected.push(...parameterMarks(file, view, p, 0, false, cover))
@@ -836,7 +854,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     expected.push(...typeMarks(file, view, n.type, cover, true))
   }
   function visit(n) {
-    if (ts.isConstructorTypeNode(n)) return constructorType(n)
+    if (ts.isFunctionOrConstructorTypeNode(n)) return callableType(n)
     range('type.conditional', n.pos, n.end)
     const check = ts.isConditionalTypeNode(n) ? n.checkType : n
     range('conditional_type.union', check.pos, check.end)
@@ -1024,6 +1042,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       entity(name)
       if (dot) range('entity_name.type_dot', name.end, dot.end)
       if (n.typeArguments) {
+        if (children.some(splitTypeOpen)) cover('splitTypeOpen')
         range(query ? 'type_query.arguments' : 'type_reference.arguments', end, n.end)
         range('type_arguments.list', end, n.end)
         for (const arg of n.typeArguments) {
@@ -1049,8 +1068,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
   }
   if (returnType) {
-    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionTypeNode(node.parent) ||
-      ts.isConstructorTypeNode(node.parent), text)
+    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent), text)
     const mask = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
     const named = ts.isTypePredicateNode(node) && !node.assertsModifier && ts.isIdentifier(node.parameterName)
     const active = named ? node.parent.flags & mask : 0
@@ -1074,7 +1092,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   return expected
 }
 
-const missingFollows = new Set([...followLabels, 'miss', 1260, 1110, 1003, 1005]
+const missingFollows = new Set([...followLabels, 'miss', genericFunctionCall, 1260, 1110, 1003, 1005]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
@@ -1098,17 +1116,31 @@ function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   const formal = ts.isFunctionDeclaration(owner)
   const alias = ts.isTypeAliasDeclaration(owner)
   const children = owner.getChildren(file)
-  const [open, list, close] = children.slice(formal || alias ? children.indexOf(owner.name) + 1 : 1)
-  assert.deepEqual([open.kind, list.kind, close.kind], formal ? [k.OpenParenToken, k.SyntaxList, k.CloseParenToken] :
-    [k.LessThanToken, k.SyntaxList, k.GreaterThanToken], text)
+  const index = formal || alias ? children.indexOf(owner.name) + 1 : 1
+  const open = children[index]
+  const gap = splitTypeOpen(open, index, children)
+  const [list, close] = children.slice(gap ? index : index + 1)
+  assert.deepEqual([list.kind, close.kind], [k.SyntaxList, formal ? k.CloseParenToken : k.GreaterThanToken], text)
   const values = formal ? owner.parameters : alias ? owner.typeParameters : owner.typeArguments
-  assert.deepEqual([values.pos, values.end], [open.end, close.pos], text)
+  assert.deepEqual([values.pos, values.end], [list.pos, close.pos], text)
+  let start
+  if (gap) {
+    assert.ok(ts.isFunctionTypeNode(values[0]) && values[0].pos === list.pos, text)
+    assert.equal(view.offset(children[index - 1].end), pos, text)
+    const scan = scannerOracle(file, view)
+    start = view.offset(list.pos) - 1
+    assert.deepEqual(scan(pos, 'normal').split('\t').slice(0, 3), ['leftShift', String(start), String(start + 2)], text)
+    assert.deepEqual(trace[0], ['typeDelimiter', scan(pos, 'typeDelimiter')], text)
+  } else {
+    assert.equal(open.kind, formal ? k.OpenParenToken : k.LessThanToken, text)
+    assert.deepEqual([view.offset(open.pos), open.end], [pos, values.pos], text)
+    start = view.span(open)[0]
+    compareTrace(file, trace.slice(0, 1), open)
+  }
   const span = [view.offset(values.pos), view.offset(values.end)]
-  assert.deepEqual(args, { span: [view.span(open)[0], view.offset(close.end)], items: { span,
+  assert.deepEqual(args, { span: [start, view.offset(close.end)], items: { span,
     trailingComma: values.hasTrailingComma, values: values.map(n => projectFull(file, layouts, n)) } }, text)
   assert.equal(stop, view.offset(close.end), text)
-  assert.equal(view.offset(open.pos), pos, text)
-  compareTrace(file, trace.slice(0, 1), open)
   compareTrace(file, trace.slice(1, -1), list)
   compareTrace(file, trace.slice(-1), close)
   const first = formal || alias ? 'normal' : 'typeDelimiter'
@@ -1145,6 +1177,7 @@ for (const sample of expressionTypes) {
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
   const close = compareDelimited(file, view, owner, pos, sample)
+  if (text === genericFunctionCall) missingFollows.delete(text + ext)
   const label = typeFollow(file, close, loop)
   assert.equal(ts.isCallExpression(owner), label === 'call', text)
   assert.equal(ts.isTaggedTemplateExpression(owner), label === 'template', text)
@@ -1404,7 +1437,7 @@ function parameterMarks(file, view, p, flags, direct, cover) {
     if (p.questionToken) mark('parameter.optional', p.questionToken)
   }
   if (p.type) {
-    const inheritsBound = ts.isConstructorTypeNode(p.type) || ts.isInferTypeNode(p.type) ||
+    const inheritsBound = ts.isFunctionOrConstructorTypeNode(p.type) || ts.isInferTypeNode(p.type) ||
       ts.isTypeOperatorNode(p.type) || ts.isUnionTypeNode(p.type) || ts.isIntersectionTypeNode(p.type)
     const clear = YieldContext | AwaitContext | (inheritsBound ? 0 : ts.NodeFlags.DisallowConditionalTypesContext)
     assert.equal(p.type.flags, p.flags & ~clear, text)

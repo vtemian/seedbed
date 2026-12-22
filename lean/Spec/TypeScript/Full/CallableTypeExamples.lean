@@ -25,4 +25,27 @@ example : (match parsed "new /* */ X", parsed "new (x: T) /* */ ;", parsed "new 
     | .fail (.syntaxError 10), .fail (.syntaxError 17), .fail (.syntaxError 10) => true
     | _, _, _ => false) = true := by decide +kernel
 
+example : (match parsed "(T)", parsed "(T)\n=> U", parsed "(T?) /* */ ;" with
+    | .hit group 3 _, .hit fn 8 tr, .fail (.syntaxError 11) =>
+      group.kind == .parenthesizedType && fn.kind == .functionType &&
+      tr.tokens.map Token.kind == [.leftParen, .identifier, .rightParen, .arrow, .identifier] &&
+      tr.marks.take 3 == [⟨.type, "function", 0, 8⟩, ⟨.function_type, "parenthesized", 0, 8⟩,
+        ⟨.parameter_list, "parameters", 0, 3⟩]
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match parsed "<T,>(x:T)=> x is T" with
+    | .hit n 18 tr =>
+      n.children.map Node.kind == [.typeParameter, .parameter, .typePredicate] &&
+      tr.marks.take 3 == [⟨.type, "function", 0, 18⟩, ⟨.function_type, "generic", 0, 18⟩,
+        ⟨.type_parameters, "list", 0, 4⟩] &&
+      tr.marks.contains ⟨.signature_return, "arrow", 9, 18⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match parsed "([T?])", parsed "([x]) => T" with
+    | .hit group 6 _, .hit fn 10 tr =>
+      group.kind == .parenthesizedType && fn.kind == .functionType &&
+      tr.marks.filter (fun m => m.rule == .array_binding_pattern) ==
+        [⟨.array_binding_pattern, "brackets", 1, 4⟩]
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.CallableTypeExamples

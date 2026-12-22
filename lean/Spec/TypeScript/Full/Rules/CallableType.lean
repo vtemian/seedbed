@@ -29,4 +29,30 @@ def constructorType : Body .constructor_type Node :=
   .choice (constructorPart ⟨"new", by decide⟩ (.map (fun _ => none) .here))
     (constructorPart ⟨"abstract", by decide⟩ abstractModifier)
 
+def functionParameterStart : Body .function_type Token :=
+  let immediate : Body .function_type Token := .guard (fun _ t =>
+    t.kind == .rightParen || t.kind == .ellipsis) (.peek .normal)
+  let name : Body .function_type Unit := .choice (.map (fun _ => ()) (tok .kwThis))
+    (.map (fun _ => ()) (.ref .binding_name))
+  let suffix : Body .function_type Token := .guard (fun _ t =>
+    t.kind == .colon || t.kind == .comma || t.kind == .question || t.kind == .equal) (.peek .normal)
+  let arrow : Body .function_type Token := .map Prod.snd (.seq (tok .rightParen) (tok .arrow))
+  .choice immediate (.map Prod.snd (.seq name (.choice suffix arrow)))
+
+def functionTypeAhead : Body .function_type Unit :=
+  .look (.seq (tok .leftParen) functionParameterStart)
+
+def genericFunctionType : Body .function_type Node :=
+  .tag ⟨"generic", by decide⟩ (.mapWithContext (fun ctx (types, parameters, result) =>
+    Node.functionType ctx (some types) parameters result)
+    (.seq (.ref .type_parameters) (.cut callableTail)))
+
+def parenthesizedFunctionType : Body .function_type Node :=
+  .tag ⟨"parenthesized", by decide⟩ (.mapWithContext (fun ctx (_, parameters, result) =>
+    Node.functionType ctx none parameters result)
+    (.seq functionTypeAhead (.cut callableTail)))
+
+def functionType : Body .function_type Node :=
+  .choice genericFunctionType parenthesizedFunctionType
+
 end Spec.TypeScript.Full

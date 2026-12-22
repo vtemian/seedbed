@@ -39,7 +39,8 @@ def conditionalType : Body .conditional_type Node :=
     (.seq (.tag ⟨"union", by decide⟩ (.ref .union_type)) (opt conditionalTail))
 
 def typeRule : Body .type Node :=
-  .within .type (.choice (.tag ⟨"constructor", by decide⟩ (.ref .constructor_type))
-    (.tag ⟨"conditional", by decide⟩ (.ref .conditional_type)))
+  .within .type (.choice (.tag ⟨"function", by decide⟩ (.ref .function_type))
+    (.choice (.tag ⟨"constructor", by decide⟩ (.ref .constructor_type))
+      (.tag ⟨"conditional", by decide⟩ (.ref .conditional_type))))
 
 end Spec.TypeScript.Full

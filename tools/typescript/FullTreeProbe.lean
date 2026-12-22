@@ -240,6 +240,10 @@ private def typePrefixInputs : List String :=
 private def typePrefixErrors : List (String × Nat) :=
   ["f<!>(x)", "f<A[?]>(x)", "f<! | A>(x)", "f<?|>(x)"].map (·, 1110)
 
+private def functionTypeInputs : List String :=
+  ["f<<T>(x:T)=>T>(g)", "f<() => T>(g)", "f<(x)=>T>(g)", "f<(...args:T[])=>T>(g)",
+   "f<(x:T)=>x is T>(g)", "f<(x + y)>(g)", "f<(x)>+g"]
+
 private def constructorTypeInputs : List String :=
   ["f<new () => T>(x)", "f<abstract new<T>(x:T)=>T>(x)", "f<new<>(...x:T[])=>U>(x)",
    "f<new(x:T)=>x is T>(x)", "f<abstract<T>>(x)", "f<new F()>(x)", "f<abstract>+x"]
@@ -335,7 +339,8 @@ private def expressionCases : IO (Array Json) := do
         else
           compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
           typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
-          predicateInputs ++ tupleInputs ++ inferInputs ++ constructorTypeInputs ++
+          predicateInputs ++ tupleInputs ++ inferInputs ++ constructorTypeInputs ++ functionTypeInputs ++
+          ["x as () => T", "x satisfies <T>(x:T)=>T", "x as (x:T)=>x is T", "f?.<<T>(x:T)=>T>(g)"] ++
           ["x as new() => T", "x satisfies abstract new<T>(x:T)=>T", "x as abstract", "f?.<new() => T>(x)"] ++
           ["x as this is T", "x satisfies asserts this is T", "x as asserts x\nis T", "f?.<asserts x is T>(y)",
            "x as []", "x as [T?, ...U[]]", "x satisfies readonly [T, U]",
@@ -473,6 +478,7 @@ private def expressionCases : IO (Array Json) := do
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
   let typed := [("x as [T U]", 1005), ("x as [T,,U]", 1110), ("x satisfies [...]", 1110),
+                ("x as (x?)", 1005), ("x as (x:T) /*🍐*/ T", 1005), ("x as <T>()=>", 1110),
                 ("x as new /*🍐*/ T", 1005), ("x as new () /*🍐*/ T", 1005), ("x as n\\u0065w () => T", 1260),
                 ("x as this is", 1110), ("x as asserts x is", 1110), ("x as asserts #x", 18016),
                 ("x as [x:]", 1110), ("x satisfies [...x:]", 1110),
@@ -883,6 +889,19 @@ private def typeCases : IO (Array Json) := do
                    "? /*🍐*/ \n T", "!\nT", "(?)", "F<?, ?,>", "F<F<?>>", "A[? | B]", "?T?", "? if"]
   let prefixErrors := ["?", "!", "??", "?:", "A[?]", "?&", "?|", "??=", "**=", "???=",
                        "? /*🍐*/", "! /*π*/"].map (·, 1110)
+  let functionTypes :=
+    ["() => T", "(x)=>T", "(x)", "(x?)=>T", "(x,y:U,) => T", "(x)\n/*π*/=> T",
+     "(this:T,...xs:T[])=>T", "(x:T)=>x is T", "(x:T)=>asserts x is T", "(this:T)=>this is T",
+     "([x],{y})=>T", "({x})=>T", "([x])", "(x | y)", "<>()=>T", "<T extends U,>(x:T)=>T",
+     "<T extends U = V>(x?:T)=>F<T>", "<T extends () => U>(x:T)=>T", "F<<T>()=>U>",
+     "A extends () => T extends U ? X : Y ? B : C", "(x: () => T) => () => T", "new(x:()=>T)=>()=>T",
+     "(() => T)[]", "() => A | B", "A | (()=>T)", "(th\\u0069s)=>T", "(n\\u0075mber)=>T",
+     "(\\u{78}?:T)=>T", "(x /*🍐*/ : /*π*/ T) /*🍐*/ => /*π*/ U"]
+  let badFunctions :=
+    [("()", 1005), ("(x?)", 1005), ("(x,)", 1005), ("(x:T) /*🍐*/ ", 1005), ("(x: T => U", 1005),
+     ("(x:) => U", 1110), ("(x: T) =>", 1110), ("(x:T) => x is", 1110), ("(...)=>R", 1003),
+     ("<T> /*🍐*/ => U", 1005), ("<T>() /*🍐*/ T", 1005), ("<T,,U>()=>T", 1139),
+     ("(th\\u0069s)", 1260), ("(n\\u0075mber)", 1260), ("(x: n\\u0075mber)=>T", 1260)]
   let constructors :=
     ["new () => T", "new <>() => T", "new <T extends U>(x:T)=>T", "new <T extends keyof U>(x?:T)=>F<T>",
      "abstract new () => T", "abstract\nnew <T,>(this: T, ...args: U[]) => T", "abstract /*🍐*/ new /*π*/ <T>() => U",
@@ -977,6 +996,8 @@ private def typeCases : IO (Array Json) := do
             suffixes ++ prefixes ++ conditionals ++ inferred).map (·, 0) ++ badInfer ++ errors ++ missing ++ brackets ++
             groupedStarts ++ operands ++ escaped ++ queryErrors ++ suffixErrors ++ prefixErrors ++ conditionalErrors),
          ("let x:", ";", root, tuples.map (·, 0) ++ badTuples),
+         ("let x:", ";", root, functionTypes.map (·, 0) ++ badFunctions),
+         ("type F =", ";", root, [("<T>(x:T)=>T", 0), ("() => T", 0)]),
          ("let x:", ";", root, constructors.map (·, 0) ++ badConstructors),
          ("type C =", ";", root, [("abstract new<T>(x:T)=>T", 0), ("new()=>C", 0)]),
          ("let x:", ";", root, predicates.map (·, 0) ++ badPredicates),
@@ -1004,7 +1025,7 @@ private def typeCases : IO (Array Json) := do
            ("keyof typeof yield.await[]", 0), ("await![]?", 0), ("yield[await?]!", 0),
            ("?await", 0), ("!yield", 0), ("await extends keyof yield ? yield : await", 0),
            ("[x:await, yield:yield, await?:T]", 0),
-           ("new<T> (await: yield) => await", 0),
+           ("new<T> (await: yield) => await", 0), ("(await:yield)=>await", 0),
            ("asserts await is yield", 0), ("asserts yield is await", 0), ("this is await | yield", 0),
            ("infer yield extends await", 0), ("T extends infer await extends yield ? yield : await", 0)])] do
       for (input, code) in tests do
@@ -1060,7 +1081,7 @@ private def expressionTypeCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
     let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs ++
-      inferInputs ++ tupleInputs ++ predicateInputs ++ constructorTypeInputs
+      inferInputs ++ tupleInputs ++ predicateInputs ++ constructorTypeInputs ++ functionTypeInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
       typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
       ["f<asserts if>(x)", "f<this\nis X>(x)", "f<asserts\nx>(x)"] ++
