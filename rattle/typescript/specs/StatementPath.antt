@@ -16,7 +16,7 @@ use Rattle.seedbed_typescript.specs.HandlerPath as handlers
 use Rattle.seedbed_typescript.specs.FunctionPath as functions
 use Rattle.seedbed_typescript.specs.ClassPath as classes
 use Rattle.seedbed_typescript.specs.MemberPath as members
-from Rattle.seedbed_typescript.specs.MethodFields use Braces
+from Rattle.seedbed_typescript.specs.BlockFields use Braces
 use Rattle.seedbed_typescript.specs.Fields as fields
 
 pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
@@ -77,6 +77,8 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
         Reach v 256 a b (add cond 270 open-at end items) →
         Direct (add nil code begin finish rows) items → Statement k →
         Direct (add nil k first stop kids) rows → Reach v k first stop kids
+    protected : {a b i j : ℕ} {fields rows : View} →
+        Reach v 259 a b fields → handlers.Route (add nil 242 i j rows) fields → Reach v 242 i j rows
     handler : {a b i j k first stop : ℕ} {fields rows kids : View} →
         Reach v 259 a b fields → handlers.Route (add nil 242 i j rows) fields →
         Select k first stop kids rows → Reach v k first stop kids
@@ -132,10 +134,13 @@ follow rows (clause parent row valid item) =
     let list = switch.unpack d.1 (d.4.4 refl) in
     let body = switch.locate d.1 list row valid item in
     project (lookup (direct body.3) body.2)
+follow rows (protected parent path) =
+    let d = follow rows parent in
+    block-roles d.1 (handlers.locate {cap = d.1} (d.4.5 refl) path)
 follow rows (handler parent path item) =
     let d = follow rows parent in
     let body = handlers.locate {cap = d.1} (d.4.5 refl) path in
-    project (lookup item body.2)
+    project (lookup item body.4)
 follow rows (function parent hit) =
     let d = follow rows parent in
     block-roles d.1 (functions.locate d.1 (d.4.7 refl) hit).0

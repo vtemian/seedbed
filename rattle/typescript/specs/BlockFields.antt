@@ -13,6 +13,7 @@ from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, before
 from Rattle.seedbed_typescript.specs.Fields use Output, skip, finish
 from Rattle.seedbed_typescript.specs.Slots use Token, token, next
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready
 from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append as extend, locate
 use Rattle.seedbed_typescript.specs.NestedCursor cap as cursor
@@ -65,6 +66,14 @@ derive {a} {b} (node (closing {b = p} {c = q} _ stop right end) calls) rows =
     let content = fields.before a p q {v = pre.0} pre.1 right.1 in
     let close : Token a.source.now p.end 20 b.end = grind only (token p 20 (grind) cur stop, pre.2, end, right.1.1) in
     (pre.0, (p.end, opening-kind prior, pre.3, close, finish a q b 242 {v = pre.0} content end))
+
+abbrev pub Braces : List ℕ → ℕ → ℕ → View → Type 0
+Braces s start stop rows = (i first end : ℕ) × Observed s i start first 19 ×
+    Body s first rows end × Token s end 20 stop
+
+pub delimiters : {a b : Parser} {v : View} → Ready a → Result a b v → Braces a.source.now a.token.start b.end v
+delimiters {a} cur d =
+    (a.end, a.token.end, d.0, grind only (ordinary cur.0 (grind only (d.1)), d.1), d.2, d.3)
 
 pub visible : {a b : Parser} {tree : View} → Run (block a b (Ok tt)) → Preserves b.nodes (encode tree []) →
     (v : View) × Result a b v × Means (encode tree []) (length a.nodes) (length b.nodes)

@@ -15,7 +15,6 @@ from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use Output, join, skip, before, after, finish, merge, field, closed
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
-from Rattle.seedbed_typescript.specs.FileFields use Body
 use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
 
 pub data Binding : View → Type 0 where
@@ -23,7 +22,7 @@ pub data Binding : View → Type 0 where
     variable : {i j : ℕ} {kids : View} → Binding (add nil 261 i j kids)
 
 pub data Block (s : List ℕ) : View → Type 0 where
-    braces : {i j start stop : ℕ} {kids : View} → Body s i kids j → Block s (add nil 242 start stop kids)
+    braces : {start stop : ℕ} {kids : View} → blocks.Braces s start stop kids → Block s (add nil 242 start stop kids)
 
 pub data Clause (s : List ℕ) : View → Type 0 where
     clause : {i j : ℕ} {binding body : View} → Binding binding → Block s body →
@@ -44,7 +43,7 @@ read : (a b : Parser) → Run (block a b (Ok tt)) → Ready a → Value a b (Blo
 read a b actual cur =
     let move = run actual in
     let d = blocks.derive actual cur.1 in
-    (add nil 242 a.token.start b.end d.0, braces d.1.2, d.1.4, advance a b cur move, (move.1 cur.0).3)
+    (add nil 242 a.token.start b.end d.0, braces (blocks.delimiters {a = a} {b = b} cur d.1), d.1.4, advance a b cur move, (move.1 cur.0).3)
 
 binding : (a b : Parser) → Run (binding-variable false a b (Ok tt)) → Ready a → Value a b Binding
 binding a b (node (declared {y = y} d ty init end) calls) cur =

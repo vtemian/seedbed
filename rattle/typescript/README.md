@@ -107,7 +107,8 @@ descending to a statement in a clause. Changing the case block kind to
 and either a catch clause, a finally block or both. A catch clause
 contains its optional variable declaration before its body.
 [HandlerPath](specs/HandlerPath.antt) follows any of the three blocks to
-its statement list.
+both brace tokens and the statement list between them. The block itself
+can be selected even when the list is empty.
 
 [JumpFields](specs/JumpFields.antt) connects the keyword and next
 significant token in the source to the children of `break`, `continue`,

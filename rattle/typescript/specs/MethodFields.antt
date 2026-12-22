@@ -12,16 +12,13 @@ from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.Forest use View, add
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
-from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
-from Rattle.seedbed_typescript.specs.Slots use Token
-from Rattle.seedbed_typescript.specs.FileFields use Body
-from Rattle.seedbed_typescript.specs.BlockFields cap use derive as contents
+from Rattle.seedbed_typescript.specs.Cursor use ordinary
+from Rattle.seedbed_typescript.specs.BlockFields cap use derive as contents, Braces as Block
 from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
 from Rattle.seedbed_typescript.specs.SignatureFields cap use Shape, header
 
 abbrev pub Braces : List ℕ → ℕ → ℕ → View → Type 0
-Braces s start stop rows = (i first end : ℕ) × Observed s i start first 19 ×
-    Body s first rows end × Token s end 20 stop
+Braces = Block
 
 pub data Layout (s : List ℕ) (k stop : ℕ) : View → Type 0 where
     signature : {xs : View} → Shape xs → ¬ (k ≡ 219) → Layout s k stop xs
