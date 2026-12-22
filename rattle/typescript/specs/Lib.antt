@@ -469,6 +469,7 @@ pub mod TypeBodyDriver
 pub mod TypeDeclarationDriver
 pub mod CallablePrediction
 pub mod CallableDriver
+pub mod SeparatedDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
