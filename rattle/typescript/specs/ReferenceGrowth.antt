@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Goals use typed, type-arguments
@@ -74,27 +75,27 @@ named cap a b word d next =
     let cases : r.ReferenceWord cap k ⊎ (k ≡ 116) ⊎ (Primitive cap k × ¬ (k ≡ 116)) ⊎ (k ≡ 131) ⊎ (k ≡ 100) =
         grind only (word) in
     elim cases [
-      | inl h ↦ reference (d.0 h) (λ g n. next g (inr (inl (h, n)))) a.nodes refl identity
+      | inl h ↦ reference (d.0 h) (λ g n. next g (inr (inl (h, n)))) (track a) refl identity
       | inr (inl h) ↦ emit {a = a} {b = b} {k = 116} (d.1 h).0
       | inr (inr (inl h)) ↦
           let p = d.2 h.0 h.1 in
           let dot : (p.0 ≡ 25) ⊎ ¬ (p.0 ≡ 25) = grind in
           elim dot [
-            | inl matched ↦ reference (p.2 matched) (λ g n. next g (inr (inr (inl (h, (matched, n)))))) a.nodes refl identity
+            | inl matched ↦ reference (p.2 matched) (λ g n. next g (inr (inr (inl (h, (matched, n)))))) (track a) refl identity
             | inr absent ↦ emit {a = a} {b = b} {k = k} (p.3 absent).0
           ]
       | inr (inr (inr (inl h))) ↦
           let p = d.3 h in
           let test : (80 ≤ p.0) ⊎ (p.0 < 80) = grind in
           elim test [
-            | inl matched ↦ assertion (p.2 matched) (λ g n. next g (inr (inr (inr (h, inl (matched, n)))))) a.nodes refl identity
-            | inr absent ↦ reference (p.3 absent) (λ g n. next g (inr (inr (inr (h, inr (absent, n)))))) a.nodes refl identity
+            | inl matched ↦ assertion (p.2 matched) (λ g n. next g (inr (inr (inr (h, inl (matched, n)))))) (track a) refl identity
+            | inr absent ↦ reference (p.3 absent) (λ g n. next g (inr (inr (inr (h, inr (absent, n)))))) (track a) refl identity
           ]
       | inr (inr (inr (inr h))) ↦
           let p = d.4 h in
           let paren : (p.0 ≡ 21) ⊎ ¬ (p.0 ≡ 21) = grind in
           elim paren [
-            | inl matched ↦ function (p.2 matched) (λ g n. next g (inl (h, (matched, n)))) a.nodes refl identity
+            | inl matched ↦ function (p.2 matched) (λ g n. next g (inl (h, (matched, n)))) (track a) refl identity
             | inr absent ↦
                 let x = p.3 absent in
                 root {a = a} {b = x.0} {k = 184} (emit {a = a} {b = x.0} {k = 80} x.1) x.2

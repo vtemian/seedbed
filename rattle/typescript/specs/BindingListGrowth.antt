@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Module, Skip
 from Rattle.seedbed_typescript.specs.Growth use Grows, Across, compose, identity
@@ -84,7 +85,7 @@ import-head a p d =
     let rest = phase s.3 s.0 d.0 s.5 s.6 in
     let cases : mb.HasClause d.2 d.0 ⊎ ¬ (mb.HasClause d.2 d.0) = grind in
     elim cases [
-      | inl h ↦ compose first (clause (d.6 h) s.0.nodes (rw s.2 refl) rest)
+      | inl h ↦ compose first (clause (d.6 h) (track s.0) (rw s.2 refl) rest)
       | inr h ↦ rw (d.7 h) (compose first rest)
     ]
 

@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Property
 from Rattle.seedbed_typescript.specs.Goals use initialize, property-name, property, operand, modifiers, method
@@ -49,10 +50,10 @@ item {a = a} {r = Ok _} (o.accessor {p} {q} {x} {async = async} {k} d ne _ _ end
     let mods = next (modifiers false (record a { no_in = false }) d.1 (Ok async)) (inl refl) in
     let prop = next (property-name p q (Ok tt)) (inr (inl refl)) in
     let pre = compose (compose mods (skip d.1 p (d.3.3 ne))) prop in
-    rw end (next (method (mark a) k false false true false q x (Ok tt)) (inr (inr refl)) a.nodes refl pre)
+    rw end (next (method (mark a) k false false true false q x (Ok tt)) (inr (inr refl)) (track a) refl pre)
 item {cap} {a} {r = Ok _} (o.method {p} {x} {async = async} {gen} {short} d _ _ end) next =
     let pre = key cap a async gen short p d (λ g h. next g (inl h)) in
-    rw end (next (method (mark a) 175 async gen true false p x (Ok tt)) (inr refl) a.nodes refl pre)
+    rw end (next (method (mark a) 175 async gen true false p x (Ok tt)) (inr refl) (track a) refl pre)
 item {cap} {a} {r = Ok _} (o.shorthand {p} {x} d _ init same end) next =
     let pre = key cap a d.0 false true p d.1 (λ g h. next g (inl h)) in
     let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in

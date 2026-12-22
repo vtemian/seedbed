@@ -1,12 +1,13 @@
-from RattleGenerated.Prelude use ⊤, List, ℕ, Result, Ok, Err, length, ◌≡◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
+from RattleGenerated.Prelude use ⊤, ℕ, Result, Ok, Err, length, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Goals use Goal, Calls, Need
 use Rattle.seedbed_typescript.specs.Goals as goal
 from Rattle.seedbed_typescript.specs.Derivations use Local, Needs
+from Rattle.seedbed_typescript.specs.Tracking use Boundary
 pub from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, identity, compose, wrap
 
 abbrev pub Across : Mark → Parser → Parser → Type 0
-Across m a b = (xs : List Node) → length xs ≡ m.first → Grows xs a.nodes → Grows xs b.nodes
+Across m a b = (xs : Boundary) → length xs.0 ≡ m.first → Grows xs.0 a.nodes → Grows xs.0 b.nodes
 
 abbrev pub Append : {A : Type 0} → Parser → Parser → Result A Diagnostic → Type 0
 Append a b (Ok _) = Grows a.nodes b.nodes
@@ -17,12 +18,12 @@ Enclose m a b (Ok _) = Across m a b
 Enclose _ _ _ (Err _) = ⊤
 
 abbrev pub Cases : Mark → Parser → Parser → Type 0
-Cases g a b = (ys : List Node) × length ys ≡ g.first × Grows a.nodes ys × Grows ys b.nodes
+Cases g a b = (ys : Boundary) × length ys.0 ≡ g.first × Grows a.nodes ys.0 × Grows ys.0 b.nodes
 
 abbrev pub Clause : Mark → Mark → Parser → Parser → Type 0
 Clause g c a b =
-    (ys zs : List Node) × length ys ≡ g.first × length zs ≡ c.first ×
-    Grows a.nodes ys × Grows ys zs × Grows zs b.nodes
+    (ys zs : Boundary) × length ys.0 ≡ g.first × length zs.0 ≡ c.first ×
+    Grows a.nodes ys.0 × Grows ys.0 zs.0 × Grows zs.0 b.nodes
 
 abbrev pub Growth : Goal → Type 0
 Growth (goal.probe _ a b r) = Append a b r

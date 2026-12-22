@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, length, Ok, inl, inr, refl
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, Skip, Ident
 from Rattle.seedbed_typescript.specs.Goals use operand, property, chain, function, class, decorated-class, template
@@ -54,9 +55,9 @@ primary {a = a} _ (p.group {p} {x} _ token d end) next =
     root {a = a} {b = x} {k = 218} (compose (skip a p token) (group d next)) end
 primary {a = a} _ (p.collection {k} {x} _ d end) next = root {a = a} {b = x} {k = k} (items d next) end
 primary {a = a} {b} _ (p.function {p} _ d _ _) next =
-    next (function (mark a) true (eqb a.token.kind 134) false false p b (Ok tt)) refl a.nodes refl (take 134 a p d)
+    next (function (mark a) true (eqb a.token.kind 134) false false p b (Ok tt)) refl (track a) refl (take 134 a p d)
 primary {a = a} {b} _ (p.decorated _ _ _) next = next (decorated-class a b (Ok tt)) refl
-primary {a = a} {b} _ (p.class _ _ _ _) next = next (class (mark a) true false (enter a) (enter b) (Ok tt)) refl a.nodes refl identity
+primary {a = a} {b} _ (p.class _ _ _ _) next = next (class (mark a) true false (enter a) (enter b) (Ok tt)) refl (track a) refl identity
 primary {a = a} {b} _ (p.template _ _) next = next (template false a b (Ok tt)) refl
 primary {a = a} {b} _ (p.regex _ (closed {stop = j} _ _ _ _ d)) _ =
     emit {a = record a { token = record { kind = 14; start = a.token.start; end = j; code = 0; offset = 0 } }}

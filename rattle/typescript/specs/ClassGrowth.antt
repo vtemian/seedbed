@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Step
 from Rattle.seedbed_typescript.specs.Goals use class, class-member, decorated-class, modifiers, type-parameters, type-arguments, chain
@@ -36,7 +37,7 @@ base {a = a} (h.base-chain {p} _ d) next =
 pub heritage : {cap : ℕ} {a : Parser} {phase : Phase} {b : Parser} → (d : h.Heritage cap a phase b (Ok tt)) →
     All (h.HeritageCalls cap d) → State phase a b
 heritage h.initial _ = identity
-heritage {b = b} (h.keyword {p = p} pre _ eq token) next = (p.nodes, rw eq refl, heritage pre next, skip p b token)
+heritage {b = b} (h.keyword {p = p} pre _ eq token) next = (track p, rw eq refl, heritage pre next, skip p b token)
 heritage {b = b} (h.next-base {sep = sep} {x = x} pre _ item d _) next =
     let prior = heritage pre (λ g n. next g (inl n)) in
     let tail = compose (base item (λ g n. next g (inr n))) (optional sep x b d.1 d.2) in
@@ -75,4 +76,4 @@ pub decorated : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (decorate
 decorated {r = Err _} _ _ = tt
 decorated {a = a} {b} {r = Ok _} (expression-class {p} d _ _ _) next =
     let pre = next (modifiers false a p (Ok d.1.0)) (inl refl) in
-    next (class (mark a) true false (enter p) (enter b) (Ok tt)) (inr refl) a.nodes refl pre
+    next (class (mark a) true false (enter p) (enter b) (Ok tt)) (inr refl) (track a) refl pre

@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌&&◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Skip
 from Rattle.seedbed_typescript.specs.Goals use chain, type-arguments, probe, template
@@ -65,10 +66,10 @@ heritage true a x b pre eq = root {a = a} {b = x} {k = 234} pre eq
 steps : {cap : ℕ} {ctor h deco : Bool} {a : Parser} {full : Bool} {b : Parser} →
     (d : s.Chain cap ctor h deco a full b (Ok tt)) → All (s.ChainCalls cap d) → Grows a.nodes b.nodes
 steps {deco = deco} (s.begin d _ _ _ _) next = primary deco d next
-steps {a = a} (s.more pre d _) next = suffix d (λ g n. next g (inr n)) a.nodes refl (steps pre (λ g n. next g (inl n)))
+steps {a = a} (s.more pre d _) next = suffix d (λ g n. next g (inr n)) (track a) refl (steps pre (λ g n. next g (inl n)))
 steps {h = h} {a = a} {b = b} (s.done {p} {q} {x} pre test d eq) next =
     let lead = compose (steps pre (λ g n. next g (inl n))) (take 29 p q test.0.0.2) in
-    heritage h a x b (tail d (λ g n. next g (inr n)) a.nodes refl lead) eq
+    heritage h a x b (tail d (λ g n. next g (inr n)) (track a) refl lead) eq
 
 pub member : {cap : ℕ} {ctor h deco : Bool} {a b : Parser} {r : Step} → GoalStep cap (chain ctor h deco a b r)
 member {r = Err _} _ _ = tt

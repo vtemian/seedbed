@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step
 from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, typed, constraint-body
@@ -39,7 +40,7 @@ postfix {a = a} (o.suffix-type {p} pre (inl d) _) next =
       | inr h ↦ root {a = a} {b = d.0} {k = 315} lead h.1
     ]
 postfix {a = a} (o.suffix-type pre (inr d) _) next =
-    index d.1 (λ g n. next g (inr n)) a.nodes refl (postfix pre (λ g n. next g (inl n)))
+    index d.1 (λ g n. next g (inr n)) (track a) refl (postfix pre (λ g n. next g (inl n)))
 
 operand : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : o.OperandParse cap (BaseSyntax cap) mode a b (Ok tt)) →
     All (o.OperandTypeCalls cap d) → Grows a.nodes b.nodes

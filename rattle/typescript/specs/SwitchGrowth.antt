@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, false, Ok, Err, inl, inr, refl
+from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, close
 from Rattle.seedbed_typescript.specs.Goals use selection, cases, clause, condition, statement
@@ -16,7 +17,7 @@ label _ _ a b (p, token, inr d) _ = compose (skip a p token) (skip p b d.2.1)
 pub list : {cap : ℕ} {g : Mark} {a b : Parser} → GoalStep cap (cases g a b)
 list {a = a} {b} (case-open {x = x} d mark token) next =
     let test = next (condition d.0 x (Ok tt)) refl in
-    (x.nodes, rw mark refl, compose (skip a d.0 d.1) test, skip x b token.1)
+    (track x, rw mark refl, compose (skip a d.0 d.1) test, skip x b token.1)
 list {g = g} {a} {b} (case-advance {c = c} {p = p} {k = k} _ _ end _) next =
     let d = next (clause g c k a p) refl in
     let child = finish c k p b d.3 d.6 end in
@@ -26,7 +27,7 @@ pub branch : {cap : ℕ} {g c : Mark} {k : ℕ} {a b : Parser} → GoalStep cap 
 branch {cap} {g} {c} {k} {a} {b} (clause-start {p = p} _ mark h) next =
     let d = next (cases g a p) (inl refl) in
     let head = label cap k p b h (λ goal n. next goal (inr n)) in
-    (d.0, p.nodes, d.1, rw mark refl, d.2, d.3, head)
+    (d.0, track p, d.1, rw mark refl, d.2, d.3, head)
 branch {g = g} {c} {k} {a} {b} (clause-advance {p = p} _ _ _ _ _) next =
     let d = next (clause g c k a p) (inl refl) in
     let child = next (statement false p b (Ok tt)) (inr refl) in
