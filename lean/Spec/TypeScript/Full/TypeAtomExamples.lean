@@ -47,6 +47,23 @@ example : (match parse "|&A" with
       [.unionType, .intersectionType, .typeReference, .identifier]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "A extends B ? C : D extends E ? F : G" with
+    | .hit n 37 tr =>
+      n.children.map Node.kind == [.typeReference, .typeReference, .typeReference, .conditionalType] &&
+      n.children.map Node.span == [⟨0, 1⟩, ⟨10, 11⟩, ⟨14, 15⟩, ⟨18, 37⟩] &&
+      tr.marks.filter (fun m => m.rule == .conditional_type && m.label == "extends") ==
+        [⟨.conditional_type, "extends", 1, 37⟩, ⟨.conditional_type, "extends", 19, 37⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "A extends keyof B | C ? X : Y" with
+    | .hit n 29 _ =>
+      (n.preorder.filter (·.flags.disallowConditionalTypes)).map Node.kind == [.unionType, .typeOperator]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "A/*\n*/extends B ? C : D" with
+    | .hit n 1 tr => n.kind == .typeReference && tr.tokens.map Token.kind == [.identifier]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "A[][T][]" with
     | .hit n 8 tr =>
       n.preorder.map Node.kind == [.arrayType, .indexedAccessType, .arrayType, .typeReference,
@@ -146,5 +163,7 @@ example : errorAt "keyof /*a*/ .X" 12 := by decide +kernel
 example : errorAt "typeof /*x*/ .X" 13 := by decide +kernel
 example : errorAt "A[?]" 3 := by decide +kernel
 example : errorAt "??=x" 0 := by decide +kernel
+example : errorAt "A extends B ? : C" 14 := by decide +kernel
+example : errorAt "A extends B extends C ? T : U" 12 := by decide +kernel
 
 end Spec.TypeScript.Full.TypeAtomExamples

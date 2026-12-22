@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 277 alternatives.
+`Spec.TypeScript.Full.grammar` defines 278 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -158,7 +158,7 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, prefix type operators, type queries,
 array and indexed access types, JSDoc-style type prefixes and suffixes,
-intersections, unions, angle assertions, `as`, `satisfies` and instantiation expressions.
+intersections, unions, conditional types, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 620 alternatives across 170 rules, including the lexical rules and the duplicate
@@ -952,6 +952,20 @@ at the closing angle. The strict replay reports TS1110 there.
 In `f<A | B>+x` the plus vetoes the type arguments. The ordinary
 expression keeps the bitwise operator. A doubled `||` or `&&` stays
 one token in either context.
+
+`Full.conditionalType` takes `extends` only on the same line as the
+preceding union. Its bound disallows another conditional at that level.
+Parentheses, type arguments and indices inside the bound re-enable
+conditionals, as do both branches. In `A extends keyof B | C ? X : Y`
+only the union and `keyof` nodes carry the restricted context flag.
+The `extends` mark starts at the end of the check type and includes
+both branches. In `A extends B ? C : D extends E ? F : G` the false
+branch contains the second conditional.
+
+The diagnostic probe for a generic call can insert missing separators
+and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,
+then strict replay reports a missing colon there. A plus following
+`f<A extends B ? T : U>` vetoes the entire type argument list.
 
 `Full.entityName` folds each dotted name into a `QualifiedName` with
 the preceding name on the left. A terminal dot before `<` has its own

@@ -150,7 +150,7 @@ def TypeSeries.build (s : TypeSeries) (ctx : Initial.Context) (pos : Nat)
 def missingConstituent {r} (s : TypeSeries) : Body r Node :=
   missingTypeAt (.guard (fun _ t =>
     t.kind == .greater || t.kind == .comma || t.kind == .rightParen || t.kind == .rightBracket ||
-      t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
+      t.kind == .colon || t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
 
 def typeKeyword {r} (kind : TokenKind) : Body r Token :=
   .validate (fun ctx t =>
@@ -193,11 +193,5 @@ def intersectionType : Body .intersection_type Node :=
 def unionType : Body .union_type Node :=
   typeSeries .union ⟨"first", by decide⟩ ⟨"leading", by decide⟩
     ⟨"more", by decide⟩ (.ref .intersection_type)
-
-def conditionalType : Body .conditional_type Node :=
-  .tag ⟨"union", by decide⟩ (.ref .union_type)
-
-def typeRule : Body .type Node :=
-  .within .type (.tag ⟨"conditional", by decide⟩ (.ref .conditional_type))
 
 end Spec.TypeScript.Full

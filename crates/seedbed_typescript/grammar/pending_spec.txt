@@ -2,7 +2,6 @@ asserts_predicate.is
 asserts_predicate.name
 asserts_predicate.this
 concise_body.block
-conditional_type.extends
 constructor_type.abstract
 constructor_type.new
 function_type.generic

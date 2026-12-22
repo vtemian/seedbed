@@ -48,6 +48,7 @@ inductive Kind where
   | thisType | literalType | parenthesizedType
   | typeReference | qualifiedName | typeQuery
   | unionType | intersectionType
+  | conditionalType
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | functionDeclaration | parameter
@@ -117,6 +118,7 @@ def Kind.layout : Kind → List Slot
   | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
   | .typeQuery => [.child "exprName", .optionalMany "typeArguments"]
   | .unionType | .intersectionType => [.many "types"]
+  | .conditionalType => [.child "checkType", .child "extendsType", .child "trueType", .child "falseType"]
   | .arrayType => [.child "elementType"]
   | .indexedAccessType => [.child "objectType", .child "indexType"]
   | .jSDocNullableType | .jSDocNonNullableType => [.child "type", .flag "postfix"]

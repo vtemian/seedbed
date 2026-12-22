@@ -613,6 +613,8 @@ const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 're
 typeLiterals.set(k.NoSubstitutionTemplateLiteral, 'template')
 const typeOperators = [k.KeyOfKeyword, k.UniqueKeyword, k.ReadonlyKeyword]
 assert.deepEqual(typeOperators.map(tokenName), ['kwKeyof', 'kwUnique', 'kwReadonly'])
+const conditionalKeys = ['checkType', 'extendsType', 'trueType', 'falseType']
+assert.deepEqual(layouts.get('ConditionalType'), [conditionalKeys, conditionalKeys.map(key => [key, 'child'])])
 assert.deepEqual(layouts.get('TypeOperator'), [
   ['operator', 'type'], [['operator', 'token'], ['type', 'child']],
 ])
@@ -632,6 +634,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
+  'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
@@ -720,9 +723,23 @@ function typeMarks(file, view, node, cover = () => {}) {
   }
   function visit(n) {
     range('type.conditional', n.pos, n.end)
-    range('conditional_type.union', n.pos, n.end)
-    members(n, k.UnionType, 'union_type', part =>
+    const check = ts.isConditionalTypeNode(n) ? n.checkType : n
+    range('conditional_type.union', check.pos, check.end)
+    members(check, k.UnionType, 'union_type', part =>
       members(part, k.IntersectionType, 'intersection_type', visitOperator))
+    if (check === n) return
+    const { extendsType: bound, trueType: yes, falseType: no } = n
+    const [, keyword, , question, , colon] = n.getChildren(file)
+    assert.deepEqual([keyword.kind, question.kind, colon.kind], [k.ExtendsKeyword, k.QuestionToken, k.ColonToken], text)
+    assert.deepEqual([keyword.pos, question.pos, colon.pos], [check.end, bound.end, yes.end], text)
+    assert.deepEqual([keyword.end, question.end, colon.end, no.end], [bound.pos, yes.pos, no.pos, n.end], text)
+    if (bound.flags & ts.NodeFlags.DisallowConditionalTypesContext) cover('conditionalBound')
+    if (ts.isConditionalTypeNode(yes) && ts.isConditionalTypeNode(no)) cover('conditionalArms')
+    if (question.getFullText(file).includes('\n')) cover('conditionalBreak')
+    range('conditional_type.extends', check.end, n.end)
+    visit(bound)
+    visit(yes)
+    visit(no)
   }
   function visitOperator(n) {
     if (ts.isTypeOperatorNode(n)) {
@@ -837,6 +854,7 @@ const fallbackDiagnostics = new Map([
   ['f<if>(x)', [[1109, 2], [1005, 4], [1005, 8]]], ['f<T, if>(x)', [[1109, 5], [1005, 7], [1005, 11]]],
   ['f<,>+x', [[1109, 2], [1109, 3]]], ['f<A|>+x', [[1109, 4]]], ['f<A[T>+x', [[1005, 8]]],
   ['f<??T>(x)', [[1109, 2]]], ['f<(??T)>(x)', [[1109, 3]]],
+  ['f<A extends B ? T : U>+x', [[1005, 4]]], ['f<A\nextends B ? T : U>(x)', [[1128, 4]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)

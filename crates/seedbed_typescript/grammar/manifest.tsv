@@ -64,7 +64,7 @@ concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
 conditional_expression.binary	ts,tsx	31	shared	shift|logical_or
 conditional_expression.ternary	ts,tsx	31	full	normal.question,cut:scope(conditionalTrue):assignment_expression,cut:normal.colon,cut:assignment_expression
-conditional_type.extends	ts,tsx	46	pending	-
+conditional_type.extends	ts,tsx	46	full	guard:normal.peek,validate:normal.kwExtends,cut:guard:typeDelimiter.peek,cut:scope(conditionalBound):type,cut:normal.question,cut:validate:normal.peek,cut:normal.question,cut:guard:typeDelimiter.peek,cut:scope(conditionalArm):type,cut:normal.colon,cut:validate:normal.peek,cut:normal.colon,cut:guard:typeDelimiter.peek,cut:scope(conditionalArm):type
 conditional_type.union	ts,tsx	46	full	union_type
 conflict_marker.base	ts,tsx	7	lexical	-
 conflict_marker.end	ts,tsx	7	lexical	-

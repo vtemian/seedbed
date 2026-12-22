@@ -2,6 +2,7 @@ import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Chain
+import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.New
