@@ -32,6 +32,8 @@ import Spec.TypeScript.Full.CheckPlacement
 import Spec.TypeScript.Full.CheckAmbient
 import Spec.TypeScript.Full.CheckAmbientModule
 import Spec.TypeScript.Full.CheckNamespace
+import Spec.TypeScript.Full.CheckImportClause
+import Spec.TypeScript.Full.CheckImportArgument
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -58,6 +60,7 @@ def syntaxChecks : List SyntaxCheck :=
     placementChecks ++
     ambientChecks ++
     ambientModuleChecks ++ namespaceChecks ++
+    importClauseChecks ++ importArgumentChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=

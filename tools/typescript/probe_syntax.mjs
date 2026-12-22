@@ -35,10 +35,14 @@ import { placementCases } from './cases_placement.mjs'
 import { ambientCases } from './cases_ambient.mjs'
 import { ambientModuleCases } from './cases_ambientModule.mjs'
 import { namespaceCases } from './cases_namespace.mjs'
+import { importClauseCases } from './cases_importClause.mjs'
+import { importArgumentCases } from './cases_importArgument.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...importArgumentCases,
+  ...importClauseCases,
   ...namespaceCases,
   ...ambientModuleCases,
   ...ambientCases,
