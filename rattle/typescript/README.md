@@ -2459,8 +2459,12 @@ EOF belong to a single file root. Every row has a child layout. The
 forward direction obtains the layout from the grammar induction before
 any check. The converse reconstructs the parser run at every budget of
 at least 256. Changing the root end to the EOF start broke assembly.
-The checked proof adds span bounds and equates both EOF positions to
-the source length.
+Both EOF positions now equal the source length in the raw result. The
+cursor proof begins at byte zero, preserves the source and establishes
+those equalities at the final lookahead. It also gives the raw result
+the same initial selection, EOF agreement and statement count bound as
+the checked result. The checked proof adds span bounds for every node
+and the binary child rules.
 
 [Verdict](specs/File.antt) distinguishes the public outcomes of
 `parse_checked`. Success requires a complete file derivation ending at
