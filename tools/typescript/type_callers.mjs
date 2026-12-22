@@ -36,9 +36,9 @@ parseTypeAssertion type_assertion.angle parseType()
 parseMemberExpressionRest left_hand_side.instantiation parseTypeArgumentsInExpression
 parseCallExpressionRest optional_suffix.generic_call parseTypeArgumentsInExpression
 parseTypeArgumentsInExpression type_arguments_in_expression.list parseType
-parseFunctionExpression 40 parseTypeParameters() parseReturnType()
+parseFunctionExpression function_expression.ordinary parseTypeParameters() parseReturnType()
 parseVariableDeclaration variable_declaration.binding parseTypeAnnotation()
-parseFunctionDeclaration 40 parseTypeParameters() parseReturnType()
+parseFunctionDeclaration function_declaration.ordinary parseTypeParameters() parseReturnType()
 tryParseConstructorDeclaration 42 parseTypeParameters() parseReturnType()
 parseMethodDeclaration 40 parseTypeParameters() parseReturnType()
 parsePropertyDeclaration 42 parseTypeAnnotation()

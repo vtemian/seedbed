@@ -16,6 +16,8 @@ import Spec.TypeScript.Full.Rules.ExportAssignment
 import Spec.TypeScript.Full.Rules.ExportDeclaration
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.FunctionBody
+import Spec.TypeScript.Full.Rules.FunctionDeclaration
+import Spec.TypeScript.Full.Rules.FunctionExpression
 import Spec.TypeScript.Full.Rules.ImportAttributes
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.Rules.ImportDeclaration
@@ -122,6 +124,8 @@ def grammar : Grammar Value
   | .statement_list => some statementList
   | .block => some block
   | .function_body => some functionBody
+  | .function_declaration => some functionDeclaration
+  | .function_expression => some functionExpression
   | .module_block => some moduleBlock
   | .module_declaration => some moduleDeclaration
   | .namespace_body => some namespaceBody
