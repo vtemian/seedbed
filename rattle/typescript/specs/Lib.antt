@@ -300,12 +300,15 @@ pub mod SwitchGrowth
 pub mod LoopGrowth
 pub mod JumpGrowth
 pub mod DispatchGrowth
+pub mod BindingListGrowth
 pub mod JsxGrowth
 pub mod ProbeGrowth
 pub mod PrimaryGrowth
 pub mod ChainGrowth
 pub mod UnaryGrowth
 pub mod TemplateGrowth
+pub mod SourceGrowth
+pub mod ModuleGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

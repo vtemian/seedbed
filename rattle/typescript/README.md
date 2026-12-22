@@ -2268,6 +2268,11 @@ the following rescanned token. It covers tagged and untagged expressions
 and provides the corresponding lemma for template literal types. Starting
 a span after the substitution failed verification.
 
+[ModuleGrowth](specs/ModuleGrowth.antt) connects import clauses, aliases,
+export bindings and sources. [SourceGrowth](specs/SourceGrowth.antt) handles
+import attributes and options. Including the preceding `type` keyword in a
+star export’s namespace node broke [BindingListGrowth](specs/BindingListGrowth.antt).
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

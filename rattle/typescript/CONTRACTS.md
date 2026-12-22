@@ -150,12 +150,14 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `chain` | [ChainGrowth.member](specs/ChainGrowth.antt) |
 | `unary-expression` | [UnaryGrowth.unary](specs/UnaryGrowth.antt) |
 | `template` | [TemplateGrowth.value](specs/TemplateGrowth.antt) |
+| `import-statement` | [ModuleGrowth.load](specs/ModuleGrowth.antt) |
+| `export-statement` | [ModuleGrowth.publish](specs/ModuleGrowth.antt) |
 
-**Declared** 26 of 53
+**Declared** 28 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
+**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `decoration`, `modifiers`, `summary`, `declaration`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
 
 ## [src/ascii.rt](src/ascii.rt)
 
