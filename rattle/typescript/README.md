@@ -2924,6 +2924,14 @@ It handles both token progress and the stalled-list error. Emitting
 an ordinary expression for a spread or reporting 1005 in place of
 1145 for an invalid value failed verification.
 
+[JsxTextDriver](specs/JsxTextDriver.antt) constructs text spans, including
+the whitespace scan and the priority of a conflict marker over a later
+error. [JsxChildDriver](specs/JsxChildDriver.antt) combines text, containers
+and nested elements. Each iteration advances the byte cursor or terminates
+with a closing delimiter or an error. Replacing the stray-brace diagnostic
+with 1382 or returning 1128 at EOF instead of the missing-tag error broke
+verification.
+
 The conditional theorem `settled` derives both assignment and function
 evaluation. Its five remaining inputs cover type expressions, chains,
 JSX elements, classes and type declarations. These must cover errors
