@@ -822,10 +822,18 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and eighteen hand-built Lean trees
+`make ts-tree-probes` exports the layouts and 26 hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+The tree for `f<T>` has an `ExpressionWithTypeArguments` wrapper.
+`Node.callTarget` moves the type list to an immediately following call,
+tag or constructor. An explicit `?.` keeps the inner wrapper, so the
+call in `f<T>?.(x)` has no type list of its own. In `f?.<T>(x)` the
+call owns the list and the question dot precedes it in child order.
+`Suffix.instantiation_eq_iff` recovers the base, type list, ending byte
+and flags from a standalone instantiation.
 
 Template fragments retain their complete spelling, the raw body without
 delimiters, the cooked UTF-16 units and the four template flag bits.

@@ -35,8 +35,9 @@ def constructorArguments : Body .new_expression Delimited :=
 
 def Node.construct (ctx : Initial.Context) (kw : Token) (ctor : Node) (args : Option Delimited)
     (stop : Nat) : Node :=
+  let target := ctor.callTarget none
   .inContext ctx ⟨kw.span.start, stop⟩ .newExpression
-    (.child ctor (.optionalMany none (.optionalMany (args.map Delimited.items) .nil)))
+    (.child target.1 (.optionalMany target.2 (.optionalMany (args.map Delimited.items) .nil)))
 
 def newExpression : Body .new_expression Node :=
   .mapWithContext (fun ctx ((kw, ctor), args, stop) => Node.construct ctx kw ctor args stop)

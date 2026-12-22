@@ -59,6 +59,9 @@ structure Delimited where
 inductive AccessAction (α : Type) where
   | call (args : Items α)
   | tagged (template : α)
+  | instantiation (types : Items α)
+  | genericCall (types args : Items α)
+  | genericTagged (types : Items α) (template : α)
   | property (name : α)
   | element (index : α)
   | nonNull

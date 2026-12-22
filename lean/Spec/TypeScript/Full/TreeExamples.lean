@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.Operator
+import Spec.TypeScript.Full.Rules.New
 
 namespace Spec.TypeScript.Full.Examples
 
@@ -203,6 +204,51 @@ def plainTemplate : Node :=
 
 example : walk plainTemplate = [(.noSubstitutionTemplateLiteral, ⟨0, 6⟩)] := by decide +kernel
 
+private def typeAt (p : Nat) : Initial.Items Node :=
+  let t := Node.mk ⟨p, p + 1⟩ .typeReference (.child (ident p (p + 1)) (.optionalMany none .nil)) {}
+  ⟨t.span, [t], false⟩
+
+private def argumentAt (p : Nat) : Initial.Items Node :=
+  ⟨⟨p, p + 1⟩, [ident p (p + 1)], false⟩
+
+private def questionAt (p : Nat) : Option Node :=
+  some (.mk ⟨p, p + 2⟩ .questionDotToken .nil {})
+
+private def templateAt (p : Nat) : Node :=
+  .mk ⟨p, p + 3⟩ .noSubstitutionTemplateLiteral (.derived (.derived (.derived (.derived .nil)))) {}
+
+private def instantiated : Node :=
+  Suffix.apply (.root .ts) (ident 0 1) ⟨.instantiation (typeAt 2), 4⟩
+
+private def genericCall : Node :=
+  Suffix.apply (.root .tsx) instantiated ⟨.call (argumentAt 5), 7⟩
+
+private def optionalAfterTypes : Node :=
+  Suffix.build { optionalChain := true } (questionAt 4) instantiated ⟨.call (argumentAt 7), 9⟩
+
+private def optionalBeforeTypes : Node :=
+  Suffix.build { optionalChain := true } (questionAt 1) (ident 0 1)
+    ⟨.genericCall (typeAt 4) (argumentAt 7), 9⟩
+
+example : optionalAfterTypes.children.map Node.kind =
+    [.expressionWithTypeArguments, .questionDotToken, .identifier] := by decide +kernel
+
+example : optionalBeforeTypes.children.map Node.kind =
+    [.identifier, .questionDotToken, .typeReference, .identifier] := by decide +kernel
+
+private def genericTag : Node :=
+  Suffix.apply (.root .tsx) instantiated ⟨.tagged (templateAt 4), 7⟩
+
+private def optionalGenericTag : Node :=
+  Suffix.build { optionalChain := true } (questionAt 1) (ident 0 1)
+    ⟨.genericTagged ⟨⟨4, 4⟩, [], false⟩ (templateAt 5), 8⟩
+
+private def genericConstructor (args : Option Delimited) : Node :=
+  let ctx := Initial.Context.root .ts
+  let ctor := Suffix.apply ctx (ident 4 5) ⟨.instantiation (typeAt 6), 8⟩
+  Node.construct ctx ⟨.kwNew, ⟨0, 3⟩, [], .normal, .plain⟩ ctor args
+    (args.map (·.span.stop) |>.getD 8)
+
 private def expression (e : Node) : Node :=
   .mk e.span .expressionStatement (.child e .nil) {}
 
@@ -223,6 +269,15 @@ def files : List (String × String × Node) :=
    file "this.ts" "this" (expression thisValue),
    file "super.tsx" "super[x]" (expression superElement),
    file "dynamic.ts" "import(\"m\")" (expression dynamicImport) { possiblyContainsDynamicImport := true },
+   file "instantiated.ts" "f<T>" (expression instantiated),
+   file "genericCall.tsx" "f<T>(x)" (expression genericCall),
+   file "optionalAfterTypes.ts" "f<T>?.(x)" (expression optionalAfterTypes),
+   file "optionalBeforeTypes.tsx" "f?.<T>(x)" (expression optionalBeforeTypes),
+   file "genericTag.tsx" "f<T>`x`" (expression genericTag),
+   file "optionalGenericTag.ts" "f?.<>`x`" (expression optionalGenericTag),
+   file "genericConstructor.ts" "new C<T>" (expression (genericConstructor none)),
+   file "genericConstructorArgs.ts" "new C<T>()"
+     (expression (genericConstructor (some ⟨⟨8, 10⟩, ⟨⟨9, 9⟩, [], false⟩⟩))),
    file "target.ts" "new.target" (expression newTarget),
    file "meta.tsx" "import.meta" (expression importMeta) { possiblyContainsImportMeta := true },
    file "nestedMeta.ts" "[import.foo,f(import.m\\u0065ta),import.meta]" (expression nestedMeta)

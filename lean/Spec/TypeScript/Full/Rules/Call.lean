@@ -37,13 +37,28 @@ def elementAccess : Body .element_access Node :=
 abbrev Access := Initial.AccessAction Node
 abbrev Suffix := Initial.AccessStep Node
 
+def Node.callTarget (head : Node) (question : Option Node) : Node × Option (Initial.Items Node) :=
+  match question, head with
+  | none, .mk _ .expressionWithTypeArguments (.child expr (.optionalMany types .nil)) _ => (expr, types)
+  | _, _ => (head, none)
+
 def Suffix.build (flags : Flags) (question : Option Node) (head : Node) (s : Suffix) : Node :=
   let span : Span := ⟨head.span.start, s.stop⟩
   match s.access with
-  | .call args => .mk span .callExpression
-      (.child head (.optional question (.optionalMany none (.many args .nil)))) flags
-  | .tagged tpl => .mk span .taggedTemplateExpression
-      (.child head (.optional question (.optionalMany none (.child tpl .nil)))) flags
+  | .call args =>
+    let target := head.callTarget question
+    .mk span .callExpression
+      (.child target.1 (.optional question (.optionalMany target.2 (.many args .nil)))) flags
+  | .tagged tpl =>
+    let target := head.callTarget question
+    .mk span .taggedTemplateExpression
+      (.child target.1 (.optional question (.optionalMany target.2 (.child tpl .nil)))) flags
+  | .instantiation types => .mk span .expressionWithTypeArguments
+      (.child head (.optionalMany (some types) .nil)) flags
+  | .genericCall types args => .mk span .callExpression
+      (.child head (.optional question (.optionalMany (some types) (.many args .nil)))) flags
+  | .genericTagged types tpl => .mk span .taggedTemplateExpression
+      (.child head (.optional question (.optionalMany (some types) (.child tpl .nil)))) flags
   | .property name => .mk span .propertyAccessExpression
       (.child head (.optional question (.child name .nil))) flags
   | .element index => .mk span .elementAccessExpression

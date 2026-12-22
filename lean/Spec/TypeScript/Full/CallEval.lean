@@ -6,12 +6,36 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-theorem call_children (ctx : Context) (head : Node) (args : Items Node) (stop : Nat) :
-    (Suffix.apply ctx head ⟨.call args, stop⟩).children = head :: args.values := by
-  simp [Suffix.apply, Suffix.build, Node.children, Fields.children]
+theorem call_children (flags : Flags) (question : Option Node) (head : Node)
+    (args : Items Node) (stop : Nat) :
+    let target := head.callTarget question
+    (Suffix.build flags question head ⟨.call args, stop⟩).children =
+      target.1 :: (question.toList ++ target.2.toList.flatMap Items.values ++ args.values) := by
+  simp [Suffix.build, Node.children, Fields.children]
 
-theorem tagged_children (ctx : Context) (head template : Node) (stop : Nat) :
-    (Suffix.apply ctx head ⟨.tagged template, stop⟩).children = [head, template] := by rfl
+theorem tagged_children (flags : Flags) (question : Option Node) (head template : Node) (stop : Nat) :
+    let target := head.callTarget question
+    (Suffix.build flags question head ⟨.tagged template, stop⟩).children =
+      target.1 :: (question.toList ++ target.2.toList.flatMap Items.values ++ [template]) := by
+  simp [Suffix.build, Node.children, Fields.children]
+
+theorem instantiation_children (flags : Flags) (question : Option Node) (head : Node)
+    (types : Items Node) (stop : Nat) :
+    (Suffix.build flags question head ⟨.instantiation types, stop⟩).children =
+      head :: types.values := by
+  simp [Suffix.build, Node.children, Fields.children]
+
+theorem genericCall_children (flags : Flags) (question : Option Node) (head : Node)
+    (types args : Items Node) (stop : Nat) :
+    (Suffix.build flags question head ⟨.genericCall types args, stop⟩).children =
+      head :: (question.toList ++ types.values ++ args.values) := by
+  simp [Suffix.build, Node.children, Fields.children]
+
+theorem genericTagged_children (flags : Flags) (question : Option Node) (head : Node)
+    (types : Items Node) (template : Node) (stop : Nat) :
+    (Suffix.build flags question head ⟨.genericTagged types template, stop⟩).children =
+      head :: (question.toList ++ types.values ++ [template]) := by
+  simp [Suffix.build, Node.children, Fields.children]
 
 theorem property_children (ctx : Context) (head name : Node) (stop : Nat) :
     (Suffix.apply ctx head ⟨.property name, stop⟩).children = [head, name] := by rfl
