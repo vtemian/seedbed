@@ -187,8 +187,8 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 1207 alternatives across 366 rules, including lexical and file operations
-and 291 later syntax checks.
+tracks 1250 alternatives across 372 rules, including lexical and file operations
+and 334 later syntax checks.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -553,6 +553,32 @@ invalid positions, malformed byte sequences and errors deep inside a literal.
 The offset for an unterminated body, class or escape is the opening slash.
 After leading trivia, the `regex` goal uses this reader for both `/` and `/=`.
 `jsxChild` keeps those bytes in text. The remaining goals read them as punctuation.
+
+After parsing, `Regex.diagnostics` reads each reachable literal inside the two
+ranges determined by the scanner. `Regex.body_before_slash` bounds all body
+units by the closing slash. Both UTF-16 units of an astral scalar retain the
+same UTF-8 byte range. Legacy atoms consume one unit. Unicode atoms consume a
+scalar. When a compiler diagnostic ends inside a surrogate pair, the regex
+comparison includes the complete source character.
+
+Read flags first. The first accepted `u` or `v` selects the mode even when later
+flags conflict. Only `i`, `m` and `s` may change in a group. `Regex.step_progress`
+and `Regex.disjunction_stop` account for empty alternatives and nested groups.
+Legacy lookahead allows quantifiers. Lookbehind never does. Compare decimal
+counts after binary64 rounding. Check references after collecting all captures.
+The pattern checker does not run a regex engine or validate constructor strings.
+
+`make ts-checks` runs `probe_regex_properties.mjs` on all spellings in
+`Regex.PropertyData` and `probe_regex_patterns.mjs` on the scanner cases and
+pattern combinations. Compare the raw errors in scanner order, including
+repeated offsets. The later check suppresses consecutive errors at the same
+start. The file selects the earliest remaining byte across the body and flags.
+`Regex.diagnostics_bounds` proves that every such range stays inside the literal.
+
+The capture name `a\u0062c\u{64}` retains the literal `c` under the same decoding
+rule as identifier names. The pinned compiler sees `abd`. Both files under
+`resources/differences/regex` parse. The reference `\k<abcd>` passes in Lean and
+gets TS1532 in the compiler. The reference `\k<abd>` has the opposite result.
 
 `scan_normal_ne_regex` rules out a regex token on an ordinary scan.
 `scan_regex_miss` proves that after a successful ordinary scan, only a slash
