@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, Expect, Skip
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty
+
+abbrev pub Guard : Bool → Bool → Type 0
+Guard union intersection = (union ≡ true) ⊎ (intersection ≡ true)
+
+abbrev pub Lead : ℕ → Parser → Bool → Parser → Type 0
+Lead op a active b =
+    (a.token.kind ≡ op × active ≡ true × Skip a b) ⊎
+    (¬ (a.token.kind ≡ op) × active ≡ false × b ≡ a)
+
+pub data Prefix (op : ℕ) (part : Bool → Parser → Parser → Step → Type 0) (a : Parser) :
+        Bool → Parser → Type 0 where
+    begin : {active : Bool} {b : Parser} → Lead op a active b → Prefix op part a active b
+    more : {active : Bool} {p x b : Parser} → Prefix op part a active p →
+        part active p x (Ok tt) → Expect op x b (Ok tt) →
+        p.token.start < b.token.start → Prefix op part a true b
+
+pub data Separated (op kind : ℕ) (part : Bool → Parser → Parser → Step → Type 0) (a : Parser) :
+        Parser → Step → Type 0 where
+    rejected : {active : Bool} {p b : Parser} {e : Diagnostic} → Prefix op part a active p →
+        part active p b (Err e) → Separated op kind part a b (Err e)
+    stalled : {active : Bool} {p x b : Parser} {e : Diagnostic} → Prefix op part a active p →
+        part active p x (Ok tt) → Expect op x b (Ok tt) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Separated op kind part a b (Err e)
+    done : {active : Bool} {p x b : Parser} → Prefix op part a active p → part active p x (Ok tt) →
+        ¬ (x.token.kind ≡ op) → b ≡ cond active (close (mark a) kind x) x → Separated op kind part a b (Ok tt)
+
+pub data Phase : Type 0 where
+    entry : Bool → Phase
+    body : Bool → Phase
+
+abbrev pub Components : (Bool → Parser → Parser → Step → Type 0) → Type 1
+Components part = (active : Bool) (x y : Parser) (r : Step) → part active x y r → Calls
+
+abbrev pub TypePrefixCalls : {op : ℕ} {part : Bool → Parser → Parser → Step → Type 0} {a b : Parser} {active : Bool} →
+    Components part → Prefix op part a active b → Calls
+TypePrefixCalls collect (begin _) = empty
+TypePrefixCalls collect (more pre item _ _) =
+    both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
+
+abbrev pub SeparatedCalls : {op kind : ℕ} {part : Bool → Parser → Parser → Step → Type 0} {a b : Parser} {r : Step} →
+    Components part → Separated op kind part a b r → Calls
+SeparatedCalls collect (rejected pre item) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
+SeparatedCalls collect (stalled pre item _ _ _) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
+SeparatedCalls collect (done pre item _ _) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)

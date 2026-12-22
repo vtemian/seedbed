@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Components, TypePrefixCalls, SeparatedCalls
 pub from Rattle.seedbed_typescript.specs.OperandRules 256 use BaseSyntax, BasicCalls, PostfixTypeCalls, ConstraintCalls
 pub from Rattle.seedbed_typescript.specs.OperandRules 256 use InferCalls, OperandTypeCalls
 pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use TypeClause, Core, Bang, bang-depth, bang-child, ObjectLayer
@@ -163,21 +164,6 @@ ConstituentCalls (joins.function _ d _ _) = FunctionTestCalls d.0
 ConstituentCalls (joins.constructor _ d _ _ _) = FunctionTestCalls d.0
 ConstituentCalls {union = union} {inter = inter} (joins.operand head d) =
     both (provided (joins.Guard union inter) (λ g. FunctionTestCalls (head g).0.0)) (OperandTypeCalls d)
-
-abbrev pub Components : (Bool → TypeClause) → Type 1
-Components part = (active : Bool) (x y : Parser) (r : Step) → part active x y r → Calls
-
-abbrev pub TypePrefixCalls : {op : ℕ} {part : Bool → TypeClause} {a b : Parser} {active : Bool} →
-    Components part → joins.Prefix op part a active b → Calls
-TypePrefixCalls collect (joins.begin _) = empty
-TypePrefixCalls collect (joins.more pre item _ _) =
-    both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
-
-abbrev pub SeparatedCalls : {op kind : ℕ} {part : Bool → TypeClause} {a b : Parser} {r : Step} →
-    Components part → joins.Separated op kind part a b r → Calls
-SeparatedCalls collect (joins.rejected pre item) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
-SeparatedCalls collect (joins.stalled pre item _ _ _) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
-SeparatedCalls collect (joins.done pre item _ _) = both (TypePrefixCalls collect pre) (collect _ _ _ _ item)
 
 abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls

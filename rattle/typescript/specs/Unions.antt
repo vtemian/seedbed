@@ -1,11 +1,10 @@
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard, Lead, Prefix, begin, more, Separated, rejected, stalled
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use done, Phase, entry, body
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, mark, close, issue, Expect, Skip
 from Rattle.seedbed_typescript.specs.Modules use Rule, OperandParse, callable, function-test
 from Rattle.seedbed_typescript.specs.Types use Constructor, Operand
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-
-abbrev pub Guard : Bool → Bool → Type 0
-Guard union intersection = (union ≡ true) ⊎ (intersection ≡ true)
 
 pub data Constituent (base : Rule) (mode union intersection : Bool)
         (a : Parser) : Parser → Step → Type 0 where
@@ -20,28 +19,6 @@ pub data Constituent (base : Rule) (mode union intersection : Bool)
     operand : {b : Parser} {r : Step} →
         (Guard union intersection → base (function-test false) a a (Ok tt) × Constructor a false) →
         OperandParse base mode a b r → Constituent base mode union intersection a b r
-
-abbrev pub Lead : ℕ → Parser → Bool → Parser → Type 0
-Lead op a active b =
-    (a.token.kind ≡ op × active ≡ true × Skip a b) ⊎
-    (¬ (a.token.kind ≡ op) × active ≡ false × b ≡ a)
-
-pub data Prefix (op : ℕ) (part : Bool → Parser → Parser → Step → Type 0) (a : Parser) :
-        Bool → Parser → Type 0 where
-    begin : {active : Bool} {b : Parser} → Lead op a active b → Prefix op part a active b
-    more : {active : Bool} {p x b : Parser} → Prefix op part a active p →
-        part active p x (Ok tt) → Expect op x b (Ok tt) →
-        p.token.start < b.token.start → Prefix op part a true b
-
-pub data Separated (op kind : ℕ) (part : Bool → Parser → Parser → Step → Type 0) (a : Parser) :
-        Parser → Step → Type 0 where
-    rejected : {active : Bool} {p b : Parser} {e : Diagnostic} → Prefix op part a active p →
-        part active p b (Err e) → Separated op kind part a b (Err e)
-    stalled : {active : Bool} {p x b : Parser} {e : Diagnostic} → Prefix op part a active p →
-        part active p x (Ok tt) → Expect op x b (Ok tt) →
-        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Separated op kind part a b (Err e)
-    done : {active : Bool} {p x b : Parser} → Prefix op part a active p → part active p x (Ok tt) →
-        ¬ (x.token.kind ≡ op) → b ≡ cond active (close (mark a) kind x) x → Separated op kind part a b (Ok tt)
 
 abbrev pub Intersection : Rule → Bool → Bool → Parser → Parser → Step → Type 0
 Intersection base mode union = Separated 51 194 (Constituent base mode union)
@@ -66,10 +43,6 @@ Extends mode p = mode ≡ true × p.line ≡ false × p.token.kind ≡ 96
 
 abbrev pub Bound : Rule → Bool → Parser → Parser → Type 0
 Bound base mode a q = (p : Parser) × Head base mode a p × Extends mode p × Skip p q
-
-pub data Phase : Type 0 where
-    entry : Bool → Phase
-    body : Bool → Phase
 
 pub data Derive (base : Rule) : Phase → Parser → Parser → Step → Type 0 where
     scoped : {mode : Bool} {a x b : Parser} {r : Step} →

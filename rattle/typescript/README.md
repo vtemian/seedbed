@@ -812,6 +812,10 @@ Template substitutions keep every type call including the last one on an error. 
 For an ambiguous `extends`, the parser can restore the old cursor after reading the bound.
 Dropping the successful call to the constraint body on that path broke replay.
 
+[SeparatedReplay](specs/SeparatedReplay.antt) lifts a member proof to the whole separated list,
+including a leading separator, a failed last member and a stalled separator. It allows the old
+and new member relations to have different call lists. Removing the rejected member broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -122,6 +122,7 @@ pub mod ModuleRules
 pub mod ReferenceRules
 pub mod OperandRules
 pub mod Modules
+pub mod SeparatedTypes
 pub mod Unions
 pub mod TerminalProof
 pub mod Functional
@@ -270,4 +271,5 @@ pub mod JsxReplay
 pub mod ReferenceReplay
 pub mod AtomicReplay
 pub mod OperandReplay
+pub mod SeparatedReplay
 pub mod Induction
