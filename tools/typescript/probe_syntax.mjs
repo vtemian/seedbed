@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { jumpCases } from './cases_jumps.mjs'
 import { strictCases } from './cases_strict.mjs'
+import { loopCases } from './cases_loop.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
-const pairs = [...strictCases, ...jumpCases]
+const pairs = [...loopCases, ...strictCases, ...jumpCases]
 const cases = []
 for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
   let range = selected
