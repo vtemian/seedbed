@@ -998,6 +998,9 @@ punctuation, `linked/Trivia.antt` applies the operator proof to the
 actual `lex_token` call, including its error result. For a number,
 `linked/NumberToken.antt` follows the cursor through token emission
 or returns the scanner error with the original lexer state.
+`linked/Exclamation.antt` proves that `!=` always consumes both bytes.
+A lone `!` emits an exclamation token only with an active string
+context. Outside one it reports `UnexpectedByte` at the mark.
 
 `linked/ByteTests.antt` also checks all 256 entries of the identifier
 continuation table against the extracted lookup theorem.
@@ -1087,7 +1090,7 @@ The public contract compares the whole result on every such return.
 
 `linked/NameSource.antt` gives a byte test for a family of covered
 sources. It permits every byte except single and double
-quotes, parentheses, square and curly brackets, `:` and `!`. The same
+quotes, parentheses, square and curly brackets, and `:`. The same
 test applies inside comments. A successful blank scan inside the file
 cannot stop on whitespace or a backslash. No string prefix can lead
 to a quote. Each covered step that

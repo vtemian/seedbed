@@ -1561,7 +1561,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("impl.minus b", table)
         self.assertIn("impl.seedbed_python-lexer-dot b c", table)
 
-    def test_lex_operator_connects_lookahead_and_emission_only_on_the_ordinary_path(self):
+    def test_exclamation_checks_equals_before_context_and_reports_a_lone_mark(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.lex_exclamation(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("exclamation.Checked source.now state.old state.new result", source.read_text())
+        for path in ("-then-byte_at-eq61", "-then-context_levels-gt0", ""):
+            self.assertIn(f"lex_exclamation-returns{path}-clause-model known = exclamation_model", proof)
+        self.assertIn("known.emit-then-context_levels-gt0.ensures.model", proof)
+        self.assertIn("known.end-state, refl", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
+    def test_lex_operator_connects_lookahead_and_exclamation(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         source.write_text(original)
@@ -1571,7 +1586,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("operatorscan.Checked source.now state.old state.new result", source.read_text())
         proof = self.lib.read_text().split("known = operator_scan", 1)[1]
         self.assertIn("operator_dispatch, λ plain.", proof)
-        self.assertEqual(proof.count("absurd"), 8)
+        self.assertEqual(proof.count("absurd"), 7)
+        self.assertIn("way.lex_exclamation.ensures.model", proof)
         for n in b"([{)]}:!":
             self.assertIn(f"way.in_{n}.is", proof)
         for name in ("byte_at-second", "byte_at-third", "operator"):

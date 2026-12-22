@@ -310,3 +310,12 @@ pub no_boundary : (r : Native) → Public (49 ∷ 97 ∷ 110 ∷ 100 ∷ 120 ∷
     r ≡ Err (rt.UnexpectedByte 1)
 unfolding words.names Nat-bitwise
 no_boundary r h = (h.9 refl (grind only max64)).1
+
+pub not_equal : (r : Native) → Public (33 ∷ 61 ∷ []) r →
+    r ≡ Ok (record { kind = rt.NotEqual; range = record { start = 0; end = 2 } } ∷ closing 2 2)
+unfolding words.names Nat-bitwise
+not_equal r h = (h.9 refl (grind only max64)).1
+
+pub lone_mark : (r : Native) → Public (33 ∷ []) r → r ≡ Err (rt.UnexpectedByte 0)
+unfolding words.names Nat-bitwise
+lone_mark r h = (h.9 refl (grind only max64)).1

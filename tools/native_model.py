@@ -2386,12 +2386,29 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_exclamation(target):
+    paths(target, "lexer/interpolated_string", "lex_exclamation",
+          "pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
+          "Exclamation", "Checked", "exclamation_model", ("-then-byte_at-eq61", "-then-context_levels-gt0"),
+          ("source.now", "state.old", "state.new"), recursive=True, witnesses=("byte_at.result", "byte_at.ensures.model"),
+          evidence={
+              "-then-byte_at-eq61": """(grind only known.emit.ensures.value,
+        inl (grind only known.if-byte_at-eq61.is, grind default_tactic, known.emit.ensures.model, refl))""",
+              "-then-context_levels-gt0": """(grind only known.emit-then-context_levels-gt0.ensures.value,
+        inr (grind only known.if-byte_at-eq61.is, inl (grind only known.if-context_levels-gt0.is,
+            known.emit-then-context_levels-gt0.ensures.model, refl)))""",
+              "": """(grind only known.end-state, inr (grind only known.if-byte_at-eq61.is,
+        inr (grind only known.if-context_levels-gt0.is, known.end-state, refl)))""",
+          })
+
+
 def lex_operator(target):
     lib = target / "proofs/Lib.antt"
     lib.write_text("from Rattle.seedbed_python.specs.DispatchTable use operator_dispatch\n" + lib.read_text())
-    special = (40, 91, 123, 41, 93, 125, 58, 33)
+    special = (40, 91, 123, 41, 93, 125, 58)
     cases = [f"absurd (grind only (plain, way.in_{n}.is))" for n in special]
-    cases.append("""(way.byte_at-second.result, way.byte_at-third.result,
+    cases.append("inl (grind only way.in_33.is, grind only (way.value-is, way.lex_exclamation.ensures.model))")
+    cases.append("""inr (grind only way.in_default.is, (way.byte_at-second.result, way.byte_at-third.result,
           way.byte_at-second.ensures.model, way.byte_at-third.ensures.model,
           way.operator.result, way.operator.ensures.model,
           elim way.match-operator.branch [
@@ -2399,7 +2416,7 @@ def lex_operator(target):
                 (grind only (way.operator.ensures.size _ yes_hit.in-Some.is), yes_hit.emit.ensures.model,
                  grind only (way.value-is, yes_hit.value-is)), grind only yes_hit.emit.ensures.value)
             | inr absent ↦ (None, grind default_tactic, grind default_tactic, grind default_tactic)
-          ])""")
+          ]))""")
     signature = "fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>"
     paths(target, "lexer", "lex_operator", signature, "OperatorScan", "Checked", "operator_scan", (),
           ("source.now", "state.old", "state.new"), witnesses=("element-source.value", "requires", "element-source.is"),
@@ -2535,7 +2552,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "FloatMark", "OperatorTail", "Exclamation", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2689,6 +2706,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     emission(target)
     comments(target)
     newlines(target)
+    lex_exclamation(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

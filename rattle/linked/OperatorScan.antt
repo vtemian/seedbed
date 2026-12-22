@@ -10,11 +10,12 @@ from ml.Base.Nat use Nat-add
 from ml.Base.NatLaws use Nat-add_native, ble_of_le
 from ml.Init.Prelude use Option as Maybe, Option-none-con, Option-some-con, Nat-le_of_ble-eq_true
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two
-from ml.SeedbedPython.FunsPart023 use operator, lex-operator, byte_at, seedbed_python-lexer-emit as emit
+from ml.SeedbedPython.FunsPart023 use operator, lex-operator, lex_exclamation, byte_at, seedbed_python-lexer-emit as emit
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, TokenKind, LexError-unexpected_byte-con
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.OperatorTail as tail
+use Rattle.seedbed_python.specs.Exclamation as bang
 from Rattle.seedbed_python.specs.Arena use max64
 from Rattle.seedbed_python.specs.ByteCases use Equal, ext
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
@@ -31,7 +32,7 @@ from Rattle.seedbed_python.specs.SymbolTable use Operator
 from Rattle.seedbed_python.specs.TextCheck use Native
 from Rattle.seedbed_python.specs.TokenWrite use written, room, Stable
 from Rattle.seedbed_python.specs.Trace use OnReturn, exact, unique
-from RattleGenerated.Prelude use List, Ok, Err, Some, None, cond, eqb, ◌||◌, length
+from RattleGenerated.Prelude use List, Ok, Err, Some, None, cond, eqb, ◌||◌, length, ◌⊎◌, inl, inr
 from native.List use get_elem?
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
@@ -39,7 +40,7 @@ abbrev State : Type 0
 State = rt.lexer-Lexer
 
 abbrev pub special : ℕ → Bool
-special n = eqb n 40 || eqb n 91 || eqb n 123 || eqb n 41 || eqb n 93 || eqb n 125 || eqb n 58 || eqb n 33
+special n = eqb n 40 || eqb n 91 || eqb n 123 || eqb n 41 || eqb n 93 || eqb n 125 || eqb n 58
 
 abbrev pub Plain : ℕ → Type 0
 Plain n = special n ≡ false
@@ -75,8 +76,11 @@ read src i k = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src i) k
 abbrev third : Bytes → Lexer → Byte → Byte → Op
 third src s a b = sum s.pos two (λ j. read src j (inspect s a b))
 
+abbrev ordinary : Bytes → Lexer → Byte → Op
+ordinary src s a = sum s.pos one (λ j. read src j (third src s a))
+
 abbrev scan : Bytes → Lexer → Byte → Op
-scan src s a = sum s.pos one (λ j. read src j (third src s a))
+scan src s a = cond (eqb (byte a) 33) (lex_exclamation src s) (ordinary src s a)
 
 abbrev pub Selection : Bytes → Lexer → Type 0
 Selection src s = (k : Byte → Op) ×
@@ -121,27 +125,47 @@ Checked xs old new r = (n : ℕ) → get_elem? xs old.pos ≡ Some n → Plain n
     Stable old new × ((src : Bytes) (s : Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
         OnReturn code view (lex-operator src s) (r, new))
 
+abbrev Cases : List ℕ → State → State → Native → ℕ → Type 0
+Cases xs old new r n = ((n ≡ 33) × bang.Checked xs old new r) ⊎ (¬ (n ≡ 33) × Evidence xs old new r n)
+
+abbrev Branch : List ℕ → State → State → Native → ℕ → Type 0
+Branch xs old new r n = Stable old new × ((src : Bytes) (s : Lexer) (x : Byte) →
+    xs ≡ source src → old ≡ project.lexer-Lexer s → n ≡ byte x → OnReturn code view (scan src s x) (r, new))
+
+branch : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) →
+    old.pos < length xs → old.pos + 3 ≤ 18446744073709551615 → Cases xs old new r n → Branch xs old new r n
+unfolding ByteAt
+branch xs old new r n inside small (inl hit) =
+    (hit.1.0, λ src s x same state first z path.
+      let eq : scan src s x ≡ lex_exclamation src s = grind only (hit.0, first) in
+      hit.1.1 inside src s same state z (sym eq ∙ path))
+branch xs old new r n inside small (inr rest) =
+    let h = rest.1 in
+    (h.6.3, λ src s x same state first z path.
+      let pos = ap (λ (a : State). a.pos) state in
+      let start : scan src s x ≡ ordinary src s x = grind only (rest.0, first) in
+      let j = plus s.pos one (grind only (small, pos)) in
+      let b = h.2 src j.0 same (grind only (pos, j.2)) in
+      let k = plus s.pos two (grind only (small, pos)) in
+      let c = h.3 src k.0 same (grind only (pos, k.2)) in
+      let o = h.5 x b.0 c.0 first b.2 c.2 in
+      let eq = start ∙ advance index_code code _ j.0 (λ q. read src q (third src s x)) j.1 ∙
+          advance byte_code code _ b.0 (third src s x) b.1 ∙
+          advance index_code code _ k.0 (λ q. read src q (inspect s x b.0)) k.1 ∙
+          advance byte_code code _ c.0 (inspect s x b.0) c.1 ∙ advance tail.code code _ o.0 (output s) o.1 in
+      finish old new r s o.0 state small (subst (After old new r) (sym h.6.1 ∙ o.2) h.6.2) z (sym eq ∙ path))
+
 pub operator_scan : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) →
     old.pos < length xs → get_elem? xs old.pos ≡ Some n → old.pos + 3 ≤ 18446744073709551615 →
-    ((src : Bytes) (s : Lexer) → Selection src s) × (Plain n → Evidence xs old new r n) → Checked xs old new r
-unfolding ByteAt
+    ((src : Bytes) (s : Lexer) → Selection src s) × (Plain n → Cases xs old new r n) → Checked xs old new r
 operator_scan xs old new r n inside found small facts i at plain =
-    let h = facts.1 (grind only (plain, at, found)) in
-    (h.6.3, λ src s same state z path.
+    let h = branch xs old new r n inside small (facts.1 (grind only (plain, at, found))) in
+    (h.0, λ src s same state z path.
       let pos = ap (λ (a : State). a.pos) state in
       let bytes = same ∙ raw src in
       let a = item byte_code byte src s.pos (grind only (inside, pos, ap length bytes)) in
       let first : n ≡ byte a.0 = grind only (found, bytes, pos, a.2) in
       let selected = facts.0 src s in
-      let j = plus s.pos one (grind only (small, pos)) in
-      let b = h.2 src j.0 same (grind only (pos, j.2)) in
-      let k = plus s.pos two (grind only (small, pos)) in
-      let c = h.3 src k.0 same (grind only (pos, k.2)) in
-      let o = h.5 a.0 b.0 c.0 first b.2 c.2 in
       let eq = selected.1 ∙ advance byte_code code _ a.0 selected.0 a.1 ∙
-          selected.2 a.0 (grind only (first, found, at, plain)) ∙
-          advance index_code code _ j.0 (λ q. read src q (third src s a.0)) j.1 ∙
-          advance byte_code code _ b.0 (third src s a.0) b.1 ∙
-          advance index_code code _ k.0 (λ q. read src q (inspect s a.0 b.0)) k.1 ∙
-          advance byte_code code _ c.0 (inspect s a.0 b.0) c.1 ∙ advance tail.code code _ o.0 (output s) o.1 in
-      finish old new r s o.0 state small (subst (After old new r) (sym h.6.1 ∙ o.2) h.6.2) z (sym eq ∙ path))
+          selected.2 a.0 (grind only (first, found, at, plain)) in
+      h.1 src s a.0 same state first z (sym eq ∙ path))
