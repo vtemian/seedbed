@@ -400,6 +400,7 @@ pub mod ExportDriver
 pub mod DecoratorDriver
 pub mod ModifierPrediction
 pub mod ModifierDriver
+pub mod PropertyDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
