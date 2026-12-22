@@ -86,7 +86,7 @@ def Groups.resolve (g : Groups) : List Issue :=
 
 theorem Groups.resolve_empty (g : Groups) :
     g.resolve = [] ↔ (∀ r ∈ g.named, r.key ∈ g.names) ∧ (∀ r ∈ g.decimal, r.key ≤ g.count) := by
-  simp [resolve, ite_eq_iff]
+  simp [resolve]
 
 theorem Groups.leave_enter (g : Groups) (b : Bool) :
     (g.enter b).leave = some (g, b) := by
