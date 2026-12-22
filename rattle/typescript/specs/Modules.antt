@@ -1,3 +1,9 @@
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHead, local-name, loaded, Alias, no-local, no-equals
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use entity-error, no-paren, load-error, close-error, terminate, Import
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use missing-import, alias, bad-clause, bad-module, imported, ExportHead
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use assigned, global-name, local-list, remote-list, Export
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use missing-export, bad-assignment, bad-namespace, bad-global, bad-list
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use bad-reexport, exported
 pub from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead, AfterDot, EntityRight, Dot, Qualified, EntityPrefix
 pub from Rattle.seedbed_typescript.specs.ModuleBindings use simple, qualified, Entity, head-error, dot-angle, right-error
 pub from Rattle.seedbed_typescript.specs.ModuleBindings use entity-stalled, entity-end, SpecifierStart, SpecifierTarget
@@ -19,7 +25,6 @@ pub from Rattle.seedbed_typescript.specs.SourceRules 256 use ModuleSpecifier, Wi
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use standalone, attributed
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident, Semicolon
-from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, DocFunction
 from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
@@ -29,7 +34,7 @@ Optional k p consumed q = (p.token.kind ≡ k × consumed ≡ true × Skip p q) 
     (¬ (p.token.kind ≡ k) × consumed ≡ false × q ≡ p)
 
 abbrev pub ReferenceStart : Parser → Bool → Bool → Parser → Type 0
-ReferenceStart a query imported x = (p : Parser) × Optional 114 a query p × Optional 102 p imported x
+ReferenceStart a query fromImport x = (p : Parser) × Optional 114 a query p × Optional 102 p fromImport x
 
 pub data NamedPart : Type 0 where
     parameter : NamedPart
@@ -57,26 +62,26 @@ ImportSource refs a query b = (y : Parser) × ImportArgument refs a query y ×
     ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × refs options q b (Ok tt)))
 
 abbrev pub ReferenceSource : NamedRule → Parser → Bool → Bool → Parser → Type 0
-ReferenceSource refs a query imported b =
-    (imported ≡ false × ReferenceStart a query false b) ⊎
-    (imported ≡ true × (z : Parser) × ImportSource refs a query z × Expect 22 z b (Ok tt))
+ReferenceSource refs a query fromImport b =
+    (fromImport ≡ false × ReferenceStart a query false b) ⊎
+    (fromImport ≡ true × (z : Parser) × ImportSource refs a query z × Expect 22 z b (Ok tt))
 
 abbrev pub ReferenceName : Bool → Bool → Parser → Parser → Step → Type 0
-ReferenceName query imported y b r =
-    let missing = cond imported 1110 (cond query 1003 1110) in
-    (q : Parser) × ((imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Dot y q)) × Entity false missing q b r
+ReferenceName query fromImport y b r =
+    let missing = cond fromImport 1110 (cond query 1003 1110) in
+    (q : Parser) × ((fromImport ≡ false × q ≡ y) ⊎ (fromImport ≡ true × Dot y q)) × Entity false missing q b r
 
 abbrev pub ReferenceBase : NamedRule → Parser → Bool → Bool → Parser → Type 0
-ReferenceBase refs a query imported b = (y : Parser) × ReferenceSource refs a query imported y ×
-    ((imported ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query imported y b (Ok tt))
+ReferenceBase refs a query fromImport b = (y : Parser) × ReferenceSource refs a query fromImport y ×
+    ((fromImport ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query fromImport y b (Ok tt))
 
 abbrev pub HasArguments : Bool → Bool → Parser → Type 0
-HasArguments query imported p = p.line ≡ false ×
-    ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((imported ≡ true) ⊎ (query ≡ false))))
+HasArguments query fromImport p = p.line ≡ false ×
+    ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((fromImport ≡ true) ⊎ (query ≡ false))))
 
 abbrev pub ReferenceTail : NamedRule → Bool → Bool → Parser → Parser → Type 0
-ReferenceTail refs query imported p x =
-    (¬ (HasArguments query imported p) × x ≡ p) ⊎ (HasArguments query imported p × refs arguments p x (Ok tt))
+ReferenceTail refs query fromImport p x =
+    (¬ (HasArguments query fromImport p) × x ≡ p) ⊎ (HasArguments query fromImport p × refs arguments p x (Ok tt))
 
 pub data Reference (refs : NamedRule) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     import-open : {query : Bool} {x b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
@@ -179,54 +184,3 @@ pub data OperandParse (base : Rule) (conditional : Bool) :
     suffix-stalled : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Extension base (mark a) p b →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → OperandParse base conditional a b (Err e)
     suffix-end : {a b : Parser} → Postfix base a b → Suffix b 0 → OperandParse base conditional a b (Ok tt)
-
-pub data AliasHead (a : Parser) : Parser → Type 0 where
-    local-name : {p b : Parser} → AliasStart a p → Internal p → Entity true 1003 p b (Ok tt) → AliasHead a b
-    loaded : {p x y z b : Parser} → AliasStart a p → External p x → ModuleSpecifier x y (Ok tt) →
-        Expect 22 y z (Ok tt) → b ≡ close (mark p) 284 z → AliasHead a b
-
-pub data Alias (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    no-local : {b : Parser} {e : Diagnostic} → Ident a b (Err e) → Alias m a b (Err e)
-    no-equals : {p b : Parser} {e : Diagnostic} → Ident a p (Ok tt) → Expect 64 p b (Err e) → Alias m a b (Err e)
-    entity-error : {p b : Parser} {e : Diagnostic} → AliasStart a p → Internal p →
-        Entity true 1003 p b (Err e) → Alias m a b (Err e)
-    no-paren : {p x b : Parser} {e : Diagnostic} → AliasStart a p → Require p x →
-        Expect 21 x b (Err e) → Alias m a b (Err e)
-    load-error : {p x b : Parser} {e : Diagnostic} → AliasStart a p → External p x →
-        ModuleSpecifier x b (Err e) → Alias m a b (Err e)
-    close-error : {p x y b : Parser} {e : Diagnostic} → AliasStart a p → External p x →
-        ModuleSpecifier x y (Ok tt) → Expect 22 y b (Err e) → Alias m a b (Err e)
-    terminate : {p q b : Parser} {r : Step} → AliasHead a p → Semicolon p q r →
-        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m 272 q ] → Alias m a b r
-
-pub data Import (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    missing-import : {b : Parser} {e : Diagnostic} → Expect 102 a b (Err e) → Import m a b (Err e)
-    alias : {start : Mark} {x b : Parser} {n : ℕ} {r : Step} →
-        ImportStart a start true false x → Nth x 1 n → ¬ (ClauseFollower n) → Alias m x b r → Import m a b r
-    bad-clause : {start : Mark} {x b : Parser} {def deferred : Bool} {e : Diagnostic} →
-        ImportStart a start def deferred x → OrdinaryImport def deferred x → HasClause def x →
-        Clause start def x b (Err e) → Import m a b (Err e)
-    bad-module : {p b : Parser} {e : Diagnostic} → ImportHead a p → ModuleSource p b (Err e) → Import m a b (Err e)
-    imported : {p x y b : Parser} {r : Step} → ImportHead a p → ModuleSource p x (Ok tt) →
-        Semicolon x y r → b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m 273 y ] → Import m a b r
-
-pub data ExportHead (a : Parser) : ℕ → Parser → Type 0 where
-    assigned : {x b : Parser} → ExportValue a x → Derive assignment (awaiting x) b (Ok tt) → ExportHead a 278 b
-    global-name : {p x b : Parser} → ExportAs a p → Expect 145 p x (Ok tt) → EntityHead true 1003 x b (Ok tt) →
-        ExportHead a 271 b
-    local-list : {p b : Parser} → ExportList a p → ExportBindings (awaiting p) b (Ok tt) →
-        ¬ (b.token.kind ≡ 161) → ExportHead a 279 b
-    remote-list : {x b : Parser} → Reexport a x → ModuleSource x b (Ok tt) → ExportHead a 279 b
-
-pub data Export (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    missing-export : {b : Parser} {e : Diagnostic} → Expect 95 a b (Err e) → Export m a b (Err e)
-    bad-assignment : {x b : Parser} {e : Diagnostic} → ExportValue a x →
-        Derive assignment (awaiting x) b (Err e) → Export m a b (Err e)
-    bad-namespace : {x b : Parser} {e : Diagnostic} → ExportAs a x → Expect 145 x b (Err e) → Export m a b (Err e)
-    bad-global : {p x b : Parser} {e : Diagnostic} → ExportAs a p → Expect 145 p x (Ok tt) →
-        EntityHead true 1003 x b (Err e) → Export m a b (Err e)
-    bad-list : {p b : Parser} {e : Diagnostic} → ExportList a p → ExportBindings (awaiting p) b (Err e) →
-        Export m a b (Err e)
-    bad-reexport : {x b : Parser} {e : Diagnostic} → Reexport a x → ModuleSource x b (Err e) → Export m a b (Err e)
-    exported : {k : ℕ} {x y b : Parser} {r : Step} → ExportHead a k x → Semicolon x y r →
-        b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m k (record y { in_async = a.in_async }) ] → Export m a b r

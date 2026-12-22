@@ -771,6 +771,10 @@ specifiers, import clauses and export bindings. None of these productions
 descends into an expression or changes the depth. Their derivations can be
 shared across limits.
 
+[ModuleReplay](specs/ModuleReplay.antt) transports imports, aliases, local
+exports, reexports and export assignments. Omitting the rejected operand of
+an export assignment failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -105,10 +105,12 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `field` | [ElementReplay.lift](specs/ElementReplay.antt) |
 | `class-member` | [MemberReplay.lift](specs/MemberReplay.antt) |
 | `class` | [ClassReplay.lift](specs/ClassReplay.antt) |
+| `import-statement` | [ModuleReplay.load](specs/ModuleReplay.antt) |
+| `export-statement` | [ModuleReplay.publish](specs/ModuleReplay.antt) |
 
-**Declared** 48 of 54
+**Declared** 50 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `declaration`, `import-statement`, `export-statement`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `declaration`
 
 ## [src/ascii.rt](src/ascii.rt)
 

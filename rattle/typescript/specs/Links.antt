@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHeadCalls, AliasCalls, ImportCalls, ExportHeadCalls
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use ExportCalls
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeSteps, AttributeCalls, SourceExpression, SourceCalls
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use OptionsCalls
 pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassPrefixCalls, ClassCalls
@@ -373,41 +375,6 @@ EnumCalls (decl.enum-value {p} {q} {b} {e} pre _ _) = both (EnumPrefixCalls pre)
 EnumCalls (decl.enum-comma {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
 EnumCalls (decl.enum-stalled {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
 EnumCalls (decl.enum-end pre _ _ _) = EnumPrefixCalls pre
-
-abbrev pub AliasHeadCalls : {a b : Parser} → modules.AliasHead a b → Calls
-AliasHeadCalls (modules.local-name _ _ _) = empty
-AliasHeadCalls (modules.loaded {p} {x} {y} _ _ _ _ _) = SourceExpression x y (Ok tt)
-
-abbrev pub AliasCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Alias m a b r → Calls
-AliasCalls (modules.no-local _) = empty
-AliasCalls (modules.no-equals _ _) = empty
-AliasCalls (modules.entity-error _ _ _) = empty
-AliasCalls (modules.no-paren _ _ _) = empty
-AliasCalls (modules.load-error {p} {x} {b} {e} _ _ _) = SourceExpression x b (Err e)
-AliasCalls (modules.close-error {p} {x} {y} _ _ _ _) = SourceExpression x y (Ok tt)
-AliasCalls (modules.terminate h _ _) = AliasHeadCalls h
-
-abbrev pub ImportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Import m a b r → Calls
-ImportCalls (modules.missing-import _) = empty
-ImportCalls (modules.alias _ _ _ d) = AliasCalls d
-ImportCalls (modules.bad-clause _ _ _ _) = empty
-ImportCalls (modules.bad-module _ d) = SourceCalls d
-ImportCalls (modules.imported _ d _ _) = SourceCalls d
-
-abbrev pub ExportHeadCalls : {a : Parser} {k : ℕ} {b : Parser} → modules.ExportHead a k b → Calls
-ExportHeadCalls (modules.assigned {x} {b} _ _) = one (operand (modules.awaiting x) b (Ok tt))
-ExportHeadCalls (modules.global-name _ _ _) = empty
-ExportHeadCalls (modules.local-list _ _ _) = empty
-ExportHeadCalls (modules.remote-list _ d) = SourceCalls d
-
-abbrev pub ExportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Export m a b r → Calls
-ExportCalls (modules.missing-export _) = empty
-ExportCalls (modules.bad-assignment {x} {b} {e} _ _) = one (operand (modules.awaiting x) b (Err e))
-ExportCalls (modules.bad-namespace _ _) = empty
-ExportCalls (modules.bad-global _ _ _) = empty
-ExportCalls (modules.bad-list _ _) = empty
-ExportCalls (modules.bad-reexport _ d) = SourceCalls d
-ExportCalls (modules.exported h _ _) = ExportHeadCalls h
 
 abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
 TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty

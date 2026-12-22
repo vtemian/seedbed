@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, import-statement, export-statement
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, same, except
+from Rattle.seedbed_typescript.specs.SourceReplay use specifier, source
+from Rattle.seedbed_typescript.specs.AssignmentReplay use derive
+from Rattle.seedbed_typescript.specs.ModuleRules use AliasHead, local-name, loaded, Alias, no-local, no-equals,
+    entity-error, no-paren, load-error, close-error, terminate, Import, missing-import, alias, bad-clause,
+    bad-module, imported, ExportHead, assigned, global-name, local-list, remote-list, Export, missing-export,
+    bad-assignment, bad-namespace, bad-global, bad-list, bad-reexport, exported, AliasHeadCalls, AliasCalls,
+    ImportCalls, ExportHeadCalls, ExportCalls
+
+target : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → (d : AliasHead lo a b) →
+    (u : AliasHead hi a b) × Carries (AliasHeadCalls lo d) (AliasHeadCalls hi u)
+target _ (local-name pre test id) = (local-name pre test id, none)
+target h (loaded pre test d right end) = (loaded pre test (specifier h d) right end, except (same tt))
+
+pub binding : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Alias lo m a b r) →
+    (u : Alias hi m a b r) × Carries (AliasCalls lo d) (AliasCalls hi u)
+binding _ _ (no-local err) = (no-local err, none)
+binding _ _ (no-equals id err) = (no-equals id err, none)
+binding _ _ (entity-error pre test err) = (entity-error pre test err, none)
+binding _ _ (no-paren pre test err) = (no-paren pre test err, none)
+binding h clear (load-error pre test err) = (load-error pre test (specifier h err), except (same clear))
+binding h _ (close-error pre test d err) = (close-error pre test (specifier h d) err, except (same tt))
+binding h _ (terminate d semi end) = let moved = target h d in (terminate moved.0 semi end, moved.1)
+
+pub imports : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Import lo m a b r) →
+    (u : Import hi m a b r) × Carries (ImportCalls lo d) (ImportCalls hi u)
+imports _ _ (missing-import err) = (missing-import err, none)
+imports h clear (alias intro next test d) =
+    let moved = binding h clear d in (alias intro next test moved.0, moved.1)
+imports _ _ (bad-clause intro test required err) = (bad-clause intro test required err, none)
+imports h clear (bad-module pre err) = let moved = source h clear err in (bad-module pre moved.0, moved.1)
+imports h _ (imported pre d semi end) =
+    let moved = source h tt d in (imported pre moved.0 semi end, moved.1)
+
+pub load : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (import-statement m a b r)
+        (λ (d : Import lo m a b r). Need (ImportCalls lo d))
+        (λ (d : Import hi m a b r). Need (ImportCalls hi d))
+load h d clear = let x = imports h clear d in (x.0, read x.1)
+
+outgoing : {lo hi : ℕ} {a : Parser} {k : ℕ} {b : Parser} → lo ≤ hi → (d : ExportHead lo a k b) →
+    (u : ExportHead hi a k b) × Carries (ExportHeadCalls lo d) (ExportHeadCalls hi u)
+outgoing h (assigned pre d) = (assigned pre (derive h tt d), same tt)
+outgoing _ (global-name pre token id) = (global-name pre token id, none)
+outgoing _ (local-list pre d stop) = (local-list pre d stop, none)
+outgoing h (remote-list pre d) = let moved = source h tt d in (remote-list pre moved.0, moved.1)
+
+pub exports : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Export lo m a b r) →
+    (u : Export hi m a b r) × Carries (ExportCalls lo d) (ExportCalls hi u)
+exports _ _ (missing-export err) = (missing-export err, none)
+exports h clear (bad-assignment pre err) = (bad-assignment pre (derive h clear err), same clear)
+exports _ _ (bad-namespace pre err) = (bad-namespace pre err, none)
+exports _ _ (bad-global pre token err) = (bad-global pre token err, none)
+exports _ _ (bad-list pre err) = (bad-list pre err, none)
+exports h clear (bad-reexport pre err) =
+    let moved = source h clear err in (bad-reexport pre moved.0, moved.1)
+exports h _ (exported d semi end) = let moved = outgoing h d in (exported moved.0 semi end, moved.1)
+
+pub publish : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (export-statement m a b r)
+        (λ (d : Export lo m a b r). Need (ExportCalls lo d))
+        (λ (d : Export hi m a b r). Need (ExportCalls hi d))
+publish h d clear = let x = exports h clear d in (x.0, read x.1)
