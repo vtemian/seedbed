@@ -2075,6 +2075,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_statement_loop_preserves_the_pass_append_until_the_boundary(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        frames = self.root / "proofs/Invariants.antt"
+        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.statements(self.root)
+        native_model.repeat_line(self.root)
+        self.assertIn("ensures line { passloop.Repeat source.now state.old budget sequence state.new result }",
+                      source.read_text())
+        self.assertIn("TrackLine now.args.source.now", frames.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.statement_batch-found.ensures.model"), 3)
+        self.assertIn("known.match-value.sequence-items", proof)
+        self.assertIn("way.push.ensures.value", proof)
+        self.assertEqual(proof.count("= early_line known.args.source.now"), 2)
+        self.assertIn("= end_line known.args.source.now", proof)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+
     def test_module_allocation_chain_and_early_failures(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()

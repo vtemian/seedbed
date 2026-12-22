@@ -689,6 +689,57 @@ def statements(target):
                     link.replace_once(file.read_text(), anchor, stronger))
 
 
+def repeat_line(target):
+    signature = """fn repeat_statement(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError>"""
+    args = ("source.now", "state.old", "budget", "sequence", "state.new")
+    ensure_model(target, "parser/statement", signature, "PassLoop", "Repeat", args, recursive=True, label="line")
+    module = "Rattle.seedbed_python.specs.PassLoop"
+    file = target / "proofs/Invariants.antt"
+    anchor = "(now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence));"
+    stronger = anchor[:-1] + """ ×
+      TrackLine now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence;"""
+    file.write_text(f"from {module} use Track as TrackLine\n" + link.replace_once(file.read_text(), anchor, stronger))
+    inputs = "known.args.source.now known.args.state.old known.args.budget known.args.sequence"
+    current = """known.loop-state.state
+    (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
+    child = f"""{current}
+    known.borrow-statement_batch.new known.statement_batch-found.result known.loop-state.invariant.2
+    (grind only (known.ends_statements.ensures.value, known.if-ends_statements.is))
+    known.statement_batch-found.ensures.model"""
+    early = f"early_line {inputs} known.args.state.new _\n    {child}"
+    proofs = {
+        "loop-state-init": f"(grind default_tactic, grind default_tactic, begin_line {inputs})",
+        "loop-state-preserved": f"""(grind default_tactic, grind default_tactic, keep_line {inputs}
+    {child}
+    known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic)
+    (λ id one. elim known.match-value.branch [
+      | inl way ↦ grind only (one, way.in-One.is, way.push.ensures.value, way.sequence-items-is)
+      | inr way ↦ absurd (grind only (one, way.in-Many.is))
+    ]))""",
+        "returns-then-ends_statements-clause-line": f"""end_line {inputs} known.args.state.new _
+    {current} known.loop-state.invariant.2 (grind default_tactic) (grind default_tactic)""",
+        "returns-in_err-found-clause-line": f"{early} (grind only known.in_err-found.is)",
+        "returns-clause-line": f"{early} (grind only (known.in_ok-found.is, known.after-match-found-2.branch))",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    imports = f"from {module} use begin_line, keep_line, early_line, end_line\n"
+    text = link.replace_once(lib.read_text(), needs, imports + needs)
+    for ending, proof in proofs.items():
+        goal = f"parser-statement-repeat_statement-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -2056,7 +2107,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
-               "PatternNodes", "Choices",
+               "PatternNodes", "Choices", "PassStep", "PassLoop",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
@@ -2102,6 +2153,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
     statements(target)
+    repeat_line(target)
     native_lists.attach(target, paths)
     native_file.attach(target)
     native_file.public(target)

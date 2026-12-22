@@ -1733,7 +1733,16 @@ statement loop. On a dedent or end marker with at least 65 units of
 budget, `repeat_statement` returns the input sequence and leaves the
 entire parser unchanged. The caller `parse_statements` spends one unit
 on entry, so the same boundary gives `Ok(None)` from budget 66 onward.
-This proof does not cover the iterations that consume statements.
+
+`linked/PassStep.antt` follows a batch containing one node through
+the extracted loop's progress check, vector append and next boundary.
+`linked/PassLoop.antt` checks the native loop for a fresh `pass` and
+newline followed by a dedent or end marker, with budget at least 65
+and room for one more node and one more sequence item. The invariant
+keeps the original sequence until the batch succeeds, then records
+the exact extended sequence and parser state. Its existing items
+remain in order. The loop appends the new ID once and the cursor
+advances two tokens.
 
 `linked/EmptyFile.antt` connects `parse_file` to the extracted parser
 when the current token is an end marker and the budget is at least 67.

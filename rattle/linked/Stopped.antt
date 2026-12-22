@@ -46,7 +46,7 @@ Front s p b = 66 ≤ b × Boundary s p
 abbrev sequence_code : Coded (Returned model.Sequence model.ParseError × model.Parser)
 sequence_code = state_code (code model.Sequence-coded)
 
-stop_repeat : (src : Bytes) (s : model.Parser) (b : Count) (q : model.Sequence) →
+pub stop_repeat : (src : Bytes) (s : model.Parser) (b : Count) (q : model.Sequence) →
     Stops (project.parser-Parser s) (count q.end) (count b) →
     repeat-statement src s b q ≡ returned ⦃cα = sequence_code⦄ (success q, s)
 unfolding Model-ends_statements
