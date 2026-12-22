@@ -848,10 +848,17 @@ changing the trace. `Node.inContext` stores the seven parser flags from
 functions. The operand of `with` keeps the enclosing scope. Optional
 chains have a separate flag and identifier escapes follow the source.
 
-`make ts-tree-probes` exports the layouts and 26 hand-built Lean trees
+`make ts-tree-probes` exports the layouts and 31 hand-built Lean trees
 to compare with the compiler. Check raw field keys as well as child order
 from `forEachChild`. Test mutations of both nodes and lists. These samples
 exercise the tree schema before the full grammar can parse the files.
+
+`Node.functionType` and `Node.constructorType` preserve the difference
+between an absent type parameter list and an empty `<>`. Both require
+a parameter list and a return type. The `abstract` token of a constructor
+is the single child in its modifier list. The list starts before leading
+trivia and the token starts after it. The `new` keyword has no child.
+Neither node carries type arguments.
 
 The tree for `f<T>` has an `ExpressionWithTypeArguments` wrapper.
 `Node.callTarget` moves the type list to an immediately following call,

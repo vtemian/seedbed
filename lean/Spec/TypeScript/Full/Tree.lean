@@ -51,7 +51,7 @@ inductive Kind where
   | thisType | literalType | parenthesizedType | typePredicate | assertsKeyword
   | typeReference | qualifiedName | typeQuery
   | unionType | intersectionType
-  | conditionalType | inferType | typeParameter
+  | conditionalType | inferType | typeParameter | functionType | constructorType
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | functionDeclaration | parameter
@@ -129,6 +129,12 @@ def Kind.layout : Kind → List Slot
   | .inferType => [.child "typeParameter"]
   | .typeParameter =>
     [.optionalMany "modifiers", .child "name", .optional "constraint", .optional "default", .optional "expression"]
+  | .functionType =>
+    [.optionalMany "typeParameters", .many "parameters", .child "type",
+     .derived "modifiers" .absent, .derived "typeArguments" .absent]
+  | .constructorType =>
+    [.optionalMany "modifiers", .optionalMany "typeParameters", .many "parameters",
+     .child "type", .derived "typeArguments" .absent]
   | .arrayType => [.child "elementType"]
   | .indexedAccessType => [.child "objectType", .child "indexType"]
   | .jSDocNullableType | .jSDocNonNullableType => [.child "type", .flag "postfix"]

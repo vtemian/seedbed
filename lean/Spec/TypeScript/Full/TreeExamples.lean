@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.Operator
+import Spec.TypeScript.Full.Rules.Callable
 import Spec.TypeScript.Full.Rules.New
 
 namespace Spec.TypeScript.Full.Examples
@@ -204,8 +205,11 @@ def plainTemplate : Node :=
 
 example : walk plainTemplate = [(.noSubstitutionTemplateLiteral, ⟨0, 6⟩)] := by decide +kernel
 
+private def referenceAt (p : Nat) : Node :=
+  .mk ⟨p, p + 1⟩ .typeReference (.child (ident p (p + 1)) (.optionalMany none .nil)) {}
+
 private def typeAt (p : Nat) : Initial.Items Node :=
-  let t := Node.mk ⟨p, p + 1⟩ .typeReference (.child (ident p (p + 1)) (.optionalMany none .nil)) {}
+  let t := referenceAt p
   ⟨t.span, [t], false⟩
 
 private def argumentAt (p : Nat) : Initial.Items Node :=
@@ -249,6 +253,62 @@ private def genericConstructor (args : Option Delimited) : Node :=
   Node.construct ctx ⟨.kwNew, ⟨0, 3⟩, [], .normal, .plain⟩ ctor args
     (args.map (·.span.stop) |>.getD 8)
 
+private def callableAlias (value : Node) : Node :=
+  .mk ⟨0, value.span.stop⟩ .typeAliasDeclaration
+    (.optionalMany none (.child (ident 5 6) (.optionalMany none (.child value .nil)))) {}
+
+private def emptyDelimited (p : Nat) : Delimited :=
+  ⟨⟨p, p + 2⟩, ⟨⟨p + 1, p + 1⟩, [], false⟩⟩
+
+private def singleParameter (p : Nat) : Delimited :=
+  let arg := Node.mk ⟨p, p + 4⟩ .parameter
+    (.optionalMany none (.optional none (.child (ident p (p + 1))
+      (.optional none (.optional (some (referenceAt (p + 3))) (.optional none .nil)))))) {}
+  ⟨⟨p - 1, p + 5⟩, ⟨arg.span, [arg], false⟩⟩
+
+private def plainFunctionType : Node :=
+  Node.functionType (.root .ts) none (emptyDelimited 9) (.mk ⟨15, 19⟩ .voidKeyword .nil {})
+
+private def emptyFunctionType : Node :=
+  Node.functionType (.root .ts) (some (emptyDelimited 9)) (emptyDelimited 11)
+    (.mk ⟨17, 21⟩ .voidKeyword .nil {})
+
+private def genericFunctionType : Node :=
+  let t := Node.mk ⟨10, 11⟩ .typeParameter (.optionalMany none (.child (ident 10 11)
+    (.optional none (.optional none (.optional none .nil))))) {}
+  let types : Delimited := ⟨⟨9, 13⟩, ⟨⟨10, 12⟩, [t], true⟩⟩
+  Node.functionType (.root .tsx) (some types) (singleParameter 14) (referenceAt 23)
+
+private def concreteConstructorType : Node :=
+  let keyword : Token := ⟨.kwNew, ⟨9, 12⟩, [⟨.space, ⟨8, 9⟩⟩], .normal, .plain⟩
+  Node.constructorType (.root .ts) 8 none keyword none (emptyDelimited 13) (referenceAt 19)
+
+private def abstractConstructorType : Node :=
+  let modifier : Token := ⟨.kwAbstract, ⟨18, 26⟩,
+    [⟨.space, ⟨8, 9⟩⟩, ⟨.blockComment false, ⟨9, 17⟩⟩, ⟨.space, ⟨17, 18⟩⟩], .normal, .plain⟩
+  let keyword : Token := ⟨.kwNew, ⟨27, 30⟩, [⟨.lineTerminator, ⟨26, 27⟩⟩], .normal, .plain⟩
+  Node.constructorType (.root .tsx) 8 (some modifier) keyword (some (emptyDelimited 31))
+    (singleParameter 34) (referenceAt 43)
+
+example : walk plainFunctionType = [(.functionType, ⟨9, 19⟩), (.voidKeyword, ⟨15, 19⟩)] :=
+  by decide +kernel
+
+example : walk emptyFunctionType = [(.functionType, ⟨9, 21⟩), (.voidKeyword, ⟨17, 21⟩)] :=
+  by decide +kernel
+
+example : walk genericFunctionType =
+    [(.functionType, ⟨9, 24⟩), (.typeParameter, ⟨10, 11⟩), (.identifier, ⟨10, 11⟩),
+     (.parameter, ⟨14, 18⟩), (.identifier, ⟨14, 15⟩), (.typeReference, ⟨17, 18⟩),
+     (.identifier, ⟨17, 18⟩), (.typeReference, ⟨23, 24⟩), (.identifier, ⟨23, 24⟩)] := by decide +kernel
+
+example : walk concreteConstructorType =
+    [(.constructorType, ⟨9, 20⟩), (.typeReference, ⟨19, 20⟩), (.identifier, ⟨19, 20⟩)] := by decide +kernel
+
+example : walk abstractConstructorType =
+    [(.constructorType, ⟨18, 44⟩), (.abstractKeyword, ⟨18, 26⟩), (.parameter, ⟨34, 38⟩),
+     (.identifier, ⟨34, 35⟩), (.typeReference, ⟨37, 38⟩), (.identifier, ⟨37, 38⟩),
+     (.typeReference, ⟨43, 44⟩), (.identifier, ⟨43, 44⟩)] := by decide +kernel
+
 private def expression (e : Node) : Node :=
   .mk e.span .expressionStatement (.child e .nil) {}
 
@@ -278,6 +338,12 @@ def files : List (String × String × Node) :=
    file "genericConstructor.ts" "new C<T>" (expression (genericConstructor none)),
    file "genericConstructorArgs.ts" "new C<T>()"
      (expression (genericConstructor (some ⟨⟨8, 10⟩, ⟨⟨9, 9⟩, [], false⟩⟩))),
+   file "functionType.ts" "type F = () => void" (callableAlias plainFunctionType),
+   file "emptyFunctionType.ts" "type F = <>() => void" (callableAlias emptyFunctionType),
+   file "genericFunctionType.tsx" "type F = <T,>(x: T) => T" (callableAlias genericFunctionType),
+   file "constructorType.ts" "type C = new () => C" (callableAlias concreteConstructorType),
+   file "abstractConstructorType.tsx" "type C = /*🍐*/ abstract\nnew <>(x: T) => C"
+     (callableAlias abstractConstructorType),
    file "target.ts" "new.target" (expression newTarget),
    file "meta.tsx" "import.meta" (expression importMeta) { possiblyContainsImportMeta := true },
    file "nestedMeta.ts" "[import.foo,f(import.m\\u0065ta),import.meta]" (expression nestedMeta)
