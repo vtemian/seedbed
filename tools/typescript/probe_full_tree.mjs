@@ -14,7 +14,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, typeParameters, modifiers, thisParameters, parameters,
+  returns, signatureReturns, typeParameters, modifiers, thisParameters, parameters, parameterLists,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -1060,13 +1060,15 @@ const fallbackDiagnostics = new Map([
   ['f<[x:T]>+z', [[1005, 4]]], ['f<[if:T]>(z)', [[1137, 3], [1005, 5], [1434, 6], [1128, 7], [1109, 8]]],
   ['f<asserts if>(x)', [[1005, 10], [1005, 12], [1005, 16]]], ['f<this\nis X>(x)', [[1228, 7]]],
 ])
-function compareTypeList(file, view, owner, pos, { args, stop, trace }) {
+function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   const { text } = file
-  const parameters = ts.isTypeAliasDeclaration(owner)
+  const formal = ts.isFunctionDeclaration(owner)
+  const alias = ts.isTypeAliasDeclaration(owner)
   const children = owner.getChildren(file)
-  const [open, list, close] = children.slice(parameters ? children.indexOf(owner.name) + 1 : 1)
-  assert.deepEqual([open.kind, list.kind, close.kind], [k.LessThanToken, k.SyntaxList, k.GreaterThanToken], text)
-  const values = parameters ? owner.typeParameters : owner.typeArguments
+  const [open, list, close] = children.slice(formal || alias ? children.indexOf(owner.name) + 1 : 1)
+  assert.deepEqual([open.kind, list.kind, close.kind], formal ? [k.OpenParenToken, k.SyntaxList, k.CloseParenToken] :
+    [k.LessThanToken, k.SyntaxList, k.GreaterThanToken], text)
+  const values = formal ? owner.parameters : alias ? owner.typeParameters : owner.typeArguments
   assert.deepEqual([values.pos, values.end], [open.end, close.pos], text)
   const span = [view.offset(values.pos), view.offset(values.end)]
   assert.deepEqual(args, { span: [view.span(open)[0], view.offset(close.end)], items: { span,
@@ -1076,7 +1078,8 @@ function compareTypeList(file, view, owner, pos, { args, stop, trace }) {
   compareTrace(file, trace.slice(0, 1), open)
   compareTrace(file, trace.slice(1, -1), list)
   compareTrace(file, trace.slice(-1), close)
-  const [first, last] = parameters ? ['normal', 'typeDelimiter'] : ['typeDelimiter', 'normal']
+  const first = formal || alias ? 'normal' : 'typeDelimiter'
+  const last = alias ? 'typeDelimiter' : 'normal'
   assert.deepEqual(trace.map(([goal]) => goal), [first, ...typeGoals(file, list), last], text)
   return close
 }
@@ -1108,7 +1111,7 @@ for (const sample of expressionTypes) {
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
-  const close = compareTypeList(file, view, owner, pos, sample)
+  const close = compareDelimited(file, view, owner, pos, sample)
   const label = typeFollow(file, close, loop)
   assert.equal(ts.isCallExpression(owner), label === 'call', text)
   assert.equal(ts.isTaggedTemplateExpression(owner), label === 'template', text)
@@ -1221,7 +1224,7 @@ for (const sample of typeParameters) {
   assert.deepEqual(file.parseDiagnostics, [], text)
   const view = sourceView(file)
   const pos = view.offset(alias.name.end)
-  const close = compareTypeList(file, view, alias, pos, sample)
+  const close = compareDelimited(file, view, alias, pos, sample)
   const expected = [['type_parameters.list', pos, view.offset(close.end)]]
   if (!alias.typeParameters.length) cover('empty')
   if (alias.typeParameters.hasTrailingComma) cover('trailing')
@@ -1298,33 +1301,60 @@ const parameterCoverage = labels => new Set([...functions.values()].flatMap(flag
 const missingThis = parameterCoverage(['bare', 'fixed', 'braced', 'generic', 1003, 1005, 1110, 1260])
 const missingParams = parameterCoverage([...parameterIds, 'binding_name.array', 'binding_name.object',
   'initializer.equal', 'await', 'yield', 'regex', 1003, 1109, 1110, 1260, 1359, 18009])
+const missingLists = parameterCoverage([...parameterIds, 'empty', 'trailing', 'multiple', 'binding_name.array',
+  'binding_name.object', 'regex', 'await', 'yield', 1003, 1005, 1109, 1110, 1138, 1359, 1390, 18009])
 const parameterCases = thisParameters.map(sample => ({ ...sample, direct: true })).concat(parameters)
-for (const { name, text, tree, trace, marks, code, start, error, direct } of parameterCases) {
+for (const sample of parameterCases.concat(parameterLists.map(sample => ({ ...sample, list: true })))) {
+  const { name, text, tree, trace, marks, code, start, error, direct, list } = sample
   const file = parse(name, text)
   const [fn] = file.statements
   assert.ok(ts.isFunctionDeclaration(fn), text)
   const flags = (fn.asteriskToken ? YieldContext : 0) |
     (fn.modifiers?.some(m => m.kind === k.AsyncKeyword) ? AwaitContext : 0)
   const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
-  const cover = label => (direct ? missingThis : missingParams).delete([flags, ext, label].join('/'))
+  const missing = list ? missingLists : direct ? missingThis : missingParams
+  const cover = label => missing.delete([flags, ext, label].join('/'))
   if (code) {
     checkFirstError(file, code, start, error)
     if (direct) assert.equal(file.parseDiagnostics.length, 1, text)
     cover(code)
     continue
   }
-  assert.equal(fn.parameters.length, 1, text)
-  const [p] = fn.parameters
+  const view = sourceView(file)
+  const expected = []
+  if (list) {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const pos = view.offset(fn.name.end)
+    const close = compareDelimited(file, view, fn, pos, sample)
+    expected.push(['parameter_list.parameters', pos, view.offset(close.end)])
+    if (!fn.parameters.length) cover('empty')
+    if (fn.parameters.length > 1) cover('multiple')
+    if (fn.parameters.hasTrailingComma) cover('trailing')
+  } else {
+    assert.equal(fn.parameters.length, 1, text)
+    const [p] = fn.parameters
+    assert.deepEqual(projectFull(file, layouts, p), tree, text)
+    compareTrace(file, trace, p)
+    assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, p), text)
+  }
+  for (const p of fn.parameters) expected.push(...parameterMarks(file, view, p, flags, direct, cover))
+  const actual = direct ? marks : marks.filter(([id, start, end]) =>
+    id === 'parameter_list.parameters' || bindingIds.has(id) || parameterIds.includes(id) ||
+    fn.parameters.some(p => p.type && start >= view.offset(p.type.pos) && end <= view.offset(p.type.end)))
+  assert.deepEqual(actual, expected, text)
+}
+assert.equal(missingThis.size, 0, `Missing this parameters for ${[...missingThis].join(', ')}`)
+assert.equal(missingParams.size, 0, `Missing parameters for ${[...missingParams].join(', ')}`)
+assert.equal(missingLists.size, 0, `Missing parameter lists for ${[...missingLists].join(', ')}`)
+
+function parameterMarks(file, view, p, flags, direct, cover) {
+  const { text } = file
   const isThis = ts.isIdentifier(p.name) && p.name.text === 'this'
   if (direct) assert.ok(isThis, text)
   assert.equal(p.flags & (YieldContext | AwaitContext), flags, text)
   assert.equal(p.name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape, p.flags, text)
-  const view = sourceView(file)
   const raw = view.raw(p.name)
   if (isThis && raw !== 'this') cover(raw.includes('{') ? 'braced' : 'fixed')
-  assert.deepEqual(projectFull(file, layouts, p), tree, text)
-  compareTrace(file, trace, p)
-  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, p), text)
   const expected = []
   function mark(id, node, from = node.pos) {
     expected.push([id, view.offset(from), view.offset(node.end)])
@@ -1352,18 +1382,14 @@ for (const { name, text, tree, trace, marks, code, start, error, direct } of par
     mark('initializer.equal', init, from)
     if (ts.isRegularExpressionLiteral(init)) cover('regex')
     for (const [word, bit, kind] of [['await', AwaitContext, k.AwaitExpression], ['yield', YieldContext, k.YieldExpression]]) {
-      if (view.raw(init) !== word + ' +y') continue
+      if (!view.raw(init).startsWith(word + ' +')) continue
       assert.equal(init.kind, flags & bit ? kind : k.BinaryExpression, text)
       cover(word)
     }
   }
   for (const [id] of expected) cover(id)
-  const actual = direct ? marks : marks.filter(([id, start, end]) => bindingIds.has(id) || parameterIds.includes(id) ||
-    (p.type && start >= view.offset(p.type.pos) && end <= view.offset(p.type.end)))
-  assert.deepEqual(actual, expected, text)
+  return expected
 }
-assert.equal(missingThis.size, 0, `Missing this parameters for ${[...missingThis].join(', ')}`)
-assert.equal(missingParams.size, 0, `Missing parameters for ${[...missingParams].join(', ')}`)
 
 const missingBindings = new Set([...bindingIds, 'loop', 'async', 'error'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
@@ -1677,6 +1703,6 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
   `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ${parameterCases.length} parameters, ` +
-  `${bindings.length} bindings and ${contexts.length} contexts, ` +
+  `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)

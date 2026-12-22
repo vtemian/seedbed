@@ -167,14 +167,8 @@ theorem typeParameters_hit {args : Delimited}
       eval src call ctx left.span.stop
         (.commaItems (r := .type_parameters) (.ref .type_parameter) true true) =
         .hit args.items args.items.span.stop inner ∧
-      tr = ⟨left :: (inner.tokens ++ [right]), ⟨.type_parameters, "list", pos, stop⟩ :: inner.marks⟩ := by
-  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
-  obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
-  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
-  obtain ⟨ht, hu, rfl, rfl⟩ := typeArgumentClose_hit hr
-  have hm := (commaItems_span hi).1
-  exact ⟨rfl, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, rfl, congrArg Span.start hm,
-    by simpa [hm] using hi, by simp [Derivation.append]⟩
+      tr = ⟨left :: (inner.tokens ++ [right]), ⟨.type_parameters, "list", pos, stop⟩ :: inner.marks⟩ :=
+  delimitedItems_hit (r := .type_parameters) ⟨"list", by decide⟩ (.ref .type_parameter)
+    .less typeArgumentClose typeArgumentClose_hit hit
 
 end Spec.TypeScript.Full

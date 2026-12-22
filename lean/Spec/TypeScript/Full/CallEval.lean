@@ -118,6 +118,28 @@ theorem requiredRight_error {r : Rule} {kind : TokenKind} {t : Token}
     eval src call ctx pos (requiredRight (r := r) kind) = .fail (.syntaxError t.span.start) := by
   simp [requiredRight, eval, hs, hk]
 
+theorem delimitedItems_hit {r : Rule} (label : Alternative r) (item : Body r Node)
+    (opener : TokenKind) (closer : Body r Token) {goal : Goal} {kind : TokenKind}
+    (close_hit : ∀ {p t q trace}, eval src call ctx p closer = .hit t q trace →
+      scan src p goal ctx.mode = .ok t ∧ t.kind = kind ∧ q = t.span.stop ∧ trace = { tokens := [t] })
+    (hit : eval src call ctx pos (.tag label (.map (fun e => ⟨e.span, e.value⟩)
+      (.delimited (tok opener) (.commaItems item true true) closer))) = .hit args stop tr) :
+    args.span.stop = stop ∧ ∃ left right inner,
+      scan src pos .normal ctx.mode = .ok left ∧ left.kind = opener ∧
+      scan src args.items.span.stop goal ctx.mode = .ok right ∧ right.kind = kind ∧
+      args.span = ⟨left.span.start, right.span.stop⟩ ∧ args.items.span.start = left.span.stop ∧
+      eval src call ctx left.span.stop (.commaItems item true true) =
+        .hit args.items args.items.span.stop inner ∧
+      tr = ⟨left :: (inner.tokens ++ [right]), ⟨r, label.val, pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
+  obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
+  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
+  obtain ⟨ht, hu, rfl, rfl⟩ := close_hit hr
+  have hm := (commaItems_span hi).1
+  exact ⟨rfl, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, rfl, congrArg Span.start hm,
+    by simpa [hm] using hi, by simp [Derivation.append]⟩
+
 theorem arguments_hit (hit : eval src call ctx pos arguments = .hit args stop tr) :
     args.span.stop = stop ∧ ∃ left right inner,
       scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
@@ -126,14 +148,10 @@ theorem arguments_hit (hit : eval src call ctx pos arguments = .hit args stop tr
       eval src call ctx left.span.stop (.commaItems (r := .arguments) (.ref .argument) true true) =
         .hit args.items args.items.span.stop inner ∧
       tr.tokens = left :: (inner.tokens ++ [right]) := by
-  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
-  obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
-  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
-  obtain ⟨ht, hu, rfl, rfl⟩ := normalToken_hit hr
-  have hm := (commaItems_span hi).1
-  exact ⟨rfl, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, rfl,
-    congrArg Span.start hm, by simpa [hm] using hi, rfl⟩
+  obtain ⟨h, l, r, inner, hs, hk, ht, hu, ho, hp, hi, rfl⟩ :=
+    delimitedItems_hit (r := .arguments) ⟨"parentheses", by decide⟩ (.ref .argument)
+      .leftParen (tok .rightParen) normalToken_hit hit
+  exact ⟨h, l, r, inner, hs, hk, ht, hu, ho, hp, hi, rfl⟩
 
 theorem propertyPart_result {part : Body .property_access Node} {name : Node} {t next : Token}
     (label : Alternative .property_access) (ha : enabled _ label ctx = true)

@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.Rules.Call
 import Spec.TypeScript.Full.Rules.Object
 
 namespace Spec.TypeScript.Full
@@ -54,5 +55,9 @@ def bindingParameter : Body .parameter Node :=
 
 def parameter : Body .parameter Node :=
   .choice (.tag ⟨"this", by decide⟩ (.ref .this_parameter)) bindingParameter
+
+def parameterList : Body .parameter_list Delimited :=
+  .tag ⟨"parameters", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
+    (.delimited (tok .leftParen) (.commaItems (.ref .parameter) true true) (requiredRight .rightParen)))
 
 end Spec.TypeScript.Full

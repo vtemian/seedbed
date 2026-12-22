@@ -92,6 +92,7 @@ def grammar : Grammar Value
   | .this_parameter => some thisParameter
   | .rest_parameter => some restParameter
   | .parameter => some parameter
+  | .parameter_list => some parameterList
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal

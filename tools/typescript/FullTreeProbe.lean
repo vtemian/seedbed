@@ -758,6 +758,25 @@ private def modifierCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .modifier ctx)
   return cases
 
+private def delimitedCase (name before input after : String) (code : Nat)
+    (parse : Source → Nat → Initial.Reply Delimited) : IO Json := do
+  let head := before ++ " /*🍐*/ " ++ input
+  let text := head ++ after
+  let src := Spec.Lexical.utf8_text text
+  let fields ← match parse src before.toUTF8.size with
+    | .hit a stop tr => do
+      unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
+      let items ← itemsJson a.items fun n _ => treeJson src n
+      let args := Json.mkObj [("span", rangeJson a.span), ("items", items)]
+      let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+      pure [("args", args), ("stop", toJson stop), ("trace", toJson trace),
+        ("marks", toJson (tr.marks.map markJson))]
+    | .fail (.syntaxError p) => do
+      if code == 0 then throw (IO.userError text)
+      pure [("code", toJson code), ("start", toJson p), ("error", .str "syntaxError")]
+    | _ => throw (IO.userError s!"Unexpected list result in {text}")
+  return Json.mkObj (("name", .str name) :: ("text", .str text) :: fields)
+
 private def typeParameterCases : IO (Array Json) := do
   let mut cases := #[]
   let allModifiers := "<const in out static readonly async declare public private protected " ++
@@ -799,23 +818,8 @@ private def typeParameterCases : IO (Array Json) := do
            ("<await>", 1139), ("<yield>", 1139)])] do
       for (input, code) in tests do
         let name := s!"typeParameters{cases.size}.{ext}"
-        let head := before ++ " /*🍐*/ " ++ input
-        let text := head ++ after
-        let src := Spec.Lexical.utf8_text text
-        let reply := Initial.run grammar src (ranks.fuel src) .type_parameters ctx before.toUTF8.size
-        let fields ← match reply with
-          | .hit a stop tr => do
-            unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
-            let items ← itemsJson a.items fun n _ => treeJson src n
-            let args := Json.mkObj [("span", rangeJson a.span), ("items", items)]
-            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
-            pure [("args", args), ("stop", toJson stop), ("trace", toJson trace),
-              ("marks", toJson (tr.marks.map markJson))]
-          | .fail (.syntaxError p) => do
-            if code == 0 then throw (IO.userError text)
-            pure [("code", toJson code), ("start", toJson p), ("error", .str "syntaxError")]
-          | _ => throw (IO.userError s!"Unexpected type parameter result in {text}")
-        cases := cases.push (Json.mkObj (("name", .str name) :: ("text", .str text) :: fields))
+        cases := cases.push (← delimitedCase name before input after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .type_parameters ctx)
   return cases
 
 private def typeCases : IO (Array Json) := do
@@ -1143,6 +1147,27 @@ private def parameterCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .parameter ctx)
   return cases
 
+private def parameterListCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["()", "( /*🍐*/ )", "(x)", "(x,)", "(x,y)", "(this, this)", "(await, yield,)",
+                "(this: F<await,yield>, x?: T = /x/g, ...args: [U,V],)", "(this, ...x: U[], y?: V = 1,)",
+                "(x, this, ...a, ...b)", "([x = 1,,y] = a, {z: w = 2} = b)", "(x = await +y, z = yield +w)",
+                "( /*π*/ 𐐀 /*🍐*/ , \n ... /*π*/ args /*🍐*/ : T[], /*π*/ )"]
+  let errors := [("(,x)", 1138), ("(x,,y)", 1138), ("(x, /*🍐*/ ,)", 1138), ("(if)", 1390),
+                 ("(x y)", 1005), ("(this?: T)", 1005), ("(x:T]", 1005), ("(x,\n y /*🍐*/ ", 1005),
+                 ("(x:)", 1110), ("(...)", 1003), ("(x, ...#a)", 18009), ("(...this)", 1359),
+                 ("(x = /*🍐*/ )", 1109)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("parameterList." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (fn, _, head) in functions do
+      let ctx := root.enter (.parameters fn)
+      for (input, code) in plain.map (·, 0) ++ errors do
+        let name := s!"parameterList{cases.size}.{ext}"
+        cases := cases.push (← delimitedCase name (head ++ " f") input ";" code fun src =>
+          Initial.run grammar src (ranks.fuel src) .parameter_list ctx)
+  return cases
+
 private def awaitCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -1260,6 +1285,6 @@ def main : IO Unit := do
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
-    ("parameters", .arr (← parameterCases)),
+    ("parameters", .arr (← parameterCases)), ("parameterLists", .arr (← parameterListCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

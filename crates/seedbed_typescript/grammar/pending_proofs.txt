@@ -85,6 +85,7 @@ full/left_hand_side.primary
 full/left_hand_side.property
 full/multiplicative.divide
 full/multiplicative.operand
+full/parameter_list.parameters
 full/primary_expression.group
 full/primary_expression.name
 full/shift.operand

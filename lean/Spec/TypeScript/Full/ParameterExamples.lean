@@ -38,4 +38,27 @@ example : (match formal "this", formal "... this", formal "x = /* */ )" with
       tr.marks == [⟨.parameter, "this", 0, 4⟩, ⟨.this_parameter, "this", 0, 4⟩]
     | _, _, _ => false) = true := by decide +kernel
 
+private def formals (text : String) : Initial.Reply Delimited :=
+  Initial.run grammar (Initial.ascii text) 40 .parameter_list
+    ((Initial.Context.root .tsx).enter (.parameters .ordinary)) 0
+
+example : (match formals " (this, ...x: T[], y?, /* */ )" with
+    | .hit args 30 tr =>
+      args.span == ⟨1, 30⟩ && args.items.span == ⟨2, 22⟩ && args.items.trailingComma &&
+      args.items.values.map Node.span == [⟨2, 6⟩, ⟨8, 17⟩, ⟨19, 21⟩] &&
+      tr.marks.take 1 == [⟨.parameter_list, "parameters", 0, 30⟩] &&
+      tr.marks.filter (fun m => m.rule == .parameter) ==
+        [⟨.parameter, "this", 2, 6⟩, ⟨.parameter, "binding", 7, 12⟩,
+         ⟨.parameter, "annotation", 12, 17⟩, ⟨.parameter, "binding", 18, 20⟩,
+         ⟨.parameter, "optional", 20, 21⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match formals "( /* */ )", formals "x", formals "(x, /* */ ,y)",
+    formals "(x /* */ y)", formals "(x, /* */ " with
+    | .hit args 9 tr, .fail .miss, .fail (.syntaxError 10), .fail (.syntaxError 9),
+        .fail (.syntaxError 10) =>
+      args.items.span == ⟨1, 1⟩ && args.items.values.isEmpty && !args.items.trailingComma &&
+      tr.tokens.map Token.kind == [.leftParen, .rightParen]
+    | _, _, _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.ParameterExamples

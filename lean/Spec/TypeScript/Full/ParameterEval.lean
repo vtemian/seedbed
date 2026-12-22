@@ -151,4 +151,16 @@ theorem bindingParameter_hit (hit : eval src call ctx pos bindingParameter = .hi
     hh, hq, hty, hf, rfl, rfl, ?_, by simp [Derivation.append]⟩
   simp [Node.parameter, Node.children, Node.inContext, Fields.children]
 
+theorem parameterList_hit {args : Delimited}
+    (hit : eval src call ctx pos parameterList = .hit args stop tr) :
+    args.span.stop = stop ∧ ∃ left right inner,
+      scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
+      scan src args.items.span.stop .normal ctx.mode = .ok right ∧ right.kind = .rightParen ∧
+      args.span = ⟨left.span.start, right.span.stop⟩ ∧ args.items.span.start = left.span.stop ∧
+      eval src call ctx left.span.stop (.commaItems (r := .parameter_list) (.ref .parameter) true true) =
+        .hit args.items args.items.span.stop inner ∧
+      tr = ⟨left :: (inner.tokens ++ [right]), ⟨.parameter_list, "parameters", pos, stop⟩ :: inner.marks⟩ :=
+  delimitedItems_hit (r := .parameter_list) ⟨"parameters", by decide⟩ (.ref .parameter)
+    .leftParen (requiredRight .rightParen) requiredRight_hit hit
+
 end Spec.TypeScript.Full

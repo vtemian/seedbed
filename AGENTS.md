@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 334 alternatives.
+`Spec.TypeScript.Full.grammar` defines 335 alternatives.
 These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -160,7 +160,7 @@ qualified references, nested type arguments, type parameter lists, prefix type o
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
 intersections, unions, conditional types, `infer`, type predicates, return annotations, formal parameters,
 angle assertions, `as`, `satisfies` and instantiation expressions.
-Sixteen alternatives have both initial and full bodies.
+Seventeen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 651 alternatives across 180 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -1044,6 +1044,13 @@ The optional marker, annotation and default have separate marks.
 whether the combination is legal. When an initializer is missing,
 the error points past trivia at the next token, as in `x = /* */ )`.
 Parameter modifiers and decorators remain pending.
+
+`Full.parameterList` takes the function's parameter context from its caller.
+The outer span includes both parentheses. The inner span starts after the
+opening parenthesis and ends before trivia on the closing one. In `( /* */ )`
+both inner offsets are 1. A trailing comma belongs to the inner span.
+The parser preserves repeated `this` parameters and nonfinal rests.
+An extra comma in `(x, /* */ ,y)` reports a syntax error at byte 10.
 
 `Full.modifier` reads one of the fifteen keywords with `const` enabled.
 Check the following tokens before reporting an escaped modifier. The
