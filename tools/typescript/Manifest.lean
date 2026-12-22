@@ -31,6 +31,7 @@ private def functionSuffix : FunctionKind → String
 
 private def scopeLabel : Scope → String
   | .parameters kind => "parameters" ++ functionSuffix kind
+  | .indexParameters => "indexParameters"
   | .parameterModifiers => "parameterModifiers"
   | .parameterBinding => "parameterBinding"
   | .typeParameterModifiers => "typeParameterModifiers"

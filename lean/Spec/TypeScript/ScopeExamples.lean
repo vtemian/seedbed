@@ -32,6 +32,12 @@ example : let outer := outerGenerator.enter (.parameters .ordinary)
     yieldAwait (inner.enter .parameterModifiers) = (true, false) ∧
     yieldAwait (inner.enter .parameterBinding) = (true, true) := by decide +kernel
 
+example : let outer := outerGenerator.enter (.parameters .asyncGenerator)
+    let index := outer.enter .indexParameters
+    yieldAwait (outer.enter .parameterModifiers) = (true, true) ∧
+    yieldAwait (index.enter .parameterModifiers) = (true, false) ∧
+    yieldAwait (index.enter .parameterBinding) = (true, true) := by decide +kernel
+
 private def initializer := outerGenerator.enter .disallowIn
 private def decorated := initializer.enter .decorator
 

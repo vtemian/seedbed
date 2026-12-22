@@ -8,7 +8,7 @@ inductive FunctionKind where
 
 inductive Scope where
   | parameters (kind : FunctionKind)
-  | parameterModifiers | parameterBinding | typeParameterModifiers
+  | indexParameters | parameterModifiers | parameterBinding | typeParameterModifiers
   | functionBody (kind : FunctionKind)
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
@@ -25,6 +25,7 @@ private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) 
 
 def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .parameters kind => { f.signature kind with parameterOuterAwait := f.awaitContext }
+  | .indexParameters => { f with parameterOuterAwait := false }
   | .parameterModifiers => { f with awaitContext := f.parameterOuterAwait }
   | .parameterBinding => { f with topLevel := false }
   | .typeParameterModifiers => { f with permitConstModifier := true }
@@ -83,6 +84,16 @@ theorem Context.enter_signatureReturn (ctx : Context) :
     (ctx.enter .signatureReturn).flags.yieldContext = ctx.flags.yieldContext ∧
     (ctx.enter .signatureReturn).flags.awaitContext = ctx.flags.awaitContext ∧
     (ctx.enter .signatureReturn).enter .type = ctx.enter .conditionalArm :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+theorem Context.enter_indexParameters (ctx : Context) :
+    let parameters := ctx.enter .indexParameters
+    let binding := parameters.enter .parameterBinding
+    let modifiers := parameters.enter .parameterModifiers
+    binding.flags.awaitContext = ctx.flags.awaitContext ∧
+    binding.flags.yieldContext = ctx.flags.yieldContext ∧
+    modifiers.flags.awaitContext = false ∧
+    modifiers.flags.yieldContext = ctx.flags.yieldContext :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 theorem Context.enter_parameterModifiers (ctx : Context) (kind : FunctionKind) :
