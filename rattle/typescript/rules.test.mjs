@@ -53,9 +53,11 @@ test('a budget-independent import requires a matching unparameterized declaratio
   assert.ok(!check(rule, 'mod Terminals (x : Bool) where\n' + def))
 })
 
-test('partial proofs retain a description of the gap', () => {
+test('construction references name registered AnTT definitions', () => {
   const absent = file.split('\t').slice(0, 3).join('\t') + '\t'
-  assert.throws(() => inventory(table.replace(file, absent)), /Bad scope or gap/)
+  for (const bad of ['', 'Missing.settled', 'StatementInduction.stale', 'StatementInduction.*']) {
+    assert.throws(() => inventory(table.replace(file, absent + bad)), /Missing construction for file/)
+  }
 })
 
 const links = `pub data Goal : Type 0 where

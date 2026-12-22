@@ -55,14 +55,20 @@ export function declared(module, relation, load = read) {
 
 export function inventory(text = read('rules.tsv')) {
   const wanted = obligations()
+  const modules = new Set([...read('specs/Lib.antt').matchAll(/^pub mod (\w+)$/gm)].map(m => m[1]))
   const counts = Object.fromEntries(sections.map(scope => [scope, 0]))
   const [header, ...rows] = text.trimEnd().split('\n')
-  if (header !== 'function\tscope\tclauses\tremaining') throw Error('Bad rules.tsv header')
+  if (header !== 'function\tscope\tclauses\tconstruction') throw Error('Bad rules.tsv header')
   for (const row of rows) {
-    const [name, scope, labels, gap, extra] = row.split('\t')
+    const [name, scope, labels, construction, extra] = row.split('\t')
     if (!wanted.has(name)) throw Error('Unknown or repeated rule ' + name)
-    if (!sections.includes(scope) || !gap?.trim() || extra !== undefined ||
-        (scope === 'pending') !== (labels === '-')) throw Error('Bad scope or gap for ' + name)
+    if (!sections.includes(scope) || extra !== undefined ||
+        (scope === 'pending') !== (labels === '-')) throw Error('Bad scope for ' + name)
+    const path = /^([A-Z]\w*)\.([a-z][\w-]*)$/.exec(construction ?? '')
+    if (!path || !modules.has(path[1]) ||
+        !new RegExp('^(?:pub )?' + path[2] + ' :', 'm').test(read('specs/' + path[1] + '.antt'))) {
+      throw Error('Missing construction for ' + name)
+    }
     if (scope !== 'pending') {
       for (const reference of labels.split(',')) {
         const [label, spec, rest] = reference.split('=')

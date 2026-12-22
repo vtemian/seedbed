@@ -1,122 +1,122 @@
-function	scope	clauses	remaining
-identifier_name	terminal	transition=Grammar.IdentifierName	Source agreement of the opening token after contextual rescans
-context_identifier	terminal	grammar=Prediction.ContextIdentifier	Entry token and incoming async and generator flags
-file	composition	run=File.File	Scanner determinism, recursive type gaps and module context
-attribute_string	composition	derivation=Jsx.AttributeString	Incoming quote token and trivia must agree with the source
-parse_regex	composition	derivation=Atoms.Regex	Source consistency of the opening slash and recovery after earlier syntax errors
-template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
-parse_template	composition	derivation=Links.ExpressionTemplate	Completeness of child expressions and the opening token scan
-jsx_ident	composition	derivation=Jsx.Identifier	Consistency of the initial name token, escapes and scanner issue with the source
-tag_name	composition	derivation=Jsx.TagName	Agreement of identifier spelling with the raw scan and comparison against a closing tag
-jsx_expression	composition	derivation=Links.Container	Completeness of child sequence derivations and error recovery in malformed tags
-attributes	composition	derivation=Links.JsxAttributes	Scanner consistency, type arguments of direct values and malformed attribute recovery
-children	composition	derivation=Links.JsxChildren	Consistency of raw and significant scans, merge conflict recovery and parent matching
-closing_name	composition	derivation=Jsx.ClosingName	Enclosing tag recovery and comparison of identifiers recovered from malformed escapes
-parse_jsx	composition	derivation=Links.JsxElement	Nested type rules, scanner agreement at raw boundaries and enclosing element recovery
-parse_declaration	composition	derivation=Links.Declaration	Uniqueness of modifier and branch selection, nested type semantics
-type_declaration	composition	derivation=Links.TypeDeclaration	Nested signature completeness and selection after modifiers
-enumeration	composition	derivation=Links.Enum	Nested declaration and type children and lexical error priority
-module	composition	derivation=Links.Module	Declaration lookahead, competing lexical errors and nested declarations outside the linked dispatch
-decorator	composition	derivation=Links.Decorator	Uniqueness of the operand chain and its nested expressions
-scan_modifiers	composition	derivation=Links.Summary	Uniqueness of decorator chains, list stopping and caller selection
-parse_modifiers	composition	derivation=Links.ModifierList	Uniqueness of decorator chains and mode selection
-literal_property	terminal	transition=Grammar.Property	Entry token and property name selection
-parse_property_name	composition	derivation=Links.PropertyName	Nested type and declaration bodies and contextual rescans
-initializer	composition	derivation=Links.Initializer	Recursive operand alternatives outside linked dispatch and caller flags
-parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	Nested expression grammar and computed property rescans
-binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	Nested expression grammar and computed property rescans
-parse_parameter	composition	derivation=Links.Parameter	Parameter prediction and uniqueness of nested expressions and types
-parse_parameters	composition	derivation=Links.Parameters	Decorator children and contextual scans within individual parameters
-parse_function	composition	derivation=Links.Function	Declaration modifiers, parameters and statement alternatives outside the linked dispatch
-parse_method	composition	derivation=Links.Method	Header uniqueness, decorator expressions and caller flags
-heritage	composition	derivation=Links.Heritage	Uniqueness of base, separator and clause selection
-parse_class	composition	derivation=Links.Class	Escaped keywords, module reparse, declaration caller and member children outside linked dispatch
-field_end	terminal	transition=Methods.FieldEnd	Selection of name, start and flags, spelling suggestions and special keyword diagnostics
-parse_field	composition	derivation=Links.ClassField	Nested type completeness, declaration expressions and caller-supplied name and optional marker
-class_member	composition	derivation=Links.Member	Quoted constructors, member prediction and binding patterns
-parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,agreement=SequenceProof.Agreement	Uniqueness of the assignment at each visited operand, including any last failure
-parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield, operand uniqueness and contextual rescans
-arrow_start	composition	derivation=Links.ArrowProbe	Uniqueness of the probe including parenthesized lookahead and signature attempts
-arrow_signature	composition	derivation=Links.ArrowSignature	Uniqueness of parameter, generic list and return type runs
-parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
-parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Nested types inside as and satisfies and nested primary bodies
-parse_unary	composition	derivation=Links.Unary	Nested types in assertions, chains and JSX elements
-parse_left	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
-parse_heritage	composition	derivation=Links.Base	Uniqueness of chain stopping and argument selection
-type_args	composition	derivation=Types.Speculate,run=Links.Run	Nested types in speculative arguments and instantiation lookahead consistency
-parse_tail	composition	derivation=Links.Tail	Nested type and expression children and optional calls after instantiation
-parse_chain	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
-grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
-items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans
-parse_property	composition	derivation=Links.Property	Uniqueness of computed names, accessor selection and nested method bodies
-decorated_expression	composition	derivation=Links.Decorated	Uniqueness of decorator chains and competing diagnostic ordering
-parse_primary	composition	derivation=Links.Primary	All alternatives require terminal transitions or child runs. Full agreement across primary alternatives remains open
-parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Ambiguous lookahead, nested type subrules and file-level module detection
-expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, class decorators and rescans
-parse_block	composition	derivation=Statements.Derive,run=Links.Run	Contextual identifier and nested type semantics
-parse_variables	composition	derivation=Declarations.Variables,run=Links.Run	Contextual starts, nested types and expressions
-parse_variable	composition	derivation=Declarations.Variable,run=Links.Run	Nested types, expression alternatives and definite assignment permission
-condition	composition	derivation=Statements.Condition,run=Links.Run	Contextual rescans and nested expression gaps
-parse_control	composition	derivation=Statements.Derive,run=Links.Run	Recursive type, expression and nested statement gaps
-required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contextual starts outside the invalid set and child dispatch gaps
-parse_for	composition	derivation=Statements.Derive,run=Links.Run	Recursive type alternatives, expression lookahead and contextual token identity
-parse_switch	composition	derivation=Statements.Derive,run=Links.Run	Contextual rescanning, nested expression gaps and unclassified clause starts
-parse_try	composition	derivation=Statements.Derive,run=Links.Run	Recursive type and expression subrules and contextual rescanning
-parse_jump	composition	derivation=Statements.Jump,run=Links.Run,agreement=Functional.JumpAgreement	Uniqueness of the called sequence for return or throw with an operand
-module_name	terminal	transition=Grammar.Module	Entry token and caller selection of module name mode
-parse_specifier	composition	derivation=Modules.Specifier	Significant lookahead consistency and escaped contextual keywords
-parse_specifiers	composition	derivation=Modules.Specifiers	Child name scans, escaped keywords and declaration dispatch
-parse_module_specifier	composition	derivation=Modules.ModuleSpecifier,run=Links.Run	Context-sensitive scanning and semantics of nested expression alternatives
-parse_module_source	composition	derivation=Links.ModuleSource	Expression alternatives, malformed option recovery and context flags supplied by callers
-attribute_name	terminal	transition=Modules.AttributeName	Entry token and caller choice of attribute key position
-parse_attribute_list	composition	derivation=Links.AttributeList	Child expression semantics and caller selection of the list mark
-parse_alias	composition	derivation=Links.Alias	Selection of type-only aliases, nested expression semantics and coherent lookahead
-import_bindings	composition	derivation=Modules.Bindings	Specifier scan agreement and selection by the import clause
-import_clause	composition	derivation=Modules.Clause	Default name prediction and selection of the opening mark
-parse_import	composition	derivation=Links.Import	Spelling of phases and consistency of lookahead
-export_bindings	composition	derivation=Modules.ExportBindings	Specifier scan agreement and recovery after missing from clauses
-parse_export	composition	derivation=Links.Export	Declaration lookahead, nested expressions, malformed input recovery and contextual rescanning
-parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run	Nested types and caller selection of conditional mode
-parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	Caller context and nested type completeness
-parse_return_type	composition	derivation=Links.Return	Caller context, nested type completeness and source lookahead
-parse_assertion	composition	derivation=Links.Assertion	The asserted type requires a run in conditional mode. Nested type and signature rules still partial
-type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller selection of generic context and closing delimiter
-constraint_value	composition	derivation=Links.ConstraintValue	Uniqueness of the unary operand and exponent
-expression_constraint	composition	derivation=Links.ExpressionConstraint	Absence of forward references and uniqueness of child runs
-type_parameter_tail	composition	derivation=Links.GenericTail	Constraint lookahead and child derivation uniqueness
-parse_type_parameters	composition	derivation=Links.GenericList	Uniqueness of parameter heads and tails
-parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
-function_type	composition	derivation=Links.FunctionProbe	Contextual rescans, nested expression alternatives and deterministic lookahead
-alias_type	composition	derivation=Links.AliasType	Nested type completeness and source lookahead
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Nested signature completeness and recursive type uniqueness
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	Contextual rescans, callable probe uniqueness and JSDoc scanner mode
-parse_union	composition	derivation=Unions.Union	Constituent children beyond operand and base dispatch
-parse_intersection	composition	derivation=Unions.Intersection	Operand children and lookahead determinism
-parse_constituent	composition	derivation=Unions.Constituent	Operand subrules and uniqueness of significant lookahead after union and intersection separators
-parse_index_type	composition	derivation=Links.Index	Recursive type required in the indexed case including failure. Child type rules still partial
-infer_bound	composition	derivation=Links.InferBound	A nonconditional body run is required even on rollback. Nested type and signature rules still partial
-parse_infer	composition	derivation=Links.Infer	The optional bound retains its body derivation. Nested type and signature rules still partial
-parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	Contextual scans and uniqueness of type operands and signatures
-parse_doc_value	composition	derivation=Links.DocValue	Uniqueness of predicate and type runs in value parameters
-parse_doc_path	terminal	transition=Types.DocPath	Selection of the opening module keyword and raw path mode
-parse_doc_parameter	composition	derivation=Links.DocParameter	JSDoc scanner mode and namepath termination at whitespace
-parse_jsdoc_function	composition	derivation=Links.DocFunction	List uniqueness and leading asterisks on continued lines
-entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
-entity_right	terminal	transition=Modules.EntityRight	Caller selection of strict mode and source consistency before the dot
-entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments
-parse_reference	composition	derivation=Modules.Reference	Nested type and signature rules, source consistency of qualified names and angle rescans
-parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
-parse_template_type	composition	derivation=Links.TypeTemplate	Nested type rules and consistency of the input head with the source
-parse_tuple	composition	derivation=Links.Tuple	Deterministic lookahead and the meaning of nested type leaves
-parse_tuple_member	composition	derivation=Links.TupleMember	Deterministic label and argument lookahead
-parse_tuple_type	composition	derivation=Links.TupleValue	Exact nullable type syntax and deterministic type parsing
-mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
-mapped_parameter	composition	derivation=Links.MappedParameter	Constraint derivation uniqueness and key selection
-parse_mapped	composition	derivation=Links.Mapped	Nested member completeness and lookahead determinism
-parse_type_body	composition	derivation=Links.TypeBody	Members depend on parameter and type contracts, caller chooses enclosing node
-parse_members	composition	derivation=Links.Members	Nested member completeness and incoming context
-parse_index_signature	composition	derivation=Links.IndexSignature	Parameter binding children, nested types and caller selection
-parse_member	composition	derivation=Links.TypeMember	Generic bounds, modifier and lookahead semantics
-parse_signature	composition	derivation=Links.Signature	Decorators, header uniqueness and caller selection of kind
-member_end	terminal	transition=Grammar.MemberEnd	Caller selection of the member mark and kind
+function	scope	clauses	construction
+identifier_name	terminal	transition=Grammar.IdentifierName	TerminalDriver.name
+context_identifier	terminal	grammar=Prediction.ContextIdentifier	TerminalDriver.context
+file	composition	run=File.File	StatementInduction.settled
+attribute_string	composition	derivation=Jsx.AttributeString	JsxStringDriver.total
+parse_regex	composition	derivation=Atoms.Regex	RegexDriver.total
+template_value	composition	derivation=Links.Substitution	TemplateDriver.total
+parse_template	composition	derivation=Links.ExpressionTemplate	TemplateDriver.total
+jsx_ident	composition	derivation=Jsx.Identifier	JsxIdentifierDriver.total
+tag_name	composition	derivation=Jsx.TagName	JsxNameDriver.total
+jsx_expression	composition	derivation=Links.Container	JsxExpressionDriver.total
+attributes	composition	derivation=Links.JsxAttributes	JsxAttributeDriver.total
+children	composition	derivation=Links.JsxChildren	JsxChildDriver.total
+closing_name	composition	derivation=Jsx.ClosingName	JsxClosingDriver.total
+parse_jsx	composition	derivation=Links.JsxElement	JsxElementDriver.total
+parse_declaration	composition	derivation=Links.Declaration	DeclarationDriver.total
+type_declaration	composition	derivation=Links.TypeDeclaration	TypeDeclarationDriver.total
+enumeration	composition	derivation=Links.Enum	EnumDriver.total
+module	composition	derivation=Links.Module	NamespaceDriver.total
+decorator	composition	derivation=Links.Decorator	DecoratorDriver.total
+scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
+parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
+literal_property	terminal	transition=Grammar.Property	TerminalDriver.property
+parse_property_name	composition	derivation=Links.PropertyName	PropertyDriver.name
+initializer	composition	derivation=Links.Initializer	PropertyDriver.initializer
+parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	BindingDriver.total
+binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	BindingElementDriver.total
+parse_parameter	composition	derivation=Links.Parameter	ParameterDriver.total
+parse_parameters	composition	derivation=Links.Parameters	ParameterListDriver.total
+parse_function	composition	derivation=Links.Function	FunctionDriver.total
+parse_method	composition	derivation=Links.Method	MethodDriver.total
+heritage	composition	derivation=Links.Heritage	HeritageDriver.total
+parse_class	composition	derivation=Links.Class	ClassDriver.total
+field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
+parse_field	composition	derivation=Links.ClassField	FieldDriver.total
+class_member	composition	derivation=Links.Member	MemberDriver.total
+parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,agreement=SequenceProof.Agreement	SequenceDriver.total
+parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	ExpressionDriver.total
+arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
+arrow_signature	composition	derivation=Links.ArrowSignature	ArrowProbeDriver.signature
+parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	ArrowBodyDriver.total
+parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	BinaryDriver.total
+parse_unary	composition	derivation=Links.Unary	UnaryDriver.total
+parse_left	composition	derivation=Links.Chain	DecoratorDriver.left
+parse_heritage	composition	derivation=Links.Base	HeritageBaseDriver.total
+type_args	composition	derivation=Types.Speculate,run=Links.Run	ProbeDriver.total
+parse_tail	composition	derivation=Links.Tail	TailDriver.total
+parse_chain	composition	derivation=Links.Chain	ChainDriver.total
+grouped	composition	derivation=Links.Group	GroupDriver.group
+items	composition	derivation=Links.Items	ItemsDriver.total
+parse_property	composition	derivation=Links.Property	ObjectDriver.total
+decorated_expression	composition	derivation=Links.Decorated	ClassExpressionDriver.total
+parse_primary	composition	derivation=Links.Primary	PrimaryDriver.total
+parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	StatementInduction.statement
+expression_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.statement
+parse_block	composition	derivation=Statements.Derive,run=Links.Run	BlockDriver.total
+parse_variables	composition	derivation=Declarations.Variables,run=Links.Run	VariableListDriver.total
+parse_variable	composition	derivation=Declarations.Variable,run=Links.Run	VariableDriver.total
+condition	composition	derivation=Statements.Condition,run=Links.Run	GroupDriver.test
+parse_control	composition	derivation=Statements.Derive,run=Links.Run	FlowDriver.total
+required_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.require
+parse_for	composition	derivation=Statements.Derive,run=Links.Run	LoopDriver.total
+parse_switch	composition	derivation=Statements.Derive,run=Links.Run	SwitchDriver.total
+parse_try	composition	derivation=Statements.Derive,run=Links.Run	HandlerDriver.total
+parse_jump	composition	derivation=Statements.Jump,run=Links.Run,agreement=Functional.JumpAgreement	JumpDriver.total
+module_name	terminal	transition=Grammar.Module	TerminalDriver.module-name
+parse_specifier	composition	derivation=Modules.Specifier	SpecifierDriver.one
+parse_specifiers	composition	derivation=Modules.Specifiers	SpecifierDriver.total
+parse_module_specifier	composition	derivation=Modules.ModuleSpecifier,run=Links.Run	SourceDriver.specifier
+parse_module_source	composition	derivation=Links.ModuleSource	SourceDriver.source
+attribute_name	terminal	transition=Modules.AttributeName	AttributeDriver.key
+parse_attribute_list	composition	derivation=Links.AttributeList	AttributeDriver.total
+parse_alias	composition	derivation=Links.Alias	SourceDriver.alias
+import_bindings	composition	derivation=Modules.Bindings	BindingsDriver.bindings
+import_clause	composition	derivation=Modules.Clause	BindingsDriver.clause
+parse_import	composition	derivation=Links.Import	ImportDriver.total
+export_bindings	composition	derivation=Modules.ExportBindings	BindingsDriver.exports
+parse_export	composition	derivation=Links.Export	ExportDriver.total
+parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run	TypeDriver.annotate
+parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	ReturnDriver.annotate
+parse_return_type	composition	derivation=Links.Return	ReturnDriver.total
+parse_assertion	composition	derivation=Links.Assertion	ReturnDriver.assertion
+type_parameter_head	composition	derivation=Signatures.TypeParameterHead	GenericHeadDriver.total
+constraint_value	composition	derivation=Links.ConstraintValue	ConstraintDriver.total
+expression_constraint	composition	derivation=Links.ExpressionConstraint	DefaultDriver.total
+type_parameter_tail	composition	derivation=Links.GenericTail	DefaultDriver.parameter
+parse_type_parameters	composition	derivation=Links.GenericList	GenericDriver.total
+parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	TypeArgumentDriver.total
+function_type	composition	derivation=Links.FunctionProbe	CallablePrediction.total
+alias_type	composition	derivation=Links.AliasType	TypeDriver.alias
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	TypeDriver.total
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	TypeExpressionDriver.total
+parse_union	composition	derivation=Unions.Union	UnionDriver.total
+parse_intersection	composition	derivation=Unions.Intersection	UnionDriver.intersection
+parse_constituent	composition	derivation=Unions.Constituent	UnionDriver.constituent
+parse_index_type	composition	derivation=Links.Index	TypeSuffixDriver.index
+infer_bound	composition	derivation=Links.InferBound	InferDriver.bound
+parse_infer	composition	derivation=Links.Infer	InferDriver.total
+parse_operand	composition	derivation=Modules.OperandParse	OperandDriver.operands
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate	BaseDriver.bases
+parse_doc_value	composition	derivation=Links.DocValue	DocValueDriver.value
+parse_doc_path	terminal	transition=Types.DocPath	DocValueDriver.path
+parse_doc_parameter	composition	derivation=Links.DocParameter	DocFunctionDriver.parameter
+parse_jsdoc_function	composition	derivation=Links.DocFunction	DocFunctionDriver.total
+entity_head	terminal	transition=Modules.EntityHead	EntityDriver.head
+entity_right	terminal	transition=Modules.EntityRight	EntityDriver.right
+entity_name	composition	derivation=Modules.Entity	EntityDriver.total
+parse_reference	composition	derivation=Modules.Reference	ReferenceDriver.total
+parse_attributes	composition	derivation=Links.Options	AttributeDriver.options
+parse_template_type	composition	derivation=Links.TypeTemplate	TemplateDriver.literal
+parse_tuple	composition	derivation=Links.Tuple	TupleDriver.total
+parse_tuple_member	composition	derivation=Links.TupleMember	TupleDriver.member
+parse_tuple_type	composition	derivation=Links.TupleValue	TupleValueDriver.total
+mapped_modifier	terminal	transition=Types.MappedModifier	MappedHeadDriver.modifier
+mapped_parameter	composition	derivation=Links.MappedParameter	MappedHeadDriver.parameter
+parse_mapped	composition	derivation=Links.Mapped	MappedDriver.total
+parse_type_body	composition	derivation=Links.TypeBody	TypeBodyDriver.total
+parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
+parse_index_signature	composition	derivation=Links.IndexSignature	ParameterListDriver.index
+parse_member	composition	derivation=Links.TypeMember	TypeMemberDriver.total
+parse_signature	composition	derivation=Links.Signature	TypeSignatureDriver.total
+member_end	terminal	transition=Grammar.MemberEnd	TerminalDriver.member

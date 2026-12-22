@@ -2140,8 +2140,12 @@ function broke its declaration proof. Reversing the declaration's
 input and output states in statement selection broke the success proof
 and the three declaration error branches.
 
-**Open obligations.** Span coverage does not specify every token kind,
-literal value or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
+### Known differences
+
+The tokenizer agrees with the byte-level specification of token kinds,
+ranges and diagnostics. The public tokens omit cooked literal values.
+The operational grammar still differs from TypeScript on some accepted
+and rejected files. For example, in `type T = infer U\nextends A. ? X : Y;` with
 a newline before `extends`, TypeScript rolls back after recovering from
 the missing name and reports 1128 at byte 17. This parser stops at
 1003 at byte 28. JSDoc type starts currently skip comments, whereas
@@ -2185,7 +2189,17 @@ verdicts cannot substitute for these missing specifications.
 ### Grammar obligations
 
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
-Each row names the function, scope, checked clauses and remaining work.
+Each row names the function, scope, checked clauses and an AnTT definition
+that constructs the local derivation or its enclosing rule. For example,
+`TemplateDriver.total` evaluates substitutions in the template loop.
+These references help locate the proof. A local construction may require
+child evaluators, an admissible opening token or a caller-supplied mode.
+[StatementInduction](specs/StatementInduction.antt) supplies the recursive
+evaluators. The [rule budget theorem](specs/ProductionBudget.antt) states
+the entry conditions for complete linked calls. The inventory checks that
+the definitions exist. AnTT checks their types and the actual parser's
+contracts. See [known differences](#known-differences) for gaps relative
+to the pinned compiler.
 The scope records what the statement of a local contract covers.
 The current library has 270 functions marked total, each with a
 postcondition. All 121 tracked rules have grammar clauses. The current
