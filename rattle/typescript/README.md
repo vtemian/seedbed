@@ -2916,6 +2916,14 @@ namespaced and dotted names. Excluding the closing quote, using a start
 character test for a continuation or replacing a namespaced name with a
 property access broke verification.
 
+[JsxExpressionDriver](specs/JsxExpressionDriver.antt) constructs empty,
+spread and populated expression containers from smaller assignment runs.
+[JsxAttributeDriver](specs/JsxAttributeDriver.antt) covers bare attributes
+and all three value forms, using smaller JSX calls for nested elements.
+It handles both token progress and the stalled-list error. Emitting
+an ordinary expression for a spread or reporting 1005 in place of
+1145 for an invalid value failed verification.
+
 The conditional theorem `settled` derives both assignment and function
 evaluation. Its five remaining inputs cover type expressions, chains,
 JSX elements, classes and type declarations. These must cover errors
