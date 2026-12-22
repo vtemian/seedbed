@@ -1813,6 +1813,12 @@ An unlinked child gives the parent only the zero-budget case.
 `parse_annotated_rhs` currently cover budgets zero and one. The other
 27 cover zero. These bounded contracts add no rules to `RuleCalls.Covered`.
 
+`linked/StatementList.antt` proves that `statement_list` propagates
+every error and miss, wraps one ID in a singleton and keeps a batch's
+whole vector and end position. Both `parse_statement` and
+`parse_simple_stmts` compose the conversion with their batch parser
+under its current single-`pass` line conditions.
+
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an

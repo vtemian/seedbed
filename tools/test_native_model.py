@@ -757,6 +757,22 @@ class ImplementationLinks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ordered calls"):
             native_model.compound_order(self.root)
 
+    def test_statement_lists_convert_every_batch_before_the_two_public_returns(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.statement_lists(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        self.assertIn("statementlist.Convert found result", linked)
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-found", "-else-found", ""):
+            self.assertIn(f"statement_list-returns{suffix}-clause-model known", proof)
+        for fn, batch in (("parse_statement", "statement_batch"), ("parse_simple_stmts", "simple_batch")):
+            body = proof.split(f"{fn}-returns-clause-line known = ", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.{batch}.result known.{batch}.ensures.model known.statement_list.ensures.model", body)
+
     def test_statement_batch_calls_the_simple_parser_only_on_a_compound_miss(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()

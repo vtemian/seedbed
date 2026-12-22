@@ -1549,6 +1549,20 @@ def simple_batch(target):
           tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def statement_lists(target):
+    signature = "fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>>"
+    paths(target, "parser/statement", "statement_list", signature, "StatementList", "Convert", "statement_list_model",
+          ("-in_err-found", "-else-found"), ("found",))
+    for fn, child, model, proof in (
+        ("parse_statement", "statement_batch", "Statement", "statement_nodes_model"),
+        ("parse_simple_stmts", "simple_batch", "Simple", "simple_list_model"),
+    ):
+        signature = pattern_signature(fn).replace("NodeId", "Vec<NodeId>")
+        paths(target, "parser/statement", fn, signature, "StatementList", model, proof, (), MEMO_ARGS[:-1],
+              recursive=True, witnesses=(child + ".result", child + ".ensures.model"),
+              evidence="known.statement_list.ensures.model", label="line")
+
+
 def statement_batch(target):
     child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
         known.borrow-parse_compound_stmt.new, known.parse_compound_stmt-found.result,
@@ -3058,7 +3072,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
+               "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "StatementList",
+               "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
@@ -3140,6 +3155,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     simple_single(target)
     simple_batch(target)
     statement_batch(target)
+    statement_lists(target)
     lookahead_rules(target)
     binary_operator(target)
     augassign(target)
