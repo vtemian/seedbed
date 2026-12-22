@@ -2,6 +2,7 @@ import Spec.TypeScript.Full.CheckOrder
 import Spec.TypeScript.Full.CheckWalk
 import Spec.TypeScript.Full.Checks
 import Spec.TypeScript.Full.SourceFile
+import Spec.TypeScript.Regex.Validate
 
 namespace Spec.TypeScript.Full
 
@@ -9,6 +10,14 @@ structure CheckEnv where
   src : Source
   kind : FileKind
   externalModule : Bool
+  regexIssue : Option Regex.Located
+
+def CheckEnv.atNode (env : CheckEnv) (n : Node) : List CheckEnv :=
+  if n.kind == .regularExpressionLiteral then
+    match Regex.diagnostics env.src n.span with
+    | [] => [env]
+    | issues => issues.map fun i => {env with regexIssue := some i}
+  else [env]
 
 structure SyntaxCheck where
   rule : Rule
@@ -63,24 +72,28 @@ def SyntaxCheck.issue (env : CheckEnv) (v : Visit) (c : SyntaxCheck × Nat) : Op
   (c.1.run env v).map fun s => ⟨c.1.rule, c.1.alternative, s, c.2⟩
 
 def candidates (checks : List SyntaxCheck) (env : CheckEnv) (root : Node) : List SyntaxIssue :=
-  (root.visits []).flatMap fun v => checks.zipIdx.filterMap (SyntaxCheck.issue env v)
+  let indexed := checks.zipIdx
+  (root.visits []).flatMap fun v =>
+    (env.atNode v.node).flatMap fun localEnv => indexed.filterMap (SyntaxCheck.issue localEnv v)
 
 variable {src : Source} {kind : FileKind}
 
 def SourceFile.env (file : SourceFile src kind) : CheckEnv :=
-  ⟨src, kind, file.indicator.isSome⟩
+  ⟨src, kind, file.indicator.isSome, none⟩
 
 def SourceFile.checkWith (file : SourceFile src kind) (checks : List SyntaxCheck) : Option SyntaxIssue :=
   firstIssue (candidates checks file.env file.tree)
 
 theorem candidates_mem {checks : List SyntaxCheck} {env : CheckEnv} {root : Node} {i : SyntaxIssue} :
     i ∈ candidates checks env root ↔
-      ∃ v ∈ root.visits [], ∃ p ∈ checks.zipIdx, SyntaxCheck.issue env v p = some i := by
+      ∃ v ∈ root.visits [], ∃ e ∈ env.atNode v.node,
+        ∃ p ∈ checks.zipIdx, SyntaxCheck.issue e v p = some i := by
   simp [candidates]
 
 theorem candidates_reachable {checks : List SyntaxCheck} {env : CheckEnv} {root : Node} {i : SyntaxIssue}
     (h : i ∈ candidates checks env root) :
-    ∃ v : Visit, v.node ∈ root.preorder ∧ ∃ p ∈ checks.zipIdx, SyntaxCheck.issue env v p = some i := by
+    ∃ v : Visit, v.node ∈ root.preorder ∧ ∃ e ∈ env.atNode v.node,
+      ∃ p ∈ checks.zipIdx, SyntaxCheck.issue e v p = some i := by
   obtain ⟨v, hv, hp⟩ := candidates_mem.mp h
   refine ⟨v, ?_, hp⟩
   rw [← Node.visits_map [] root]
@@ -89,7 +102,7 @@ theorem candidates_reachable {checks : List SyntaxCheck} {env : CheckEnv} {root 
 theorem SourceFile.checkWith_minimum {file : SourceFile src kind} {checks : List SyntaxCheck}
     {i : SyntaxIssue} (hit : file.checkWith checks = some i) :
     (∃ v : Visit, v.node ∈ file.tree.preorder ∧
-      ∃ p ∈ checks.zipIdx, SyntaxCheck.issue file.env v p = some i) ∧
+      ∃ e ∈ file.env.atNode v.node, ∃ p ∈ checks.zipIdx, SyntaxCheck.issue e v p = some i) ∧
     ∀ x ∈ candidates checks file.env file.tree, i.noLater x := by
   obtain ⟨hm, hl⟩ := firstIssue_some hit
   exact ⟨candidates_reachable hm, hl⟩

@@ -1,4 +1,5 @@
 export const regexFlagCases = [
+  ['regex_flag.unknown', 1499, '/x/zz;', [[3, 4], [4, 5]], '/x/gy;'],
   ['regex_flag.unknown', 1499, '/😀/𐐀;', [6, 10], '/😀/u;'],
   ['regex_flag.unknown', 1499, '/(?z:x)/;', 'z', '/(?s:x)/;'],
   ['regex_flag.duplicate', 1500, '/x/dgimsuyg;', [10, 11], '/x/dgimsuy;'],

@@ -38,10 +38,22 @@ import { namespaceCases } from './cases_namespace.mjs'
 import { importClauseCases } from './cases_importClause.mjs'
 import { importArgumentCases } from './cases_importArgument.mjs'
 import { attributeCases } from './cases_attribute.mjs'
+import { regexPatternCases } from './cases_regexPattern.mjs'
+import { regexFlagCases } from './cases_regexFlag.mjs'
+import { regexGroupCases } from './cases_regexGroup.mjs'
+import { regexEscapeCases } from './cases_regexEscape.mjs'
+import { regexClassCases } from './cases_regexClass.mjs'
+import { regexPropertyCases } from './cases_regexProperty.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...regexPropertyCases,
+  ...regexClassCases,
+  ...regexEscapeCases,
+  ...regexGroupCases,
+  ...regexFlagCases,
+  ...regexPatternCases,
   ...attributeCases,
   ...importArgumentCases,
   ...importClauseCases,

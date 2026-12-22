@@ -1,4 +1,6 @@
 export const regexPatternCases = [
+  ['regex_pattern.order', 1506, '/a{3,2}/gg;', [3, 6], '/a{2,3}/g;'],
+  ['regex_pattern.expected', 1005, '/((/;', [3, 3], '/(())/;'],
   ['regex_pattern.expected', 1005, '/(?:x|y/u;', [7, 7], '/(?:x|y)/u;'],
   ['regex_pattern.expected', 1005, '/a{2/u;', [4, 4], '/a{2/;'],
   ['regex_pattern.expected', 1005, '/[[]/v;', [4, 4], '/[[]/u;'],
