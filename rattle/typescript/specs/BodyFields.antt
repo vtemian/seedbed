@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point
 from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
-from Rattle.seedbed_typescript.specs.BodyOrigin cap use Simple, derive
+from Rattle.seedbed_typescript.specs.BodyOrigin cap use Simple, derive, Evaluated, evaluated
 from Rattle.seedbed_typescript.specs.FileFields use Origin
 from Rattle.seedbed_typescript.specs.StatementRules cap use body, restricted-body
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use grouped
@@ -28,7 +28,8 @@ Aligned a = Live a → Valid (point a)
 abbrev pub Named : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Named s i start stop v = (k : ℕ) × (kids : View) × Statement k ×
     v ≡ add nil k start stop kids × Meaning s i k start stop kids ×
-    (¬ (Simple k) → Origin s i k start stop kids)
+    (¬ (Simple k) → Origin s i k start stop kids) ×
+    (Simple k → Evaluated s i k start stop kids)
 
 roles : (a b : Parser) (k : ℕ) (kids : View) →
     Run (required a b (Ok tt)) → Aligned a → Grows [] a.nodes → Builds a b k kids →
@@ -53,7 +54,7 @@ required-body a b d cur rows =
     let h = value.1 in
     let built : Builds a b h.0 h.1 = rw (← h.3) value.2 in
     (value.0, (h.0, h.1, h.2, h.3, roles a b h.0 h.1 d cur rows built,
-        derive a b h.0 h.1 d cur rows built), value.2)
+        derive a b h.0 h.1 d cur rows built, evaluated a b h.0 h.1 d rows built), value.2)
 
 abbrev pub Test : View → Type 0
 Test v = (start stop : ℕ) × Item Expression start stop v
