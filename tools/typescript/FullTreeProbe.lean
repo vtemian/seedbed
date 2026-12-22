@@ -998,7 +998,8 @@ private def declarationCases : IO (Array Json) := do
     "interface I extends {}", "interface I extends {} {}", "interface I extends {}, A {}",
     "interface X extends A, {}", "interface I implements A {}", "interface I extends implements.X {}",
     "interface I extends A extends B {}", "declare interface 𐐀<T> extends A /*🍐*/ <T>, B { [k:string]:T }"]
-  let nested := ["type T = intrinsic", "type X = intrinsic.T", "type X<T extends await> = yield",
+  let nested := ["type T = intrinsic", "type X = intrinsic.T", "type X<T extends F<await,yield>> = yield",
+    "type X<T = await> = yield", "type X<T extends await x> = yield",
     "interface I<T> extends A<T> { x: T }", "declare type T = string;"]
   let errors := [("type T = ;", 1110), ("type T number;", 1005), ("type X = intrinsic<T>", 1005),
     ("type X = function(x: number): void", 1005),
@@ -1011,7 +1012,8 @@ private def declarationCases : IO (Array Json) := do
     for (before, after, ctx, tests) in
         [("", "", root, plain.map (·, 0) ++ errors),
          ("", "\ntype U = Y;", root, [("type X = T", 0)]),
-         ("async function* f(){", "}", root.enter (.functionBody .asyncGenerator), nested.map (·, 0))] do
+         ("async function* f(){", "}", root.enter (.functionBody .asyncGenerator),
+          nested.map (·, 0) ++ [("type X<T extends await> = yield", 1109)])] do
       for (input, code) in tests do
         let name := s!"declaration{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>
