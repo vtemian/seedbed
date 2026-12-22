@@ -724,6 +724,7 @@ ts_global_augmentation_global	parser.ts#parseAmbientExternalModuleDeclaration	ts
 ts_arrow_expression_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.expression
 ts_arrow_block_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.block
 tsx_duplicate_attribute	checker.ts#checkGrammarJsxElement	tsx	70	duplicate_jsx_attribute.repeated_name
+ts_enum_member_check_private_name	checker.ts#checkEnumMember	ts,tsx	68	enum_member_check.private_name
 ts_jsdoc_type_check_documentation_only	checker.ts#checkJSDocTypeIsInJsFile	ts,tsx	70	jsdoc_type_check.documentation_only
 ts_jsdoc_type_check_prefix	checker.ts#checkJSDocTypeIsInJsFile	ts,tsx	70	jsdoc_type_check.prefix
 ts_jsdoc_type_check_postfix	checker.ts#checkJSDocTypeIsInJsFile	ts,tsx	70	jsdoc_type_check.postfix

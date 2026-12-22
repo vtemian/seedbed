@@ -23,7 +23,7 @@ inductive Rule where
   | shift | multiplicative | left_hand_side | primary_expression
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
-  | duplicate_jsx_attribute | jsdoc_type_check
+  | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
   | terminator | automatic_semicolon | do_while_terminator | for_separator
   | literal
   | identifier_reference | binding_identifier | label_identifier | property_identifier | private_name
@@ -331,6 +331,7 @@ def Rule.alts : Rule → List Entry
   | .concise_body => group 33 .both ["expression", "block"]
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
+  | .enum_member_check => group 68 .both ["private_name"]
 
 theorem Rule.valid (r : Rule) :
     r.alts.isEmpty = false ∧ (r.alts.map Entry.label).Nodup := by

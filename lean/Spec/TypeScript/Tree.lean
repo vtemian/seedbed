@@ -99,7 +99,7 @@ abbrev resultKind : Rule → ResultKind
   | .type_arguments_in_expression | .jsdoc_parameters | .index_parameters => .delimited
   | .optional_suffix => .access
   | .optional_chain => .chain
-  | .duplicate_jsx_attribute | .jsdoc_type_check => .check
+  | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check => .check
   | .source_character | .utf8_sequence | .conflict_marker
   | .white_space | .line_terminator | .line_terminator_sequence => .lexical
   | .source_start | .single_line_comment | .multi_line_comment | .trivia => .lexical

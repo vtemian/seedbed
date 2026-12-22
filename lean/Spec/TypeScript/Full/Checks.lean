@@ -25,6 +25,29 @@ structure NodeCheck (r : Rule) where
   alternative : Alternative r
   run : Source → Mode → Node → Option Span
 
+def Node.privateEnumName : Node → Option Span
+  | .mk _ .enumMember (.child key _) _ =>
+    if key.kind == .privateIdentifier then some key.span else none
+  | _ => none
+
+def enumMemberChecks : List (NodeCheck .enum_member_check) :=
+  [⟨⟨"private_name", by decide⟩, fun _ _ => Node.privateEnumName⟩]
+
+theorem enumMemberChecks_complete :
+    enumMemberChecks.map (·.alternative) = Rule.enum_member_check.choices := by decide +kernel
+
+theorem Node.privateEnumName_member (span : Span) (key : Node) (init : Option Node) (flags : Flags) :
+    (Node.mk span .enumMember (.child key (.optional init .nil)) flags).privateEnumName =
+      if key.kind == .privateIdentifier then some key.span else none := rfl
+
+def Node.privateEnumNames (tree : Node) : List Span :=
+  tree.preorder.filterMap Node.privateEnumName
+
+theorem Node.privateEnumNames_mem {tree : Node} {s : Span} :
+    s ∈ tree.privateEnumNames ↔
+      ∃ n ∈ tree.preorder, n.privateEnumName = some s := by
+  simp [privateEnumNames]
+
 def jsdocChecks : List (NodeCheck .jsdoc_type_check) :=
   [⟨⟨"documentation_only", by decide⟩, fun _ _ => Node.documentationOnly⟩,
    ⟨⟨"prefix", by decide⟩, fun _ _ => Node.jsdocOperator false⟩,

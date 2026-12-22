@@ -166,7 +166,8 @@ def main : IO Unit := do
     for a in rule.alts do
       let (stage, calls) := parserEntry a.label initial full
       let initialCheck := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
-      let fullCheck := rule == .jsdoc_type_check && Full.jsdocChecks.any (·.alternative.val == a.label)
+      let fullCheck := (rule == .jsdoc_type_check && Full.jsdocChecks.any (·.alternative.val == a.label)) ||
+        (rule == .enum_member_check && Full.enumMemberChecks.any (·.alternative.val == a.label))
       let checked := initialCheck || fullCheck
       let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
       let parsed := stage != "pending"
