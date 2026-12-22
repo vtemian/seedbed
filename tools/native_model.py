@@ -2014,6 +2014,18 @@ def import_alias(target):
           })
 
 
+def indexed_positions(target):
+    signature = "pub(super) fn node_start(state: &Parser, id: NodeId) -> usize"
+    paths(target, "parser/action", "node_start", signature, "NodeText", "Start", "node_start_model",
+          ("-then-index-len",), ("state.now", "id"), witnesses=("widen-index.result", "widen-index.ensures.model"),
+          evidence="(grind with_elements)")
+    for field in ("start", "end"):
+        name = f"token_{field}"
+        signature = f"fn {name}(state: &Parser, index: usize) -> usize"
+        paths(target, "parser/string", name, signature, "NodeText", "Token" + field.title(), name + "_model",
+              (), ("state.now", "index"), evidence="(grind with_elements)")
+
+
 def dotted_alias(target):
     signature = "pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange"
     paths(target, "parser/action", "node_text_range", signature, "NodeText", "Range", "node_text_model",
@@ -3066,6 +3078,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     complex_numbers(target)
     import_alias(target)
     dotted_alias(target)
+    indexed_positions(target)
     singletons(target)
     separated_item(target)
     repeat_separated(target)

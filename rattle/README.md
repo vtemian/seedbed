@@ -2040,6 +2040,11 @@ keeps the incoming vectors of bases and keywords. The empty class
 pattern calls `empty_pairs` for its two keyword vectors and creates
 a separate empty vector for its positional patterns.
 
+`linked/NodeText.antt` uses the same bounds and element proof for a
+node's complete range and for its start alone. The string parser's
+`token_start` and `token_end` instead index the token vector. Each
+position lookup returns zero for every out-of-bounds index.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other

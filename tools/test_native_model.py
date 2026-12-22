@@ -955,6 +955,24 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(fact in body, suffix in ("-in_err-list", ""))
             self.assertEqual("known.finish.ensures.model" in body, not suffix)
 
+    def test_position_reads_distinguish_node_ids_from_token_indices(self):
+        names = ("parser/action", "parser/string")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.indexed_positions(self.root)
+        for name in names:
+            path = f"src/{name}.rt"
+            self.assertEqual(port_runtime.erase(name, (native_model.link.RATTLE / path).read_text()).split(),
+                             port_runtime.erase(name, (self.root / path).read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("nodetext.Start state.now id result", self.source.read_text())
+        self.assertEqual(proof.count("known.widen-index.result known.widen-index.ensures.model"), 2)
+        strings = (self.root / "src/parser/string.rt").read_text()
+        for field in ("start", "end"):
+            self.assertIn(f"nodetext.Token{field.title()} state.now index result", strings)
+            self.assertIn(f"token_{field}_model known.args.state.now known.args.index", proof)
+
     def test_dotted_alias_reads_the_node_range_only_after_a_hit(self):
         for name in ("parser/action", "parser/import"):
             path = f"src/{name}.rt"
