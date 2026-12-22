@@ -16,6 +16,7 @@ use Rattle.seedbed_typescript.specs.FlowDriver cap as control
 use Rattle.seedbed_typescript.specs.HandlerDriver cap as handling
 use Rattle.seedbed_typescript.specs.LoopBoundary cap as loop
 use Rattle.seedbed_typescript.specs.LoopDriver cap as loops
+use Rattle.seedbed_typescript.specs.SwitchDriver cap as switch
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
@@ -51,7 +52,7 @@ Request introduced p = Variables (cost cap 4 p)
 Request braced _ = ⊥
 Request flow p = expr.Inputs (cost cap 4 p)
 Request iteration p = loop.Inputs p
-Request selection p = Body selection p
+Request selection p = switch.Inputs p
 Request handler p = handling.Inputs (cost cap 4 p)
 Request declared p = Body declared p
 Request imported p = Body imported p
@@ -71,7 +72,7 @@ bodies p evaluate introduced k cur =
 bodies p _ braced k _ = absurd k
 bodies p evaluate flow k cur = control.total p cur (evaluate flow k cur)
 bodies p evaluate iteration k cur = loops.total p cur (evaluate iteration k cur)
-bodies p evaluate selection k cur = evaluate selection k cur
+bodies p evaluate selection k cur = switch.total p cur (evaluate selection k cur)
 bodies p evaluate handler k cur = handling.total p (cur.0, grind only (cur.1)) (evaluate handler k cur)
 bodies p evaluate declared k cur = evaluate declared k cur
 bodies p evaluate imported k cur = evaluate imported k cur

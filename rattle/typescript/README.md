@@ -2754,9 +2754,14 @@ constructs the classic header, `for in`, `for of` and `for await of`.
 Retaining the outer context in the initializer or using the `for of`
 root for `for in` broke verification.
 
+[SwitchDriver](specs/SwitchDriver.antt) constructs the discriminant,
+case block and clauses with separate decreasing bounds for the clauses
+and the statements within each clause. Substituting a case node for
+a default clause failed verification.
+
 The conditional theorem `settled` now needs individual assignments,
 variable bindings and the cases listed in `Pending`. These are
-`switch`, declarations and imports. The statement and required-body calls below
+declarations and imports. The statement and required-body calls below
 the current induction bound are available when proving those cases.
 This is a list of obligations at statement dispatch. Each one may require
 further proofs about expressions, declarations and types.

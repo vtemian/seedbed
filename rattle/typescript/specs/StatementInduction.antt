@@ -27,7 +27,7 @@ Pending flow = ⊥
 Pending jump = ⊥
 Pending evaluated = ⊥
 Pending iteration = ⊥
-Pending selection = ⊤
+Pending selection = ⊥
 Pending handler = ⊥
 Pending declared = ⊤
 Pending imported = ⊤
@@ -50,7 +50,9 @@ supply n p le children other jump _ _ = (inputs n (cost cap 2 p) (grind only (le
 supply n p le children other iteration _ _ =
     (inputs n (cost cap 5 p) le children other,
      λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
-supply _ p le _ other selection k cur = other.2 p selection tt k cur le
+supply _ p le children other selection _ _ =
+    (λ q ready lower. other.0 q ready (grind only (le, lower)),
+     λ q ready lower. children.0 q ready (grind only (le, lower)))
 supply _ p le children other handler _ _ =
     (λ q ready lower. children.0 q ready (grind only (le, lower)),
      λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
