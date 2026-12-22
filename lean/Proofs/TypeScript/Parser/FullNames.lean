@@ -82,7 +82,7 @@ private theorem name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
           · simp only [core.result.Result.Insts.CoreOpsTry.branch,
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
               Std.bind_ok, WP.spec_ok]
-            exact ⟨.refl h, Or.inr hl⟩
+            exact ⟨.refl h, Or.inr (hl ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
           · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
             exact name_hit ctx owner q.pos.val h32 hv ht ⟨hlo.le, hhi⟩
       · rw [ite_eq_right ha, WP.spec_ok]

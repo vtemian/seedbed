@@ -23,7 +23,7 @@ def FailurePost {B : Type} (s out : Parser) (e : error.ParseError)
   | .Lexical err => answer = .fail (.lexical (specLexError err))
   | .SyntaxError offset => answer = .fail (.syntaxError offset.val)
   | .Exhausted => answer = .fail .exhausted
-  | .TooLarge => U32.max < out.nodes.val.length ∨ out.log.live.val = Usize.max
+  | .TooLarge => U32.max < out.nodes.val.length ∨ Usize.max ≤ out.log.slots.val.length
 
 def HitPost {B : Type} (s out : Parser) (rel : B → Nat → Prop)
     (answer : Initial.Reply B) : Prop :=
