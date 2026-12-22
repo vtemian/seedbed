@@ -22,7 +22,7 @@ from Rattle.seedbed_python.specs.SingleLine use Single, Line, advanced, Stored
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use Ok, Option, Some, List, Result
+from RattleGenerated.Prelude use Ok, Option, Some, List, Result, inl
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
@@ -92,7 +92,7 @@ pub simple_batch_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out
 simple_batch_model xs old new i d r h t line deep =
     let a = h t line deep in
     let enough : 33 < a.0 = grind only (deep, a.1) in
-    let called = a.4.0 (ready old i a.0 line.3 (grind only (line.0, line.1)) enough) in
+    let called = a.4.0 (ready old i a.0 (inl (grind only (line.0, line.1))) enough) in
     let b = a.4.1 t line enough in
     let result = a.5 b.0 in
     let z = advanced old i in

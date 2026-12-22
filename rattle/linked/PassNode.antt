@@ -11,7 +11,7 @@ from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Depth, down
 from Rattle.seedbed_python.specs.ColdMemo use run, Cold, Fresh, Effect, Saved
 from Rattle.seedbed_python.specs.Memo use Writes, recorded
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.SimpleKeyword use Covered, on_pass, on_declaration
+from Rattle.seedbed_python.specs.SimpleKeyword use Covered, Starts, on_pass, on_keyword
 from Rattle.seedbed_python.specs.Statements use Append
 from Rattle.seedbed_python.specs.Steps use Passed
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -27,14 +27,10 @@ tag = rt.parser-Memoized.SimpleStmt
 
 abbrev pub Ready : Parser → ℕ → ℕ → Type 0
 Ready old i d = (n : ℕ) → n + 1 ≡ d → (s : model.Parser) (p : Count) → old ≡ state s → i ≡ count p →
-    Known s p simple ⊎ (Cold old i tag × Covered old i n)
+    Known s p simple ⊎ Covered old i n
 
-pub ready : (old : Parser) (i d : ℕ) → Cold old i tag → Has old.tokens i rt.KwPass → 33 < d → Ready old i d
-ready old i d cold seen deep n left _ _ _ _ = inr (cold, on_pass old i n seen (grind only (deep, left)))
-
-pub declaration : (old : Parser) (i d : ℕ) → Cold old i tag →
-    Has old.tokens i rt.KwGlobal ⊎ Has old.tokens i rt.KwNonlocal → 33 < d → Ready old i d
-declaration old i d cold seen deep n left _ _ _ _ = inr (cold, on_declaration old i n seen (grind only (deep, left)))
+pub ready : (old : Parser) (i d : ℕ) → Starts old.tokens i → 33 < d → Ready old i d
+ready old i d seen deep n left _ _ _ _ = inr (on_keyword old i n seen (grind only (deep, left)))
 
 abbrev pub node : rt.token-Token → rt.tree-Node
 node t = record { kind = rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass; range = t.range }
@@ -83,11 +79,11 @@ parse_simple_model xs old new i d r h =
             (λ n memo b t q k text same at size.
               elim (allowed n memo.0 t q same at) [
                 | inl known ↦ memo.1.0 b t q k simple text same at size refl known
-                | inr cold ↦ (memo.1.1 refl cold.0 cold.1).0 b t q k text same at size
+                | inr covered ↦ (memo.1.1 refl covered).0 memo.1.0 b t q k text same at size
               ]) src s p depth bytes st pos budget in
         (a.0, parse-simple_stmt-eq_def src s p depth ∙ a.1, a.2)),
       λ t at kind cold deep.
         let b = h.1 (grind only deep) in
         let seen : Has old.tokens i rt.KwPass = grind only (at, kind) in
         let raw = on_pass old i b.0 seen (grind only (deep, b.1)) in
-        write old new i b.0 r t at kind (grind only (deep, b.1)) (b.2.1 refl cold raw).1)
+        write old new i b.0 r t at kind (grind only (deep, b.1)) ((b.2.1 refl raw).1 cold))

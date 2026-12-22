@@ -8,7 +8,7 @@ from ml.SeedbedPython.Types use Memoized-simple_stmt-con as simple, Memo-unknown
     seedbed_python-parser-Memo-coded as memo_code
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
-from Rattle.seedbed_python.specs.Cached use select
+from Rattle.seedbed_python.specs.Cached use Simple, select, resolve
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Rule
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Dotted use empty
@@ -61,18 +61,17 @@ Effect old new i d name r = (mid : Parser) × (v : NativeStep) × OnPass old mid
     Passed (Saved mid new i name r) r new mid v
 
 abbrev pub Fresh : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Fresh xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Cold old i name → Covered old i d →
-    Exact run xs old new i d r × Effect old new i d name r
+Fresh xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Covered old i d →
+    (Simple xs old new i d name r → Exact run xs old new i d r) × (Cold old i name → Effect old new i d name r)
 
 pub cold_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
     (e : rt.parser-Memo) → Get old i name e → Reads old.memo i name e →
     (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
       Passed (Saved mid new i name r) r new mid v) → Fresh xs old new i d name r
-cold_model xs old new i d name r e read observed h tag cold covered =
-    let fresh = cold e observed in
-    let a = h fresh in
-    let b = a.2 tag covered in
-    ((λ src s p depth bytes same pos budget.
+cold_model xs old new i d name r e read observed h tag covered =
+    (resolve memoized simple xs old new i d name r e tag read (λ fresh src s p depth bytes same pos budget.
+        let a = h fresh in
+        let b = a.2 tag covered in
         let item = read s p simple same pos tag in
         let init = item.1 ∙ ap (returned ⦃cα = memo_code⦄) (empty item.0 (sym item.2 ∙ fresh)) in
         let op = dispatch src s p depth in
@@ -81,4 +80,7 @@ cold_model xs old new i d name r e read observed h tag cold covered =
         let child = b.0 src s p depth bytes same pos budget in
         let done = chain match_code match_code (λ v t. remember t p simple v) hit hit a.0 new r
             (Saved a.0 new i name r) op a.1 child a.3 (λ v t state saved. saved.0 t p simple v state pos tag refl) in
-        (done.0, start ∙ done.1, done.2)), (a.0, a.1, b.1, a.3))
+        (done.0, start ∙ done.1, done.2)),
+     λ cold.
+        let a = h (cold e observed) in
+        (a.0, a.1, (a.2 tag covered).1, a.3))

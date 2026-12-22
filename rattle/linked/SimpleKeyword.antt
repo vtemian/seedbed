@@ -26,10 +26,13 @@ Covered old i d = (gate.skip old i d ≡ true) × order.Covered old.tokens i
 pub on_pass : (old : Parser) (i d : ℕ) → Has old.tokens i rt.KwPass → 32 < d → Covered old i d
 on_pass old i d pass deep = grind only (pass, deep)
 
-pub on_declaration : (old : Parser) (i d : ℕ) →
-    Has old.tokens i rt.KwGlobal ⊎ Has old.tokens i rt.KwNonlocal → 32 < d → Covered old i d
-on_declaration old i d (inl seen) deep = grind only (seen, deep)
-on_declaration old i d (inr seen) deep = grind only (seen, deep)
+abbrev pub Starts : List rt.token-Token → ℕ → Type 0
+Starts ts i = Has ts i rt.KwPass ⊎ (Has ts i rt.KwImport ⊎ Has ts i rt.KwFrom) ⊎
+    (Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue) ⊎ (Has ts i rt.KwGlobal ⊎ Has ts i rt.KwNonlocal)
+
+pub on_keyword : (old : Parser) (i d : ℕ) → Starts old.tokens i → 32 < d → Covered old i d
+on_keyword old i d (inl pass) deep = on_pass old i d pass deep
+on_keyword old i d (inr seen) deep = grind only (seen, deep)
 
 abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Raw xs old new i d r = Covered old i d →

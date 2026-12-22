@@ -813,13 +813,19 @@ match or miss. It uses the native `memo_get` result to choose the
 same branch, then checks the exact answer and unchanged parser state.
 An `Unknown` entry runs a new parse or starts the growth loop.
 The growth proof below covers that case for `DottedName` and `Attr`.
+`Cached.resolve` combines the saved-result proof with an agreement
+proof for a fresh call. It splits on the entry the native lookup
+actually read. For a saved entry, uniqueness of the extracted lookup
+result rules out an extracted `Unknown`.
 
 `linked/ColdMemo.antt` covers an `Unknown` entry for `SimpleStmt`
 when `SimpleKeyword.Covered` holds. An initial table satisfies the
 lookup condition at every position. The proof follows the native
 dispatch into `simple_stmt_raw`. An error returns the child's state
 immediately. A match or miss passes through `remember`. Both paths
-compare the entire final state with the extracted result. For `pass`,
+compare the entire final state with the extracted result.
+`Cached.resolve` gives this comparison for any initial memo entry.
+For a fresh `pass`,
 the proof retains the node append and the subsequent memo write as
 separate steps so callers can recover the node's range and ID.
 
@@ -1345,21 +1351,22 @@ The other 80 allow the parser to skip the expression alternatives.
 `linked/SimpleKeyword.antt` follows that shortcut in `simple_stmt_raw`.
 When the current token allows it and the keyword search covers the
 position, the proof compares the complete returned step and state.
-At `KwPass`, `KwGlobal` or `KwNonlocal` a budget greater than 32 suffices.
+`SimpleKeyword.on_keyword` proves that a budget greater than 32
+suffices at all seven spellings listed in `SimpleKeyword.Starts`.
 For `KwPass` the native contract also preserves the keyword rule's
-token range, next position, arena
-append and allocation error. Paths through assignment, type aliases
+token range, next position, arena append and allocation error.
+Paths through assignment, type aliases
 and expression statements still need separate proofs.
 
 `linked/PassNode.antt` follows the depth check in `parse_simple_stmt`.
 Depth zero needs no memo hypothesis. With depth left the comparison
-covers any cached result, or a fresh lookup at a position covered by
-the keyword shortcut after descent. For `global` and `nonlocal`,
-`PassNode.declaration` proves that a fresh lookup and depth greater
-than 33 suffice, even when the subsequent name list is malformed.
+covers any cached result, or any position covered by the keyword shortcut
+after descent. For all seven spellings, `PassNode.ready` proves that
+depth greater than 33 suffices regardless of the initial memo entry
+or the following tokens. This includes malformed declarations.
 At a `KwPass` token with a fresh entry and depth greater than 33,
-the new node takes the token's range
-and the next free ID. The memo write follows the append. If the ID
+the new node takes the token's range and the next free ID.
+The memo write follows the append. If the ID
 cannot fit, the parser returns `TooLarge` and leaves the state intact.
 
 `linked/SingleLine.antt` compares `simple_stmts_single` whenever

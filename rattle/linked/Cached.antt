@@ -11,6 +11,7 @@ use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-Memoized as rule, parser-Memo as entry
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, follow
 from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
@@ -18,6 +19,7 @@ from Rattle.seedbed_python.specs.Results use memo_found as found_model
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use unique
 from RattleGenerated.Prelude use Ok, List, ◌⊎◌, inl, inr
 from std.Logic use ◌≢◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
@@ -51,6 +53,25 @@ Cached f xs old new i d name r = (src : Bytes) (s : Parser) (p depth : Count) (w
 
 abbrev Answer : rt.parser-Memo → rt.parser-Parser → rt.parser-Parser → NativeStep → Type 0
 Answer e old new r = (e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))
+
+split : (e : rt.parser-Memo) → (e ≡ rt.Unknown) ⊎ (e ≢ rt.Unknown)
+split rt.Unknown = inl refl
+split rt.NoMatch = inr (grind)
+split (rt.Matched _ _) = inr (grind)
+
+pub resolve : (f : Call) (w : Memoized) (xs : List ℕ) (old new : rt.parser-Parser)
+    (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) (e : rt.parser-Memo) →
+    name ≡ rule w → Get old i name e →
+    (e ≡ rt.Unknown → Exact (λ src s p b. f src s p b w) xs old new i d r) →
+    Cached f xs old new i d name r → Exact (λ src s p b. f src s p b w) xs old new i d r
+resolve f w xs old new i d name r e tag read fresh saved src s p b bytes st pos budget =
+    elim (split e) [
+      | inl empty ↦ fresh empty src s p b bytes st pos budget
+      | inr present ↦
+          let a = read s p w st pos tag in
+          saved src s p b w bytes st pos budget tag (λ z.
+              present (a.2 ∙ ap entry (unique memo_code a.0 unknown (sym a.1 ∙ z))))
+    ]
 
 used : (s : Parser) (fresh : Op) (m : Memo) → m ≢ unknown → select s fresh m ≡ replay s m
 used s fresh unknown different = absurd (different refl)
