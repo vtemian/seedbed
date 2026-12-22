@@ -320,6 +320,8 @@ pub mod BindingGrowth
 pub mod VariableGrowth
 pub mod ParameterGrowth
 pub mod GenericGrowth
+pub mod TypeMemberGrowth
+pub mod TypeDeclarationGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

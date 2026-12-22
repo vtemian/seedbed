@@ -2298,6 +2298,11 @@ and [VariableGrowth](specs/VariableGrowth.antt) use these same targets.
 ordinary bounds or temporary expression trees. The fallback uses the copying
 theorem after parsing the default. Omitting the copied forest broke verification.
 
+[TypeMemberGrowth](specs/TypeMemberGrowth.antt) constructs signatures and
+member lists. [TypeDeclarationGrowth](specs/TypeDeclarationGrowth.antt)
+uses them in interfaces and mapped types. Dropping the bound before the
+remapped key failed verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
