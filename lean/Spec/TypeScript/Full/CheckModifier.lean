@@ -56,7 +56,7 @@ private def scanModifiers (n parent : Node) (path : List Ancestor) :
     modifierPair seen m <|> modifierOwner n parent path m <|>
       scanModifiers n parent path (m :: seen) rest
 
-private def modifierIssue (_ : CheckEnv) (v : Visit) :
+private def modifierCheckIssue (_ : CheckEnv) (v : Visit) :
     Option (Alternative .modifier_check × Span) := do
   let n := v.node
   guard (n.kind != .typeParameter)
@@ -68,19 +68,19 @@ private def modifierIssue (_ : CheckEnv) (v : Visit) :
   scanModifiers n a.parent outer [] words
 
 def modifierChecks : List SyntaxCheck :=
-  [.fromChoice modifierIssue rfl ⟨"illegal", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"duplicate", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"visibility", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"order", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"conflict", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"namespace_default", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"abstract_owner", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"private_visibility", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"private_modifier", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"async_owner", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"async_ambient", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"constructor", by decide⟩,
-   .fromChoice modifierIssue rfl ⟨"parameter", by decide⟩]
+  [.fromChoice modifierCheckIssue rfl ⟨"illegal", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"duplicate", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"visibility", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"order", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"conflict", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"namespace_default", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"abstract_owner", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"private_visibility", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"private_modifier", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"async_owner", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"async_ambient", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"constructor", by decide⟩,
+   .fromChoice modifierCheckIssue rfl ⟨"parameter", by decide⟩]
 
 private def modifierResult (text : String) (kind : FileKind := .ts) : Option String := do
   let .ok f := parseFile (Initial.ascii text) kind | none
