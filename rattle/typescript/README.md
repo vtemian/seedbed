@@ -2793,6 +2793,22 @@ Changing the line-break test, parsing a decorator in ordinary chain mode,
 or advancing to phase three after the first modifier and decorator
 failed verification.
 
+[PropertyDriver](specs/PropertyDriver.antt) obtains the required
+expression budget after consuming `[` or `=`.
+[EnumDriver](specs/EnumDriver.antt) uses these results to construct
+members and initializers, including the separator checks and restoration
+of the enclosing flags. Changing the closing bracket to a parenthesis
+or keeping the enum context failed verification.
+
+[NamespaceBlock](specs/NamespaceBlock.antt) reuses the ordinary block
+derivation and its statement prefix. It proves the frame before the
+final node and replaces the block action with a module block and a
+module declaration. [NamespaceDriver](specs/NamespaceDriver.antt)
+evaluates dotted names by induction on a bound on the remaining bytes.
+Its only input beyond the starting state and keyword is an evaluator
+for smaller statement calls. AnTT rejected the ordinary block kind and
+a recursive call using the unchanged bound.
+
 The conditional theorem `settled` now needs individual assignment
 expressions, variable bindings and declarations. Declarations are the
 only remaining statement branch. The statement and required-body calls below
