@@ -1,13 +1,15 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BaseProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark, last
 from Rattle.seedbed_typescript.specs.Prediction use BaseStart
-from Rattle.seedbed_typescript.specs.Classes use ClassName
-from Rattle.seedbed_typescript.specs.Atoms use Base, base-error, base-chain, Finish
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, BaseCalls, chain, type-arguments
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-from Rattle.seedbed_typescript.specs.BodyProof use finish
+from Rattle.seedbed_typescript.specs.ClassRules cap use ClassName
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Base, base-error, base-chain
+from Rattle.seedbed_typescript.specs.ChainRules cap use Finish
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, BaseCalls, chain, type-arguments
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.BodyAt cap use finish
 use Rattle.seedbed_typescript.specs.Movement as move
 
 pub class-name : (a : Parser) {x y : Bool} → ClassName a x → ClassName a y → x ≡ y

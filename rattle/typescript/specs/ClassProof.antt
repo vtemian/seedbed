@@ -1,19 +1,20 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌||◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌||◌, ◌≡◌, ◌⊎◌
+mod ClassProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Ident, close, issue
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Classes use ClassName, ClassHead, More, Class, Prefix
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, node, ClassPrefixCalls, ClassCalls, class-member, type-parameters
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ClassRules cap use ClassName, ClassHead, More, Class, Prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, ClassPrefixCalls, ClassCalls, class-member, type-parameters
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
-from Rattle.seedbed_typescript.specs.BaseProof use class-name
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Classes as forms
+from Rattle.seedbed_typescript.specs.BaseProof cap use class-name
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ClassRules cap as forms
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.LoopProof as loops
-use Rattle.seedbed_typescript.specs.HeritageProof as bases
+use Rattle.seedbed_typescript.specs.HeritageProof cap as bases
 
 abbrev Name : Parser → Parser → Type 0
 Name a p = (ClassName a false × p ≡ a) ⊎ (ClassName a true × Ident a p (Ok tt))
