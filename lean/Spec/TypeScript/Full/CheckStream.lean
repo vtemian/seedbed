@@ -64,7 +64,7 @@ private theorem fold_checks (checks : List (SyntaxCheck × Nat)) (env : CheckEnv
   | nil => rfl
   | cons p ps ih =>
     cases h : SyntaxCheck.issue env v p <;>
-      simp [List.filterMap_cons, h, earlier_none, ih, recordIssue]
+      simp [h, earlier_none, ih, recordIssue]
 
 def streamChecks (checks : List SyntaxCheck) (env : CheckEnv) (root : Node) : Best :=
   (root.visits []).foldl (visitBest checks.zipIdx env) none

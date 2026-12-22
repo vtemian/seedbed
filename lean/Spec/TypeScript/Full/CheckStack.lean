@@ -51,7 +51,10 @@ def parseCheckedStack (src : Source) (kind : FileKind) : Except CheckedError (So
 
 theorem parseCheckedStack_eq (src : Source) (kind : FileKind) :
     parseCheckedStack src kind = parseChecked src kind := by
-  cases hp : parseFile src kind <;>
-    simp only [parseCheckedStack, parseChecked, hp, SourceFile.stackCheck_eq]
+  cases hp : parseFile src kind with
+  | error => simp [parseCheckedStack, parseChecked, hp]
+  | ok file =>
+    cases hc : file.check <;>
+      simp [parseCheckedStack, parseChecked, hp, SourceFile.stackCheck_eq, hc]
 
 end Spec.TypeScript.Full
