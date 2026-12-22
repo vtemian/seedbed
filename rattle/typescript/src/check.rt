@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.ViewCheck as recursive };
 ghost { use Rattle.seedbed_typescript.specs.TreeMeaning as meaning };
 ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
+ghost { use Rattle.seedbed_typescript.specs.FileFailure as failures };
 ghost { use Rattle.seedbed_typescript.specs.Forest as forest };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
@@ -111,6 +112,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures verdict { program.Verdict source.now tsx result }
     ensures correct { verdict.Correct source.now tsx result }
     ensures pipeline { pipeline.ForTokens source.now tsx result }
+    ensures refusal { failures.Agreement source.now tsx result }
     ensures consumed { view.Agreement source.now tsx result }
     ensures interpreted { meaning.Interpreted (length source.now) result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }

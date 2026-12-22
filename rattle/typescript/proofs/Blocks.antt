@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
 use Rattle.seedbed_typescript.specs.FileViewProof as view
+use Rattle.seedbed_typescript.specs.FileFailure as failures
 from RattleGenerated.Prelude use inl, inr, length
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -307,3 +308,13 @@ pub check-parse_checked-returns-in_err-nodes-clause-consumed :
 check-parse_checked-returns-in_err-nodes-clause-consumed known =
     view.agrees {tsx = known.args.tsx} (grind with_elements)
         (check-parse_checked-returns-in_err-nodes-clause-correct known)
+
+pub check-parse_checked-returns-clause-refusal :
+    needs.check-parse_checked-returns-clause-refusal-goal
+check-parse_checked-returns-clause-refusal known =
+    failures.agrees (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-refusal :
+    needs.check-parse_checked-returns-in_err-nodes-clause-refusal-goal
+check-parse_checked-returns-in_err-nodes-clause-refusal known =
+    failures.agrees (check-parse_checked-returns-in_err-nodes-clause-correct known)

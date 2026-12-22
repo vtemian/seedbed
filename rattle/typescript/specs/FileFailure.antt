@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, length, Ok, Err, inl, inr, refl, ◌↔◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileRules use Parse
+from Rattle.seedbed_typescript.specs.FileBudget use Settled, raw
+from Rattle.seedbed_typescript.specs.FileReplay use parse
+from Rattle.seedbed_typescript.specs.ViewCheck use Checked, checked, valid
+from Rattle.seedbed_typescript.specs.VerdictProof use Reject, Correct
+
+pub data Reason (s : List ℕ) (tsx : Bool) (e : Diagnostic) : Type 0 where
+    syntax : ¬ (e.code ≡ 2321) →
+        ((cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Err e)) → Reason s tsx e
+    invalid : {xs : List Node} →
+        ((cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Ok xs)) →
+        ¬ (Checked xs (length s)) → e ≡ record { code = 0; offset = length s } → Reason s tsx e
+    exhausted : e.code ≡ 2321 → Parse 256 s tsx (Err e) →
+        ((cap : ℕ) → cap ≤ 256 → (out : Output) → ¬ (Settled Parse cap s tsx out)) → Reason s tsx e
+
+explain : {s : List ℕ} {tsx : Bool} {e : Diagnostic} → Reject s tsx e → Reason s tsx e
+explain {e = e} (inl d) =
+    let cases : (e.code ≡ 2321) ⊎ ¬ (e.code ≡ 2321) = grind in
+    elim cases [
+      | inl limit ↦ exhausted limit d ((raw d).3 e refl limit)
+      | inr ordinary ↦ syntax ordinary (λ _ h. parse h ordinary d)
+    ]
+explain (inr (xs, d, bad, eq)) =
+    invalid {xs = xs} (λ _ h. parse h tt d) (λ tree. bad (valid tree)) eq
+
+reject : {s : List ℕ} {tsx : Bool} {e : Diagnostic} → Reason s tsx e → Reject s tsx e
+reject (syntax _ stable) = inl (stable 256 (grind))
+reject (invalid {xs} stable bad eq) = inr (xs, stable 256 (grind), λ file. bad (checked file), eq)
+reject (exhausted _ d _) = inl d
+
+abbrev pub Agreement : List ℕ → Bool → Output → Type 0
+Agreement s tsx out = (e : Diagnostic) → (out ≡ Err e ↔ Reason s tsx e)
+
+pub agrees : {s : List ℕ} {tsx : Bool} {out : Output} → Correct s tsx out → Agreement s tsx out
+agrees result e = (λ eq. explain ((result.1 e).0 eq), λ why. (result.1 e).1 (reject why))
