@@ -120,6 +120,7 @@ pub mod AtomStart
 pub mod ItemRules
 pub mod PrimaryRules
 pub mod TailRules
+pub mod AccessName
 pub mod ChainRules
 pub mod HeritageRules
 pub mod Atoms
@@ -460,6 +461,7 @@ pub mod ObjectDriver
 pub mod ItemsDriver
 pub mod ProbeDriver
 pub mod TailDriver
+pub mod AccessNameProof
 pub mod SuffixDriver
 pub mod ClassExpressionDriver
 pub mod SuperDriver

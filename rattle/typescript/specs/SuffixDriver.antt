@@ -1,9 +1,9 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
 mod SuffixDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Ident, Span, issue, last, close
 from Rattle.seedbed_typescript.specs.Roots use Left
-from Rattle.seedbed_typescript.specs.ChainRules cap use Question, Private, Ready as Prepared, Dot, IndexStart, Bracket, Bang,
+from Rattle.seedbed_typescript.specs.ChainRules cap use Question, Ready as Prepared, Dot, IndexStart, Bracket, Bang,
     Fallback, Suffix, SuffixCalls, optional-new, private, property, empty, index, non-null, continued
 from Rattle.seedbed_typescript.specs.TailRules cap use Tail, TailCalls
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
@@ -11,6 +11,7 @@ from Rattle.seedbed_typescript.specs.MovementDriver use skip
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, State
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.AccessNameProof use private-error
 from Rattle.seedbed_typescript.specs.TerminalDriver use bind, take, fail, ident
 from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
 from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
@@ -113,18 +114,6 @@ select m ctor h deco opt p q ready pre cur inputs =
           fallback m ctor h deco opt p q (ready, rest.0, rest.1, rest.2) pre (tails.total m ctor h opt q cur inputs)
     ]
 
-private-error : (a : Parser) → State a → (e : Diagnostic) × Private a e × Done cap a a (Err e)
-private-error a cur =
-    let early = ¬ (a.token.code ≡ 0) × a.token.offset ≤ a.end in
-    let cases : early ⊎ ¬ early = grind only (cur.1) in
-    elim cases [
-      | inl hit ↦
-          (issue a.token 18030, (λ _. refl, λ bad. absurd (bad hit)), fail cap 18030 a cur (grind only (hit)))
-      | inr miss ↦
-          (record { code = 18030; offset = a.end }, (λ bad. absurd (miss bad), λ _. refl),
-              (frame.same cap a, cur.1, grind only (miss), λ ok. absurd (grind only (ok))))
-    ]
-
 pub total : (m : Mark) (ctor h deco : Bool) (p : Parser) → Ready cap 0 p → Inputs (cost cap 8 p) →
     Result m ctor h deco p
 total m ctor h deco p cur inputs =
@@ -143,7 +132,7 @@ total m ctor h deco p cur inputs =
           let next : restricted ⊎ ¬ restricted = grind only (allowed) in
           elim next [
             | inl hit ↦
-                let err = private-error q.0 ready.0 in
+                let err = private-error cap q.0 ready.0 in
                 inl (bad q.0 err.0 (private (rw hit.0 at question) hit.1 (refl, err.1))
                     (λ _ j. absurd j) (frame.compose p q.0 q.0 q.2 err.2))
             | inr other ↦

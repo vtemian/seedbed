@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, 
 mod ChainRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Ident, Reject, issue, mark, close
+pub from Rattle.seedbed_typescript.specs.AccessName use Private
 from Rattle.seedbed_typescript.specs.Budget cap use Frame
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Roots use Builds, Lead, Left, Primary as PrimaryKind
@@ -15,12 +16,6 @@ abbrev pub Question : Bool → Parser → Bool → Parser → Type 0
 Question ctor p opt q =
     ¬ (ctor ≡ true × p.token.kind ≡ 29) ×
     ((opt ≡ true) ↔ (p.token.kind ≡ 29)) × Take 29 p q
-
-abbrev pub Private : Parser → Diagnostic → Type 0
-Private a e =
-    let early = ¬ (a.token.code ≡ 0) × a.token.offset ≤ a.end in
-    (early → e ≡ issue a.token 18030) ×
-    (¬ early → e ≡ record { code = 18030; offset = a.end })
 
 abbrev pub Ready : Bool → Parser → Bool → Parser → Type 0
 Ready ctor p opt q = Question ctor p opt q × ¬ (opt ≡ true × q.token.kind ≡ 81)
