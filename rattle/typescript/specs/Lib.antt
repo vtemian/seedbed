@@ -360,6 +360,8 @@ pub mod QuoteDriver
 pub mod LetterDriver
 pub mod WordDriver
 pub mod NameDriver
+pub mod DigitDriver
+pub mod DecimalDriver
 pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure

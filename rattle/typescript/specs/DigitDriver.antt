@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl, eqb, cond,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Ascii use digit
+from Rattle.seedbed_typescript.specs.Runs use bytes
+from Rattle.seedbed_typescript.specs.Numbers use Digit, Separator, Prefix, fast, more, Digits
+
+abbrev flag : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+flag c p d q = (cond (eqb c 0) d c, cond (eqb c 0) q p)
+
+separator : (start base : ℕ) (after : Bool) (i next c p : ℕ) → ¬ (c ≡ 2321) →
+    (d q : ℕ) × Separator start base after i next c p d q × ¬ (d ≡ 2321)
+separator start base after i next c p safe =
+    let leading = i ≡ start × after ≡ false in
+    let invalid = leading ⊎ (¬ (next ≡ 95) × ¬ (Digit base next)) in
+    let head : leading ⊎ ¬ leading = grind in
+    let sep : (next ≡ 95) ⊎ ¬ (next ≡ 95) = grind in
+    let numeric : Digit base next ⊎ ¬ (Digit base next) = grind in
+    let cases : invalid ⊎ (¬ invalid × next ≡ 95) ⊎ (¬ invalid × ¬ (next ≡ 95)) = elim head [
+      | inl h ↦ inl (inl h)
+      | inr h ↦ elim sep [
+          | inl y ↦ inr (inl (λ bad. elim bad [ | inl z ↦ h z | inr z ↦ z.0 y ], y))
+          | inr y ↦ elim numeric [
+              | inl d ↦ inr (inr (λ bad. elim bad [ | inl z ↦ h z | inr z ↦ z.1 d ], y))
+              | inr d ↦ inl (inr (y, d))
+            ]
+        ]
+    ] in
+    elim cases [
+      | inl bad ↦
+          let e = flag c p 6188 i in
+          (e.0, e.1, (λ _. (refl, refl), λ h. absurd (h bad), λ h. absurd (h bad)), grind only (safe))
+      | inr (inl twice) ↦
+          let e = flag c p 6189 (i + 1) in
+          (e.0, e.1, (λ h. absurd (twice.0 h), λ _ _. (refl, refl), λ _ h. absurd (h twice.1)), grind only (safe))
+      | inr (inr valid) ↦
+          (c, p, (λ h. absurd (valid.0 h), λ _ h. absurd (valid.1 h), λ _ _. (refl, refl)), safe)
+    ]
+
+abbrev Result : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → Type 0
+Result s start base after initial offset =
+    (i c p : ℕ) × Digits s start base after initial offset i c p × start ≤ i × i ≤ length s × ¬ (c ≡ 2321)
+
+scan : (n : ℕ) (s : List ℕ) (start base : ℕ) (after : Bool) (initial offset i c p : ℕ) →
+    Prefix s start base after initial offset i c p → start ≤ i → i ≤ length s → ¬ (c ≡ 2321) →
+    length s < i + n → Result s start base after initial offset
+scan zero _ _ _ _ _ _ _ _ _ _ _ room _ cap = absurd (grind only (room, cap))
+scan (suc n) s start base after initial offset i c p pre lo room safe cap =
+    let b = get_or s i 0 in
+    let cases : (i < length s × Digit base b) ⊎ (i < length s × b ≡ 95) ⊎
+        (i < length s → ¬ (Digit base b) × ¬ (b ≡ 95)) = grind in
+    elim cases [
+      | inl dec ↦
+          scan n s start base after initial offset (i + 1) c p
+              (more pre dec.0 (inl (dec.1, refl, refl)))
+              (grind only (lo)) (grind only (dec.0)) safe (grind only (cap))
+      | inr (inl sep) ↦
+          let e = separator start base after i (get_or s (i + 1) 0) c p safe in
+          scan n s start base after initial offset (i + 1) e.0 e.1
+              (more pre sep.0 (inr (sep.1, e.2)))
+              (grind only (lo)) (grind only (sep.0)) e.3 (grind only (cap))
+      | inr (inr stop) ↦ (i, c, p, (pre, stop), lo, room, safe)
+    ]
+
+pub total : (s : List ℕ) (start base : ℕ) (after : Bool) (c p : ℕ) →
+    start ≤ length s → ¬ (c ≡ 2321) → Result s start base after c p
+total s start base after c p room safe =
+    let cases : (base ≡ 10) ⊎ ¬ (base ≡ 10) = grind in
+    elim cases [
+      | inl decimal ↦
+          let r = bytes digit s start in
+          scan (suc (length s)) s start base after c p r.0 c p
+              (fast (λ _. r.1, λ bad. absurd (bad decimal))) r.1.0.0
+              (grind only (room, r.1.0.0, r.1.0.1)) safe (grind)
+      | inr radix ↦ scan (suc (length s)) s start base after c p start c p
+          (fast (λ bad. absurd (radix bad), λ _. refl)) (grind) room safe (grind)
+    ]
