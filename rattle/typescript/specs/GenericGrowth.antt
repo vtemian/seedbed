@@ -64,7 +64,7 @@ head : {cap : ℕ} {a b : Parser} → g.TypeParameterHead cap a b (Ok tt) → Gr
 head {b = b} (g.generic-name {p} pre _ name) =
     compose (modifiers pre) (emit {a = p} {b = b} {k = 80} name.1)
 
-item : (cap : ℕ) (mode : Bool) (p x : Parser) → (d : g.TypeParameter cap mode p x) →
+pub item : (cap : ℕ) (mode : Bool) (p x : Parser) → (d : g.TypeParameter cap mode p x) →
     All (c.GenericTailCalls cap d.4) → Grows p x
 item _ _ p x d next = root {a = p} {b = d.1} {k = 169} (compose (head d.3) (tail d.4 next)) d.5
 
