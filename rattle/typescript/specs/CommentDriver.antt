@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Runs use cut, Decide
+from Rattle.seedbed_typescript.specs.Tokens use line, Same, Marker
+from Rattle.seedbed_typescript.specs.Lexeme use Body, Comment, Conflict, ConflictStop
+from Rattle.seedbed_typescript.specs.Comments use Exact, unique, conflict
+
+abbrev Stop : List ℕ → ℕ → ℕ → Type 0
+Stop s k j =
+    (k ≡ 3 × get_or s j 0 ≡ 42 × get_or s (j + 1) 0 ≡ 47) ⊎
+    (¬ (k ≡ 3) × 0 < line s j)
+
+abbrev Result : List ℕ → ℕ → ℕ → Type 0
+Result s i k = (t : Token) × Comment s i k t × t.start ≡ i × i < t.end × t.end ≤ length s
+
+scan : (s : List ℕ) (i k : ℕ) → i + 2 ≤ length s → Result s i k
+scan s i k room =
+    let end = cut (Stop s k) (i + 2) (length s) (λ _. grind) room in
+    let j = end.0 in
+    let body : Body s i k j = (end.1.0, end.1.1, λ j lo hi. grind only (end.1.2 j lo hi)) in
+    let forms : (k ≡ 3) ⊎ ¬ (k ≡ 3) = grind in
+    elim forms [
+      | inr single ↦
+          (record { kind = k; start = i; end = j; code = 0; offset = 0 },
+              (refl, λ _. (body, λ lt. grind only (end.1.3 lt, single), refl, refl), λ eq. absurd (single eq)),
+              refl, grind only (body.0), body.1)
+      | inl block ↦
+          let more : (j ≡ length s) ⊎ (j < length s) = grind only (body.1) in
+          elim more [
+            | inl missing ↦
+                (record { kind = k; start = i; end = j; code = 1010; offset = j },
+                    (refl, λ bad. absurd (bad block), λ _. inl (refl, body, missing, refl)),
+                    refl, grind only (body.0), body.1)
+            | inr closed ↦
+                let token = end.1.3 closed in
+                (record { kind = k; start = i; end = j + 2; code = 0; offset = 0 },
+                    (refl, λ bad. absurd (bad block), λ _. inr (refl, refl, grind only (body),
+                        grind only (token, block), grind only (token, block))),
+                    refl, grind only (body.0), grind only (token, block, with_elements))
+          ]
+    ]
+
+pub total : (s : List ℕ) (i k : ℕ) → i + 2 ≤ length s → (t : Token) × Exact s i k t × i < t.end
+total s i k room =
+    let d = scan s i k room in
+    (d.0, (d.1, d.2, d.4, λ u start hi other.
+        unique {t = d.0} {u = u} (grind only (d.2, start)) d.4 hi d.1 other), d.3)
+
+same : (s : List ℕ) (i : ℕ) → Same s i (i + 7) ⊎ ¬ (Same s i (i + 7))
+same s i =
+    let end = cut (λ j. ¬ (get_or s j 0 ≡ get_or s i 0)) i (i + 7) (λ _. grind) (grind) in
+    let range : (end.0 ≡ i + 7) ⊎ (end.0 < i + 7) = grind only (end.1.1) in
+    elim range [
+      | inl all ↦ inl (λ j lo hi. grind only (end.1.2 j lo (grind only (all, hi))))
+      | inr early ↦ inr (λ d. end.1.3 early (d end.0 end.1.0 early))
+    ]
+
+pub marker : (s : List ℕ) → Decide (Marker s)
+marker s i =
+    elim (same s i) [
+      | inl all ↦ grind only (all)
+      | inr bad ↦ inr (λ d. bad d.3)
+    ]
+
+decide : (s : List ℕ) (i : ℕ) → Decide (ConflictStop s i)
+decide s i j = elim (marker s j) [
+    | inl hit ↦ grind only (hit)
+    | inr miss ↦ grind only (miss)
+  ]
+
+pub extent : (s : List ℕ) (i : ℕ) → i < length s →
+    (j : ℕ) × Conflict s i j × ((k : ℕ) → Conflict s i k → j ≡ k)
+extent s i lt =
+    let end = cut (ConflictStop s i) (i + 1) (length s) (decide s i) (grind only (lt)) in
+    let result : Conflict s i end.0 =
+        ((grind only (end.1.0), end.1.1, λ j lo. end.1.2 j (grind only (lo))), end.1.3) in
+    (end.0, result, λ _ other. conflict result other)

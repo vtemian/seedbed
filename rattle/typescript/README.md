@@ -2613,6 +2613,16 @@ postcondition on [tokenize](src/lexer.rt) now produces the initial
 lookahead, proves its uniqueness and gives the exact budget-zero answer
 in both dialects.
 
+[RawDriver](specs/RawDriver.antt) constructs the token list and a
+unique lookahead at every restart given a raw token evaluator. This
+is a separate existence proof for the specification. It uses the same
+relations as the Rattle function contracts. So far the construction
+includes [UTF-8](specs/DecodeDriver.antt) with malformed input, [maximal
+byte runs](specs/Runs.antt), [whitespace](specs/SpaceDriver.antt),
+[comments and conflict markers](specs/CommentDriver.antt). Counting
+one byte for every whitespace character or omitting the slash of the
+closing comment delimiter failed verification.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
