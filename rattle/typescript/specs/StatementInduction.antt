@@ -47,7 +47,7 @@ inputs n m le children other =
     (λ p cur lt. other.0 p cur (grind only (lt, le)),
      λ p cur lt. children.1 p cur (grind only (lt, le)))
 
-supply : (n : ℕ) (p : Parser) → cost cap 13 p ≤ n → Children n → Other n → dispatch.Inputs p
+pub supply : (n : ℕ) (p : Parser) → cost cap 13 p ≤ n → Children n → Other n → dispatch.Inputs p
 supply _ _ _ _ _ braced k _ = absurd k
 supply n p le children other flow _ _ = inputs n (cost cap 4 p) (grind only (le)) children other
 supply n p le children other evaluated _ _ = inputs n (cost cap 2 p) (grind only (le)) children other

@@ -492,6 +492,8 @@ pub mod TypeContainerDriver
 pub mod BaseDriver
 pub mod FileResult
 pub mod CheckedFile
+pub mod RuleBudget
+pub mod StatementBudget
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
