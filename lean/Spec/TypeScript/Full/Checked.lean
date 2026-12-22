@@ -7,6 +7,7 @@ import Spec.TypeScript.Full.CheckMeta
 import Spec.TypeScript.Full.CheckSuper
 import Spec.TypeScript.Full.CheckPattern
 import Spec.TypeScript.Full.CheckObject
+import Spec.TypeScript.Full.CheckResource
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -17,6 +18,7 @@ def syntaxChecks : List SyntaxCheck :=
     metaChecks ++ superChecks ++
     patternChecks ++
     objectChecks ++
+    resourceChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=

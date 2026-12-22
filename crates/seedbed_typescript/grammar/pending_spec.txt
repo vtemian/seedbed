@@ -1,4 +1,0 @@
-variable_context.await_using
-variable_context.resource_modifiers
-variable_context.static_resource
-variable_context.unblocked

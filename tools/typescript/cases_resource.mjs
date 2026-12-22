@@ -1,0 +1,15 @@
+export const resourceCases = [
+  ['variable_context.unblocked', 1156, 'if (x) let a;', 'let a;', 'if (x) { let a; }'],
+  ['variable_context.unblocked', 1156, 'while (x) l: const y = 1;', 'const y = 1;',
+    'while (x) l: var y = 1;'],
+  ['variable_context.resource_modifiers', 1491, 'export using x = null;', 'export',
+    'export const x = null;'],
+  ['variable_context.resource_modifiers', 1495, 'export await using x = null;', 'export',
+    'await using x = null; export {};'],
+  ['variable_context.await_using', 2853, 'await using x = null;', 'await',
+    'await using x = null; export {};'],
+  ['variable_context.await_using', 2852, 'function f(){await using x = null;}', 'await',
+    'async function f(){await using x = null;}'],
+  ['variable_context.static_resource', 18054, 'class C{static{await using x = null;}}',
+    'await using x = null', 'class C{static{using x = null;}}'],
+]
