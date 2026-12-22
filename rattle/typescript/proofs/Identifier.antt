@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
 mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ConstructorText as ctor
 use Rattle.seedbed_typescript.specs.Identifier as rule
 use Rattle.seedbed_typescript.specs.NameProof as names
 use Rattle.seedbed_typescript.specs.Utf8 as utf8
@@ -229,3 +230,29 @@ pub name-name-returns-then-first-i-clause-trace :
     needs.name-name-returns-then-first-i-clause-trace-goal
 name-name-returns-then-first-i-clause-trace known =
     names.exact (grind with_elements)
+
+pub name-constructor_text-returns-then-width-sub-clause-spelling :
+    needs.name-constructor_text-returns-then-width-sub-clause-spelling-goal
+name-constructor_text-returns-then-width-sub-clause-spelling known =
+    let step = ctor.consume {n = known.loop-i.n} known.loop-i-test.is known.constructor_letter-c.ensures.decoded (grind) in
+    (grind, λ h. absurd (grind only (ctor.bound (step.0 (known.loop-i.invariant.2.0 h)).1, known.if-width-sub.is)))
+
+pub name-constructor_text-returns-then-c-from-clause-spelling :
+    needs.name-constructor_text-returns-then-c-from-clause-spelling-goal
+name-constructor_text-returns-then-c-from-clause-spelling known =
+    let step = ctor.consume {n = known.loop-i.n} known.loop-i-test.is known.constructor_letter-c.ensures.decoded (grind) in
+    (grind, λ h.
+        let ok = (step.0 (known.loop-i.invariant.2.0 h)).0 in
+        absurd (grind))
+
+pub name-constructor_text-loop-i-preserved :
+    needs.name-constructor_text-loop-i-preserved-goal
+name-constructor_text-loop-i-preserved known =
+    let step = ctor.consume {n = known.loop-i.n} known.loop-i-test.is known.constructor_letter-c.ensures.decoded (grind) in
+    (grind, grind, grind)
+
+pub name-constructor_text-returns-clause-spelling :
+    needs.name-constructor_text-returns-clause-spelling-goal
+name-constructor_text-returns-clause-spelling known =
+    (λ h. known.loop-i.invariant.2.1 (ctor.finish (grind) (grind)),
+     λ h. grind only ((ctor.finished known.loop-i-test.is (known.loop-i.invariant.2.0 h)).1))

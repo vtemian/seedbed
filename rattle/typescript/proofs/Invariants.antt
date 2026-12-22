@@ -7,6 +7,8 @@ from Rattle.seedbed_typescript.crate.given use parser-statement-starts_declarati
 from Rattle.seedbed_typescript.crate.given use parser-types-entity_name-given
 from Rattle.seedbed_typescript.specs.Modules use EntityPrefix, SpecifierPrefix
 from Rattle.seedbed_typescript.specs.Prediction use DeclPrefix
+from RattleGenerated.Prelude use ◌↔◌
+from Rattle.seedbed_typescript.specs.ConstructorText use Spells
 from RattleGenerated.Prelude use ◌≡◌, cond, eqb
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
 from Rattle.seedbed_typescript.crate.given use
@@ -41,7 +43,7 @@ from Rattle.seedbed_typescript.crate.given use parser-context-same_spelling-give
 from Rattle.seedbed_typescript.crate.given use parser-context-text_end-given, parser-context-text_start-given, parser-context-suffix-given, parser-context-attribute_end-given
 from Rattle.seedbed_typescript.crate.given use parser-previous_character-given, parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
-    name-decode-given, name-escaped-given, name-word-given, name-name-given
+    name-decode-given, name-escaped-given, name-constructor_text-given, name-word-given, name-name-given
 from Rattle.seedbed_typescript.crate.given use
     literal-single_unit-given, literal-digits-given, literal-escape-given, literal-number-given, literal-quoted-given
 
@@ -120,6 +122,13 @@ abbrev pub name-escaped {𝓁} : name-escaped-given {𝓁, _}
 name-escaped = record {
   loop-j = λ now. EscapeDigits now.s.now now.i now.braces now.j now.c;
   loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub name-constructor_text {𝓁} : name-constructor_text-given {𝓁, _}
+name-constructor_text = record {
+  loop-i = λ now. now.i ≤ now.end × now.n ≤ 11 ×
+      (Spells now.s.now now.end now.start 0 ↔ Spells now.s.now now.end now.i now.n);
+  loop-i-measure = λ now. now.end - now.i;
 }
 
 abbrev pub name-word {𝓁} : name-word-given {𝓁, _}

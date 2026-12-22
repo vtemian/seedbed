@@ -5,6 +5,7 @@ use crate::kind::*;
 use crate::unicode::{PART, START};
 use crate::Token;
 
+ghost { use Rattle.seedbed_typescript.specs.ConstructorText as quoted };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorLetter as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Utf8 as utf8 };
@@ -153,6 +154,29 @@ pub(crate) fn constructor_letter(s: &[u8], i: usize) -> (u32, usize)
 }
 
 #[total]
+pub(crate) fn constructor_text(s: &[u8], start: usize, end: usize) -> bool
+    requires { start ≤ end × end ≤ length s.now }
+    ensures spelling { (result ≡ true) ↔ quoted.Spells s.now end start 0 }
+{
+    let mut i = start;
+    let mut n = 0;
+    while i < end {
+        let (c, width) = constructor_letter(s, i);
+        if width > end - i {
+            return false;
+        }
+        if c != 0x110000 {
+            if n >= 11 || c != u32::from(byte_at(b"constructor", n)) {
+                return false;
+            }
+            n += 1;
+        }
+        i += width;
+    }
+    n == 11
+}
+
+#[total]
 fn word(s: &[u8], start: usize, end: usize) -> usize
     requires { start ≤ end × end ≤ length s.now }
     ensures spelling { spelling.Exact s.now start end result }
@@ -242,7 +266,18 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
 
 #[cfg(test)]
 mod tests {
-    use super::{constructor_letter, decode};
+    use super::{constructor_letter, constructor_text, decode};
+
+    #[test]
+    fn exact_constructor_spelling() {
+        assert!(constructor_text(b"'constructor'", 1, 12));
+        assert!(constructor_text(b"con\\u0073truc\\x74or", 0, 19));
+        assert!(constructor_text(b"\\c\\on\\structor\\\n", 0, 16));
+        assert!(!constructor_text(b"co\\nstructor", 0, 12));
+        assert!(!constructor_text(b"constructo\\x72", 0, 13));
+        assert!(!constructor_text(b"constructorx", 0, 12));
+        assert!(!constructor_text(b"construc", 0, 8));
+    }
 
     #[test]
     fn constructor_escapes() {
