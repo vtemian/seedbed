@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 293 alternatives.
+`Spec.TypeScript.Full.grammar` defines 299 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -158,7 +158,8 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
-intersections, unions, conditional types, `infer`, angle assertions, `as`, `satisfies` and instantiation expressions.
+intersections, unions, conditional types, `infer`, `this is` and `asserts` predicates,
+angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 620 alternatives across 170 rules, including the lexical rules and the duplicate
@@ -994,6 +995,14 @@ list tests the first token as a type start. This admits `[...if:T]` and
 rejects `[if:T]`. In `[...x?: T?]` the dots and first question mark are
 children of the named member. Only the second question mark belongs to
 the type. The parser preserves misplaced markers for later checks.
+
+In an ordinary type, `this is T` requires `is` on the same line as `this`.
+The assertion form requires a name or `this` on the same line as `asserts`.
+The optional `is T` can start on the next line, even in `asserts this\nis T`.
+`asserts` alone and `asserts<T>` remain type references.
+`assertsAhead_hit` characterizes the two-token lookahead and its empty trace.
+The type grammar records these predicates wherever they parse. A later check
+can restrict their placement.
 
 The diagnostic probe for a generic call can insert missing separators
 and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,

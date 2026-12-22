@@ -616,6 +616,9 @@ const typeOperators = [k.KeyOfKeyword, k.UniqueKeyword, k.ReadonlyKeyword]
 assert.deepEqual(typeOperators.map(tokenName), ['kwKeyof', 'kwUnique', 'kwReadonly'])
 const conditionalKeys = ['checkType', 'extendsType', 'trueType', 'falseType']
 assert.deepEqual(layouts.get('ConditionalType'), [conditionalKeys, conditionalKeys.map(key => [key, 'child'])])
+const predicateFields = [['assertsModifier', 'optional'], ['parameterName', 'child'], ['type', 'optional']]
+assert.deepEqual(layouts.get('TypePredicate'), [predicateFields.map(([key]) => key), predicateFields])
+assert.deepEqual(layouts.get('AssertsKeyword'), [[], []])
 assert.deepEqual(layouts.get('InferType'), [['typeParameter'], [['typeParameter', 'child']]])
 const parameterFields = [['modifiers', 'optionalMany'], ['name', 'child'], ['constraint', 'optional'],
   ['default', 'optional'], ['expression', 'optional']]
@@ -647,6 +650,8 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
+  'primary_type.this_predicate', 'type_predicate.this', 'primary_type.asserts',
+  'asserts_predicate.name', 'asserts_predicate.this', 'asserts_predicate.is', 'assertsOnly',
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
   'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
@@ -883,7 +888,32 @@ function typeMarks(file, view, node, cover = () => {}) {
       mark(rule + '.' + label)
       if (!rule.startsWith('jsdoc_')) cover(label)
     }
-    if (ts.isTupleTypeNode(n)) {
+    if (ts.isTypePredicateNode(n)) {
+      const { assertsModifier: modifier, parameterName: name, type } = n
+      const self = ts.isThisTypeNode(name)
+      assert.equal(name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape, n.flags, text)
+      if (modifier) {
+        assert.ok(self || ts.isIdentifier(name), text)
+        assert.deepEqual([modifier.kind, modifier.pos, modifier.end, modifier.flags],
+          [k.AssertsKeyword, n.pos, name.pos, n.flags], text)
+        mark('primary_type.asserts')
+        range(self ? 'asserts_predicate.this' : 'asserts_predicate.name', n.pos, name.end)
+      } else {
+        assert.ok(self && type && name.pos === n.pos, text)
+        mark('primary_type.this_predicate')
+        mark('type_predicate.this')
+      }
+      range(self ? 'this_type.this' : 'identifier_reference.name', name.pos, name.end)
+      if (type) {
+        const is = n.getChildren(file).at(-2)
+        assert.deepEqual([is.kind, is.pos, is.end, type.end], [k.IsKeyword, name.end, type.pos, n.end], text)
+        if (modifier) range('asserts_predicate.is', name.end, n.end)
+        visit(type)
+      } else {
+        assert.equal(name.end, n.end, text)
+        cover('assertsOnly')
+      }
+    } else if (ts.isTupleTypeNode(n)) {
       atom('tuple', 'tuple_type', 'brackets')
       const [open, , close] = n.getChildren(file)
       assert.deepEqual([open.kind, close.kind], [k.OpenBracketToken, k.CloseBracketToken], text)
@@ -970,6 +1000,7 @@ const fallbackDiagnostics = new Map([
   ['f<infer U>+x', [[1005, 8]]], ['f<infer const>(x)', [[1005, 8], [1134, 13]]],
   ['f<infer U\nextends V ? X : Y>(x)', [[1005, 8], [1128, 10]]],
   ['f<[x:T]>+z', [[1005, 4]]], ['f<[if:T]>(z)', [[1137, 3], [1005, 5], [1434, 6], [1128, 7], [1109, 8]]],
+  ['f<asserts if>(x)', [[1005, 10], [1005, 12], [1005, 16]]], ['f<this\nis X>(x)', [[1228, 7]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)

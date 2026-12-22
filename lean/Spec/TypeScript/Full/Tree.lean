@@ -45,7 +45,7 @@ inductive Kind where
   | typeAliasDeclaration | tupleType | namedTupleMember | optionalType | restType
   | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
-  | thisType | literalType | parenthesizedType
+  | thisType | literalType | parenthesizedType | typePredicate | assertsKeyword
   | typeReference | qualifiedName | typeQuery
   | unionType | intersectionType
   | conditionalType | inferType | typeParameter
@@ -109,7 +109,7 @@ def Kind.layout : Kind → List Slot
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
   | .anyKeyword | .unknownKeyword | .numberKeyword | .bigIntKeyword | .symbolKeyword
   | .booleanKeyword | .undefinedKeyword | .neverKeyword | .objectKeyword | .thisType
-  | .jSDocAllType | .jSDocUnknownType
+  | .jSDocAllType | .jSDocUnknownType | .assertsKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
   | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []
@@ -117,6 +117,7 @@ def Kind.layout : Kind → List Slot
   | .parenthesizedType | .optionalType | .restType => [.child "type"]
   | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
   | .typeQuery => [.child "exprName", .optionalMany "typeArguments"]
+  | .typePredicate => [.optional "assertsModifier", .child "parameterName", .optional "type"]
   | .unionType | .intersectionType => [.many "types"]
   | .conditionalType => [.child "checkType", .child "extendsType", .child "trueType", .child "falseType"]
   | .inferType => [.child "typeParameter"]

@@ -13,9 +13,9 @@ array_element.spread	ts,tsx	23	full	spread_element
 array_elements.list	ts,tsx	23	full	many:array_element,many:suffix:cut:normal.comma,many:suffix:cut:look:normal.rightBracket
 array_literal.brackets	ts,tsx	23	full	normal.leftBracket,cut:normal.peek,cut:array_elements,cut:normal.rightBracket
 arrow_function.generic	ts,tsx	33	initial	attempt:guard:type_parameters,attempt:parameter_list,attempt:normal.arrow,cut:concise_body
-asserts_predicate.is	ts,tsx	48	pending	-
-asserts_predicate.name	ts,tsx	48	pending	-
-asserts_predicate.this	ts,tsx	48	pending	-
+asserts_predicate.is	ts,tsx	48	full	validate:normal.kwIs,cut:guard:typeDelimiter.peek,cut:type
+asserts_predicate.name	ts,tsx	48	full	look:normal.kwAsserts,look:guard:normal.peek,validate:normal.kwAsserts,validate:normal.peek,identifier_reference,private_name
+asserts_predicate.this	ts,tsx	48	full	look:normal.kwAsserts,look:guard:normal.peek,validate:normal.kwAsserts,this_type
 assignment_expression.arrow	ts,tsx	31	initial	arrow_function
 assignment_expression.assign	ts,tsx	31	full	suffix:assignment_operator,suffix:cut:assignment_expression
 assignment_expression.conditional	ts,tsx	31	shared	conditional_expression|conditional_expression
@@ -367,7 +367,7 @@ primary_expression.super	ts,tsx	22	full	super_keyword
 primary_expression.template	ts,tsx	25	full	template_expression
 primary_expression.this	ts,tsx	22	full	this_expression
 primary_type.all	ts,tsx	52	full	jsdoc_all_type
-primary_type.asserts	ts,tsx	48	pending	-
+primary_type.asserts	ts,tsx	48	full	asserts_predicate
 primary_type.bang	ts,tsx	52	full	jsdoc_non_nullable_type
 primary_type.group	ts,tsx	43	full	parenthesized_type
 primary_type.jsdoc_function	ts,tsx	52	pending	-
@@ -377,7 +377,7 @@ primary_type.query	ts,tsx	45	full	type_query
 primary_type.question	ts,tsx	52	full	jsdoc_question_type
 primary_type.reference	ts,tsx	43	full	guard:typeDelimiter.peek,normal.dot,type_reference,guard:normal.peek,type_arguments,guard:normal.peek,type_arguments,validate:normal.peek,cut:type_reference
 primary_type.this	ts,tsx	43	full	this_type
-primary_type.this_predicate	ts,tsx	48	pending	-
+primary_type.this_predicate	ts,tsx	48	full	guard:normal.peek,type_predicate
 primary_type.tuple	ts,tsx	47	full	tuple_type
 private_identifier.hash	ts,tsx	8	lexical	-
 private_name.hash	ts,tsx	22	full	normal.privateIdentifier
@@ -580,7 +580,7 @@ type_parameter.modifiers	ts,tsx	44	pending	-
 type_parameter.plain	ts,tsx	44	initial	normal.ordinaryName
 type_parameters.list	ts,tsx	44	initial	typeDelimiter.less,type_parameter,normal.comma,typeDelimiter.greater
 type_predicate.name	ts,tsx	48	pending	-
-type_predicate.this	ts,tsx	48	pending	-
+type_predicate.this	ts,tsx	48	full	this_type,guard:normal.peek,validate:normal.kwIs,cut:guard:typeDelimiter.peek,cut:type
 type_prefix.nullish	ts,tsx	11	lexical	-
 type_prefix.question	ts,tsx	11	lexical	-
 type_prefix.star	ts,tsx	11	lexical	-

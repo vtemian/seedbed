@@ -12,6 +12,7 @@ import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Tuple
 import Spec.TypeScript.Full.Rules.TypeArguments
 import Spec.TypeScript.Full.Rules.TypeAtoms
+import Spec.TypeScript.Full.Rules.TypePredicate
 import Spec.TypeScript.Full.Rules.TypeProbe
 import Spec.TypeScript.Full.Rules.TypeQuery
 import Spec.TypeScript.Full.Rules.TypeReference
@@ -58,6 +59,8 @@ def grammar : Grammar Value
   | .infer_type => some inferType
   | .postfix_type => some postfixType
   | .primary_type => some primaryType
+  | .type_predicate => some typePredicate
+  | .asserts_predicate => some assertsPredicate
   | .tuple_type => some tupleType
   | .tuple_element => some tupleElement
   | .named_tuple_member => some namedTupleMember
@@ -157,6 +160,7 @@ def ranks : Ranks where
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
+    | .type_predicate => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2

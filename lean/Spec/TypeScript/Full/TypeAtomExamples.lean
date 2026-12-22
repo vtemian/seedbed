@@ -83,6 +83,17 @@ example : (match parse "infer U\nextends A ? X : Y" with
     | .hit n 7 tr => n.kind == .inferType && tr.tokens.map Token.kind == [.kwInfer, .identifier]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "this\nis T" with
+    | .hit n 4 tr => n.kind == .thisType && tr.tokens.map Token.kind == [.kwThis]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "asserts this\nis T" with
+    | .hit n 17 tr =>
+      n.children.map Node.kind == [.assertsKeyword, .thisType, .typeReference] &&
+      tr.marks.filter (fun m => m.rule == .asserts_predicate) ==
+        [⟨.asserts_predicate, "this", 0, 12⟩, ⟨.asserts_predicate, "is", 12, 17⟩]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "[T?, ...U?,]" with
     | .hit (.mk _ .tupleType (.many items .nil) _) 12 tr =>
       items.span == ⟨1, 11⟩ && items.trailingComma &&

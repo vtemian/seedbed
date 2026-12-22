@@ -59,12 +59,17 @@ def primaryType : Body .primary_type Node :=
   let compound : Body .primary_type Node :=
     .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
       (.tag ⟨"tuple", by decide⟩ (.ref .tuple_type))
+  let predicate : Body .primary_type Node :=
+    .choice (.tag ⟨"this_predicate", by decide⟩ (.map Prod.snd
+        (.seq (nextKind .kwThis) (.ref .type_predicate))))
+      (.tag ⟨"asserts", by decide⟩ (.ref .asserts_predicate))
   .choice compound
     (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
-        (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
-          (.choice (.tag ⟨"query", by decide⟩ (.ref .type_query))
-            (.choice jsdoc (.tag ⟨"reference", by decide⟩ reference))))))
+        (.choice predicate
+          (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
+            (.choice (.tag ⟨"query", by decide⟩ (.ref .type_query))
+              (.choice jsdoc (.tag ⟨"reference", by decide⟩ reference)))))))
 
 structure TypeBracket where
   index : Option Node

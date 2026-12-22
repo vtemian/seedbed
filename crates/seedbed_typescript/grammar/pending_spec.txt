@@ -1,6 +1,3 @@
-asserts_predicate.is
-asserts_predicate.name
-asserts_predicate.this
 concise_body.block
 constructor_type.abstract
 constructor_type.new
@@ -17,9 +14,7 @@ jsdoc_parameter_type.optional
 jsdoc_parameter_type.type
 jsdoc_parameter_type.variadic
 jsdoc_parameters.list
-primary_type.asserts
 primary_type.jsdoc_function
-primary_type.this_predicate
 property.getter
 property.method
 property.setter
@@ -34,4 +29,3 @@ type_parameter.default
 type_parameter.expression
 type_parameter.modifiers
 type_predicate.name
-type_predicate.this
