@@ -33,6 +33,73 @@ theorem parameterConstraint_hit (strict : ctx.flags.typeProbe = false)
   obtain ⟨rfl, rfl⟩ := constraintStart_hit hg
   exact ⟨t, inner, hs, ht, he, ha, rfl⟩
 
+private theorem negativeTypeAhead_hit
+    (hit : eval (owner := .type_parameter) src call ctx pos (.negative typeAhead) = .hit () stop tr) :
+    eval src call ctx pos (typeAhead (r := .type_parameter)) = .fail .miss ∧ stop = pos ∧ tr = {} := by
+  rw [eval_negative] at hit
+  rw [typeAhead, eval_choice, eval_attempt] at hit ⊢
+  cases h : eval src call ctx pos (typeStart (r := .type_parameter) (.peek .normal)) with
+  | hit => simp [h, attemptReply, choiceReply, negativeReply] at hit
+  | fail why =>
+    cases why <;> simp [h, attemptReply, choiceReply, Failure.speculate, negativeReply] at hit ⊢
+    all_goals
+      cases hm : malformedToken src pos ctx.mode with
+      | none => simp [eval, hm] at hit ⊢; grind
+      | some k => cases k <;> simp [eval, hm] at hit ⊢ <;> grind
+
+private theorem constraintExpression_start
+    (hit : eval src call ctx pos (expressionStart (r := .type_parameter)) = .hit () stop tr) :
+    stop = pos ∧ tr = {} := by
+  rw [expressionStart, eval] at hit
+  split at hit
+  · rw [eval] at hit
+    split at hit <;> grind
+  · obtain ⟨_, hg, _⟩ := eval_map_hit.mp hit
+    rw [eval, eval] at hg
+    split at hg <;> grind
+
+theorem expressionConstraint_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos expressionConstraint = .hit value stop tr) :
+    ∃ t inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .kwExtends ∧ t.flags = .plain ∧
+      eval src call ctx t.span.stop (typeAhead (r := .type_parameter)) = .fail .miss ∧
+      eval src call ctx t.span.stop (expressionStart (r := .type_parameter)) = .hit () t.span.stop {} ∧
+      call .unary_expression ctx t.span.stop = .hit value stop inner ∧
+      tr = ⟨t :: inner.tokens, ⟨.type_parameter, "expression", pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨⟨t, ⟨⟩, ⟨⟩, _⟩, hp, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨_, _, _, hk, hc, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨hs, ht, he, rfl, rfl⟩ := typeKeyword_hit strict hk
+  obtain ⟨_, _, _, hn, hg, rfl⟩ := eval_seq_hit.mp hc
+  obtain ⟨miss, rfl, rfl⟩ := negativeTypeAhead_hit hn
+  obtain ⟨_, _, _, ha, hv, rfl⟩ := eval_seq_hit.mp hg
+  obtain ⟨rfl, rfl⟩ := constraintExpression_start ha
+  obtain ⟨⟨_, _, _⟩, hi, rfl⟩ := eval_map_hit.mp (eval_cut_hit.mp hv)
+  obtain ⟨_, _, _, hfirst, htail, rfl⟩ := eval_seq_hit.mp (eval_validate_hit.mp hi).1
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp hfirst
+  obtain ⟨_, inner, _, hu, hlast, rfl⟩ := eval_seq_hit.mp htail
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp hlast
+  rw [eval] at hu
+  split at hu
+  · cases (eval_validate_hit.mp hu).2
+  · exact ⟨t, inner, hs, ht, he, miss, ha, hu, by simp [Derivation.append]⟩
+
+theorem typeBound_hit {bound : Sum Node Node}
+    (hit : eval src call ctx pos typeBound = .hit bound stop tr) :
+    match bound with
+    | .inl n => eval src call ctx pos expressionConstraint = .fail .miss ∧
+        eval src call ctx pos parameterConstraint = .hit n stop tr
+    | .inr n => eval src call ctx pos expressionConstraint = .hit n stop tr := by
+  rw [typeBound, eval, eval] at hit
+  cases he : eval src call ctx pos expressionConstraint with
+  | fail why =>
+    cases why <;> simp [he] at hit
+    obtain ⟨_, hp, rfl⟩ := eval_map_hit.mp hit
+    exact ⟨rfl, hp⟩
+  | hit =>
+    rw [he] at hit
+    cases hit
+    rfl
+
 theorem parameterDefault_hit (hit : eval src call ctx pos parameterDefault = .hit value stop tr) :
     ∃ t inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .equal ∧
       call .type ctx t.span.stop = .hit value stop inner ∧
@@ -46,10 +113,11 @@ theorem parameterDefault_hit (hit : eval src call ctx pos parameterDefault = .hi
 theorem typeParameter_hit (hit : eval src call ctx pos typeParameter = .hit value stop tr) :
     ∃ name bound fallback p q first middle last,
       call .identifier_reference ctx pos = .hit name p first ∧
-      eval src call ctx p (opt parameterConstraint) = .hit bound q middle ∧
+      eval src call ctx p (opt typeBound) = .hit bound q middle ∧
       eval src call ctx q (opt parameterDefault) = .hit fallback stop last ∧
       value = Node.typeParam ctx name bound fallback stop ∧
-      value.children = name :: (bound.toList ++ fallback.toList) ∧
+      value.children = name :: ((bound.bind Sum.getLeft?).toList ++ fallback.toList ++
+        (bound.bind Sum.getRight?).toList) ∧
       value.flags = .ofContext ctx ∧
       tr = ⟨first.tokens ++ middle.tokens ++ last.tokens,
         ⟨.type_parameter, "plain", pos, p⟩ :: (first.marks ++ middle.marks ++ last.marks)⟩ := by

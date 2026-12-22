@@ -212,6 +212,16 @@ function splitKinds(owner, child, from) {
   assert.fail(`Unexplained gap in ${k[owner.kind]} at ${from}`)
 }
 
+export function sourceChildren(file, node) {
+  if (!ts.isTypeParameterDeclaration(node) || !node.expression || !node.default) return node.getChildren(file)
+  assert.equal(node.constraint, undefined)
+  assert.ok(node.name.end <= node.expression.pos && node.expression.end <= node.default.pos)
+  const ordered = Object.assign(Object.create(Object.getPrototypeOf(node)), node, {
+    default: node.expression, expression: node.default,
+  })
+  return ordered.getChildren(file)
+}
+
 export function compareTrace(file, trace, root = file) {
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot compare a recovered tree')
   assert.ok(Array.isArray(trace), 'Missing scanner trace')
@@ -258,7 +268,7 @@ export function compareTrace(file, trace, root = file) {
       return
     }
     let from = node.pos
-    for (const child of node.getChildren(file)) {
+    for (const child of sourceChildren(file, node)) {
       gap(node, from, child)
       visit(child)
       from = child.end

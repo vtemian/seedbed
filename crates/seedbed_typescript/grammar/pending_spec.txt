@@ -20,5 +20,4 @@ property.method
 property.setter
 type.constructor
 type.function
-type_parameter.expression
 type_parameter.modifiers

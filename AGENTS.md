@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 308 alternatives.
+`Spec.TypeScript.Full.grammar` defines 309 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -1026,6 +1026,14 @@ alias definition. A plain parameter mark covers just its name. The
 constraint and default have separate marks and separate optional fields.
 The parser keeps empty lists, trailing commas and required parameters
 after defaulted ones for the later grammar checks.
+
+After `extends`, `-1` is a literal type while `+1` and `-x` are unary
+expressions. In `<T extends +1 = X>` the compiler visits `X` before `+1`.
+The Lean tree follows this field order. The marks and tokens follow source
+order. TypeScript 6.0.3's `getChildren` throws on this combination.
+For token comparison only, `sourceChildren` gives the compiler a shallow
+copy with those two children in source order. The tree comparison still
+uses the original node.
 
 The diagnostic probe for a generic call can insert missing separators
 and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,

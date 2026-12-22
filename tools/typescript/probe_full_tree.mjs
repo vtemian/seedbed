@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { projectKind } from './kinds.mjs'
 import { parse, ts } from './oracle.mjs'
-import { compareTrace, scannerDiagnostics, tokenName } from './scanner.mjs'
+import { compareTrace, scannerDiagnostics, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { syntaxKeys } from './tree.mjs'
 
@@ -757,9 +757,10 @@ function typeGoals(file, root, mark = () => {}) {
     else if (ts.isJSDocNullableType(n) && n.postfix === false) {
       goals.push('typeDelimiter')
       visit(n.type)
-    } else if (ts.isToken(n)) {
+    } else if (ts.isRegularExpressionLiteral(n)) goals.push('regex')
+    else if (ts.isToken(n)) {
       goals.push(n.kind === k.LessThanToken || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
-    } else n.getChildren(file).forEach(visit)
+    } else sourceChildren(file, n).forEach(visit)
   }
   visit(root)
   return goals
@@ -1121,8 +1122,44 @@ for (const sample of expressionTypes) {
 }
 assert.equal(missingFollows.size, 0, `Missing type argument decisions for ${[...missingFollows].join(', ')}`)
 
+function parameterExpression(view, root) {
+  const expected = []
+  function mark(n, ...ids) {
+    for (const id of ids) expected.push([id, view.offset(n.pos), view.offset(n.end)])
+  }
+  function unary(n) {
+    if (ts.isPrefixUnaryExpression(n) && prefixMarks.has(n.operator)) {
+      mark(n, prefixMarks.get(n.operator))
+      return unary(n.operand)
+    }
+    if (ts.isAwaitExpression(n) || ts.isDeleteExpression(n)) {
+      if (ts.isAwaitExpression(n)) mark(n, 'unary_expression.await', 'await_expression.operand')
+      else mark(n, 'unary_expression.delete')
+      return unary(n.expression)
+    }
+    const update = ts.isPrefixUnaryExpression(n) && updateMarks.get(n.operator)
+    mark(n, 'unary_expression.update', update ? update[0] : 'update_expression.operand')
+    const base = update ? n.operand : n
+    mark(base, 'left_hand_side.primary')
+    if (ts.isIdentifier(base)) mark(base, 'primary_expression.name', 'identifier_reference.name')
+    else if (ts.isParenthesizedExpression(base)) {
+      mark(base, 'primary_expression.group')
+      const levels = ['logical_or', 'logical_and', 'bitwise_or', 'bitwise_xor', 'bitwise_and',
+        'equality', 'relational', 'shift', 'additive', 'multiplicative']
+      mark(base.expression, 'expression.assignment', 'assignment_expression.conditional', 'conditional_expression.binary',
+        ...levels.map(level => level + '.operand'), 'exponentiation_expression.unary')
+      unary(base.expression)
+    } else {
+      const [literal] = [...literalKinds].find(([, kind]) => kind === base.kind)
+      mark(base, 'primary_expression.literal', 'literal.' + literal)
+    }
+  }
+  unary(root)
+  return expected
+}
+
 const missingParameters = new Set(['empty', 'trailing', 'nested', 'plain', 'constrained', 'default',
-  1005, 1110, 1139, 1260]
+  'expression', 'expressionDefault', 'expressionRegex', 'expressionAwait', 1005, 1109, 1110, 1139, 1260, 17006]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const sample of typeParameters) {
   const { name, text, marks, code, start, error } = sample
@@ -1148,13 +1185,24 @@ for (const sample of typeParameters) {
   const active = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
   for (const p of alias.typeParameters) {
     assert.ok(ts.isTypeParameterDeclaration(p) && ts.isIdentifier(p.name), text)
-    assert.deepEqual([p.modifiers, p.expression, p.pos], [undefined, undefined, p.name.pos], text)
+    assert.deepEqual([p.modifiers, p.pos], [undefined, p.name.pos], text)
     assert.deepEqual([p.flags, p.name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape],
       [alias.flags, alias.flags], text)
     const span = [view.offset(p.name.pos), view.offset(p.name.end)]
     expected.push(['type_parameter.plain', ...span], ['identifier_reference.name', ...span])
     cover('plain')
     let end = p.name.end
+    if (p.expression) {
+      const expr = p.expression
+      assert.deepEqual([p.constraint, expr.flags], [undefined, p.flags], text)
+      expected.push(['type_parameter.expression', view.offset(end), view.offset(expr.end)],
+        ...parameterExpression(view, expr))
+      cover('expression')
+      if (p.default) cover('expressionDefault')
+      if (ts.isRegularExpressionLiteral(expr)) cover('expressionRegex')
+      if (ts.isAwaitExpression(expr)) cover('expressionAwait')
+      end = expr.end
+    }
     for (const [label, child] of [['constrained', p.constraint], ['default', p.default]]) {
       if (!child) continue
       assert.equal(child.flags & active, 0, text)

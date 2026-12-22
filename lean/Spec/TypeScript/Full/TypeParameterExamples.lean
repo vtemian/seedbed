@@ -18,6 +18,15 @@ example : (match parameters "<T extends A<B>=C, U,>=T" with
          ⟨.type_parameter, "default", 15, 17⟩, ⟨.type_parameter, "plain", 18, 20⟩]
     | _ => false) = true := by decide +kernel
 
+example : (match parameters "<T extends +1 = X>" with
+    | .hit args 18 tr =>
+      (args.items.values.flatMap Node.children).map Node.kind ==
+        [.identifier, .typeReference, .prefixUnaryExpression] &&
+      tr.marks.filter (fun m => m.rule == .type_parameter) ==
+        [⟨.type_parameter, "plain", 1, 2⟩, ⟨.type_parameter, "expression", 2, 13⟩,
+         ⟨.type_parameter, "default", 13, 17⟩]
+    | _ => false) = true := by decide +kernel
+
 example : (match parameters "<>", parameters "<,>", parameters "<T, U" with
     | .hit args 2 _, .fail (.syntaxError 1), .fail (.syntaxError 5) =>
       args.items.values.isEmpty && !args.items.trailingComma

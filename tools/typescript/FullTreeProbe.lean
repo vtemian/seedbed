@@ -742,10 +742,17 @@ private def typeParameterCases : IO (Array Json) := do
                 "<T extends A<B<C>>, U = D<E<F>>>", "<T extends A | B & C = B>", "<T\nextends\nU =\nV,>",
                 "<T extends U extends infer X ? X : never = U>", "<T extends [x?: T,...U[]] = []>",
                 "<T extends typeof A.B<C> = A[C]>", "<𐐀, \\u0055, n\\u0075mber>", "<await, yield>",
+                "<T extends +1>", "<T extends +1 = X>", "<T extends -x>", "<T extends -1>",
+                "<T extends ~x>", "<T extends ++x>", "<T extends delete x>", "<T extends /x/g>",
+                "<T extends (+1)>", "<T extends (-1)>", "<T extends !x>",
+                "<T extends /*🍐*/ + /*π*/ x /*🍐*/ = /*π*/ F<U>, V>",
                 "< /*π*/ T /*🍐*/ extends /*π*/ A /*π*/ = /*🍐*/ U /*π*/, /*🍐*/ V /*π*/ >"]
   let errors := [("<,>", 1139), ("<T,,U>", 1139), ("<T, /*🍐*/ ,>", 1139), ("<if>", 1139), ("<#x>", 1139),
                  ("<T U>", 1005), ("<T = V", 1005), ("<T extends, U>", 1110), ("<T extends = X>", 1110),
                  ("<T=,U>", 1110), ("<T extends U = >", 1110), ("<T ext\\u0065nds U>", 1260),
+                 ("<T extends>", 1109), ("<T extends +>", 1109), ("<T extends delete>", 1109),
+                 ("<T extends +x**y>", 17006), ("<T extends +x + y>", 1005),
+                 ("<T extends +x = >", 1110), ("<T extends await x = yield>", 1005),
                  ("<T extends n\\u0075mber>", 1260), ("<T=\\u006eumber>", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("params." ++ ext) | throw (IO.userError ext)
@@ -753,7 +760,8 @@ private def typeParameterCases : IO (Array Json) := do
     for (before, after, ctx, tests) in
         [("type A", "=T;", root, plain.map (·, 0) ++ errors),
          ("async function* f(){type A", "=T;}", root.enter (.functionBody .asyncGenerator),
-          [("<T extends F<await,yield> = await, U = yield>", 0), ("<await>", 1139), ("<yield>", 1139)])] do
+          [("<T extends F<await,yield> = await, U = yield>", 0), ("<T extends await x = yield>", 0),
+           ("<await>", 1139), ("<yield>", 1139)])] do
       for (input, code) in tests do
         let name := s!"typeParameters{cases.size}.{ext}"
         let head := before ++ " /*🍐*/ " ++ input
