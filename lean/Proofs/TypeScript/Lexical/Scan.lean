@@ -171,30 +171,29 @@ theorem first_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
   unfold first Initial.jsdocPathFirst
   step as ⟨entry, he⟩
   rw [← he]
-  rcases entry with ⟨items, start⟩ | err <;>
-    simp [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      specLex, trivia.specLeading]
+  rcases entry with ⟨items, start⟩ | err
+  case Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
+  simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, trivia.specLeading]
   step as ⟨result, hr⟩
   simp only [specGoal] at hr
   rw [← hr]
   cases result with
-  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
+  | Err => simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
   | Ok pair =>
     obtain ⟨kind, stop, flags⟩ := pair
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, specFlagged]
+    simp only [Std.bind_ok, specLex, specFlagged]
     apply WP.spec_bind (Pₘ := fun b => b = (specTokenKind kind == .star))
-    · cases kind <;> rfl
+    · cases kind <;> apply (WP.spec_ok _).mpr <;> rfl
     rintro _ rfl
     cases hs : (specTokenKind kind == .star)
-    · simp [specLex, specFlagged]
+    · simp
     · simp only [ite_true, Bool.true_and]
       step as ⟨hasBreak, hb⟩
       simp only [specToken, Token.precedingLineBreak] at hb
       rw [← hb]
       cases hasBreak
-      · simp [specLex, specFlagged]
+      · simp
       · simp only [ite_true]
         exact ordinary_spec src stop mode
 
@@ -213,10 +212,10 @@ theorem path_end_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, specFlagged]
     apply WP.spec_bind (Pₘ := fun b => b =
       (specTokenKind kind == .comma || specTokenKind kind == .rightBrace || specTokenKind kind == .eof))
-    · cases kind <;> rfl
+    · cases kind <;> apply (WP.spec_ok _).mpr <;> rfl
     rintro _ rfl
     split
-    · rfl
+    · simp
     · exact path_run_spec src stop .Outside
 
 @[step]
@@ -234,16 +233,15 @@ theorem namepath_lexeme_spec (src : Slice U8) (start : Usize) (mode : token.Mode
     obtain ⟨kind, stop, flags⟩ := pair
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, specFlagged]
     apply WP.spec_bind (Pₘ := fun b => b = (specTokenKind kind == .kwModule))
-    · cases kind <;> rfl
+    · cases kind <;> apply (WP.spec_ok _).mpr <;> rfl
     rintro _ rfl
     simp only [beq_iff_eq]
     split
     · step as ⟨last, hl⟩
       rw [← hl]
-      cases last <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        specLex, specFlagged, specTokenKind]
-    · rfl
+      cases last <;> simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        specLex, specTokenKind]
+    · simp
 
 end jsdoc
 
