@@ -50,6 +50,7 @@ import Proofs.TypeScript.Parser.CallHead
 import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Encoding
 import Proofs.TypeScript.Parser.Expressions
+import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.File
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.NameRole
@@ -606,6 +607,42 @@ theorem coverage.parser_ident : ∀ (s : parser.Parser) (src : Slice U8) (pos : 
       parser.Parser.IdentPost (specSource src) s r out
         (eval (specSource src) call (.root (specMode s.mode)) pos.val (Initial.ident (r := owner))) ⦄ :=
   @parser.Parser.parser_ident_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_binding_identifier : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.primary.parse_binding_identifier src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .binding_identifier ctx q.pos.val) ⦄ :=
+  @parser.primary.parse_binding_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_property_identifier : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.primary.parse_property_identifier src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .property_identifier ctx q.pos.val) ⦄ :=
+  @parser.primary.parse_property_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_identifier_reference : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.primary.parse_identifier_reference src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx q.pos.val) ⦄ :=
+  @parser.primary.parse_identifier_reference_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.primary.parse_label_identifier src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
+  @parser.primary.parse_label_identifier_spec
 
 open Spec.TypeScript Spec.TypeScript.Initial in
 theorem coverage.parse_type_parameter : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)

@@ -99,7 +99,6 @@ await_expression.operand
 await_using_declaration.await_using
 binding_element.elision
 binding_element.item
-binding_identifier.name
 binding_name.array
 binding_name.identifier
 binding_name.object
@@ -293,7 +292,6 @@ heritage_clause.implements
 heritage_element.base
 identifier_or_keyword.hash
 identifier_or_keyword.name
-identifier_reference.name
 if_statement.else
 if_statement.then
 import_argument.arity
@@ -417,7 +415,6 @@ keyword_type.symbol
 keyword_type.undefined
 keyword_type.unknown
 keyword_type.void
-label_identifier.name
 labelled_statement.label
 labels.break_target
 labels.continue_target
@@ -690,7 +687,6 @@ property.spread
 property_access.name
 property_access.private
 property_declaration.field
-property_identifier.name
 property_list.list
 property_name.bigint
 property_name.computed
