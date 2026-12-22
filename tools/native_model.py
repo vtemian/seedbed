@@ -2119,7 +2119,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
-               "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements",
+               "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
@@ -2169,6 +2169,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     statement_line(target)
     native_lists.attach(target, paths)
     native_file.attach(target)
+    native_file.pass_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.public(target)
     if not keyword_table:
         keyword_lookup(target)

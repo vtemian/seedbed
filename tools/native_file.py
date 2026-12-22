@@ -24,14 +24,17 @@ def arguments(label, call, branch):
          known.add_list-{label}.ensures.model {eq} {value}.is,"""
 
 
-def witness(branch):
+def allocations(branch):
     rest = "known.finish.ensures.model" if not branch else "(refl, known.end-state)"
     if branch != "body":
         rest = arguments("type_ignores", "-2", branch) + "\n       " + rest + ")"
-    calls = arguments("body", "", branch) + "\n       " + rest + ")"
+    return arguments("body", "", branch) + "\n       " + rest + ")"
+
+
+def witness(branch):
     return f"""after_statements {ARGS}
     known.borrow-parse_statements.new known.deref.result.now known.match-found.value-field-1
-    {calls}
+    {allocations(branch)}
     (λ marker. {EARLY}
       {EMPTY})"""
 
@@ -77,6 +80,33 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known = {proof}
 """
     lib.write_text(text)
+
+
+def pass_file(target, paths, signature, args):
+    child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
+    known.borrow-parse_statements.new, known.parse_statements-found.result,
+    known.parse_statements-found.ensures.line, λ found eof. {}))"""
+    match = """elim known.match-found.branch [
+      | inl way ↦ grind only (found, known.in_ok-found.is, way.in-Some.is, way.value-field-1-is, {})
+      | inr way ↦ absurd (grind only (found, known.in_ok-found.is, way.in-None.is))
+    ]"""
+    evidence = {
+        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
+        "-in_err-found": child.format("absurd (grind only (found, known.in_err-found.is))"),
+        "-then-not-at": child.format(match.format("eof, known.at.ensures.value, known.if-not-at.is")),
+    }
+    for branch in ("body", "type_ignores", ""):
+        key = f"-in_err-{branch}" if branch else ""
+        proof = match.format("way.value-field-0-is, known.deref.ensures.value")
+        evidence[key] = child.format(f"""selected known.args.state.old known.borrow-parse_statements.new
+    known.args.state.new known.args.pos _ known.deref.result.now known.match-found.value-field-1
+    {allocations(branch)}
+    ({proof})""")
+    paths(target, "parser/statement", "parse_file", signature, "PassFile", "File", "pass_file_model",
+          tuple(key for key in evidence if key), args, recursive=True, label="line", evidence=evidence)
+    lib = target / "proofs/Lib.antt"
+    anchor = "from Rattle.seedbed_python.specs.PassFile use pass_file_model"
+    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", selected"))
 
 
 def public(target):

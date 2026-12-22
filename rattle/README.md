@@ -1756,7 +1756,15 @@ and then the node insertion. It also follows allocation errors back to
 the caller. An end marker at the current position says nothing about
 tokens that follow it or the result of the later check pass.
 
-`linked/EmptyParse.antt` follows this case through public `parse` whenever
+`linked/PassFile.antt` covers the nonempty branch of `parse_file` for
+the fresh `pass` line followed by an end marker, with budget at least
+67 and space for the statement node. It takes both the body vector
+and the end position from the statement match. The end marker test and
+the two list insertions use the state that contains the new statement.
+The result and parser state agree with the extracted code even if a
+list insertion or the module allocation fails.
+
+`linked/EmptyParse.antt` follows the empty case through public `parse` whenever
 the first significant token is an end marker. It connects the actual
 initialization, `parse_file` call and root assignment to the extracted
 return value. The source bytes are arbitrary. This includes malformed

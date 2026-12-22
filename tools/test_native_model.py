@@ -2131,6 +2131,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_nonempty_file_selects_the_body_and_cursor_from_the_statement_match(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_file.attach(self.root)
+        native_file.pass_file(self.root, native_model.paths, native_model.pattern_signature("parse_file"),
+                              native_model.MEMO_ARGS[:-1])
+        self.assertIn("ensures line { passfile.File source.now state.old state.new pos budget result }",
+                      source.read_text())
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
+            self.assertIn(f"parse_file-returns{path}-clause-line known = pass_file_model", proof)
+        self.assertEqual(proof.count("known.parse_statements-found.ensures.line"), 5)
+        self.assertEqual(proof.count("selected known.args.state.old known.borrow-parse_statements.new"), 3)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+
     def test_plain_tokens_and_nodes_without_patterns_or_from_imports_discharge_checks(self):
         source = self.root / "src/check.rt"
         proof = self.root / "proofs/Invariants.antt"

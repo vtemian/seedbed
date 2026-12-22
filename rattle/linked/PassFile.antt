@@ -1,0 +1,90 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Bool-coded, true, Prod-coded
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.Proofs.Parser.ListFile use parse-file-eq, file_body
+from ml.SeedbedPython.FunsPart024 use parse-file
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.Early use code, flow
+from Rattle.seedbed_python.specs.FileTail use values, hit, Calls, tail
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
+from Rattle.seedbed_python.specs.KeywordRules use with_depth
+from Rattle.seedbed_python.specs.Lookahead use probe, done
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PassStatements use Statements, body
+from Rattle.seedbed_python.specs.Results use Word, result
+from Rattle.seedbed_python.specs.SingleLine use Line
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Ok, Some, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit (Vec Word)
+
+abbrev Item : Type 0
+Item = rt.parser-Hit (List rt.tree-NodeId)
+
+recover : (r : Returned Nodes model.ParseError) (h : Item) → Ok (Some h) ≡ result view project.error-ParseError r →
+    (z : Found) × (r ≡ success (Option-some-con z)) × (h ≡ project.parser-Hit values z)
+recover (failure _) h bad = absurd (grind only bad)
+recover (success Option-none-con) h bad = absurd (grind only bad)
+recover (success (Option-some-con z)) h eq = (z, refl, grind only eq)
+
+abbrev End : Parser → ℕ → Type 0
+End s i = Has s.tokens (i + 1 + 1) rt.EndOfFile
+
+abbrev pub File : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+File xs old new i d r = (t : rt.token-Token) → Line old i t → End old i → 67 ≤ d →
+    Exact parse-file xs old new i d r
+
+mod _ (old mid new : Parser) (i : ℕ) (r : NativeStep) where
+  abbrev pub Rest : Type 0
+  Rest = Calls mid new (body old i).value i ((body old i).end + 1) r
+
+  pub selected : (items : List rt.tree-NodeId) (j : ℕ) →
+      Calls mid new items i (j + 1) r → (items ≡ (body old i).value) × (j ≡ (body old i).end) → Rest
+  selected items j calls eq = subst (λ P. P) (λ k. Calls mid new (eq.0 k) i (eq.1 k + 1) r) calls
+
+pub pass_file_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (67 ≤ d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : Out) × Statements xs old mid i n v ×
+        (v ≡ Ok (Some (body old i)) → End mid i → Rest old mid new i r)) →
+    File xs old new i d r
+pass_file_model xs old new i d r h t line marker deep src s p budget bytes st pos bound =
+    let a = h deep in
+    let child = a.4 t line (grind only (deep, a.1), inr marker) in
+    let end : End a.2 i = grind only (marker, child.2.0) in
+    let calls = a.5 child.1 end in
+    let z = with_depth match_code hit s p budget (file_body src s p) r new
+        (λ zero. absurd (grind only (deep, zero, bound)))
+        (λ b left.
+          let q = child.0 src s p b bytes st pos (grind only (left, bound, a.1)) in
+          let k = recover q.0.0 (body old i) (sym child.1 ∙ (λ j. (q.2 j).0)) in
+          let mid = q.0.1 in
+          let node = k.0 in
+          let state : a.2 ≡ project.parser-Parser mid = λ j. (q.2 j).1 in
+          let at : (body old i).end ≡ count node.end = λ j. (k.2 j).end in
+          let test = probe mid node.end model.TokenKind-end_of_file-con in
+          let eof = test.1 ∙ ap done (test.2.1 (grind only (end, state, at))) in
+          let ok = tail a.2 new (body old i).value i (body old i).end r calls end mid node.value p node.end
+              state (λ j. (k.2 j).value) pos at in
+          let pair = Prod-coded (Vec Word) ⦃cα = Vec-coded ⦃cα = word_code⦄⦄ Count ⦃cβ = index_code⦄ in
+          let c = state_code step_code in
+          let call = q.1 ∙ (λ j. returned ⦃cα = state_code (code lists)⦄ (k.1 j, mid)) in
+          (ok.0, follow (state_code (code lists)) c _ (success (Option-some-con node), mid) _ ok.0 call
+              (follow (flow lists) c _ (ControlFlow-continue-con (Option-some-con node)) _ ok.0 refl
+                (follow pair c _ (node.value, node.end) _ ok.0 refl
+                  (follow Bool-coded c _ true _ ok.0 eof ok.1))), ok.2)) in
+    (z.0, (λ j. parse-file-eq j src s p budget) ∙ z.1, z.2)
