@@ -1222,6 +1222,18 @@ def contexts(target):
           evidence="(known.top.result, known.top.ensures.model, grind default_tactic)")
 
 
+def field_context(target):
+    file = "lexer/interpolated_string"
+    paths(target, file, "is_field", "fn is_field(context: Context) -> bool",
+          "FieldContext", "IsField", "is_field_model", (), ("context",))
+    paths(target, file, "at_field_level", "fn at_field_level(context: Context, depth: usize) -> Option<Context>",
+          "FieldContext", "Level", "at_level_model", (), ("context", "depth"),
+          witnesses=("is_field.result", "is_field.ensures.model"))
+    paths(target, file, "field_context", "fn field_context(state: &Lexer) -> Option<Context>",
+          "FieldContext", "Field", "field_model", (), ("state.now",),
+          witnesses=("top.result", "top.ensures.model"))
+
+
 def save_stacks(target):
     paths(target, "lexer/indentation", "save_indent", "fn save_indent(state: &mut Lexer)",
           "Saves", "Indent", "save_indent_model", (), ("state.old", "state.new"), unit=True,
@@ -2544,7 +2556,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
+               "Trace", "TextContext", "FieldContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
@@ -2692,6 +2704,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lexer_start(target)
     implicit_line(target)
     contexts(target)
+    field_context(target)
     save_stacks(target)
     columns(target)
     scan_step(target)

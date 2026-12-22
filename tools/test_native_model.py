@@ -1893,6 +1893,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("text_model known.args.state.now _ (known.top.result, known.top.ensures.model,", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_field_context_links_the_active_part_depth_and_top(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.contexts(self.root)
+        native_model.field_context(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for clause in ("IsField context", "Level context depth", "Field state.now"):
+            self.assertIn(f"ensures model {{ fieldcontext.{clause} result }}", linked)
+        self.assertIn("is_field-returns-clause-model known = is_field_model", proof)
+        self.assertIn("known.is_field.result known.is_field.ensures.model", proof)
+        self.assertIn("field_model known.args.state.now _ known.top.result known.top.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", linked).split())
+
     def test_saving_indent_and_context_matches_the_whole_state(self):
         (self.root / "src/lexer").mkdir()
         stacks = [("indentation", "Indent", "save_indent", ""),

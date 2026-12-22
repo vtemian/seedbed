@@ -1273,6 +1273,11 @@ the backing array returns no context. The `strings_closed` proof uses
 this result to identify the exact opening byte of the innermost
 unfinished string, even when the array still holds older entries.
 
+`linked/FieldContext.antt` follows `field_context` through the same
+stack lookup. Only a replacement field at the current bracket depth
+is active. The proof compares the entire returned context and rules
+out a match if the stack has no live top entry.
+
 `linked/TextContext.antt` follows the native call to `top` and the
 conditional call to `outside_field`. Both implementations select code
 for an empty stack or a replacement field. Text, format specifications
