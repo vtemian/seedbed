@@ -2739,9 +2739,13 @@ depth and call rank. The [control rules](specs/FlowDriver.antt) cover
 semicolon. Replacing that semicolon with a comma or taking two induction
 steps at once failed verification.
 
-The conditional theorem `settled` now needs individual assignments and
-the cases listed in `Pending`. These are `for`, `switch`, `try`, declarations,
-imports and variable lists. The statement and required-body calls below
+[HandlerDriver](specs/HandlerDriver.antt) constructs `try`, `catch` and
+`finally` using smaller calls for statements and a variable binding.
+Changing the missing-handler code from 1472 to 1005 failed verification.
+
+The conditional theorem `settled` now needs individual assignments,
+variable bindings and the cases listed in `Pending`. These are `for`,
+`switch`, declarations, imports and variable lists. The statement and required-body calls below
 the current induction bound are available when proving those cases.
 This is a list of obligations at statement dispatch. Each one may require
 further proofs about expressions, declarations and types.
