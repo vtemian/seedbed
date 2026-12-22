@@ -51,7 +51,7 @@ theorem awaitExpression_hit {d : Nat} {value : Node}
     ∃ t next operand rest, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .kwAwait ∧
       scan src t.span.stop .normal ctx.mode = .ok next ∧
       (ctx.flags.awaitContext || sameLineOperand next) = true ∧
-      run grammar src d .unary_expression ctx t.span.stop = .hit operand stop rest ∧
+      run grammar src d .unary_expression (ctx.enter (.jsx .unary)) t.span.stop = .hit operand stop rest ∧
       value = Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .awaitExpression (.child operand .nil) ∧
       tr = ⟨t :: rest.tokens, ⟨.await_expression, "operand", pos, stop⟩ :: rest.marks⟩ := by
   change eval src (run grammar src d) ctx pos awaitExpression = _ at hit

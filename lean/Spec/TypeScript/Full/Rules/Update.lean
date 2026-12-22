@@ -28,9 +28,20 @@ def updateOperand : Body .update_expression Node :=
     | some build => build head)
     (.seq (.tag ⟨"operand", by decide⟩ (.ref .left_hand_side)) (opt updateTail))
 
+def jsxRoot {r} : Body r Node :=
+  .within (.jsx .expression) (.choice (.ref .jsx_fragment) (.ref .jsx_element))
+
+def jsxAhead : Body .update_expression Unit :=
+  .look (.seq (tok .less) (.choice (.name .normal .property) (tok .greater)))
+
+def jsxUpdate : Body .update_expression Node :=
+  .tag ⟨"jsx", by decide⟩ (.map (fun (_, root, _) => root)
+    (.validate (fun _ (_, root, next) => if next.kind == .less then some root.span.start else none)
+      (.seq jsxAhead (.seq (.cut jsxRoot) (.peek .normal)))))
+
 def updateExpression : Body .update_expression Node :=
   .choice (prefixUnary ⟨"pre_increment", by decide⟩ .increment (by decide) (.ref .left_hand_side))
     (.choice (prefixUnary ⟨"pre_decrement", by decide⟩ .decrement (by decide) (.ref .left_hand_side))
-      updateOperand)
+      (.choice jsxUpdate updateOperand))
 
 end Spec.TypeScript.Full

@@ -4,12 +4,13 @@ namespace Spec.TypeScript.Initial
 
 inductive JsxEntry where
   | expression
+  | unary
   | attribute
   | child (parent : List (String × Source))
   deriving DecidableEq, Repr
 
 def JsxEntry.goal : JsxEntry → Goal
-  | .expression => .normal
+  | .expression | .unary => .normal
   | .attribute => .jsxAttribute
   | .child _ => .jsxChild
 

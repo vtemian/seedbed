@@ -11,7 +11,7 @@ def Kind.isLeftHandSide : Kind → Bool
   | .propertyAccessExpression | .elementAccessExpression | .callExpression | .newExpression | .nonNullExpression
   | .expressionWithTypeArguments | .functionExpression | .classExpression
   | .noSubstitutionTemplateLiteral | .templateExpression | .taggedTemplateExpression
-  | .jsxElement | .jsxSelfClosingElement => true
+  | .jsxElement | .jsxSelfClosingElement | .jsxFragment => true
   | _ => false
 
 private def simple : Infix .assignment_operator := ⟨⟨"equal", by decide⟩, .equal⟩

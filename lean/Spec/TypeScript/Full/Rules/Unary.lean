@@ -14,10 +14,12 @@ def awaitHead : Body .await_expression Token :=
   .map Prod.fst (.guard (fun ctx pair => ctx.flags.awaitContext || sameLineOperand pair.2)
     (.seq (tok .kwAwait) (.peek .normal)))
 
+def unaryOperand {r} : Body r Node := .within (.jsx .unary) (.ref .unary_expression)
+
 def awaitExpression : Body .await_expression Node :=
   .tag ⟨"operand", by decide⟩ (.mapWithContext (fun ctx (t, operand) =>
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .awaitExpression (.child operand .nil))
-    (.seq awaitHead (.cut (.ref .unary_expression))))
+    (.seq awaitHead (.cut unaryOperand)))
 
 def missingExpression {r} : Body r Node :=
   .validate (fun _ n => some n.span.start)
@@ -37,21 +39,27 @@ private def keywordUnary (label : Alternative .unary_expression) (keyword : Toke
     (kind : Kind) (fields : Node → Fields Node kind.layout) : Body .unary_expression Node :=
   .tag label (.mapWithContext (fun ctx (t, operand) =>
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ kind (fields operand))
-    (.seq (tok keyword) (.cut (.ref .unary_expression))))
+    (.seq (tok keyword) (.cut unaryOperand)))
+
+def unaryJsx : Body .unary_expression Node :=
+  let start : Body .unary_expression Token :=
+    .guard (fun ctx t => ctx.flags.jsxEntry == .unary && t.kind == .less) (.peek .normal)
+  .tag ⟨"jsx", by decide⟩ (.map Prod.snd (.seq start (.cut jsxRoot)))
 
 def unaryPrefixes : List (Body .unary_expression Node) :=
-  [prefixUnary ⟨"plus", by decide⟩ .plus (by decide) (.ref .unary_expression),
-   prefixUnary ⟨"minus", by decide⟩ .minus (by decide) (.ref .unary_expression),
-   prefixUnary ⟨"tilde", by decide⟩ .tilde (by decide) (.ref .unary_expression),
-   prefixUnary ⟨"not", by decide⟩ .bang (by decide) (.ref .unary_expression),
+  [prefixUnary ⟨"plus", by decide⟩ .plus (by decide) unaryOperand,
+   prefixUnary ⟨"minus", by decide⟩ .minus (by decide) unaryOperand,
+   prefixUnary ⟨"tilde", by decide⟩ .tilde (by decide) unaryOperand,
+   prefixUnary ⟨"not", by decide⟩ .bang (by decide) unaryOperand,
    keywordUnary ⟨"delete", by decide⟩ .kwDelete .deleteExpression (fun n => .child n .nil),
    keywordUnary ⟨"typeof", by decide⟩ .kwTypeof .typeOfExpression (fun n => .child n .nil),
    keywordUnary ⟨"void", by decide⟩ .kwVoid .voidExpression (fun n => .child n .nil),
    .tag ⟨"await", by decide⟩ (.ref .await_expression),
-   .tag ⟨"assertion", by decide⟩ (.ref .type_assertion)]
+   .tag ⟨"assertion", by decide⟩ (.ref .type_assertion), unaryJsx]
 
 def unaryExpression : Body .unary_expression Node :=
-  unaryPrefixes.foldr Initial.Form.choice (.tag ⟨"update", by decide⟩ (.ref .update_expression))
+  unaryPrefixes.foldr Initial.Form.choice
+    (.tag ⟨"update", by decide⟩ (.within (.jsx .expression) (.ref .update_expression)))
 
 def allowsPower (mode : Mode) : TokenKind → Bool
   | .plus | .minus | .tilde | .bang | .kwDelete | .kwTypeof | .kwVoid | .kwAwait => false

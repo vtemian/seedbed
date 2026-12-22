@@ -57,6 +57,7 @@ private def scopeLabel : Scope → String
   | .fieldInitializer => "fieldInitializer"
   | .staticBlock => "staticBlock"
   | .jsx .expression => "jsxExpression"
+  | .jsx .unary => "jsxUnary"
   | .jsx .attribute => "jsxAttribute"
   | .jsx (.child _) => "jsxChild"
   | .type => "type"
