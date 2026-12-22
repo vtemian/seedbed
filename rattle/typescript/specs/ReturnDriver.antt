@@ -71,25 +71,28 @@ total a cur evaluate =
                               frame.wrap cap 183 a y (mark a) before)))
     ]
 
-pub annotate : (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Answer cap (Annotated true true) a
-annotate a cur evaluate =
+pub annotate-mode : (mode : Bool) (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Answer cap (Annotated mode true) a
+annotate-mode mode a cur evaluate =
     let cases : (a.token.kind ≡ 59) ⊎ ¬ (a.token.kind ≡ 59) = grind only (cur.1) in
     elim cases [
       | inr absent ↦
-          let rule : AnnotationMode true true a a (Ok tt) = (λ _. (refl, refl), λ h. absurd (absent h)) in
+          let rule : AnnotationMode mode true a a (Ok tt) = (λ _. (refl, refl), λ h. absurd (absent h)) in
           (a, Ok tt, (node rule (λ _ h. absurd (absent h.0)), λ _. (refl, refl)), frame.unchanged cap a cur.0)
       | inl colon ↦
           let p = advance a cur (grind only (colon)) in
           let d = total p.0 (p.3.0, grind only (p.3.1))
               (λ mode q ready lt. evaluate mode q ready (grind only (lt, (p.2.3 refl).0))) in
-          let rule : AnnotationMode true true a d.0 d.1 =
+          let rule : AnnotationMode mode true a d.0 d.1 =
               (λ bad. absurd (bad colon), λ _. (p.0, p.1, λ _. d.2.0, λ bad. absurd (grind only (bad)))) in
-          let run : Run (annotation true true a d.0 d.1) = node rule (λ g h. elim h.1 [
+          let run : Run (annotation mode true a d.0 d.1) = node rule (λ g h. elim h.1 [
             | inl child ↦ d.2.1 g child.1
             | inr bad ↦ absurd (grind only (bad.0))
           ]) in
           (d.0, d.1, (run, λ bad. absurd (bad colon)), frame.compose a p.0 d.0 p.2 d.3)
     ]
+
+pub annotate : (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Answer cap (Annotated true true) a
+annotate = annotate-mode true
 
 abbrev pub Assert : Mark → Parser → Parser → Step → Type 0
 Assert m a b r = (d : Assertion m a b r) × ((g : Goal) → Need (AssertionCalls d) g → Run g) ×

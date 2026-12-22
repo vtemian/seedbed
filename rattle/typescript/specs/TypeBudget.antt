@@ -34,9 +34,9 @@ annotate mode a cur =
     let d = types.annotate mode a cur (inputs (cost cap 2 a)).1.0.1 in
     (d.0, d.1, stable d.2.0 d.3.2)
 
-pub result : (a : Parser) → Ready cap 0 a → Result cap (annotation true true) a
-result a cur =
-    let d = returns.annotate a cur (inputs (cost cap 3 a)).1.0.1 in
+pub result : (mode : Bool) (a : Parser) → Ready cap 0 a → Result cap (annotation mode true) a
+result mode a cur =
+    let d = returns.annotate-mode mode a cur (inputs (cost cap 3 a)).1.0.1 in
     (d.0, d.1, stable d.2.0 d.3.2)
 
 pub value : (a : Parser) → Ready cap 3 a → Result cap doc-value a
