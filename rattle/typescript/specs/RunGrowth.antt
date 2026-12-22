@@ -18,7 +18,7 @@ from Rattle.seedbed_typescript.specs.AnnotationGrowth false use annotate as grow
 from Rattle.seedbed_typescript.specs.UnionGrowth use entry as grow-typed
 from Rattle.seedbed_typescript.specs.UnionGrowth use constraint as grow-constraint-body
 from Rattle.seedbed_typescript.specs.JsxGrowth use element as grow-jsx-element
-from Rattle.seedbed_typescript.specs.TemplateGrowth use value as grow-template
+from Rattle.seedbed_typescript.specs.TemplateGrowth false use value as grow-template
 from Rattle.seedbed_typescript.specs.SequenceGrowth use sequence as grow-seq
 from Rattle.seedbed_typescript.specs.AssignmentGrowth false use tail as grow-arrow
 from Rattle.seedbed_typescript.specs.BinaryGrowth false use binary as grow-precedence

@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, cond, eqb, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
 from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Quoted use Valid, Fixed, Braced, Short, Escape
 from Rattle.seedbed_typescript.specs.Quoted use
@@ -162,3 +163,16 @@ clean-tag (splice pre lt x a b c) clean = splice (retag pre (grind only (b, clea
 clean-tag (line-end _ _ _ _ _ notice) clean = absurd (grind only (notice, clean))
 clean-tag (dangling _ _ _ _ _ notice) clean = absurd (grind only (notice, clean))
 clean-tag (exhausted _ _ _ notice) clean = absurd (grind only (notice, clean))
+
+forward : {s : List ℕ} {m : Bool} {start i c at : ℕ} → Prefix s start m i c at → start < i
+forward (begin _) = grind
+forward (advance pre _ step) = grind only (forward pre, step)
+
+pub bounds : {s : List ℕ} {start : ℕ} {m : Bool} {t : Token} →
+    Scan s start m t → t.start ≡ start × start ≤ t.end × (start ≤ length s → t.end ≤ length s)
+bounds (outside _ shape _ _) = grind only (shape)
+bounds (closed pre lt _ shape _ _) = grind only (forward pre, lt, shape)
+bounds (splice pre lt pair shape _ _) = grind only (forward pre, lt, pair.2, shape, with_elements)
+bounds (line-end pre lt _ _ shape _) = grind only (forward pre, lt, shape)
+bounds (dangling pre _ _ eq shape _) = grind only (forward pre, eq, shape)
+bounds (exhausted pre eq shape _) = grind only (forward pre, eq, shape)
