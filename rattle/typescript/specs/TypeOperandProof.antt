@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Modules use Operator, OrdinaryType, Operand
 from Rattle.seedbed_typescript.specs.Links use Goal, Need, BaseSyntax, BasicCalls, PostfixTypeCalls, OperandTypeCalls
 from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Then, next, stop, bind
 from Rattle.seedbed_typescript.specs.LoopProof use Loop
-from Rattle.seedbed_typescript.specs.UnionProof use Operand
+from Rattle.seedbed_typescript.specs.UnionProof 256 use Operand
 use Rattle.seedbed_typescript.specs.Modules as forms
 use Rattle.seedbed_typescript.specs.TypeSuffixProof as suffix
 use Rattle.seedbed_typescript.specs.InferProof as infer

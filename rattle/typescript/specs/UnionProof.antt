@@ -1,16 +1,18 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
+mod UnionProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Unions use Guard, Constituent, Intersection
-from Rattle.seedbed_typescript.specs.Modules use OperandParse
-from Rattle.seedbed_typescript.specs.Types use Constructor
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard
+from Rattle.seedbed_typescript.specs.UnionRules cap use Constituent, Intersection
+from Rattle.seedbed_typescript.specs.OperandRules cap use OperandParse
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, BaseSyntax, Components, ConstituentCalls, OperandTypeCalls, SeparatedCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence
-use Rattle.seedbed_typescript.specs.Unions as joins
-use Rattle.seedbed_typescript.specs.FunctionProbeProof as probe
-use Rattle.seedbed_typescript.specs.SeparatedProof as lists
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.SeparatedProof cap as lists
 
 abbrev pub Operand : Bool → Clause
 Operand flag mode a b r =

@@ -7,8 +7,8 @@ from Rattle.seedbed_typescript.specs.Links use Goal, Need, Run, BaseSyntax, Type
 from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Then, bind, Token, token
 from Rattle.seedbed_typescript.specs.TypeOperandProof use Basic
 use Rattle.seedbed_typescript.specs.TypeOperandProof as operands
-use Rattle.seedbed_typescript.specs.FunctionProbeProof as probe
-use Rattle.seedbed_typescript.specs.UnionProof as unions
+use Rattle.seedbed_typescript.specs.FunctionProbeProof 256 as probe
+use Rattle.seedbed_typescript.specs.UnionProof 256 as unions
 use Rattle.seedbed_typescript.specs.CallableProof as callables
 use Rattle.seedbed_typescript.specs.Movement as move
 

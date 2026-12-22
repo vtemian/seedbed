@@ -1,10 +1,11 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, cond, ◌≡◌, ◌<◌, ◌≤◌
+mod SeparatedProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, mark, close
-from Rattle.seedbed_typescript.specs.Unions use Lead, Prefix, Separated
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, TypeClause, Components, TypePrefixCalls, SeparatedCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence
-use Rattle.seedbed_typescript.specs.Unions as joins
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Lead, Prefix, Separated
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TypeClause, Components, TypePrefixCalls, SeparatedCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.SeparatedTypes as joins
 use Rattle.seedbed_typescript.specs.Movement as move
 
 lead : (op : ℕ) (a : Parser) {x y : Bool} {p q : Parser} → Lead op a x p → Lead op a y q → x ≡ y × p ≡ q

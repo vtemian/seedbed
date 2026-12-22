@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.Links use
 from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
 use Rattle.seedbed_typescript.specs.Signatures as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
-use Rattle.seedbed_typescript.specs.FunctionProbeProof as probe
+use Rattle.seedbed_typescript.specs.FunctionProbeProof 256 as probe
 use Rattle.seedbed_typescript.specs.ReturnProof as returns
 
 abbrev Result : Bool → Parser → Clause
