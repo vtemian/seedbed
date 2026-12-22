@@ -45,6 +45,11 @@ inductive Rule where
   | entity_name | qualified_name | parenthesized_type | type_argument
   | type_query | postfix_type | type_operator
   | infer_type | intersection_type | union_type | conditional_type
+  | tuple_type | tuple_element | named_tuple_member | tuple_element_type | rest_type | optional_type
+  | function_type | constructor_type | signature_return
+  | type_or_predicate | type_predicate | asserts_predicate
+  | jsdoc_all_type | jsdoc_question_type | jsdoc_non_nullable_type | jsdoc_function_type
+  | jsdoc_parameters | jsdoc_parameter | jsdoc_parameter_type | jsdoc_namepath_type
   deriving DecidableEq
 
 inductive Modes where
@@ -128,9 +133,11 @@ def Rule.alts : Rule → List Entry
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
   | .variable_statement => group 35 .both ["const"]
   | .annotation => group 43 .both ["colon"]
-  | .type => group 43 .both ["number", "reference", "conditional"]
+  | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
   | .primary_type =>
-      group 43 .both ["keyword", "this", "literal", "reference", "group"] ++ group 45 .both ["query"]
+      group 43 .both ["keyword", "this", "literal", "reference", "group"] ++ group 45 .both ["query"] ++
+      group 47 .both ["tuple"] ++ group 48 .both ["this_predicate", "asserts"] ++
+      group 52 .both ["all", "question", "bang", "jsdoc_function"]
   | .keyword_type => group 43 .both
       ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined", "never", "object", "void"]
   | .this_type => group 43 .both ["this"]
@@ -143,11 +150,32 @@ def Rule.alts : Rule → List Entry
   | .type_arguments => group 44 .both ["list"]
   | .type_argument => group 44 .both ["type"]
   | .type_query => group 45 .both ["name", "arguments"]
-  | .postfix_type => group 45 .both ["primary", "array", "indexed"]
+  | .postfix_type =>
+      group 45 .both ["primary", "array", "indexed"] ++ group 52 .both ["nullable", "non_nullable"]
   | .type_operator => group 45 .both ["postfix", "keyof", "unique", "readonly", "infer"]
   | .infer_type => group 46 .both ["parameter", "constraint"]
   | .intersection_type | .union_type => group 46 .both ["leading", "first", "more"]
   | .conditional_type => group 46 .both ["union", "extends"]
+  | .tuple_type => group 47 .both ["brackets"]
+  | .tuple_element => group 47 .both ["named", "unnamed"]
+  | .named_tuple_member => group 47 .both ["name", "rest", "optional"]
+  | .tuple_element_type => group 47 .both ["rest", "element"]
+  | .rest_type => group 47 .both ["dots"]
+  | .optional_type => group 47 .both ["type", "question"]
+  | .function_type => group 48 .both ["generic", "parenthesized"]
+  | .constructor_type => group 48 .both ["new", "abstract"]
+  | .signature_return => group 48 .both ["arrow", "colon"]
+  | .type_or_predicate => group 48 .both ["predicate", "type"]
+  | .type_predicate => group 48 .both ["name", "this"]
+  | .asserts_predicate => group 48 .both ["name", "this", "is"]
+  | .jsdoc_all_type => group 52 .both ["star"]
+  | .jsdoc_question_type => group 52 .both ["unknown", "nullable"]
+  | .jsdoc_non_nullable_type => group 52 .both ["bang"]
+  | .jsdoc_function_type => group 52 .both ["signature", "reference"]
+  | .jsdoc_parameters => group 52 .both ["list"]
+  | .jsdoc_parameter => group 52 .both ["unnamed", "this", "new"]
+  | .jsdoc_parameter_type => group 52 .both ["namepath", "type", "variadic", "optional"]
+  | .jsdoc_namepath_type => group 52 .both ["module"]
   | .expression => group 31 .both ["assignment", "comma"]
   | .assignment_expression => group 31 .both ["arrow", "conditional", "assign", "yield"]
   | .yield_expression => group 31 .both ["bare", "value", "delegate"]

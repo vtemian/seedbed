@@ -161,7 +161,7 @@ array and indexed access types,
 intersections, unions, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 570 alternatives across 150 rules, including the lexical rules and the duplicate
+tracks 620 alternatives across 170 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -174,6 +174,15 @@ type arguments and parameters, queries, prefix and postfix operators,
 intersections, unions, inference and conditional types. Distinguish the
 dot in `A.B` from the dot before type arguments in `A.<T>`. Only the
 first creates a `QualifiedName`.
+The inventory also covers tuples, callable and constructor types, predicates
+and JSDoc-style syntax reachable from ordinary type positions. Both named
+and unnamed tuple entries use `tuple_element_type`. Only a top-level
+postfix nullable node can become an optional tuple element. In `[A | B?]`
+the marker belongs to `B`. In `[(A | B)?]` it applies to the whole entry.
+The `signature_return` rule distinguishes the arrow of a function type
+from the colon of a return annotation. A bare name before `is` is a
+predicate only in a `type_or_predicate` position.
+
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -263,6 +272,9 @@ Its path reader can take standalone backticks and hashes. The parser can
 also skip a lone leading asterisk on a new line while reading parameter
 types. These context-specific reads remain with batch 52. The nine scanner
 goals above do not implement them. JSDoc comment bodies remain trivia.
+The pinned compiler accepts `function(number): void` as a type. In
+`function(x: number): void` it reports TS1005 at the colon after `x`.
+Only `this` and `new` have a named parameter form in this syntax.
 
 Lean groups ordinary punctuation by its first byte in `punctuatorTails`. Each group
 has at most six tails in decreasing order of length, with ties allowed.

@@ -94,7 +94,7 @@ abbrev resultKind : Rule → ResultKind
   | .file | .array_elements | .property_list => .items
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator => .terminator
   | .type_arguments | .type_parameters | .parameter_list | .arguments
-  | .type_arguments_in_expression => .delimited
+  | .type_arguments_in_expression | .jsdoc_parameters => .delimited
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute => .check
@@ -118,6 +118,11 @@ abbrev resultKind : Rule → ResultKind
   | .entity_name | .qualified_name | .parenthesized_type | .type_argument
   | .type_query | .postfix_type | .type_operator
   | .infer_type | .intersection_type | .union_type | .conditional_type
+  | .tuple_type | .tuple_element | .named_tuple_member | .tuple_element_type | .rest_type | .optional_type
+  | .function_type | .constructor_type | .signature_return
+  | .type_or_predicate | .type_predicate | .asserts_predicate
+  | .jsdoc_all_type | .jsdoc_question_type | .jsdoc_non_nullable_type | .jsdoc_function_type
+  | .jsdoc_parameter | .jsdoc_parameter_type | .jsdoc_namepath_type
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

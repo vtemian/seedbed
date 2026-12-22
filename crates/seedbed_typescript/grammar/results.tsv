@@ -8,6 +8,7 @@ array_element	node
 array_elements	items
 array_literal	node
 arrow_function	node
+asserts_predicate	node
 assignment_expression	node
 assignment_operator	node
 automatic_semicolon	terminator
@@ -26,6 +27,7 @@ concise_body	node
 conditional_expression	node
 conditional_type	node
 conflict_marker	lexical
+constructor_type	node
 contextual_word	lexical
 decimal_integer	lexical
 digits	lexical
@@ -42,6 +44,7 @@ expression	node
 file	items
 for_separator	terminator
 fraction	lexical
+function_type	node
 hex_escape	lexical
 hex_integer	lexical
 identifier_name	lexical
@@ -53,6 +56,14 @@ import_head	node
 infer_type	node
 initializer	node
 intersection_type	node
+jsdoc_all_type	node
+jsdoc_function_type	node
+jsdoc_namepath_type	node
+jsdoc_non_nullable_type	node
+jsdoc_parameter	node
+jsdoc_parameter_type	node
+jsdoc_parameters	delimited
+jsdoc_question_type	node
 jsx_attribute	node
 jsx_attribute_string	lexical
 jsx_delimiter	lexical
@@ -76,6 +87,7 @@ member_expression	node
 meta_property	node
 multi_line_comment	lexical
 multiplicative	node
+named_tuple_member	node
 new_expression	node
 no_substitution_template	lexical
 numeric_literal	lexical
@@ -85,6 +97,7 @@ octal_integer	lexical
 optional_chain	chain
 optional_chain_punctuator	lexical
 optional_suffix	access
+optional_type	node
 parameter_list	delimited
 parenthesized_type	node
 postfix_type	node
@@ -106,7 +119,9 @@ regexp_flags	lexical
 regexp_literal	lexical
 relational	node
 rest_binding	node
+rest_type	node
 shift	node
+signature_return	node
 single_line_comment	lexical
 source_character	lexical
 source_start	lexical
@@ -128,6 +143,9 @@ terminator	terminator
 this_expression	node
 this_type	node
 trivia	lexical
+tuple_element	node
+tuple_element_type	node
+tuple_type	node
 type	node
 type_argument	node
 type_arguments	delimited
@@ -136,8 +154,10 @@ type_assertion	node
 type_close	lexical
 type_open	lexical
 type_operator	node
+type_or_predicate	node
 type_parameter	node
 type_parameters	delimited
+type_predicate	node
 type_prefix	lexical
 type_query	node
 type_reference	node
