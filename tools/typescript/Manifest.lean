@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Obligations
 import Spec.TypeScript.Checks
 import Spec.TypeScript.Full.Checks
+import Spec.TypeScript.Full.FileBodies
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Grammar
 import Spec.TypeScript.Graph
@@ -196,10 +197,11 @@ def main : IO Unit := do
         (rule == .enum_member_check && Full.enumMemberChecks.any (·.alternative.val == a.label))
       let checked := initialCheck || fullCheck
       let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
-      let parsed := stage != "pending"
-      if checked && (parsed || lexical) || parsed && lexical then
+      let file := decide ((rule, a.label) ∈ Full.fileAlternatives)
+      let phases := [checked, lexical, file, stage != "pending"]
+      if (phases.filter id).length > 1 then
         throw (IO.userError s!"Multiple phases for {key}.{a.label}")
-      let status := if checked then "check" else if lexical then "lexical" else stage
+      let status := if checked then "check" else if lexical then "lexical" else if file then "file" else stage
       rows := s!"{key}.{a.label}\t{modesText a.modes}\t{a.owner}\t{status}\t{calls}" :: rows
   IO.println "id\tmodes\towner\tbody\tedges"
   for row in rows.mergeSort do IO.println row
