@@ -74,7 +74,10 @@ theorem disjunction_stop (ctx : Context) (st : State) {pos : Nat} (h : pos ≤ c
     exact disjunction_stop ctx (step ctx st pos).value (step_progress ctx st hp).2
   next hp => exact Nat.le_antisymm h (Nat.le_of_not_lt hp)
 termination_by ctx.input.size - pos
-decreasing_by exact Nat.sub_lt_sub_left hp (step_progress ctx st hp).1
+decreasing_by
+  apply Nat.sub_lt_sub_left
+  · assumption
+  · exact (step_progress ctx st (by assumption)).1
 
 def pattern (v : View) (mode : Mode) : List Issue :=
   let result := disjunction ⟨v, mode, hasNamedCapture v⟩ {} 0

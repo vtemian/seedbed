@@ -61,7 +61,7 @@ theorem View.skip_bounds (v : View) (accept : Nat → Bool) {pos : Nat} (h : pos
     · exact ⟨Nat.le_refl _, h⟩
   · exact ⟨Nat.le_refl _, h⟩
 termination_by v.size - pos
-decreasing_by exact Nat.sub_lt_sub_left hp (Nat.lt_succ_self _)
+decreasing_by exact Nat.sub_lt_sub_left (by assumption) (Nat.lt_succ_self _)
 
 def View.expectCode (v : View) (code pos : Nat) : Read Unit :=
   if v.code pos == code then ⟨(), pos + 1, []⟩ else ⟨(), pos, [.missing pos]⟩
