@@ -1,22 +1,8 @@
 import assert from 'node:assert/strict'
 import { compareAccepted, fileComparisons, leanTrees } from './compare_tree.mjs'
-import { limitFixtures } from './fixtures.mjs'
+import { checkNesting, limitFixtures } from './fixtures.mjs'
 import { compareRows, parserDepth } from './rules.mjs'
 import { parseBytes } from './source.mjs'
-
-export function checkNesting({ path, alternative, count, bytes }, marks) {
-  const levels = marks.filter(([id]) => id === alternative)
-  assert.equal(levels.length, count, `${path} expected ${count} nested ${alternative} marks`)
-  let outerStart = -1
-  let outerEnd = bytes.length
-  for (const [, start, end] of levels) {
-    const nested = outerStart < start && start < end && end <= outerEnd
-    assert.ok(Number.isInteger(start) && Number.isInteger(end) && nested,
-      `${path} expected a nested ${alternative} at ${start}..${end}`)
-    outerStart = start
-    outerEnd = end
-  }
-}
 
 function compareLimit(fixture, full, capped) {
   const { path, bytes, exhausted } = fixture

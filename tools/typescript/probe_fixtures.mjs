@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { checkNesting } from './compare_limits.mjs'
-import { alternativesFor, checkCases, limitCases, scanCases, treeCases } from './fixtures.mjs'
+import { alternativesFor, checkCases, checkNesting, limitCases, scanCases, treeCases } from './fixtures.mjs'
 import { scannerDiagnostics } from './scanner.mjs'
 
 const catalog = 'id\tmodes\towner\tbody\tedges\n' +
