@@ -1,4 +1,5 @@
 import Spec.TypeScript.CommaOrder
+import Spec.TypeScript.EvalPeek
 import Spec.TypeScript.Full.ExpressionEval
 
 namespace Spec.TypeScript.Full
@@ -17,7 +18,9 @@ theorem propertyList_order {src : Source} {ctx : Context} {pos stop d : Nat}
   obtain ⟨_, _, h, _⟩ := eval_tag_hit.mp hit
   refine ⟨(commaItems_span h).1, commaItems_order Node.span h ?_⟩
   intro p n q t step
-  rw [eval_ref] at step
-  exact child p n q t step
+  obtain ⟨⟨_, value⟩, pair, rfl⟩ := eval_map_hit.mp step
+  obtain ⟨_, _, rest, head, body, _⟩ := eval_seq_hit.mp pair
+  obtain ⟨_, rfl, _⟩ := peek_hit_iff.mp (eval_validate_hit.mp head).1
+  exact child _ value q rest body
 
 end Spec.TypeScript.Full
