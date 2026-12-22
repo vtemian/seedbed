@@ -1522,19 +1522,24 @@ For `CommaImportFromAsName` and `CommaDottedAsName`, the proof follows
 the child through a hit, miss or error. The dotted name parser
 receives the original source bytes.
 
-`linked/RepeatStep.antt` proves one iteration of the extracted loop
-for all twelve variants. An error, a miss and a hit that does not
+`linked/RepeatStep.antt` proves one iteration of a loop collecting
+node IDs. Each `Program` supplies the child rule, the entry and the
+recursive loop. It must prove that the entry runs the loop and that
+the loop unfolds to the given child call followed by the progress
+test and append. An error, a miss and a hit that does not
 advance all retain the parser state returned by the child. An advancing
 hit appends exactly one node and resumes at its end. The native
 vector's length limit leaves room for that append.
 
-`linked/Repeat.antt` connects the native `repeat_separated` loop to
-that equation. The invariant relates the original call to the remaining
-computation at the current parser and sequence. For
-`CommaImportFromAsName` and `CommaDottedAsName` the loop returns the same sequence or error
-and the same parser state as the extracted function for any initial
-sequence. Its length can exceed its end position. The end must still
-increase on each iteration that continues. Other variants still need
+`linked/Repeat.antt` relates the original call to the remaining
+computation at the current parser and sequence. The invariant uses
+the exact child result and parser state after each native call.
+All twelve variants of `repeat_separated` satisfy the loop equation.
+For `CommaImportFromAsName` and `CommaDottedAsName` the loop returns
+the same sequence or error and the same parser state as the extracted
+function for any initial sequence. Its length can exceed its end
+position. The end must still increase on each iteration that continues.
+Other variants still need
 proofs of their children in `Separated.antt`.
 
 `linked/ImportNames.antt` proves `parse_import_from_as_names` and

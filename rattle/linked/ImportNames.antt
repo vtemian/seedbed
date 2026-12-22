@@ -86,7 +86,7 @@ mod _ (kind : model.Separated) (xs : List ℕ) (mid new : Parser) (d : ℕ) (r :
   next _ src n bytes budget Option-none-con s same a = returned_list Option-none-con s new r a.0 (a.1 ∙ same)
   next ok src n bytes budget (Option-some-con h) s same a =
       let start = a.2.1 h.value h.end refl refl in
-      let loop = a.3 src s n kind start.0 ok bytes same budget refl start.2 in
+      let loop = a.3 kind refl ok src s n start.0 bytes same budget start.2 in
       let b = chain model.Sequence-coded lists collect project.parser-Sequence view new new r (Collected r)
           (repeat_separated src s n kind start.0) a.1 loop a.4
           (λ z t state ok. returned_list (Option-some-con (record { value = z.items; end = z.end })) t new r ok state) in
