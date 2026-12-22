@@ -404,6 +404,7 @@ pub mod PropertyDriver
 pub mod EnumDriver
 pub mod NamespaceBlock
 pub mod NamespaceDriver
+pub mod DeclarationCases
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
