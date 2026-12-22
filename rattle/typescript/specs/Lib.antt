@@ -33,6 +33,8 @@ pub mod Movement
 pub mod JumpRules
 pub mod StatementEntry
 pub mod ConditionRules
+pub mod StatementForms
+pub mod ChoiceRules
 pub mod Statements
 pub mod File
 pub mod FileProof
@@ -224,4 +226,5 @@ pub mod LoopReplay
 pub mod JumpReplay
 pub mod OutcomeReplay
 pub mod ConditionReplay
+pub mod ChoiceReplay
 pub mod Induction

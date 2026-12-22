@@ -1,3 +1,8 @@
+pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Fixed, AlwaysDecl, ContextualDecl, Dynamic, Declared, Basic
+pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Introduced, StaticImport, AtDeclaration, Specialized, Ordinary
+pub from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError, Form, statement, choice
+pub from Rattle.seedbed_typescript.specs.StatementForms use required, expression, prefix, block, flow, protected, handled
+pub from Rattle.seedbed_typescript.specs.StatementForms use handler, iteration, selection, cases, clause
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use More, Condition, left-error, tested, Flow, Header, Otherwise
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use OptionalSemi, Finish, Catch, unbound, bad-binding, bound
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use CaseError, InClause, Clause, Discriminant, Evaluated
@@ -11,94 +16,10 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Emit, issue, mark, Expect, close, Reject, Skip, Semicolon, IdentifierName
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 use Rattle.seedbed_typescript.specs.Loops as loops
-from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, Variables as Predicted, Declaration as PredictDecl
-from Rattle.seedbed_typescript.specs.Declarations use Head
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
 from RattleGenerated.Prelude use
     ℕ, Bool, true, false, Ok, Err, inl, inr, length, cond, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 pub from Rattle.seedbed_typescript.specs.Grammar use last, Span, Root, enter
-
-abbrev pub LabelHead : Parser → Type 0
-LabelHead p = (last p).kind ≡ 80 × p.token.kind ≡ 59
-
-abbrev pub UnterminatedName : Parser → Type 0
-UnterminatedName p =
-    let k = p.token.kind in
-    (last p).kind ≡ 80 × p.line ≡ false × ¬ (k ≡ 27) × ¬ (k ≡ 20) × ¬ (k ≡ 1) × ¬ (k ≡ 59)
-
-abbrev pub nameError : ℕ → ℕ → Parser → Diagnostic
-nameError k start p =
-    let t = p.token in
-    let blank = eqb t.kind 19 in
-    let keyword : Diagnostic = record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = start } in
-    let ordinary = cond (eqb t.kind 8) (issue t 1434) keyword in
-    let missing = issue t (cond blank 1437 2819) in
-    cond (eqb k 156) (issue t (cond (eqb t.kind 64) 1439 2457))
-        (cond (eqb k 120) (issue t (cond blank 1438 2427))
-            (cond (eqb k 144) missing (cond (eqb k 145) missing ordinary)))
-
-abbrev pub Fixed : ℕ → Type 0
-Fixed k = (k ≡ 19) ⊎ (k ≡ 27) ⊎ Flow k ⊎ (k ≡ 99) ⊎ (k ≡ 109) ⊎ (k ≡ 113) ⊎
-    JumpKind k
-
-abbrev pub AlwaysDecl : ℕ → Type 0
-AlwaysDecl k = (k ≡ 60) ⊎ (k ≡ 86) ⊎ (k ≡ 94) ⊎ (k ≡ 95) ⊎ (k ≡ 100)
-
-abbrev pub ContextualDecl : ℕ → Type 0
-ContextualDecl k = (k ≡ 120) ⊎ (123 ≤ k × k ≤ 126) ⊎ (k ≡ 128) ⊎ (k ≡ 129) ⊎ (k ≡ 134) ⊎
-    (k ≡ 138) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 148) ⊎ (k ≡ 156) ⊎ (k ≡ 162)
-
-abbrev pub Dynamic : ℕ → Type 0
-Dynamic k = (k ≡ 21) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
-
-abbrev pub Declared : (ℕ → Type 0) → Parser → Parser → Step → Type 0
-Declared category a b r =
-    r ≡ Ok tt → Span (mark a) b × category (last b).kind × length a.nodes < length b.nodes × b.depth ≡ a.depth
-
-abbrev pub Basic : Bool → Parser → Parser → Step → Type 0
-Basic file a b r =
-    let k = a.token.kind in
-    (Misplaced a true × b ≡ a × r ≡ Err (issue a.token (ListError file k))) ⊎
-    (Misplaced a false × Fixed k × (k ≡ 27 → r ≡ Ok tt × Emit 243 a b))
-
-abbrev pub Introduced : Parser → Type 0
-Introduced a = Misplaced a false × Head a × NonEnum a × Predicted false a true
-
-abbrev pub StaticImport : Parser → Parser → Step → Type 0
-StaticImport a b r =
-    Misplaced a false × a.token.kind ≡ 102 × ((n : ℕ) × Nth a 1 n × ¬ (Dynamic n)) × Declared Import a b r
-
-abbrev pub AtDeclaration : Parser → Parser → Step → Type 0
-AtDeclaration a b r =
-    let k = a.token.kind in
-    Misplaced a false × (AlwaysDecl k ⊎ (ContextualDecl k × PredictDecl a true) ⊎ (k ≡ 87 × Nth a 1 94)) ×
-        Declared Declaration a b r
-
-abbrev pub Specialized : Bool → Parser → Parser → Step → Type 0
-Specialized file a b r =
-    Basic file a b r ⊎ StaticImport a b r ⊎ AtDeclaration a b r ⊎ (Introduced a × VariableStatement a b r)
-
-abbrev pub Ordinary : Parser → Type 0
-Ordinary a =
-    let k = a.token.kind in
-    Misplaced a false × ¬ (Fixed k) × ¬ (AlwaysDecl k) ×
-    (k ≡ 102 → (n : ℕ) × Nth a 1 n × Dynamic n) ×
-    (Head a → NonEnum a × Predicted false a false) × (ContextualDecl k → PredictDecl a false)
-
-pub data Form : Type 0 where
-    statement : Form
-    choice : Form
-    required : Form
-    expression : Form
-    prefix : Form
-    block : Form
-    flow : Mark → Form
-    protected : Form
-    handled : Form
-    handler : Mark → Form
-    iteration : Mark → Form
-    selection : Mark → Form
-    cases : Mark → Form
-    clause : Mark → Mark → ℕ → Form
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
     dispatch : {a b : Parser} {r : Step} →

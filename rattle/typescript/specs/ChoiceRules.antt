@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ChoiceRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length, inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Span, last
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted, Declaration as PredictDecl
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, VariableStatement
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, NonEnum, Import, Declaration, ListError
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Flow
+from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, handler, iteration, jump, selection,
+    import-statement, declaration, variable-statement, expression
+
+abbrev pub Fixed : ℕ → Type 0
+Fixed k = (k ≡ 19) ⊎ (k ≡ 27) ⊎ Flow k ⊎ (k ≡ 99) ⊎ (k ≡ 109) ⊎ (k ≡ 113) ⊎
+    JumpKind k
+
+abbrev pub AlwaysDecl : ℕ → Type 0
+AlwaysDecl k = (k ≡ 60) ⊎ (k ≡ 86) ⊎ (k ≡ 94) ⊎ (k ≡ 95) ⊎ (k ≡ 100)
+
+abbrev pub ContextualDecl : ℕ → Type 0
+ContextualDecl k = (k ≡ 120) ⊎ (123 ≤ k × k ≤ 126) ⊎ (k ≡ 128) ⊎ (k ≡ 129) ⊎ (k ≡ 134) ⊎
+    (k ≡ 138) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 148) ⊎ (k ≡ 156) ⊎ (k ≡ 162)
+
+abbrev pub Dynamic : ℕ → Type 0
+Dynamic k = (k ≡ 21) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+
+abbrev pub Declared : (ℕ → Type 0) → Parser → Parser → Step → Type 0
+Declared category a b r =
+    r ≡ Ok tt → Span (mark a) b × category (last b).kind × length a.nodes < length b.nodes × b.depth ≡ a.depth
+
+abbrev pub Basic : Bool → Parser → Parser → Step → Type 0
+Basic file a b r =
+    let k = a.token.kind in
+    (Misplaced a true × b ≡ a × r ≡ Err (issue a.token (ListError file k))) ⊎
+    (Misplaced a false × Fixed k × (k ≡ 27 → r ≡ Ok tt × Emit 243 a b))
+
+abbrev pub Introduced : Parser → Type 0
+Introduced a = Misplaced a false × Head a × NonEnum a × Predicted false a true
+
+abbrev pub StaticImport : Parser → Parser → Step → Type 0
+StaticImport a b r =
+    Misplaced a false × a.token.kind ≡ 102 × ((n : ℕ) × Nth a 1 n × ¬ (Dynamic n)) × Declared Import a b r
+
+abbrev pub AtDeclaration : Parser → Parser → Step → Type 0
+AtDeclaration a b r =
+    let k = a.token.kind in
+    Misplaced a false × (AlwaysDecl k ⊎ (ContextualDecl k × PredictDecl a true) ⊎ (k ≡ 87 × Nth a 1 94)) ×
+        Declared Declaration a b r
+
+abbrev pub Specialized : Bool → Parser → Parser → Step → Type 0
+Specialized file a b r =
+    Basic file a b r ⊎ StaticImport a b r ⊎ AtDeclaration a b r ⊎ (Introduced a × VariableStatement a b r)
+
+abbrev pub Ordinary : Parser → Type 0
+Ordinary a =
+    let k = a.token.kind in
+    Misplaced a false × ¬ (Fixed k) × ¬ (AlwaysDecl k) ×
+    (k ≡ 102 → (n : ℕ) × Nth a 1 n × Dynamic n) ×
+    (Head a → NonEnum a × Predicted false a false) × (ContextualDecl k → PredictDecl a false)
+
+abbrev pub Branch : Bool → Parser → Parser → Step → Type 0
+Branch file a b r = Specialized file a b r ⊎ Ordinary a
+
+abbrev pub Call : {file : Bool} {a b : Parser} {r : Step} → Branch file a b r → Goal → Type 0
+Call {file} {a} {b} {r} (inl (inl _)) g =
+    (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
+    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 99 × g ≡ iteration (mark a) a b r) ⊎
+    (JumpKind a.token.kind × g ≡ jump (mark a) a b r) ⊎
+    (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
+Call {file} {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
+Call {file} {a} {b} {r} (inl (inr (inr (inl _)))) g = g ≡ declaration a b r
+Call {file} {a} {b} {r} (inl (inr (inr (inr d)))) g = g ≡ variable-statement a b r
+Call {file} {a} {b} {r} (inr _) g = g ≡ expression a b r

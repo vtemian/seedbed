@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Branch, Call
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use TestCalls, CatchCalls, LabelCalls
 pub from Rattle.seedbed_typescript.specs.JumpRules 256 use PayloadChild, JumpChild, VariableList
 pub from Rattle.seedbed_typescript.specs.LoopRules 256 use InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls
@@ -64,9 +65,6 @@ use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-
-abbrev pub Branch : Bool → Parser → Parser → Step → Type 0
-Branch file a b r = forms.Specialized file a b r ⊎ forms.Ordinary a
 
 abbrev pub Modifiers : Parser → Parser → Flags → Type 0
 Modifiers a p f = sigs.Summary false a p (Ok f)
@@ -234,17 +232,6 @@ Required (forms.restricted-depth _ _ _ _) _ = ⊥
 Required (forms.restricted-body {a} {b} {r} _ _ _ _) g = g ≡ expression (enter a) (forms.child b r) r
 Required (forms.missing-body _ _ _) _ = ⊥
 Required (forms.body {a} {b} {r} _ _) g = g ≡ statement false a b r
-
-abbrev pub Call : {file : Bool} {a b : Parser} {r : Step} → Branch file a b r → Goal → Type 0
-Call {file} {a} {b} {r} (inl (inl _)) g =
-    (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
-    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 99 × g ≡ iteration (mark a) a b r) ⊎
-    (forms.JumpKind a.token.kind × g ≡ jump (mark a) a b r) ⊎
-    (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
-Call {file} {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
-Call {file} {a} {b} {r} (inl (inr (inr (inl _)))) g = g ≡ declaration a b r
-Call {file} {a} {b} {r} (inl (inr (inr (inr d)))) g = g ≡ variable-statement a b r
-Call {file} {a} {b} {r} (inr _) g = g ≡ expression a b r
 
 abbrev pub Prefix : {a b : Parser} → forms.Derive forms.prefix a b (Ok tt) → Goal → Type 0
 Prefix (forms.opening _) _ = ⊥
