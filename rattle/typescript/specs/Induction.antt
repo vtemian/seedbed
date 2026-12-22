@@ -39,7 +39,7 @@ use Rattle.seedbed_typescript.specs.ClassProof 256 as classes
 use Rattle.seedbed_typescript.specs.ImportProof 256 as imports
 use Rattle.seedbed_typescript.specs.ExportProof 256 as exports
 use Rattle.seedbed_typescript.specs.DeclarationProof 256 as declarations
-use Rattle.seedbed_typescript.specs.TypeProof as types
+use Rattle.seedbed_typescript.specs.TypeProof 256 as types
 use Rattle.seedbed_typescript.specs.JsxElementProof 256 as elements
 use Rattle.seedbed_typescript.specs.ChainProof 256 as chains
 pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance

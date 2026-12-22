@@ -1,16 +1,18 @@
-from RattleGenerated.Prelude use Bool, true, false, inl, inr, refl
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl
+mod TypeRecursionProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
-from Rattle.seedbed_typescript.specs.Unions use Phase, entry, body, Derive, Bound
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, BaseSyntax, TypeCalls, TypeHeadCalls, node
-from Rattle.seedbed_typescript.specs.Composition use Agrees, Evidence, next, stop
-from Rattle.seedbed_typescript.specs.TypeOperandProof use Basic
-from Rattle.seedbed_typescript.specs.TypeStepProof use Sub, Plan, Conditional, failed, callable, normal, agree
-from Rattle.seedbed_typescript.specs.Functional use Fixed
-use Rattle.seedbed_typescript.specs.Unions as joins
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.FunctionProbeProof 256 as probe
-use Rattle.seedbed_typescript.specs.CallableProof 256 as callables
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, entry, body
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, Bound
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, BaseSyntax, TypeCalls, TypeHeadCalls, node
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Agrees, Evidence, next, stop
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.TypeStepProof cap use Sub, Plan, Conditional, failed, callable, normal, agree
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Fixed
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.CallableProof cap as callables
 
 bound : (mode flag : Bool) {a q b : Parser} {r : Step} → (h : Bound BaseSyntax flag a q) →
     ((g : Goal) → Need (TypeHeadCalls h.1) g → Evidence mode g) →
