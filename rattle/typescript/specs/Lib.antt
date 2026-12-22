@@ -335,6 +335,7 @@ pub mod TreeAction
 pub mod StatementAction
 pub mod RunReplay
 pub mod FileReplay
+pub mod FileAction
 pub mod FileFailure
 pub mod CopyView
 pub mod FileBudget

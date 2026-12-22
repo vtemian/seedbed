@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, length, None, Ok, Err, [], refl, ◌+◌, ◌↔◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from Rattle.seedbed_typescript.specs.FileRules use Initial, End, Parse
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, injective, file
+from Rattle.seedbed_typescript.specs.StatementAction use Series, read, write, erase, lift
+from Rattle.seedbed_typescript.specs.RunGrowth true use prefix
+from Rattle.seedbed_typescript.specs.FileAgreement use exact
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+abbrev pub Program : ℕ → List ℕ → Bool → View → Type 0
+Program cap s tsx tree =
+    (a p b : Parser) × (body : View) × Initial cap s tsx a × Series cap a p body × End cap a p b ×
+    b.error ≡ None × tree ≡ FileView a.token.start (length s) body
+
+pub raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
+    lo ≤ hi → Program lo s tsx v → Program hi s tsx v
+raise h (a, p, b, body, origin, steps, end, clean, eq) =
+    (a, p, b, body, origin, lift h steps, end, clean, eq)
+
+close : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a p b : Parser} {v : View} →
+    Initial cap s tsx a → Series cap a p v → End cap a p b →
+    b.nodes ≡ encode (FileView a.token.start (length s) v) []
+close {cap} {s} {tsx} {a} {p} {b} {v} origin steps end =
+    let start = cursor.initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin in
+    let at-stop = (prefix (erase steps)).1 start in
+    let size = cursor.ending {p = p} at-stop.0 end.0 in
+    let body : p.nodes ≡ encode v [] = grind only (origin.6, write steps) in
+    grind only (end.2, origin.6, origin.0, size, at-stop.1, body, file v a.token.start (length s), with_elements)
+
+pub tree : {cap : ℕ} {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Parse cap s tsx (Ok xs) → (v : View) × Program cap s tsx v × xs ≡ encode v []
+tree (_, _, Err _, _, _, report) = absurd (grind only (report))
+tree {cap} {s} {tsx} (a, b, Ok _, origin, (p, pre, end), report) =
+    let steps = read pre in
+    let eq = close {cap = cap} {s = s} {tsx = tsx} {a = a} {p = p} {b = b} origin steps.1 end in
+    (FileView a.token.start (length s) steps.0,
+        (a, p, b, steps.0, origin, steps.1, end, grind only (report), refl), grind only (report, eq))
+
+pub derive : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
+    Program cap s tsx v → Parse cap s tsx (Ok (encode v []))
+derive {cap} {s} {tsx} (a, p, b, body, origin, steps, end, clean, eq) =
+    let rows = close {cap = cap} {s = s} {tsx = tsx} {a = a} {p = p} {b = b} origin steps end in
+    (a, b, Ok tt, origin, (p, erase steps, end), grind only (rows, clean, eq))
+
+pub program : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
+    Parse cap s tsx (Ok (encode v [])) ↔ Program cap s tsx v
+program {v = v} = (λ d. let t = tree d in rw (injective {x = v} {y = t.0} t.2) t.1, derive)
+
+pub unique : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {u v : View} →
+    Program lo s tsx u → Program hi s tsx v → u ≡ v
+unique {lo} {hi} {u = u} {v} left right =
+    let upper = lo + hi in
+    let x = derive (raise {hi = upper} (grind) left) in
+    let y = derive (raise {hi = upper} (grind) right) in
+    let same = (exact upper x (Ok (encode v []))).1 y in
+    injective {x = u} {y = v} (grind only (same))

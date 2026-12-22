@@ -65,3 +65,10 @@ pub append : (pre : View) (k start stop : ℕ) (kids : View) (xs : List Node) �
     encode (add pre k start stop kids) xs ≡ encode (add nil k start stop kids) (encode pre xs)
 unfolding encode
 append _ _ _ _ _ _ = refl
+
+pub file : (v : View) (start size : ℕ) →
+    encode (add nil 308 start size (add v 1 size size nil)) [] ≡
+        (encode v [] ++ [ record { kind = 1; first = length (encode v []); start = size; end = size } ]) ++
+            [ record { kind = 308; first = 0; start = start; end = size } ]
+unfolding encode
+file _ _ _ = refl

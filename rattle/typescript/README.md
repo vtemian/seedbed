@@ -2419,6 +2419,24 @@ equality to an upper bound broke both checker results. The same change
 to EOF end still verified because the start is already the source length
 and all spans are ordered and bounded.
 
+[TreeEncoding](specs/TreeEncoding.antt) converts a recursive forest to
+postorder rows. The prefix determines the next subtree's first index.
+Encoding and interpreting a complete forest are inverses. Encoding a
+subtree starting at a nonzero index reconstructs exactly the prefix
+through that subtree. Counting the index before the preceding siblings
+failed the inverse proof.
+
+[StatementAction](specs/StatementAction.antt) gives each statement its
+own recursive result, with a root kind allowed by the first token. The
+parser must append exactly that result's encoding to the preceding rows.
+The statement list composes these actions without a final array as input.
+[FileAction.Program](specs/FileAction.antt) adds the initial scan, clean
+completion, EOF leaf and file root. For every budget, a successful grammar
+derivation produces precisely the encoding of such a program. Every such
+program gives a successful derivation. Two programs on the same input and
+in the same language mode have equal trees even at different budgets.
+This proves uniqueness conditional on success.
+
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
 a successful grammar run between the corresponding parser states. Its final
