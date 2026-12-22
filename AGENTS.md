@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 391 alternatives.
+`Spec.TypeScript.Full.grammar` defines 401 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -166,15 +166,16 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 template literal types, import types and their attribute lists,
-array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
+array and indexed access types, named and unnamed tuples, JSDoc-style function types, prefixes and suffixes,
 intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
 return annotations, formal parameters, object types, mapped types, property, method, index,
 accessor, call and construct signatures, type member terminators,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Seventeen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 695 alternatives across 199 rules, including the lexical rules and the duplicate
-JSX attribute check. The operator inventory names both the operand and
+tracks 699 alternatives across 200 rules, including the lexical rules,
+the duplicate JSX attribute check and JSDoc type restrictions.
+The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.

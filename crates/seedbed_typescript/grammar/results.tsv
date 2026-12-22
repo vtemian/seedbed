@@ -76,6 +76,7 @@ jsdoc_parameter	node
 jsdoc_parameter_type	node
 jsdoc_parameters	delimited
 jsdoc_question_type	node
+jsdoc_type_check	check
 jsx_attribute	node
 jsx_attribute_string	lexical
 jsx_delimiter	lexical
