@@ -10,7 +10,7 @@ from std.Option use some
 abbrev pub Grows : List Node → List Node → Type 0
 Grows xs ys = Preserves xs ys × Forest ys (length xs) (length ys)
 
-preserve : {xs ys : List Node} {lo hi : ℕ} {v : View} →
+pub preserve : {xs ys : List Node} {lo hi : ℕ} {v : View} →
     Preserves xs ys → Means xs lo hi v → Means ys lo hi v
 preserve _ empty = empty
 preserve {xs} {ys} keep (snoc {i = i} {n} found lt l u pre kids) =

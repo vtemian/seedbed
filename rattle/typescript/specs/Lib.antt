@@ -329,6 +329,7 @@ pub mod TupleGrowth
 pub mod ReferenceGrowth
 pub mod AtomicGrowth
 pub mod UnionGrowth
+pub mod TreeEncoding
 pub mod RunGrowth
 pub mod RunReplay
 pub mod FileReplay
