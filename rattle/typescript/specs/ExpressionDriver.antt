@@ -15,7 +15,9 @@ from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use operand as context
 from Rattle.seedbed_typescript.specs.UnaryDriver cap use unaries
 from Rattle.seedbed_typescript.specs.BinaryDriver cap use binaries
 from Rattle.seedbed_typescript.specs.ArrowBodyDriver cap use assignment
-use Rattle.seedbed_typescript.specs.UnaryDriver cap as unary
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
+from Rattle.seedbed_typescript.specs.JsxElementDriver cap use elements
 use Rattle.seedbed_typescript.specs.MethodDriver cap as method
 use Rattle.seedbed_typescript.specs.ArrowProbeDriver cap as probe
 use Rattle.seedbed_typescript.specs.AssignmentTailDriver cap as tail
@@ -23,16 +25,19 @@ use Rattle.seedbed_typescript.specs.FrameDriver as frame
 use Rattle.seedbed_typescript.specs.TerminalDriver as token
 
 abbrev pub Inputs : ℕ → Type 0
-Inputs n = Statements n × unary.Inputs n
+Inputs n = Statements n × Entries n × Chains n
 
 pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
 narrow n m le d =
-    (λ p r lt. d.0 p r (grind only (lt, le)), unary.narrow n m le d.1)
+    (λ p r lt. d.0 p r (grind only (lt, le)),
+     λ mode p r lt. d.1 mode p r (grind only (lt, le)),
+     λ ctor heritage deco p r lt. d.2 ctor heritage deco p r (grind only (lt, le)))
 
 pub methods : (n : ℕ) → Inputs n → Below n → method.Inputs n
 methods n inputs below =
-    let d = unaries n inputs.1 in
-    ((below, inputs.1.0, inputs.1.1), (d, binaries n inputs.1.0 d))
+    let jsx = elements n below inputs.1 in
+    let d = unaries n (inputs.1, inputs.2, jsx) in
+    ((below, inputs.1, inputs.2), (d, binaries n inputs.1 d))
 
 yields : (a : Parser) → (b : Bool) × Yields a b
 yields a =

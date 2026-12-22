@@ -2932,9 +2932,20 @@ with a closing delimiter or an error. Replacing the stray-brace diagnostic
 with 1382 or returning 1128 at EOF instead of the missing-tag error broke
 verification.
 
-The conditional theorem `settled` derives both assignment and function
-evaluation. Its five remaining inputs cover type expressions, chains,
-JSX elements, classes and type declarations. These must cover errors
+[JsxHeadDriver](specs/JsxHeadDriver.antt) constructs the opening tag,
+including type arguments and self-closing tags. [JsxClosingDriver](specs/JsxClosingDriver.antt)
+compares node kinds and identifier spelling over bounded ranges.
+[JsxElementDriver](specs/JsxElementDriver.antt) derives element evaluation
+from assignments and type entries below the same bound. Its induction
+supplies smaller element calls for both attributes and children. The
+expression induction can now supply JSX when evaluating a unary expression.
+Changing a mismatched name diagnostic to 17015, closing a fragment as
+an element or using an ordinary element for a self-closing tag each
+failed verification.
+
+The conditional theorem `settled` derives assignment, function and
+JSX evaluation. Its four remaining inputs cover type expressions,
+chains, classes and type declarations. These must cover errors
 as well as successes. The statement and required-body calls below the
 current induction bound are available when constructing them.
 
