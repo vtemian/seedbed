@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 324 alternatives.
+`Spec.TypeScript.Full.grammar` defines 326 alternatives.
 These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -1046,6 +1046,13 @@ alias definition. A plain parameter mark covers just its name. The
 constraint and default have separate marks and separate optional fields.
 The parser keeps empty lists, trailing commas and required parameters
 after defaulted ones for the later grammar checks.
+
+The modifier list starts before the first keyword's leading trivia and
+ends before the name's leading trivia. The parameter node itself starts
+at the first keyword. In `<in out>`, `out` names the parameter. In
+`<in out T>`, both words are modifiers. A second `static` ends the list
+before the parser checks for an escape in that keyword. In
+`<static st\u0061tic extends T>` the escaped word is the name.
 
 After `extends`, `-1` is a literal type while `+1` and `-x` are unary
 expressions. In `<T extends +1 = X>` the compiler visits `X` before `+1`.

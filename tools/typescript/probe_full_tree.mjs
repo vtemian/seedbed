@@ -1198,7 +1198,9 @@ for (const { name, text, tree, trace, marks, code, start, error } of modifiers) 
 assert.equal(missingModifiers.size, 0, `Missing modifiers for ${[...missingModifiers].join(', ')}`)
 
 const missingParameters = new Set(['empty', 'trailing', 'nested', 'plain', 'constrained', 'default',
-  'expression', 'expressionDefault', 'expressionRegex', 'expressionAwait', 1005, 1109, 1110, 1139, 1260, 17006]
+  'expression', 'expressionDefault', 'expressionRegex', 'expressionAwait', 'modifiedExpression',
+  'staticName', 'activeModifiers', 'escapedModifier', 'escapedName', 'allModifiers',
+  1003, 1005, 1109, 1110, 1139, 1260, 1359, 17006, 18016]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const sample of typeParameters) {
   const { name, text, marks, code, start, error } = sample
@@ -1206,16 +1208,18 @@ for (const sample of typeParameters) {
   function cover(label) {
     if (!file.isDeclarationFile) missingParameters.delete(label + name.slice(name.lastIndexOf('.')))
   }
+  const [outer] = file.statements
+  const alias = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
+  assert.ok(ts.isTypeAliasDeclaration(alias), text)
   if (code) {
-    checkFirstError(file, code, start, error)
+    const first = checkFirstError(file, code, start, error)
+    if (code === 1260 && alias.typeParameters.some(p =>
+      p.modifiers?.some(m => m.getStart(file) === first.start))) cover('escapedModifier')
     cover(code)
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
   const view = sourceView(file)
-  const [outer] = file.statements
-  const alias = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
-  assert.ok(ts.isTypeAliasDeclaration(alias), text)
   const pos = view.offset(alias.name.end)
   const close = compareTypeList(file, view, alias, pos, sample)
   const expected = [['type_parameters.list', pos, view.offset(close.end)]]
@@ -1224,7 +1228,31 @@ for (const sample of typeParameters) {
   const active = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
   for (const p of alias.typeParameters) {
     assert.ok(ts.isTypeParameterDeclaration(p) && ts.isIdentifier(p.name), text)
-    assert.deepEqual([p.modifiers, p.pos], [undefined, p.name.pos], text)
+    const list = p.modifiers
+    if (list) {
+      assert.ok(list.length > 0, text)
+      assert.deepEqual([list.pos, list.end, list.hasTrailingComma], [p.pos, p.name.pos, false], text)
+      const span = [view.offset(list.pos), view.offset(list.end)]
+      expected.push(['type_parameter.modifiers', ...span], ['modifier_list.keywords', ...span])
+      let end = list.pos
+      for (const modifier of list) {
+        assert.ok(ts.isModifierKind(modifier.kind), text)
+        assert.deepEqual([modifier.pos, modifier.flags], [end, p.flags], text)
+        const word = ts.tokenToString(modifier.kind)
+        expected.push(['modifier.' + word, view.offset(end), view.offset(modifier.end)])
+        end = modifier.end
+      }
+      assert.equal(end, p.name.pos, text)
+      if (list.length === modifierKinds.length && new Set(list.map(m => m.kind)).size === list.length) {
+        cover('allModifiers')
+      }
+      const statics = list.filter(m => m.kind === k.StaticKeyword).length
+      assert.ok(statics <= 1, text)
+      if (statics && p.name.text === 'static') cover('staticName')
+      if ((p.flags & active) === active) cover('activeModifiers')
+      if (p.expression && p.default) cover('modifiedExpression')
+    } else assert.equal(p.pos, p.name.pos, text)
+    if (view.raw(p.name).includes('\\') && ts.isModifierKind(ts.stringToToken(p.name.text))) cover('escapedName')
     assert.deepEqual([p.flags, p.name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape],
       [alias.flags, alias.flags], text)
     const span = [view.offset(p.name.pos), view.offset(p.name.end)]

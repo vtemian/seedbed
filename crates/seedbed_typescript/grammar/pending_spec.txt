@@ -19,7 +19,6 @@ jsdoc_parameter_type.optional
 jsdoc_parameter_type.type
 jsdoc_parameter_type.variadic
 jsdoc_parameters.list
-modifier_list.keywords
 parameter.binding
 parameter.modifiers
 parameter.optional
@@ -34,4 +33,3 @@ type.constructor
 type.function
 type_member_terminator.comma
 type_member_terminator.semicolon
-type_parameter.modifiers

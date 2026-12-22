@@ -86,6 +86,7 @@ def grammar : Grammar Value
   | .type_parameter => some typeParameter
   | .type_parameters => some typeParameters
   | .modifier => some modifier
+  | .modifier_list => some modifierList
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal
@@ -167,7 +168,8 @@ def ranks : Ranks where
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
-    | .type_predicate | .type_parameter => 1
+    | .type_predicate | .modifier_list => 1
+    | .type_parameter => 2
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2

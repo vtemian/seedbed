@@ -110,25 +110,51 @@ theorem parameterDefault_hit (hit : eval src call ctx pos parameterDefault = .hi
   obtain ⟨hs, ht, rfl, rfl⟩ := normalToken_hit hk
   exact ⟨t, inner, hs, ht, eval_cut_hit.mp hc, rfl⟩
 
+theorem parameterModifiers_hit {mods : Items Node}
+    (hit : eval src call ctx pos parameterModifiers = .hit mods stop tr) :
+    ∃ lead name inner, scan src pos .normal ctx.mode = .ok lead ∧
+      (lead.kind == .kwIn || lead.kind == .kwConst || typeParameterName ctx lead) = true ∧
+      call .modifier_list ctx pos = .hit mods stop inner ∧
+      scan src stop .normal ctx.mode = .ok name ∧ typeParameterName ctx name = true ∧
+      tr = ⟨inner.tokens, ⟨.type_parameter, "modifiers", pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨⟨t, _, u⟩, hp, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨q, first, _, hg, ht, rfl⟩ := eval_seq_hit.mp hp
+  rw [eval] at hg
+  split at hg
+  · contradiction
+  next _ _ _ hp =>
+    split at hg
+    · rename_i ok
+      cases hg
+      obtain ⟨hs, rfl, rfl⟩ := peek_hit_iff.mp hp
+      obtain ⟨_, inner, _, hc, hv, rfl⟩ := eval_seq_hit.mp ht
+      obtain ⟨he, hn⟩ := eval_validate_hit.mp hv
+      obtain ⟨hu, rfl, rfl⟩ := peek_hit_iff.mp he
+      exact ⟨t, u, inner, hs, ok, hc, hu, by simpa using hn, by simp [Derivation.append]⟩
+    · contradiction
+
 theorem typeParameter_hit (hit : eval src call ctx pos typeParameter = .hit value stop tr) :
-    ∃ name bound fallback p q first middle last,
-      call .identifier_reference ctx pos = .hit name p first ∧
+    ∃ mods name bound fallback start p q front first middle last,
+      eval src call ctx pos (opt parameterModifiers) = .hit mods start front ∧
+      call .identifier_reference ctx start = .hit name p first ∧
       eval src call ctx p (opt typeBound) = .hit bound q middle ∧
       eval src call ctx q (opt parameterDefault) = .hit fallback stop last ∧
-      value = Node.typeParam ctx name bound fallback stop ∧
-      value.children = name :: ((bound.bind Sum.getLeft?).toList ++ fallback.toList ++
-        (bound.bind Sum.getRight?).toList) ∧
+      value = Node.typeParam ctx mods name bound fallback stop ∧
+      value.children = mods.toList.flatMap Items.values ++
+        (name :: ((bound.bind Sum.getLeft?).toList ++ fallback.toList ++ (bound.bind Sum.getRight?).toList)) ∧
       value.flags = .ofContext ctx ∧
-      tr = ⟨first.tokens ++ middle.tokens ++ last.tokens,
-        ⟨.type_parameter, "plain", pos, p⟩ :: (first.marks ++ middle.marks ++ last.marks)⟩ := by
-  obtain ⟨⟨name, bound, fallback, _⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hit
+      tr = front.append ⟨first.tokens ++ middle.tokens ++ last.tokens,
+        ⟨.type_parameter, "plain", start, p⟩ :: (first.marks ++ middle.marks ++ last.marks)⟩ := by
+  obtain ⟨⟨mods, name, bound, fallback, _⟩, hm, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨start, front, _, hg, hp, rfl⟩ := eval_seq_hit.mp hm
   obtain ⟨p, _, _, hh, ht, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨_, first, hn, rfl⟩ := eval_tag_hit.mp hh
   obtain ⟨q, middle, _, hb, h, rfl⟩ := eval_seq_hit.mp ht
   obtain ⟨_, last, _, hf, he, rfl⟩ := eval_seq_hit.mp h
   rw [eval_here] at he
   cases he
-  refine ⟨name, bound, fallback, p, q, first, middle, last, hn, hb, hf, rfl, ?_, rfl,
+  refine ⟨mods, name, bound, fallback, start, p, q, front, first, middle, last, hg, hn, hb, hf, rfl, ?_, rfl,
     by simp [Derivation.append]⟩
   simp [Node.typeParam, Node.children, Node.inContext, Fields.children]
 

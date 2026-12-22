@@ -63,4 +63,18 @@ def modifier : Body .modifier Node :=
   modifierKeywords.foldr (fun leaf rest => .choice (modifierForm leaf) rest)
     (modifierForm staticModifier)
 
+def nonStaticModifier : Body .modifier_list Node :=
+  .map Prod.snd (.seq (.guard (fun _ t => t.kind != .kwStatic) (.peek .normal)) (.ref .modifier))
+
+def modifierChunk : Body .modifier_list (List Node) :=
+  .map (fun (head, rest) => head :: rest) (.seq (.ref .modifier) (.many nonStaticModifier))
+
+def isStaticModifier (n : Node) : Bool := n.kind == .staticKeyword
+
+def modifierList : Body .modifier_list (Initial.Items Node) :=
+  .tag ⟨"keywords", by decide⟩ (.map (fun (start, (first, more), stop) =>
+    ⟨⟨start, stop⟩, first ++ more.getD [], false⟩)
+    (.seq .here (.seq (.suffix (fun _ first => !first.any isStaticModifier) modifierChunk modifierChunk)
+      .here)))
+
 end Spec.TypeScript.Full

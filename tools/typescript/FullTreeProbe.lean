@@ -760,7 +760,15 @@ private def modifierCases : IO (Array Json) := do
 
 private def typeParameterCases : IO (Array Json) := do
   let mut cases := #[]
+  let allModifiers := "<const in out static readonly async declare public private protected " ++
+    "accessor abstract override export default interface extends U = V>"
   let plain := ["<>", "< /*🍐*/ >", "<T>", "<T,>", "<T,U,V>", "<T extends Foo<U>=X, V,>",
+                allModifiers, "<in T, out U, in out V, const W>", "<out, in out, out out, out out T>",
+                "<const const T>", "<const in out T extends +1 = X>", "<in /*🍐*/ out /*π*/ T>",
+                "<out export type extends T>", "<out export default\ninterface>", "<out export\nT>",
+                "<static static>", "<static st\\u0061tic extends T>", "<static readonly static extends T>",
+                "<static /*🍐\n*/ T>", "<out\nextends U>", "<out /*🍐\n*/ extends T>", "<out = U>",
+                "<o\\u0075t>", "<in o\\u0075t>", "<out n\\u0075mber>",
                 "<T extends A<B<C>>, U = D<E<F>>>", "<T extends A | B & C = B>", "<T\nextends\nU =\nV,>",
                 "<T extends U extends infer X ? X : never = U>", "<T extends [x?: T,...U[]] = []>",
                 "<T extends typeof A.B<C> = A[C]>", "<𐐀, \\u0055, n\\u0075mber>", "<await, yield>",
@@ -770,6 +778,10 @@ private def typeParameterCases : IO (Array Json) := do
                 "<T extends /*🍐*/ + /*π*/ x /*🍐*/ = /*π*/ F<U>, V>",
                 "< /*π*/ T /*🍐*/ extends /*π*/ A /*π*/ = /*🍐*/ U /*π*/, /*🍐*/ V /*π*/ >"]
   let errors := [("<,>", 1139), ("<T,,U>", 1139), ("<T, /*🍐*/ ,>", 1139), ("<if>", 1139), ("<#x>", 1139),
+                 ("<export T>", 1139), ("<default interface>", 1139), ("<const #x>", 18016), ("<const 1>", 1003),
+                 ("<in>", 1359), ("<const\nT>", 1359), ("<out extends T>", 1359), ("<out export type>", 1359),
+                 ("<static static T>", 1005), ("<out /*🍐\n*/ T>", 1005), ("<static st\\u0061tic T>", 1005),
+                 ("<\\u0069n T>", 1260), ("<o\\u0075t T>", 1260), ("<st\\u0061tic T>", 1260),
                  ("<T U>", 1005), ("<T = V", 1005), ("<T extends, U>", 1110), ("<T extends = X>", 1110),
                  ("<T=,U>", 1110), ("<T extends U = >", 1110), ("<T ext\\u0065nds U>", 1260),
                  ("<T extends>", 1109), ("<T extends +>", 1109), ("<T extends delete>", 1109),
@@ -783,6 +795,7 @@ private def typeParameterCases : IO (Array Json) := do
         [("type A", "=T;", root, plain.map (·, 0) ++ errors),
          ("async function* f(){type A", "=T;}", root.enter (.functionBody .asyncGenerator),
           [("<T extends F<await,yield> = await, U = yield>", 0), ("<T extends await x = yield>", 0),
+           ("<const T extends await x = yield>", 0), ("<in await>", 1003), ("<out yield>", 1003),
            ("<await>", 1139), ("<yield>", 1139)])] do
       for (input, code) in tests do
         let name := s!"typeParameters{cases.size}.{ext}"

@@ -27,6 +27,15 @@ example : (match parameters "<T extends +1 = X>" with
          ⟨.type_parameter, "default", 13, 17⟩]
     | _ => false) = true := by decide +kernel
 
+example : (match parameters "< in out T,static static>" with
+    | .hit args 25 tr =>
+      args.items.values.map Node.span == [⟨2, 10⟩, ⟨11, 24⟩] &&
+      (args.items.values.flatMap Node.children).map Node.kind ==
+        [.inKeyword, .outKeyword, .identifier, .staticKeyword, .identifier] &&
+      tr.marks.filter (fun m => m.rule == .modifier_list) ==
+        [⟨.modifier_list, "keywords", 1, 8⟩, ⟨.modifier_list, "keywords", 11, 17⟩]
+    | _ => false) = true := by decide +kernel
+
 example : (match parameters "<>", parameters "<,>", parameters "<T, U" with
     | .hit args 2 _, .fail (.syntaxError 1), .fail (.syntaxError 5) =>
       args.items.values.isEmpty && !args.items.trailingComma
