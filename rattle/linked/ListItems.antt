@@ -1,0 +1,79 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-val
+from ml.Aeneas.Std.Scalar.Core use Aeneas-Std-U32-max, U32-max-eq, Usize-max
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Init.Data.List.Basic use List-take, List-drop, List-take-nil, List-take-zero, List-take-succ-cons,
+    List-drop-nil, List-drop-zero, List-drop-succ-cons
+from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con as nil, List-cons-con as cons
+from ml.Proofs.Parser.StringHelpers use list-items_spec
+from ml.SeedbedPython.FunsPart001 use list-items
+use ml.SeedbedPython.Types as model
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes
+from Rattle.seedbed_python.specs.Arena use max64, word_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Extend use code
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Results use Word, Returns, word
+from Rattle.seedbed_python.specs.Setup use to_lt
+from RattleGenerated.Prelude use Some, ◌⊎◌, inl, inr
+from native.List use take, drop, length, length-drop, take_of_length-le, get_elem?
+from native.Nat use zero-add, suc-add
+from std.List use [], ◌∷◌, ◌++◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev slice : Nodes → ℕ → ℕ → Nodes
+slice xs start n = take n (drop start xs)
+
+at_offset : (xs : Nodes) (start i : ℕ) → get_elem? (drop start xs) i ≡ get_elem? xs (start + i)
+at_offset xs zero i = sym (ap (get_elem? xs) (zero-add i))
+at_offset [] (suc start) i = refl
+at_offset (x ∷ xs) (suc start) i = at_offset xs start i ∙ sym (ap (get_elem? (x ∷ xs)) (suc-add start i))
+
+pub next_item : (xs : Nodes) (start i : ℕ) (x : rt.tree-NodeId) → get_elem? xs (start + i) ≡ Some x →
+    slice xs start (i + 1) ≡ slice xs start i ++ [ x ]
+next_item xs start i x eq = take_next (drop start xs) i (at_offset xs start i ∙ eq)
+
+pub finished : (xs : Nodes) (start count i : ℕ) → i ≤ count → (count ≤ i ⊎ length xs ≤ start + i) →
+    slice xs start i ≡ slice xs start count
+finished xs start count i le done =
+    let ys = drop start xs in
+    elim done [
+      | inl full ↦ ap (λ n. take n ys) (grind only (le, full))
+      | inr past ↦ let len = length-drop start xs in
+          take_of_length-le ys {i = i} (grind only (past, len)) ∙
+          sym (take_of_length-le ys {i = count} (grind only (past, len, le)))
+    ]
+
+abbrev ids : LeanList Word → Nodes
+ids = project.many project.tree-NodeId
+
+prefix : (n : ℕ) (xs : LeanList Word) → take n (ids xs) ≡ ids (List-take ⦃cα = word_code⦄ n xs)
+prefix zero xs = sym (ap ids (List-take-zero Word word_code xs))
+prefix (suc n) nil = sym (ap ids (List-take-nil Word word_code (suc n)))
+prefix (suc n) (cons x xs) = ap (λ rest. project.tree-NodeId x ∷ rest) (prefix n xs) ∙
+    sym (ap ids (List-take-succ-cons Word word_code x xs n))
+
+suffix : (n : ℕ) (xs : LeanList Word) → drop n (ids xs) ≡ ids (List-drop ⦃cα = word_code⦄ n xs)
+suffix zero xs = sym (ap ids (List-drop-zero Word word_code xs))
+suffix (suc n) nil = sym (ap ids (List-drop-nil Word word_code (suc n)))
+suffix (suc n) (cons x xs) = suffix n xs ∙ sym (ap ids (List-drop-succ-cons Word word_code x xs n))
+
+abbrev pub Items : rt.parser-Parser → rt.tree-NodeList → Nodes → Type 0
+Items old list out = (s : model.Parser) (l : model.NodeList) → old ≡ project.parser-Parser s →
+    list ≡ project.tree-NodeList l → Returns code values (list-items s l) out
+
+pub list_items_model : (old : rt.parser-Parser) (list : rt.tree-NodeList) (out : Nodes) →
+    out ≡ slice old.arena.lists list.start list.len → Items old list out
+list_items_model old list out eq s l same key =
+    let wide : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
+    let h = list-items_spec (record { out = to_lt Aeneas-Std-U32-max Usize-max wide }) s l in
+    let xs = Vec-val ⦃cα = word_code⦄ s.arena.lists in
+    let tail = List-drop ⦃cα = word_code⦄ (word l.start) xs in
+    let items = List-take ⦃cα = word_code⦄ (word l.len) tail in
+    let q = complete code (list-items s l) (λ v. Eqᵖ (LeanList Word) (Vec-val ⦃cα = word_code⦄ v) items) h in
+    let value = ≡ᵖ_elim (LeanList Word) (List-coded ⦃cα = word_code⦄) (Vec-val ⦃cα = word_code⦄ q.0) items q.2 in
+    (q.0, q.1, eq ∙ (λ i. slice (same i).arena.lists (key i).start (key i).len) ∙
+        ap (take (word l.len)) (suffix (word l.start) xs) ∙ prefix (word l.len) tail ∙ sym (ap ids value))

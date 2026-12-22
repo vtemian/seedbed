@@ -64,6 +64,39 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     file.write_text(invariants)
 
 
+def list_items(target, paths):
+    file = target / "proofs/Invariants.antt"
+    stem = "parser-action-list_items"
+    anchor = stem + " = record {\n  loop-offset = "
+    invariant = """λ now. (now.offset ≤ now.count) ×
+      (now.items ≡ take now.offset (drop now.start now.args.state.now.arena.lists));"""
+    text = link.replace_once(file.read_text(), anchor + "λ _. Unit {0};", anchor + invariant)
+    file.write_text("from native.List use drop\n" + text)
+    signature = "pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId>"
+    done = """(let eq = listitems.finished known.args.state.now.arena.lists known.widen-start.result
+        known.widen-count.result known.loop-offset.offset known.loop-offset.invariant.0 (grind with_elements) in
+      grind only (known.loop-offset.invariant.1, eq, known.widen-start.ensures.value, known.widen-count.ensures.value))"""
+    paths(target, "parser/action", "list_items", signature, "ListItems", "Items", "list_items_model",
+          (), ("state.now", "list"), evidence=done)
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    imports = "use Rattle.seedbed_python.specs.ListItems as listitems\n"
+    text = link.replace_once(lib.read_text(), needs, imports + needs)
+    for ending, proof in (
+        ("init", "grind with_elements"),
+        ("preserved", """let step = listitems.next_item known.args.state.now.arena.lists known.widen-start.result
+        known.loop-offset.offset known.element-value.value (grind with_elements) in
+    grind (with_elements, step)"""),
+    ):
+        goal = f"{stem}-loop-offset-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def split_slash(target, paths):
     signature = """fn split_slash(
     without_default: Vec<NodeId>,

@@ -2919,6 +2919,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.ranges-loop-index.items-facts.0, known.wide_words.address_space", proof)
         self.assertIn("known.singleton_seq.result known.singleton_seq.ensures.model known.seq_extend.ensures.model", proof)
 
+    def test_list_items_stops_at_requested_count_or_end_of_arena(self):
+        original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(original)
+        file = self.root / "proofs/Invariants.antt"
+        file.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_collect.list_items(self.root, native_model.paths)
+        linked = self.source.read_text()
+        self.assertEqual(port_runtime.erase("parser/action", original).split(),
+                         port_runtime.erase("parser/action", linked).split())
+        self.assertIn("listitems.Items state.now list result", linked)
+        self.assertIn("take now.offset (drop now.start now.args.state.now.arena.lists)", file.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("listitems.next_item known.args.state.now.arena.lists", proof)
+        self.assertIn("listitems.finished known.args.state.now.arena.lists", proof)
+
     def test_split_slash_matches_both_returned_vectors_in_both_branches(self):
         original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(original)

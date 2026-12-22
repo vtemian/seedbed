@@ -2082,6 +2082,11 @@ and `template_list`. A constant uses the enclosing node's range and
 the literal's kind. Joined strings and template strings expose their
 own node lists. Invalid IDs give `Other` and `None` respectively.
 
+`linked/ListItems.antt` proves that `list_items` drops the starting
+offset from the arena and takes at most the requested number of IDs.
+This covers out-of-range starts and truncated lists. On every loop
+iteration the output is the prefix already read from that suffix.
+
 `linked/FieldPositions.antt` follows `last_token_end` to the preceding
 token or zero at the beginning. `stop_start` reads the current token
 for an ordinary replacement field. For a debug field it advances once
