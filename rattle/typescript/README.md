@@ -554,7 +554,14 @@ applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
 the earlier calls on that path broke the proof. The [replay inventory](CONTRACTS.md#replay-at-larger-depth-budgets)
 tracks all 54 local steps separately from fixed-cap agreement.
-Composition over recursive runs remains open.
+
+[Derivations](specs/Derivations.antt) defines the whole recursive grammar at a parameterized
+depth cap. [Links](specs/Links.antt) uses that same relation at 256 for the parser.
+[RunReplay.run](specs/RunReplay.antt) proves by structural induction that an ordinary run
+at any cap is a run at every greater or equal cap. The goal fixes the arguments, final state
+and result, including diagnostics. Each child comes from the earlier run and the local step
+proves it ordinary before recursion. Reversing the cap comparison broke this proof.
+This gives existence of the same run outcome. Uniqueness at arbitrary caps is a separate claim.
 
 [PredictionReplay](specs/PredictionReplay.antt) transports a function-type
 lookahead answer to every larger cap. It retains a binding attempt even
