@@ -55,7 +55,7 @@ Prefix xs old mid =
 
 abbrev Ready : List ℕ → ℕ → Type 0
 Ready xs i = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
-    (x : ℕ) × (get_elem? xs j ≡ Some x) × (trivia.covered x ≡ true)
+    (x : ℕ) × (get_elem? xs j ≡ Some x) × trivia.Allowed x
 
 abbrev pub Covered : List ℕ → State → Type 0
 Covered xs old = (mid : State) → Prefix xs old mid → Ready xs mid.pos
@@ -78,7 +78,7 @@ special_covered xs s special mid prefix j read inside =
     let eq = unmoved xs s mid special prefix in
     let h : Special xs mid.pos = grind only (eq, special) in
     let pos = stop_here xs mid.pos (Ok j) h read in
-    (get_or xs j 0, get_elem?-eq-get_or xs 0 inside, grind only (pos, h))
+    (get_or xs j 0, get_elem?-eq-get_or xs 0 inside, inl (grind only (pos, h)))
 
 abbrev answer : Op → State → checked.Native → Type 0
 answer op new r = OnReturn code view op (r, new)

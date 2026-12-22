@@ -1482,7 +1482,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
-    def test_token_dispatch_uses_the_indexed_byte_and_both_trivia_calls(self):
+    def test_token_dispatch_links_trivia_and_both_non_ascii_name_outcomes(self):
         lexer = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         lexer.write_text(original)
@@ -1496,6 +1496,12 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.element-source.value known.requires known.element-source.is"), 7)
         self.assertIn("hash.lex_comment.ensures.model", proof)
         self.assertIn("line.lex_newline.ensures.model", proof)
+        self.assertIn("known.lex_name-end.ensures.model", proof)
+        self.assertIn("Err known.in_err-end-2.field-0, known.in_err-end-2.is, (known.end-state, refl)", proof)
+        self.assertIn("name.lex_name-end.ensures.model", proof)
+        self.assertIn("name.lex_name-end.ensures.progress _ name.in_ok-end-2.is", proof)
+        self.assertIn("name.keyword-then-starts_name.ensures.model", proof)
+        self.assertIn("name.emit-then-starts_name.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
     def test_lex_code_composes_line_start_blank_scan_and_optional_dispatch(self):

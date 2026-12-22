@@ -1224,8 +1224,7 @@ dispatch. For a hash, CR or LF at the cursor, the proof compares
 the indexed byte, selects the corresponding extracted computation
 and checks its return against both the native result and the full
 updated state. It derives space for the token from the extracted
-write. The other paths through `lex_token` prove that the byte is
-outside these three cases.
+write.
 
 The native `Checked` clauses also keep the exact token and cursor
 changes for the next iteration. A comment ends at EOF or just before
@@ -1234,13 +1233,19 @@ line flags. Each path appends one token and returns success. These
 facts follow directly from the native calls even before comparing
 their results with a return of the extracted lexer.
 
+`linked/TokenWrite.antt` extends the dispatch proof to every first
+byte from 128 through 255. A successful `lex_name` supplies the exact
+range for the keyword lookup. The comparison checks the emitted token
+and full updated state. A failed name returns the same error with the
+entire input state unchanged, even if there is no space for a token.
+
 `linked/Code.antt` follows `lex_code` through the line-start check,
 the blank scan and the final bounds test. The proof checks which
 state survives each error. On success it clears the line-start flag
 before scanning blanks, then stops at EOF or calls `lex_token` at
 the scanned byte. Its `Covered` condition uses the blank scanner's
 specification after the optional indentation step. Any in-bounds
-stop must currently be a hash, CR or LF. The comparison also needs
+stop must currently be a hash, CR, LF or a non-ASCII byte. The comparison also needs
 the initial indentation stack to be in bounds.
 
 `special_covered` proves that condition at a cursor already on

@@ -137,7 +137,7 @@ verify xs r src same h ready room =
 one : (x : ℕ) → covered x ≡ true → Covered (x ∷ [])
 one x yes_byte zero s initial fits inside =
     (grind only initial.2, λ mid prefix j ready lt.
-        (x, ap (get_elem? (x ∷ [])) {y = 0} (grind only lt), yes_byte))
+        (x, ap (get_elem? (x ∷ [])) {y = 0} (grind only lt), inl yes_byte))
 one x yes_byte (suc n) s history fits inside = absurd (grind only (history.4, inside))
 
 abbrev newline : ℕ → rt.token-Token

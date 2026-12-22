@@ -1773,6 +1773,10 @@ def lex_token(target):
     evidence = dict.fromkeys(("-then-not-starts_number", "-in_err-end", "-in_34", "-then-is_quote",
                               "-in_err-end-2", "-else-starts_name"), "(inr (inr (grind default_tactic)))")
     branches = tuple(evidence)
+    evidence["-in_err-end-2"] = """(inr (inr (grind only known.in_default.is, λ _.
+        (grind only (known.starts_name.ensures.model, known.if-starts_name.is),
+         known.lex_name-end.result, known.lex_name-end.ensures.model,
+         Err known.in_err-end-2.field-0, known.in_err-end-2.is, (known.end-state, refl)))))"""
     evidence[""] = """(elim known.after-if-byte-ge48.branch [
         | inl numeric ↦ inr (inr (grind only numeric.after-if-byte-ge48-2.branch))
         | inr rest ↦ elim rest [
@@ -1780,8 +1784,14 @@ def lex_token(target):
             | inr other ↦ elim other [
                 | inl line ↦ inr (inl (grind only line.in_10.is, refl, line.lex_newline.ensures.model))
                 | inr names ↦ inr (inr (elim names [
-                    | inl word ↦ grind only word.in_default.is
-                    | inr name ↦ grind only name.in_default.is
+                    | inl word ↦ grind only (word.in_default.is, word.after-if-byte-ge97.branch)
+                    | inr name ↦ (grind only name.in_default.is, λ _.
+                        (grind only (name.starts_name.ensures.model, name.if-starts_name.is),
+                         name.lex_name-end.result, name.lex_name-end.ensures.model,
+                         Ok name.in_ok-end-2.field-0, name.in_ok-end-2.is,
+                         (name.keyword-then-starts_name.result,
+                          name.lex_name-end.ensures.progress _ name.in_ok-end-2.is,
+                          name.keyword-then-starts_name.ensures.model, name.emit-then-starts_name.ensures.model, refl)))
                   ]))
               ]
           ]
@@ -1852,7 +1862,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
-               "NameWidth", "ScanName", "LexName")
+               "NameWidth", "ScanName", "LexName", "TokenWrite")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

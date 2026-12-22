@@ -1,9 +1,6 @@
-from Prim.Native.Nat use ℕ, ◌<◌
-from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Slice use Slice-index_usize
 from ml.Base.Data use Bool, true, false
-from ml.Init.Prelude use Unit-unit
 from ml.SeedbedPython.FunsPart023 use lex_token, lex-comment, lex-newline
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code
 use ml.SeedbedPython.Types as model
@@ -16,24 +13,18 @@ from Rattle.seedbed_python.specs.ByteTests use byte, source
 from Rattle.seedbed_python.specs.Capacity use token_room
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.Dispatch use write, route
+from Rattle.seedbed_python.specs.Dispatch use write, route, other
 from Rattle.seedbed_python.specs.DispatchTable use dispatch
-from Rattle.seedbed_python.specs.Emission use Room
 from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Items use item
 from Rattle.seedbed_python.specs.Lines use BreakAt, line_end
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, index_code
-from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact, split, unique
+from Rattle.seedbed_python.specs.TokenWrite use Decoded, decoded, Needs, written
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact, split
 from RattleGenerated.Prelude use List, Ok, Some, eqb, ◌||◌, ◌⊎◌, inl, inr
 from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
-
-abbrev State : Type 0
-State = Run model.Lexer-coded
-
-abbrev Needs : model.Lexer → State → Type 0
-Needs s op = (v : model.Lexer) → op ≡ returned ⦃cα = model.Lexer-coded⦄ v → Room (project.lexer-Lexer s)
 
 comment : (src : Bytes) (s : model.Lexer) → Needs s (lex-comment src s)
 comment src s v eq =
@@ -52,26 +43,20 @@ newline src s v eq =
     let p = split c c _ _ v k.2 in
     token_room s k.0 s.pos b.0 p.0 p.1
 
-pub written : (op : State) (s : model.Lexer) (old new : rt.lexer-Lexer) (r : checked.Native) →
-    old ≡ project.lexer-Lexer s → r ≡ Ok tt → Needs s op →
-    (Room old → OnReturn model.Lexer-coded project.lexer-Lexer op new) →
-    OnReturn code view (write op) (r, new)
-written op s old new r state ok need compare z eq =
-    let a = split model.Lexer-coded code op (λ t. returned ⦃cα = code⦄ (success Unit-unit, t)) z eq in
-    let t = compare (grind only (state, need a.0 a.1)) a.0 a.1 in
-    (λ i. (ok i, t i)) ∙ ap view (unique code (success Unit-unit, a.0) z a.2)
-
 abbrev pub covered : ℕ → Bool
 covered n = eqb n 35 || eqb n 10 || eqb n 13
+
+abbrev pub Allowed : ℕ → Type 0
+Allowed n = (covered n ≡ true) ⊎ (128 ≤ n)
 
 abbrev Evidence : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Evidence xs old new r n =
     ((n ≡ 35) × (r ≡ Ok tt) × comments.Checked xs old new) ⊎
     (((line_end n ≡ true) × (r ≡ Ok tt) × newlines.Checked xs old new) ⊎
-     (covered n ≡ false))
+     ((covered n ≡ false) × (128 ≤ n → Decoded xs old new r n)))
 
 unfoldable pub Token : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
-Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → covered i ≡ true →
+Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → Allowed i →
     (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
     OnReturn code view (lex_token src s) (r, new)
 
@@ -99,7 +84,10 @@ compare xs old new r n inside found h i at valid src s same state z path =
               written op s old new r state line.1 (newline src s)
                   (λ room. exact model.Lexer-coded project.lexer-Lexer op new (line.2.0 room src s same state))
                   z (sym (test ∙ eq) ∙ path)
-          | inr other ↦ absurd (grind only (other, found, at, valid))
+          | inr name ↦
+              let high : 128 ≤ n = grind only (name.0, found, at, valid) in
+              let eq : route src s a.0 ≡ other src s a.0 = grind only (value, high) in
+              decoded xs old new r n src s a.0 same state value (name.1 high) z (sym (test ∙ eq) ∙ path)
         ]
     ]
 
@@ -123,6 +111,6 @@ token_model xs old new r n inside found h =
           | inl hash ↦ (hash.1, inl (eq ∙ hash.0, hash.2.1))
           | inr rest ↦ elim rest [
               | inl line ↦ (line.1, inr (ap line_end eq ∙ line.0, line.2.1))
-              | inr other ↦ absurd (grind only (special, eq, other))
+              | inr name ↦ absurd (grind only (special, eq, name.0))
             ]
         ])
