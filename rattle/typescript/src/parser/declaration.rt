@@ -18,6 +18,7 @@ ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
+ghost { use Rattle.seedbed_typescript.specs.MemberFields as members };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
@@ -961,6 +962,7 @@ fn constructor_name(p: &Parser) -> bool
 #[total]
 fn class_member(p: &mut Parser) -> Step
     ensures derivation { links.Member p.old p.new result }
+    ensures fields { result ≡ Ok tt → members.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

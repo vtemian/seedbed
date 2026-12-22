@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DeclarationKinds 256 as origins
+use Rattle.seedbed_typescript.specs.MemberFields 256 as members
 from Rattle.seedbed_typescript.specs.Grammar use mark
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -611,3 +612,38 @@ pub parser-declaration-parse_declaration-returns-in_144-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_144-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_144-clause-origin known =
     origins.classify (parser-declaration-parse_declaration-returns-in_144-clause-derivation known)
+
+pub parser-declaration-class_member-returns-then-eat-clause-fields :
+    needs.parser-declaration-class_member-returns-then-eat-clause-fields-goal
+parser-declaration-class_member-returns-then-eat-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-then-eat-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-nth-eq19-clause-fields :
+    needs.parser-declaration-class_member-returns-then-nth-eq19-clause-fields-goal
+parser-declaration-class_member-returns-then-nth-eq19-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-then-nth-eq19-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-is_index_signature-clause-fields :
+    needs.parser-declaration-class_member-returns-then-is_index_signature-clause-fields-goal
+parser-declaration-class_member-returns-then-is_index_signature-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-then-is_index_signature-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-method-ne175-clause-fields :
+    needs.parser-declaration-class_member-returns-then-method-ne175-clause-fields-goal
+parser-declaration-class_member-returns-then-method-ne175-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-then-method-ne175-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-constructor_name-clause-fields :
+    needs.parser-declaration-class_member-returns-then-constructor_name-clause-fields-goal
+parser-declaration-class_member-returns-then-constructor_name-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-then-constructor_name-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-then-at-clause-fields :
+    needs.parser-declaration-class_member-returns-then-at-clause-fields-goal
+parser-declaration-class_member-returns-then-at-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-class_member-returns-clause-fields :
+    needs.parser-declaration-class_member-returns-clause-fields-goal
+parser-declaration-class_member-returns-clause-fields known =
+    members.derive (parser-declaration-class_member-returns-clause-derivation known).1
