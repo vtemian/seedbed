@@ -2458,7 +2458,18 @@ def lex_token(target):
         known.not-then-byte-eq46-then-byte-eq46.branch)""",
         "": "grind only known.after-if-byte-ge48.branch",
     }
-    evidence = {k: f"({operators.get(k, 'grind default_tactic')}) {v}" for k, v in evidence.items()}
+    numbers = {
+        "-in_err-end": """λ _. (known.lex_number-end.result, known.lex_number-end.ensures.model,
+            Err known.in_err-end.field-0, known.in_err-end.is, (grind default_tactic, refl))""",
+        "": """λ first. elim known.after-if-byte-ge48.branch [
+          | inl num ↦ (num.lex_number-end.result, num.lex_number-end.ensures.model,
+              Ok num.in_ok-end.field-0, num.in_ok-end.is,
+              (num.emit.ensures.model, refl, grind only num.emit.ensures.value))
+          | inr rest ↦ absurd (grind only (first, rest))
+        ]""",
+    }
+    evidence = {k: f"({operators.get(k, 'grind default_tactic')}) ({numbers.get(k, 'grind default_tactic')}) {v}"
+                for k, v in evidence.items()}
     paths(target, "lexer", "lex_token", "fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
           "Trivia", "Checked", "token_model", branches, ("source.now", "state.old", "state.new"),
           witnesses=("element-source.value", "requires", "element-source.is"), evidence=evidence)
@@ -2517,7 +2528,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
-               "LexerTry", "LineStart", "Dispatch", "Punctuation", "Trivia", "Code", "LexStep", "TokenLoop",
+               "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "Augassign",

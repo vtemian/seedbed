@@ -37,7 +37,7 @@ from Rattle.seedbed_python.specs.TokenStartup use Accepted, Rejected, Outcome, e
 from Rattle.seedbed_python.specs.Trace use exact
 from Rattle.seedbed_python.specs.Trivia use covered
 from Rattle.seedbed_python.specs.Utf8Bytes use mark
-from RattleGenerated.Prelude use Ok, Some, cond, length, inl, inr, true
+from RattleGenerated.Prelude use Ok, Err, Some, cond, length, inl, inr, true
 from native.List use get_elem?
 from std.List use List, [], ◌∷◌, filter_map
 from std.Logic use ◌⊎◌
@@ -269,3 +269,44 @@ pub pass_comment : (r : Native) → (h : Public commented r) → PassFile commen
 unfolding words.names Nat-bitwise filter_map
 pass_comment r h = pass_file commented r h annotated (words.covered commented refl)
     (grind only max64) refl (refl, refl, refl)
+
+abbrev number : ℕ → rt.token-Token
+number j = record { kind = rt.Number; range = record { start = 0; end = j } }
+
+abbrev if_token : rt.token-Token
+if_token = record { kind = rt.KwIf; range = record { start = 1; end = 3 } }
+
+pub decimal_point : (r : Native) → Public (46 ∷ 53 ∷ []) r →
+    r ≡ Ok (number 2 ∷ closing 2 2)
+unfolding words.names Nat-bitwise
+decimal_point r h = (h.9 refl (grind only max64)).1
+
+pub keyword_boundary : (r : Native) → Public (49 ∷ 105 ∷ 102 ∷ []) r →
+    r ≡ Ok (number 1 ∷ if_token ∷ closing 3 3)
+unfolding words.names Nat-bitwise
+keyword_boundary r h = (h.9 refl (grind only max64)).1
+
+pub missing_group : (r : Native) → Public (49 ∷ 95 ∷ []) r →
+    r ≡ Err (rt.UnexpectedByte 1)
+unfolding words.names Nat-bitwise
+missing_group r h = (h.9 refl (grind only max64)).1
+
+pub missing_exponent : (r : Native) → Public (49 ∷ 101 ∷ 43 ∷ []) r →
+    r ≡ Err (rt.UnexpectedByte 3)
+unfolding words.names Nat-bitwise
+missing_exponent r h = (h.9 refl (grind only max64)).1
+
+pub leading_zero : (r : Native) → Public (48 ∷ 48 ∷ 95 ∷ 49 ∷ []) r →
+    r ≡ Err (rt.UnexpectedByte 0)
+unfolding words.names Nat-bitwise
+leading_zero r h = (h.9 refl (grind only max64)).1
+
+pub missing_hex : (r : Native) → Public (48 ∷ 120 ∷ 95 ∷ []) r →
+    r ≡ Err (rt.UnexpectedByte 3)
+unfolding words.names Nat-bitwise
+missing_hex r h = (h.9 refl (grind only max64)).1
+
+pub no_boundary : (r : Native) → Public (49 ∷ 97 ∷ 110 ∷ 100 ∷ 120 ∷ []) r →
+    r ≡ Err (rt.UnexpectedByte 1)
+unfolding words.names Nat-bitwise
+no_boundary r h = (h.9 refl (grind only max64)).1

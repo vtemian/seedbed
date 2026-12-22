@@ -5,7 +5,8 @@ use Rattle.seedbed_python.specs.Code as code
 from Rattle.seedbed_python.specs.AsciiName use Plain
 from Rattle.seedbed_python.specs.Dispatch use ascii
 from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens, starts_gap, newline
-from Rattle.seedbed_python.specs.Punctuation use symbol
+from Rattle.seedbed_python.specs.NumberToken use Numeric
+from Rattle.seedbed_python.specs.Punctuation use symbol, Punct
 from Rattle.seedbed_python.specs.TokenLoop use Covered
 from Rattle.seedbed_python.specs.Trivia use Allowed, covered as special
 from RattleGenerated.Prelude use Bool, Ok, cond, eqb, leb, true, false, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
@@ -14,7 +15,7 @@ from std.List use List, [], ◌∷◌
 from std.Path use refl, ◌≡◌
 
 abbrev letter : ℕ → Bool
-letter b = starts_gap b || special b || leb 128 b || ascii b || symbol b
+letter b = starts_gap b || special b || leb 128 b || ascii b || symbol b || is_ascii_digit b
 
 unfoldable pub names : List ℕ → Bool
 names [] = true
@@ -49,20 +50,12 @@ stop xs (suc fuel) i j enough path lt =
       | inr done ↦ grind only (done, path)
     ]
 
-no_digit : (xs : List ℕ) (i : ℕ) → names xs ≡ true → is_ascii_digit (get_or xs i 0) ≡ false
-no_digit xs i all =
-    let cases : (i < length xs) ⊎ (length xs ≤ i) = grind in
-    elim cases [
-      | inl lt ↦ grind only (member xs i all lt)
-      | inr ge ↦ grind only (get_or-eq_default xs 0 ge)
-    ]
-
 allowed : (xs : List ℕ) (i j : ℕ) → names xs ≡ true → ReadsBlanks xs i (Ok j) → j < length xs →
     Allowed xs j (get_or xs j 0)
 allowed xs i j all read lt =
     let done = stop xs (length xs) i j (grind) (read (length xs) (grind)) lt in
     let b = get_or xs j 0 in
-    let cases : (special b ≡ true) ⊎ ((128 ≤ b) ⊎ ((ascii b ≡ true) ⊎ (symbol b ≡ true))) =
+    let cases : (special b ≡ true) ⊎ ((128 ≤ b) ⊎ ((ascii b ≡ true) ⊎ (Punct xs j b ⊎ Numeric xs j b))) =
         grind only (done, member xs j all lt) in
     elim cases [
       | inl hit ↦ inl hit
@@ -70,7 +63,7 @@ allowed xs i j all read lt =
           | inl high ↦ inl high
           | inr low ↦ inr (elim low [
               | inl name ↦ inl (name, plain xs j all)
-              | inr mark ↦ inr (mark, grind only (mark, no_digit xs (j + 1) all))
+              | inr other ↦ inr other
             ])
         ])
     ]

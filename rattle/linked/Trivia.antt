@@ -10,6 +10,7 @@ use Rattle.seedbed_python.specs.TextCheck as checked
 use Rattle.seedbed_python.specs.Comments as comments
 use Rattle.seedbed_python.specs.Newlines as newlines
 use Rattle.seedbed_python.specs.OperatorScan as ops
+use Rattle.seedbed_python.specs.NumberToken as numbers
 from Rattle.seedbed_python.specs.Punctuation use Punct, select
 from Rattle.seedbed_python.specs.AsciiName use Plain, Word, word
 from Rattle.seedbed_python.specs.ByteTests use byte, source
@@ -50,7 +51,8 @@ abbrev pub covered : ℕ → Bool
 covered n = eqb n 35 || eqb n 10 || eqb n 13
 
 abbrev pub Allowed : List ℕ → ℕ → ℕ → Type 0
-Allowed xs i n = (covered n ≡ true) ⊎ ((128 ≤ n) ⊎ (((ascii n ≡ true) × Plain xs i) ⊎ Punct xs i n))
+Allowed xs i n = (covered n ≡ true) ⊎ ((128 ≤ n) ⊎
+    (((ascii n ≡ true) × Plain xs i) ⊎ (Punct xs i n ⊎ numbers.Numeric xs i n)))
 
 abbrev Operator : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Operator xs old new r n = Punct xs old.pos n → ops.Checked xs old new r
@@ -69,9 +71,9 @@ Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → Allowed x
 
 compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
     old.pos < length xs → get_elem? xs old.pos ≡ Some n → Operator xs old new r n →
-    Evidence xs old new r n → Token xs old new r
+    numbers.Call xs old new r n → Evidence xs old new r n → Token xs old new r
 unfolding Token comments.Lex newlines.Lex
-compare xs old new r n inside found op h i at valid src s same state z path =
+compare xs old new r n inside found op num h i at valid src s same state z path =
     let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
     let bytes = same ∙ raw src in
     let a = item byte_code byte src s.pos (grind only (inside, pos, ap length bytes)) in
@@ -105,10 +107,14 @@ compare xs old new r n inside found op h i at valid src s same state z path =
                           let eq : route src s a.0 ≡ letter src s a.0 = grind only (value, first) in
                           word xs old new r n src s a.0 same state value inside (name.2 first letters.1)
                               z (sym (test ∙ eq) ∙ path)
-                      | inr mark ↦
-                          let p : Punct xs old.pos n = grind only (found, at, mark) in
-                          let eq = select xs old.pos n src s a.0 inside same pos value p in
-                          (op p n found (grind only p.0)).1 src s same state z (sym (test ∙ eq) ∙ path)
+                      | inr rest ↦ elim rest [
+                          | inl mark ↦
+                              let p : Punct xs old.pos n = grind only (found, at, mark) in
+                              let eq = select xs old.pos n src s a.0 inside same pos value p in
+                              (op p n found (grind only p.0)).1 src s same state z (sym (test ∙ eq) ∙ path)
+                          | inr first ↦ numbers.run xs old new r n src s a.0 inside same state value
+                              (grind only (found, at, first)) num z (sym test ∙ path)
+                        ]
                     ]
                 ]
             ]
@@ -127,10 +133,11 @@ abbrev Frame : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
 Frame xs old new = (i : ℕ) → get_elem? xs old.pos ≡ Some i → Allowed xs old.pos i → Stable old new
 
 frame : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
-    get_elem? xs old.pos ≡ Some n → Operator xs old new r n → Evidence xs old new r n → Frame xs old new
-frame xs old new r n found op (inl hash) i at valid = grind only hash.2.1.2
-frame xs old new r n found op (inr (inl line)) i at valid = grind only line.2.1
-frame xs old new r n found op (inr (inr name)) i at valid =
+    get_elem? xs old.pos ≡ Some n → Operator xs old new r n → numbers.Call xs old new r n →
+    Evidence xs old new r n → Frame xs old new
+frame xs old new r n found op num (inl hash) i at valid = grind only hash.2.1.2
+frame xs old new r n found op num (inr (inl line)) i at valid = grind only line.2.1
+frame xs old new r n found op num (inr (inr name)) i at valid =
     elim valid [
       | inl special ↦ absurd (grind only (found, at, name.0, special))
       | inr start ↦ elim start [
@@ -139,7 +146,12 @@ frame xs old new r n found op (inr (inr name)) i at valid =
               stable xs old new r a.3 a.5
           | inr low ↦ elim low [
               | inl letters ↦ (name.2 (grind only (found, at, letters.0)) letters.1).5.5
-              | inr mark ↦ (op (grind only (found, at, mark)) i at (grind only mark.0)).0
+              | inr rest ↦ elim rest [
+                  | inl mark ↦ (op (grind only (found, at, mark)) i at (grind only mark.0)).0
+                  | inr first ↦
+                      let a = num (grind only (found, at, first)) in
+                      numbers.stable old new r a.2 a.4
+                ]
             ]
         ]
     ]
@@ -149,9 +161,9 @@ Checked xs old new r = Token xs old new r × (Special xs old.pos → Effect xs o
 
 pub token_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
     old.pos < length xs → get_elem? xs old.pos ≡ Some n → Operator xs old new r n →
-    Evidence xs old new r n → Checked xs old new r
-token_model xs old new r n inside found op h =
-    (compare xs old new r n inside found op h, (λ special.
+    numbers.Call xs old new r n → Evidence xs old new r n → Checked xs old new r
+token_model xs old new r n inside found op num h =
+    (compare xs old new r n inside found op num h, (λ special.
         let eq : get_or xs old.pos 0 ≡ n = grind only (found, get_elem?-eq-get_or xs 0 inside) in
         elim h [
           | inl hash ↦ (hash.1, inl (eq ∙ hash.0, hash.2.1))
@@ -159,4 +171,4 @@ token_model xs old new r n inside found op h =
               | inl line ↦ (line.1, inr (ap line_end eq ∙ line.0, line.2.1))
               | inr name ↦ absurd (grind only (special, eq, name.0))
             ]
-        ]), frame xs old new r n found op h)
+        ]), frame xs old new r n found op num h)
