@@ -1,15 +1,16 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeBodyProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Methods use EndMembers, MemberPrefix, Members, TypeBody
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, MemberPrefixCalls, MembersCalls, TypeBodyCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.TypeMembers cap use EndMembers, MemberPrefix, Members, TypeBody
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, MemberPrefixCalls, MembersCalls, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
-use Rattle.seedbed_typescript.specs.Methods as forms
+use Rattle.seedbed_typescript.specs.TypeMembers cap as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.LoopProof as loops
-use Rattle.seedbed_typescript.specs.TypeMemberProof 256 as member
+use Rattle.seedbed_typescript.specs.TypeMemberProof cap as member
 
 abbrev lift : Bool → Step → Continue
 lift flag (Ok _) = Ok flag

@@ -9,7 +9,7 @@ use Rattle.seedbed_typescript.specs.LiteralTypeProof as literal
 use Rattle.seedbed_typescript.specs.NamedProof as named
 use Rattle.seedbed_typescript.specs.TemplateProof as template
 use Rattle.seedbed_typescript.specs.PredicateProof as predicate
-use Rattle.seedbed_typescript.specs.ObjectTypeProof as object
+use Rattle.seedbed_typescript.specs.ObjectTypeProof 256 as object
 use Rattle.seedbed_typescript.specs.TupleProof as tuple
 
 abbrev pub Raw : Clause

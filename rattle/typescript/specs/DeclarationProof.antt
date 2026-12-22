@@ -1,17 +1,18 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, eqb, ◌≡◌, ◌⊎◌
+mod DeclarationProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use
     parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark
-from Rattle.seedbed_typescript.specs.Declarations use Head
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, node, Dispatch, DispatchCalls, ModuleKeyword, NoDeclaration, summary, variables, namespace-body
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.TypeDeclarationProof as types
-use Rattle.seedbed_typescript.specs.EnumProof 256 as enums
-use Rattle.seedbed_typescript.specs.AliasProof 256 as aliases
+use Rattle.seedbed_typescript.specs.TypeDeclarationProof cap as types
+use Rattle.seedbed_typescript.specs.EnumProof cap as enums
+use Rattle.seedbed_typescript.specs.AliasProof cap as aliases
 
 abbrev Missing : Parser → Flags → Parser → Diagnostic
 Missing a f x = cond f.exported record { code = 1128; offset = a.token.start } (issue x.token 1437)
