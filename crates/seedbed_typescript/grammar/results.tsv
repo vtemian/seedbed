@@ -14,6 +14,7 @@ assert_clause	node
 asserts_predicate	node
 assignment_expression	node
 assignment_operator	node
+async_arrow_head	node
 attribute_entry	node
 automatic_semicolon	terminator
 await_expression	node
@@ -82,6 +83,7 @@ for_separator	terminator
 for_statement	node
 fraction	lexical
 function_type	node
+generic_arrow_head	delimited
 global_augmentation	node
 heritage_clause	node
 heritage_element	node
@@ -175,6 +177,7 @@ optional_suffix	access
 optional_type	node
 parameter	node
 parameter_list	delimited
+parenthesized_head	delimited
 parenthesized_type	node
 postfix_type	node
 primary_expression	node
@@ -199,10 +202,12 @@ remap	node
 rest_binding	node
 rest_parameter	node
 rest_type	node
+return_annotation	node
 return_statement	node
 shift	node
 signature_return	node
 single_line_comment	lexical
+single_parameter	node
 source_character	lexical
 source_start	lexical
 spread_element	node
