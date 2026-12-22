@@ -186,6 +186,21 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const privateBase = ['a', '(a?.b)', 'a.b', 'a.#f', 'a!.b', 'a[b?.c]', 'f(a?.b)',
+      'f(a?.b, x)', '(a?.b)?.c!`x`', 'a?.b!`x`', 'a?.b!!`x`',
+      'new C(a?.b)', 'tag`${a?.b}`', '(a?.b!)()', 'a().b!()', '(a?.b).c',
+      'a<B<C>>()', 'a.#p.#q', 'a?.b!<T>`x`', 'a?.b!`x`.c', 'a.#p!']
+    const privateChain = ['a?.b', 'a?.[k]', 'a?.()', 'a?.b.c', 'a?.b().c', 'a?.b[k]',
+      'a?.b!', 'a?.b!!', 'a?.b!()', 'a?.b![k]', 'a?.b!.c', 'a?.<T>()', 'a?.b<T>()',
+      'a?.b!(f(x))', 'a?.b`x`', 'a?.`x`', 'a?.b<T>`x`', 'a?.b`${f()}`',
+      'f(x)?.[k].b', 'a?.b![k]`x`', 'a?.b!?.`x`', 'a?.b[a?.c]', 'a.#p?.q',
+      'a?.b()!<T>()', 'a?.b!.x.y!.z!', 'a?.b!?.c', '(a?.b)?.c']
+    for (const ext of ['.ts', '.tsx']) {
+      privateBase.forEach((v, j) => example('base-private-' + j, 'x = ' + v + '.#x;', 0, ext))
+      privateChain.forEach((v, j) => example('chain-private-' + j, 'x = ' + v + '.#x;', 1, ext))
+      const names = [' /* gap */ #x;', '\n#x;', '#;', '  #;', '\n#x y;', ' #x!', '\n#x as any;']
+      names.forEach((v, j) => example('ending-private-' + j, 'x = a?.b.' + v, 1, ext))
+    }
     const dotMissing = ['a.\nlet y;', 'a.\nfoo as any;', 'a.\nfoo in obj;', 'a.\nlet /* hi */ y;',
       'a.\nfoo#bar;', 'a?.\n#x y;', 'a?.b.\n#x in obj;', 'a?.\n# y;', 'a?.\n#;', 'a?.#;',
       'a<T>?.\n#x y;', 'new A<T>?.\n#x y;', 'a?.\n#x\ny;', 'a.\rlet y;',

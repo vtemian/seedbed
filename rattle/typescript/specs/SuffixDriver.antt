@@ -74,7 +74,7 @@ dot m ctor h deco opt p q ready hit pre cur =
         ] in
     let x = start.0 in
     let mid = frame.compose p q x pre start.3 in
-    bind x (Read opt) (read cap opt x (frame.state q x cur start.3))
+    bind x (Read m.first opt) (read cap m.first opt x (frame.state q x cur start.3))
         (λ b e err tail. bad b e (property ready hit start.1 start.2 err refl)
             (λ _ j. absurd j) (frame.compose p x b mid tail))
         (λ y d step. more y 212 (grind) (property ready hit start.1 start.2 d refl)

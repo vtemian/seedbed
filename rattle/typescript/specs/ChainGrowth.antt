@@ -51,7 +51,7 @@ suffix : {cap : ℕ} {m : Mark} {ctor h deco : Bool} {p b : Parser} →
     (d : s.Suffix cap m ctor h deco p b (Ok tt)) → All (s.SuffixCalls cap d) → Across m p b
 suffix {m = m} {p = p} {b} (s.property {opt} {q} {x} {y} d _ l r id end) _ = λ xs start pre.
     let lead = compose pre (take 29 p q d.2) in
-    finish m 212 y b start (compose lead (compose (dot opt q x l r) (ident x y (success {opt = opt} {a = x} {b = y} id)))) end
+    finish m 212 y b start (compose lead (compose (dot opt q x l r) (ident x y (success {lo = m.first} {opt = opt} {a = x} {b = y} id)))) end
 suffix {m = m} {p = p} {b} (s.index {q = q} {x} {y} d l _ body end) next = λ xs start pre.
     let lead = compose pre (take 29 p q d.2) in
     finish m 213 y b start (compose lead (compose (skip q x l.2) (group body next))) end

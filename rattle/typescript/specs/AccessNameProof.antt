@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Err, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use issue
+from Rattle.seedbed_typescript.specs.OptionalChain use decide
 from Rattle.seedbed_typescript.specs.AccessName use Read, Private, Blank, Blocked
 from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, fail, ident
 from Rattle.seedbed_typescript.specs.DepthRoom use State
@@ -20,12 +21,12 @@ private-error cap a cur =
               (frame.same cap a, cur.1, grind only (miss), λ ok. absurd (grind only (ok))))
     ]
 
-pub total : (cap : ℕ) (opt : Bool) (a : Parser) → State a → Answer cap (Read opt) a
-total cap opt a cur =
+pub total : (cap lo : ℕ) (opt : Bool) (a : Parser) → State a → Answer cap (Read lo opt) a
+total cap lo opt a cur =
     let missing : Done cap a a (Err record { code = 1003; offset = a.end }) =
         (frame.same cap a, cur.1, grind only (cur.1), λ ok. absurd (grind only (ok))) in
     let blank : Blank a ⊎ ¬ (Blank a) = grind only (cur.1) in
-    let test : Blocked opt a ⊎ ¬ (Blocked opt a) = grind only (cur.1) in
+    let test : Blocked lo opt a ⊎ ¬ (Blocked lo opt a) = grind only (decide a.nodes lo) in
     elim (entity.after-dot cap a) [
       | inl line ↦ (a, Err record { code = 1003; offset = a.end }, inl (inl line, refl, refl), missing)
       | inr name ↦ elim blank [

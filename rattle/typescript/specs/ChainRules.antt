@@ -44,7 +44,7 @@ pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser →
         Reject 1209 p b e → Suffix m ctor heritage deco p b (Err e)
     property : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
         Dot opt q → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) →
-        Read opt x y r → Finish m 212 y b r → Suffix m ctor heritage deco p b r
+        Read m.first opt x y r → Finish m 212 y b r → Suffix m ctor heritage deco p b r
     empty : {opt : Bool} {q x b : Parser} {e : Diagnostic} → Ready ctor p opt q →
         Bracket deco opt q x → x.token.kind ≡ 24 → Reject 1011 x b e → Suffix m ctor heritage deco p b (Err e)
     index : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
