@@ -92,6 +92,7 @@ abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
   | .file | .array_elements | .property_list | .modifier_list | .decorator_list | .type_member_list => .items
+  | .statement_list => .items
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator
   | .type_member_terminator => .terminator
   | .type_arguments | .type_parameters | .parameter_list | .arguments
@@ -132,6 +133,10 @@ abbrev resultKind : Rule → ResultKind
   | .jsdoc_parameter | .jsdoc_parameter_type | .jsdoc_namepath_type
   | .declaration | .type_alias_declaration | .type_alias_body | .interface_declaration
   | .heritage_clause | .heritage_element
+  | .statement_list_item | .block | .empty_statement | .expression_statement
+  | .enum_declaration | .enum_member
+  | .module_declaration | .namespace_body | .namespace_segment | .module_block | .ambient_module
+  | .global_augmentation
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

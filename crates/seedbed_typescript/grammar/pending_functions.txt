@@ -5,6 +5,7 @@ accessor_signature.setter_body
 additive.minus
 additive.operand
 additive.plus
+ambient_module.quoted
 argument.assignment
 argument.spread
 arguments.parentheses
@@ -55,6 +56,7 @@ bitwise_or.operand
 bitwise_or.or
 bitwise_xor.operand
 bitwise_xor.xor
+block.braces
 call_signature.call
 call_signature.construct
 computed_name.brackets
@@ -71,9 +73,12 @@ decorator_list.decorators
 do_while_terminator.ordinary
 do_while_terminator.same_line
 element_access.brackets
+empty_statement.semicolon
 entity_name.head
 entity_name.qualified
 entity_name.type_dot
+enum_declaration.enum
+enum_member.named
 equality.equal
 equality.not_equal
 equality.operand
@@ -82,6 +87,7 @@ equality.strict_not_equal
 exponentiation_expression.power
 exponentiation_expression.unary
 expression.comma
+expression_statement.value
 for_separator.explicit
 full/annotation.colon
 full/assignment_expression.conditional
@@ -102,6 +108,7 @@ full/type_parameter.plain
 full/type_parameters.list
 function_type.generic
 function_type.parenthesized
+global_augmentation.global
 heritage_clause.extends
 heritage_clause.implements
 heritage_element.base
@@ -213,6 +220,10 @@ modifier.public
 modifier.readonly
 modifier.static
 modifier_list.keywords
+module_block.braces
+module_declaration.ambient
+module_declaration.global
+module_declaration.named
 multiplicative.multiply
 multiplicative.remainder
 named_signature.method
@@ -222,6 +233,9 @@ named_signature.property
 named_tuple_member.name
 named_tuple_member.optional
 named_tuple_member.rest
+namespace_body.module
+namespace_body.namespace
+namespace_segment.dot
 new_expression.arguments
 new_expression.constructor
 object_binding_pattern.braces
@@ -330,6 +344,11 @@ shift.unsigned_right
 signature_return.arrow
 signature_return.colon
 spread_element.dots
+statement.block
+statement.declaration
+statement.empty
+statement_list.items
+statement_list_item.statement
 super_expression.call
 super_expression.element
 super_expression.property

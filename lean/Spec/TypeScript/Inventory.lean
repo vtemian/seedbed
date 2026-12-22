@@ -60,6 +60,10 @@ inductive Rule where
   | import_type | import_type_body | import_type_attributes | import_attributes | attribute_entry
   | declaration | type_alias_declaration | type_alias_body | interface_declaration
   | heritage_clause | heritage_element
+  | statement_list | statement_list_item | block | empty_statement | expression_statement
+  | enum_declaration | enum_member
+  | module_declaration | namespace_body | namespace_segment | module_block | ambient_module
+  | global_augmentation
   deriving DecidableEq
 
 inductive Modes where
@@ -140,7 +144,21 @@ def Rule.alts : Rule → List Entry
   | .do_while_terminator => group 19 .both ["ordinary", "same_line"]
   | .for_separator => group 19 .both ["explicit"]
   | .statement =>
-      group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
+      group 34 .both ["variable"] ++ group 36 .both ["if"] ++
+      group 34 .both ["expression", "empty", "block", "declaration"]
+  | .statement_list => group 18 .both ["items"]
+  | .statement_list_item => group 18 .both ["statement"]
+  | .block => group 18 .both ["braces"]
+  | .empty_statement => group 34 .both ["semicolon"]
+  | .expression_statement => group 34 .both ["value"]
+  | .enum_declaration => group 54 .both ["enum"]
+  | .enum_member => group 54 .both ["named"]
+  | .module_declaration => group 54 .both ["named", "ambient", "global"]
+  | .namespace_body => group 54 .both ["module", "namespace"]
+  | .namespace_segment => group 54 .both ["dot"]
+  | .module_block => group 54 .both ["braces"]
+  | .ambient_module => group 54 .both ["quoted"]
+  | .global_augmentation => group 54 .both ["global"]
   | .variable_statement => group 35 .both ["const"]
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
