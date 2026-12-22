@@ -14,7 +14,8 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, typeParameters, modifiers, decorators, decoratorLists,
+  returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
+  typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
 } = JSON.parse(output)
 const layouts = new Map(schema)
@@ -786,19 +787,24 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
 function signatureMember(n) {
-  return ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n) || ts.isMethodSignature(n)
+  return ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n) || ts.isMethodSignature(n) || ts.isAccessor(n)
 }
 
-const signatures = callSignatures.concat(namedSignatures.map(sample => ({ ...sample, named: true })),
-  indexSignatures.map(sample => ({ ...sample, indexed: true })))
+const signatures = [
+  [callSignatures, n => ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n)],
+  [namedSignatures, n => ts.isPropertySignature(n) || ts.isMethodSignature(n)],
+  [indexSignatures, ts.isIndexSignatureDeclaration],
+  [accessorSignatures, ts.isAccessor],
+].flatMap(([samples, accepts]) => samples.map(sample => ({ ...sample, accepts })))
 const missingSignatures = new Set(['call_signature.call', 'call_signature.construct', 'signature_return.colon',
+  'accessor_signature.getter', 'accessor_signature.setter', 'accessorGeneric', 'accessorEmpty', 'namedGet', 'namedSet',
   'index_signature.brackets', 'index_parameters.brackets', 'emptyIndex', 'optionalIndex', 'trailingIndex',
   'named_signature.name', 'named_signature.optional', 'named_signature.method', 'named_signature.property',
   'initializer.equal', 'annotation.colon', 'methodGeneric', 'methodEmpty', 1110, 1109,
   'type_member_terminator.comma', 'terminator.explicit', 'automatic_semicolon.line_break',
   'automatic_semicolon.close_brace', 'type_predicate.name', 'empty', 'generic', 1005, 1260]
   .flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
-for (const { name, text, tree, trace, marks, code, start, error, named, indexed } of signatures) {
+for (const { name, text, tree, trace, marks, code, start, error, accepts } of signatures) {
   const file = parse(name, text)
   const ext = name.slice(name.indexOf('.'))
   const cover = id => missingSignatures.delete(id + ext)
@@ -812,8 +818,10 @@ for (const { name, text, tree, trace, marks, code, start, error, named, indexed 
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [stmt] = file.statements
   const [n] = (stmt.type ?? stmt).members
-  assert.ok(indexed ? ts.isIndexSignatureDeclaration(n) : named ? ts.isPropertySignature(n) || ts.isMethodSignature(n)
-    : ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n), text)
+  assert.ok(accepts(n), text)
+  assert.equal(n.body, undefined, text)
+  if (ts.isMethodSignature(n) && n.name.text === 'get') cover('namedGet')
+  if (ts.isPropertySignature(n) && n.name.text === 'set') cover('namedSet')
   assert.equal(n.typeArguments, undefined, text)
   if (n.typeParameters) cover(n.typeParameters.length ? 'generic' : 'empty')
   const view = sourceView(file)
@@ -904,9 +912,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     signatureTail(n, start, rule)
   }
-  function namedSignature(n) {
-    const { name, questionToken, type, initializer } = n
-    range('named_signature.name', name.pos, name.end)
+  function propertyName(name) {
     if (ts.isIdentifier(name)) {
       range('property_name.name', name.pos, name.end)
       range('property_identifier.name', name.pos, name.end)
@@ -916,6 +922,11 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       range('expression.assignment', name.expression.pos, name.expression.end)
       expected.push(...parameterExpression(view, name.expression, true))
     } else range('property_name.' + typeLiterals.get(name.kind), name.pos, name.end)
+  }
+  function namedSignature(n) {
+    const { name, questionToken, type, initializer } = n
+    range('named_signature.name', name.pos, name.end)
+    propertyName(name)
     if (questionToken) range('named_signature.optional', questionToken.pos, questionToken.end)
     const start = (questionToken ?? name).end
     if (ts.isMethodSignature(n)) {
@@ -982,6 +993,14 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     range(next === '}' ? 'automatic_semicolon.close_brace' : 'automatic_semicolon.line_break', from, n.end)
   }
   function visit(n) {
+    if (ts.isAccessor(n)) {
+      const getter = ts.isGetAccessorDeclaration(n)
+      const [keyword] = n.getChildren(file)
+      assert.deepEqual([keyword.kind, keyword.end], [getter ? k.GetKeyword : k.SetKeyword, n.name.pos], text)
+      range(getter ? 'accessor_signature.getter' : 'accessor_signature.setter', n.pos, n.end)
+      propertyName(n.name)
+      return signatureTail(n, n.name.end, 'accessor')
+    }
     if (ts.isIndexSignatureDeclaration(n)) return indexSignature(n)
     if (ts.isPropertySignature(n) || ts.isMethodSignature(n)) return namedSignature(n)
     if (ts.isFunctionOrConstructorTypeNode(n) || signatureMember(n)) return callableType(n)

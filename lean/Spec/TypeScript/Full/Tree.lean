@@ -56,6 +56,7 @@ inductive Kind where
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | functionDeclaration | parameter | decorator | callSignature | constructSignature
   | propertySignature | methodSignature | indexSignature
+  | getAccessor | setAccessor
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
@@ -140,6 +141,9 @@ def Kind.layout : Kind → List Slot
     [.optionalMany "typeParameters", .many "parameters", .optional "type", .derived "typeArguments" .absent]
   | .indexSignature =>
     [.optionalMany "modifiers", .many "parameters", .optional "type", .derived "typeArguments" .absent]
+  | .getAccessor | .setAccessor =>
+    [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .many "parameters",
+     .optional "type", .optional "body", .derived "typeArguments" .absent]
   | .propertySignature =>
     [.optionalMany "modifiers", .child "name", .optional "questionToken", .optional "type",
      .optional "initializer"]
@@ -264,6 +268,8 @@ def Kind.fieldKeys : Kind → List String
   | .taggedTemplateExpression => ["tag", "typeArguments", "template", "questionDotToken"]
   | .propertyAssignment => ["name", "initializer", "modifiers", "questionToken", "exclamationToken"]
   | .propertySignature => ["modifiers", "name", "type", "questionToken", "initializer"]
+  | .getAccessor => ["modifiers", "name", "parameters", "type", "body", "typeArguments", "typeParameters"]
+  | .setAccessor => ["modifiers", "name", "parameters", "body", "typeArguments", "typeParameters", "type"]
   | .shorthandPropertyAssignment =>
     ["name", "objectAssignmentInitializer", "equalsToken", "modifiers", "questionToken", "exclamationToken"]
   | k => k.layout.map Slot.name

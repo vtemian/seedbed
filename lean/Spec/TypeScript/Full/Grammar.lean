@@ -1,4 +1,5 @@
 import Spec.TypeScript.Closed
+import Spec.TypeScript.Full.Rules.AccessorSignature
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.CallableType
@@ -112,6 +113,7 @@ def grammar : Grammar Value
   | .named_signature => some namedSignature
   | .index_parameters => some indexParameters
   | .index_signature => some indexSignature
+  | .accessor_signature => some accessorSignature
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal

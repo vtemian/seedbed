@@ -1336,6 +1336,12 @@ retain the surrounding yield and await contexts. Their modifiers always
 clear the outer await flag. An empty parameter list and a trailing comma
 survive parsing for later checks.
 
+`Full.accessorSignature` recognizes a getter or setter only before a
+property name, including across a line break. The method `get(): T`
+and the property `set?: T` still use `Full.namedSignature`. The grammar
+retains type parameters and setter return types. A following block
+belongs to the separate accessor body alternatives in batch 40.
+
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
 literal type and reports TS1005 at the comma. Only a preceding `new`
