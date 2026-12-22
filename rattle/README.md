@@ -954,6 +954,13 @@ uses the decoder, obtains the ordering proof for the selected table
 and applies the binary search proof. Invalid UTF-8 and valid scalars
 outside the selected character class both give zero.
 
+`linked/ScanName.antt` proves that `scan_name` stops at the same byte
+offset as the extracted loop for any source and starting position.
+The invariant equates the remaining computation at the current position
+with the original call. ASCII advances by one byte and Unicode advances
+by the decoded width. A non-continuation or a zero width stops before
+the current byte. Starting at or beyond EOF leaves the position unchanged.
+
 `linked/TextStatus.antt` proves that skipping a valid, NUL-free prefix
 shifts the first error by the byte length of its UTF-8 encoding.
 At the first error, the byte is either a NUL or the start of a suffix

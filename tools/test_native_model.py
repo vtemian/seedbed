@@ -1033,6 +1033,26 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"ensures model {{ {clause} result }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_scan_name_links_both_advances_and_all_three_exits(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.scan_name(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { scanname.Scan source.now start result }", linked)
+        self.assertIn("TrackName now.source.now now.args.start now.pos", invariant.read_text())
+        proofs = self.lib.read_text()
+        for suffix in ("-then-class-eq0", "-then-width-eq0", ""):
+            self.assertIn(f"lexer-name-scan_name-returns{suffix}-clause-model known = scan_stop", proofs)
+        self.assertIn("scan_begin known.args.source.now known.args.start", proofs)
+        self.assertEqual(proofs.count("scan_more known.args.source.now known.args.start"), 2)
+        self.assertEqual(proofs.count("known.continuation_class-class.ensures.model"), 4)
+        self.assertEqual(proofs.count("known.continue_width-width.ensures.model"), 2)
+
     def test_identifier_widths_compose_the_decoder_selector_and_range_proofs(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()

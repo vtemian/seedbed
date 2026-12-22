@@ -702,6 +702,48 @@ def xid_selection(target):
               ("code",), result="result.now")
 
 
+def scan_name(target):
+    module = "Rattle.seedbed_python.specs.ScanName"
+    file = target / "proofs/Invariants.antt"
+    old = """lexer-name-scan_name = record {
+  loop-pos = λ now. now.args.start ≤ now.pos ×
+      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);"""
+    new = old[:-1] + " ×\n      TrackName now.source.now now.args.start now.pos;"
+    file.write_text(f"from {module} use Track as TrackName\n" + link.replace_once(file.read_text(), old, new))
+    prefix = """known.element-source.value, known.continuation_class-class.result,
+        grind default_tactic, known.element-source.is, known.continuation_class-class.ensures.model"""
+    width = "known.continue_width-width.ensures.model"
+    stopped = f"(grind only ({width}, known.if-width-eq0.is))"
+    wide = "inr (inr (grind default_tactic, grind default_tactic, {}))"
+    args = ("source.now", "start")
+    paths(target, "lexer/name", "scan_name", "pub(crate) fn scan_name(source: &[u8], start: usize) -> usize",
+          "ScanName", "Scan", "scan_stop", ("-then-class-eq0", "-then-width-eq0"), args,
+          witnesses=("loop-pos.invariant.2",), evidence={
+              "-then-class-eq0": f"(inl ({prefix}, inr (inl (grind default_tactic, refl))))",
+              "-then-width-eq0": f"(inl ({prefix}, {wide.format(stopped)}))",
+              "": "(inr (grind default_tactic))",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use scan_begin, scan_more\n{needs}")
+    inputs = "known.args.source.now known.args.start"
+    advance = f"scan_more {inputs} known.loop-pos.pos known.pos.result"
+    for ending, proof in (
+        ("init", f"scan_begin {inputs}"),
+        ("preserved", f"""{advance} 1 known.loop-pos.invariant.2
+        ({prefix}, inl (grind default_tactic, refl)) (grind) (grind default_tactic) (grind default_tactic)"""),
+        ("preserved-2", f"""{advance} known.continue_width-width.result known.loop-pos.invariant.2
+        ({prefix}, {wide.format(width)}) (grind default_tactic) (grind default_tactic) (grind default_tactic)"""),
+    ):
+        goal = f"lexer-name-scan_name-loop-pos-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = (grind default_tactic, grind default_tactic, {proof})
+"""
+    lib.write_text(text)
+
+
 def name_widths(target):
     for role, name in (("start", "Initial"), ("continue", "Subsequent")):
         function = f"{role}_width"
@@ -1798,7 +1840,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection", "NameWidth")
+               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
+               "NameWidth", "ScanName")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1882,6 +1925,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     xid_selection(target)
     range_search(target)
     name_widths(target)
+    scan_name(target)
     decode_widths(target)
     source_text(target)
     token_startup(target)
