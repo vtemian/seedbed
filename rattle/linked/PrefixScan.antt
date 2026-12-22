@@ -62,21 +62,22 @@ done p s = returned ⦃cα = code⦄ (p, s)
 abbrev used : Byte → Bool
 used x = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-U8-con}⦄ x empty
 
-abbrev check : Byte → Op → Op → Op
-check x keep stop = ite (Eqᵖ Bool (used x) true) ⦃h = inst_decidable_eq_bool (used x) true⦄ stop keep
+abbrev pub check : {A : Type 0} (a : Coded A) → Byte → Run a → Run a → Run a
+check a x keep stop = ite (Eqᵖ Bool (used x) true) ⦃h = inst_decidable_eq_bool (used x) true⦄ stop keep
 
-check_eq : (x : Byte) (keep stop : Op) → check x keep stop ≡ cond (eqb (byte x) 0) keep stop
-check_eq x keep stop =
+pub check_eq : {A : Type 0} (a : Coded A) (x : Byte) (keep stop : Run a) →
+    check a x keep stop ≡ cond (eqb (byte x) 0) keep stop
+check_eq a x keep stop =
     let test = bne_iff_ne Byte byte_code (inst_b_eq_u_scalar_1 {ty = UScalarTy-U8-con})
         (inst_lawful_b_eq_u_scalar UScalarTy-U8-con) x empty in
     let d = inst_decidable_eq_bool (used x) true in
-    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
-    elim (eqb (byte x) 0) as (λ b. eqb (byte x) 0 ≡ b → check x keep stop ≡ cond b keep stop) [
+    let c = Aeneas-Std-Result-coded ⦃cα = a⦄ in
+    elim (eqb (byte x) 0) as (λ b. eqb (byte x) 0 ≡ b → check a x keep stop ≡ cond b keep stop) [
       | true ↦ λ h. ite-eq_right (Eqᵖ Bool (used x) true) d
           (λ e. test.0 (≡ᵖ_elim Bool Bool-coded (used x) true e)
-              (UScalar-eq_of_val_eq UScalarTy-U8-con x empty (grind only h))) Op c stop keep
+              (UScalar-eq_of_val_eq UScalarTy-U8-con x empty (grind only h))) (Run a) c stop keep
       | false ↦ λ h. ite-eq_left (Eqᵖ Bool (used x) true) d (≡ᵖ_intro Bool (used x) true
-          (test.1 (λ e. absurd (grind only (h, ap byte e))))) Op c stop keep
+          (test.1 (λ e. absurd (grind only (h, ap byte e))))) (Run a) c stop keep
     ] refl
 
 abbrev stop : ℕ → ℕ → Bool
@@ -92,7 +93,7 @@ mod _ (src : Bytes) (p : Count) (s : Byte) where
 
   abbrev duplicate : Byte → Op
   duplicate b = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (returned ⦃cα = byte_code⦄ (UScalar-and {ty = UScalarTy-U8-con} s b))
-      (λ x. check x (merge b) (done p s))
+      (λ x. check code x (merge b) (done p s))
 
   abbrev dispatch : Byte → Op
   dispatch b = select code b (empty ∷ []) (done p s) (duplicate b)
@@ -111,7 +112,7 @@ mod _ (src : Bytes) (p : Count) (s : Byte) where
       let bit : bit_and (byte s) (byte b) ≡ byte x = and_eq (byte s) (byte b) in
       let first = select_eq code b (empty ∷ []) (done p s) (duplicate b) in
       let second = advance byte_code code (returned ⦃cα = byte_code⦄ x) x
-          (λ v. check v (merge b) (done p s)) refl ∙ check_eq x (merge b) (done p s) in
+          (λ v. check code v (merge b) (done p s)) refl ∙ check_eq code x (merge b) (done p s) in
       let last = advance byte_code code (returned ⦃cα = byte_code⦄ y) y next refl in
       first ∙ (grind only (bit, second, last))
 

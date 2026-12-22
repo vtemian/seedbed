@@ -1246,14 +1246,24 @@ range for the keyword lookup. The comparison checks the emitted token
 and full updated state. A failed name returns the same error with the
 entire input state unchanged, even if there is no space for a token.
 
+`linked/AsciiName.antt` checks the other identifier path. An ASCII
+letter or underscore can lead directly to a name or require a string
+prefix scan first. In the latter case the proof compares the prefix
+flags and position, the byte at that position and the quote test.
+Both paths scan the suffix from the byte after the initial letter.
+The `Plain` condition excludes a quote immediately following a run
+of distinct prefix letters at this cursor. It permits quotes elsewhere,
+including after a repeated letter as in `rr"`.
+
 `linked/Code.antt` follows `lex_code` through the line-start check,
 the blank scan and the final bounds test. The proof checks which
 state survives each error. On success it clears the line-start flag
 before scanning blanks, then stops at EOF or calls `lex_token` at
 the scanned byte. Its `Covered` condition uses the blank scanner's
 specification after the optional indentation step. Any in-bounds
-stop must currently be a hash, CR, LF or a non-ASCII byte. The comparison also needs
-the initial indentation stack to be in bounds.
+stop must currently be a hash, CR, LF, a non-ASCII byte or an ASCII
+identifier start satisfying `Plain`. The comparison also needs the
+initial indentation stack to be in bounds.
 
 `special_covered` proves that condition at a cursor already on
 a hash, CR or LF. If the first byte cannot start a gap, every

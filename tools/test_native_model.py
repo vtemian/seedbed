@@ -1503,7 +1503,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
-    def test_token_dispatch_links_trivia_and_both_non_ascii_name_outcomes(self):
+    def test_token_dispatch_links_trivia_and_ascii_and_unicode_names(self):
         lexer = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         lexer.write_text(original)
@@ -1523,6 +1523,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("name.lex_name-end.ensures.progress _ name.in_ok-end-2.is", proof)
         self.assertIn("name.keyword-then-starts_name.ensures.model", proof)
         self.assertIn("name.emit-then-starts_name.ensures.model", proof)
+        self.assertIn("plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value", proof)
+        self.assertIn("word.prefix_letter.ensures.model", proof)
+        self.assertIn("scan.scan_prefix-quote_at.ensures.model", proof)
+        self.assertIn("scan.byte_at.ensures.model", proof)
+        self.assertIn("scan.is_quote.ensures.model", proof)
+        self.assertIn("word.scan_name-end.ensures.model", proof)
+        self.assertIn("word.keyword.ensures.model", proof)
+        self.assertIn("word.emit-then-byte-eq95.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
     def test_lex_code_composes_line_start_blank_scan_and_optional_dispatch(self):

@@ -9,11 +9,12 @@ use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.TextCheck as checked
 use Rattle.seedbed_python.specs.Comments as comments
 use Rattle.seedbed_python.specs.Newlines as newlines
+from Rattle.seedbed_python.specs.AsciiName use Plain, Word, word
 from Rattle.seedbed_python.specs.ByteTests use byte, source
 from Rattle.seedbed_python.specs.Capacity use token_room
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.Dispatch use write, route, other
+from Rattle.seedbed_python.specs.Dispatch use write, route, other, ascii, letter
 from Rattle.seedbed_python.specs.DispatchTable use dispatch
 from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Items use item
@@ -46,17 +47,18 @@ newline src s v eq =
 abbrev pub covered : ℕ → Bool
 covered n = eqb n 35 || eqb n 10 || eqb n 13
 
-abbrev pub Allowed : ℕ → Type 0
-Allowed n = (covered n ≡ true) ⊎ (128 ≤ n)
+abbrev pub Allowed : List ℕ → ℕ → ℕ → Type 0
+Allowed xs i n = (covered n ≡ true) ⊎ ((128 ≤ n) ⊎ ((ascii n ≡ true) × Plain xs i))
 
 abbrev Evidence : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Evidence xs old new r n =
     ((n ≡ 35) × (r ≡ Ok tt) × comments.Checked xs old new) ⊎
     (((line_end n ≡ true) × (r ≡ Ok tt) × newlines.Checked xs old new) ⊎
-     ((covered n ≡ false) × (128 ≤ n → Decoded xs old new r n)))
+     ((covered n ≡ false) × (128 ≤ n → Decoded xs old new r n) ×
+      (ascii n ≡ true → Plain xs old.pos → Word xs old new r n)))
 
 unfoldable pub Token : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
-Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → Allowed i →
+Token xs old new r = (i : ℕ) → get_elem? xs old.pos ≡ Some i → Allowed xs old.pos i →
     (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
     OnReturn code view (lex_token src s) (r, new)
 
@@ -84,10 +86,20 @@ compare xs old new r n inside found h i at valid src s same state z path =
               written op s old new r state line.1 (newline src s)
                   (λ room. exact model.Lexer-coded project.lexer-Lexer op new (line.2.0 room src s same state))
                   z (sym (test ∙ eq) ∙ path)
-          | inr name ↦
-              let high : 128 ≤ n = grind only (name.0, found, at, valid) in
-              let eq : route src s a.0 ≡ other src s a.0 = grind only (value, high) in
-              decoded xs old new r n src s a.0 same state value (name.1 high) z (sym (test ∙ eq) ∙ path)
+          | inr name ↦ elim valid [
+              | inl special ↦ absurd (grind only (name.0, found, at, special))
+              | inr start ↦ elim start [
+                  | inl high ↦
+                      let big : 128 ≤ n = grind only (found, at, high) in
+                      let eq : route src s a.0 ≡ other src s a.0 = grind only (value, big) in
+                      decoded xs old new r n src s a.0 same state value (name.1 big) z (sym (test ∙ eq) ∙ path)
+                  | inr low ↦
+                      let first : ascii n ≡ true = grind only (found, at, low.0) in
+                      let eq : route src s a.0 ≡ letter src s a.0 = grind only (value, first) in
+                      word xs old new r n src s a.0 same state value inside (name.2 first low.1)
+                          z (sym (test ∙ eq) ∙ path)
+                ]
+            ]
         ]
     ]
 

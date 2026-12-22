@@ -55,7 +55,7 @@ Prefix xs old mid =
 
 abbrev Ready : List ℕ → ℕ → Type 0
 Ready xs i = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
-    (x : ℕ) × (get_elem? xs j ≡ Some x) × trivia.Allowed x
+    (x : ℕ) × (get_elem? xs j ≡ Some x) × trivia.Allowed xs j x
 
 abbrev pub Covered : List ℕ → State → Type 0
 Covered xs old = (mid : State) → Prefix xs old mid → Ready xs mid.pos

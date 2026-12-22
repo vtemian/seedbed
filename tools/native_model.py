@@ -1805,10 +1805,15 @@ def lex_token(target):
     evidence = dict.fromkeys(("-then-not-starts_number", "-in_err-end", "-in_34", "-then-is_quote",
                               "-in_err-end-2", "-else-starts_name"), "(inr (inr (grind default_tactic)))")
     branches = tuple(evidence)
+    evidence["-then-is_quote"] = """(inr (inr (grind only known.in_default.is,
+        grind only known.after-if-byte-ge97.branch,
+        λ _ plain. absurd (plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value
+            (grind only (known.byte_at.ensures.value, known.is_quote.ensures.value, known.if-is_quote.is))))))"""
     evidence["-in_err-end-2"] = """(inr (inr (grind only known.in_default.is, λ _.
         (grind only (known.starts_name.ensures.model, known.if-starts_name.is),
          known.lex_name-end.result, known.lex_name-end.ensures.model,
-         Err known.in_err-end-2.field-0, known.in_err-end-2.is, (known.end-state, refl)))))"""
+         Err known.in_err-end-2.field-0, known.in_err-end-2.is, (known.end-state, refl)),
+         grind only (known.not-then-byte-ge97.branch, known.not-then-byte-ge65.branch, known.if-byte-eq95.is))))"""
     evidence[""] = """(elim known.after-if-byte-ge48.branch [
         | inl numeric ↦ inr (inr (grind only numeric.after-if-byte-ge48-2.branch))
         | inr rest ↦ elim rest [
@@ -1816,14 +1821,24 @@ def lex_token(target):
             | inr other ↦ elim other [
                 | inl line ↦ inr (inl (grind only line.in_10.is, refl, line.lex_newline.ensures.model))
                 | inr names ↦ inr (inr (elim names [
-                    | inl word ↦ grind only (word.in_default.is, word.after-if-byte-ge97.branch)
+                    | inl word ↦ (grind only word.in_default.is, grind only word.after-if-byte-ge97.branch, λ _ _.
+                        (word.prefix_letter.result, word.prefix_letter.ensures.model,
+                         elim word.if-prefix_letter-ne0.branch [
+                           | inl scan ↦ inr (scan.if-prefix_letter-ne0.is, scan.scan_prefix-quote_at.result,
+                               scan.scan_prefix-quote_at.ensures.model, scan.byte_at.result, scan.byte_at.ensures.model,
+                               grind only (scan.is_quote.ensures.model, scan.if-is_quote.is))
+                           | inr skip ↦ inl skip.if-prefix_letter-ne0.is
+                         ], word.scan_name-end.result, word.scan_name-end.ensures.model,
+                         (word.keyword.result, grind default_tactic, word.keyword.ensures.model,
+                          word.emit-then-byte-eq95.ensures.model, refl)))
                     | inr name ↦ (grind only name.in_default.is, λ _.
                         (grind only (name.starts_name.ensures.model, name.if-starts_name.is),
                          name.lex_name-end.result, name.lex_name-end.ensures.model,
                          Ok name.in_ok-end-2.field-0, name.in_ok-end-2.is,
                          (name.keyword-then-starts_name.result,
                           name.lex_name-end.ensures.progress _ name.in_ok-end-2.is,
-                          name.keyword-then-starts_name.ensures.model, name.emit-then-starts_name.ensures.model, refl)))
+                          name.keyword-then-starts_name.ensures.model, name.emit-then-starts_name.ensures.model, refl)),
+                         grind only (name.not-then-byte-ge97.branch, name.not-then-byte-ge65.branch, name.if-byte-eq95.is))
                   ]))
               ]
           ]
@@ -1894,7 +1909,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
-               "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan")
+               "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
