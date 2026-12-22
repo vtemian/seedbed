@@ -1,5 +1,7 @@
+import Proofs.TypeScript.Lexical.JSDocPath
 import Proofs.TypeScript.Lexical.JsxText
 import Proofs.TypeScript.Lexical.Leading
+import Proofs.TypeScript.Lexical.LineBreak
 import Proofs.TypeScript.Lexical.Symbol
 import Proofs.TypeScript.Lexical.NameToken
 import Proofs.TypeScript.Lexical.NumericLiteral
@@ -147,6 +149,104 @@ theorem jsx_child_lexeme_spec (src : Slice U8) (pos : Usize) :
         specLex, specFlagged, specTokenKind, specFlags, TokenFlags.plain, jsx.specText, specSpan]
     split <;> simp_all
 
+namespace jsdoc
+
+@[step]
+theorem ordinary_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
+    ordinary src pos mode ⦃ r => specLex specFlagged r =
+      Initial.jsdocPathOrdinary (specSource src) pos.val (specMode mode) ⦄ := by
+  unfold ordinary Initial.jsdocPathOrdinary
+  step as ⟨entry, he⟩
+  rw [← he]
+  rcases entry with ⟨items, start⟩ | err <;>
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      specLex, trivia.specLeading]
+  exact lexeme_spec src start .Normal mode
+
+@[step]
+theorem first_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
+    first src pos mode ⦃ r => specLex specFlagged r =
+      Initial.jsdocPathFirst (specSource src) pos.val (specMode mode) ⦄ := by
+  unfold first Initial.jsdocPathFirst
+  step as ⟨entry, he⟩
+  rw [← he]
+  rcases entry with ⟨items, start⟩ | err <;>
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      specLex, trivia.specLeading]
+  step as ⟨result, hr⟩
+  simp only [specGoal] at hr
+  rw [← hr]
+  cases result with
+  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
+  | Ok pair =>
+    obtain ⟨kind, stop, flags⟩ := pair
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, specFlagged]
+    apply WP.spec_bind (Pₘ := fun b => b = (specTokenKind kind == .star))
+    · cases kind <;> rfl
+    rintro _ rfl
+    cases hs : (specTokenKind kind == .star)
+    · simp [specLex, specFlagged]
+    · simp only [ite_true, Bool.true_and]
+      step as ⟨hasBreak, hb⟩
+      simp only [specToken, Token.precedingLineBreak] at hb
+      rw [← hb]
+      cases hasBreak
+      · simp [specLex, specFlagged]
+      · simp only [ite_true]
+        exact ordinary_spec src stop mode
+
+@[step]
+theorem path_end_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
+    path_end src pos mode ⦃ r => specLex (fun q => q.val) r =
+      Initial.jsdocPathEnd (specSource src) pos.val (specMode mode) ⦄ := by
+  unfold path_end Initial.jsdocPathEnd
+  step as ⟨entry, he⟩
+  rw [← he]
+  cases entry with
+  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
+  | Ok pair =>
+    obtain ⟨kind, stop, flags⟩ := pair
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, specFlagged]
+    apply WP.spec_bind (Pₘ := fun b => b =
+      (specTokenKind kind == .comma || specTokenKind kind == .rightBrace || specTokenKind kind == .eof))
+    · cases kind <;> rfl
+    rintro _ rfl
+    split
+    · rfl
+    · exact path_run_spec src stop .Outside
+
+@[step]
+theorem namepath_lexeme_spec (src : Slice U8) (start : Usize) (mode : token.Mode) :
+    namepath_lexeme src start mode ⦃ r => specLex specFlagged r =
+      Initial.jsdocNamepathLexeme (specSource src) start.val (specMode mode) ⦄ := by
+  unfold namepath_lexeme Initial.jsdocNamepathLexeme
+  step as ⟨entry, he⟩
+  simp only [specGoal] at he
+  rw [← he]
+  cases entry with
+  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
+  | Ok pair =>
+    obtain ⟨kind, stop, flags⟩ := pair
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, specLex, specFlagged]
+    apply WP.spec_bind (Pₘ := fun b => b = (specTokenKind kind == .kwModule))
+    · cases kind <;> rfl
+    rintro _ rfl
+    simp only [beq_iff_eq]
+    split
+    · step as ⟨last, hl⟩
+      rw [← hl]
+      cases last <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        specLex, specFlagged, specTokenKind]
+    · rfl
+
+end jsdoc
+
 @[step]
 theorem goal_lexeme_spec (src : Slice U8) (pos start : Usize) (goal : token.Goal) (mode : token.Mode) :
     goal_lexeme src pos start goal mode ⦃ r => specLex specFlagged r =
@@ -154,6 +254,7 @@ theorem goal_lexeme_spec (src : Slice U8) (pos start : Usize) (goal : token.Goal
   unfold goal_lexeme Initial.goalLexeme
   cases goal <;> simp [specGoal, UScalar.eq_equiv]
   case JsxChild => exact jsx_child_lexeme_spec src start
+  case JsdocNamepath => exact jsdoc.namepath_lexeme_spec src start mode
   case JsxAttribute =>
     split
     · step as ⟨entry, he⟩

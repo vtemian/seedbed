@@ -20,6 +20,7 @@ def specGoal : token.Goal → Goal
   | .TaggedTemplateContinuation => .taggedTemplateContinuation
   | .JsxChild => .jsxChild
   | .JsxAttribute => .jsxAttribute
+  | .JsdocNamepath => .jsdocNamepath
 
 open Lean in
 def specTokenKind : token.TokenKind → TokenKind := by
