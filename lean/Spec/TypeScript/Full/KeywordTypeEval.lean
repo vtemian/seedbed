@@ -8,7 +8,8 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {t : Tok
 
 def Leaf.keywordReply {r} (leaf : Leaf r) (src : Source) (ctx : Context) (pos : Nat)
     (t : Token) (noDot : Bool) : Reply Node :=
-  let matched := if t.flags.fixed || t.flags.braced then Reply.fail (.syntaxError t.span.start)
+  let matched := if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then
+      Reply.fail (.syntaxError t.span.start)
     else leaf.hit ctx pos t
   if noDot then
     match scan src t.span.stop .normal ctx.mode with
@@ -24,13 +25,15 @@ theorem typeKeywordLeaf_result {r : Rule} {leaf : Leaf r} (noDot : Bool) (ha : l
   · cases noDot
     · simp [typeKeywordLeaf, Leaf.keywordReply, Leaf.hit, Form.mapWithContext, eval, ha.1, ha.2,
         tok, hs, hk, Derivation.append]
-      by_cases he : t.flags.fixed = true ∨ t.flags.braced = true <;> simp [he]
+      by_cases he : ctx.flags.typeProbe = false ∧ (t.flags.fixed = true ∨ t.flags.braced = true) <;>
+        simp [he]
     · cases hn : scan src t.span.stop .normal ctx.mode with
       | error => simp [typeKeywordLeaf, Leaf.keywordReply, Form.mapWithContext, eval, ha.1, ha.2, tok, hs, hk, hn]
       | ok next =>
         by_cases hd : next.kind = .dot <;> simp [typeKeywordLeaf, Leaf.keywordReply, Leaf.hit,
           Form.mapWithContext, eval, ha.1, ha.2, tok, hs, hk, hn, hd, Derivation.append]
-        by_cases he : t.flags.fixed = true ∨ t.flags.braced = true <;> simp [he]
+        by_cases he : ctx.flags.typeProbe = false ∧ (t.flags.fixed = true ∨ t.flags.braced = true) <;>
+          simp [he]
   · cases noDot <;> simp [typeKeywordLeaf, Form.mapWithContext, eval, ha.1, tok, hs, hk]
 
 def primitiveKeywords := dottedKeywords ++ [voidType]
@@ -106,6 +109,7 @@ theorem keywordType_dotted (d : Nat) {next : Token}
   cases primitiveKeywords.find? (fun x => t.kind == x.token) <;> simp [Leaf.keywordReply, hk, hn, hd]
 
 theorem keywordType_hit {d stop : Nat} {n : Node} {tr : Derivation}
+    (noProbe : ctx.flags.typeProbe = false)
     (hit : run grammar src (d + 1) .keyword_type ctx pos = .hit n stop tr) :
     ∃ t x, scan src pos .normal ctx.mode = .ok t ∧ x ∈ primitiveKeywords ∧
       t.kind = x.token ∧ t.flags.fixed = false ∧ t.flags.braced = false ∧
@@ -124,13 +128,13 @@ theorem keywordType_hit {d stop : Nat} {n : Node} {tr : Derivation}
           (if t.flags.fixed || t.flags.braced then Reply.fail (.syntaxError t.span.start)
            else x.hit ctx pos t) = .hit n stop tr := by
         by_cases hv : t.kind = .kwVoid
-        · exact ⟨.inl hv, by simpa [Leaf.keywordReply, hv] using hit⟩
+        · exact ⟨.inl hv, by simpa [Leaf.keywordReply, hv, noProbe] using hit⟩
         cases hn : scan src t.span.stop .normal ctx.mode with
         | error => simp [Leaf.keywordReply, hv, hn] at hit
         | ok u =>
           by_cases hd : u.kind = .dot
           · simp [Leaf.keywordReply, hv, hn, hd] at hit
-          exact ⟨.inr ⟨u, rfl, hd⟩, by simpa [Leaf.keywordReply, hv, hn, hd] using hit⟩
+          exact ⟨.inr ⟨u, rfl, hd⟩, by simpa [Leaf.keywordReply, hv, hn, hd, noProbe] using hit⟩
       obtain ⟨guard, he⟩ := h
       cases hf : t.flags.fixed <;> cases hb : t.flags.braced <;> simp [hf, hb] at he
       exact ⟨rfl, rfl, guard, he⟩

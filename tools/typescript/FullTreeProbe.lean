@@ -482,11 +482,14 @@ private def expressionTypeCases : IO (Array Json) := do
                 " = x", " ? x:y", ", x", "<<x", "<=x", " x", "\u0085x", "[x]", "!x", "++x", "#x",
                 " import('x')", " import.meta", " import<T>('x')", "+x", "-x", "\n+x", "\n-x",
                 ">x", ">>x", "=x", ">=x", ">>=x", " >=x", "\n>x"]
-  let probe : Body .left_hand_side (Option Delimited) := Initial.opt (.ref .type_arguments_in_expression)
+  let probe : Body .left_hand_side (Option Delimited) := Initial.opt expressionArguments
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
     let inputs := tails.map ("f<T>" ++ ·) ++
       ["f<>()", "f<T,>()", "f<F<T>>(x)", "f<F<T>>x", "f<+1>(x)", "f<n\\u0075mber>+x",
+       "f<n\\u0075mber>(x)", "f<F<n\\u0075mber>>(x)", "f<\\u0074rue>(x)", "f<\\u{61}ny>`x`",
+       "f< /*🍐*/ (n\\u0075mber), T>", "f<\\u{61}ny>-x", "f<F<n\\u0075mber>>+x",
+       "f<n\\u0075mber.X>(x)", "f<F.n\\u0075mber>(x)", "f<\\u{61}ny.X>(x)",
        "f /*🍐*/ < /*π*/ T, A.B<(-1n)>,   > (x)", "f\n<T> (x)", "for (f<T> in y);",
        if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
     for text in inputs do
@@ -494,8 +497,11 @@ private def expressionTypeCases : IO (Array Json) := do
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"
       let ctx := if loop then root.enter .disallowIn else root
-      let .hit result stop tr := Initial.eval src (Initial.run grammar src (ranks.fuel src)) ctx
-          (if loop then 6 else 1) probe | throw (IO.userError text)
+      let reply := Initial.eval src (Initial.run grammar src (ranks.fuel src)) ctx (if loop then 6 else 1) probe
+      if let .fail (.syntaxError p) := reply then
+        cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("start", toJson p)])
+        continue
+      let .hit result stop tr := reply | throw (IO.userError text)
       let args ← match result with
         | none => pure Json.null
         | some a => do

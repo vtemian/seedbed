@@ -40,7 +40,8 @@ theorem thisType_result :
       | .error d => .fail (.lexical d)
       | .ok t =>
         if t.kind ≠ .kwThis then .fail .miss
-        else if t.flags.fixed || t.flags.braced then .fail (.syntaxError t.span.start)
+        else if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then
+          .fail (.syntaxError t.span.start)
         else .hit (Node.inContext ctx t.span .thisType .nil) t.span.stop
           ⟨[t], [⟨.this_type, "this", pos, t.span.stop⟩]⟩ := by
   rw [thisType, typeKeywordLeaf, eval_tag, ite_eq_left (by rfl), eval_mapWithContext]
@@ -48,7 +49,7 @@ theorem thisType_result :
   | error => simp [eval, tok, hs, markReply]
   | ok t =>
     by_cases hk : t.kind = .kwThis
-    · by_cases escaped : t.flags.fixed = true ∨ t.flags.braced = true <;>
+    · by_cases escaped : ctx.flags.typeProbe = false ∧ (t.flags.fixed = true ∨ t.flags.braced = true) <;>
         simp [eval, tok, hs, hk, escaped, markReply]
     · simp [eval, tok, hs, hk, markReply]
 

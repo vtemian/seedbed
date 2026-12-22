@@ -625,12 +625,12 @@ function typeMarks(file, view, node, cover = () => {}) {
   return expected
 }
 
-const missingFollows = new Set(['call', 'template', 'line_break', 'binary', 'boundary', 'miss']
+const missingFollows = new Set(['call', 'template', 'line_break', 'binary', 'boundary', 'miss', 'escaped']
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
   ['f<T>>=x', [1005, 3]], ['f<T>>>=x', [1005, 3]], ['f<T> >=x', [1109, 5]], ['f<T>\n>x', [1109, 5]],
 ])
-for (const { name, text, args, stop, trace, marks } of expressionTypes) {
+for (const { name, text, args, stop, trace, marks, start } of expressionTypes) {
   const file = parse(name, text)
   const view = sourceView(file)
   const ext = name.slice(name.lastIndexOf('.'))
@@ -641,6 +641,12 @@ for (const { name, text, args, stop, trace, marks } of expressionTypes) {
     return ts.forEachChild(n, find)
   }
   const owner = find(file)
+  if (start !== undefined) {
+    assert.ok(owner, text)
+    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.offset(d.start)]), [[1260, start]], text)
+    missingFollows.delete('escaped' + ext)
+    continue
+  }
   if (!owner) {
     const first = fallbackDiagnostics.get(text)
     assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.offset(d.start)]), first ? [first] : [], text)

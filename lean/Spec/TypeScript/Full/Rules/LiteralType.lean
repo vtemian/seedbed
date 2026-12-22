@@ -9,7 +9,9 @@ def typeKeywordLeaf {r} (leaf : Leaf r) (noDot : Bool := false) : Body r Node :=
       .map Prod.fst (.seq (tok leaf.token) (.guard (fun _ t => t.kind != .dot) (.peek .normal)))
     else tok leaf.token
   .tag leaf.label (.mapWithContext (fun ctx t => Node.inContext ctx t.span leaf.kind (leaf.fields t))
-    (.validate (fun _ t => if t.flags.fixed || t.flags.braced then some t.span.start else none) token))
+    (.validate (fun ctx t =>
+      if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then some t.span.start else none)
+      token))
 
 def negativeLiteral (leaf : Leaf .literal_type) : Body .literal_type Node :=
   .tag leaf.label (.mapWithContext (fun ctx (minus, _, t) =>

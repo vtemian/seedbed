@@ -862,8 +862,8 @@ The type probes check complete subtrees, token traces and marks inside
 ordinary declarations, loops and async generators.
 
 `run_keyword_type` reduces the eleven alternatives to one token lookup
-and at most one following scan. `keywordType_hit` requires a plain
-spelling, and `keywordType_dotted` proves that every token except
+and at most one following scan. Outside diagnostic lookahead,
+`keywordType_hit` requires a plain spelling. `keywordType_dotted` proves that every token except
 `void` misses this rule before a dot. `run_literalType_negative`
 identifies the signed literal's two tokens and exact child, or the
 miss or lexical error after the minus. `parenthesizedType_hit` gives
@@ -897,6 +897,16 @@ the original fallback result on a miss, including the trace and errors.
 `typeArgumentsInExpression_angles` relates the split and ordinary scans
 at the same position, including leading trivia. The follow test costs
 at most eight scanner requests beyond the list itself.
+
+`Full.expressionArguments` first tries the ordinary expression probe.
+On a miss it can repeat the probe under `Scope.typeProbe`, which defers
+errors on escaped type keywords. If the list and follow guard then
+succeed, it replays the strict type argument rule for the error only.
+The compiler reports TS1260 for `f<n\u0075mber>(x)` and accepts
+`f<n\u0075mber>+x` as a comparison. `expressionArguments_hit` proves that
+only the first attempt can contribute a successful tree and trace.
+`expressionArguments_typeProbe_requests` excludes recursive retries
+inside diagnostic lookahead.
 
 `Form.numberAhead` skips ordinary trivia and tests the numeric prefix
 without committing a token. It costs one scanner request and leaves

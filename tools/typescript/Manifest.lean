@@ -41,6 +41,7 @@ private def scopeLabel : Scope → String
   | .type => "type"
   | .conditionalBound => "conditionalBound"
   | .conditionalArm => "conditionalArm"
+  | .typeProbe => "typeProbe"
   | .disallowIn => "disallowIn"
   | .allowIn => "allowIn"
   | .expression => "expression"

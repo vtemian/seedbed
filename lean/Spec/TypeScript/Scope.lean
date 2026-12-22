@@ -12,7 +12,7 @@ inductive Scope where
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
   | fieldInitializer | staticBlock
-  | type | conditionalBound | conditionalArm
+  | type | conditionalBound | conditionalArm | typeProbe
   | disallowIn | allowIn | expression | decorator | conditionalTrue
   | strict | ambient | withStatement
   deriving DecidableEq, Repr
@@ -34,6 +34,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .type => { f with yieldContext := false, awaitContext := false }
   | .conditionalBound => { f with yieldContext := false, awaitContext := false, allowConditionalType := false }
   | .conditionalArm => { f with yieldContext := false, awaitContext := false, allowConditionalType := true }
+  | .typeProbe => { f with typeProbe := true }
   | .disallowIn => { f with allowIn := false }
   | .allowIn => { f with allowIn := true }
   | .expression => { f with decorator := false }
@@ -67,6 +68,10 @@ theorem Context.enter_withStatement (ctx : Context) :
 theorem Context.enter_inWithStatement (ctx : Context) (scope : Scope)
     (h : ctx.flags.inWithStatement = true) : (ctx.enter scope).flags.inWithStatement = true := by
   cases scope <;> first | exact h | rfl
+
+theorem Context.enter_typeProbe (ctx : Context) (scope : Scope) :
+    ((ctx.enter .typeProbe).enter scope).flags.typeProbe = true := by
+  cases scope <;> rfl
 
 theorem Context.enter_functionBody (ctx : Context) (kind : FunctionKind) :
     let inner := ctx.enter (.functionBody kind)

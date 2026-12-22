@@ -33,4 +33,13 @@ def canFollowTypeArguments : Body .type_arguments_in_expression Token :=
 def typeArgumentsInExpression : Body .type_arguments_in_expression Delimited :=
   .attempt (.map Prod.fst (.seq expressionTypeList canFollowTypeArguments))
 
+def typeArgumentDiagnostic {r : Rule} : Body r Delimited :=
+  let enabled : Body r Initial.Context := .guard (fun ctx _ => !ctx.flags.typeProbe) .context
+  let retry : Body r Unit := .look (.within .typeProbe (.ref .type_arguments_in_expression))
+  .map (fun (_, _, args) => args)
+    (.seq enabled (.seq retry (.guard (fun _ _ => false) (.ref .type_arguments))))
+
+def expressionArguments {r : Rule} : Body r Delimited :=
+  .choice (.ref .type_arguments_in_expression) typeArgumentDiagnostic
+
 end Spec.TypeScript.Full
