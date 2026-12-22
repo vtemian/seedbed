@@ -1510,6 +1510,12 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def unicode_marker(target):
+    signature = "fn unicode_marker(source: &[u8], range: TextRange) -> Option<Literal>"
+    paths(target, "parser/string", "unicode_marker", signature, "UnicodeMarker", "Marker", "marker_model",
+          (), ("source.now", "range"))
+
+
 def float_mark(target):
     module = "Rattle.seedbed_python.specs.FloatMark"
     file = target / "proofs/Invariants.antt"
@@ -2310,7 +2316,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "PrefixEnd", "PrefixHas", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
+               "FloatMark", "PrefixEnd", "PrefixHas", "UnicodeMarker",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2387,6 +2394,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     float_mark(target)
     prefix_end(target)
     prefix_has(target)
+    unicode_marker(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)

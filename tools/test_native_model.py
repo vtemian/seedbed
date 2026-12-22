@@ -991,6 +991,17 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.prefix_end-end.result known.loop-index.index known.loop-index.invariant.1", body)
         self.assertIn("known.prefix_has.result known.prefix_has.ensures.model", proof)
 
+    def test_unicode_marker_uses_the_original_source_and_token_range(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        native_model.unicode_marker(self.root)
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", source.read_text()).split())
+        self.assertIn("unicodemarker.Marker source.now range result", source.read_text())
+        self.assertIn("unicode_marker-returns-clause-model known = marker_model known.args.source.now known.args.range _",
+                      self.lib.read_text())
+
     def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)

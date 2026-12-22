@@ -1645,6 +1645,11 @@ of bytes. Each step reads only within the letter prefix and exits on
 the first matching byte. The `string_kind` proof specializes the search
 to `b` and `B`. A match selects `Bytes` and a miss selects `Str`.
 
+`linked/UnicodeMarker.antt` compares the optional marker produced by
+`unicode_marker` on arbitrary ranges. Only a lowercase `u` at the
+start yields a one-byte `Str` literal. The test ignores the end of
+the range and returns no marker if the start is past the last byte.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
