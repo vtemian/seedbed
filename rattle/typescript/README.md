@@ -2950,6 +2950,14 @@ clauses and bases. Each loop uses its own token-start progress test.
 Reversing the import lookahead after `implements` or returning 1005
 instead of 1109 for an invalid follower after a comma failed verification.
 
+[MemberPrediction](specs/MemberPrediction.antt) constructs class and
+type member lookahead with a shared scan over modifiers. Each step reads
+a later token, and the two modes have different stopping conditions.
+[MemberKeyDriver](specs/MemberKeyDriver.antt) decides index signatures
+and accessor names, including the case where the default already equals
+the accessor kind. Reversing the class modifier test or dropping `]`
+after an optional index name failed verification.
+
 The conditional theorem `settled` derives assignment, function and
 JSX evaluation. Its four remaining inputs cover type expressions,
 chains, classes and type declarations. These must cover errors
