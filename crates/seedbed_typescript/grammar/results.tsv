@@ -2,9 +2,12 @@ rule	result
 accessor_check	check
 accessor_signature	node
 additive	node
+ambient_check	check
 ambient_module	node
+ambient_module_check	check
 amd_directive	file
 angle_check	check
+angle_list	check
 annotation	node
 argument	node
 arguments	delimited
@@ -19,6 +22,7 @@ assignment_expression	node
 assignment_operator	node
 assignment_target	check
 async_arrow_head	node
+attribute_check	check
 attribute_entry	node
 auto_accessor	node
 automatic_semicolon	terminator
@@ -107,6 +111,7 @@ function_expression	node
 function_type	node
 generator_check	check
 generic_arrow_head	delimited
+generic_parameter	check
 get_accessor	node
 global_augmentation	node
 heritage_check	check
@@ -120,8 +125,10 @@ identifier_part	lexical
 identifier_reference	node
 identifier_start	lexical
 if_statement	node
+import_argument	check
 import_attributes	node
 import_clause	node
+import_clause_check	check
 import_declaration	node
 import_equals_declaration	node
 import_head	node
@@ -129,6 +136,7 @@ import_specifier	node
 import_type	node
 import_type_attributes	node
 import_type_body	node
+index_check	check
 index_parameters	delimited
 index_signature	node
 infer_type	node
@@ -201,6 +209,7 @@ module_attributes	node
 module_block	node
 module_declaration	node
 module_export_name	node
+module_placement	check
 module_reference	node
 module_specifier	node
 multi_line_comment	lexical
@@ -211,6 +220,7 @@ named_imports	node
 named_signature	node
 named_tuple_member	node
 namespace_body	node
+namespace_check	check
 namespace_export	node
 namespace_export_declaration	node
 namespace_import	node
@@ -238,6 +248,7 @@ parenthesized_head	delimited
 parenthesized_type	node
 postfix_type	node
 pragma	file
+predicate_check	check
 primary_expression	node
 primary_type	node
 private_check	check
@@ -262,6 +273,7 @@ regexp_literal	lexical
 relational	node
 remap	node
 reparse_module	file
+reserved_type_name	check
 rest_binding	node
 rest_parameter	node
 rest_pattern	check
@@ -309,6 +321,7 @@ throw	check
 throw_statement	node
 trivia	lexical
 try_statement	node
+tuple_check	check
 tuple_element	node
 tuple_element_type	node
 tuple_type	node
@@ -320,12 +333,14 @@ type_arguments	delimited
 type_arguments_in_expression	delimited
 type_assertion	node
 type_close	lexical
+type_context	check
 type_literal	node
 type_member	node
 type_member_list	items
 type_member_terminator	terminator
 type_open	lexical
 type_operator	node
+type_operator_check	check
 type_or_predicate	node
 type_parameter	node
 type_parameters	delimited
