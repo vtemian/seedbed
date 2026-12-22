@@ -185,8 +185,8 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 964 alternatives across 322 rules, including lexical and file operations
-and 48 later syntax checks.
+tracks 1008 alternatives across 333 rules, including lexical and file operations
+and 92 later syntax checks.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -212,6 +212,28 @@ non-simple parameter check uses the decoded directive and reports both the
 parameter and the directive. The parameter comes first in source order.
 The JSX attribute check compares both parts of namespaced names, skips spread
 attributes and stops at the first duplicate or empty initializer in each tag.
+
+`Full.assignmentPath` follows a target through array and object patterns,
+parentheses and non-null assertions. `Full.Node.referenceBase` also unwraps
+type assertions and `satisfies` when testing a write target. A property access
+on a grouped optional chain can be assigned. An access still on the same
+optional chain cannot. `Full.nearestContainer` skips arrows for `new.target`
+and keeps them for top-level await checks. A `super` property access can
+cross an arrow. A `super()` call cannot.
+
+The object checks compare names only in literals. In a pattern, two properties
+can bind the same key to different targets. A getter and a setter may share a
+name. Compare decoded identifiers and quoted names in UTF-16. Computed keys
+include literal strings, templates without substitutions and signed numbers.
+Resolving an identifier's type to a singleton key requires semantic information.
+
+`Full.NumberKey.read` reuses the lexical number reader. It rounds an exact
+ratio to binary64 in units of 2⁻¹⁰⁷⁴ and searches for the shortest decimal
+that rounds to that value. It retains 1100 significant decimal digits and
+whether any discarded digit was nonzero. Even halfway points between
+subnormals need at most 1075 fractional digits. The domain theorem relates
+the reader to `replayNumber`. The conversion itself is tested against the
+compiler scanner and parsed property names by `probe_number_keys.mjs`.
 
 The full JSX rules read an opening tag once. The head ends at the end of the attributes.
 The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
