@@ -13,7 +13,7 @@ private theorem registered (r : Rule) : registeredAt r = true := by
 theorem checkAlternatives_complete (r : Rule) (a : Alternative r)
     (h : Initial.resultKind r = .check) : (r, a.val) ∈ checkAlternatives := by
   have hr := registered r
-  rw [registeredAt, if_pos h] at hr
+  rw [registeredAt, ite_eq_left h] at hr
   exact of_decide_eq_true (List.all_eq_true.mp hr a (Rule.complete r a))
 
 theorem checkAlternatives_exact (r : Rule) (a : Alternative r) :

@@ -63,7 +63,7 @@ theorem reach_of_checked (valid : ∀ t, checkAt g start keep parent depth t = t
     · subst t
       exact .root
     have h := valid t
-    rw [checkAt, if_pos ht, if_neg root] at h
+    rw [checkAt, ite_eq_left ht, ite_eq_right root] at h
     obtain ⟨hp, rest⟩ := Bool.and_eq_true_iff.mp h
     obtain ⟨hlt, edge⟩ := Bool.and_eq_true_iff.mp rest
     have smaller : depth (parent t) < n := hn ▸ of_decide_eq_true hlt

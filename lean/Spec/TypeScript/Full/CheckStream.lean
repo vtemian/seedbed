@@ -66,7 +66,8 @@ theorem streamChecks_correct (checks : List SyntaxCheck) (env : CheckEnv) (root 
     streamChecks checks env root = firstIssue (candidates checks env root) := by
   calc
     _ = (candidates checks env root).foldl recordIssue none := by
-      simp only [candidates, List.foldl_flatMap, List.foldl_filterMap, streamChecks, visitBest]
+      simp only [candidates, List.foldl_flatMap, List.foldl_filterMap, streamChecks]
+      rfl
     _ = _ := fold_issues _ none
 
 end Spec.TypeScript.Full
