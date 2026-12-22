@@ -5,6 +5,7 @@ use crate::parser::precedence;
 use crate::{Diagnostic, Node, parse};
 
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
+ghost { use Rattle.seedbed_typescript.specs.ViewCheck as recursive };
 ghost { use Rattle.seedbed_typescript.specs.TreeMeaning as meaning };
 ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
 ghost { use Rattle.seedbed_typescript.specs.Forest as forest };
@@ -85,6 +86,7 @@ fn spans(nodes: &[Node], size: usize) -> bool
 #[total]
 pub fn check(nodes: &[Node], size: usize) -> bool
     ensures { (result ≡ true) ↔ tree.File nodes.now size }
+    ensures recursive { (result ≡ true) ↔ recursive.Checked nodes.now size }
 {
     let count = nodes.len();
     if count < 2 || !spans(nodes, size) {

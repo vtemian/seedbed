@@ -16,7 +16,7 @@ pub data Body : View → Type 0 where
 abbrev blank : Node
 blank = record { kind = 0; start = 0; end = 0; first = 0 }
 
-found : {xs : List Node} {hi : ℕ} → 0 < hi → hi ≤ length xs →
+pub found : {xs : List Node} {hi : ℕ} → 0 < hi → hi ≤ length xs →
     get_elem? xs (hi - 1) ≡ some (rootAt xs hi)
 found {xs} p q = get_elem?-eq-get_or xs blank (grind only (p, q))
 
@@ -44,9 +44,10 @@ Tree xs size =
     (start : ℕ) × (stmts : View) × Body stmts × Means xs 0 (length xs) (FileView start size stmts) ×
     ((other : View) → Means xs 0 (length xs) other → other ≡ FileView start size stmts)
 
-pub decode : {xs : List Node} {size : ℕ} → Valid xs size → Roots xs 0 → Tree xs size
-decode {xs} {size} file roots =
-    let statements = body file roots.1 in
+pub assemble : {xs : List Node} {size : ℕ} {stmts : View} →
+    Valid xs size → Means xs 0 (length xs - 2) stmts →
+    Means xs 0 (length xs) (FileView (rootAt xs (length xs)).start size stmts)
+assemble {xs} {size} {stmts} file pre =
     let i = length xs - 2 in
     let j = length xs - 1 in
     let root = rootAt xs (length xs) in
@@ -56,15 +57,19 @@ decode {xs} {size} file roots =
     let source = found {xs = xs} {hi = length xs} (grind only (file.0)) (grind) in
     let last : get_elem? xs i ≡ some eof = grind only (found {xs = xs} {hi = j} (grind only (file.0)) (grind)) in
     let frame = file.2 root eof source last in
-    let tail : Means xs 0 (suc i) (add statements.0 eof.kind eof.start eof.end nil) =
+    let tail : Means xs 0 (suc i) (add stmts eof.kind eof.start eof.end nil) =
         snoc {n = eof} last lower (grind) (grind only (frame.6))
-            (rw frame.6 statements.2) (rw frame.6 empty) in
-    let children : Means xs root.first j (add statements.0 1 size size nil) =
+            (rw frame.6 pre) (rw frame.6 empty) in
+    let children : Means xs root.first j (add stmts 1 size size nil) =
         grind only (tail, frame, file.0) in
     let all = snoc {lo = 0} {n = root} {siblings = nil} source upper (grind) (grind only (frame.1)) (rw frame.1 empty) children in
-    let full : Means xs 0 (length xs) (FileView root.start size statements.0) =
-        grind only (all, file.0, frame) in
-    (root.start, statements.0, statements.1, full, λ _ d. unique d full)
+    grind only (all, file.0, frame)
+
+pub decode : {xs : List Node} {size : ℕ} → Valid xs size → Roots xs 0 → Tree xs size
+decode {xs} file roots =
+    let statements = body file roots.1 in
+    let full = assemble file statements.2 in
+    ((rootAt xs (length xs)).start, statements.0, statements.1, full, λ _ d. unique d full)
 
 abbrev pub Interpreted : ℕ → Output → Type 0
 Interpreted size out = (xs : List Node) → out ≡ Ok xs → Tree xs size

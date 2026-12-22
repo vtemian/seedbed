@@ -2245,6 +2245,15 @@ condition on overlap with the right operand broke this reconstruction.
 The definition of checked acceptance below needs no premise that the array
 passed the row checks.
 
+For arbitrary node arrays, the `recursive` postcondition of `check` gives
+equivalence with [ViewCheck.Checked](specs/ViewCheck.antt). The forward
+direction uses the source-file root’s child layout and removes the last
+child to obtain the body forest. It allows arbitrary body kinds here.
+The statement classification comes from parsing. Weakening EOF start
+equality to an upper bound broke both checker results. The same change
+to EOF end still verified because the start is already the source length
+and all spans are ordered and bounded.
+
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
 a successful grammar run between the corresponding parser states. Its final
