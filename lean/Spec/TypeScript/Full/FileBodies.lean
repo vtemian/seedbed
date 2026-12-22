@@ -63,19 +63,35 @@ private def fileLabel (kind : FileKind) (src : Source) : Option (Alternative .so
 private def amdModule := "/// <amd-module name='a'/>"
 private def amdDependency := "/// <amd-dependency path='b'/>"
 
+private def pragmaBody : FileBody :=
+  ⟨.pragma, pragmaLabel, ["/// <reference />", amdModule, amdDependency],
+    by intro mode; cases mode <;> decide +kernel⟩
+
+private def referenceBody : FileBody :=
+  ⟨.reference_directive, referenceLabel,
+    ["/// <reference no-default-lib='true'/>", "/// <reference types='a'/>",
+     "/// <reference lib='b'/>", "/// <reference path='c'/>", "/// <reference />"],
+    by intro mode; cases mode <;> decide +kernel⟩
+
+private def amdBody : FileBody :=
+  ⟨.amd_directive, amdLabel, [amdModule, amdDependency],
+    by intro mode; cases mode <;> decide +kernel⟩
+
+private def indicatorBody : FileBody :=
+  ⟨.external_module_indicator, indicatorLabel,
+    ["export {};", "import.meta;", "import('a');"],
+    by intro mode; cases mode <;> decide +kernel⟩
+
+private def reparseBody : FileBody :=
+  ⟨.reparse_module, reparseLabel, ["x;await(x);export {};", "await(x);export {};"],
+    by intro mode; cases mode <;> decide +kernel⟩
+
+private def sourceBody : FileBody :=
+  ⟨.source_file, fileLabel, ["await(x);", "await(x);export {};"],
+    by intro mode; cases mode <;> decide +kernel⟩
+
 def fileBodies : List FileBody :=
-  [⟨.pragma, pragmaLabel,
-      ["/// <reference />", amdModule, amdDependency], by intro mode; cases mode <;> decide +kernel⟩,
-   ⟨.reference_directive, referenceLabel,
-      ["/// <reference no-default-lib='true'/>", "/// <reference types='a'/>",
-       "/// <reference lib='b'/>", "/// <reference path='c'/>", "/// <reference />"],
-      by intro mode; cases mode <;> decide +kernel⟩,
-   ⟨.amd_directive, amdLabel, [amdModule, amdDependency], by intro mode; cases mode <;> decide +kernel⟩,
-   ⟨.external_module_indicator, indicatorLabel,
-      ["export {};", "import.meta;", "import('a');"], by intro mode; cases mode <;> decide +kernel⟩,
-   ⟨.reparse_module, reparseLabel,
-      ["x;await(x);export {};", "await(x);export {};"], by intro mode; cases mode <;> decide +kernel⟩,
-   ⟨.source_file, fileLabel, ["await(x);", "await(x);export {};"], by intro mode; cases mode <;> decide +kernel⟩]
+  [pragmaBody, referenceBody, amdBody, indicatorBody, reparseBody, sourceBody]
 
 def fileAlternatives : List (Rule × String) :=
   fileBodies.flatMap fun b => b.rule.choices.map fun a => (b.rule, a.val)
