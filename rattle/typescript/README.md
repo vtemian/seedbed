@@ -119,6 +119,15 @@ For both expressions the [grammar](specs/JumpRules.antt) allows `in`
 even in a function inside a `for` initializer and restores the surrounding
 context on success.
 
+[SignatureLists](specs/SignatureLists.antt) constructs the ordered
+children of any successful generic list or parameter list, given an
+initial forest of rows. The former contains only type parameters (169)
+and the latter only parameters (170). This includes bracketed index
+signatures and lists with trailing commas. The child kinds alone leave
+the span endpoints free. The encoding proof fixes the actual spans
+when constructing each list. Reversing the endpoints there or changing
+the required child kind to decorator (171) failed verification.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
@@ -233,17 +242,33 @@ receiver cases. All 254 now match in the main suite. Reversing the line
 break test or removing the tagged template exception broke the proofs.
 Leaving the row index unchanged broke the termination proof.
 
-The last full verified run below is at `d5f51a38`. All 31 Rattle unit tests passed
+The main suite includes 101 adjacent-root cases and 70 attribute
+cases in TSX. [Prediction](specs/Prediction.antt) excludes a closing
+slash before classifying a second opening angle. The 94 unary cases
+exercise a separate [required operand](specs/UnaryRules.antt) rule.
+For `x = +<1/>;` the parser starts JSX after the plus and reports
+1003 at byte 6. Without the plus it reports 1109 at the angle.
+There are also 112 cases for `in` in jump statements. Before the
+context fix the binary matched 62 of them.
+
+An additional 320 arrow cases exercise `await` and `yield` in parameter
+defaults inside ordinary, async and generator functions. The binary
+at `2fcd657d` matched 208. The [signature rule](specs/ArrowRules.antt)
+now enters the arrow's own async context and clears the generator flag
+for parameters. Generic parameters and return annotations use the outer
+context. Restoring the outer generator flag too early broke two proofs.
+
+The last full verified run below is at `2fcd657d`. All 31 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 10,043 | 8,698 | 18,741/18,741 | 18,741/18,741 |
+| Fixtures and generated cases | 10,222 | 8,896 | 19,118/19,118 | 19,118/19,118 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 10,470 | 9,307 | 19,777/19,777 | 19,777/19,777 |
+| Total | 10,649 | 9,505 | 20,154/20,154 | 20,154/20,154 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2251,14 +2276,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d5f51a38` matched 10 of 18, outside the table above.
+The verified build at `2fcd657d` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d5f51a38` matched 23 of 30, including all
+The verified build at `2fcd657d` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2268,7 +2293,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d5f51a38` matched 216 of 224 first diagnostics.
+The verified build at `2fcd657d` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -3198,19 +3223,20 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.299 | 18.889 | 1.169 | 20.063 | 38.567 | 328.739 |
-| 2 | 8.286 | 18.928 | 1.179 | 20.099 | 39.175 | 313.891 |
+| 1 | 8.949 | 19.184 | 1.189 | 20.398 | 43.848 | 348.513 |
+| 2 | 8.478 | 18.997 | 1.169 | 20.098 | 40.171 | 322.064 |
 
-For `d5f51a38` the first run varied from 312.00 to 343.94 ms for
-TypeScript and 19.98 to 20.20 ms for Rattle checked parsing. The two
-runs used the same three optimized binaries. Their SHA-256 digests are
-listed below.
+For `2fcd657d` the first run varied from 284.02 to 377.63 ms for
+TypeScript and 20.04 to 30.50 ms for Rattle checked parsing. The two
+runs used the same three optimized binaries. A separate proof check
+shared the container during part of the first run. Their SHA-256 digests
+are listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
-| tree | `b877aa73a08557d026055c1a68ac0670fdf81da5c8e4d0c94b51d1a8fba38c10` |
-| bench | `13b63634adc9b0cfc7acd77e60385eb6ff564c0d2d2ea3dc93aaacc1da9688a9` |
+| tree | `b5aed8558788d9ad69ab4b84c8128e81d1cfa90882a826ce403c37007ab576e5` |
+| bench | `0266a68d6e6ff2329f888c8ef413f392007e9264fdc194251abdd18ba4db67d8` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -3292,8 +3318,8 @@ for four additional matches in the generic recovery suite. The main
 suite includes 20 variations of omitted arguments and 37 controls for
 the difference between a closing slash, division and block comments.
 
-These nine probes first disagreed at `c3d64a1c`. The `super`, private
-name, dot and U+FFFD examples now match in the main suite. The table preserves
+These nine probes first disagreed at `c3d64a1c`. Eight now match in
+the main suite. The tagged template still differs. The table preserves
 the earlier results, with the first diagnostic code and zero-based byte
 offset. The newline and U+FFFD below denote actual source characters.
 
