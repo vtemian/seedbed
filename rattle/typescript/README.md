@@ -195,17 +195,17 @@ Ten further cases combine markers with identifier statements and earlier
 scanner errors. Before both changes, the verified binary disagreed on 14
 of the 27 first-diagnostic or tree comparisons.
 
-The last full verified run below is at `6ee690b8`. All 28 Rattle unit tests passed
-on a separate run with the Bazel test result cache disabled. The executable hashes
-match `b574c96d` after the changes to contracts and proofs.
+The last full verified run below is at `6c0a795d`. All 30 Rattle unit tests passed
+on a separate run with the Bazel test result cache disabled. The benchmark section
+records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 9,749 | 8,412 | 18,161/18,161 | 18,161/18,161 |
+| Fixtures and generated cases | 9,921 | 8,509 | 18,430/18,430 | 18,430/18,430 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 10,176 | 9,021 | 19,197/19,197 | 19,197/19,197 |
+| Total | 10,348 | 9,118 | 19,466/19,466 | 19,466/19,466 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -395,6 +395,15 @@ disagreed on 153.
 The 480 enum cases cover every keyword as a possible name, computed and
 literal keys, bad separators, truncated lists and member expressions inside
 async functions and generators. The binary at `9810ec58` disagreed on 220.
+The 68 `super` cases include 16 accepted forms and 52 syntax errors in
+TS and TSX. At `1ff86084` the parser disagreed on 46. Outside constructor
+mode the [grammar](specs/AtomStart.antt) requires a type argument probe
+after `super` followed by `<`. A successful probe gives 2754 at the end
+of `super`, a negative probe gives 1034 unless a lexical error takes
+priority, and a failed probe propagates its diagnostic.
+[SuperProof](specs/SuperProof.antt) derives agreement from the probe
+result. The cases include trivia between `super` and the angle and
+calls on properties of `super`.
 The 413 meta-property cases exercise all keywords, private names,
 missing names and ordinary private property access after a meta-property.
 The binary at `50f288aa` disagreed on 40.
@@ -2198,14 +2207,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `6ee690b8` matched 10 of 18, outside the table above.
+The verified build at `6c0a795d` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `6ee690b8` matched 23 of 30, including all
+The verified build at `6c0a795d` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2215,7 +2224,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `6ee690b8` matched 212 of 224 first diagnostics.
+The verified build at `6c0a795d` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -3145,19 +3154,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 11.522 | 22.343 | 1.380 | 25.920 | 45.172 | 440.328 |
-| 2 | 10.968 | 23.369 | 1.351 | 23.955 | 45.920 | 416.397 |
+| 1 | 8.403 | 19.350 | 1.202 | 20.520 | 39.946 | 335.600 |
+| 2 | 8.429 | 19.304 | 1.206 | 20.236 | 40.352 | 320.962 |
 
-For `6ee690b8` the first run varied from 336.97 to 476.01 ms for
-TypeScript and 23.67 to 30.71 ms for Rattle checked parsing. The two
+For `6c0a795d` the first run varied from 307.71 to 363.37 ms for
+TypeScript and 20.33 to 20.63 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
-| tokens | `3fea7e450c738cf5a33dec156735dea2c583c6b121389f7f969aa6cd1825a51d` |
-| tree | `922477ba9c86df71dee43c91b5157216d56fceaa36f64756352dc6474c408c6d` |
-| bench | `4b26c132a1e0bf36c2e7d1c9e59cd7997dcda741b60ee33847501c88a259badb` |
+| tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
+| tree | `74712eaaf4174284ce7d9e60958d9e06b76b7fb25e890703c725cd9eb0bd9a84` |
+| bench | `c8fdccf15d149cd31299adb0f12f91bc67fef895d81887307896b32185acdffa` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -3237,11 +3246,12 @@ If a name followed by `>` remains and there is no later `<`, it reports
 17008 at the tag name. Other forms of recovery can still affect which
 diagnostic sorts first in the compiler.
 
-Nine additional negative probes at `c3d64a1c` are outside the main and
-recovery totals. Each entry gives the first diagnostic code and zero-based
-byte offset. The newline and U+FFFD below denote actual source characters.
+These nine probes first disagreed at `c3d64a1c`. Both `super` examples
+and the U+FFFD example now match in the main suite. The table preserves
+the earlier results, with the first diagnostic code and zero-based byte
+offset. The newline and U+FFFD below denote actual source characters.
 
-| Input | TypeScript 5.9.3 | Verified parser |
+| Input | TypeScript 5.9.3 | Parser at `c3d64a1c` |
 | --- | --- | --- |
 | `x = super<T>();` | 2754 at 9 | Accepted |
 | `x = super<1;` | 1034 at 9 | Accepted |
