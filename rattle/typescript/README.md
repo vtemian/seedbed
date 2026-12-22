@@ -2778,6 +2778,21 @@ the smaller assignment-expression evaluations. AnTT rejected using
 `=` in place of the options colon, starting the external reference at
 the argument, and treating `type` as the deferred phase.
 
+[ExportDriver](specs/ExportDriver.antt) constructs assignments,
+namespace exports, lists and reexports under the assignment hypothesis.
+It proves that success restores the enclosing async context. AnTT rejected
+leaving the context enabled.
+
+[ModifierPrediction](specs/ModifierPrediction.antt) decides the
+declaration and member cases, including `export default`, `const enum`
+and static blocks. [DecoratorDriver](specs/DecoratorDriver.antt) derives
+the depth bound for the decorated chain from consumption of `@`.
+[ModifierDriver](specs/ModifierDriver.antt) uses smaller chain evaluations
+to construct the modifier list and the four flags used by declarations.
+Changing the line-break test, parsing a decorator in ordinary chain mode,
+or advancing to phase three after the first modifier and decorator
+failed verification.
+
 The conditional theorem `settled` now needs individual assignment
 expressions, variable bindings and declarations. Declarations are the
 only remaining statement branch. The statement and required-body calls below
