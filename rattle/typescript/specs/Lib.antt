@@ -460,6 +460,7 @@ pub mod SuffixDriver
 pub mod ClassExpressionDriver
 pub mod PrimaryValueDriver
 pub mod PrimaryDriver
+pub mod ChainDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

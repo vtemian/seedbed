@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod ChainDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, issue
+from Rattle.seedbed_typescript.specs.Roots use Builds, Left
+from Rattle.seedbed_typescript.specs.ChainRules cap use Chain, ChainCalls, begin, more, failed, rejected, stalled, done
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chain as Answer, Chains
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.ExpressionDriver cap use methods, expressions
+from Rattle.seedbed_typescript.specs.PrimaryValueDriver cap use Result
+from Rattle.seedbed_typescript.specs.PrimaryDriver cap use total as primary
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.SuffixDriver cap as suffix
+
+abbrev Open : Bool → Bool → Bool → Parser → Parser → Type 0
+Open ctor h deco a p =
+    (pre : Chain ctor h deco a false p (Ok tt)) × ((g : Goal) → Need (ChainCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 3 p × Builds Left a p
+
+stop : (ctor h deco : Bool) (a p : Parser) → Open ctor h deco a p →
+    suffix.Stop (mark a) ctor h deco p → Answer ctor h deco a
+stop ctor true deco a p pre (opt, q, x, f, tail, calls, step, _) =
+    let m = mark a in
+    let row = frame.append cap m 234 x in
+    let full = frame.compose a p x pre.2 step in
+    (close m 234 x, Ok tt, node (done pre.0 f tail refl)
+        (λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ calls g r ]),
+        frame.wrap cap 234 a x m full, λ _.
+            (λ _. (grind only (full.0.2, row.2), row.1.0, rw row.1.1 (grind)), λ _. row.1))
+stop ctor false deco a p pre (opt, q, x, f, tail, calls, step, restore) =
+    (x, Ok tt, node (done pre.0 f tail refl)
+        (λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ calls g r ]),
+        frame.compose a p x pre.2 step, λ _.
+            (λ plain. rw (restore plain refl) pre.4, λ eq. absurd (grind only (eq))))
+
+loop : (n : ℕ) (ctor h deco : Bool) (a p : Parser) → Open ctor h deco a p → Inputs (cost cap 9 a) →
+    length p.source.now < p.token.start + n → Answer ctor h deco a
+loop zero _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+loop (suc n) ctor h deco a p pre inputs bound =
+    let lower = narrow (cost cap 9 a) (cost cap 8 p) (grind only ((pre.2.3 refl).0)) inputs in
+    let d = suffix.total (mark a) ctor h deco p (pre.3.0, grind only (pre.3.1)) lower in
+    elim d [
+      | inr end ↦ stop ctor h deco a p pre end
+      | inl (b, Err e, bad, calls, tail, _) ↦
+          (b, Err e, node (rejected pre.0 bad) (λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ calls g r ]),
+              frame.compose a p b pre.2 tail, λ ok. absurd (grind only (ok)))
+      | inl (b, Ok _, next, calls, step, built) ↦
+          let full = frame.compose a p b pre.2 step in
+          let ready : Ready cap 3 b = frame.after p b pre.3 step (grind only (bound)) in
+          let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (bound) in
+          elim progress [
+            | inr stuck ↦
+                (b, Err (issue b.token 1128), node (stalled pre.0 next stuck refl)
+                    (λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ calls g r ]),
+                    frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))),
+                    λ ok. absurd (grind only (ok)))
+            | inl lt ↦
+                let shape : Builds Left a b =
+                    (grind only (pre.2.0.2, (built refl).2), (built refl).0, (built refl).1) in
+                loop n ctor h deco a b
+                    (more pre.0 next lt, λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ calls g r ], full, ready, shape)
+                    inputs (grind only (bound, lt, step.0.0))
+          ]
+    ]
+
+start : (ctor h deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 9 a) →
+    Result ctor deco a → Answer ctor h deco a
+start ctor h deco a _ _ (b, Err e, d, tail, _) =
+    (b, Err e, node (failed d.0 tail.0) d.1, tail, λ ok. absurd (grind only (ok)))
+start ctor h deco a cur inputs (p, Ok _, d, step, built) =
+    let first = (built refl).0 in
+    let ready : Ready cap 3 p = frame.after a p cur step (grind only (cur.1)) in
+    let prefix : Chain ctor h deco a false p (Ok tt) = begin d.0 step.0 first (built refl).1 (step.3 refl).0 in
+    loop (suc (length p.source.now)) ctor h deco a p
+        (prefix, d.1, step, ready, (first.0, first.1, inl first.2)) inputs (grind only (cur.1))
+
+pub total : (ctor h deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 9 a) → Answer ctor h deco a
+total ctor h deco a cur inputs =
+    let lower = narrow (cost cap 9 a) (cost cap 8 a) (grind only (cur.1)) inputs in
+    start ctor h deco a cur inputs (primary ctor deco a cur lower)
+
+pub chains : (n : ℕ) → Statements n → Entries n → Chains n
+chains zero _ _ = λ _ _ _ _ _ lt. absurd (grind only (lt))
+chains (suc n) statements entries =
+    let s : Statements n = λ p r lt. statements p r (grind only (lt)) in
+    let t : Entries n = λ mode p r lt. entries mode p r (grind only (lt)) in
+    let c = chains n s t in
+    let inputs : Inputs n = (s, methods n (s, t, c) (expressions n (s, t, c))) in
+    λ ctor h deco a cur lt.
+        total ctor h deco a cur (narrow n (cost cap 9 a) (grind only (lt)) inputs)

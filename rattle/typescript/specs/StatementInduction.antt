@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.DispatchAt cap use
 from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, Types, narrow
 from Rattle.seedbed_typescript.specs.ClassDriver cap use classes
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
+from Rattle.seedbed_typescript.specs.ChainDriver cap use chains
 from Rattle.seedbed_typescript.specs.ExpressionDriver cap use expressions, methods
 from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
@@ -88,12 +89,14 @@ extend n children other =
         (inputs n (cost cap 1 a) (grind only (lt)) children other))
 
 abbrev pub Components : ℕ → Type 0
-Components n = Expressions n × Chains n × Types n
+Components n = Expressions n × Types n
 
 pub complete : (n : ℕ) → Children n → Components n → Other n
 complete n children d =
-    let below = expressions n (children.0, entries n d.0, d.1) in
-    (below, d.0, d.1, d.2)
+    let types = entries n d.0 in
+    let calls = chains n children.0 types in
+    let below = expressions n (children.0, types, calls) in
+    (below, d.0, calls, d.1)
 
 abbrev pub Remaining : Type 0
 Remaining = (n : ℕ) → Children n → Components n

@@ -2967,11 +2967,36 @@ heritage and the member loop. Enabling async context in a field initializer,
 disabling it in a static block or omitting the exported-class context
 during heritage parsing each broke verification.
 
-The conditional theorem `settled` derives assignment, function, JSX
-and class evaluation. Its three remaining inputs cover type expressions,
-chains and type declarations. These must cover errors
-as well as successes. The statement and required-body calls below the
-current induction bound are available when constructing them.
+[RegexDriver](specs/RegexDriver.antt) constructs the rescan for a slash
+in expression position. [TemplateTokenDriver](specs/TemplateTokenDriver.antt)
+handles retries for tagged templates and rescans at a closing brace.
+[TemplateLoopDriver](specs/TemplateLoopDriver.antt) measures the remaining
+source at each substitution. [TemplateDriver](specs/TemplateDriver.antt)
+supplies an expression sequence or a type entry and restores the surrounding
+context. Reversing the initial cursor inequality failed verification.
+
+[ObjectDriver](specs/ObjectDriver.antt) constructs spread properties, fields,
+shorthand assignments, methods and accessors. [ItemsDriver](specs/ItemsDriver.antt)
+uses that proof for objects and proves when a comma can denote an omitted
+array element. Changing the Rattle implementation to emit a spread node
+instead failed the tree proof. [ProbeDriver](specs/ProbeDriver.antt)
+proves rollback on a rejected type argument trial under the depth bound.
+[TailDriver](specs/TailDriver.antt) and [SuffixDriver](specs/SuffixDriver.antt)
+use this result to separate a growing suffix, a stop and an error.
+
+[PrimaryDriver](specs/PrimaryDriver.antt) handles the starting token,
+including contextual names, nested constructors and class expressions.
+[ChainDriver](specs/ChainDriver.antt) combines the starting tree with
+successive suffixes. A continuing step must advance the token start.
+A successful ordinary stop restores the parser at the start of that
+suffix. Induction on the remaining depth and call rank supplies the
+recursive chain calls inside constructors, decorators and arguments.
+
+The conditional theorem `settled` derives assignment, function, JSX,
+class and chain evaluation. Its two remaining inputs cover type expressions
+and type declarations. These must cover errors as well as successes.
+The statement and required-body calls below the current induction bound
+are available when constructing them.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
