@@ -17,6 +17,8 @@ from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
 from Rattle.seedbed_typescript.specs.FileFields use Body
 use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
 use Rattle.seedbed_typescript.specs.FlowFields cap as flows
+from Rattle.seedbed_typescript.specs.LoopDispatch use Loop, dispatch as iteration
+use Rattle.seedbed_typescript.specs.LoopPath cap as loops
 
 abbrev pub Conditional : ℕ → Type 0
 Conditional k = (246 ≤ k × k ≤ 248) ⊎ (k ≡ 255)
@@ -46,7 +48,8 @@ dispatch file a b (node d needs) =
 abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
 Fields s i k start stop kids =
     (k ≡ 242 → (first end : ℕ) × Observed s i start first 19 × Body s first kids end × Token s end 20 stop) ×
-    (Conditional k → flows.Shape s k kids)
+    (Conditional k → flows.Shape s k kids) ×
+    (Loop k → loops.Last s kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -64,4 +67,7 @@ resolve file a b k kids actual cur output =
         let v = flows.derive (enter a) (enter b) (calls.1 (grind only (same, h))) cur.1 in
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil v.0 a.token.start b.end v.1} output v.3 in
-        grind only (eq, v.2))
+        grind only (eq, v.2),
+     λ h.
+        let d = iteration cap file a b actual (grind only (same, h)) in
+        loops.derive (enter a) (enter b) k kids d.1 cur output)

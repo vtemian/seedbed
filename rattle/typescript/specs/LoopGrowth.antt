@@ -47,7 +47,7 @@ increment _ x b d next =
       | inr h ↦ next (seq true x b (Ok tt)) (h, refl)
     ]
 
-header : {cap : ℕ} {a b : Parser} {k : ℕ} → (d : Header cap a b k) →
+pub header : {cap : ℕ} {a b : Parser} {k : ℕ} → (d : Header cap a b k) →
     All (HeaderCalls cap d) → Grows a b
 header {cap} {a} {b} (of-loop {awaited} {p} {x} pre token _ _) next =
     let lead = prefix cap a awaited p pre (λ g h. next g (inl h)) in

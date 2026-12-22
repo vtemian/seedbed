@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
 from Rattle.seedbed_typescript.specs.Statements use Statement
-from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
 from Rattle.seedbed_typescript.specs.Slots use Starts
 from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, resolve
 from Rattle.seedbed_typescript.specs.StatementDispatch 256 use Conditional
@@ -55,6 +55,8 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
     arm : {code a b k first stop : ℕ} {rows kids : View} →
         Reach v code a b rows → Conditional code → Statement k →
         Direct (add nil k first stop kids) rows → Reach v k first stop kids
+    loop : {code a b k first stop : ℕ} {pre kids : View} →
+        Reach v code a b (add pre k first stop kids) → Loop code → Reach v k first stop kids
 
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
@@ -83,6 +85,9 @@ follow rows (block parent path) =
 follow rows (arm parent flow valid path) =
     let d = follow rows parent in
     child {cap = d.1} (choose valid (d.4.1 flow) path)
+follow rows (loop parent kind) =
+    let d = follow rows parent in
+    child {cap = d.1} (d.4.2 kind)
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

@@ -89,8 +89,10 @@ and the intervening list. The extended path
 `Reach` can alternate between blocks and the statement children of
 `if`, `while`, `with` and `do` at arbitrary depth. [ArmPath](specs/ArmPath.antt)
 rules out selecting the condition as a body by separating expression
-and statement node kinds. The paths do not yet descend through a
-function, class, switch, label or `for` root.
+and statement node kinds. [LoopPath](specs/LoopPath.antt) recovers the
+body of a classic `for`, `for-in` or `for-of` as its last child, including
+when a clause is omitted or the body has no braces. The paths do not yet
+descend through a function, class, switch or label.
 
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

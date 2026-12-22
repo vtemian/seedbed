@@ -13,6 +13,11 @@ pub join : View → View → View
 join left nil = left
 join left (add pre k start stop kids) = add (join left pre) k start stop kids
 
+pub append-one : (pre : View) (k start stop : ℕ) (kids : View) →
+    join pre (add nil k start stop kids) ≡ add pre k start stop kids
+unfolding join
+append-one _ _ _ _ _ = refl
+
 pub composition : (left right : View) (xs : List Node) →
     encode (join left right) xs ≡ encode right (encode left xs)
 unfolding join

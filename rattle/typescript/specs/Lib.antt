@@ -512,6 +512,7 @@ pub mod FlowFields
 pub mod NestedFields
 pub mod ConstructorText
 pub mod ConstructorName
+pub mod LoopPath
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
