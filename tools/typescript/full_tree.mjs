@@ -50,8 +50,13 @@ const flagBits = Object.entries({
   globalAugmentation: ts.NodeFlags.GlobalAugmentation,
 })
 
+const declarationKinds = new Map([
+  [ts.NodeFlags.None, 'var'], [ts.NodeFlags.Let, 'let'], [ts.NodeFlags.Const, 'const'],
+  [ts.NodeFlags.Using, 'using'], [ts.NodeFlags.AwaitUsing, 'awaitUsing'],
+])
+
 export function projectFlags(node, view) {
-  const flags = {}
+  const flags = { declarationKind: null, missingDeclarations: false }
   let expected = 0
   for (const [name, bit] of flagBits) {
     flags[name] = Boolean(node.flags & bit)
@@ -62,6 +67,21 @@ export function projectFlags(node, view) {
   }
   if (!ts.isModuleDeclaration(node)) {
     assert.ok(!flags.namespaceKeyword && !flags.nestedNamespace && !flags.globalAugmentation)
+  }
+  if (ts.isVariableDeclarationList(node)) {
+    const bits = node.flags & ts.NodeFlags.BlockScoped
+    assert.ok(declarationKinds.has(bits), 'Invalid declaration kind')
+    expected |= bits
+    flags.declarationKind = declarationKinds.get(bits)
+    const { declarations: list, parent } = node
+    assert.ok(Array.isArray(list), 'Expected variable declarations')
+    flags.missingDeclarations = list.length === 0 && ts.isForOfStatement(parent) && parent.initializer === node
+    assert.equal(Object.hasOwn(list, 'isMissingList'), flags.missingDeclarations)
+    if (flags.missingDeclarations) {
+      assert.ok(ts.isIdentifier(parent.expression), 'Expected contextual of before identifier')
+      assert.deepEqual([list.isMissingList, list.pos, list.end, list.hasTrailingComma],
+        [true, node.end, node.end, false], 'Invalid missing declaration list')
+    }
   }
   if (ts.isIdentifier(node) && view.raw(node).includes('\\u{')) {
     expected |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
@@ -85,6 +105,7 @@ export function projectFull(file, schema, root = file) {
     if (template) checkTemplate(file, view, node)
     const expectedKeys = template && !node.hasExtendedUnicodeEscape ? keys.slice(0, -1) : keys
     assert.deepEqual(syntaxKeys(file, node), expectedKeys, `${kind} fields`)
+    const flags = projectFlags(node, view)
     if (ts.isParameter(node) && node.name === undefined) {
       assert.ok(node.parent && ts.isJSDocFunctionType(node.parent), 'Missing ordinary parameter name')
     }
@@ -113,6 +134,7 @@ export function projectFull(file, schema, root = file) {
         assert.ok(Array.isArray(value) && value.pos <= value.end, `${kind}.${name} list`)
         assert.deepEqual(Object.keys(value), [
           ...Array.from(value.keys(), String), 'pos', 'end', 'hasTrailingComma', 'transformFlags',
+          ...(flags.missingDeclarations ? ['isMissingList'] : []),
         ])
         assert.equal(typeof value.hasTrailingComma, 'boolean')
         assert.ok(Number.isInteger(value.transformFlags), `${kind}.${name} transform flags`)
@@ -151,6 +173,12 @@ export function projectFull(file, schema, root = file) {
       const raw = view.raw(node)
       if (role === 'identifier') {
         assert.equal(name, 'escapedText')
+        if (raw === '') {
+          assert.ok(ts.isIdentifier(node) && ts.isThrowStatement(node.parent) && node.parent.expression === node)
+          const keyword = node.parent.getFirstToken(file)
+          assert.deepEqual([keyword.kind, keyword.end, node.pos], [ts.SyntaxKind.ThrowKeyword, node.end, node.end])
+          assert.match(file.text.slice(node.end, ts.skipTrivia(file.text, node.end)), /[\r\n\u2028\u2029]/u)
+        }
         identifierToken(node, raw)
         const decoded = identifierValue(raw)
         assert.equal(node.text, decoded, 'Identifier value')
@@ -181,7 +209,7 @@ export function projectFull(file, schema, root = file) {
         assert.equal(span[0], fields[0][1].span[0], `${kind} operand start`)
       }
     }
-    return { kind, span, flags: projectFlags(node, view), fields }
+    return { kind, span, flags, fields }
   }
 
   return visit(root)

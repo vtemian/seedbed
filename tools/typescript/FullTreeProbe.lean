@@ -39,6 +39,13 @@ private def indicatorJson (src : Source) (nodes : List Node) : Json :=
   | none => .null
   | some node => rangeJson node.span
 
+private def declarationName : DeclarationKind → String
+  | .var => "var"
+  | .letBinding => "let"
+  | .const => "const"
+  | .usingResource => "using"
+  | .awaitUsing => "awaitUsing"
+
 private def flagsJson (f : Flags) : Json := .mkObj [
   ("ambient", toJson f.ambient), ("optionalChain", toJson f.optionalChain),
   ("disallowIn", toJson f.disallowIn), ("yieldContext", toJson f.yieldContext),
@@ -48,7 +55,9 @@ private def flagsJson (f : Flags) : Json := .mkObj [
   ("possiblyContainsDynamicImport", toJson f.possiblyContainsDynamicImport),
   ("possiblyContainsImportMeta", toJson f.possiblyContainsImportMeta),
   ("namespaceKeyword", toJson f.namespaceKeyword), ("nestedNamespace", toJson f.nestedNamespace),
-  ("globalAugmentation", toJson f.globalAugmentation)]
+  ("globalAugmentation", toJson f.globalAugmentation),
+  ("declarationKind", toJson (f.declarationKind.map declarationName)),
+  ("missingDeclarations", toJson f.missingDeclarations)]
 
 private def spelling (src : Source) (span : Span) : IO String := do
   let bytes := ByteArray.mk ((span.bytes src).map Nat.toUInt8).toArray
@@ -77,6 +86,7 @@ private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json
   | .templateFlags => return toJson (templateFlags (← template))
   | .templateExtended => return if (← template).flags.escapes.braced then .bool true else .null
   | .identifier =>
+    if span.start == span.stop then return toJson ("", "")
     let some values := replayName src span.start span.stop
       | throw (IO.userError "Invalid identifier spelling")
     if values.isEmpty then throw (IO.userError "Empty identifier")
@@ -125,13 +135,19 @@ private def fieldsJson (src : Source) (span : Span) :
   | .derived name value :: _, .derived rest, visit => do
     return (name, ← derivedJson src span value) :: (← fieldsJson src span rest visit)
 
-private def treeJson (src : Source) : Node → IO Json
+private def treeJsonAt (src : Source) (throwStop : Option Nat) : Node → IO Json
   | .mk span kind fields flags => do
-    let values ← fieldsJson src span fields fun child _ => treeJson src child
+    if (kind == .identifier || kind == .privateIdentifier) && span.start == span.stop &&
+        !(kind == .identifier && throwStop == some span.start) then
+      throw (IO.userError "Unexpected empty identifier")
+    let stop := if kind == .throwStatement then some span.stop else none
+    let values ← fieldsJson src span fields fun child _ => treeJsonAt src stop child
     return .mkObj [("kind", .str kind.name), ("span", rangeJson span),
       ("flags", flagsJson flags), ("fields", toJson values)]
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
+
+private def treeJson (src : Source) : Node → IO Json := treeJsonAt src none
 
 private def operatorText (op : BinaryOp) : IO String := do
   let raw := (ordinaryPunctuators.lookup op.token).map fun bytes =>

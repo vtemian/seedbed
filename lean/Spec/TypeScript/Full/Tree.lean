@@ -38,6 +38,11 @@ inductive Fields (α : Type) : List Slot → Type where
 inductive Kind where
   | sourceFile | endOfFileToken | expressionStatement
   | block | emptyStatement | moduleBlock | moduleDeclaration | enumDeclaration | enumMember
+  | variableStatement | variableDeclarationList | variableDeclaration
+  | ifStatement | labeledStatement | breakStatement | continueStatement | returnStatement
+  | throwStatement | withStatement | debuggerStatement | whileStatement | doStatement
+  | forStatement | forInStatement | forOfStatement | awaitKeyword
+  | switchStatement | caseBlock | caseClause | defaultClause | tryStatement | catchClause
   | importSpecifier | exportSpecifier | namedImports | namedExports | namespaceImport | namespaceExport
   | importClause | importDeclaration | importEqualsDeclaration | externalModuleReference
   | exportDeclaration | namespaceExportDeclaration | exportAssignment
@@ -96,7 +101,29 @@ inductive Kind where
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .block => [.many "statements", .flag "multiLine"]
-  | .emptyStatement => []
+  | .emptyStatement | .debuggerStatement | .awaitKeyword => []
+  | .variableStatement => [.optionalMany "modifiers", .child "declarationList"]
+  | .variableDeclarationList => [.many "declarations"]
+  | .variableDeclaration =>
+    [.child "name", .optional "exclamationToken", .optional "type", .optional "initializer"]
+  | .ifStatement => [.child "expression", .child "thenStatement", .optional "elseStatement"]
+  | .labeledStatement => [.child "label", .child "statement"]
+  | .breakStatement | .continueStatement => [.optional "label"]
+  | .returnStatement => [.optional "expression"]
+  | .throwStatement => [.child "expression"]
+  | .withStatement | .whileStatement => [.child "expression", .child "statement"]
+  | .doStatement => [.child "statement", .child "expression"]
+  | .forStatement =>
+    [.optional "initializer", .optional "condition", .optional "incrementor", .child "statement"]
+  | .forInStatement => [.child "initializer", .child "expression", .child "statement"]
+  | .forOfStatement =>
+    [.optional "awaitModifier", .child "initializer", .child "expression", .child "statement"]
+  | .switchStatement => [.child "expression", .child "caseBlock", .flag "possiblyExhaustive"]
+  | .caseBlock => [.many "clauses"]
+  | .caseClause => [.child "expression", .many "statements"]
+  | .defaultClause => [.many "statements"]
+  | .tryStatement => [.child "tryBlock", .optional "catchClause", .optional "finallyBlock"]
+  | .catchClause => [.optional "variableDeclaration", .child "block"]
   | .moduleBlock => [.many "statements"]
   | .moduleDeclaration => [.optionalMany "modifiers", .child "name", .optional "body"]
   | .enumDeclaration => [.optionalMany "modifiers", .child "name", .many "members"]
@@ -259,6 +286,10 @@ def Kind.layout : Kind → List Slot
   | .jsxAttributes => [.many "properties"]
   | .jsxText => [.derived "text" .spelling, .flag "containsOnlyTriviaWhiteSpaces"]
 
+inductive DeclarationKind where
+  | var | letBinding | const | usingResource | awaitUsing
+  deriving DecidableEq, Repr
+
 structure Flags where
   ambient : Bool := false
   optionalChain : Bool := false
@@ -273,6 +304,8 @@ structure Flags where
   namespaceKeyword : Bool := false
   nestedNamespace : Bool := false
   globalAugmentation : Bool := false
+  declarationKind : Option DeclarationKind := none
+  missingDeclarations : Bool := false
   deriving DecidableEq, Repr
 
 def Flags.ofContext (ctx : Initial.Context) : Flags :=
