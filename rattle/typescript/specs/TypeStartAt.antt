@@ -1,0 +1,107 @@
+from RattleGenerated.Prelude use Bool, ℕ, false, true, Ok, Err, inl, inr, ◌≡◌
+mod TypeStartAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Missing, MissingResult, Rejected
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax
+use Rattle.seedbed_typescript.specs.OperandRules cap as m
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.SeparatedTypes as lists
+use Rattle.seedbed_typescript.specs.CallableRules cap as sigs
+use Rattle.seedbed_typescript.specs.Prediction as predict
+
+reject-base : {a b : Parser} {r : Step} → BaseSyntax m.atom a b r → Missing a.token.kind → Rejected a b r
+reject-base d (inl eof) = let bad = d.0.3.5 eof in grind only (bad, eof)
+reject-base d (inr invalid) = let bad = d.0.9 invalid.0 in grind only (bad, invalid)
+
+no-postfix : {a b : Parser} → m.Postfix BaseSyntax a b → Missing a.token.kind → ⊥
+no-postfix (m.atom-type _ base) h = let bad = reject-base base h in grind only (bad)
+no-postfix (m.suffix-type pre _ _) h = no-postfix pre h
+
+no-infer : {mode : Bool} {a b : Parser} {r : Step} → m.Infer mode a b r → Missing a.token.kind → ⊥
+no-infer (m.infer-name k _ _) h = grind only (h, k)
+no-infer (m.infer-constraint k _ _ _) h = grind only (h, k)
+no-infer (m.infer-finish k _ _ _ _) h = grind only (h, k)
+
+reject-operand : {mode : Bool} {a b : Parser} {r : Step} →
+    m.OperandParse BaseSyntax mode a b r → Missing a.token.kind → Rejected a b r
+reject-operand (m.operator-limit k _ _ _) h = absurd (grind only (h, k))
+reject-operand (m.operator-error k _ _ _) h = absurd (grind only (h, k))
+reject-operand (m.operator-type k _ _ _ _ _) h = absurd (grind only (h, k))
+reject-operand (m.inferred d) h = absurd (no-infer d h)
+reject-operand (m.base-error _ base) h = reject-base base h
+reject-operand (m.suffix-error pre _ _) h = absurd (no-postfix pre h)
+reject-operand (m.suffix-stalled pre _ _ _) h = absurd (no-postfix pre h)
+reject-operand (m.suffix-end pre _) h = absurd (no-postfix pre h)
+
+reject-first : {mode : Bool} {a b : Parser} {r : Step} →
+    Missing a.token.kind → joins.Constituent BaseSyntax mode false false a b r → Rejected a b r
+reject-first h (joins.probe-error guard _ _) = absurd (grind only (guard))
+reject-first h (joins.function guard _ _ _) = absurd (grind only (guard))
+reject-first h (joins.constructor guard _ _ _ _) = absurd (grind only (guard))
+reject-first h (joins.operand _ d) = reject-operand d h
+
+abbrev Fails : (Bool → Parser → Parser → Step → Type 0) → Parser → Type 0
+Fails part a = (b : Parser) (r : Step) → part false a b r → Rejected a b r
+
+only-begin : {op : ℕ} {part : Bool → Parser → Parser → Step → Type 0} {a b : Parser} {active : Bool} →
+    ¬ (a.token.kind ≡ op) → Fails part a → lists.Prefix op part a active b → active ≡ false × b ≡ a
+only-begin other fail (lists.begin head) = grind only (other, head)
+only-begin other fail (lists.more {x = x} pre item _ _) =
+    let first = only-begin other fail pre in
+    let bad = fail x (Ok tt) (rw (← first.0) (rw (← first.1) item)) in absurd (grind only (bad))
+
+reject-list : {op kind : ℕ} {part : Bool → Parser → Parser → Step → Type 0} {a b : Parser} {r : Step} →
+    ¬ (a.token.kind ≡ op) → Fails part a → lists.Separated op kind part a b r → Rejected a b r
+reject-list other fail (lists.rejected {b = b} {e = e} pre item) =
+    let first = only-begin other fail pre in fail b (Err e) (rw (← first.0) (rw (← first.1) item))
+reject-list other fail (lists.stalled {x = x} pre item _ _ _) =
+    let first = only-begin other fail pre in
+    let bad = fail x (Ok tt) (rw (← first.0) (rw (← first.1) item)) in absurd (grind only (bad))
+reject-list other fail (lists.done {x = x} pre item _ _) =
+    let first = only-begin other fail pre in
+    let bad = fail x (Ok tt) (rw (← first.0) (rw (← first.1) item)) in absurd (grind only (bad))
+
+reject-union : {mode : Bool} {a b : Parser} {r : Step} →
+    Missing a.token.kind → joins.Union BaseSyntax mode a b r → Rejected a b r
+reject-union {mode} h d =
+    reject-list {op = 52} {kind = 193} {part = joins.Intersection BaseSyntax mode} (grind)
+        (λ b r inner. reject-list {op = 51} {kind = 194} {part = joins.Constituent BaseSyntax mode false}
+            (grind) (λ x t item. reject-first h item) inner) d
+
+no-function : {a : Parser} → Missing a.token.kind → predict.FunctionAt cap a true → ⊥
+no-function h (predict.angle _ k) = grind only (h, k)
+no-function h (predict.direct k _) = grind only (h, k)
+no-function h (predict.binding k _ _ _) = grind only (h, k)
+no-function h (predict.named k _ _) = grind only (h, k)
+
+no-head : {ctor : Bool} {a p : Parser} → Missing a.token.kind → sigs.CallableHead ctor a p → ⊥
+no-head h (inl ctor) = grind only (h, ctor)
+no-head h (inr fn) = no-function h fn.2.0
+
+no-callable : {mode : Bool} {a b : Parser} {r : Step} →
+    Missing a.token.kind → sigs.Callable mode a b r → ⊥
+no-callable h (sigs.missing-new ctor _ _) = grind only (h, ctor)
+no-callable h (sigs.callable-generics head _) = no-head h head
+no-callable h (sigs.callable-parameters generics _) = no-head h generics.1
+no-callable h (sigs.missing-arrow params _) = no-head h params.1.1
+no-callable h (sigs.callable-return params _ _) = no-head h params.1.1
+no-callable h (sigs.callable-type params _ _ _ _) = no-head h params.1.1
+
+no-success : {mode : Bool} {a b : Parser} →
+    Missing a.token.kind → joins.Head BaseSyntax mode a b → ⊥
+no-success h head = let bad = reject-union h head.1 in grind only (bad)
+
+pub syntax-missing : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseSyntax (lists.body mode) a b r → MissingResult a b r
+syntax-missing (joins.exhausted full _ _) room h = absurd (grind only (full, room))
+syntax-missing (joins.binding-error _ _ k _) room h = absurd (grind only (h, k))
+syntax-missing (joins.signature _ sig) room h = absurd (no-callable h sig)
+syntax-missing (joins.invalid-union _ u) room h = reject-union h u
+syntax-missing (joins.plain head _ _) room h = absurd (no-success h head)
+syntax-missing (joins.invalid-bound bound _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.question bound _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.then-type bound _ _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.colon bound _ _ _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.else-type bound _ _ _ _ _) room h = absurd (no-success h bound.1)
+syntax-missing (joins.conditional bound _ _ _ _ _ _) room h = absurd (no-success h bound.1)

@@ -81,6 +81,7 @@ pub mod DocRules
 pub mod TupleRules
 pub mod TypeForms
 pub mod Types
+pub mod TypeStartAt
 pub mod TypeStart
 pub mod BinaryRules
 pub mod Binary
