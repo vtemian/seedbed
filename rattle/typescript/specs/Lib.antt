@@ -348,6 +348,7 @@ pub mod FileAction
 pub mod FileFields
 pub mod FileDriver
 pub mod SelectDriver
+pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
