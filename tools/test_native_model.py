@@ -452,6 +452,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/number", original).split(),
                          port_runtime.erase("lexer/number", linked).split())
 
+    def test_number_bases_link_first_and_last_digits_and_leading_zero_checks(self):
+        source = self.root / "src/lexer/number.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/number.rt").read_text()
+        source.write_text(original)
+        native_model.number_base(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for name, contract, suffixes in (
+            ("lex_prefixed", "Prefixed", ("-then-not-in_radix", "-then-is_digit")),
+            ("lex_decimal", "Decimal", ("-then-not-only_zeros", "-then-after-end")),
+        ):
+            self.assertIn(f"ensures model {{ numberbase.{contract} source.now start", linked)
+            for suffix in (*suffixes, "-in_err-end", ""):
+                self.assertIn(f"{name}-returns{suffix}-clause-model known = {name}_model", proof)
+        for call in ("in_radix", "byte_at-2", "only_zeros", "lex_fraction", "lex_exponent"):
+            self.assertIn(f"{call}.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/number", original).split(),
+                         port_runtime.erase("lexer/number", linked).split())
+
     def test_grouped_digits_cover_each_radix_and_the_failed_separator(self):
         source = self.root / "src/lexer/number.rt"
         source.parent.mkdir()

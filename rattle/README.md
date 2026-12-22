@@ -944,6 +944,12 @@ the `e`, while `1e+` fails after the sign. `linked/NumberTry.antt`
 passes successful group ends to the next reader and propagates the
 original error unchanged when a digit group fails.
 
+`linked/NumberBase.antt` covers both decimal and prefixed readers.
+The decimal reader rejects `00_1` at its start but admits the same
+digits before a float or imaginary suffix. The prefixed reader checks
+the first digit after an optional underscore, scans the remaining
+groups, and rejects an out-of-base decimal digit at its own offset.
+
 `linked/ByteCases.antt` handles functions with a single byte input by
 checking the extracted computation directly. For each of the 256 byte
 values, `tools/native_bytes.py` supplies a candidate result. AnTT checks

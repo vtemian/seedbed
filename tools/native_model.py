@@ -880,6 +880,52 @@ def number_float(target):
           "NumberFloat", "Exponent", "lex_exponent_model", tuple(k for k in exponent if k), args, evidence=exponent)
 
 
+def number_base(target):
+    args = ("source.now", "start")
+    prefix = "known.skip_byte-first.result, known.skip_byte-first.ensures.model"
+    radix = "known.byte_at.result, known.in_radix.result, known.byte_at.ensures.model, known.in_radix.ensures.model"
+    groups = "known.scan_groups-end.result, known.scan_groups-end.ensures.model"
+    error = "inl (known.in_err-end.field-0, known.in_err-end.is, refl)"
+    digit = "known.byte_at-2.result, known.is_digit.result, known.byte_at-2.ensures.model, known.is_digit.ensures.model"
+    start = "known.in_ok-end.field-0, known.in_ok-end.is"
+    first = "-then-not-in_radix"
+    prefixed = {first: f"({prefix}, ({radix}, inr (known.if-not-in_radix.is, grind default_tactic)))"}
+    for key, way in (
+        ("-in_err-end", error),
+        ("-then-is_digit", f"inr ({start}, ({digit}, inl (known.if-is_digit.is, grind default_tactic)))"),
+        ("", f"""inr ({start}, ({digit}, inr (known.if-is_digit.is,
+            (grind default_tactic, known.end_of_number.ensures.model))))"""),
+    ):
+        prefixed[key] = f"""({prefix}, ({radix}, inl (known.if-not-in_radix.is,
+        ({groups}, {way}))))"""
+    paths(target, "lexer/number", "lex_prefixed",
+          "fn lex_prefixed(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexError>",
+          "NumberBase", "Prefixed", "lex_prefixed_model", tuple(k for k in prefixed if k), (*args, "radix"),
+          evidence=prefixed)
+    test = "known.byte_at.result, known.is_float_tail.result, known.byte_at.ensures.model, known.is_float_tail.ensures.model"
+    decimal = {"-in_err-end": f"(known.requires, ({groups}, {error}))"}
+    rejected = """inr (known.if-not-is_float_tail.is, (known.element-source.value, known.element-source.is,
+        inr (grind only known.if-source-eq48.is, inr (grind only (known.only_zeros.ensures.model,
+            known.if-not-only_zeros.is), grind default_tactic))))"""
+    decimal["-then-not-only_zeros"] = f"(known.requires, ({groups}, inr ({start}, ({test}, {rejected}))))"
+    for key, case in (("-then-after-end", "inl (grind only known.if-after-end.is, known.lex_fraction.ensures.model)"),
+                      ("", "inr (grind only known.if-after-end.is, known.lex_exponent.ensures.model)")):
+        more = f"(known.skip_byte-after.result, known.skip_byte-after.ensures.model, {case})"
+        branch = f"""elim known.not-then-not-is_float_tail.branch [
+        | inl float ↦ inl (float.if-not-is_float_tail.is, {more})
+        | inr integer ↦ elim integer [
+          | inl plain ↦ inr (plain.if-not-is_float_tail.is, (plain.element-source.value, plain.element-source.is,
+              inl (grind only plain.if-source-eq48.is, {more})))
+          | inr zeros ↦ inr (zeros.if-not-is_float_tail.is, (zeros.element-source.value, zeros.element-source.is,
+              inr (grind only zeros.if-source-eq48.is,
+                  inl (grind only (zeros.only_zeros.ensures.model, zeros.if-not-only_zeros.is), {more}))))
+        ]
+    ]"""
+        decimal[key] = f"(known.requires, ({groups}, inr ({start}, ({test}, {branch}))))"
+    paths(target, "lexer/number", "lex_decimal", "fn lex_decimal(source: &[u8], start: usize) -> Result<usize, LexError>",
+          "NumberBase", "Decimal", "lex_decimal_model", tuple(k for k in decimal if k), args, evidence=decimal)
+
+
 def xid_selection(target):
     for role in ("start", "continue"):
         function = f"xid_{role}"
@@ -2458,7 +2504,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
-               "NumberTail", "NumberTry", "NumberFloat",
+               "NumberTail", "NumberTry", "NumberFloat", "NumberBase",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2578,6 +2624,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     number_words(target)
     number_tail(target)
     number_float(target)
+    number_base(target)
     native_bytes.attach(target, paths)
     native_bytes.operators(target, paths)
     utf8_bytes(target)
