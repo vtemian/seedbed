@@ -1,6 +1,7 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.AccessorSignature
 import Spec.TypeScript.Full.Rules.Array
+import Spec.TypeScript.Full.Rules.ArrowHead
 import Spec.TypeScript.Full.Rules.AttributeEntry
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Branch
@@ -203,6 +204,11 @@ def grammar : Grammar Value
   | .rest_parameter => some restParameter
   | .parameter => some parameter
   | .parameter_list => some parameterList
+  | .async_arrow_head => some asyncArrowHead
+  | .single_parameter => some singleParameter
+  | .parenthesized_head => some parenthesizedHead
+  | .generic_arrow_head => some genericArrowHead
+  | .return_annotation => some returnAnnotation
   | .call_signature => some callSignature
   | .named_signature => some namedSignature
   | .index_parameters => some indexParameters
@@ -304,6 +310,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .single_parameter | .parenthesized_head | .generic_arrow_head | .return_annotation => 1
     | .for_binding => 2
     | .for_init => 19
     | .iteration_statement => 1
