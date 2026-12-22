@@ -1060,3 +1060,8 @@ pub parser-declaration-parse_property_name-returns-clause-fields :
     needs.parser-declaration-parse_property_name-returns-clause-fields-goal
 parser-declaration-parse_property_name-returns-clause-fields known =
     keys.derive (parser-declaration-parse_property_name-returns-clause-derivation known).1
+
+pub parser-declaration-parse_modifiers-returns-clause-fields :
+    needs.parser-declaration-parse_modifiers-returns-clause-fields-goal
+parser-declaration-parse_modifiers-returns-clause-fields known =
+    modifiers.report (parser-declaration-parse_modifiers-returns-clause-derivation known).1

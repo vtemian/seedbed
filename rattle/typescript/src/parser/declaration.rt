@@ -354,6 +354,7 @@ fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnos
 #[total]
 pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diagnostic>
     ensures derivation { links.ModifierList member p.old p.new result }
+    ensures fields { modifiers.ListResult 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {

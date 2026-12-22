@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, cond, eqb, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod MemberHead (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Take
+from Rattle.seedbed_typescript.specs.Goals use modifiers, property-name
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge
+from Rattle.seedbed_typescript.specs.Cursor use Delimiter, Observed, ordinary
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, collect, leaf
+from Rattle.seedbed_typescript.specs.KeyFields cap use Key, derive
+from Rattle.seedbed_typescript.specs.MemberRules cap use Ordinary, Key as Named
+
+pub data Marked (s : List ℕ) (k : ℕ) : Bool → View → Type 0 where
+    absent : Marked s k false nil
+    present : {i start stop : ℕ} → Observed s i start stop k → Marked s k true (add nil k start stop nil)
+
+pub marker : (p q : Parser) (k : ℕ) (flag : Bool) → Ready p → Delimiter k →
+    flag ≡ eqb p.token.kind k → Take k p q → (v : View) × Marked p.source.now k flag v × Output p q v
+marker p q k flag cur simple eq d =
+    let cases : (p.token.kind ≡ k) ⊎ ¬ (p.token.kind ≡ k) = grind in
+    elim cases [
+      | inl h ↦
+          let hit : Observed p.source.now p.end p.token.start p.token.end k =
+              grind only (ordinary cur.0 (grind only (h, simple)), h) in
+          let v : Marked p.source.now k true (add nil k p.token.start p.token.end nil) = present hit in
+          (add nil k p.token.start p.token.end nil, grind only (eq, h, v), leaf k p q (d.0 h))
+      | inr h ↦
+          let v : Marked p.source.now k false nil = absent in
+          (nil, grind only (eq, h, v), grind only (d.1 h, vacant p.nodes))
+    ]
+
+abbrev pub Mods : Bool → View → Type 0
+Mods async v = (f : Flags) × f.asynchronous ≡ async × Prefix f v
+
+pub scan : (a p : Parser) (async : Bool) → Run (modifiers true a p (Ok async)) → Ready a →
+    (v : View) × Mods async v × Output a p v × Ready p × p.source.now ≡ a.source.now
+scan a p async d cur =
+    let found = collect d in
+    let xs = found.2 cur.1 in
+    let moved = run d in
+    (xs.0, (found.0, found.1, xs.1), xs.2, advance a p cur moved, grind only ((moved.1 cur.0).3))
+
+abbrev pub Property : List ℕ → View → Type 0
+Property s v = (i start stop : ℕ) × Key s i start stop v
+
+abbrev pub Shape : List ℕ → Bool → Bool → Bool → View → Type 0
+Shape s async gen opt v = (mods star name question : View) × Mods async mods × Marked s 42 gen star ×
+    Property s name × Marked s 58 opt question × v ≡ join (join (join mods star) name) question
+
+pub build : {a p q x y : Parser} {async gen opt : Bool} → Ordinary a async p gen q → Named gen q x opt y →
+    Run (modifiers true a p (Ok async)) → Run (property-name q x (Ok tt)) → Ready a →
+    (v : View) × Shape a.source.now async gen opt v × Output a y v × Ready y × y.source.now ≡ a.source.now
+build {a} {p} {q} {x} {y} {async} {gen} {opt} d key mods name cur =
+    let pre = scan a p async mods cur in
+    let star = marker p q 42 gen pre.3 (grind) d.1 d.2 in
+    let move = take 42 p q d.2 in
+    let now = advance p q pre.3 move in
+    let id = derive name refl now in
+    let middle = run name in
+    let there = advance q x now middle in
+    let question = marker x y 58 opt there (grind) key.2 key.3 in
+    let tail = take 58 x y key.3 in
+    let s = (move.1 pre.3.0).3 in
+    let t = (middle.1 now.0).3 in
+    let output = merge a x y (merge a q x (merge a p q pre.2 star.2) id.2) question.2 in
+    (join (join (join pre.0 star.0) id.0) question.0,
+        (pre.0, star.0, id.0, question.0, pre.1, grind only (pre.4, star.1),
+            (q.end, q.token.start, x.end, grind only (pre.4, s, id.1)), grind only (pre.4, s, t, question.1), refl),
+        output, advance x y there tail, grind only (pre.4, s, t, (tail.1 there.0).3))
