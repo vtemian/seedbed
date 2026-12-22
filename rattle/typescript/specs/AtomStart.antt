@@ -81,14 +81,17 @@ JsxStart a = a.token.kind ≡ 30 × a.tsx ≡ true
 abbrev pub ObjectStart : ℕ → Type 0
 ObjectStart k = names.LiteralProperty k ⊎ (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡ 26) ⊎ (k ≡ 25)
 
-abbrev pub ExpressionStart : Parser → Type 0
-ExpressionStart p =
+abbrev pub ExpressionAt : Parser → ℕ → Type 0
+ExpressionAt p level =
     let k = p.token.kind in
     Leaf k ⊎ Bindable k ⊎ Tag p ⊎ Slash p ⊎ JsxStart p ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
     (k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 105) ⊎ (k ≡ 108) ⊎ (k ≡ 30) ⊎
     (k ≡ 46) ⊎ (k ≡ 47) ⊎ (k ≡ 54) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎
     (k ≡ 91) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎
-    (0 < precedence k × ¬ (p.no_in ≡ true × k ≡ 103))
+    (0 < level × ¬ (p.no_in ≡ true × k ≡ 103))
+
+abbrev pub ExpressionStart : Parser → Type 0
+ExpressionStart p = ExpressionAt p (precedence p.token.kind)
 
 abbrev pub ItemStart : ℕ → Parser → Bool → Type 0
 ItemStart end p result =

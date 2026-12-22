@@ -453,6 +453,7 @@ pub mod TemplateTokenDriver
 pub mod TemplateLoopDriver
 pub mod TemplateDriver
 pub mod ObjectDriver
+pub mod ItemsDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
