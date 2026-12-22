@@ -1,3 +1,10 @@
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use Optional, ReferenceStart, NamedPart, parameter, options
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use arguments, assertion, doc-function, NamedRule, NamedSyntax
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ImportArgument, ImportSource, ReferenceSource, ReferenceName
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ReferenceBase, HasArguments, ReferenceTail, Reference
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use import-open, import-type, import-options, import-close
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use reference-name, reference-args, reference-end, ReferenceWord
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use NamedBase
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHead, local-name, loaded, Alias, no-local, no-equals
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use entity-error, no-paren, load-error, close-error, terminate, Import
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use missing-import, alias, bad-clause, bad-module, imported, ExportHead
@@ -28,96 +35,6 @@ from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, Skip,
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, DocFunction
 from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
-
-abbrev pub Optional : ℕ → Parser → Bool → Parser → Type 0
-Optional k p consumed q = (p.token.kind ≡ k × consumed ≡ true × Skip p q) ⊎
-    (¬ (p.token.kind ≡ k) × consumed ≡ false × q ≡ p)
-
-abbrev pub ReferenceStart : Parser → Bool → Bool → Parser → Type 0
-ReferenceStart a query fromImport x = (p : Parser) × Optional 114 a query p × Optional 102 p fromImport x
-
-pub data NamedPart : Type 0 where
-    parameter : NamedPart
-    options : NamedPart
-    arguments : NamedPart
-    assertion : Mark → NamedPart
-    doc-function : Mark → NamedPart
-
-abbrev pub NamedRule : Type 1
-NamedRule = NamedPart → Parser → Parser → Step → Type 0
-
-abbrev pub NamedSyntax : NamedRule
-NamedSyntax parameter = Entry
-NamedSyntax options = Options
-NamedSyntax arguments = Arguments
-NamedSyntax (assertion m) = Assertion m
-NamedSyntax (doc-function m) = DocFunction m
-
-abbrev pub ImportArgument : NamedRule → Parser → Bool → Parser → Type 0
-ImportArgument refs a query y = (x p : Parser) × ReferenceStart a query true x ×
-    Expect 21 x p (Ok tt) × refs parameter p y (Ok tt)
-
-abbrev pub ImportSource : NamedRule → Parser → Bool → Parser → Type 0
-ImportSource refs a query b = (y : Parser) × ImportArgument refs a query y ×
-    ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × refs options q b (Ok tt)))
-
-abbrev pub ReferenceSource : NamedRule → Parser → Bool → Bool → Parser → Type 0
-ReferenceSource refs a query fromImport b =
-    (fromImport ≡ false × ReferenceStart a query false b) ⊎
-    (fromImport ≡ true × (z : Parser) × ImportSource refs a query z × Expect 22 z b (Ok tt))
-
-abbrev pub ReferenceName : Bool → Bool → Parser → Parser → Step → Type 0
-ReferenceName query fromImport y b r =
-    let missing = cond fromImport 1110 (cond query 1003 1110) in
-    (q : Parser) × ((fromImport ≡ false × q ≡ y) ⊎ (fromImport ≡ true × Dot y q)) × Entity false missing q b r
-
-abbrev pub ReferenceBase : NamedRule → Parser → Bool → Bool → Parser → Type 0
-ReferenceBase refs a query fromImport b = (y : Parser) × ReferenceSource refs a query fromImport y ×
-    ((fromImport ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query fromImport y b (Ok tt))
-
-abbrev pub HasArguments : Bool → Bool → Parser → Type 0
-HasArguments query fromImport p = p.line ≡ false ×
-    ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((fromImport ≡ true) ⊎ (query ≡ false))))
-
-abbrev pub ReferenceTail : NamedRule → Bool → Bool → Parser → Parser → Type 0
-ReferenceTail refs query fromImport p x =
-    (¬ (HasArguments query fromImport p) × x ≡ p) ⊎ (HasArguments query fromImport p × refs arguments p x (Ok tt))
-
-pub data Reference (refs : NamedRule) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    import-open : {query : Bool} {x b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
-        Expect 21 x b (Err e) → Reference refs m a b (Err e)
-    import-type : {query : Bool} {x p b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
-        Expect 21 x p (Ok tt) → refs parameter p b (Err e) → Reference refs m a b (Err e)
-    import-options : {query : Bool} {y q b : Parser} {e : Diagnostic} → ImportArgument refs a query y →
-        y.token.kind ≡ 28 → Skip y q → refs options q b (Err e) → Reference refs m a b (Err e)
-    import-close : {query : Bool} {z b : Parser} {e : Diagnostic} → ImportSource refs a query z →
-        Expect 22 z b (Err e) → Reference refs m a b (Err e)
-    reference-name : {query imported : Bool} {y b : Parser} {e : Diagnostic} →
-        ReferenceSource refs a query imported y → ReferenceName query imported y b (Err e) →
-        Reference refs m a b (Err e)
-    reference-args : {query imported : Bool} {p b : Parser} {e : Diagnostic} →
-        ReferenceBase refs a query imported p → HasArguments query imported p → refs arguments p b (Err e) →
-        Reference refs m a b (Err e)
-    reference-end : {query imported : Bool} {p x b : Parser} → ReferenceBase refs a query imported p →
-        ReferenceTail refs query imported p x → b ≡ close m (cond imported 206 (cond query 187 184)) x →
-        Reference refs m a b (Ok tt)
-
-abbrev pub ReferenceWord : ℕ → Type 0
-ReferenceWord k = 80 ≤ k × ¬ (Primitive k) × ¬ (k ≡ 97) × ¬ (k ≡ 100) × ¬ (k ≡ 106) ×
-    ¬ (k ≡ 110) × ¬ (k ≡ 112) × ¬ (k ≡ 131)
-
-abbrev pub NamedBase : NamedRule → Mark → Parser → Parser → Step → Type 0
-NamedBase refs m a b r =
-    let k = a.token.kind in
-    let ref = Reference refs m a b r in
-    (ReferenceWord k → ref) ×
-    (k ≡ 116 → Emit 116 a b × r ≡ Ok tt) ×
-    (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×
-        (n ≡ 25 → ref) × (¬ (n ≡ 25) → Emit k a b × r ≡ Ok tt)) ×
-    (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → refs (assertion m) a b r) × (n < 80 → ref)) ×
-    (k ≡ 100 → (n : ℕ) × Nth a 1 n × (n ≡ 21 → refs (doc-function m) a b r) ×
-        (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
-    (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
 
 pub data InferBound (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
     unbounded : {b : Parser} → ¬ (a.token.kind ≡ 96) → b ≡ a → InferBound conditional a b (Ok tt)

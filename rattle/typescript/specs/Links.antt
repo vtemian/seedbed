@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ParameterCall, ImportTypeCalls, ReferenceSourceCalls
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ReferenceCalls, NamedCalls
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ContainerCalls, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ChildCalls, ForestCalls, ChildrenCalls, TagArguments, HeadCalls
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use JsxElementCalls
@@ -193,43 +195,6 @@ abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
-
-abbrev pub ParameterCall : {a y : Parser} {query : Bool} → modules.ImportArgument modules.NamedSyntax a query y → Calls
-ParameterCall {y} d = one (typed true d.1 y (Ok tt))
-
-abbrev pub ImportTypeCalls : {a z : Parser} {query : Bool} → modules.ImportSource modules.NamedSyntax a query z → Calls
-ImportTypeCalls (_, arg, inl _) = ParameterCall arg
-ImportTypeCalls (_, arg, inr d) = both (ParameterCall arg) (OptionsCalls d.3)
-
-abbrev pub ReferenceSourceCalls : {a y : Parser} {query imported : Bool} →
-    modules.ReferenceSource modules.NamedSyntax a query imported y → Calls
-ReferenceSourceCalls (inl _) = empty
-ReferenceSourceCalls (inr d) = ImportTypeCalls d.2
-
-abbrev pub ReferenceCalls : {m : Mark} {a b : Parser} {r : Step} →
-    modules.Reference modules.NamedSyntax m a b r → Calls
-ReferenceCalls (modules.import-open _ _) = empty
-ReferenceCalls (modules.import-type {p} {b} {e} _ _ _) = one (typed true p b (Err e))
-ReferenceCalls (modules.import-options arg _ _ d) = both (ParameterCall arg) (OptionsCalls d)
-ReferenceCalls (modules.import-close src _) = ImportTypeCalls src
-ReferenceCalls (modules.reference-name src _) = ReferenceSourceCalls src
-ReferenceCalls (modules.reference-args {p} {b} {e} pre _ _) =
-    both (ReferenceSourceCalls pre.1) (one (type-arguments p b (Err e)))
-ReferenceCalls (modules.reference-end pre (inl _) _) = ReferenceSourceCalls pre.1
-ReferenceCalls (modules.reference-end {p} {x} pre (inr _) _) =
-    both (ReferenceSourceCalls pre.1) (one (type-arguments p x (Ok tt)))
-
-abbrev pub NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
-    modules.NamedBase modules.NamedSyntax m a b r → Calls
-NamedCalls {a} d =
-    let k = a.token.kind in
-    both (guarded k 100 (λ h. let n = d.4 h in guarded n.0 21 (λ paren. DocFunctionCalls (n.2 paren))))
-        (both (provided (modules.ReferenceWord k) (λ word. ReferenceCalls (d.0 word)))
-            (both (provided (ty.Primitive k × ¬ (k ≡ 116)) (λ h.
-                let n = d.2 h.0 h.1 in guarded n.0 25 (λ dot. ReferenceCalls (n.2 dot))))
-                (guarded k 131 (λ h. let n = d.3 h in
-                    both (provided (80 ≤ n.0) (λ word. AssertionCalls (n.2 word)))
-                        (provided (n.0 < 80) (λ small. ReferenceCalls (n.3 small)))))))
 
 abbrev pub TypeSpanCalls : {a p : Parser} → gram.TemplatePrefix ty.Entry 205 false a p → Calls
 TypeSpanCalls (gram.template-head _ _) = empty

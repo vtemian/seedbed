@@ -800,6 +800,10 @@ children through both kinds of closing tag. A child depth error survives the mis
 A failed type argument list can trigger the alternative diagnostic only on code 1005. Changing
 the protected child code to 1005 broke both the diagnostic and replay proofs.
 
+[ReferenceReplay](specs/ReferenceReplay.antt) transports named types and import type expressions.
+It retains the option list, type arguments and each lookahead guard for qualified primitives,
+assertion signatures and JSDoc functions. Omitting successful type arguments broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
