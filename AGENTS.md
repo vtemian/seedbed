@@ -891,8 +891,12 @@ assertions also carry the flag because the property continues the chain.
 In `a?.b!!`, `a?.b!!?.x` and `a?.b!!` followed by a tag, both assertions
 are ordinary suffixes. A new `?.` starts a separate group.
 `Suffix.steps` proves the span and flags of each node as the group is
-built. A private name reports TS18030 at the byte after the dot, before
-any leading trivia or a later malformed suffix can affect the error.
+built. `optionalChain_order` proves that suffix ends strictly increase
+through the final byte boundary. `chainContinuation_rollback` shows
+how to replay the same tokens as ordinary non-null assertions when
+no member follows. After the property lookahead succeeds,
+`chainProperty_private_before` places TS18030 at the byte after the
+dot, before any leading trivia or a later malformed suffix.
 
 `Full.objectLiteral` accepts property assignments, shorthand properties
 with or without defaults, and spreads. A shorthand key must be a valid
