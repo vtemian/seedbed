@@ -1176,11 +1176,11 @@ const angleKinds = {
   d: k.ArrowFunction, e: k.ArrowFunction, f: k.BinaryExpression,
   g: k.CallExpression, h: k.JsxElement, i: k.BinaryExpression,
 }
+const angleErrors = { a: 17008, b: 1382, d: 1005, e: 1110, h: 1005, j: 1005 }
 const angleRows = new Set()
 for (const { name, label, text, tree, trace, marks, start, error } of angles) {
   const ext = name.slice(name.lastIndexOf('.') + 1)
   const file = parse(name, text)
-  const view = sourceView(file)
   const invalid = (ext === 'tsx' ? 'abj' : 'dehj').includes(label)
   const key = ext + ':' + text
   assert.ok(!angleRows.has(key), key)
@@ -1188,9 +1188,7 @@ for (const { name, label, text, tree, trace, marks, start, error } of angles) {
   assert.equal(!tree, invalid, key)
   assert.equal(file.parseDiagnostics.length > 0, invalid, key)
   if (invalid) {
-    const matches = file.parseDiagnostics.some(d => view.offset(d.start) === start &&
-      (scannerDiagnostics[d.code] ?? 'syntaxError') === error)
-    assert.ok(matches, `${key} expected ${error} at ${start}`)
+    checkFirstError(file, angleErrors[label], start, error)
     continue
   }
   assert.equal(file.statements.length, 1, key)
