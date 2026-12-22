@@ -9,6 +9,7 @@ import Spec.TypeScript.Full.Rules.Branch
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ClassConstructor
+import Spec.TypeScript.Full.Rules.ClassElement
 import Spec.TypeScript.Full.Rules.ClassField
 import Spec.TypeScript.Full.Rules.ClassStatic
 import Spec.TypeScript.Full.Rules.ConditionalType
@@ -139,6 +140,8 @@ def grammar : Grammar Value
   | .auto_accessor => some autoAccessor
   | .static_block => some staticBlock
   | .semicolon_element => some semicolonElement
+  | .class_body => some classBody
+  | .class_element => some classElement
   | .module_block => some moduleBlock
   | .module_declaration => some moduleDeclaration
   | .namespace_body => some namespaceBody
@@ -332,6 +335,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .class_element => 4
     | .property_declaration => 2
     | .auto_accessor => 3
     | .method_declaration | .get_accessor | .set_accessor => 2

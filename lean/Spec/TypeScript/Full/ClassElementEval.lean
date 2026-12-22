@@ -1,0 +1,70 @@
+import Spec.TypeScript.Fold
+import Spec.TypeScript.Full.BlockEval
+import Spec.TypeScript.Full.Rules.ClassElement
+import Spec.TypeScript.Full.Rules.ClassStatic
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
+  {tr : Derivation} {node : Node}
+
+theorem staticBlock_hit (hit : eval src call ctx pos staticBlock = .hit node stop tr) :
+    ∃ kw body inner, scan src pos .normal ctx.mode = .ok kw ∧ kw.kind = .kwStatic ∧
+      call .block (ctx.enter .staticBlock) kw.span.stop = .hit body stop inner ∧
+      node = Node.inContext ctx ⟨kw.span.start, body.span.stop⟩ .classStaticBlockDeclaration
+        (.optionalMany none (.child body .nil)) ∧
+      tr = ⟨kw :: inner.tokens, ⟨.static_block, "block", pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨⟨⟨⟩, kw, body⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
+  obtain ⟨start, front, _, lead, tail, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨rfl, rfl⟩ : start = pos ∧ front = {} := by
+    rw [eval_look] at lead
+    simp only [lookReply] at lead
+    split at lead <;> grind
+  obtain ⟨_, _, inner, hk, hb, rfl⟩ := eval_seq_hit.mp tail
+  obtain ⟨hs, kind, rfl, rfl⟩ := normalToken_hit (eval_validate_hit.mp hk).1
+  exact ⟨kw, body, inner, hs, kind, eval_cut_hit.mp hb, rfl, by simp [Derivation.append]⟩
+
+theorem staticBlock_context {d : Nat}
+    (hit : eval src (run grammar src (d + 1)) ctx pos staticBlock = .hit node stop tr) :
+    node.flags = Flags.ofContext ctx ∧ ∃ body, node.children = [body] ∧
+      body.kind = .block ∧ body.flags = Flags.ofContext (ctx.enter .staticBlock) ∧
+      body.flags.awaitContext = true ∧ body.flags.yieldContext = false := by
+  obtain ⟨kw, body, inner, _, _, hb, rfl, _⟩ := staticBlock_hit hit
+  change eval src (run grammar src d) (ctx.enter .staticBlock) kw.span.stop block =
+    .hit body stop inner at hb
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _⟩ := block_hit hb
+  refine ⟨rfl, body, rfl, ?_⟩
+  rw [shape]
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem classBody_hit {body : Delimited}
+    (hit : eval src call ctx pos classBody = .hit body stop tr) :
+    ∃ left right inner, scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftBrace ∧
+      scan src body.items.span.stop .normal ctx.mode = .ok right ∧ right.kind = .rightBrace ∧
+      body.span = ⟨left.span.start, right.span.stop⟩ ∧ stop = right.span.stop ∧
+      body.items.span.start = left.span.stop ∧ body.items.trailingComma = false ∧
+      left.span.stop + body.items.values.length ≤ body.items.span.stop ∧
+      Repeated (call .class_element ctx) left.span.stop body.items.values body.items.span.stop inner ∧
+      call .class_element ctx body.items.span.stop = .fail .miss ∧
+      tr = ⟨left :: (inner.tokens ++ [right]), ⟨.class_body, "braces", pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨⟨left, items, right⟩, he, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨_, _, _, _, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
+  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
+  obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
+  obtain ⟨⟨_, values, _⟩, hp, shape⟩ := eval_map_hit.mp hi
+  change items = _ at shape
+  subst items
+  obtain ⟨_, _, _, ha, tail, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨_, inner, _, hv, hb, rfl⟩ := eval_seq_hit.mp tail
+  rw [eval_here] at ha hb
+  cases ha
+  cases hb
+  have steps := (eval_many_hit.mp hv).2
+  exact ⟨left, right, inner, hs, hk, ht, hu, rfl, rfl, rfl, rfl, steps.bounds, steps,
+    steps.last_miss, by simp [Derivation.append]⟩
+
+end Spec.TypeScript.Full

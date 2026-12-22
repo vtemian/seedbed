@@ -1,14 +1,3 @@
-class_body.braces
 class_declaration.class
-class_element.accessor
-class_element.constructor
-class_element.empty
-class_element.getter
-class_element.index
-class_element.method
-class_element.modifiers
-class_element.property
-class_element.setter
-class_element.static_block
 class_expression.class
 primary_expression.class
