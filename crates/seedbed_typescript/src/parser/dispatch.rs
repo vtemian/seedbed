@@ -1,8 +1,11 @@
 use crate::error::ParseError;
 use crate::parser::full::{Parsed, Parser, Request};
+use crate::parser::keyword_head::{
+    parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
+};
 use crate::parser::primary::{
-    parse_binding_identifier, parse_identifier_reference, parse_label_identifier,
-    parse_property_identifier,
+    parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
+    parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
 };
 use crate::parser::rule::{NodeRule, Rule};
 
@@ -49,6 +52,20 @@ pub fn parse_rule(
         Rule::Node(NodeRule::LabelIdentifier) => {
             node_result(parse_label_identifier(src, state, request))
         }
+        Rule::Node(NodeRule::ThisExpression) => {
+            node_result(parse_this_expression(src, state, request))
+        }
+        Rule::Node(NodeRule::SuperKeyword) => node_result(parse_super_keyword(src, state, request)),
+        Rule::Node(NodeRule::PrivateName) => node_result(parse_private_name(src, state, request)),
+        Rule::Node(NodeRule::Literal) => node_result(parse_literal(src, state, request)),
+        Rule::Node(NodeRule::SuperExpression) => {
+            node_result(parse_super_expression(src, state, request))
+        }
+        Rule::Node(NodeRule::ImportHead) => node_result(parse_import_head(src, state, request)),
+        Rule::Node(NodeRule::IdentifierOrKeyword) => {
+            node_result(parse_identifier_or_keyword(src, state, request))
+        }
+        Rule::Node(NodeRule::MetaProperty) => node_result(parse_meta_property(src, state, request)),
         Rule::Node(_)
         | Rule::Items(_)
         | Rule::Delimited(_)

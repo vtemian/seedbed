@@ -7,6 +7,8 @@ open Initial (Context run)
 
 def available : Rule → Bool
   | .binding_identifier | .property_identifier | .label_identifier | .identifier_reference => true
+  | .private_name | .this_expression | .super_keyword | .literal
+  | .super_expression | .import_head | .identifier_or_keyword | .meta_property => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

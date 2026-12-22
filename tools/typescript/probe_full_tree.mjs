@@ -499,6 +499,13 @@ for (const { name, text, start, code, error } of expressionErrors) {
 }
 assert.equal(missingErrors.size, 0, `Missing expression errors for ${[...missingErrors].join(', ')}`)
 
+const rustRows = []
+function rustRule(file, rule, pos, tree, trace, context = file.isDeclarationFile ? 'ambient' : 'ordinary') {
+  const mode = file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  const input = [mode, `full/${rule}/${context}`, pos, ...Buffer.from(file.text)].join(' ')
+  rustRows.push({ label: `${file.fileName} ${rule} at ${pos}`, input, tree, trace })
+}
+
 const literalKinds = new Map([
   ['null', k.NullKeyword], ['true', k.TrueKeyword], ['false', k.FalseKeyword],
   ['number', k.NumericLiteral], ['bigint', k.BigIntLiteral], ['string', k.StringLiteral],
@@ -516,6 +523,8 @@ for (const sample of literals) {
   for (const [i, [goal]] of trace.entries()) {
     assert.equal(goal, i === 0 && label === 'regex' ? 'regex' : 'normal', `${name} token ${i} goal`)
   }
+  const [stmt] = Object.fromEntries(sample.tree.fields).statements.values
+  rustRule(file, 'literal', 0, Object.fromEntries(stmt.fields).expression, trace.slice(0, 1))
   if (!file.isDeclarationFile) missing.delete(label + name.slice(name.lastIndexOf('.')))
 }
 assert.equal(missing.size, 0, `Missing literal comparisons for ${[...missing].join(', ')}`)
@@ -560,6 +569,7 @@ for (const { name, text, rule, label, tree, trace, indicator } of keywords) {
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
   for (const [goal] of trace) assert.equal(goal, 'normal', text)
+  rustRule(file, rule, sourceView(file).offset(node.pos), tree, trace)
   if (!file.isDeclarationFile) {
     const ext = name.slice(name.lastIndexOf('.'))
     missingKeywords.delete(id + ext)
@@ -2996,7 +3006,6 @@ for (const { name, text, rule, label, tree, trace, indicator } of atoms) {
 assert.equal(missingAtoms.size, 0, `Missing atom comparisons for ${[...missingAtoms].join(', ')}`)
 
 const coverage = new Map()
-const rustNames = []
 for (const { name, text, context, rule, word, pos, tree, trace } of names) {
   const file = parse(name, text)
   const [fn] = file.statements
@@ -3009,11 +3018,7 @@ for (const { name, text, context, rule, word, pos, tree, trace } of names) {
   const node = stmt && select(stmt)
   const hit = !file.parseDiagnostics.length && node?.kind === (privateName ? k.PrivateIdentifier : k.Identifier)
   if (privateName) assert.ok(hit, text)
-  else {
-    const mode = file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
-    const input = [mode, `full/${rule}/${context}`, pos, ...Buffer.from(text)].join(' ')
-    rustNames.push({ label: `${name} ${rule} at ${pos}`, input, tree, trace })
-  }
+  rustRule(file, rule, pos, tree, trace, context)
   if (hit) {
     assert.equal(sourceView(file).offset(node.pos), pos, text)
     assert.equal(sourceView(file).raw(node), word, text)
@@ -3028,8 +3033,8 @@ for (const { name, text, context, rule, word, pos, tree, trace } of names) {
     coverage.get(key).set(word, hit)
   }
 }
-compareRows(rustNames)
-console.log(`Matched ${rustNames.length} full name rule calls across Rust, Lean and TypeScript`)
+compareRows(rustRows)
+console.log(`Matched ${rustRows.length} full rule calls across Rust, Lean and TypeScript`)
 for (const mode of [ts.ScriptKind.TS, ts.ScriptKind.TSX]) {
   for (const [context, flags] of functions) {
     assert.ok(coverage.has([mode, context, 'private_name'].join('.')), `Missing private names in ${context}`)

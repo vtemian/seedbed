@@ -290,8 +290,6 @@ heritage_check.trailing_comma
 heritage_clause.extends
 heritage_clause.implements
 heritage_element.base
-identifier_or_keyword.hash
-identifier_or_keyword.name
 if_statement.else
 if_statement.then
 import_argument.arity
@@ -317,8 +315,6 @@ import_declaration.deferred_side_effect
 import_declaration.side_effect
 import_equals_declaration.ordinary
 import_equals_declaration.type
-import_head.angle
-import_head.arguments
 import_specifier.alias
 import_specifier.type
 import_specifier.type_alias
@@ -427,13 +423,6 @@ left_hand_side.non_null
 left_hand_side.optional
 left_hand_side.super
 left_hand_side.tagged
-literal.bigint
-literal.false
-literal.null
-literal.number
-literal.regex
-literal.string
-literal.true
 literal_type.bigint
 literal_type.false
 literal_type.negative_bigint
@@ -475,8 +464,6 @@ member_modifier.type_member
 meta_check.defer_call
 meta_check.new_target
 meta_check.wrong_name
-meta_property.import
-meta_property.new
 method_check.abstract_body
 method_check.definite
 method_check.generator_name
@@ -676,7 +663,6 @@ primary_type.tuple
 private_check.constructor
 private_check.outside_class
 private_check.position
-private_name.hash
 property.assignment
 property.default
 property.getter
@@ -826,10 +812,6 @@ super_check.base
 super_check.call
 super_check.computed
 super_check.member
-super_expression.call
-super_expression.element
-super_expression.property
-super_keyword.token
 switch.duplicate_default
 switch_statement.switch
 tagged_template.literal
@@ -848,7 +830,6 @@ template_type_span.tail
 template_type_span.type
 terminator.automatic
 terminator.explicit
-this_expression.keyword
 this_parameter.this
 this_type.this
 throw.line_break
