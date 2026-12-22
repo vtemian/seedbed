@@ -3,7 +3,7 @@ mod Binary {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Binary as rule
 use Rattle.seedbed_typescript.specs.Links as links
-from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use inl, inr, ◌≡◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-expression-parse_binary-returns-in_err-enter-clause-failure :
@@ -15,6 +15,12 @@ pub parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure :
     needs.parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure-goal
 parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure known =
     links.failure (rule.unary (grind) (grind)) (grind)
+
+pub parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure :
+    needs.parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure-goal
+parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure known =
+    let start : known.mark-m.result.start ≡ known.args.p.old.token.start = grind in
+    rw start (links.failure (rule.adjacent (grind with_elements) (grind)) (grind))
 
 pub parser-expression-parse_binary-returns-in_err-parse_type-clause-failure :
     needs.parser-expression-parse_binary-returns-in_err-parse_type-clause-failure-goal

@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
 from Rattle.seedbed_typescript.specs.Greater use longest
 from Rattle.seedbed_typescript.specs.Roots use Builds, Binary
 from Rattle.seedbed_typescript.specs.BinaryRules cap use
-    Scan, Eligible, Infix, Cast, Chain, InfixCalls, first, cast, pair, done, unary, type-error, operand
+    Scan, Eligible, Infix, Cast, Chain, InfixCalls, first, cast, pair, done, unary, Begin, Adjacent, adjacent, overlap, type-error, operand
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, rejected-infix
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.MovementDriver use emit, skip
@@ -161,17 +161,28 @@ items (suc n) min a p lt pre types binaries bound =
           (grind only (bound, next.2, pre.2.0.0, next.1.2.0.0))
     ]
 
+decide : (a p : Parser) → Adjacent a p ⊎ ¬ (Adjacent a p)
+decide a p =
+    let end : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    grind only (end)
+
 begin : (min : ℕ) (a : Parser) → a.depth < cap → Ready cap 4 (enter a) →
     Entries (cost cap 0 a) → Binaries (cost cap 0 a) → UnaryAnswer (enter a) → InfixAnswer min a
 begin min a lt cur types binaries (b, Err e, bad, body, _) =
     failure min a b e lt (node (unary lt (project bad)) (λ _ h. rw h bad)) body
 begin min a lt cur types binaries (p, Ok _, child, body, built) =
     let root = built refl in
-    let pre : Chain false min a p = first (lt, (body.3 refl).0, body.0, root, project child) in
-    items (suc (length p.source.now)) min a p lt
-        (pre, λ _ h. rw h child, body, (root.0, root.1, inl root.2),
-            frame.after (enter a) p cur body (grind only (lt)))
-        types binaries (grind only (lt))
+    let start : Begin a p = (lt, (body.3 refl).0, body.0, root, project child) in
+    elim (decide a p) [
+      | inl hit ↦ failure min a p (overlap a) lt (node (adjacent start hit) (λ _ h. rw h child))
+          (body.0, body.1, grind, λ bad. absurd (grind only (bad)))
+      | inr clear ↦
+          let pre : Chain false min a p = first (start, clear) in
+          items (suc (length p.source.now)) min a p lt
+              (pre, λ _ h. rw h child, body, (root.0, root.1, inl root.2),
+                  frame.after (enter a) p cur body (grind only (lt)))
+              types binaries (grind only (lt))
+    ]
 
 pub total : (min : ℕ) (a : Parser) → Ready cap 5 a →
     Entries (cost cap 0 a) → Unaries (cost cap 0 a) → Binaries (cost cap 0 a) → InfixAnswer min a

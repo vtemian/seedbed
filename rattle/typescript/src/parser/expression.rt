@@ -279,7 +279,11 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
 {
     p.enter()?;
     let m = p.mark();
+    let jsx = p.tsx && p.at(LESS_THAN);
     parse_unary(p)?;
+    if jsx && p.at(LESS_THAN) && !closing_slash(p) {
+        return Err(Diagnostic { code: 2657, offset: m.start });
+    }
     loop {
         let before = p.token.start;
         rescan_greater(p);

@@ -85,8 +85,20 @@ ActionAt limit m mode p b r = (op : Parser) × Scan p op × Decide limit m mode 
 action : (limit : ℕ) (m : Mark) → Same (ActionAt limit m)
 action limit m p b c r s x y = decide limit m x.0 b c r s x.2 (rw (scan {a = p} x.1 y.1) y.2)
 
+abbrev Rest : ℕ → Parser → Clause
+Rest limit a mode p b r =
+    (bin.Adjacent a p × b ≡ p × r ≡ Err (bin.overlap a)) ⊎
+    (¬ (bin.Adjacent a p) × Loop (ActionAt limit (mark a)) mode p b r)
+
+rest : (limit : ℕ) (a : Parser) → Agrees (Rest limit a)
+rest _ _ _ _ _ _ _ (inl x) (inl y) = grind only (x.1, x.2, y.1, y.2)
+rest _ _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+rest _ _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+rest limit a p b c r s (inr x) (inr y) =
+    loop.agree (action limit (mark a)) p b c r s x.1 y.1
+
 abbrev Body : ℕ → Parser → Clause
-Body limit a = Then (Call unary-expression) (Loop (ActionAt limit (mark a)))
+Body limit a = Then (Call unary-expression) (Rest limit a)
 
 abbrev Plan : ℕ → Clause
 Plan limit mode a b r =
@@ -98,8 +110,8 @@ agree _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
 agree _ _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y.0))
 agree _ _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x.0, y.0))
 agree limit a b c r s (inr x) (inr y) =
-    bind {f = Call unary-expression} {g = Loop (ActionAt limit (mark a))}
-        (λ _ _ j _ z h d. h j z d) (loop.agree (action limit (mark a))) (enter a) b c r s x.1 y.1
+    bind {f = Call unary-expression} {g = Rest limit a}
+        (λ _ _ j _ z h d. h j z d) (rest limit a) (enter a) b c r s x.1 y.1
 
 casted : (mode : Bool) {limit : ℕ} {a p b : Parser} → (d : bin.Cast limit a p b) →
     Evidence mode (typed true d.1 d.2 (Ok tt)) → ActionAt limit (mark a) mode p b (Ok true)
@@ -115,7 +127,7 @@ pair _ n rhs x r d child eq =
 prefix : (mode : Bool) {limit : ℕ} {a p b : Parser} {r : Step} → (d : Chain false limit a p) →
     ((g : Goal) → Need (InfixCalls d) g → Evidence mode g) →
     Loop (ActionAt limit (mark a)) mode p b r → Plan limit mode a b r
-prefix _ (bin.first d) child tail = inr (d.0, next (child _ refl) tail)
+prefix _ (bin.first d) child tail = inr (d.0.0, next (child _ refl) (inr (d.1, tail)))
 prefix mode {a = a} (bin.cast pre d lt) child tail =
     prefix mode pre (λ g h. child g (inl h))
         (loop.next (casted mode {a = a} d (child _ (inr refl))) lt tail)
@@ -132,6 +144,8 @@ failure : (mode : Bool) {limit : ℕ} {a b : Parser} {e : Diagnostic} → (d : F
     ((g : Goal) → Need (FailureCalls d) g → Evidence mode g) → Plan limit mode a b (Err e)
 failure _ (bin.depth ge eq err) _ = inl (ge, eq, grind only (err))
 failure _ (bin.unary lt _) child = inr (lt, stop (child _ refl))
+failure _ (bin.adjacent d hit) child =
+    inr (d.0, next (child _ refl) (inl (hit, refl, refl)))
 failure mode {b = b} {e} (bin.type-error {op = op} {rhs} pre d h k step _) child =
     prefix mode pre (λ g req. child g (inl req))
         (loop.fail (op, d, inr (h, inl (k, rhs, step, (b, Err e, child _ (inr refl), refl, refl)))))

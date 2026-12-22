@@ -31,6 +31,12 @@ Begin a b =
     let start = record a { depth = a.depth + 1 } in
     a.depth < cap × b.depth ≡ start.depth × Frame start b × Builds Unary start b × Derive start b (Ok tt)
 
+abbrev pub Adjacent : Parser → Parser → Type 0
+Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
+
+abbrev pub overlap : Parser → Diagnostic
+overlap a = record { code = 2657; offset = a.token.start }
+
 abbrev pub Cast : ℕ → Parser → Parser → Parser → Type 0
 Cast limit start left result =
     (op rhs stop : Parser) ×
@@ -53,7 +59,7 @@ Stop limit left result =
     result ≡ record op { depth = op.depth - 1 }
 
 pub data Chain : Bool → ℕ → Parser → Parser → Type 0 where
-    first : {limit : ℕ} {a b : Parser} → Begin a b → Chain false limit a b
+    first : {limit : ℕ} {a b : Parser} → (Begin a b × ¬ (Adjacent a b)) → Chain false limit a b
     cast : {limit : ℕ} {a b c : Parser} →
         Chain false limit a b → Cast limit a b c → b.token.start < c.token.start → Chain false limit a c
     pair : {limit next : ℕ} {a b rhs stop c : Parser} →
@@ -70,6 +76,8 @@ pub data Failure : ℕ → Parser → Parser → Diagnostic → Type 0 where
         cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Failure limit a b e
     unary : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
         a.depth < cap → Derive (Enter a) b (Err e) → Failure limit a b e
+    adjacent : {limit : ℕ} {a b : Parser} →
+        Begin a b → Adjacent a b → Failure limit a b (overlap a)
     type-error : {limit : ℕ} {a b op rhs c : Parser} {e : Diagnostic} →
         Chain false limit a b → Scan b op → Eligible limit op →
         ((op.token.kind ≡ 130) ⊎ (op.token.kind ≡ 152)) → Skip op rhs →
@@ -92,6 +100,7 @@ InfixCalls (done pre _) = InfixCalls pre
 abbrev pub FailureCalls : {min : ℕ} {a b : Parser} {e : Diagnostic} → Failure min a b e → Calls
 FailureCalls (depth _ _ _) = empty
 FailureCalls (unary {a} {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
+FailureCalls (adjacent {a} {b} _ _) = one (unary-expression (enter a) b (Ok tt))
 FailureCalls (type-error {rhs} {c} {e} pre _ _ _ _ _) =
     both (InfixCalls pre) (one (typed true rhs c (Err e)))
 FailureCalls (operand {next} {rhs} {c} {e} pre _ _) =

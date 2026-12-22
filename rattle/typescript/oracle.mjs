@@ -186,6 +186,21 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const roots = ['<A/>', '<A></A>', '<><C/></>', '<A<T> b="c"/>', '<Ns.F>{x}</Ns.F>']
+    const neighbors = ['<B/>', ' <B></B>', '\n<B/>', '/*c*/<><C/></>', '<B></C>', '<B/><C>',
+      '<B/>/*', ' < 1', ' < b', ' </*c*/ b', ' <T,>(arg: T) => arg']
+    for (const [i, left] of roots.entries()) {
+      neighbors.forEach((v, j) => example('adjacent-' + i + '-' + j, 'x = ' + left + v + ';', 1, '.tsx'))
+      for (const [j, op] of ['<=', '<<', '>', '>=', '&&', '??'].entries()) {
+        example('jsx-infix-' + i + '-' + j, 'x = ' + left + ' ' + op + ' b;', 0, '.tsx')
+      }
+    }
+    const rootContexts = ['x = (<A/>) < b;', 'x = !<A/> < b;', 'void <A/> < b;', 'x = <A><B/><C/></A>;',
+      'x = <><A/><B/></>;', 'x = [<A/>, <B/>];', 'x = <A/>; <B/>;', 'x = y ? <A/> : <B/>;']
+    const badContexts = ['x = <A/></B>;', 'f(<A/><B/>);', 'x = [<A/><B/>];', 'x = <C>{<A/><B/>}</C>;',
+      'x = <C v={<A/><B/>}/>;', 'x = <A/> <//x\n B>;', 'x = y + <A/><B/>;', 'x = <A/> < 2 && b;']
+    rootContexts.forEach((v, j) => example('root-context-' + j, v, 0, '.tsx'))
+    badContexts.forEach((v, j) => example('bad-root-context-' + j, v, 1, '.tsx'))
     const commaAngles = ['<,>>', '<,> >', '<,> > text', '<,> /*gap*/ >', '<,> >{x}', '<,>>>',
       '<T,,>>', '<,,>>', '<,T>>', '<, string>>', '<, /*c*/ T> >', '<,> //c\n>',
       '<,>/>;', '<,>;', '<,>', '<,>></A>', '<,T>', '<,T>/>', '<,,>/>', '<,T>></A>']
