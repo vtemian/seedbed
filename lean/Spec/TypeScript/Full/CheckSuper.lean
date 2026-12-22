@@ -27,7 +27,7 @@ private def illegalSuper (call computed : Bool) : Alternative .super_check :=
   else ⟨"member", by decide⟩
 
 private def superMember (call computed : Bool) (member : Node) (path : List Ancestor) :
-    Option (Alternative .super_check) :=
+    Option (Alternative .super_check) := do
   let invalid := some (illegalSuper call computed)
   let some owner := path.head? | invalid
   let ctor := member.kind == .«constructor»
