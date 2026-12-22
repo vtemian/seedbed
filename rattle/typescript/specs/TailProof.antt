@@ -1,13 +1,15 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, cond, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TailProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use close, issue
-from Rattle.seedbed_typescript.specs.Atoms use Continue, Tag, Member, Later, Tail
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, TailCalls
-from Rattle.seedbed_typescript.specs.Composition use Evidence
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Member, Later, Tail
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TailCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
-use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.TypeListProof 256 as types
-use Rattle.seedbed_typescript.specs.InvocationProof 256 as invoke
+use Rattle.seedbed_typescript.specs.TailRules cap as atoms
+use Rattle.seedbed_typescript.specs.TypeListProof cap as types
+use Rattle.seedbed_typescript.specs.InvocationProof cap as invoke
 
 abbrev pub angle : Parser → Diagnostic
 angle a = record { code = 1477; offset = a.token.start }

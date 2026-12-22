@@ -1,19 +1,22 @@
 from RattleGenerated.Prelude use Bool, true, false, ℕ, Ok, Err, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod PrimaryProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use
     Step, Skip, Emit, Take, Ident, IdentifierName, issue, mark, close, depth-limit, enter
-from Rattle.seedbed_typescript.specs.Atoms use Primary, Regex, Super, End, Items
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, ListCalls, PrimaryCalls, GroupCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Group, group, stop, next
-from Rattle.seedbed_typescript.specs.PrimaryChoice use Target, route
-from Rattle.seedbed_typescript.specs.Statements use child
-from Rattle.seedbed_typescript.specs.DispatchProof use restore
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Expressions as expr
-use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.PrimaryChoice as pick
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
+from Rattle.seedbed_typescript.specs.AtomStart use Regex, Super, End
+from Rattle.seedbed_typescript.specs.ItemRules cap use Items
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ListCalls, PrimaryCalls, GroupCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Group, group, stop, next
+from Rattle.seedbed_typescript.specs.PrimaryChoice cap use Target, route
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.DispatchAt cap use restore
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as atoms
+use Rattle.seedbed_typescript.specs.PrimaryChoice cap as pick
 use Rattle.seedbed_typescript.specs.RegexProof as regex
-use Rattle.seedbed_typescript.specs.ItemsProof 256 as items
+use Rattle.seedbed_typescript.specs.ItemsProof cap as items
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 

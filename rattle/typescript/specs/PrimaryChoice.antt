@@ -1,10 +1,12 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+mod PrimaryChoice (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Atoms use Leaf, Slash, Tag, Import, Unsupported, Constructor, Primary
-from Rattle.seedbed_typescript.specs.Types use SameLine
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Slash, Tag, Import, Unsupported, Constructor
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
 from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName
-use Rattle.seedbed_typescript.specs.Atoms as atoms
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as atoms
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
@@ -27,7 +29,7 @@ pub data Target : Type 0 where
     name : Target
 
 abbrev Deep : Parser → Target → Target → Type 0
-Deep a branch t = (256 ≤ a.depth × t ≡ limit) ⊎ (a.depth < 256 × t ≡ branch)
+Deep a branch t = (cap ≤ a.depth × t ≡ limit) ⊎ (a.depth < cap × t ≡ branch)
 
 abbrev Ordinary : Bool → Parser → Target → Type 0
 Ordinary ctor a t =

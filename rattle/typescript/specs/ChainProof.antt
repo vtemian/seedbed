@@ -1,17 +1,18 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod ChainProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
-from Rattle.seedbed_typescript.specs.Atoms use Chain
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, ChainCalls, node
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Then, bind, stop, next
-from Rattle.seedbed_typescript.specs.Obligations use Advance
+from Rattle.seedbed_typescript.specs.ChainRules cap use Chain
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ChainCalls, node
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, bind, stop, next
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.LoopProof use Loop
 use Rattle.seedbed_typescript.specs.LoopProof as loops
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.PrimaryProof as primary
-use Rattle.seedbed_typescript.specs.TailProof as tail
-use Rattle.seedbed_typescript.specs.SuffixAgreement as suffix
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ChainRules cap as atoms
+use Rattle.seedbed_typescript.specs.PrimaryProof cap as primary
+use Rattle.seedbed_typescript.specs.TailProof cap as tail
+use Rattle.seedbed_typescript.specs.SuffixAgreement cap as suffix
 
 abbrev Plan : Bool → Bool → Bool → Clause
 Plan ctor h deco mode a = Then (primary.Plan ctor deco) (Loop (suffix.Part (mark a) ctor h deco)) mode a
