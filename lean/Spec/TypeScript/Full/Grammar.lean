@@ -20,6 +20,7 @@ import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Tuple
 import Spec.TypeScript.Full.Rules.TypeArguments
 import Spec.TypeScript.Full.Rules.TypeAtoms
+import Spec.TypeScript.Full.Rules.TypeMember
 import Spec.TypeScript.Full.Rules.TypeParameter
 import Spec.TypeScript.Full.Rules.TypePredicate
 import Spec.TypeScript.Full.Rules.TypeProbe
@@ -114,6 +115,8 @@ def grammar : Grammar Value
   | .index_parameters => some indexParameters
   | .index_signature => some indexSignature
   | .accessor_signature => some accessorSignature
+  | .type_member => some typeMember
+  | .type_member_list => some typeMemberList
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal
@@ -198,6 +201,8 @@ def ranks : Ranks where
     | .type_predicate | .modifier_list | .function_type | .decorator_list | .call_signature => 1
     | .type_parameter | .parameter | .type_member_terminator | .named_signature => 2
     | .index_signature => 1
+    | .type_member => 3
+    | .type_member_list => 4
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2
@@ -221,7 +226,7 @@ def ranks : Ranks where
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator | .type_member_terminator => false
-    | .array_elements | .property_list => false
+    | .array_elements | .property_list | .type_member_list => false
     | _ => true
   levels := 20
   bound := by intro r; cases r <;> decide

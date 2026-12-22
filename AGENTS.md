@@ -1342,6 +1342,12 @@ and the property `set?: T` still use `Full.namedSignature`. The grammar
 retains type parameters and setter return types. A following block
 belongs to the separate accessor body alternatives in batch 40.
 
+`Full.typeMemberList` records each comma or semicolon on the member
+that consumed it. The list itself never has a trailing comma flag.
+The lookahead for a member permits `x?: T = value` and stops before
+`x = value`. A modifier list can precede a named, index or accessor
+signature. Call and construct signatures take precedence over names.
+
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
 literal type and reports TS1005 at the comma. Only a preceding `new`
