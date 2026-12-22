@@ -364,6 +364,7 @@ pub mod DigitDriver
 pub mod DecimalDriver
 pub mod NumericTail
 pub mod NumberDriver
+pub mod ScanDriver
 pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure

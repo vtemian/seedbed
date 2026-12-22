@@ -2613,10 +2613,12 @@ postcondition on [tokenize](src/lexer.rt) now produces the initial
 lookahead, proves its uniqueness and gives the exact budget-zero answer
 in both dialects.
 
-[RawDriver](specs/RawDriver.antt) constructs the token list and a
-unique lookahead at every restart given a raw token evaluator. This
-is a separate existence proof for the specification. It uses the same
-relations as the Rattle function contracts. So far the construction
+[ScanDriver](specs/ScanDriver.antt) constructs a unique raw token at every
+offset of every input, including EOF and offsets past it. Its safety theorem
+bounds the token kind by 166 and rules out the parser’s depth error 2321.
+[RawDriver](specs/RawDriver.antt) now constructs the token list and a
+unique lookahead at every restart without an evaluator assumption. Both
+use the same relations as the Rattle function contracts. The construction
 includes [UTF-8](specs/DecodeDriver.antt) with malformed input, [maximal
 byte runs](specs/Runs.antt), [whitespace](specs/SpaceDriver.antt),
 [comments and conflict markers](specs/CommentDriver.antt). Counting
