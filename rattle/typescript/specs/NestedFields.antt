@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control
+from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
 from Rattle.seedbed_typescript.specs.StatementAction use Series, start, step
@@ -10,6 +11,7 @@ from Rattle.seedbed_typescript.specs.TreeEncoding use encode
 from Rattle.seedbed_typescript.specs.BlockFields use Result, visible
 from Rattle.seedbed_typescript.specs.FileAction use Program
 use Rattle.seedbed_typescript.specs.ClauseFields as arms
+use Rattle.seedbed_typescript.specs.FlowFields as flow
 
 pub subrun : {cap : ℕ} {g k : Goal} {d : Run cap g} → Visit cap g d k → Run cap k
 subrun {d = d} here = d
@@ -42,3 +44,13 @@ Clauses s tsx tree =
 
 pub clauses : {s : List ℕ} {tsx : Bool} {tree : View} → Clauses s tsx tree
 clauses {tree = tree} cap p g c k a b path = arms.visible cap {tree = tree} (extract p.5 (clause g c k a b) path)
+
+abbrev pub Controls : List ℕ → Bool → View → Type 0
+Controls s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (control (mark a) a b (Ok tt)) → Preserves b.nodes (encode tree []) →
+    (d : flow.Fields cap a b) × Means (encode tree []) (length a.nodes) (length b.nodes)
+        (add nil d.0 a.token.start b.end d.1)
+
+pub controls : {s : List ℕ} {tsx : Bool} {tree : View} → Controls s tsx tree
+controls {tree = tree} cap p a b path = flow.visible cap a b tree (extract p.5 (control (mark a) a b (Ok tt)) path)

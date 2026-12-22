@@ -64,13 +64,21 @@ guarantees. Contextual scans use the source at the parser’s restart
 position. The parser does not take a precomputed token vector.
 
 The nested view distinguishes ordered children, binary operand roles
-and the fields of `for` statements in the file and in retained blocks.
+and the fields of `for` statements in the file and in retained blocks,
+switch clauses and control bodies.
 [NestedFields](specs/NestedFields.antt) follows calls from the actual
 file derivation to a successful block at any depth. When the block's
 output is a prefix of the final rows, [BlockFields](specs/BlockFields.antt)
 identifies its exact subtree, closing delimiter and ordered statement
 fields. Changing the required closing token to an opening brace broke
 the proof. The prefix condition excludes discarded speculative rows.
+[ClauseFields](specs/ClauseFields.antt) locates the list of statements
+after each retained case or default label. [FlowFields](specs/FlowFields.antt)
+identifies the condition and body in `if`, `while`, `with` and `do` statements.
+The two arms of an `if` with an `else` occur after the condition. A `do`
+body precedes its condition. Reversing this order in the specification
+broke the construction. Each arm carries its own loop field evidence
+even if the statement has no surrounding braces.
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.

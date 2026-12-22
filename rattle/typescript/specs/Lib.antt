@@ -503,6 +503,7 @@ pub mod NestedCursor
 pub mod BlockFields
 pub mod ClauseFields
 pub mod BodyFields
+pub mod FlowFields
 pub mod NestedFields
 pub mod ActionResult
 pub mod FileFailure
