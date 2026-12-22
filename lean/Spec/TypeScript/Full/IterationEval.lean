@@ -45,6 +45,7 @@ theorem forHead_hit {h : ForHead} (hit : eval src call ctx pos forHead = .hit h 
   obtain ⟨boundary, rfl, _⟩ := peek_hit_iff.mp peek
   rw [eval_opt, eval_ref] at initHit
   refine ⟨?_, hs, kind, boundary, q, left, inner, ls, lk, initHit⟩
+  dsimp only at valid
   split at valid
   · assumption
   · contradiction
@@ -93,7 +94,7 @@ theorem forStatement_hit (hit : eval src call ctx pos forStatement = .hit node s
   refine ⟨selected, ?_, awaited⟩
   intro branch
   have valid := (forHead_hit hh).1
-  unfold ForHead.valid at valid
-  simpa [other branch] using (Bool.and_eq_true.mp valid).1
+  simp [ForHead.valid, other branch] at valid
+  exact valid.1
 
 end Spec.TypeScript.Full

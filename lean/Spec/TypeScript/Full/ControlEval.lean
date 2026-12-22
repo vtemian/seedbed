@@ -20,10 +20,10 @@ theorem clauseStatements_hit {r : Rule} {d : Nat}
       run grammar src d .statement_list_item ctx stop = .fail .miss ∧
       ∃ next, scan src stop .normal ctx.mode = .ok next ∧
         (next.kind = .kwCase ∨ next.kind = .kwDefault ∨ next.kind = .rightBrace) := by
-  obtain ⟨⟨xs, next⟩, hp, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨⟨_, next⟩, hp, rfl⟩ := eval_map_hit.mp hit
   obtain ⟨q, first, _, hl, hv, rfl⟩ := eval_seq_hit.mp hp
   rw [eval_ref] at hl
-  have list : eval src (run grammar src d) ctx pos statementList = .hit xs q first := hl
+  have list : eval src (run grammar src d) ctx pos statementList = .hit items q first := hl
   obtain ⟨span, trailing, bound, miss, _⟩ := statementList_hit list
   obtain ⟨hn, valid⟩ := eval_validate_hit.mp hv
   obtain ⟨hs, rfl, rfl⟩ := peek_hit_iff.mp hn

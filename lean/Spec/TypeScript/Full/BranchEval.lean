@@ -29,8 +29,7 @@ theorem statementBody_committed :
   cases call .statement ctx pos with
   | hit => simp [choiceReply]
   | fail reason =>
-    cases reason <;> try exact fun h => nomatch h
-    change eval (owner := r) src call ctx pos missingExpression ≠ .fail .miss
+    cases reason <;> simp [choiceReply]
     cases hs : scan src pos .normal ctx.mode <;>
       simp [missingExpression, eval, Form.mapWithContext, hs]
 
@@ -40,7 +39,7 @@ theorem elseBranch_committed (hs : scan src pos .normal ctx.mode = .ok next)
   have body := statementBody_committed (src := src) (call := call) (ctx := ctx)
     (r := .if_statement) (pos := next.span.stop)
   rw [elseBranch, eval_tag, ite_eq_left (by rfl), eval_map, eval_seq]
-  by_cases bad : (!ctx.flags.typeProbe && (next.flags.fixed || next.flags.braced)) = true
+  by_cases bad : ctx.flags.typeProbe = false ∧ (next.flags.fixed = true ∨ next.flags.braced = true)
   · simp [typeKeyword, tok, eval, hs, hk, bad, markReply, bindReply]
   have word : eval (owner := .if_statement) src call ctx pos (typeKeyword .kwElse) =
       .hit next next.span.stop { tokens := [next] } := by
@@ -48,8 +47,8 @@ theorem elseBranch_committed (hs : scan src pos .normal ctx.mode = .ok next)
   rw [word]
   dsimp only [bindReply]
   cases hb : eval (owner := .if_statement) src call ctx next.span.stop statementBody with
-  | fail reason => cases reason <;> first | exact False.elim (body hb) | simp [markReply, bindReply]
-  | hit => simp [markReply, bindReply]
+  | fail reason => cases reason <;> first | exact False.elim (body hb) | simp [markReply]
+  | hit => simp [markReply]
 
 theorem ifStatement_nearest (hit : eval src call ctx pos ifStatement = .hit value stop tr) :
     ∃ kw test yes q first rest,
