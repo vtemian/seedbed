@@ -2047,6 +2047,11 @@ values selected from the input prefix at the current iteration.
 `pair_names` retains every argument ID. At loop exit the full vector
 agrees with the extracted helper's content theorem.
 
+`linked/Extend.antt` proves that `seq_extend` appends the entire
+borrowed slice to the owned vector, in order. The native result's
+length supplies the size bound for the extracted append. This also
+checks `seq_insert_in_front` from the singleton through the append.
+
 `linked/NodeText.antt` uses the same bounds and element proof for a
 node's complete range and for its start alone. The string parser's
 `token_start` and `token_end` instead index the token vector. Each

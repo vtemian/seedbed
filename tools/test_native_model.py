@@ -2885,6 +2885,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("collect.Slots pairs.now result", self.source.read_text())
         self.assertIn("collect.Defaults pairs.now result", self.source.read_text())
 
+    def test_sequence_extension_appends_the_prefix_and_bounds_the_final_vector(self):
+        original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(original)
+        file = self.root / "proofs/Invariants.antt"
+        file.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_collect.extend(self.root, native_model.paths)
+        linked = self.source.read_text()
+        self.assertEqual(port_runtime.erase("parser/action", original).split(),
+                         port_runtime.erase("parser/action", linked).split())
+        self.assertIn("now.items ≡ now.args.items ++ take now.index now.args.more.now", file.read_text())
+        self.assertIn("extend.Extend items more.now result", linked)
+        self.assertIn("extend.Front first rest.now result", linked)
+        proof = self.lib.read_text()
+        self.assertIn("known.ranges-loop-index.items-facts.0, known.wide_words.address_space", proof)
+        self.assertIn("known.singleton_seq.result known.singleton_seq.ensures.model known.seq_extend.ensures.model", proof)
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()

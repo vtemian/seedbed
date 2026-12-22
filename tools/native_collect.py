@@ -62,3 +62,35 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """
         lib.write_text(text)
     file.write_text(invariants)
+
+
+def extend(target, paths):
+    file = target / "proofs/Invariants.antt"
+    stem = "parser-action-seq_extend"
+    start = stem + " = record {\n  loop-index = λ "
+    new = "now. now.items ≡ now.args.items ++ take now.index now.args.more.now;"
+    file.write_text(link.replace_once(file.read_text(), start + "_. Unit {0};", start + new))
+    signature = "pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId>"
+    paths(target, "parser/action", "seq_extend", signature, "Extend", "Extend", "seq_extend_model", (),
+          ("items", "more.now"), evidence="""(let done = take_of_length-le known.args.more.now
+        {i = known.loop-index.index} (grind) in grind only (known.loop-index.invariant, done))
+    (grind only (known.ranges-loop-index.items-facts.0, known.wide_words.address_space))""")
+    signature = "pub(super) fn seq_insert_in_front(first: NodeId, rest: &[NodeId]) -> Vec<NodeId>"
+    paths(target, "parser/action", "seq_insert_in_front", signature, "Extend", "Front", "seq_insert_model", (),
+          ("first", "rest.now"), witnesses=("singleton_seq.result", "singleton_seq.ensures.model"),
+          evidence="known.seq_extend.ensures.model")
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    for ending, proof in (
+        ("init", "grind (with_elements, append-nil)"),
+        ("preserved", """let step = take_next known.args.more.now known.loop-index.index known.element-more.is in
+    grind (with_elements, step, append_assoc)"""),
+    ):
+        goal = f"{stem}-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
