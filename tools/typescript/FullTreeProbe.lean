@@ -969,6 +969,16 @@ private def jsxCases : IO (Array Json) := do
       let row ← markedCase s!"jsx{cases.size}.tsx" before input after 0 fun src =>
         Initial.run grammar src (ranks.fuel src) .assignment_expression ctx
       cases := cases.push (row.setObjVal! "nested" (toJson nested))
+  let invalid := [("<A.my-tag/>", 1003), ("<this.π-𐐀/>", 1003), ("<svg:my-path.x/>", 1003),
+    ("<A x:foo:bar/>", 1003), ("<A.\\u0061/>", 17021), ("<A xml:\\u0061/>", 17021),
+    ("<A p=bad/>", 1145), ("<A p=/>", 1145), ("<A {...}/>", 1109), ("<A>{...}</A>", 1109),
+    ("<A>🍐}</A>", 1381), ("<A>🍐></A>", 1382), ("<A></A<T>>", 1005),
+    ("<UI.A></UI.B>", 17002), ("<A></a>", 17002), ("<A><B></A>", 17008), ("<A></>", 1003),
+    ("<></A>", 17015), ("<A>", 17008), ("<A>🍐{x}tail", 17008), ("<>text", 17014),
+    ("<A/><B/>", 2657), ("<A/>\n/*🍐*/<B/>", 2657), ("<></><B/>", 2657)]
+  for (input, code) in invalid do
+    cases := cases.push (← markedCase s!"jsx{cases.size}.tsx" "let g =" input "" code fun src =>
+      Initial.run grammar src (ranks.fuel src) .assignment_expression root)
   return cases
 
 private def inferConstraints : List (String × Nat) :=

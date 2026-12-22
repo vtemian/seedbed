@@ -1148,8 +1148,14 @@ const missingJsx = new Set([
   'jsx_element.tag', 'jsx_fragment.fragment', 'jsx_opening_fragment.open', 'jsx_closing_fragment.close',
   'jsx_children.list', 'update_expression.jsx', 'unary_expression.jsx',
 ])
-for (const { name, text, tree, trace, marks, nested } of jsx) {
+const missingJsxErrors = new Set([1003, 1005, 1109, 1145, 1381, 1382, 2657, 17002, 17008, 17014, 17015, 17021])
+for (const { name, text, tree, trace, marks, nested, code, error, start } of jsx) {
   const file = parse(name, text)
+  if (code) {
+    checkFirstError(file, code, start, error)
+    missingJsxErrors.delete(code)
+    continue
+  }
   assert.deepEqual(file.parseDiagnostics, [], text)
   assert.equal(file.statements.length, 1, text)
   const [outer] = file.statements
@@ -1163,6 +1169,7 @@ for (const { name, text, tree, trace, marks, nested } of jsx) {
   for (const [id] of expected) missingJsx.delete(id)
 }
 assert.equal(missingJsx.size, 0, `Missing JSX for ${[...missingJsx].join(', ')}`)
+assert.equal(missingJsxErrors.size, 0, `Missing JSX errors for ${[...missingJsxErrors].join(', ')}`)
 
 function jsxRoot(n) {
   return ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
