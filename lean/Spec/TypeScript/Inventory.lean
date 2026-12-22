@@ -24,6 +24,7 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | member_modifier | class_member_check | overload_check
   | field_check | modifier_check | decorator_check
   | parameter_check | receiver_check | parameter_property | parameter_default
   | accessor_check | constructor_check | method_check | generator_check | await_check
@@ -456,6 +457,13 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .member_modifier => group 69 .both
+    ["constant", "readonly", "accessor", "abstract", "type_member", "class_member",
+     "module_member"]
+  | .class_member_check => group 69 .both ["prototype", "accessor_abstract", "accessor_visibility"]
+  | .overload_check => group 69 .both
+    ["visibility", "optional", "abstract", "static", "name", "constructor", "missing",
+     "consecutive", "multiple_constructors", "multiple_functions", "export", "ambient"]
   | .field_check => group 69 .both
     ["constructor_name", "optional_accessor", "interface_initializer", "type_initializer",
      "definite_initializer", "definite_type", "definite_context", "abstract_initializer"]

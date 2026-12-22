@@ -101,6 +101,7 @@ abbrev resultKind : Rule → ResultKind
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check
+  | .member_modifier | .class_member_check | .overload_check
   | .field_check | .modifier_check | .decorator_check
   | .parameter_check | .receiver_check | .parameter_property | .parameter_default
   | .accessor_check | .constructor_check | .method_check | .generator_check | .await_check
