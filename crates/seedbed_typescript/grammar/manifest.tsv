@@ -1,7 +1,7 @@
 id	modes	owner	body	edges
-accessor_signature.getter	ts,tsx	49	full	look:normal.kwGet,look:normal.leftBracket,look:normal.propertyName,look:normal.stringLiteral,look:normal.numericLiteral,look:normal.bigIntLiteral,validate:normal.kwGet,cut:property_name,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:guard:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:normal.peek,cut:validate:type_member_terminator
+accessor_signature.getter	ts,tsx	49	full	look:normal.kwGet,look:normal.leftBracket,look:normal.propertyName,look:normal.privateIdentifier,look:normal.stringLiteral,look:normal.numericLiteral,look:normal.bigIntLiteral,validate:normal.kwGet,cut:property_name,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:guard:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:normal.peek,cut:validate:type_member_terminator
 accessor_signature.getter_body	ts,tsx	40	pending	-
-accessor_signature.setter	ts,tsx	49	full	look:normal.kwSet,look:normal.leftBracket,look:normal.propertyName,look:normal.stringLiteral,look:normal.numericLiteral,look:normal.bigIntLiteral,validate:normal.kwSet,cut:property_name,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:guard:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:normal.peek,cut:validate:type_member_terminator
+accessor_signature.setter	ts,tsx	49	full	look:normal.kwSet,look:normal.leftBracket,look:normal.propertyName,look:normal.privateIdentifier,look:normal.stringLiteral,look:normal.numericLiteral,look:normal.bigIntLiteral,validate:normal.kwSet,cut:property_name,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:guard:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:normal.peek,cut:validate:type_member_terminator
 accessor_signature.setter_body	ts,tsx	40	pending	-
 additive.minus	ts,tsx	30	full	many:normal.minus,many:cut:multiplicative
 additive.operand	ts,tsx	30	full	multiplicative
@@ -620,7 +620,7 @@ type_member.index	ts,tsx	49	full	index_signature
 type_member.modifiers	ts,tsx	49	full	modifier_list
 type_member.named	ts,tsx	49	full	named_signature
 type_member.signature	ts,tsx	49	full	call_signature
-type_member_list.list	ts,tsx	49	full	many:look:guard:normal.peek,many:look:guard:many:guard:normal.propertyName,many:look:guard:normal.propertyName,many:look:guard:normal.stringLiteral,many:look:guard:normal.numericLiteral,many:look:guard:normal.bigIntLiteral,many:look:guard:normal.peek,many:type_member
+type_member_list.list	ts,tsx	49	full	many:look:guard:normal.peek,many:look:guard:many:guard:normal.propertyName,many:look:guard:normal.propertyName,many:look:guard:normal.privateIdentifier,many:look:guard:normal.stringLiteral,many:look:guard:normal.numericLiteral,many:look:guard:normal.bigIntLiteral,many:look:guard:normal.peek,many:type_member
 type_member_terminator.comma	ts,tsx	49	full	normal.comma
 type_member_terminator.semicolon	ts,tsx	49	full	terminator
 type_open.left_shift	ts,tsx	11	lexical	-
