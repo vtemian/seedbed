@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ContainerCalls, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ChildCalls, ForestCalls, ChildrenCalls, TagArguments, HeadCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use JsxElementCalls
 pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use Modifiers, ModuleKeyword, NoDeclaration, Dispatch, bad-modifiers
 pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use decl-export, decl-import, decl-function, decl-class, decl-type
 pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use decl-enum, decl-module, missing-module, bad-list, decl-list
@@ -185,70 +188,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub ContainerCalls : {attribute spread : Bool} {a b : Parser} {r : Step} →
-    jsx.Container attribute spread a b r → Calls
-ContainerCalls (jsx.opening _) = empty
-ContainerCalls (jsx.vacant _ _ _ _) = empty
-ContainerCalls (jsx.ellipsis _ _ _) = empty
-ContainerCalls (jsx.absent _ _ _) = empty
-ContainerCalls (jsx.invalid {x} {b} {e} _ _ _) = one (seq true x b (Err e))
-ContainerCalls (jsx.populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
-
-abbrev pub ValueCalls : {a b : Parser} {r : Step} → jsx.Value a b r → Calls
-ValueCalls (jsx.braces _ d) = ContainerCalls d
-ValueCalls {a} {b} {r} (jsx.element _ _ _) = one (jsx-element a b r)
-ValueCalls (jsx.text _ _) = empty
-ValueCalls (jsx.bad-value _ _ _ _ _) = empty
-
-abbrev pub JsxItemCalls : {a b : Parser} {r : Step} → jsx.Attribute a b r → Calls
-JsxItemCalls (jsx.spread _ d) = ContainerCalls d
-JsxItemCalls (jsx.bad-key _ _) = empty
-JsxItemCalls (jsx.bare _ _ _ _) = empty
-JsxItemCalls (jsx.initialized _ _ _ d _) = ValueCalls d
-
-abbrev pub JsxPrefixCalls : {a p : Parser} → jsx.Prefix a p → Calls
-JsxPrefixCalls jsx.empty = empty
-JsxPrefixCalls (jsx.append pre _ item _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
-
-abbrev pub JsxListCalls : {a b : Parser} {r : Step} → jsx.Attributes a b r → Calls
-JsxListCalls (jsx.failed pre _ item) = both (JsxPrefixCalls pre) (JsxItemCalls item)
-JsxListCalls (jsx.blocked pre _ item _ _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
-JsxListCalls (jsx.done pre _ _) = JsxPrefixCalls pre
-
-abbrev pub ChildCalls : {a b : Parser} {r : Step} → jsx.Child a b r → Calls
-ChildCalls {a} {b} {r} (jsx.nested _ _ _ _ _) = one (jsx-element a b r)
-ChildCalls (jsx.interpolation _ _ d) = ContainerCalls d
-ChildCalls (jsx.content _ _ _ _ _ _) = empty
-
-abbrev pub ForestCalls : {a p : Parser} → jsx.Forest a p → Calls
-ForestCalls jsx.start = empty
-ForestCalls (jsx.more pre d _) = both (ForestCalls pre) (ChildCalls d)
-
-abbrev pub ChildrenCalls : {n : ℕ} {f : Bool} {a b : Parser} {r : Step} → jsx.Children n f a b r → Calls
-ChildrenCalls (jsx.eof pre _ _) = ForestCalls pre
-ChildrenCalls (jsx.close-tag pre _) = ForestCalls pre
-ChildrenCalls (jsx.child-error pre d _) = both (ForestCalls pre) (ChildCalls d)
-ChildrenCalls (jsx.text-eof pre _ _ _ _) = ForestCalls pre
-ChildrenCalls (jsx.text-error pre _ _ _ _) = ForestCalls pre
-ChildrenCalls (jsx.no-progress pre d _ _) = both (ForestCalls pre) (ChildCalls d)
-
-abbrev pub TagArguments : Parser → Parser → Calls
-TagArguments y x = guarded y.token.kind 30 (λ _. one (type-arguments y x (Ok tt)))
-
-abbrev pub HeadCalls : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → jsx.Head a f i j loc p → Calls
-HeadCalls (jsx.fragment _ _ _ _ _ _) = empty
-HeadCalls (jsx.named {x} name _ attrs _) = both (TagArguments name.1 x) (JsxListCalls attrs)
-
-abbrev pub JsxElementCalls : {a b : Parser} {r : Step} → jsx.Element a b r → Calls
-JsxElementCalls (jsx.depth _ _) = empty
-JsxElementCalls (jsx.angle _ _) = empty
-JsxElementCalls (jsx.bad-tag _ _ _) = empty
-JsxElementCalls (jsx.bad-types {x} {b} {err} _ _ _ _ _ _) = one (type-arguments x b (Err err))
-JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 x) (JsxListCalls attrs)
-JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
-JsxElementCalls (jsx.bad-head h _) = HeadCalls h
-JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
 
 abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls

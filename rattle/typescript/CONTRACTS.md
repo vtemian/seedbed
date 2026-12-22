@@ -108,10 +108,11 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `import-statement` | [ModuleReplay.load](specs/ModuleReplay.antt) |
 | `export-statement` | [ModuleReplay.publish](specs/ModuleReplay.antt) |
 | `declaration` | [DispatchReplay.lift](specs/DispatchReplay.antt) |
+| `jsx-element` | [JsxReplay.lift](specs/JsxReplay.antt) |
 
-**Declared** 51 of 54
+**Declared** 52 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`
+**Pending** `typed`, `constraint-body`
 
 ## [src/ascii.rt](src/ascii.rt)
 

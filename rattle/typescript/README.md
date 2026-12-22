@@ -795,6 +795,11 @@ function, class or variable rules. Dropping the calls after a type declaration's
 and qualified names, quoted attributes, text runs, closing tag comparisons and the decision between
 the child diagnostic and a missing closing tag. Elements and their recursive calls stay in the JSX grammar.
 
+[JsxReplay](specs/JsxReplay.antt) carries nested expressions, generic tags, attribute lists and
+children through both kinds of closing tag. A child depth error survives the missing-tag rule.
+A failed type argument list can trigger the alternative diagnostic only on code 1005. Changing
+the protected child code to 1005 broke both the diagnostic and replay proofs.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

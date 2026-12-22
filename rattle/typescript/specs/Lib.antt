@@ -17,6 +17,7 @@ pub mod QuoteProof
 pub mod Numbers
 pub mod NumberProof
 pub mod JsxTokens
+pub mod JsxRules
 pub mod Jsx
 pub mod Lexeme
 pub mod Maximal
@@ -262,4 +263,5 @@ pub mod EnumReplay
 pub mod TypeMemberReplay
 pub mod TypeDeclarationReplay
 pub mod DispatchReplay
+pub mod JsxReplay
 pub mod Induction
