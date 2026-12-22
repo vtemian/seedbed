@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, last, Expect
+from Rattle.seedbed_typescript.specs.Goals use iteration, required, operand, seq
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.StatementRules use for-body
+from Rattle.seedbed_typescript.specs.LoopRules use Prefix, Close, classic, in-loop, of-loop
+from Rattle.seedbed_typescript.specs.LoopGrowth true use initial
+from Rattle.seedbed_typescript.specs.Tracking use Transition
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.Forest use View, nil, add
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use agree, closed, field, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.Slots use next, token
+from Rattle.seedbed_typescript.specs.OptionalToken use exact
+from Rattle.seedbed_typescript.specs.Cursor use ordinary
+from Rattle.seedbed_typescript.specs.LoopSlots use Children, Ready, advance, pass
+from Rattle.seedbed_typescript.specs.ItemActions use Root, Initializer, initializer, sequence, nested
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.EachFields use Each, Form, decode
+
+abbrev pub FormKind : ℕ → Type 0
+FormKind k = (k ≡ 250) ⊎ (k ≡ 251)
+
+abbrev pub Output : Parser → Parser → Type 0
+Output a b =
+    (modifier init range body : View) ×
+    Each a.source.now a.end (last b).kind a.token.start b.end modifier init range body ×
+    Builds a b (last b).kind (Children modifier init range body)
+
+build : (cap : ℕ) (a b p x h y z : Parser) (k op : ℕ) (awaited : Bool) →
+    (pre : Prefix cap a awaited p) → Ready a → a.token.kind ≡ 99 →
+    Transition true pre.0 pre.1 → Expect op p x (Ok tt) → Root Expression x h → Transition true x h →
+    Close cap a h y (Ok tt) → Root Statement y z → Transition true y z → b ≡ close (mark a) k z →
+    ((v : View) → (awaited ≡ false → v ≡ nil) → Form k op v) → Output a b
+build cap a b p x h y z k op awaited pre cur word first sep expr move right stmt body end form =
+    let intro = pre.2 in
+    let at-await = pass a intro.0 cur intro.2 in
+    let modifier = exact intro.0 intro.1 135 at-await.0 (grind) intro.3 in
+    let taken = take 135 intro.0 intro.1 intro.3 in
+    let at-left = advance intro.0 intro.1 at-await taken in
+    let at-init = pass intro.1 pre.0 at-left intro.5.1 in
+    let kind = form modifier.0 (λ plain. modifier.3.1 (λ h. absurd (grind only (plain, intro.4.1 h)))) in
+    let value = initializer {a = pre.0} {b = pre.1} pre.3 in
+    let root = value.1 (λ semi. absurd (grind only (value.0 semi, semi, pre.4, sep.0, kind))) in
+    let init = field Initializer pre.0 pre.1 at-init.1 first.0 root.0 root.1 in
+    let at-sep : Ready p = rw pre.4 (advance pre.0 pre.1 at-init first) in
+    let at-rhs = pass p x at-sep sep.1 in
+    let range = field Expression x h at-rhs.1 move.0 expr.0 expr.1 in
+    let at-right = advance x h at-rhs move in
+    let last = record h { no_in = a.no_in } in
+    let at-body = pass last y at-right right.1 in
+    let item = field Statement y z at-body.1 body.0 stmt.0 stmt.1 in
+    let third = merge x y z (before x last y range.2 right.1) item.2 in
+    let second = merge pre.0 x z (before pre.0 p x (rw pre.4 init.2) sep.1) third in
+    let lead = before a intro.1 pre.0 (after a intro.0 intro.1 intro.2 modifier.2) intro.5.1 in
+    let all = merge a pre.0 z lead second in
+    let tag = (closed a z b k end).1 in
+    let left = intro.2.1 in
+    let t = (taken.1 at-await.0).3 in
+    let u = (first.1 at-init.0).3 in
+    let w = (move.1 at-rhs.0).3 in
+    let s : a.source.now ≡ pre.0.source.now = grind only (left, t, intro.5.1.1) in
+    let r : a.source.now ≡ p.source.now = grind only (s, u, pre.4) in
+    let l : a.source.now ≡ h.source.now = grind only (r, sep.1.1, w) in
+    (modifier.0, init.0, range.0, item.0,
+        (a.token.end, intro.1.end, pre.0.end, pre.0.token.start, p.end, op, x.end, x.token.start,
+          h.end, y.end, y.token.start,
+          rw (← word) (ordinary cur.0 (grind only (word))), grind only (modifier.1, left),
+          grind only (left, t, intro.5.1.1, token intro.1 21 (grind) at-left.0 intro.5.0),
+          rw s (next pre.0 at-init.0), rw pre.4 init.1, rw tag kind,
+          grind only (r, sep.1.1, token p op (grind only (kind)) at-sep.0 sep.0),
+          grind only (r, sep.1.1, next x at-rhs.0), range.1,
+          grind only (l, right.1.1, token h 22 (grind) at-right.0 right.0),
+          grind only (l, right.1.1, next y at-body.0), grind only (end, item.1)),
+        rw tag (finish a z b k all end))
+
+pub parse : (cap : ℕ) (a b : Parser) →
+    Run cap (iteration (mark a) a b (Ok tt)) → Ready a → a.token.kind ≡ 99 → FormKind (last b).kind → Output a b
+parse _ a b (node (for-body {k = k} {z = z} (classic _ _ _ _ eq) _ _ end) _) _ _ kind =
+    absurd (grind only ((closed a z b k end).1, eq, kind))
+parse cap a b (node (for-body {k = k} {x = h} {y} {z}
+    (in-loop {awaited} {p} {x} pre plain sep d eq) right stmt end) child) cur word _ =
+    build cap a b p x h y z k 103 awaited pre cur word
+        (initial cap pre.0 pre.1 pre.3 (λ g n. run (child g (inl (inl n))))) sep (sequence d)
+        (run (child (seq true x h (Ok tt)) (inl (inr refl)))) right (nested stmt)
+        (run (child (required y z (Ok tt)) (inr refl))) end (λ _ empty. inl (eq, refl, empty plain))
+parse cap a b (node (for-body {k = k} {x = h} {y} {z}
+    (of-loop {awaited} {p} {x} pre sep d eq) right stmt end) child) cur word _ =
+    build cap a b p x h y z k 165 awaited pre cur word
+        (initial cap pre.0 pre.1 pre.3 (λ g n. run (child g (inl (inl n))))) sep
+        ((d.1 refl).0.1, (d.1 refl).0.2) (run (child (operand x h (Ok tt)) (inl (inr refl))))
+        right (nested stmt) (run (child (required y z (Ok tt)) (inr refl))) end (λ _ _. inr (eq, refl))
+
+abbrev pub Exact : Parser → Parser → Type 0
+Exact a b =
+    (modifier init range body : View) ×
+    Each a.source.now a.end (last b).kind a.token.start b.end modifier init range body ×
+    Builds a b (last b).kind (Children modifier init range body) ×
+    ((w x y z : View) → Each a.source.now a.end (last b).kind a.token.start b.end w x y z →
+        Builds a b (last b).kind (Children w x y z) →
+        modifier ≡ w × init ≡ x × range ≡ y × body ≡ z)
+
+pub exact-fields : (a b : Parser) → Output a b → Exact a b
+exact-fields a b (m, i, r, body, d, rows) =
+    (m, i, r, body, d, rows, λ w x y z other built.
+        let same = agree a b {x = add nil (last b).kind a.token.start b.end (Children m i r body)}
+            {y = add nil (last b).kind a.token.start b.end (Children w x y z)} rows built in
+        decode d other (grind only (same)))

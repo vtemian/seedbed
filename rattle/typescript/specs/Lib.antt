@@ -338,6 +338,7 @@ pub mod Slots
 pub mod OptionalToken
 pub mod LoopSlots
 pub mod EachFields
+pub mod EachAction
 pub mod LoopAction
 pub mod LoopDispatch
 pub mod StatementAction

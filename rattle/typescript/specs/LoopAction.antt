@@ -14,6 +14,7 @@ from Rattle.seedbed_typescript.specs.Slots use next
 from Rattle.seedbed_typescript.specs.LoopSlots use Children, Classic, decode, Ready, advance, pass, begin, middle, final
 from Rattle.seedbed_typescript.specs.ItemActions use nested
 from Rattle.seedbed_typescript.specs.Statements use Statement
+use Rattle.seedbed_typescript.specs.EachAction as each
 
 abbrev pub Fields : Parser → Parser → View → View → View → View → Type 0
 Fields a b init condition step body =
@@ -70,10 +71,14 @@ Exact a b =
     ((w x y z : View) → Fields a b w x y z → i ≡ w × j ≡ x × k ≡ y × l ≡ z)
 
 abbrev pub Result : Mark → Parser → Parser → Step → Type 0
-Result m a b (Ok _) = m ≡ mark a → Ready a → a.token.kind ≡ 99 → (last b).kind ≡ 249 → Exact a b
+Result m a b (Ok _) = m ≡ mark a → Ready a → a.token.kind ≡ 99 →
+    ((last b).kind ≡ 249 → Exact a b) × (each.FormKind (last b).kind → each.Exact a b)
 Result _ _ _ (Err _) = ⊤
 
 pub result : {m : Mark} {a b : Parser} → Run 256 (iteration m a b (Ok tt)) → Result m a b (Ok tt)
-result {a = a} {b} d eq cur token kind =
-    let fields = parse 256 a b (rw (← eq) d) cur token kind in
-    (fields.0, fields.1, fields.2, fields.3, fields.4, λ _ _ _ _ other. unique a b fields.4 other)
+result {a = a} {b} d eq cur token =
+    let actual : Run 256 (iteration (mark a) a b (Ok tt)) = rw (← eq) d in
+    (λ kind.
+        let fields = parse 256 a b actual cur token kind in
+        (fields.0, fields.1, fields.2, fields.3, fields.4, λ _ _ _ _ other. unique a b fields.4 other),
+     λ kind. each.exact-fields a b (each.parse 256 a b actual cur token kind))

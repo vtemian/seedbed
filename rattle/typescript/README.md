@@ -2466,6 +2466,14 @@ is 249. Reversing the initializer and condition in the encoding or
 confusing the condition and incrementor in the uniqueness theorem
 failed verification.
 
+[EachFields](specs/EachFields.antt) specifies the other two forms.
+[EachAction](specs/EachAction.antt) proves that a `for...in` or
+`for...of` parse produces a unique optional `await` leaf, initializer,
+right-hand expression and statement body in that order. The modifier
+must be absent for `in`. The [token proof](specs/OptionalToken.antt)
+identifies its byte span when present. Requiring the `in` separator
+for `of` failed verification, as did reversing the leaf span.
+
 [StatementAction](specs/StatementAction.antt) gives each statement its
 own recursive result, with a root kind allowed by the first token. The
 parser must append exactly that result's encoding to the preceding rows.
