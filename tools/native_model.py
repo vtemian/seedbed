@@ -1454,6 +1454,11 @@ def import_targets(target):
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def import_level(target):
+    paths(target, "parser/import", "level_of", "fn level_of(count: usize) -> Result<u32, ParseError>",
+          "ImportLevel", "Read", "level_model", ("-else-try_from",), ("count",))
+
+
 def lambda_param(target):
     pair = ("state.old", "state.new", "pos")
     paths(target, "parser/action", "add_arg", "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>",
@@ -1636,7 +1641,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets")
+               "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
+               "ImportLevel")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1702,6 +1708,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_statement(target)
     import_star(target)
     import_targets(target)
+    import_level(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)

@@ -1376,6 +1376,12 @@ closing parenthesis. A plain list followed by a comma gives a miss.
 Each alternative starts at the same token position in the parser
 state left by the preceding miss. Errors stop the search.
 
+`linked/ImportLevel.antt` verifies the conversion of a relative
+import's dot count to a level. The native `level_of` preserves every
+count through 4,294,967,295 and returns `TooLarge` above that limit.
+The `from_finish` lemma combines this result with the final node
+write for either a named module or a dots-only import.
+
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an

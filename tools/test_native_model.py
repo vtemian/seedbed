@@ -327,6 +327,18 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
 
+    def test_import_level_links_the_conversion_and_its_overflow_exit(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.import_level(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/import", original).split(), port_runtime.erase("parser/import", linked).split())
+        self.assertIn("ensures model { importlevel.Read count result }", linked)
+        for suffix in ("-else-try_from", ""):
+            clause = f"parser-import-level_of-returns{suffix}-clause-model known = level_model known.args.count _"
+            self.assertIn(clause, self.lib.read_text())
+
     def test_import_targets_try_grouped_plain_and_star_in_order(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
