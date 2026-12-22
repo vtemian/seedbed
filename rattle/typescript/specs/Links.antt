@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeSteps, AttributeCalls, SourceExpression, SourceCalls
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use OptionsCalls
 pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassPrefixCalls, ClassCalls
 pub from Rattle.seedbed_typescript.specs.MemberRules 256 use MemberCalls
 pub from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldCalls, DecoratedCalls
@@ -372,27 +374,6 @@ EnumCalls (decl.enum-comma {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre)
 EnumCalls (decl.enum-stalled {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
 EnumCalls (decl.enum-end pre _ _ _) = EnumPrefixCalls pre
 
-abbrev pub AttributeSteps : {a : Parser} {more : Bool} {b : Parser} → modules.Prefix a more b → Calls
-AttributeSteps (modules.first _) = empty
-AttributeSteps (modules.append {p} {q} {x} pre _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
-
-abbrev pub AttributeCalls : {m : Mark} {a b : Parser} {r : Step} → modules.AttributeList m a b r → Calls
-AttributeCalls (modules.opening _) = empty
-AttributeCalls (modules.name pre _ _) = AttributeSteps pre
-AttributeCalls (modules.colon pre _ _ _) = AttributeSteps pre
-AttributeCalls (modules.value {p} {q} {b} {e} pre _ _) = both (AttributeSteps pre) (one (operand q b (Err e)))
-AttributeCalls (modules.stalled {p} {q} {x} pre _ _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
-AttributeCalls (modules.closing pre _ _ _) = AttributeSteps pre
-
-abbrev pub SourceExpression : Parser → Parser → Step → Calls
-SourceExpression a b r = unless a.token.kind 11 (one (seq true a b r))
-
-abbrev pub SourceCalls : {a b : Parser} {r : Step} → modules.ModuleSource a b r → Calls
-SourceCalls {a} (modules.source-error {b} {e} _) = SourceExpression a b (Err e)
-SourceCalls {a} (modules.standalone {b} _ _) = SourceExpression a b (Ok tt)
-SourceCalls {a} (modules.attributed {p} _ _ _ _ attrs) =
-    both (SourceExpression a p (Ok tt)) (AttributeCalls attrs)
-
 abbrev pub AliasHeadCalls : {a b : Parser} → modules.AliasHead a b → Calls
 AliasHeadCalls (modules.local-name _ _ _) = empty
 AliasHeadCalls (modules.loaded {p} {x} {y} _ _ _ _ _) = SourceExpression x y (Ok tt)
@@ -468,13 +449,6 @@ abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
     ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
-
-abbrev pub OptionsCalls : {a b : Parser} {r : Step} → modules.Options a b r → Calls
-OptionsCalls (modules.options-open _) = empty
-OptionsCalls (modules.options-key _ _ _) = empty
-OptionsCalls (modules.options-colon _ _) = empty
-OptionsCalls (modules.options-list _ attrs) = AttributeCalls attrs
-OptionsCalls (modules.options-close _ attrs _ _) = AttributeCalls attrs
 
 abbrev pub ParameterCall : {a y : Parser} {query : Bool} → modules.ImportArgument modules.NamedSyntax a query y → Calls
 ParameterCall {y} d = one (typed true d.1 y (Ok tt))

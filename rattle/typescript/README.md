@@ -762,6 +762,10 @@ Keeping only the modifier call for a static block failed verification.
 clauses and member sequences for class expressions and declarations. Losing
 the calls from a rejected heritage clause failed verification.
 
+[SourceReplay](specs/SourceReplay.antt) transports module specifiers, attribute
+lists and import type options. The proof retains the failing expression after
+a valid attribute key. Keeping only the preceding attributes failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

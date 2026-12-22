@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod SourceRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive
+from Rattle.seedbed_typescript.specs.AssignmentForms use assignment
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, operand, unless, seq
+
+abbrev pub AttributeName : Parser → Parser → Step → Type 0
+AttributeName a b r =
+    let k = a.token.kind in
+    elim r [
+      | Ok _ ↦ (k ≡ 11 × Emit 11 a b) ⊎ (80 ≤ k × Emit 80 a b)
+      | Err e ↦ ¬ (k ≡ 11) × k < 80 × Reject 1478 a b e
+    ]
+
+abbrev pub Item : Parser → Type 0
+Item p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
+
+abbrev pub AttributeKey : Parser → Parser → Type 0
+AttributeKey p q = (x : Parser) × Item p × AttributeName p x (Ok tt) × Expect 59 x q (Ok tt)
+
+abbrev pub Delimiter : Parser → Bool → Parser → Type 0
+Delimiter x more b =
+    (x.token.kind ≡ 28 × more ≡ true × Skip x b) ⊎ (¬ (x.token.kind ≡ 28) × more ≡ false × b ≡ x)
+
+abbrev pub Attribute : Parser → Parser → Parser → Bool → Parser → Type 0
+Attribute p q x more b = AttributeKey p q × Derive assignment q x (Ok tt) × Delimiter (close (mark p) 302 x) more b
+
+pub data Prefix (a : Parser) : Bool → Parser → Type 0 where
+    first : {b : Parser} → Expect 19 a b (Ok tt) → Prefix a true b
+    append : {p q x b : Parser} {more : Bool} → Prefix a true p → Attribute p q x more b →
+        p.token.start < b.token.start → Prefix a more b
+
+pub data AttributeList (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    opening : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → AttributeList m a b (Err e)
+    name : {p b : Parser} {e : Diagnostic} → Prefix a true p → Item p →
+        AttributeName p b (Err e) → AttributeList m a b (Err e)
+    colon : {p x b : Parser} {e : Diagnostic} → Prefix a true p → Item p → AttributeName p x (Ok tt) →
+        Expect 59 x b (Err e) → AttributeList m a b (Err e)
+    value : {p q b : Parser} {e : Diagnostic} → Prefix a true p → AttributeKey p q →
+        Derive assignment q b (Err e) → AttributeList m a b (Err e)
+    stalled : {p q x b : Parser} {more : Bool} {e : Diagnostic} → Prefix a true p → Attribute p q x more b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → AttributeList m a b (Err e)
+    closing : {p q b : Parser} {more : Bool} {r : Step} → Prefix a more p → (more ≡ true → ¬ (Item p)) →
+        Expect 20 p q r → b ≡ elim r [ | Ok _ ↦ close m 301 q | Err _ ↦ q ] → AttributeList m a b r
+
+abbrev pub OptionsKey : Parser → Parser → Type 0
+OptionsKey a q = (p : Parser) × Expect 19 a p (Ok tt) ×
+    ((p.token.kind ≡ 132 × Skip p q) ⊎ (¬ (p.token.kind ≡ 132) × Expect 118 p q (Ok tt)))
+
+abbrev pub OptionsHead : Parser → Parser → Type 0
+OptionsHead a x = (q : Parser) × OptionsKey a q × Expect 59 q x (Ok tt)
+
+pub data Options (a : Parser) : Parser → Step → Type 0 where
+    options-open : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Options a b (Err e)
+    options-key : {p b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → ¬ (p.token.kind ≡ 132) →
+        Expect 118 p b (Err e) → Options a b (Err e)
+    options-colon : {q b : Parser} {e : Diagnostic} → OptionsKey a q → Expect 59 q b (Err e) → Options a b (Err e)
+    options-list : {x b : Parser} {e : Diagnostic} → OptionsHead a x →
+        AttributeList (mark x) x b (Err e) → Options a b (Err e)
+    options-close : {x y z b : Parser} {more : Bool} {r : Step} → OptionsHead a x →
+        AttributeList (mark x) x y (Ok tt) → Delimiter y more z → Expect 20 z b r → Options a b r
+
+abbrev pub ModuleSpecifier : Parser → Parser → Step → Type 0
+ModuleSpecifier a b r =
+    (a.token.kind ≡ 11 → Emit 11 a b × r ≡ Ok tt) ×
+    (¬ (a.token.kind ≡ 11) → Sequence true a b r)
+
+abbrev pub WithAttributes : Parser → Type 0
+WithAttributes p = p.line ≡ false × ((p.token.kind ≡ 118) ⊎ (p.token.kind ≡ 132))
+
+pub data ModuleSource (a : Parser) : Parser → Step → Type 0 where
+    source-error : {b : Parser} {e : Diagnostic} → ModuleSpecifier a b (Err e) → ModuleSource a b (Err e)
+    standalone : {b : Parser} → ModuleSpecifier a b (Ok tt) → ¬ (WithAttributes b) → ModuleSource a b (Ok tt)
+    attributed : {p x b : Parser} {m : Mark} {r : Step} → ModuleSpecifier a p (Ok tt) → WithAttributes p →
+        m ≡ mark p → Skip p x → AttributeList m x b r → ModuleSource a b r
+
+abbrev pub AttributeSteps : {a : Parser} {more : Bool} {b : Parser} → Prefix a more b → Calls
+AttributeSteps (first _) = empty
+AttributeSteps (append {p} {q} {x} pre _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
+
+abbrev pub AttributeCalls : {m : Mark} {a b : Parser} {r : Step} → AttributeList m a b r → Calls
+AttributeCalls (opening _) = empty
+AttributeCalls (name pre _ _) = AttributeSteps pre
+AttributeCalls (colon pre _ _ _) = AttributeSteps pre
+AttributeCalls (value {p} {q} {b} {e} pre _ _) = both (AttributeSteps pre) (one (operand q b (Err e)))
+AttributeCalls (stalled {p} {q} {x} pre _ _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
+AttributeCalls (closing pre _ _ _) = AttributeSteps pre
+
+abbrev pub SourceExpression : Parser → Parser → Step → Calls
+SourceExpression a b r = unless a.token.kind 11 (one (seq true a b r))
+
+abbrev pub SourceCalls : {a b : Parser} {r : Step} → ModuleSource a b r → Calls
+SourceCalls {a} (source-error {b} {e} _) = SourceExpression a b (Err e)
+SourceCalls {a} (standalone {b} _ _) = SourceExpression a b (Ok tt)
+SourceCalls {a} (attributed {p} _ _ _ _ attrs) =
+    both (SourceExpression a p (Ok tt)) (AttributeCalls attrs)
+
+abbrev pub OptionsCalls : {a b : Parser} {r : Step} → Options a b r → Calls
+OptionsCalls (options-open _) = empty
+OptionsCalls (options-key _ _ _) = empty
+OptionsCalls (options-colon _ _) = empty
+OptionsCalls (options-list _ attrs) = AttributeCalls attrs
+OptionsCalls (options-close _ attrs _ _) = AttributeCalls attrs
