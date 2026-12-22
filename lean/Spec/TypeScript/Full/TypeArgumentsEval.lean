@@ -48,6 +48,36 @@ theorem typeArgument_hit {n : Node}
       next hl => cases ha; exact ⟨first, inner, hs, hne, by simpa using hl, hc, rfl⟩
       · contradiction
 
+theorem missingTypeArgument_result {r : Rule} :
+    eval src call ctx pos (missingTypeArgument (r := r)) =
+      if ctx.flags.typeProbe then
+        match scan src pos .normal ctx.mode with
+        | .error d => .fail (.lexical d)
+        | .ok first =>
+          if first.kind = .comma then
+            let name := Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)
+            .hit (Node.reference ctx name none pos) pos {}
+          else .fail .miss
+      else .fail .miss := by
+  cases hp : ctx.flags.typeProbe with
+  | false => simp [missingTypeArgument, eval, hp]
+  | true =>
+    cases hs : scan src pos .normal ctx.mode with
+    | error => simp [missingTypeArgument, nextKind, eval, hp, hs]
+    | ok first =>
+      by_cases hk : first.kind = .comma <;>
+        simp [missingTypeArgument, nextKind, eval, hp, hs, hk, Derivation.append]
+
+theorem typeListItem_strict {r : Rule} (noProbe : ctx.flags.typeProbe = false) :
+    eval src call ctx pos (typeListItem (r := r)) = call .type_argument ctx pos := by
+  simp [typeListItem, missingTypeArgument_result, eval_choice, eval_ref, noProbe, choiceReply]
+
+theorem typeItems_strict {r : Rule} (noProbe : ctx.flags.typeProbe = false) :
+    eval src call ctx pos (.commaItems (r := r) typeListItem true true) =
+      eval src call ctx pos (.commaItems (r := r) (.ref .type_argument) true true) := by
+  simp only [eval_commaItems, Form.separated1, eval_map, eval_seq, eval_many,
+    typeListItem_strict noProbe, eval_ref]
+
 private theorem angle_hit {kind : TokenKind}
     (hit : eval (owner := .type_arguments) src call ctx pos (.tok .typeDelimiter kind) =
       .hit t stop tr) :
@@ -68,7 +98,7 @@ theorem typeArguments_hit {args : Delimited}
       scan src args.items.span.stop .typeDelimiter ctx.mode = .ok right ∧ right.kind = .greater ∧
       args.span = ⟨left.span.start, right.span.stop⟩ ∧ args.items.span.start = left.span.stop ∧
       eval src call ctx left.span.stop
-        (.commaItems (r := .type_arguments) (.ref .type_argument) true true) =
+        (.commaItems (r := .type_arguments) typeListItem true true) =
         .hit args.items args.items.span.stop inner ∧
       (args.items.values = [] → args.items.span.stop = left.span.stop ∧
         args.items.trailingComma = false ∧ inner = {}) ∧

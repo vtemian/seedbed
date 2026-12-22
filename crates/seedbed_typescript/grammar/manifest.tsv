@@ -317,7 +317,7 @@ optional_suffix.generic_tagged	ts,tsx	28	pending	-
 optional_suffix.property	ts,tsx	27	full	validate:validate:normal.peek,validate:cut:property_access
 optional_suffix.tagged	ts,tsx	27	full	tagged_template
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
-parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:validate:normal.peek,cut:normal.rightParen
+parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
 postfix_type.array	ts,tsx	45	pending	-
 postfix_type.indexed	ts,tsx	45	pending	-
 postfix_type.primary	ts,tsx	45	full	primary_type
@@ -495,12 +495,12 @@ type.conditional	ts,tsx	43	full	scope(type):conditional_type
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
 type_argument.type	ts,tsx	44	full	guard:validate:normal.peek,look:normal.minus,look:normal.numberAhead,type
-type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:type_argument,cut:many:normal.comma,cut:many:type_argument,cut:normal.comma,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
+type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:guard:normal.peek,cut:type_argument,cut:many:normal.comma,cut:many:guard:normal.peek,cut:many:type_argument,cut:normal.comma,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
 type_arguments_in_expression.binary	ts,tsx	28	full	attempt:guard:guard:normal.peek
 type_arguments_in_expression.boundary	ts,tsx	28	full	attempt:guard:normal.peek,attempt:guard:guard:look:guard:normal.peek,attempt:guard:guard:look:look:normal.kwImport,attempt:guard:guard:look:look:guard:normal.peek
 type_arguments_in_expression.call	ts,tsx	28	full	attempt:guard:guard:normal.peek
 type_arguments_in_expression.line_break	ts,tsx	28	full	attempt:guard:guard:normal.peek
-type_arguments_in_expression.list	ts,tsx	28	full	attempt:typeDelimiter.less,attempt:cut:type_argument,attempt:cut:many:normal.comma,attempt:cut:many:type_argument,attempt:cut:normal.comma,attempt:cut:normal.greater
+type_arguments_in_expression.list	ts,tsx	28	full	attempt:typeDelimiter.less,attempt:cut:guard:normal.peek,attempt:cut:type_argument,attempt:cut:many:normal.comma,attempt:cut:many:guard:normal.peek,attempt:cut:many:type_argument,attempt:cut:normal.comma,attempt:cut:normal.greater
 type_arguments_in_expression.template	ts,tsx	28	full	attempt:guard:guard:normal.peek
 type_assertion.angle	ts	29	pending	-
 type_close.greater	ts,tsx	11	lexical	-

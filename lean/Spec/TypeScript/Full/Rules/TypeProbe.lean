@@ -9,7 +9,7 @@ open Initial (tok)
 def expressionTypeList : Body .type_arguments_in_expression Delimited :=
   .tag ⟨"list", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
     (.delimited (.tok .typeDelimiter .less)
-      (.commaItems (.ref .type_argument) true true) (tok .greater)))
+      (.commaItems typeListItem true true) (tok .greater)))
 
 def excludesTypeArguments (k : TokenKind) : Bool :=
   k == .less || k == .greater || k == .plus || k == .minus ||

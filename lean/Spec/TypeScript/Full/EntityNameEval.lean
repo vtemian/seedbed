@@ -7,7 +7,8 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {value : Node} {tr : Derivation}
 
-theorem qualifiedName_hit (hit : eval src call ctx pos qualifiedName = .hit value stop tr) :
+theorem qualifiedName_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos qualifiedName = .hit value stop tr) :
     value.kind ≠ .privateIdentifier ∧ ∃ dot t inner,
       scan src pos .normal ctx.mode = .ok dot ∧ dot.kind = .dot ∧
       scan src dot.span.stop .normal ctx.mode = .ok t ∧ t.kind ≠ .less ∧
@@ -30,8 +31,22 @@ theorem qualifiedName_hit (hit : eval src call ctx pos qualifiedName = .hit valu
     · simp [hu] at hg
     simp [hu] at hg
     obtain ⟨rfl, rfl, rfl⟩ := hg
-    exact ⟨by simpa using hn, dot, u, inner, hs, hk, ht, hu,
+    exact ⟨by simpa [strict] using hn, dot, u, inner, hs, hk, ht, hu,
       eval_cut_hit.mp hc, by simp [Derivation.append]⟩
+
+theorem qualifiedName_private {dot t : Token}
+    (hs : scan src pos .normal ctx.mode = .ok dot) (hd : dot.kind = .dot)
+    (ht : scan src dot.span.stop .normal ctx.mode = .ok t)
+    (hk : t.kind ≠ .less) (hw : propertyWord t = true)
+    (hc : call .property_access ctx dot.span.stop = .hit value stop tr)
+    (hp : value.kind = .privateIdentifier) :
+    eval src call ctx pos qualifiedName =
+      if ctx.flags.typeProbe then
+        .hit value stop ⟨dot :: tr.tokens, ⟨.qualified_name, "dot", pos, stop⟩ :: tr.marks⟩
+      else .fail (.syntaxError value.span.stop) := by
+  rw [qualifiedName, eval_tag, ite_eq_left (by rfl)]
+  cases hb : ctx.flags.typeProbe <;>
+    simp [eval, tok, hs, hd, ht, hk, requiredProperty, hw, hc, hp, hb, markReply, Derivation.append]
 
 def EntityEnd (src : Source) (ctx : Context) (p stop : Nat) (tr : Derivation) : Prop :=
   ∃ t, scan src p .normal ctx.mode = .ok t ∧
@@ -56,7 +71,9 @@ private theorem afterDot {dot : Token}
     · simp [hw] at miss
       cases hc : call .property_access ctx dot.span.stop with
       | fail reason => cases reason <;> simp [hc] at miss
-      | hit name => by_cases hp : name.kind = .privateIdentifier <;> simp [hc, hp] at miss
+      | hit name =>
+        by_cases hp : ctx.flags.typeProbe = false ∧ name.kind = .privateIdentifier <;>
+          simp [hc, hp] at miss
     · simp [hw] at miss
 
 theorem entityName_hit (hit : run grammar src (d + 2) .entity_name ctx pos = .hit value stop tr) :

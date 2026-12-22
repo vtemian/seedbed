@@ -21,7 +21,7 @@ theorem expressionTypeList_hit {args : Delimited}
       scan src args.items.span.stop .normal ctx.mode = .ok right ∧ right.kind = .greater ∧
       args.span = ⟨left.span.start, right.span.stop⟩ ∧ args.items.span.start = left.span.stop ∧
       eval src call ctx left.span.stop
-        (.commaItems (r := .type_arguments_in_expression) (.ref .type_argument) true true) =
+        (.commaItems (r := .type_arguments_in_expression) typeListItem true true) =
         .hit args.items args.items.span.stop inner ∧
       (args.items.values = [] → args.items.span.stop = left.span.stop ∧
         args.items.trailingComma = false ∧ inner = {}) ∧
@@ -40,7 +40,7 @@ theorem expressionTypeList_hit {args : Delimited}
 theorem expressionTypeList_reject {left right : Token} {items : Items Node}
     (hs : scan src pos .typeDelimiter ctx.mode = .ok left) (hk : left.kind = .less)
     (hi : eval src call ctx left.span.stop
-      (.commaItems (r := .type_arguments_in_expression) (.ref .type_argument) true true) =
+      (.commaItems (r := .type_arguments_in_expression) typeListItem true true) =
       .hit items stop tr)
     (ht : scan src stop .normal ctx.mode = .ok right) (hu : right.kind ≠ .greater) :
     eval src call ctx pos expressionTypeList = .fail (.syntaxError stop) ∧

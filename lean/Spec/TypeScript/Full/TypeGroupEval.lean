@@ -7,7 +7,20 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {value : Node} {tr : Derivation}
 
-theorem parenthesizedType_hit :
+theorem typeParenClose_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos typeParenClose =
+      eval src call ctx pos (requiredRight (r := .parenthesized_type) .rightParen) := by
+  simp [typeParenClose, eval, strict]
+
+theorem typeParenClose_missing {t : Token} (probe : ctx.flags.typeProbe = true)
+    (hs : scan src pos .typeDelimiter ctx.mode = .ok t)
+    (hk : t.kind = .greater ∨ t.kind = .comma) :
+    eval src call ctx pos typeParenClose =
+      .hit ⟨.rightParen, ⟨pos, pos⟩, [], .normal, .plain⟩ pos {} := by
+  simp [typeParenClose, eval, probe, hs, hk]
+  rfl
+
+theorem parenthesizedType_hit (strict : ctx.flags.typeProbe = false) :
     eval src call ctx pos parenthesizedType = .hit value stop tr ↔
       ∃ left child q inner right,
         scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
@@ -18,7 +31,7 @@ theorem parenthesizedType_hit :
         tr = ⟨left :: (inner.tokens ++ [right]),
           ⟨.parenthesized_type, "group", pos, stop⟩ :: inner.marks⟩ := by
   rw [parenthesizedType, eval_tag_hit, and_iff_right (by rfl)]
-  simp only [eval_mapWithContext_hit, eval_delimited_hit]
+  simp only [eval_mapWithContext_hit, eval_delimited_hit, typeParenClose_strict strict]
   constructor
   · rintro ⟨_, ⟨e, ⟨_, q, _, inner, _, hl, hc, hr, rfl⟩, rfl⟩, rfl⟩
     obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl

@@ -625,12 +625,15 @@ function typeMarks(file, view, node, cover = () => {}) {
   return expected
 }
 
-const missingFollows = new Set(['call', 'template', 'line_break', 'binary', 'boundary', 'miss', 'escaped']
+const missingFollows = new Set(['call', 'template', 'line_break', 'binary', 'boundary', 'miss', 1260, 1110, 1003, 1005]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
-  ['f<T>>=x', [1005, 3]], ['f<T>>>=x', [1005, 3]], ['f<T> >=x', [1109, 5]], ['f<T>\n>x', [1109, 5]],
+  ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
+  ['f<T,,U>+x', [[1109, 4]]], ['f<T U>(x)', [[1005, 4]]], ['f<(T>+x', [[1005, 7]]],
+  ['f<if>(x)', [[1109, 2], [1005, 4], [1005, 8]]], ['f<T, if>(x)', [[1109, 5], [1005, 7], [1005, 11]]],
+  ['f<,>+x', [[1109, 2], [1109, 3]]],
 ])
-for (const { name, text, args, stop, trace, marks, start } of expressionTypes) {
+for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)
   const view = sourceView(file)
   const ext = name.slice(name.lastIndexOf('.'))
@@ -641,15 +644,15 @@ for (const { name, text, args, stop, trace, marks, start } of expressionTypes) {
     return ts.forEachChild(n, find)
   }
   const owner = find(file)
-  if (start !== undefined) {
+  const diagnostics = file.parseDiagnostics.map(d => [d.code, view.offset(d.start)])
+  if (code) {
     assert.ok(owner, text)
-    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.offset(d.start)]), [[1260, start]], text)
-    missingFollows.delete('escaped' + ext)
+    assert.deepEqual(diagnostics, [[code, start]], text)
+    missingFollows.delete(code + ext)
     continue
   }
   if (!owner) {
-    const first = fallbackDiagnostics.get(text)
-    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.offset(d.start)]), first ? [first] : [], text)
+    assert.deepEqual(diagnostics, fallbackDiagnostics.get(text) ?? [], text)
     assert.deepEqual([args, stop, trace, marks], [null, pos, [], []], text)
     missingFollows.delete('miss' + ext)
     continue

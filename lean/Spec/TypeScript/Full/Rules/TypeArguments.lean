@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.Rules.Call
+import Spec.TypeScript.Full.Rules.TypeReference
 
 namespace Spec.TypeScript.Full
 
@@ -21,6 +21,16 @@ def typeArgumentStart : Body .type_argument Unit :=
 def typeArgument : Body .type_argument Node :=
   .tag ⟨"type", by decide⟩ (.map Prod.snd (.seq typeArgumentStart (.ref .type)))
 
+def missingTypeArgument {r : Rule} : Body r Node :=
+  let probe : Body r Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  .map (fun (ctx, pos, _) =>
+    let name := Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)
+    Node.reference ctx name none pos)
+    (.seq probe (.seq .here (nextKind .comma)))
+
+def typeListItem {r : Rule} : Body r Node :=
+  .choice missingTypeArgument (.ref .type_argument)
+
 def typeArgumentClose : Body .type_arguments Token :=
   .map Prod.snd (.seq (.validate (fun _ t =>
     if t.kind == .greater then none else some t.span.start) (.peek .typeDelimiter))
@@ -29,6 +39,6 @@ def typeArgumentClose : Body .type_arguments Token :=
 def typeArguments : Body .type_arguments Delimited :=
   .tag ⟨"list", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
     (.delimited (.tok .typeDelimiter .less)
-      (.commaItems (.ref .type_argument) true true) typeArgumentClose))
+      (.commaItems typeListItem true true) typeArgumentClose))
 
 end Spec.TypeScript.Full

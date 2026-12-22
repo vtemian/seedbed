@@ -12,7 +12,8 @@ def qualifiedName : Body .qualified_name Node :=
   let right := requiredProperty (r := .qualified_name) (.ref .property_access)
   .tag ⟨"dot", by decide⟩ (.map (fun (_, _, name) => name)
     (.seq (tok .dot) (.seq (.guard (fun _ t => t.kind != .less) (.peek .normal))
-      (.validate (fun _ name => if name.kind == .privateIdentifier then some name.span.stop else none)
+      (.validate (fun ctx name =>
+        if !ctx.flags.typeProbe && name.kind == .privateIdentifier then some name.span.stop else none)
         right))))
 
 def entityName : Body .entity_name Node :=

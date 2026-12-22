@@ -908,6 +908,19 @@ only the first attempt can contribute a successful tree and trace.
 `expressionArguments_typeProbe_requests` excludes recursive retries
 inside diagnostic lookahead.
 
+The same lookahead can pass a private name after a dot, insert an
+empty type reference at a comma and close a parenthesized type just
+before a comma or closing angle. Neither insertion consumes a token.
+Strict replay reports TS1003 after the private name, TS1110 at the
+comma or TS1005 at the missing closer. In `f<T.#x>+x` the plus vetoes
+the list, so the property access belongs to the comparison instead.
+`typeItems_strict` and `typeParenClose_strict` show that the ordinary
+rules still require the real items and delimiters. When adding callable
+types, distinguish `f<(T,U>(x)` from `f<(1,U>(x)`. The compiler starts
+a function type in the first case and reports TS1005 at the angle.
+It starts a parenthesized literal type in the second and reports TS1005
+at the comma.
+
 `Form.numberAhead` skips ordinary trivia and tests the numeric prefix
 without committing a token. It costs one scanner request and leaves
 both cursor and trace unchanged. `numberAhead_iff` covers valid and

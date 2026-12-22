@@ -27,10 +27,18 @@ def keywordType : Body .keyword_type Node :=
 def thisType : Body .this_type Node :=
   typeKeywordLeaf ⟨⟨"this", by decide⟩, .kwThis, .thisType, fun _ => .nil⟩
 
+def typeParenClose : Body .parenthesized_type Token :=
+  let probe : Body .parenthesized_type Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  let boundary : Body .parenthesized_type Token := .guard
+    (fun _ t => t.kind == .greater || t.kind == .comma) (.peek .typeDelimiter)
+  let missing := Initial.Form.map (fun (_, p, _) => Token.mk .rightParen ⟨p, p⟩ [] .normal .plain)
+    (.seq probe (.seq .here boundary))
+  .choice missing (requiredRight .rightParen)
+
 def parenthesizedType : Body .parenthesized_type Node :=
   .tag ⟨"group", by decide⟩ (.mapWithContext (fun ctx e =>
     Node.inContext ctx e.span .parenthesizedType (.child e.value .nil))
-    (.delimited (tok .leftParen) (.ref .type) (requiredRight .rightParen)))
+    (.delimited (tok .leftParen) (.ref .type) typeParenClose))
 
 def primaryType : Body .primary_type Node :=
   let lead : Body .primary_type Token := .validate (fun _ t =>
