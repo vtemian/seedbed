@@ -13,6 +13,7 @@ use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.MethodFields 256 as fields
 use Rattle.seedbed_typescript.specs.ModifierFields 256 as modifiers
 use Rattle.seedbed_typescript.specs.FunctionFields 256 as functions
+use Rattle.seedbed_typescript.specs.KeyFields 256 as keys
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
@@ -1049,3 +1050,13 @@ pub parser-append_nodes-returns-clause-view :
     needs.parser-append_nodes-returns-clause-view-goal
 parser-append_nodes-returns-clause-view known =
     copied.exact {ok = true} (grind with_elements)
+
+pub parser-declaration-parse_property_name-returns-then-not-eat-clause-fields :
+    needs.parser-declaration-parse_property_name-returns-then-not-eat-clause-fields-goal
+parser-declaration-parse_property_name-returns-then-not-eat-clause-fields known =
+    keys.derive (parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation known).1
+
+pub parser-declaration-parse_property_name-returns-clause-fields :
+    needs.parser-declaration-parse_property_name-returns-clause-fields-goal
+parser-declaration-parse_property_name-returns-clause-fields known =
+    keys.derive (parser-declaration-parse_property_name-returns-clause-derivation known).1

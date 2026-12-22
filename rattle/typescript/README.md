@@ -169,6 +169,11 @@ expression with type arguments (234), whether the preceding expression
 chain already built that node or the base parser adds it. Requiring a
 type predicate instead broke the construction.
 
+[KeyFields](specs/KeyFields.antt) distinguishes a literal property
+name from a computed one. A literal produces a leaf at the token's span.
+A computed key encloses one expression subtree between observed square
+brackets. Substituting a closing parenthesis failed at the token kind.
+
 The paths do not yet descend through classes or function expressions.
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

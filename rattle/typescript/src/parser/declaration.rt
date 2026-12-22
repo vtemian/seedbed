@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.ModifierFields as modifiers };
 ghost { use Rattle.seedbed_typescript.specs.FunctionFields as functions };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationKinds as origins };
 ghost { use Rattle.seedbed_typescript.specs.HeritageFields as bases };
+ghost { use Rattle.seedbed_typescript.specs.KeyFields as keys };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
@@ -426,6 +427,7 @@ fn literal_property(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_property_name(p: &mut Parser) -> Step
     ensures derivation { links.PropertyName p.old p.new result }
+    ensures fields { result ≡ Ok tt → keys.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

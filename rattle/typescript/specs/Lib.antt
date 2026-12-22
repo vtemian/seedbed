@@ -531,6 +531,7 @@ pub mod FunctionFields
 pub mod DeclarationKinds
 pub mod FunctionPath
 pub mod HeritageFields
+pub mod KeyFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
