@@ -107,7 +107,7 @@ ts-oracle:
 
 ts-inventory: tools
 	$(PYTHON) tools/typescript/check_imports.py
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.Obligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.Obligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.Checks
 
 ts-generate: ts-inventory ts-lexical
 	node tools/typescript/audit.mjs --write
@@ -179,7 +179,7 @@ ts-projection: tools
 ts-tree-probes: ts-projection
 	node tools/typescript/probe_tree.mjs
 	node tools/typescript/compare_terminators.mjs
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Full.TreeExamples Spec.TypeScript.Full.ModuleIndicator \
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Full.TreeExamples Spec.TypeScript.Full.ModuleIndicator Spec.TypeScript.Full.Checks \
 		Spec.TypeScript.Lexical.LiteralProjection Spec.TypeScript.Lexical.TemplateProjection
 	node tools/typescript/probe_full_tree.mjs
 

@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Obligations
 import Spec.TypeScript.Checks
+import Spec.TypeScript.Full.Checks
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Grammar
 import Spec.TypeScript.Graph
@@ -163,7 +164,9 @@ def main : IO Unit := do
     let full ← describeGrammar Full.grammar rule
     for a in rule.alts do
       let (stage, calls) := parserEntry a.label initial full
-      let checked := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
+      let initialCheck := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
+      let fullCheck := rule == .jsdoc_type_check && Full.jsdocChecks.any (·.alternative.val == a.label)
+      let checked := initialCheck || fullCheck
       let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
       let parsed := stage != "pending"
       if checked && (parsed || lexical) || parsed && lexical then
