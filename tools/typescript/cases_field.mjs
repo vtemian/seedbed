@@ -7,7 +7,7 @@ export const fieldCases = [
     'class C { accessor x: number; }'],
   ['field_check.interface_initializer', 1246, 'interface I { x: number = 1 + 2; }', '1 + 2',
     'interface I { x: number; }'],
-  ['field_check.type_initializer', 1247, 'type T = { x = 42; };', '42',
+  ['field_check.type_initializer', 1247, 'type T = { x: number = 42; };', '42',
     'type T = { x: 42; };'],
   ['field_check.definite_initializer', 1263, 'class C { x!: number = 1; }', '!',
     'class C { x: number = 1; }'],

@@ -57,10 +57,10 @@ example : fieldResult "class C{'constr\\u0075ctor';}" =
     some (some ("constructor_name", ⟨8, 26⟩)) := by decide +kernel
 example : fieldResult "class C{accessor x?:T;}" =
     some (some ("optional_accessor", ⟨18, 19⟩)) := by decide +kernel
-example : fieldResult "interface I{x=1}" =
-    some (some ("interface_initializer", ⟨14, 15⟩)) := by decide +kernel
-example : fieldResult "type T={x=f()}" =
-    some (some ("type_initializer", ⟨10, 13⟩)) := by decide +kernel
+example : fieldResult "interface I{x:T=1}" =
+    some (some ("interface_initializer", ⟨16, 17⟩)) := by decide +kernel
+example : fieldResult "type T={x:T=f()}" =
+    some (some ("type_initializer", ⟨12, 15⟩)) := by decide +kernel
 example : fieldResult "class C{x! =1;}" =
     some (some ("definite_initializer", ⟨9, 10⟩)) := by decide +kernel
 example : fieldResult "class C{x!;}" =
