@@ -24,6 +24,7 @@ def jsdocProbe (entry : Nat) (a : Form Out r α) : Form Out r α :=
 def Form.jsdoc (entry : Nat) : {α : Type} → Form Out r α → Form Out r α
   | _, .here => .here
   | _, .context => .context
+  | _, .source => .source
   | _, .peek g => .observe (jsdocToken entry g (.peek g))
   | _, .numberAhead => jsdocProbe entry .numberAhead
   | _, .stringAhead => jsdocProbe entry .stringAhead

@@ -41,7 +41,7 @@ private def edge (owner : Option (Alternative r)) (path : List Step) (target : T
 
 def inspect (owner : Option (Alternative r)) (path : List Step) :
     {α : Type} → Form Out r α → Except String (Info r)
-  | _, .here | _, .context => .ok {}
+  | _, .here | _, .context | _, .source => .ok {}
   | _, .peek goal => edge owner path (.peek goal)
   | _, .numberAhead => edge owner path .numberAhead
   | _, .stringAhead => edge owner path .stringAhead

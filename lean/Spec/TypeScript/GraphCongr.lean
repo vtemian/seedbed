@@ -43,7 +43,7 @@ theorem eval_inJSDoc_congr {Out : Rule → Type} {r : Rule} {α : Type}
     (src : Source) (ctx : Context) (p : Nat) (entry : Option Nat) :
     eval src left ctx p (a.inJSDoc entry) = eval src right ctx p (a.inJSDoc entry) := by
   induction a generalizing owner path info ctx p with
-  | here | context | numberAhead | stringAhead | malformedToken => cases entry <;> rfl
+  | here | context | source | numberAhead | stringAhead | malformedToken => cases entry <;> rfl
   | peek g | tok g _ | name g _ => cases entry <;> cases g <;> rfl
   | ref s =>
     cases owner with

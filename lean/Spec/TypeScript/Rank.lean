@@ -9,7 +9,7 @@ structure Ranks where
   bound : ∀ r, rank r < levels
 
 def advances {Out owner} (d : Ranks) : {α : Type} → Form Out owner α → Bool
-  | _, .here | _, .context | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken
+  | _, .here | _, .context | _, .source | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken
   | _, .many _ | _, .look _ | _, .observe _ => false
   | _, .tok _ _ | _, .name _ _ | _, .through _ _ => true
   | _, .ref r => d.strict r
@@ -21,7 +21,7 @@ def advances {Out owner} (d : Ranks) : {α : Type} → Form Out owner α → Boo
     advances d a
 
 def guarded {Out owner} (d : Ranks) (g : Grammar Out) (after : Bool) : {α : Type} → Form Out owner α → Bool
-  | _, .here | _, .context | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken
+  | _, .here | _, .context | _, .source | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken
   | _, .tok _ _ | _, .name _ _ => true
   | _, .ref s => (g s).isSome && (after || decide (d.rank s < d.rank owner))
   | _, .within _ a => guarded d g after a

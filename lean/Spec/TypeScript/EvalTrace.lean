@@ -43,7 +43,7 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
     {owner : Rule} {α : Type} (e : Form Out owner α) (c : Context) (p : Nat) (hp : p ≤ src.length) :
     Safe src c.mode p (eval src call c p e) := by
   induction e generalizing c p <;> intro a q trace h <;> rw [eval] at h
-  case here | context => cases h; exact .empty hp
+  case here | context | source => cases h; exact .empty hp
   case peek | numberAhead | stringAhead | malformedToken =>
     split at h <;> cases h
     exact .empty hp

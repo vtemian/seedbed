@@ -17,6 +17,7 @@ inductive MalformedKind where
 inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | here : Form Out owner Nat
   | context : Form Out owner Context
+  | source : Form Out owner Source
   | peek (goal : Goal) : Form Out owner Token
   | numberAhead : Form Out owner Unit
   | stringAhead : Form Out owner (List Nat)

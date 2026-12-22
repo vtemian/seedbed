@@ -75,6 +75,7 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
     {α : Type} → Form Out owner α → Reply α
   | _, .here => .hit pos pos {}
   | _, .context => .hit ctx pos {}
+  | _, .source => .hit src pos {}
   | _, .numberAhead => if numberAhead src pos then .hit () pos {} else .fail .miss
   | _, .stringAhead =>
     match stringAhead src pos with
