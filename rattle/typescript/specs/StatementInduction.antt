@@ -8,7 +8,8 @@ from Rattle.seedbed_typescript.specs.DispatchAt cap use
     braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
 from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, Classes, Types, narrow
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
-from Rattle.seedbed_typescript.specs.ConstraintDriver cap use Inputs as Operators
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use Unaries
+from Rattle.seedbed_typescript.specs.BinaryDriver cap use binaries
 from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
 from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
@@ -27,11 +28,13 @@ abbrev pub Children : ℕ → Type 0
 Children n = Statements n × Bodies n
 
 abbrev pub Other : ℕ → Type 0
-Other n = Below n × Expressions n × Chains n × Operators n × Classes n × Types n
+Other n = Below n × Expressions n × Chains n × Unaries n × Classes n × Types n
 
 additional : (n : ℕ) → Children n → Other n → Additional n
 additional n children other =
-    (other.2, functions n children.0 ((other.0, entries n other.1, other.2), other.3), other.4, other.5)
+    let types = entries n other.1 in
+    let binary = binaries n types other.3 in
+    (other.2, functions n children.0 ((other.0, types, other.2), (other.3, binary)), other.4, other.5)
 
 bindings : {n : ℕ} → Other n → Variables n
 bindings {n} other = variables n other.0 (entries n other.1)

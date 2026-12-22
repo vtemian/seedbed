@@ -2875,10 +2875,18 @@ bodies and automatic semicolon insertion.
 declarations and expressions, including generators and anonymous default
 exports. Ignoring the export context during annotation failed verification.
 
+[BinaryDriver](specs/BinaryDriver.antt) constructs binary runs from
+unary and type evaluation. Each eligible operator, including a rescanned
+greater-than operator, has positive width. The right operand and the
+type after `as` or `satisfies` preserve the resulting advance. This
+proves strict progress of each successful iteration. A second induction
+handles recursion on the right operand. Using the same precedence
+threshold for all right operands failed verification.
+
 The conditional theorem `settled` now derives function evaluation from
 smaller statement, expression and type calls. Its remaining inputs cover
-assignment expressions, type expressions, chains, unary and binary
-expressions, classes and type declarations. These must cover errors as
+assignment expressions, type expressions, chains, unary expressions,
+classes and type declarations. These must cover errors as
 well as successes. The statement and required-body calls below the
 current induction bound are available when constructing them.
 
