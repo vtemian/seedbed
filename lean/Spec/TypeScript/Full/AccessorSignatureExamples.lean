@@ -24,7 +24,19 @@ example : (match accessor "set\n[k](v:T)," with
     | _ => false) = true := by decide +kernel
 
 example : (match accessor "get x()\n {}", accessor "set x(v)\n{}" with
-    | .fail (.syntaxError 9), .fail (.syntaxError 9) => true
+    | .hit g 11 a, .hit s 11 b =>
+      g.children.map Node.kind == [.identifier, .block] &&
+      s.children.map Node.kind == [.identifier, .parameter, .block] &&
+      a.marks.head? == some ⟨.accessor_signature, "getter_body", 0, 11⟩ &&
+      b.marks.head? == some ⟨.accessor_signature, "setter_body", 0, 11⟩ &&
+      a.marks.contains ⟨.function_body, "block", 7, 11⟩ &&
+      b.marks.contains ⟨.function_body, "block", 8, 11⟩
     | _, _ => false) = true := by decide +kernel
+
+example : (match accessor "set x<T>(v:T):T{}" with
+    | .hit n 17 tr => n.kind == .setAccessor &&
+      n.children.map Node.kind == [.identifier, .typeParameter, .parameter, .typeReference, .block] &&
+      tr.marks.all (fun m => m.rule != .type_member_terminator)
+    | _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.AccessorSignatureExamples

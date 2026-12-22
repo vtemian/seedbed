@@ -354,9 +354,10 @@ def ranks : Ranks where
     | .type_member => 3
     | .type_member_list => 4
     | .primary_expression | .property_name | .binding_name | .property_access => 1
-    | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
+    | .do_while_terminator | .left_hand_side | .member_expression => 2
     | .binding_element | .binding_property | .optional_suffix => 2
-    | .update_expression | .property_list | .decorator_expression => 3
+    | .update_expression | .property | .decorator_expression => 3
+    | .property_list => 4
     | .unary_expression => 4
     | .exponentiation_expression => 5
     | .multiplicative => 6

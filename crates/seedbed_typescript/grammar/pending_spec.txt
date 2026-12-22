@@ -1,5 +1,0 @@
-accessor_signature.getter_body
-accessor_signature.setter_body
-property.getter
-property.method
-property.setter

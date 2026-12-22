@@ -1,5 +1,6 @@
 import Spec.TypeScript.Delimited
 import Spec.TypeScript.Full.Body
+import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Lookahead
 import Spec.TypeScript.Separated
 
@@ -21,30 +22,36 @@ def tokenNode {r : Rule} (token : TokenKind) (kind : Kind) (fields : Fields Node
     Body r Node :=
   .mapWithContext (fun ctx t => Node.inContext ctx t.span kind fields) (tok token)
 
-private def key (name : Body .property Node) : Body .property (Node × Option Node × Option Node) :=
-  .seq name (.seq (opt (tokenNode .question .questionToken .nil))
-    (opt (tokenNode .bang .exclamationToken .nil)))
+private def key (name : Body .property Node) :
+    Body .property (Token × Option (Items Node) × Node × Option Node × Option Node) :=
+  .seq (.peek .normal) (.seq (opt modifierGroups) (.seq name
+    (.seq (opt (tokenNode .question .questionToken .nil)) (opt (tokenNode .bang .exclamationToken .nil)))))
 
 private def propertyValue : Body .property Node :=
   .cut (.within .allowIn (.within .freshAssignment (.ref .assignment_expression)))
 
 def propertyAssignment : Body .property Node :=
-  .tag ⟨"assignment", by decide⟩ (.mapWithContext (fun ctx ((name, q, b), _, value) =>
-    Node.inContext ctx ⟨name.span.start, value.span.stop⟩ .propertyAssignment
-      (.optionalMany none (.child name (.optional q (.optional b (.child value .nil))))))
+  .tag ⟨"assignment", by decide⟩ (.mapWithContext (fun ctx ((first, mods, name, q, b), _, value) =>
+    Node.inContext ctx ⟨first.span.start, value.span.stop⟩ .propertyAssignment
+      (.optionalMany mods (.child name (.optional q (.optional b (.child value .nil))))))
     (.seq (key (.ref .property_name)) (.seq (.cut (tok .colon)) propertyValue)))
 
 private def shorthand (label : Alternative .property) (tail : Body .property (Option (Node × Node))) :
     Body .property Node :=
-  .tag label (.mapWithContext (fun ctx ((name, q, b), init, stop) =>
-    Node.inContext ctx ⟨name.span.start, stop⟩ .shorthandPropertyAssignment
-      (.optionalMany none (.child name (.optional q (.optional b
+  .tag label (.mapWithContext (fun ctx ((first, mods, name, q, b), init, stop) =>
+    Node.inContext ctx ⟨first.span.start, stop⟩ .shorthandPropertyAssignment
+      (.optionalMany mods (.child name (.optional q (.optional b
         (.optional (init.map Prod.fst) (.optional (init.map Prod.snd) .nil)))))))
     (.seq (key (.ref .identifier_reference)) (.seq tail .here)))
 
+def objectMember : Body .property Node :=
+  .choice (.tag ⟨"getter", by decide⟩ (.ref .get_accessor))
+    (.choice (.tag ⟨"setter", by decide⟩ (.ref .set_accessor))
+      (.tag ⟨"method", by decide⟩ (.ref .method_declaration)))
+
 def property : Body .property Node :=
   let defaultValue := .seq (tokenNode .equal .equalsToken .nil) propertyValue
-  .choice spreadAssignment
+  .choice (.choice spreadAssignment objectMember)
     (.choice (shorthand ⟨"default", by decide⟩ (.map some defaultValue))
       (.choice (shorthand ⟨"shorthand", by decide⟩ (.map (fun _ => none) (.negative (tok .colon))))
         propertyAssignment))

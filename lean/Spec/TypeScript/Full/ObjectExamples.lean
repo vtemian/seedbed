@@ -21,6 +21,20 @@ example : (match sample with
         ["assignment", "default", "shorthand", "spread"]
     | _ => false) = true := by decide +kernel
 
+example : (match parse (.root .tsx) "{get(){},get x(){},set x(v){},set}" with
+    | .hit n stop tr =>
+      stop == n.span.stop && n.children.map Node.kind == [.methodDeclaration, .getAccessor,
+        .setAccessor, .shorthandPropertyAssignment] &&
+      (tr.marks.filter (·.rule == .property)).map (·.label) ==
+        ["method", "getter", "setter", "shorthand"]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse (.root .ts) "{readonly x:1,public y,async z(){}}" with
+    | .hit n _ _ => n.children.map (fun x => x.children.map Node.kind) ==
+      [[.readonlyKeyword, .identifier, .numericLiteral], [.publicKeyword, .identifier],
+       [.asyncKeyword, .identifier, .block]]
+    | _ => false) = true := by decide +kernel
+
 private def restricted : Initial.Context := ⟨.tsx, { allowIn := false, decorator := true }⟩
 
 example : (match parse restricted "{[a in b]:x in y,k=v in w,...s}" with
