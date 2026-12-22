@@ -506,6 +506,7 @@ pub mod ClauseFields
 pub mod BodyFields
 pub mod FlowFields
 pub mod NestedFields
+pub mod ConstructorText
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
