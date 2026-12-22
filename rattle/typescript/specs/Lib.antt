@@ -517,6 +517,8 @@ pub mod ConstructorText
 pub mod ConstructorName
 pub mod LoopPath
 pub mod SimpleFields
+pub mod SwitchLabels
+pub mod SwitchFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

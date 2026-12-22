@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, inl, inr, refl, ◌≡◌
+mod SwitchLabels (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, seq, LabelCalls
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use grouped
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, field, after, before, skip, join
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.BodyFields cap use Test
+from Rattle.seedbed_typescript.specs.ItemActions use sequence
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.FileFields use Body
+
+pub data Head : ℕ → View → Type 0 where
+    matched : {v : View} → Test v → Head 297 v
+    fallback : Head 298 nil
+
+pub data Clauses (s : List ℕ) : View → Type 0 where
+    empty : Clauses s nil
+    extend : {k start stop i : ℕ} {pre test body : View} →
+        Clauses s pre → Head k test → Body s i body stop →
+        Clauses s (add pre k start stop (join test body))
+
+pub read : (a b : Parser) (k : ℕ) → (d : Clause a b k (Ok tt)) →
+    ((j : Goal) → Need (LabelCalls {a = a} {b = b} {k = k} {r = Ok tt} d) j → Run j) →
+    Ready a → (v : View) × Head k v × Output a b v × Ready b × a.source.now ≡ b.source.now
+read a b k (p, key, inl (_, code, grouped {x} d colon)) next cur =
+    let q = record p { no_in = false } in
+    let y = record x { no_in = p.no_in } in
+    let left = pass a p cur key in
+    let move = run (next (seq true q x (Ok tt)) refl) in
+    let root = sequence d in
+    let value = field Expression q x left.1 move.0 root.0 root.1 in
+    let label : Output p y value.0 = value.2 in
+    let ready = pass y b (advance q x left move) colon.1 in
+    (value.0, rw code (matched (p.token.start, x.end, value.1)),
+        after a p b key (before p y b label colon.1), ready,
+        grind only (key.1, (move.1 left.0).3, colon.1.1))
+read a b k (p, key, inr (_, code, colon)) _ cur =
+    (nil, rw code fallback, after a p b key (skip p b colon.1),
+        pass p b (pass a p cur key) colon.1, grind only (key.1, colon.1.1))
