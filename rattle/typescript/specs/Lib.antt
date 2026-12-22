@@ -502,6 +502,7 @@ pub mod ProductionBudget
 pub mod NestedCursor
 pub mod BlockFields
 pub mod ClauseFields
+pub mod BodyFields
 pub mod NestedFields
 pub mod ActionResult
 pub mod FileFailure

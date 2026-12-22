@@ -18,7 +18,7 @@ from Rattle.seedbed_typescript.specs.OutcomeReplay use room
 abbrev pub Loop : ℕ → Type 0
 Loop k = 249 ≤ k × k ≤ 251
 
-other : (cap : ℕ) (a b : Parser) → Run cap (expression a b (Ok tt)) → ¬ (Loop (last b).kind)
+pub other : (cap : ℕ) (a b : Parser) → Run cap (expression a b (Ok tt)) → ¬ (Loop (last b).kind)
 other _ a b (node (labeled {x = x} _ _ _ _ end) _) k = grind only ((closed a x b 257 end).1, k)
 other _ a b (node (standalone-declare {p = p} _ _ _ end) _) k = grind only ((closed a p b 245 end).1, k)
 other _ a b (node (bare {x = x} _ _ _ _ end) _) k = grind only ((closed a x b 245 end).1, k)
