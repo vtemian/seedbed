@@ -366,6 +366,7 @@ pub mod NumericTail
 pub mod NumberDriver
 pub mod ScanDriver
 pub mod RawDriver
+pub mod MovementDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
