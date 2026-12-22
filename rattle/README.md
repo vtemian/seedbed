@@ -938,6 +938,12 @@ on a match and stays put at or beyond EOF, even for a zero key.
 It relates `only_zeros` to the extracted scan of zeros and underscores
 and follows the optional `j` or `J` through the final boundary check.
 
+`linked/NumberFloat.antt` follows a fraction through its optional digits
+and exponent. With no exponent digits, `1e` checks the boundary at
+the `e`, while `1e+` fails after the sign. `linked/NumberTry.antt`
+passes successful group ends to the next reader and propagates the
+original error unchanged when a digit group fails.
+
 `linked/ByteCases.antt` handles functions with a single byte input by
 checking the extracted computation directly. For each of the 256 byte
 values, `tools/native_bytes.py` supplies a candidate result. AnTT checks

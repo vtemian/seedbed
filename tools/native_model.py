@@ -848,6 +848,38 @@ def number_tail(target):
           evidence="(known.skip_byte.result, known.skip_byte.ensures.model, grind default_tactic, known.end_of_number.ensures.model)")
 
 
+def number_float(target):
+    args = ("source.now", "start")
+    signature = "(source: &[u8], start: usize) -> Result<usize, LexError>"
+    digit = "known.byte_at.result, known.is_digit.result, known.byte_at.ensures.model, known.is_digit.ensures.model"
+    groups = "known.scan_groups-end.result, known.scan_groups-end.ensures.model"
+    error = f"inl (known.if-is_digit.is, ({groups}, inl (known.in_err-end.field-0, known.in_err-end.is, refl)))"
+    fraction = {
+        "-in_err-end": f"({digit}, {error})",
+        "": f"""({digit}, elim known.if-is_digit.branch [
+        | inl taken ↦ inl (taken.if-is_digit.is, (taken.scan_groups-end.result, taken.scan_groups-end.ensures.model,
+            inr (known.if-is_digit.end, grind only (taken.in_ok-end.is, taken.end-is), known.lex_exponent.ensures.model)))
+        | inr skipped ↦ inr (skipped.if-is_digit.is, grind only (skipped.end-is, known.lex_exponent.ensures.model))
+    ])""",
+    }
+    paths(target, "lexer/number", "lex_fraction", "fn lex_fraction" + signature,
+          "NumberFloat", "Fraction", "lex_fraction_model", ("-in_err-end",), args, evidence=fraction)
+    skip = "known.skip_byte-after.result, known.skip_byte-after.ensures.model"
+    sign = "known.skip_byte-digits.result, known.skip_byte-digits.ensures.model"
+    cases = {
+        "-in_err-end": error,
+        "-then-is_digit": f"""inl (known.if-is_digit.is, ({groups},
+            inr (known.in_ok-end.field-0, known.in_ok-end.is, known.lex_imaginary-then-is_digit.ensures.model)))""",
+        "-then-digits-after": "inr (known.if-is_digit.is, inl (grind only known.if-digits-after.is, grind default_tactic))",
+        "": "inr (known.if-is_digit.is, inr (grind only known.if-digits-after.is, grind default_tactic, known.end_of_number.ensures.model))",
+    }
+    exponent = {k: f"""({skip}, inr (grind only known.if-after-start.is,
+        ({sign}, ({digit}, {v}))))""" for k, v in cases.items()}
+    exponent["-then-after-start"] = f"({skip}, inl (grind only known.if-after-start.is, known.lex_imaginary.ensures.model))"
+    paths(target, "lexer/number", "lex_exponent", "fn lex_exponent" + signature,
+          "NumberFloat", "Exponent", "lex_exponent_model", tuple(k for k in exponent if k), args, evidence=exponent)
+
+
 def xid_selection(target):
     for role in ("start", "continue"):
         function = f"xid_{role}"
@@ -2426,7 +2458,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
-               "NumberTail",
+               "NumberTail", "NumberTry", "NumberFloat",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2545,6 +2577,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     number_groups(target)
     number_words(target)
     number_tail(target)
+    number_float(target)
     native_bytes.attach(target, paths)
     native_bytes.operators(target, paths)
     utf8_bytes(target)
