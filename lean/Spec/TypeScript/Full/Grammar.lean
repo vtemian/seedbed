@@ -6,6 +6,7 @@ import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.Modifier
@@ -109,6 +110,8 @@ def grammar : Grammar Value
   | .parameter_list => some parameterList
   | .call_signature => some callSignature
   | .named_signature => some namedSignature
+  | .index_parameters => some indexParameters
+  | .index_signature => some indexSignature
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal
@@ -192,6 +195,7 @@ def ranks : Ranks where
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
     | .type_predicate | .modifier_list | .function_type | .decorator_list | .call_signature => 1
     | .type_parameter | .parameter | .type_member_terminator | .named_signature => 2
+    | .index_signature => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2

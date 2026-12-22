@@ -1330,6 +1330,12 @@ and initializer. In `x?: T = v` the compiler stores `type` before
 `questionToken` in the property record and visits the question mark
 before the type. The Lean layout follows the visit order.
 
+`Full.indexAhead` distinguishes index signatures such as `[k: string]: T`
+and `[k?]: T` from computed properties such as `[k]: T`. Index bindings
+retain the surrounding yield and await contexts. Their modifiers always
+clear the outer await flag. An empty parameter list and a trailing comma
+survive parsing for later checks.
+
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
 literal type and reports TS1005 at the comma. Only a preceding `new`

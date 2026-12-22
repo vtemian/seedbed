@@ -822,17 +822,24 @@ private def signatureReturnCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .signature_return ctx)
   return cases
 
-private def signatureCases (named : Bool) : IO (Array Json) := do
+private def signatureCases (rule : Rule) : IO (Array Json) := do
   let mut cases := #[]
-  let group := if named then "namedSignature" else "callSignature"
-  let plain := if named then
-    ["x", "x?", "new:T", "new?():T", "n\\u0065w:T", "x\n()", "m<>():T", "m /*π*/ <T,>(x:T,):T,",
-     "m?(x:T):x is U;", "x?:T = v;", "x:T /*🍐\n*/ ,", "m()\n;", "'str'?:T;", "1:U", "1n():T", "[k]:T"]
+  let named := rule == .named_signature
+  let indexed := rule == .index_signature
+  let group := if indexed then "indexSignature" else if named then "namedSignature" else "callSignature"
+  let plain := if indexed then
+    ["[]", "[ /*🍐*/ ]:T;", "[k?]", "[k?,]:U", "[k?:string]:T", "[k,]", "[...k:K[]]:V",
+     "[k:string, i:number,]:F<T>;", "[k:K] /*🍐\n*/ ,", "[𐐀 /*π*/ ?: F<K> /*🍐*/ ]\n:V\n;"]
+    else if named then
+      ["x", "x?", "new:T", "new?():T", "n\\u0065w:T", "x\n()", "m<>():T", "m /*π*/ <T,>(x:T,):T,",
+       "m?(x:T):x is U;", "x?:T = v;", "x:T /*🍐\n*/ ,", "m()\n;", "'str'?:T;", "1:U", "1n():T", "[k]:T"]
     else ["()", "();", "(),", "new()", "new\n<T>()", "<>()", "new<>(): T;",
           "<T,>(x:T,):T,", "new /*π*/ <T extends U>(...x:T[]): F<T>;",
           "(x:T):x is U;", "(x:T): asserts x is T", "()\n: T,", "() /*🍐\n*/ ,", "new()\n;"]
-  let errors := if named then
-    [("x:T y:U", 1005), ("m() /*🍐*/ x:T", 1005), ("m() => T", 1005), ("x:", 1110), ("x:T =", 1109)]
+  let errors := if indexed then
+    [("[k:]:T", 1110), ("[k?:K]:", 1110), ("[k:K] /*🍐*/ x:T", 1005)]
+    else if named then
+      [("x:T y:U", 1005), ("m() /*🍐*/ x:T", 1005), ("m() => T", 1005), ("x:", 1110), ("x:T =", 1109)]
     else [("() new()", 1005), ("():T /*🍐*/ (x):T", 1005), ("() => T", 1005),
           ("()\n=> T", 1005), ("new() => X", 1005), ("n\\u0065w():T", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
@@ -840,12 +847,13 @@ private def signatureCases (named : Bool) : IO (Array Json) := do
     let ctx := Initial.Context.forFile kind false
     for before in ["type F = {", "interface F {"] do
       for (after, tests) in [(" /*🍐*/ }", plain.map (·, 0) ++ errors),
-          (" /*🍐\n*/ new() }", [(if named then "x:T" else "()", 0)]),
-          ("\nm():U }", [(if named then "m()" else "new():T", 0)])] do
+          (" /*🍐\n*/ new() }", [(if indexed then "[k:K]" else if named then "x:T" else "()", 0)]),
+          ("\nm():U }", [(if indexed then "[k?:K]:V" else if named then "m()" else "new():T", 0)])] do
         for (input, code) in tests do
           let name := s!"{group}{cases.size}.{ext}"
           cases := cases.push (← markedCase name before input after code fun src =>
-            if named then Initial.run grammar src (ranks.fuel src) .named_signature ctx
+            if indexed then Initial.run grammar src (ranks.fuel src) .index_signature ctx
+            else if named then Initial.run grammar src (ranks.fuel src) .named_signature ctx
             else Initial.run grammar src (ranks.fuel src) .call_signature ctx)
   return cases
 
@@ -1519,7 +1527,9 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
-    ("callSignatures", .arr (← signatureCases false)), ("namedSignatures", .arr (← signatureCases true)),
+    ("callSignatures", .arr (← signatureCases .call_signature)),
+    ("namedSignatures", .arr (← signatureCases .named_signature)),
+    ("indexSignatures", .arr (← signatureCases .index_signature)),
     ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
     ("decorators", .arr (← decoratorCases false)), ("decoratorLists", .arr (← decoratorCases true)),
     ("parameters", .arr (← parameterCases)), ("parameterLists", .arr (← parameterListCases)),
