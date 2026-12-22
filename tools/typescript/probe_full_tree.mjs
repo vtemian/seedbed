@@ -14,7 +14,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, typeParameters,
+  returns, signatureReturns, typeParameters, modifiers,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -1158,6 +1158,45 @@ function parameterExpression(view, root) {
   return expected
 }
 
+const modifierKinds = Array.from({ length: k.Count }, (_, kind) => kind).filter(ts.isModifierKind)
+assert.equal(modifierKinds.length, 15)
+const missingModifiers = new Set()
+for (const kind of modifierKinds) {
+  assert.deepEqual(layouts.get(projectKind(kind)), [[], []])
+  for (const ext of ['ts', 'tsx', 'd.ts']) for (const active of [false, true]) {
+    for (const escaped of [false, true]) missingModifiers.add([ts.tokenToString(kind), ext, active, escaped].join('/'))
+  }
+}
+for (const { name, text, tree, trace, marks, code, start, error } of modifiers) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const [outer] = file.statements
+  const active = ts.isFunctionDeclaration(outer)
+  const alias = active ? outer.body.statements[0] : outer
+  assert.ok(ts.isTypeAliasDeclaration(alias), text)
+  const [first, modifier] = alias.typeParameters[0].modifiers
+  assert.deepEqual([first.kind, first.end], [k.OutKeyword, modifier.pos], text)
+  assert.ok(ts.isModifierKind(modifier.kind), text)
+  const word = ts.tokenToString(modifier.kind)
+  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  const escaped = view.raw(modifier).includes('\\')
+  assert.equal(escaped, !!code, text)
+  missingModifiers.delete([word, ext, active, escaped].join('/'))
+  if (code) {
+    assert.equal(code, 1260, text)
+    assert.equal(file.parseDiagnostics.length, 1, text)
+    assert.deepEqual(view.diagnostic(checkFirstError(file, code, start, error)), view.span(modifier), text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  assert.equal(modifier.flags, alias.flags, text)
+  assert.deepEqual(projectFull(file, layouts, modifier), tree, text)
+  compareTrace(file, trace, modifier)
+  assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)
+  assert.deepEqual(marks, [['modifier.' + word, view.offset(modifier.pos), view.offset(modifier.end)]], text)
+}
+assert.equal(missingModifiers.size, 0, `Missing modifiers for ${[...missingModifiers].join(', ')}`)
+
 const missingParameters = new Set(['empty', 'trailing', 'nested', 'plain', 'constrained', 'default',
   'expression', 'expressionDefault', 'expressionRegex', 'expressionAwait', 1005, 1109, 1110, 1139, 1260, 17006]
   .flatMap(label => [label + '.ts', label + '.tsx']))
@@ -1530,7 +1569,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
-  `${expressionTypes.length} expression type lists, ` +
+  `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ` +
   `${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)

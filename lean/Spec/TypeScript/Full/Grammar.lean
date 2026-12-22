@@ -6,6 +6,7 @@ import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
+import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Template
@@ -84,6 +85,7 @@ def grammar : Grammar Value
   | .type_arguments => some typeArguments
   | .type_parameter => some typeParameter
   | .type_parameters => some typeParameters
+  | .modifier => some modifier
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal

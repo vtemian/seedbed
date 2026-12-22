@@ -150,8 +150,8 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 309 alternatives.
-These cover semicolons, literals, names, keyword expressions, meta-properties,
+`Spec.TypeScript.Full.grammar` defines 324 alternatives.
+These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
@@ -1029,6 +1029,15 @@ each caller require its own delimiter. Both forms enable conditional types
 without clearing yield or await before the predicate test. In
 `A extends () => T extends U ? X : Y ? B : C` the return type consumes
 the first pair of branches and leaves the second pair to the outer type.
+
+`Full.modifier` reads one of the fifteen keywords with `const` enabled.
+Check the following tokens before reporting an escaped modifier. The
+spelling `o\u0075t` can name a parameter by itself. Before `T` it acts as
+a modifier and gets TS1260. Most modifiers require a same-line follower.
+`static`, `export` and `default` can cross line breaks. After `default`,
+the pairs `async function` and `abstract class` still need both words
+on the same line. `modifier_hit` proves that successful lookahead leaves
+only the keyword in the trace.
 
 `Full.typeParameters` opens with an ordinary `<` and closes with a single
 `>` under the type delimiter goal. In `type A<T extends F<B>=C>=T` the

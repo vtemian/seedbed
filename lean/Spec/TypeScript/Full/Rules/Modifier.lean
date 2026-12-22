@@ -1,0 +1,66 @@
+import Spec.TypeScript.Full.Rules.Keywords
+
+namespace Spec.TypeScript.Full
+
+open Initial (tok)
+
+def modifierKeywords : List (Leaf .modifier) :=
+  [⟨⟨"abstract", by decide⟩, .kwAbstract, .abstractKeyword, fun _ => .nil⟩,
+   ⟨⟨"accessor", by decide⟩, .kwAccessor, .accessorKeyword, fun _ => .nil⟩,
+   ⟨⟨"async", by decide⟩, .kwAsync, .asyncKeyword, fun _ => .nil⟩,
+   ⟨⟨"const", by decide⟩, .kwConst, .constKeyword, fun _ => .nil⟩,
+   ⟨⟨"declare", by decide⟩, .kwDeclare, .declareKeyword, fun _ => .nil⟩,
+   ⟨⟨"default", by decide⟩, .kwDefault, .defaultKeyword, fun _ => .nil⟩,
+   ⟨⟨"export", by decide⟩, .kwExport, .exportKeyword, fun _ => .nil⟩,
+   ⟨⟨"in", by decide⟩, .kwIn, .inKeyword, fun _ => .nil⟩,
+   ⟨⟨"out", by decide⟩, .kwOut, .outKeyword, fun _ => .nil⟩,
+   ⟨⟨"override", by decide⟩, .kwOverride, .overrideKeyword, fun _ => .nil⟩,
+   ⟨⟨"private", by decide⟩, .kwPrivate, .privateKeyword, fun _ => .nil⟩,
+   ⟨⟨"protected", by decide⟩, .kwProtected, .protectedKeyword, fun _ => .nil⟩,
+   ⟨⟨"public", by decide⟩, .kwPublic, .publicKeyword, fun _ => .nil⟩,
+   ⟨⟨"readonly", by decide⟩, .kwReadonly, .readonlyKeyword, fun _ => .nil⟩]
+
+def staticModifier : Leaf .modifier :=
+  ⟨⟨"static", by decide⟩, .kwStatic, .staticKeyword, fun _ => .nil⟩
+
+def canFollowModifier (t : Token) : Bool :=
+  propertyWord t || t.kind == .stringLiteral || t.kind == .numericLiteral ||
+    t.kind == .bigIntLiteral || t.kind == .leftBracket || t.kind == .leftBrace ||
+    t.kind == .star || t.kind == .ellipsis
+
+def canFollowExport (t : Token) : Bool :=
+  t.kind == .at || (t.kind != .star && t.kind != .kwAs && t.kind != .leftBrace && canFollowModifier t)
+
+private def following (test : Token → Bool) : Body .modifier Unit :=
+  .map (fun _ => ()) (.guard (fun _ t => test t) (.peek .normal))
+
+private def defaultPair (first second : TokenKind) : Body .modifier Unit :=
+  .map Prod.snd (.seq (tok first) (following fun t => !t.precedingLineBreak && t.kind == second))
+
+def defaultFollow : Body .modifier Unit :=
+  .choice (following fun t => t.kind == .kwClass || t.kind == .kwFunction ||
+      t.kind == .kwInterface || t.kind == .at)
+    (.choice (defaultPair .kwAbstract .kwClass) (defaultPair .kwAsync .kwFunction))
+
+def exportFollow : Body .modifier Unit :=
+  .choice (.map Prod.snd (.seq (tok .kwDefault) defaultFollow))
+    (.choice (.map Prod.snd (.seq (tok .kwType) (following canFollowExport)))
+      (following fun t => t.kind != .kwDefault && t.kind != .kwType && canFollowExport t))
+
+def modifierFollow : TokenKind → Body .modifier Unit
+  | .kwDefault => defaultFollow
+  | .kwExport => exportFollow
+  | .kwStatic => following canFollowModifier
+  | _ => following fun t => !t.precedingLineBreak && canFollowModifier t
+
+def modifierForm (leaf : Leaf .modifier) : Body .modifier Node :=
+  .tag leaf.label (.mapWithContext (fun ctx t => Node.inContext ctx t.span leaf.kind (leaf.fields t))
+    (.validate (fun ctx t =>
+      if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then some t.span.start else none)
+      (.map Prod.fst (.seq (tok leaf.token) (.look (modifierFollow leaf.token))))))
+
+def modifier : Body .modifier Node :=
+  modifierKeywords.foldr (fun leaf rest => .choice (modifierForm leaf) rest)
+    (modifierForm staticModifier)
+
+end Spec.TypeScript.Full

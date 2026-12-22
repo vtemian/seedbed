@@ -35,6 +35,9 @@ inductive Kind where
   | sourceFile | endOfFileToken | expressionStatement
   | identifier | privateIdentifier
   | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
+  | abstractKeyword | accessorKeyword | asyncKeyword | constKeyword | defaultKeyword | exportKeyword
+  | outKeyword | overrideKeyword | privateKeyword | protectedKeyword | publicKeyword
+  | readonlyKeyword | staticKeyword
   | nullKeyword | trueKeyword | falseKeyword
   | thisKeyword | superKeyword | importKeyword | metaProperty
   | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
@@ -107,6 +110,9 @@ def Kind.layout : Kind → List Slot
   | .ampersandEqualsToken | .barEqualsToken | .caretEqualsToken
   | .ampersandAmpersandEqualsToken | .barBarEqualsToken | .questionQuestionEqualsToken => []
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
+  | .abstractKeyword | .accessorKeyword | .asyncKeyword | .constKeyword | .defaultKeyword | .exportKeyword
+  | .outKeyword | .overrideKeyword | .privateKeyword | .protectedKeyword | .publicKeyword
+  | .readonlyKeyword | .staticKeyword
   | .anyKeyword | .unknownKeyword | .numberKeyword | .bigIntKeyword | .symbolKeyword
   | .booleanKeyword | .undefinedKeyword | .neverKeyword | .objectKeyword | .thisType
   | .jSDocAllType | .jSDocUnknownType | .assertsKeyword
