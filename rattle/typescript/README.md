@@ -11,8 +11,9 @@ output, the implemented parser returns that output if and only if the
 [operational grammar](specs/File.antt) derives it. The comparison includes all
 node rows or the first diagnostic. The grammar uses the parser's 256-level
 depth limit. Its recursive agreement proof covers all 54 linked goals.
-Every ordinary result is also derivable at every larger cap. A depth
-error rules out an ordinary result at any smaller or equal cap.
+For ordinary results, this equivalence also holds with the depth limit
+unspecified. A depth error rules out an ordinary result at any
+smaller or equal cap.
 
 Rust/Lean parity remains open. This result leaves the language coverage of
 the grammar, contextual scanner correspondence
@@ -835,11 +836,17 @@ protected from pending lexical errors from 2321 to 1005 broke that implication.
 
 [FileBudget.Stable](specs/FileBudget.antt) is a postcondition on both public entry points.
 A settled result is a derivation whose output is a tree or a diagnostic other than 2321.
-Every ordinary parser result is settled at every cap of at least 256. At every cap up to
-256 each settled result equals the parser result. In particular a returned 2321 excludes
-any settled result at 128, the half-budget test, and at every other cap through 256.
-Lowering the first threshold to 128 broke the proof. File agreement separately excludes
-a different result at any cap where this replay succeeds.
+`Finite` means that some natural depth limit admits a settled result. When the parser
+returns an ordinary output, equality with that output is equivalent to `Finite` for
+any proposed answer. The proof replays both derivations at the sum of their limits,
+then applies file agreement there. The same equivalence holds for the full grammar
+at each particular limit of at least 256, including competing depth errors.
+
+At every cap up to 256 each settled result equals the parser result. In particular a
+returned 2321 excludes any settled result at 128, the half-budget test, and at every
+other cap through 256. A higher budget may admit an ordinary result on such an input.
+Using only the first derivation’s limit broke the comparison proof. Lowering the
+replay threshold to 128 broke the proof for larger limits.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
