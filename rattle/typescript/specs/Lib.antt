@@ -414,6 +414,8 @@ pub mod ReturnDriver
 pub mod ParameterDriver
 pub mod ParameterListDriver
 pub mod GenericHeadDriver
+pub mod ArgumentPrediction
+pub mod TypeArgumentDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

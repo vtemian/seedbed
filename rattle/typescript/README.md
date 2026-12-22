@@ -2841,6 +2841,16 @@ parenthesized and bracketed lists and index signatures. Using an
 identifier leaf for `asserts this`, moving the modified receiver error
 past the modifiers or swapping the closing delimiters broke verification.
 
+[GenericHeadDriver](specs/GenericHeadDriver.antt) constructs the generic
+parameter name or diagnostic after modifiers.
+[ArgumentPrediction](specs/ArgumentPrediction.antt) proves that the
+lookahead through opening parentheses terminates, then decides the type
+argument and expression constraint tests.
+[TypeArgumentDriver](specs/TypeArgumentDriver.antt) uses smaller type
+entries to evaluate the list including split `<<`, trailing commas
+and failures. Changing error 1139 to 1005 or dropping negative bigint
+literals from the prediction failed verification.
+
 The conditional theorem `settled` now covers all statement branches.
 Its hypotheses are evaluators for smaller assignment expressions, type
 expressions, expression chains, functions, classes and type declarations.
