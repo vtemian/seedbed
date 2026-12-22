@@ -31,6 +31,7 @@ pub mod Goals
 pub mod Prediction
 pub mod Movement
 pub mod JumpRules
+pub mod StatementEntry
 pub mod Statements
 pub mod File
 pub mod FileProof
@@ -220,4 +221,5 @@ pub mod ArrowReplay
 pub mod VariableReplay
 pub mod LoopReplay
 pub mod JumpReplay
+pub mod OutcomeReplay
 pub mod Induction
