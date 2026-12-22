@@ -22,6 +22,32 @@ def moduleIndicator (src : Source) (explicit : Node → Bool) (statements : List
   | some stmt => some stmt
   | none => (statements.flatMap Node.preorder).find? (Node.isImportMeta src)
 
+def hasExportModifier (mods : Option (Initial.Items Node)) : Bool :=
+  mods.any fun ms => ms.values.any fun n => n.kind == .exportKeyword
+
+def Node.explicitModule : Node → Bool
+  | .mk _ .importDeclaration _ _
+  | .mk _ .exportDeclaration _ _
+  | .mk _ .exportAssignment _ _ => true
+  | .mk _ .importEqualsDeclaration (.optionalMany mods (.child _ (.flag _ (.child target .nil)))) _ =>
+    hasExportModifier mods || target.kind == .externalModuleReference
+  | .mk _ .typeAliasDeclaration (.optionalMany mods _) _
+  | .mk _ .interfaceDeclaration (.optionalMany mods _) _
+  | .mk _ .enumDeclaration (.optionalMany mods _) _
+  | .mk _ .moduleDeclaration (.optionalMany mods _) _ => hasExportModifier mods
+  | _ => false
+
+def fileModuleIndicator (src : Source) (statements : List Node) : Option Node :=
+  moduleIndicator src Node.explicitModule statements
+
+theorem explicitModule_importEquals (span : Span) (mods : Option (Initial.Items Node))
+    (name target : Node) (typed : Bool) (flags : Flags) :
+    (Node.mk span .importEqualsDeclaration
+      (.optionalMany mods (.child name (.flag typed (.child target .nil)))) flags).explicitModule = true ↔
+      (∃ ms, mods = some ms ∧ ∃ n ∈ ms.values, n.kind = .exportKeyword) ∨
+        target.kind = .externalModuleReference := by
+  cases mods <;> simp [Node.explicitModule, hasExportModifier]
+
 variable {src : Source} {explicit : Node → Bool} {statements : List Node} {node : Node}
 
 theorem moduleIndicator_explicit (h : statements.find? explicit = some node) :
@@ -51,5 +77,12 @@ theorem moduleIndicator_none :
       (∀ s ∈ statements, ∀ n ∈ s.preorder, Node.isImportMeta src n = false) := by
   rw [noExplicit, moduleIndicator]
   cases statements.find? explicit <;> simp
+
+theorem fileModuleIndicator_some :
+    fileModuleIndicator src statements = some node ↔
+      FirstMatch Node.explicitModule statements node ∨
+      (∀ s ∈ statements, s.explicitModule = false) ∧
+        FirstMatch (Node.isImportMeta src) (statements.flatMap Node.preorder) node :=
+  moduleIndicator_some
 
 end Spec.TypeScript.Full

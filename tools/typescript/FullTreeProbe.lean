@@ -35,7 +35,7 @@ private def schema := kinds.map fun k => (k.name, k.fieldKeys, k.layout.map fun 
 private def rangeJson (span : Span) : Json := toJson (span.start, span.stop)
 
 private def indicatorJson (src : Source) (nodes : List Node) : Json :=
-  match moduleIndicator src (fun _ => false) nodes with
+  match fileModuleIndicator src nodes with
   | none => .null
   | some node => rangeJson node.span
 
@@ -991,6 +991,28 @@ private def typeParameterCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .type_parameters ctx)
   return cases
 
+private def moduleCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "mts", "cts", "d.ts", "d.mts", "d.cts"] do
+    let some kind := FileKind.ofName ("module." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for text in ["import('m');", "import A = B.C;", "export as namespace Lib;",
+        "namespace A { export type X = T; }", "declare module 'm' { export {}; }",
+        "import A = require('m');", "export import A = B.C;", "export = value;",
+        "import type {X} from 'm';", "export default x;", "export default interface I {}",
+        "namespace A { import.meta; }", "import A = B.C; import.meta;",
+        "import.meta; /*🍐*/ export {}; import 'm';", "import.meta; export type T = number;",
+        "export as namespace Lib; import('m'); export * from 'm';",
+        "namespace M { import 'a'; } export declare namespace N {}"] do
+      let src := Spec.Lexical.utf8_text text
+      let .hit items stop _ := Initial.run grammar src (ranks.fuel src) .statement_list ctx 0
+        | throw (IO.userError text)
+      unless stop == src.length do throw (IO.userError s!"Partial module at {stop} in {text}")
+      cases := cases.push (Json.mkObj [("name", .str s!"module{cases.size}.{ext}"), ("text", .str text),
+        ("trees", toJson (← items.values.mapM (treeJson src))),
+        ("indicator", indicatorJson src items.values)])
+  return cases
+
 private def declarationCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["type A = intrinsic", "type B = intrinsic.X", "type C = (intrinsic)", "type type = interface;",
@@ -1792,7 +1814,7 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("jsdocChecks", .arr (← jsdocCheckCases)),
-    ("declarations", .arr (← declarationCases)),
+    ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
     ("namedSignatures", .arr (← signatureCases .named_signature)),
