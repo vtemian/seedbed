@@ -1323,6 +1323,13 @@ The signature spans its written terminator. Only the parameter list
 enters ordinary function parameter context. The return predicate
 sees the surrounding context again.
 
+`Full.namedSignature` reads a property name and the optional question
+mark once. A following `(` or `<` selects the method tail, even after a
+line break. Otherwise the property tail retains its optional annotation
+and initializer. In `x?: T = v` the compiler stores `type` before
+`questionToken` in the property record and visits the question mark
+before the type. The Lean layout follows the visit order.
+
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
 literal type and reports TS1005 at the comma. Only a preceding `new`

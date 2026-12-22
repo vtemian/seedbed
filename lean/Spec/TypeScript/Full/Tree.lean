@@ -55,6 +55,7 @@ inductive Kind where
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | functionDeclaration | parameter | decorator | callSignature | constructSignature
+  | propertySignature | methodSignature
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
@@ -137,6 +138,12 @@ def Kind.layout : Kind → List Slot
      .child "type", .derived "typeArguments" .absent]
   | .callSignature | .constructSignature =>
     [.optionalMany "typeParameters", .many "parameters", .optional "type", .derived "typeArguments" .absent]
+  | .propertySignature =>
+    [.optionalMany "modifiers", .child "name", .optional "questionToken", .optional "type",
+     .optional "initializer"]
+  | .methodSignature =>
+    [.optionalMany "modifiers", .child "name", .optional "questionToken", .optionalMany "typeParameters",
+     .many "parameters", .optional "type", .derived "typeArguments" .absent]
   | .arrayType => [.child "elementType"]
   | .indexedAccessType => [.child "objectType", .child "indexType"]
   | .jSDocNullableType | .jSDocNonNullableType => [.child "type", .flag "postfix"]
@@ -254,6 +261,7 @@ def Kind.fieldKeys : Kind → List String
   | .typeAssertionExpression => ["expression", "type"]
   | .taggedTemplateExpression => ["tag", "typeArguments", "template", "questionDotToken"]
   | .propertyAssignment => ["name", "initializer", "modifiers", "questionToken", "exclamationToken"]
+  | .propertySignature => ["modifiers", "name", "type", "questionToken", "initializer"]
   | .shorthandPropertyAssignment =>
     ["name", "objectAssignmentInitializer", "equalsToken", "modifiers", "questionToken", "exclamationToken"]
   | k => k.layout.map Slot.name

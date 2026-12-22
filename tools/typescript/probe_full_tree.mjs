@@ -14,7 +14,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, callSignatures, typeParameters, modifiers, decorators, decoratorLists,
+  returns, signatureReturns, callSignatures, namedSignatures, typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
 } = JSON.parse(output)
 const layouts = new Map(schema)
@@ -786,14 +786,17 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
 function signatureMember(n) {
-  return ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n)
+  return ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n) || ts.isMethodSignature(n)
 }
 
+const signatures = callSignatures.concat(namedSignatures.map(sample => ({ ...sample, named: true })))
 const missingSignatures = new Set(['call_signature.call', 'call_signature.construct', 'signature_return.colon',
+  'named_signature.name', 'named_signature.optional', 'named_signature.method', 'named_signature.property',
+  'initializer.equal', 'annotation.colon', 'methodGeneric', 'methodEmpty', 1110, 1109,
   'type_member_terminator.comma', 'terminator.explicit', 'automatic_semicolon.line_break',
   'automatic_semicolon.close_brace', 'type_predicate.name', 'empty', 'generic', 1005, 1260]
   .flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
-for (const { name, text, tree, trace, marks, code, start, error } of callSignatures) {
+for (const { name, text, tree, trace, marks, code, start, error, named } of signatures) {
   const file = parse(name, text)
   const ext = name.slice(name.indexOf('.'))
   const cover = id => missingSignatures.delete(id + ext)
@@ -807,7 +810,8 @@ for (const { name, text, tree, trace, marks, code, start, error } of callSignatu
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [stmt] = file.statements
   const [n] = (stmt.type ?? stmt).members
-  assert.ok(signatureMember(n), text)
+  assert.ok(named ? ts.isPropertySignature(n) || ts.isMethodSignature(n)
+    : ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n), text)
   assert.equal(n.typeArguments, undefined, text)
   if (n.typeParameters) cover(n.typeParameters.length ? 'generic' : 'empty')
   const view = sourceView(file)
@@ -886,10 +890,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       range(rule + '_type.' + label, n.pos, n.end)
       if (ts.isTypeAliasDeclaration(n.parent)) cover(rule + 'Alias')
     }
-    const children = n.getChildren(file)
     let start = n.pos
     if (constructor) {
-      const keyword = children[n.modifiers ? 1 : 0]
+      const keyword = n.getChildren(file)[n.modifiers ? 1 : 0]
       assert.equal(keyword.kind, k.NewKeyword, text)
       if (n.modifiers) {
         assert.deepEqual(n.modifiers.map(m => m.kind), [k.AbstractKeyword], text)
@@ -897,6 +900,40 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       }
       start = keyword.end
     }
+    signatureTail(n, start, rule)
+  }
+  function namedSignature(n) {
+    const { name, questionToken, type, initializer } = n
+    range('named_signature.name', name.pos, name.end)
+    if (ts.isIdentifier(name)) {
+      range('property_name.name', name.pos, name.end)
+      range('property_identifier.name', name.pos, name.end)
+    } else if (ts.isComputedPropertyName(name)) {
+      range('property_name.computed', name.pos, name.end)
+      range('computed_name.brackets', name.pos, name.end)
+      range('expression.assignment', name.expression.pos, name.expression.end)
+      expected.push(...parameterExpression(view, name.expression, true))
+    } else range('property_name.' + typeLiterals.get(name.kind), name.pos, name.end)
+    if (questionToken) range('named_signature.optional', questionToken.pos, questionToken.end)
+    const start = (questionToken ?? name).end
+    if (ts.isMethodSignature(n)) {
+      range('named_signature.method', start, n.end)
+      return signatureTail(n, start, 'method')
+    }
+    range('named_signature.property', start, n.end)
+    if (type) {
+      range('annotation.colon', start, type.end)
+      visit(type)
+    }
+    if (initializer) {
+      range('initializer.equal', type?.end ?? start, initializer.end)
+      expected.push(...parameterExpression(view, initializer, true))
+    }
+    memberTerminator(n, (initializer ?? type)?.end ?? start)
+  }
+  function signatureTail(n, start, rule) {
+    const member = signatureMember(n)
+    const children = n.getChildren(file)
     const [open, , close, delimiter] = children.slice(children.findIndex(t => t.kind === k.OpenParenToken))
     assert.deepEqual([open.kind, close.kind], [k.OpenParenToken, k.CloseParenToken], text)
     if (n.typeParameters) {
@@ -913,8 +950,10 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       expected.push(...typeMarks(file, view, n.type, cover, true))
     }
     if (!member) return assert.equal(n.type.end, n.end, text)
-    const from = (n.type ?? close).end
-    const token = children.at(-1)
+    memberTerminator(n, (n.type ?? close).end)
+  }
+  function memberTerminator(n, from) {
+    const token = n.getChildren(file).at(-1)
     if (token.kind === k.CommaToken) return range('type_member_terminator.comma', from, n.end)
     range('type_member_terminator.semicolon', from, n.end)
     if (token.kind === k.SemicolonToken) return range('terminator.explicit', from, n.end)
@@ -924,6 +963,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     range(next === '}' ? 'automatic_semicolon.close_brace' : 'automatic_semicolon.line_break', from, n.end)
   }
   function visit(n) {
+    if (ts.isPropertySignature(n) || ts.isMethodSignature(n)) return namedSignature(n)
     if (ts.isFunctionOrConstructorTypeNode(n) || signatureMember(n)) return callableType(n)
     range('type.conditional', n.pos, n.end)
     const check = ts.isConditionalTypeNode(n) ? n.checkType : n
@@ -1283,7 +1323,7 @@ for (const sample of expressionTypes) {
 }
 assert.equal(missingFollows.size, 0, `Missing type argument decisions for ${[...missingFollows].join(', ')}`)
 
-function parameterExpression(view, root) {
+function parameterExpression(view, root, assignmentRoot = false) {
   const expected = []
   function mark(n, ...ids) {
     for (const id of ids) expected.push([id, view.offset(n.pos), view.offset(n.end)])
@@ -1305,17 +1345,22 @@ function parameterExpression(view, root) {
     if (ts.isIdentifier(base)) mark(base, 'primary_expression.name', 'identifier_reference.name')
     else if (ts.isParenthesizedExpression(base)) {
       mark(base, 'primary_expression.group')
-      const levels = ['logical_or', 'logical_and', 'bitwise_or', 'bitwise_xor', 'bitwise_and',
-        'equality', 'relational', 'shift', 'additive', 'multiplicative']
-      mark(base.expression, 'expression.assignment', 'assignment_expression.conditional', 'conditional_expression.binary',
-        ...levels.map(level => level + '.operand'), 'exponentiation_expression.unary')
-      unary(base.expression)
+      mark(base.expression, 'expression.assignment')
+      assignment(base.expression)
     } else {
       const [literal] = [...literalKinds].find(([, kind]) => kind === base.kind)
       mark(base, 'primary_expression.literal', 'literal.' + literal)
     }
   }
-  unary(root)
+  function assignment(n) {
+    const levels = ['logical_or', 'logical_and', 'bitwise_or', 'bitwise_xor', 'bitwise_and',
+      'equality', 'relational', 'shift', 'additive', 'multiplicative']
+    mark(n, 'assignment_expression.conditional', 'conditional_expression.binary',
+      ...levels.map(level => level + '.operand'), 'exponentiation_expression.unary')
+    unary(n)
+  }
+  if (assignmentRoot) assignment(root)
+  else unary(root)
   return expected
 }
 
@@ -2002,7 +2047,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
-  `${expressionTypes.length} expression type lists, ${callSignatures.length} signatures, ${modifiers.length} modifiers, ` +
+  `${expressionTypes.length} expression type lists, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
