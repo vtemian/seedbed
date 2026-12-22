@@ -95,6 +95,7 @@ abbrev resultKind : Rule → ResultKind
   | .statement_list => .items
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator
   | .type_member_terminator => .terminator
+  | .parenthesized_head | .generic_arrow_head
   | .type_arguments | .type_parameters | .parameter_list | .arguments
   | .type_arguments_in_expression | .jsdoc_parameters | .index_parameters => .delimited
   | .optional_suffix => .access
@@ -148,6 +149,8 @@ abbrev resultKind : Rule → ResultKind
   | .debugger_statement | .iteration_statement | .while_statement | .do_statement | .for_statement
   | .for_init | .for_binding | .switch_statement | .case_block | .case_clause | .default_clause
   | .try_statement | .catch_clause | .finally_clause
+  | .async_arrow_head | .single_parameter
+  | .return_annotation
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

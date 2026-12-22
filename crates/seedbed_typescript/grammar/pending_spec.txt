@@ -1,6 +1,16 @@
 accessor_signature.getter_body
 accessor_signature.setter_body
+arrow_function.async_generic
+arrow_function.async_parenthesized
+arrow_function.async_simple
+arrow_function.parenthesized
+arrow_function.simple
+async_arrow_head.async
 concise_body.block
+generic_arrow_head.parameters
+parenthesized_head.parameters
 property.getter
 property.method
 property.setter
+return_annotation.colon
+single_parameter.identifier

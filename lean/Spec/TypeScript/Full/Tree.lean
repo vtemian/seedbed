@@ -71,7 +71,8 @@ inductive Kind where
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | jSDocOptionalType | jSDocVariadicType | jSDocFunctionType | jSDocNamepathType
-  | functionDeclaration | parameter | decorator | callSignature | constructSignature
+  | functionDeclaration | arrowFunction | equalsGreaterThanToken
+  | parameter | decorator | callSignature | constructSignature
   | propertySignature | methodSignature | indexSignature
   | getAccessor | setAccessor | typeLiteral | mappedType
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
@@ -276,6 +277,10 @@ def Kind.layout : Kind → List Slot
     [.optionalMany "modifiers", .optional "asteriskToken", .optional "name",
      .optionalMany "typeParameters", .many "parameters", .optional "type", .optional "body",
      .optionalMany "typeArguments"]
+  | .arrowFunction =>
+    [.optionalMany "modifiers", .optionalMany "typeParameters", .many "parameters", .optional "type",
+     .child "equalsGreaterThanToken", .child "body", .derived "typeArguments" .absent]
+  | .equalsGreaterThanToken => []
   | .parameter =>
     [.optionalMany "modifiers", .optional "dotDotDotToken", .optional "name",
      .optional "questionToken", .optional "type", .optional "initializer"]

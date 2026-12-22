@@ -75,6 +75,8 @@ inductive Rule where
   | debugger_statement | iteration_statement | while_statement | do_statement | for_statement
   | for_init | for_binding | switch_statement | case_block | case_clause | default_clause
   | try_statement | catch_clause | finally_clause
+  | async_arrow_head | single_parameter | parenthesized_head | generic_arrow_head
+  | return_annotation
   deriving DecidableEq
 
 inductive Modes where
@@ -220,6 +222,11 @@ def Rule.alts : Rule → List Entry
   | .try_statement => group 38 .both ["try"]
   | .catch_clause => group 38 .both ["bare", "binding"]
   | .finally_clause => group 38 .both ["finally"]
+  | .async_arrow_head => group 33 .both ["async"]
+  | .single_parameter => group 33 .both ["identifier"]
+  | .parenthesized_head => group 33 .both ["parameters"]
+  | .generic_arrow_head => group 33 .both ["parameters"]
+  | .return_annotation => group 33 .both ["colon"]
   | .variable_statement => group 35 .both ["const", "var", "let", "using", "await_using"]
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
@@ -279,7 +286,8 @@ def Rule.alts : Rule → List Entry
   | .assignment_operator => group 31 .both
       ["equal", "plus", "minus", "star", "power", "slash", "percent", "left_shift", "right_shift",
        "unsigned_right_shift", "ampersand", "bar", "caret", "logical_and", "logical_or", "nullish"]
-  | .arrow_function => group 33 .both ["generic"]
+  | .arrow_function =>
+      group 33 .both ["generic", "simple", "async_simple", "parenthesized", "async_parenthesized", "async_generic"]
   | .conditional_expression => group 31 .both ["binary", "ternary"]
   | .logical_or => group 30 .both ["operand", "or", "nullish"]
   | .logical_and | .bitwise_and => group 30 .both ["operand", "and"]
