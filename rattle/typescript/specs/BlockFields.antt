@@ -13,25 +13,20 @@ from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, before
 from Rattle.seedbed_typescript.specs.Fields use Output, skip, finish
 from Rattle.seedbed_typescript.specs.Slots use Token, token, next
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
 from Rattle.seedbed_typescript.specs.LoopDispatch use resolve
 from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append as extend
 use Rattle.seedbed_typescript.specs.NestedCursor cap as cursor
 use Rattle.seedbed_typescript.specs.TreeEncoding as tree
 use Rattle.seedbed_typescript.specs.Fields as fields
 
-abbrev pub Contents : Parser → Parser → Type 0
-Contents a b = (v : View) × Output a b v × a.source.now ≡ b.source.now ×
-    Body a.source.now a.token.end v b.end
+abbrev pub Contents : ℕ → Parser → Parser → Type 0
+Contents origin a b = (v : View) × Output a b v × a.source.now ≡ b.source.now ×
+    Body a.source.now origin v b.end
 
-pub series : {a b : Parser} → Run (prefix a b) → Grows [] a.nodes → Contents a b
-series {a} {b} (node (opening d) _) _ =
-    (nil, skip a b d.1, grind only (d.1.1), rw d.1.1 empty)
-series {a} {b} (node (append {b = p} _ more _ _) calls) rows =
-    let prior = calls (prefix a p) (inl refl) in
-    let pre = series (calls (prefix a p) (inl refl)) rows in
-    let cur = cursor.block prior more.1 in
-    let forest = compose {xs = []} {ys = a.nodes} {zs = p.nodes} rows (run prior).0 in
-    let current = calls (statement false p b (Ok tt)) (inr refl) in
+pub push : (origin : ℕ) (a p b : Parser) → Contents origin a p →
+    Ready p → Run (statement false p b (Ok tt)) → Contents origin a b
+push origin a p b pre (cur, forest) current =
     let move = run current in
     elim current [
       | node d kids ↦
@@ -44,6 +39,16 @@ series {a} {b} (node (append {b = p} _ more _ _) calls) rows =
               grind only (pre.2, (move.1 cur).3),
               extend pre.3 (rw pre.2 (next p cur)) ok.0.1 (rw pre.2 meanings))
     ]
+
+pub series : {a b : Parser} → Run (prefix a b) → Grows [] a.nodes → Contents a.token.end a b
+series {a} {b} (node (opening d) _) _ =
+    (nil, skip a b d.1, grind only (d.1.1), rw d.1.1 empty)
+series {a} {b} (node (append {b = p} _ more _ _) calls) rows =
+    let prior = calls (prefix a p) (inl refl) in
+    let pre = series (calls (prefix a p) (inl refl)) rows in
+    let cur = cursor.block prior more.1 in
+    let forest = compose {xs = []} {ys = a.nodes} {zs = p.nodes} rows (run prior).0 in
+    push a.token.end a p b pre (cur, forest) (calls (statement false p b (Ok tt)) (inr refl))
 
 abbrev pub Result : Parser → Parser → View → Type 0
 Result a b v = (end : ℕ) × a.token.kind ≡ 19 × Body a.source.now a.token.end v end ×

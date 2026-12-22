@@ -86,8 +86,12 @@ retained {xs} {v} keep =
     let rows = interpret d.0 [] in
     rw eq (rows.0, (d.0, rows.1))
 
+pub trans : {xs ys zs : List Node} → Preserves xs ys → Preserves ys zs → Preserves xs zs
+trans first second =
+    (grind only (first.0, second.0), λ i d lt.
+        grind only (first.1 i d lt, second.1 i d (grind only (lt, first.0))))
+
 pub before : {xs ys : List Node} {v : View} →
     Preserves xs ys → Preserves ys (encode v []) → Grows [] xs
 before {v = v} first second =
-    retained {v = v} (grind only (first.0, second.0), λ i d lt.
-        grind only (first.1 i d lt, second.1 i d (grind only (lt, first.0))))
+    retained {v = v} (trans first second)
