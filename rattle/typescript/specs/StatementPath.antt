@@ -131,7 +131,7 @@ follow rows (function parent hit) =
     let d = follow rows parent in
     let body = (functions.locate d.1 (d.4.7 refl) hit).0 in
     (body.0, d.1, grind, grind,
-        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind))
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind))
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

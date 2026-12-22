@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, refl, ◌≡◌
+mod ClassPath (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Direct, final-row, earlier, direct-split
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, object
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, derive as modifiers
+from Rattle.seedbed_typescript.specs.ClassFields cap use Name, unnamed, named, Header, Members, empty, snoc,
+    Shape as Class, derive as fields
+from Rattle.seedbed_typescript.specs.FunctionPath cap use Outside, none, push, both, prefix, params
+use Rattle.seedbed_typescript.specs.HeritageFields cap as heritage
+use Rattle.seedbed_typescript.specs.MemberFields cap as member
+
+abbrev pub Shape : List ℕ → ℕ → View → Type 0
+Shape s stop kids = (i : ℕ) × (f : Flags) × (pre : View) × Prefix f pre × Class s i stop pre kids
+
+pub derive : (a b : Parser) → Origin a b 264 → Ready a →
+    (kids : View) × Shape a.source.now b.end kids × Builds a b 264 kids
+derive a b (p, f, scan, object call) cur =
+    let pre = modifiers scan cur.1 in
+    let moved = run scan in
+    let v = fields call refl a pre.0 refl pre.2 (advance a p cur moved) in
+    (v.0, (p.end, f, pre.0, pre.1, grind only (v.1, (moved.1 cur.0).3)), v.2)
+
+name : {s : List ℕ} {i k : ℕ} {v : View} → Name s i v → member.Kind k → Outside k v
+name unnamed _ = none
+name (named _ _) ok = push none (grind only (ok))
+
+clauses : {s : List ℕ} {k : ℕ} {v : View} → heritage.Clauses s v → member.Kind k → Outside k v
+clauses heritage.empty _ = none
+clauses (heritage.snoc pre _ _ _) ok = push (clauses pre ok) (grind only (ok))
+
+header : {s : List ℕ} {i k first : ℕ} {v : View} → Header s i v first → member.Kind k → Outside k v
+header d ok = rw d.10 (both (both (name d.6 ok) (params d.7 (grind only (ok)))) (clauses d.8 ok))
+
+read : {s : List ℕ} {first last k i j : ℕ} {v kids : View} → Members s first v last →
+    Direct (add nil k i j kids) v → member.Shape s j k kids
+read empty h = elim h [ ]
+read (snoc _ _ _ d) (final-row eq) = grind only (d, eq)
+read (snoc pre _ _ _) (earlier h) = read pre h
+
+pub locate : {s : List ℕ} {stop k i j : ℕ} {fields kids : View} →
+    Shape s stop fields → member.Kind k → Direct (add nil k i j kids) fields → member.Shape s j k kids
+locate {k = k} {i} {j} {kids = kids} d ok hit =
+    let c = d.4 in
+    elim (direct-split d.2 (join c.0 c.1) (rw c.7 at hit)) [
+      | inl h ↦ absurd (prefix d.3 (grind only (ok)) i j kids h)
+      | inr rest ↦ elim (direct-split c.0 c.1 rest) [
+          | inl h ↦ absurd (header c.4 ok i j kids h)
+          | inr h ↦ read c.5 h
+        ]
+    ]
