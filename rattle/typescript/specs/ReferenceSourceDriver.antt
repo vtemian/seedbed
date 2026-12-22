@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod ReferenceSourceDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use Optional, ReferenceStart, ImportArgument, ImportSource,
+    ReferenceSource, NamedSyntax, Reference, import-open, import-type, import-options, import-close,
+    ImportTypeCalls, ReferenceSourceCalls, ReferenceCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, typed
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect, fail
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry
+from Rattle.seedbed_typescript.specs.AttributeDriver cap use OptionRule, options
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Parsed : Mark → Parser → Parser → Step → Type 0
+Parsed m a b r = (d : Reference NamedSyntax m a b r) × ((g : Goal) → Need (ReferenceCalls d) g → Run g)
+
+abbrev pub Source : Mark → Bool → Bool → Parser → Parser → Step → Type 0
+Source m query imported a b (Err e) = Parsed m a b (Err e)
+Source m query imported a b (Ok _) = (d : ReferenceSource NamedSyntax a query imported b) ×
+    ((g : Goal) → Need (ReferenceSourceCalls d) g → Run g)
+
+finish : (m : Mark) (query : Bool) (a z : Parser) → State a → Done cap a z (Ok tt) →
+    (d : ImportSource NamedSyntax a query z) → ((g : Goal) → Need (ImportTypeCalls d) g → Run g) →
+    Answer cap (Source m query true) a
+finish m query a z cur pre d calls =
+    bind z (Expect 22) (expect cap 22 z (frame.state a z cur pre))
+        (λ b e bad tail. (b, Err e, (import-close d bad, calls), frame.compose a z b pre tail))
+        (λ b right step. (b, Ok tt, (inr (refl, z, d, right), calls), frame.compose a z b pre step))
+
+attributes : (m : Mark) (query : Bool) (a y : Parser) → Ready cap 0 a → Done cap a y (Ok tt) →
+    Inputs (cost cap 3 a) → (arg : ImportArgument NamedSyntax a query y) → Run (typed true arg.1 y (Ok tt)) →
+    Answer cap (Source m query true) a
+attributes m query a y cur pre inputs arg child =
+    let cases : (y.token.kind ≡ 28) ⊎ ¬ (y.token.kind ≡ 28) = grind only (cur.1) in
+    elim cases [
+      | inr end ↦ finish m query a y cur.0 pre (y, arg, inl (end, refl)) (λ _ eq. rw eq child)
+      | inl comma ↦
+          let ready : Ready cap 0 y = frame.after a y cur pre (grind only (comma)) in
+          let q = advance y ready (grind only (comma)) in
+          let mid = frame.compose a y q.0 pre q.2 in
+          bind q.0 OptionRule (options q.0 q.3 (λ p r lt. inputs.1.0.0 p r (grind only (lt, (mid.3 refl).0))))
+              (λ b e bad tail. (b, Err e, (import-options arg comma q.1 bad.0,
+                  λ g j. elim j [ | inl eq ↦ rw eq child | inr r ↦ bad.1 g r ]), frame.compose a q.0 b mid tail))
+              (λ z d step. finish m query a z cur.0 (frame.compose a q.0 z mid step)
+                  (y, arg, inr (q.0, comma, q.1, d.0))
+                  (λ g j. elim j [ | inl eq ↦ rw eq child | inr r ↦ d.1 g r ]))
+    ]
+
+imported : (m : Mark) (query : Bool) (a x : Parser) → Ready cap 0 a → Done cap a x (Ok tt) →
+    Inputs (cost cap 3 a) → ReferenceStart a query true x → Answer cap (Source m query true) a
+imported m query a x cur pre inputs head =
+    let ready : Ready cap 0 x = frame.after a x cur pre (grind only (cur.1)) in
+    let cases : (x.token.kind ≡ 21) ⊎ ¬ (x.token.kind ≡ 21) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ (x, Err (issue x.token 1005), (import-open head (miss, (refl, refl)), λ _ h. absurd h),
+          frame.compose a x x pre (fail cap 1005 x ready.0 (grind only (miss))))
+      | inl left ↦
+          let p = advance x ready (grind only (left)) in
+          let mid = frame.compose a x p.0 pre p.2 in
+          bind p.0 (Entry true) (inputs.1.0.1 true p.0 (p.3.0, grind only (p.3.1)) (grind only ((mid.3 refl).0)))
+              (λ b e bad tail. (b, Err e, (import-type head (left, p.1) bad.1,
+                  λ _ eq. rw eq bad.0), frame.compose a p.0 b mid tail))
+              (λ y d step. attributes m query a y cur (frame.compose a p.0 y mid step)
+                  inputs (x, p.0, head, (left, p.1), d.1) d.0)
+    ]
+
+abbrev pub Origin : Parser → Bool → Bool → Type 0
+Origin a query from-import =
+    ((query ≡ true × a.token.kind ≡ 114) ⊎ (query ≡ false × ¬ (a.token.kind ≡ 114) ×
+        ((from-import ≡ true × a.token.kind ≡ 102) ⊎ (from-import ≡ false × ¬ (a.token.kind ≡ 102)))))
+
+abbrev pub Result : Mark → Parser → Type 0
+Result m a = (query from-import : Bool) × Origin a query from-import × Answer cap (Source m query from-import) a
+
+source : (m : Mark) (query : Bool) (a p : Parser) → Ready cap 0 a → Inputs (cost cap 3 a) →
+    Optional 114 a query p → Done cap a p (Ok tt) → Result m a
+source m query a p cur inputs first pre =
+    let cases : (p.token.kind ≡ 102) ⊎ ¬ (p.token.kind ≡ 102) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦
+          let head : ReferenceStart a query false p = (p, first, inr (miss, refl, refl)) in
+          (query, false, grind only (first, miss), (p, Ok tt, (inl (refl, head), λ _ h. absurd h), pre))
+      | inl hit ↦
+          let x = skip p in
+          let full = frame.compose a p x.0 pre (frame.skip cap p x.0 (frame.state a p cur.0 pre) x.1) in
+          (query, true, grind only (first, hit), imported m query a x.0 cur full inputs (p, first, inl (hit, refl, x.1)))
+    ]
+
+pub total : (m : Mark) (a : Parser) → Ready cap 0 a → Inputs (cost cap 3 a) → Result m a
+total m a cur inputs =
+    let cases : (a.token.kind ≡ 114) ⊎ ¬ (a.token.kind ≡ 114) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ source m false a a cur inputs (inr (miss, refl, refl)) (frame.unchanged cap a cur.0)
+      | inl hit ↦
+          let p = skip a in
+          source m true a p.0 cur inputs (inl (hit, refl, p.1)) (frame.skip cap a p.0 cur.0 p.1)
+    ]
