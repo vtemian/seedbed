@@ -520,6 +520,7 @@ pub mod SimpleFields
 pub mod SwitchLabels
 pub mod SwitchFields
 pub mod SwitchPath
+pub mod HandlerFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
