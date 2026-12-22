@@ -193,6 +193,7 @@ fn name(kind: TokenKind) -> &'static str {
         TokenKind::TemplateTail => "templateTail",
         TokenKind::JsxText => "jsxText",
         TokenKind::JsxTextAllWhiteSpaces => "jsxTextAllWhiteSpaces",
+        TokenKind::JsdocNamepath => "jsdocNamepath",
         TokenKind::Eof => "eof",
     }
 }

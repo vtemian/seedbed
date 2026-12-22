@@ -195,6 +195,7 @@ pub enum TokenKind {
     TemplateTail,
     JsxText,
     JsxTextAllWhiteSpaces,
+    JsdocNamepath,
     Eof,
 }
 

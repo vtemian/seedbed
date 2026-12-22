@@ -190,12 +190,12 @@ intersection_type.more	ts,tsx	46	full	many:normal.ampersand,many:cut:validate:fu
 jsdoc_all_type.star	ts,tsx	52	full	typeDelimiter.star
 jsdoc_function_type.reference	ts,tsx	52	full	normal.kwFunction
 jsdoc_function_type.signature	ts,tsx	52	full	look:normal.kwFunction,look:normal.leftParen,validate:normal.kwFunction,cut:jsdoc_parameters,cut:guard:normal.peek,cut:signature_return
-jsdoc_namepath_type.module	ts,tsx	52	pending	-
+jsdoc_namepath_type.module	ts,tsx	52	full	validate:guard:normal.peek,jsdocNamepath.jsdocNamepath,suffix:cut:look:guard:normal.peek
 jsdoc_non_nullable_type.bang	ts,tsx	52	full	normal.bang,cut:guard:typeDelimiter.peek,cut:guard:normal.peek,cut:type_reference,cut:primary_type
 jsdoc_parameter.new	ts,tsx	52	full	normal.kwNew,cut:validate:normal.peek,cut:normal.colon,cut:jsdoc_parameter_type
 jsdoc_parameter.this	ts,tsx	52	full	normal.kwThis,cut:validate:normal.peek,cut:normal.colon,cut:jsdoc_parameter_type
 jsdoc_parameter.unnamed	ts,tsx	52	full	look:normal.leftParen,look:many:attempt:normal.leftParen,look:attempt:guard:normal.peek,look:attempt:look:normal.minus,look:attempt:look:normal.numberAhead,look:normal.malformedToken,guard:normal.peek,look:normal.minus,look:normal.numberAhead,jsdoc_parameter_type
-jsdoc_parameter_type.namepath	ts,tsx	52	pending	-
+jsdoc_parameter_type.namepath	ts,tsx	52	full	jsdoc_namepath_type
 jsdoc_parameter_type.optional	ts,tsx	52	full	normal.equal
 jsdoc_parameter_type.type	ts,tsx	52	full	guard:look:normal.kwModule,type_or_predicate
 jsdoc_parameter_type.variadic	ts,tsx	52	full	normal.ellipsis,cut:type_or_predicate

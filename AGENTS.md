@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 401 alternatives.
+`Spec.TypeScript.Full.grammar` defines 403 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -166,7 +166,8 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 template literal types, import types and their attribute lists,
-array and indexed access types, named and unnamed tuples, JSDoc-style function types, prefixes and suffixes,
+array and indexed access types, named and unnamed tuples, JSDoc-style function types,
+module namepaths, prefixes and suffixes,
 intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
 return annotations, formal parameters, object types, mapped types, property, method, index,
 accessor, call and construct signatures, type member terminators,
@@ -281,7 +282,7 @@ productions and checks in the [plan](plans/2026-12-19-full-typescript-grammar.md
 |---|---|---|
 | 18–19, 34, 59 | Parser | Module reparse, directive prologues, restricted line breaks and semicolon insertion |
 | 22–33, 43–51 | Parser | Identifier roles, regex or division, template escape policy, type splits and expression continuations |
-| 52 | Type parser | Compatibility types, including leading asterisks and opaque module paths |
+| 52 | Type parser | Leading asterisks in nested parameter types and the type grammar audit |
 | 60–65 | TSX parser | Tag pairing, name restrictions, container boundaries and ambiguous generic heads |
 | 66–67 | File checks | First violation, strict names, labels, jumps and control flow |
 | 68–69 | Expression and declaration checks | Assignment targets, resource bindings, parameters, class members, modifiers and decorators |
@@ -292,10 +293,21 @@ productions and checks in the [plan](plans/2026-12-19-full-typescript-grammar.md
 `tools/typescript/probe_namepath.mjs` exercises JSDoc-style syntax reachable
 in ordinary TS and TSX files. In `type T = function(module:pkg.T, number): void`
 the compiler's `JSDocNamepathType` has a range but no token children.
-Its path reader can take standalone backticks and hashes. The parser can
-also skip a lone leading asterisk on a new line while reading parameter
-types. These context-specific reads remain with batch 52. The nine scanner
-goals above do not implement them. JSDoc comment bodies remain trivia.
+The `jsdocNamepath` goal records a single token from the keyword through the path.
+The first token after `module` uses ordinary scanning with one leading
+asterisk skipped after a line break. A comma, closing brace or EOF here
+leaves the keyword alone. After any other token, `jsdocPathRun` takes
+raw text through the byte before a comma, closing brace, ASCII horizontal
+space or EOF. A closing parenthesis, hash or backtick can belong to the path.
+The parser rejects horizontal space at that boundary. In other parameter
+types, skipping a leading asterisk remains pending. JSDoc comments stay trivia.
+
+The path reader distinguishes literal identifier parts from the parts after
+the first escape. Only the former can include hyphens. In `module:x\u{30}`
+the brace closes a valid identifier escape. In `module:\u{30}` the digit
+cannot start an identifier, so the brace ends the path. For a final hyphen
+the comparison scanner appends a comma outside the input to prevent the
+pinned compiler's identifier loop from stalling at EOF.
 The pinned compiler accepts `function(number): void` as a type. In
 `function(x: number): void` it reports TS1005 at the colon after `x`.
 Only `this` and `new` have a named parameter form in this syntax.
