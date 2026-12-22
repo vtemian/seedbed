@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, length, cond, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌
+from Prim.Native.Nat use zero, suc
+mod JsxElementDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use enter, Expect, mark, close
+from Rattle.seedbed_typescript.specs.JsxTokens use ClosingName, child-failed, close-failed, closing
+from Rattle.seedbed_typescript.specs.JsxRules cap use Head, HeadCalls, bad-head, paired-element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, expect
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Element, Elements
+from Rattle.seedbed_typescript.specs.JsxHeadDriver cap use failure, success, Inputs, Open, below
+from Rattle.seedbed_typescript.specs.JsxClosingDriver cap use total as ending
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.JsxHeadDriver cap as head
+use Rattle.seedbed_typescript.specs.JsxChildDriver cap as children
+
+abbrev Opened : Parser → Bool → ℕ → ℕ → ℕ → Parser → Type 0
+Opened a f i j loc p =
+    (q x : Parser) × (h : Head a f i j loc q) × ((g : Goal) → Need (HeadCalls h) g → Run g) ×
+    Expect 32 q x (Ok tt) × p ≡ close (mark a) (cond f 290 287) x
+
+finish : (a : Parser) (f : Bool) (i j loc : ℕ) (p y : Parser) → a.depth < cap →
+    Opened a f i j loc p → children.Kids (cond f a.end loc) f p y (Ok tt) →
+    Done cap (enter a) y (Ok tt) → Ready cap 6 y → Element a
+finish a f i j loc p y lt pre d done cur =
+    let kind = cond f 289 285 in
+    let m : Mark = record { first = length y.nodes; start = y.end } in
+    bind y (ClosingName f i j) (ending f i j y cur.0 (d.2 refl))
+        (λ b e bad tail. failure a b e lt (frame.compose (enter a) y b done tail)
+            (node (paired-element pre.2 pre.4 pre.5 d.0 (close-failed bad))
+                (λ g h. elim h [ | inl l ↦ pre.3 g l | inr r ↦ d.1 g r ])))
+        (λ z name tail.
+            let mid = frame.compose (enter a) y z done tail in
+            bind z (Expect 32) (expect cap 32 z (frame.state y z cur.0 tail))
+                (λ b e bad step. failure a b e lt (frame.compose (enter a) z b mid step)
+                    (node (paired-element pre.2 pre.4 pre.5 d.0 (closing name bad refl))
+                        (λ g h. elim h [ | inl l ↦ pre.3 g l | inr r ↦ d.1 g r ])))
+                (λ w hit step.
+                    let tail-kind = cond f 291 288 in
+                    let full = frame.wrap cap tail-kind (enter a) w m (frame.compose (enter a) z w mid step) in
+                    success a (close m tail-kind w) kind lt (grind only (lt)) full
+                        (node (paired-element pre.2 pre.4 pre.5 d.0 (closing name hit refl))
+                            (λ g h. elim h [ | inl l ↦ pre.3 g l | inr r ↦ d.1 g r ]))))
+
+paired : (a : Parser) → a.depth < cap → Inputs (cost cap 0 a) → Open a → Element a
+paired a lt inputs (f, i, j, loc, q, head-rule, calls, pre, cur) =
+    bind q (Expect 32) (expect cap 32 q cur.0)
+        (λ b e bad tail. failure a b e lt (frame.compose (enter a) q b pre tail)
+            (node (bad-head head-rule bad) calls))
+        (λ x hit tail.
+            let k = cond f 290 287 in
+            let p = close (mark a) k x in
+            let start = frame.wrap cap k (enter a) x (mark a) (frame.compose (enter a) q x pre tail) in
+            let ready : Ready cap 6 p = frame.after q p cur (frame.wrap cap k q x (mark a) tail) (grind only (lt)) in
+            let at-name = cond f a.end loc in
+            let kids = children.total at-name f p ready (below a p lt start inputs) in
+            bind p (children.Kids at-name f) kids
+                (λ b e bad step. failure a b e lt (frame.compose (enter a) p b start step)
+                    (node (paired-element head-rule hit refl bad.0 child-failed)
+                        (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ bad.1 g r ])))
+                (λ y d step. finish a f i j loc p y lt (q, x, head-rule, calls, hit, refl) d
+                    (frame.compose (enter a) p y start step) (frame.after p y ready step (grind only (lt)))))
+
+pub total : (a : Parser) → Ready cap 2 a → Inputs (cost cap 0 a) → Element a
+total a cur inputs =
+    elim (head.total a cur inputs) [
+      | inl out ↦ out
+      | inr pre ↦ paired a (descend {p = a} cur (grind only (cur.1))) inputs pre
+    ]
+
+pub elements : (n : ℕ) → Below n → Entries n → Elements n
+elements zero _ _ _ _ lt = absurd (grind only (lt))
+elements (suc n) assignments entries a cur lt =
+    let prior = elements n (λ p r h. assignments p r (grind only (h)))
+        (λ mode p r h. entries mode p r (grind only (h))) in
+    total a cur ((λ p r h. assignments p r (grind only (h, lt)),
+        λ p r h. prior p r (grind only (h, lt))), λ mode p r h. entries mode p r (grind only (h, lt)))
