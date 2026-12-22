@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 344 alternatives.
+`Spec.TypeScript.Full.grammar` defines 345 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -1092,13 +1092,21 @@ strict replay reports TS1110 at the equals sign. `annotationTarget_probe`
 proves that the missing type has zero width and contributes no trace.
 `annotationTarget_strict` reduces the ordinary target to the type rule.
 
-`Full.parameter` tries the `this` parameter first. The ordinary binding
-mark includes any rest token and ends at the name or binding pattern.
+`Full.parameter` reads any modifiers and decorators in source order before
+trying the `this` parameter. The node starts at the first decorator or
+modifier when present. Its modifier list starts before leading trivia.
+In `@d export @e readonly x` all four entries belong to that list.
+A second `static` ends the list even across a decorator group. For example,
+the final `static` names the parameter in `static export @d readonly static`.
+A modified `this` reports TS1433 at the start of the list after parsing its
+annotation. In `function f(@d this:);` the missing type gets TS1110 first.
+
+The ordinary binding mark includes any rest token and ends at the name
+or binding pattern.
 The optional marker, annotation and default have separate marks.
 `...x?: T[] = a` parses with all five children. Later checks decide
 whether the combination is legal. When an initializer is missing,
 the error points past trivia at the next token, as in `x = /* */ )`.
-Attaching modifiers and decorators to parameters remains pending.
 
 During type argument lookahead an initializer can have a missing expression
 before a comma or closing `)`, `]` or `}`. The inserted identifier has

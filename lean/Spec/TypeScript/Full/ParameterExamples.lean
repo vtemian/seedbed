@@ -38,8 +38,40 @@ example : (match formal "this", formal "... this", formal "x = /* */ )" with
       tr.marks == [⟨.parameter, "this", 0, 4⟩, ⟨.this_parameter, "this", 0, 4⟩]
     | _, _, _ => false) = true := by decide +kernel
 
+example : (match formal " /* */ @a export @d readonly static x?:T" with
+    | .hit (.mk span .parameter (.optionalMany (some mods) _) _) 40 tr =>
+      span == ⟨7, 40⟩ && mods.span == ⟨0, 35⟩ && !mods.trailingComma &&
+      mods.values.map Node.kind == [.decorator, .exportKeyword, .decorator, .readonlyKeyword, .staticKeyword] &&
+      tr.marks.filter (fun m => m.rule == .parameter) ==
+        [⟨.parameter, "modifiers", 0, 35⟩, ⟨.parameter, "binding", 35, 37⟩,
+         ⟨.parameter, "optional", 37, 38⟩, ⟨.parameter, "annotation", 38, 40⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match formal "static static x", formal "static export @d readonly static x" with
+    | .hit first 13 _, .hit second 32 tr =>
+      first.children.map Node.kind == [.staticKeyword, .identifier] &&
+      second.children.map Node.kind ==
+        [.staticKeyword, .exportKeyword, .decorator, .readonlyKeyword, .identifier] &&
+      tr.marks.contains ⟨.parameter, "modifiers", 0, 25⟩ &&
+      tr.marks.contains ⟨.binding_identifier, "name", 25, 32⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match formal " /* */ public this:T", formal "@d this:)" with
+    | .fail (.syntaxError 0), .fail (.syntaxError 8) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match formal "@d /* */" with
+    | .fail (.syntaxError 2) => true
+    | _ => false) = true := by decide +kernel
+
 private def probeFormal (text : String) : Initial.Reply Node :=
   Initial.run grammar (Initial.ascii text) 60 .parameter ((Initial.Context.root .tsx).enter .typeProbe) 0
+
+example : (match probeFormal " /* */ public this:T" with
+    | .hit n 20 tr =>
+      n.span == ⟨7, 20⟩ && n.children.map Node.kind == [.publicKeyword, .identifier, .typeReference] &&
+      tr.marks.contains ⟨.parameter, "this", 13, 20⟩
+    | _ => false) = true := by decide +kernel
 
 example : (match formal "x: /* */ =1", probeFormal "x: /* */ =1" with
     | .fail (.syntaxError 9), .hit n 11 tr =>

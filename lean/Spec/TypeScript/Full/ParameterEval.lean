@@ -108,11 +108,57 @@ theorem missingParameterName_result :
       else .fail .miss := by
   cases h : ctx.flags.typeProbe <;> simp [missingParameterName, eval_mapWithContext, eval, h]
 
-theorem parameter_result :
-    eval src call ctx pos parameter =
+theorem parameterBody_result :
+    eval src call ctx pos parameterBody =
       choiceReply (markReply .parameter "this" pos (call .this_parameter ctx pos))
         (eval src call (ctx.enter .parameterBinding) pos bindingParameter) := by
-  rw [parameter, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_within]
+  rw [parameterBody, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_within]
+
+theorem applyParameterModifiers_binding (mods : Items Node) (dots : Option Node)
+    (name : Node) (question ty init : Option Node) :
+    let bare := Node.parameter ctx dots name question ty init stop
+    let updated := applyParameterModifiers mods bare
+    updated.span = ⟨(mods.values.head?.map (·.span.start)).getD bare.span.start, stop⟩ ∧
+      updated.flags = bare.flags ∧ updated.children = mods.values ++ bare.children := by
+  refine ⟨rfl, rfl, ?_⟩
+  simp [applyParameterModifiers, Node.parameter, Node.children, Node.inContext, Fields.children]
+
+theorem parameter_hit (hit : eval src call ctx pos parameter = .hit value stop tr) :
+    (eval src call ctx pos formalModifiers = .fail .miss ∧
+      eval src call ctx pos parameterBody = .hit value stop tr) ∨
+    ∃ mods t q bare first last,
+      eval src call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter)) =
+        .hit mods q first ∧
+      scan src q .normal ctx.mode = .ok t ∧
+      (ctx.flags.typeProbe = false → t.kind ≠ .kwThis) ∧
+      eval src call ctx q parameterBody = .hit bare stop last ∧
+      value = applyParameterModifiers mods bare ∧
+      tr = ⟨first.tokens ++ last.tokens, ⟨.parameter, "modifiers", pos, q⟩ ::
+        (first.marks ++ last.marks)⟩ := by
+  obtain ⟨⟨front, bare⟩, hv, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨hp, valid⟩ := eval_validate_hit.mp hv
+  obtain ⟨q, _, last, hf, hb, rfl⟩ := eval_seq_hit.mp hp
+  cases front with
+  | none =>
+    obtain ⟨miss, rfl, rfl⟩ := eval_opt_none.mp hf
+    exact .inl ⟨miss, hb⟩
+  | some pair =>
+    obtain ⟨mods, t⟩ := pair
+    obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp (eval_opt_some.mp hf)
+    obtain ⟨_, first, _, hg, ht, rfl⟩ := eval_seq_hit.mp (eval_validate_hit.mp h).1
+    obtain ⟨hs, rfl, rfl⟩ := peek_hit_iff.mp ht
+    refine .inr ⟨mods, t, _, bare, first, last, hg, hs, ?_, hb, rfl,
+      by simp [Derivation.append]⟩
+    intro strict
+    simpa [modifierIssue, strict] using valid
+
+theorem parameter_this_error {mods : Items Node} {t : Token} {q : Nat} {first : Derivation}
+    (strict : ctx.flags.typeProbe = false) (kind : t.kind = .kwThis)
+    (front : eval src call ctx pos formalModifiers = .hit (mods, t) q first)
+    (body : eval src call ctx q parameterBody = .hit value stop tr) :
+    eval src call ctx pos parameter = .fail (.syntaxError mods.span.start) := by
+  rw [parameter, eval, eval, eval, eval_opt, front]
+  simp [optReply, body, modifierIssue, strict, kind]
 
 theorem parameterHead_hit {d : Nat} {dots : Option Node} {name : Node}
     (strict : ctx.flags.typeProbe = false)

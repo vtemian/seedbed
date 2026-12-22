@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.TypeAtoms
 
@@ -65,8 +66,34 @@ def bindingParameter : Body .parameter Node :=
     (.seq (.tag ⟨"binding", by decide⟩ parameterHead)
       (.seq (opt parameterQuestion) (.seq (opt parameterType) (.seq (opt parameterDefaultValue) .here))))
 
-def parameter : Body .parameter Node :=
+def parameterBody : Body .parameter Node :=
   .choice (.tag ⟨"this", by decide⟩ (.ref .this_parameter)) (.within .parameterBinding bindingParameter)
+
+def formalModifiers : Body .parameter (Initial.Items Node × Token) :=
+  .tag ⟨"modifiers", by decide⟩ (.validate (fun ctx (mods, t) =>
+    if ctx.flags.typeProbe || Initial.NameRole.ordinary.accepts t.kind ||
+        t.kind == .leftBracket || t.kind == .leftBrace || t.kind == .kwThis ||
+        t.kind == .ellipsis
+      then none else some (if t.kind == .eof then mods.span.stop else t.span.start))
+    (.seq (.within .parameterModifiers modifierGroups) (.peek .normal)))
+
+def applyParameterModifiers (mods : Initial.Items Node) : Node → Node
+  | .mk span .parameter (.optionalMany _ fs) flags =>
+    let start := (mods.values.head?.map (·.span.start)).getD span.start
+    .mk ⟨start, span.stop⟩ .parameter (.optionalMany (some mods) fs) flags
+  | n => n
+
+def modifierIssue (ctx : Initial.Context) (parts : Option (Initial.Items Node × Token) × Node) :
+    Option Nat :=
+  match parts.1 with
+  | some (mods, t) => if !ctx.flags.typeProbe && t.kind == .kwThis then some mods.span.start else none
+  | none => none
+
+def parameter : Body .parameter Node :=
+  .map (fun (front, n) => match front with
+    | none => n
+    | some (mods, _) => applyParameterModifiers mods n)
+    (.validate modifierIssue (.seq (opt formalModifiers) parameterBody))
 
 def stalledParameterKinds : List TokenKind :=
   [.kwVoid, .kwNull, .kwTypeof, .kwNew, .kwTrue, .kwFalse, .kwImport,

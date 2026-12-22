@@ -12,7 +12,6 @@ jsdoc_parameter_type.optional
 jsdoc_parameter_type.type
 jsdoc_parameter_type.variadic
 jsdoc_parameters.list
-parameter.modifiers
 primary_type.jsdoc_function
 property.getter
 property.method

@@ -44,8 +44,8 @@ private theorem modifier_single {x : Node}
   refine ⟨valid.1.bounds.1, rfl, List.forall_mem_cons.mpr ⟨?_, by simp⟩, by simp⟩
   exact ⟨leading_bound (s := t.span) (ss := t.leading.map Trivia.span) valid.1, width, Nat.le_refl _⟩
 
-private theorem nonStatic_order
-    (steps : Repeated (fun p => eval src (run grammar src (d + 1)) ctx p nonStaticModifier)
+theorem nonStatic_order {r : Rule}
+    (steps : Repeated (fun p => eval src (run grammar src (d + 1)) ctx p (nonStaticModifier (r := r)))
       pos xs stop tr) : xs.countP isStaticModifier = 0 ∧ ModifierOrder pos stop xs tr.tokens := by
   induction steps with
   | stop => exact ⟨rfl, Nat.le_refl _, rfl, by simp, by simp⟩

@@ -1310,9 +1310,15 @@ private def parameterCases : IO (Array Json) := do
   let plain := ["x", "\\u{78}", "await", "yield", "this: this", "x?", "x?: T", "x: F<await,yield>",
                 "x = 0", "x: T = /x/g", "x = await +y", "x = yield +y", "...args:[T,U]", "...x?: T[] = a",
                 "... /*🍐*/ 𐐀 /*π*/ ? : T[] = a", "...[x, y]: T[]",
-                "[x = 1, , y] = a", "{x: y = 1, z = 2} = a"]
+                "[x = 1, , y] = a", "{x: y = 1, z = 2} = a",
+                "public readonly x: T", "public ...args: T[]", "@d[x]?:T", "@d?.[x] y:T",
+                "@a.b /*🍐*/ @d() readonly x?: T = 1", "@await x", "@d async x = await +y",
+                "@d yield = yield +x", "static static: T", "static export @d readonly static",
+                "@d export @e readonly x", "export @d readonly static protected x", "publ\\u0069c: T"]
   let errors := [("...this", 1359), ("...#x", 18009), ("... /*🍐*/", 1003), ("...: T", 1003),
-                 ("...x:", 1110), ("x: /*π*/", 1110), ("x: th\\u0069s", 1260), ("x: T = /*🍐*/", 1109)]
+                 ("...x:", 1110), ("x: /*π*/", 1110), ("x: th\\u0069s", 1260), ("x: T = /*🍐*/", 1109),
+                 ("public this", 1433), ("@d this:", 1110), ("public #p", 18009), ("@d /*🍐*/", 1003),
+                 ("publ\\u0069c x:T", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("parameter." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
@@ -1329,11 +1335,15 @@ private def parameterListCases : IO (Array Json) := do
   let plain := ["()", "( /*🍐*/ )", "(x)", "(x,)", "(x,y)", "(this, this)", "(await, yield,)",
                 "(this: F<await,yield>, x?: T = /x/g, ...args: [U,V],)", "(this, ...x: U[], y?: V = 1,)",
                 "(x, this, ...a, ...b)", "([x = 1,,y] = a, {z: w = 2} = b)", "(x = await +y, z = yield +w)",
-                "( /*π*/ 𐐀 /*🍐*/ , \n ... /*π*/ args /*🍐*/ : T[], /*π*/ )"]
+                "( /*π*/ 𐐀 /*🍐*/ , \n ... /*π*/ args /*🍐*/ : T[], /*π*/ )",
+                "(@d[x]?: T, @d?.[x] y:T, public ...args: U[],)",
+                "(@d export @e readonly x, static export @d readonly static, publ\\u0069c:T)",
+                "(public readonly x, export @d readonly static protected y)"]
   let errors := [("(,x)", 1138), ("(x,,y)", 1138), ("(x, /*🍐*/ ,)", 1138), ("(if)", 1390),
                  ("(x y)", 1005), ("(this?: T)", 1005), ("(x:T]", 1005), ("(x,\n y /*🍐*/ ", 1005),
                  ("(x:)", 1110), ("(...)", 1003), ("(x, ...#a)", 18009), ("(...this)", 1359),
-                 ("(x = /*🍐*/ )", 1109)]
+                 ("(x = /*🍐*/ )", 1109), ("(x, /*🍐*/ public this: T)", 1433), ("(@d this:)", 1110),
+                 ("(public #p)", 18009), ("(x, @d)", 1003), ("(x, publ\\u0069c y)", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("parameterList." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false

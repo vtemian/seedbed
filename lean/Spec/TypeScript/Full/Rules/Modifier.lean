@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.Rules.Keywords
 
 namespace Spec.TypeScript.Full
 
-open Initial (tok)
+open Initial (opt tok)
 
 def modifierKeywords : List (Leaf .modifier) :=
   [⟨⟨"abstract", by decide⟩, .kwAbstract, .abstractKeyword, fun _ => .nil⟩,
@@ -68,7 +68,7 @@ def modifier : Body .modifier Node :=
   modifierKeywords.foldr (fun leaf rest => .choice (modifierForm leaf) rest)
     (modifierForm staticModifier)
 
-def nonStaticModifier : Body .modifier_list Node :=
+def nonStaticModifier {r} : Body r Node :=
   .map Prod.snd (.seq (.guard (fun _ t => t.kind != .kwStatic) (.peek .normal)) (.ref .modifier))
 
 def modifierChunk : Body .modifier_list (List Node) :=
@@ -81,5 +81,23 @@ def modifierList : Body .modifier_list (Initial.Items Node) :=
     ⟨⟨start, stop⟩, first ++ more.getD [], false⟩)
     (.seq .here (.seq (.suffix (fun _ first => !first.any isStaticModifier) modifierChunk modifierChunk)
       .here)))
+
+def modifierGroups {r} : Body r (Initial.Items Node) :=
+  let trailing : Body r (Initial.Items Node × List Node) :=
+    .seq (.ref .decorator_list) (.many nonStaticModifier)
+  let keywords : Body r ((Initial.Items Node × Option (Initial.Items Node × List Node)) ×
+      Option (Initial.Items Node)) :=
+    .suffix (fun _ (first, more) => more.isSome && !first.values.any isStaticModifier)
+      (.seq (.ref .modifier_list) (opt trailing)) (.ref .modifier_list)
+  .guard (fun _ items => !items.values.isEmpty)
+    (.map (fun (start, leading, groups, stop) =>
+      let head := (leading.map Initial.Items.values).getD []
+      let rest := match groups with
+        | none => []
+        | some ((first, more), last) =>
+          first.values ++ (more.map (fun (ds, ns) => ds.values ++ ns)).getD [] ++
+            (last.map Initial.Items.values).getD []
+      ⟨⟨start, stop⟩, head ++ rest, false⟩)
+      (.seq .here (.seq (opt (.ref .decorator_list)) (.seq (opt keywords) .here))))
 
 end Spec.TypeScript.Full

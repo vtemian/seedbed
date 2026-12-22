@@ -1414,6 +1414,7 @@ const bindingIds = new Set([
   'binding_property.renamed', 'rest_binding.dots', 'initializer.equal',
 ])
 const parameterIds = ['parameter.this', 'parameter.binding', 'parameter.optional', 'parameter.annotation',
+  'parameter.modifiers', 'modifier_list.keywords', 'decorator_list.decorators', 'decorator.at', 'decorator_expression.operand',
   'parameter.default', 'rest_parameter.dots', 'this_parameter.this', 'annotation.colon']
 const parameterCoverage = labels => new Set([...functions.values()].flatMap(flags =>
   ['ts', 'tsx', 'd.ts'].flatMap(ext => labels.map(label => [flags, ext, label].join('/')))))
@@ -1483,10 +1484,10 @@ for (const sample of decorators.concat(decoratorLists.map(s => ({ ...s, list: tr
 }
 assert.equal(missingDecorators.size, 0, `Missing decorators for ${[...missingDecorators].join(', ')}`)
 const missingThis = parameterCoverage(['bare', 'fixed', 'braced', 'generic', 1003, 1005, 1110, 1260])
-const missingParams = parameterCoverage([...parameterIds, 'binding_name.array', 'binding_name.object',
-  'initializer.equal', 'await', 'yield', 'regex', 1003, 1109, 1110, 1260, 1359, 18009])
-const missingLists = parameterCoverage([...parameterIds, 'empty', 'trailing', 'multiple', 'binding_name.array',
-  'binding_name.object', 'regex', 'await', 'yield', 1003, 1005, 1109, 1110, 1138, 1359, 1390, 18009])
+const parameterLabels = [...parameterIds, 'binding_name.array', 'binding_name.object', 'initializer.equal',
+  'await', 'yield', 'regex', 'staticName', 'escapedName', 'secondKeywords', 1003, 1109, 1110, 1260, 1359, 1433, 18009]
+const missingParams = parameterCoverage(parameterLabels)
+const missingLists = parameterCoverage([...parameterLabels, 'empty', 'trailing', 'multiple', 1005, 1138, 1390])
 const parameterCases = thisParameters.map(sample => ({ ...sample, direct: true })).concat(parameters)
 for (const sample of parameterCases.concat(parameterLists.map(sample => ({ ...sample, list: true })))) {
   const { name, text, tree, trace, marks, code, start, error, direct, list } = sample
@@ -1498,13 +1499,18 @@ for (const sample of parameterCases.concat(parameterLists.map(sample => ({ ...sa
   const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
   const missing = list ? missingLists : direct ? missingThis : missingParams
   const cover = label => missing.delete([flags, ext, label].join('/'))
+  const view = sourceView(file)
   if (code) {
-    checkFirstError(file, code, start, error)
+    const first = checkFirstError(file, code, start, error)
+    if (code === 1433) {
+      const m = fn.parameters.find(p => p.name.text === 'this').modifiers[0]
+      assert.deepEqual(view.diagnostic(first), [view.offset(m.pos), view.offset(m.end)], text)
+    }
+    if (text.includes('@d this:')) assert.deepEqual(file.parseDiagnostics.map(d => d.code), [1110, 1433], text)
     if (direct) assert.equal(file.parseDiagnostics.length, 1, text)
     cover(code)
     continue
   }
-  const view = sourceView(file)
   const expected = []
   if (list) {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -1523,7 +1529,7 @@ for (const sample of parameterCases.concat(parameterLists.map(sample => ({ ...sa
   }
   for (const p of fn.parameters) expected.push(...parameterMarks(file, view, p, flags, direct, cover))
   const actual = direct ? marks : marks.filter(([id, start, end]) =>
-    id === 'parameter_list.parameters' || bindingIds.has(id) || parameterIds.includes(id) ||
+    id === 'parameter_list.parameters' || bindingIds.has(id) || parameterIds.includes(id) || id.startsWith('modifier.') ||
     fn.parameters.some(p => p.type && start >= view.offset(p.type.pos) && end <= view.offset(p.type.end)))
   assert.deepEqual(actual, expected, text)
 }
@@ -1543,7 +1549,31 @@ function parameterMarks(file, view, p, flags, direct, cover) {
   function mark(id, node, from = node.pos) {
     expected.push([id, view.offset(from), view.offset(node.end)])
   }
-  if (!direct) mark(isThis ? 'parameter.this' : 'parameter.binding', isThis ? p : p.name, p.pos)
+  const mods = p.modifiers
+  if (mods) {
+    assert.deepEqual([mods.pos, mods.end, mods.hasTrailingComma], [p.pos, (p.dotDotDotToken ?? p.name).pos, false], text)
+    mark('parameter.modifiers', mods)
+    let keywords = false
+    let groupEnd = -1
+    for (const [i, m] of mods.entries()) {
+      assert.equal(m.flags, p.flags & ~AwaitContext, text)
+      const decorator = ts.isDecorator(m)
+      if (i > groupEnd && (decorator || !keywords || m.kind === k.StaticKeyword)) {
+        groupEnd = i
+        while (groupEnd + 1 < mods.length && ts.isDecorator(mods[groupEnd + 1]) === decorator) groupEnd++
+        mark(decorator ? 'decorator_list.decorators' : 'modifier_list.keywords', mods[groupEnd], m.pos)
+        if (!decorator && keywords) cover('secondKeywords')
+        keywords ||= !decorator
+      }
+      if (decorator) {
+        mark('decorator.at', m)
+        mark('decorator_expression.operand', m.expression)
+      } else mark('modifier.' + ts.tokenToString(m.kind), m)
+    }
+    if (p.name.text === 'static' && mods.some(m => m.kind === k.StaticKeyword)) cover('staticName')
+  }
+  if (p.name.text === 'public' && raw.includes('\\')) cover('escapedName')
+  if (!direct) mark(isThis ? 'parameter.this' : 'parameter.binding', isThis ? p : p.name, mods?.end ?? p.pos)
   if (isThis) mark('this_parameter.this', p)
   else {
     if (p.dotDotDotToken) mark('rest_parameter.dots', p.dotDotDotToken)
