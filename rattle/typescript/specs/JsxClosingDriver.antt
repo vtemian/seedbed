@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, length, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+mod JsxClosingDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.JsxTokens use Spelling, Part, Equivalent, Closing, Slash, TagName,
+    ClosingName, fragment-end, fragment-error, malformed, wrong, paired
+from Rattle.seedbed_typescript.specs.JsxIdentifierDriver use every
+from Rattle.seedbed_typescript.specs.JsxNameDriver cap use total as name
+from Rattle.seedbed_typescript.specs.JsxExpressionDriver cap use priority
+from Rattle.seedbed_typescript.specs.MovementDriver use reset
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+spelling : (s : List ℕ) (x y : Node) → Spelling s x y ⊎ ¬ (Spelling s x y)
+spelling s x y =
+    let range = x.start ≤ x.end × x.end ≤ length s × y.start ≤ y.end × y.end ≤ length s ×
+        x.end - x.start ≡ y.end - y.start in
+    let cases : range ⊎ ¬ range = grind in
+    elim cases [
+      | inr out ↦ inr (λ d. out (d.0, d.1, d.2, d.3, d.4))
+      | inl ok ↦
+          let P : ℕ → Type 0 = λ i. get_or s (x.start + i) 0 ≡ get_or s (y.start + i) 0 in
+          elim (every (x.end - x.start) P (λ _. grind)) [
+            | inl all ↦ inl (ok.0, ok.1, ok.2, ok.3, ok.4, all)
+            | inr miss ↦ inr (λ d. miss d.5)
+          ]
+    ]
+
+part : (s : List ℕ) (x y : Node) → Part s x y ⊎ ¬ (Part s x y)
+part s x y =
+    let cases : ¬ (x.kind ≡ y.kind) ⊎ (x.kind ≡ y.kind × ¬ (x.kind ≡ 80)) ⊎
+        (x.kind ≡ y.kind × x.kind ≡ 80) = grind in
+    elim cases [
+      | inl diff ↦ inr (λ d. diff d.0)
+      | inr (inl other) ↦ inl (other.0, λ h. absurd (other.1 h))
+      | inr (inr id) ↦ elim (spelling s x y) [
+          | inl same ↦ inl (id.0, λ _. same)
+          | inr miss ↦ inr (λ d. miss (d.1 id.1))
+        ]
+    ]
+
+equivalent : (p : Parser) (i j k : ℕ) → Equivalent p i j k ⊎ ¬ (Equivalent p i j k)
+equivalent p i j k =
+    let range = i < j × j ≤ k × k ≤ length p.nodes × j - i ≡ length p.nodes - k in
+    let cases : range ⊎ ¬ range = grind in
+    elim cases [
+      | inr out ↦ inr (λ d. out (d.0, d.1, d.2, d.3))
+      | inl ok ↦
+          let empty : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+          let node : ℕ → Node = λ pos. get_or p.nodes pos empty in
+          let P : ℕ → Type 0 = λ n. Part p.source.now (node (i + n)) (node (k + n)) in
+          elim (every (j - i) P (λ n. part p.source.now (node (i + n)) (node (k + n)))) [
+            | inl all ↦ inl (ok.0, ok.1, ok.2, ok.3, all)
+            | inr miss ↦ inr (λ d. miss d.4)
+          ]
+    ]
+
+pub total : (f : Bool) (i j : ℕ) (a : Parser) → State a → Closing a → Answer cap (ClosingName f i j) a
+total f i j a cur closing =
+    let d = reset a (a.end + 2) in
+    let p = d.0 in
+    let slash : Slash a p = (closing, d.1) in
+    let step = frame.reset cap a p (a.end + 2) cur.1 d.1 (grind only (closing.0)) in
+    let ready = frame.state a p cur step in
+    let cases : (f ≡ true × p.token.kind ≡ 32) ⊎ (f ≡ true × ¬ (p.token.kind ≡ 32)) ⊎
+        (f ≡ false) = grind only (closing.0) in
+    elim cases [
+      | inl good ↦ (p, Ok tt, fragment-end good.0 slash good.1, step)
+      | inr (inl bad) ↦
+          let err = priority p 17015 ready (grind only (bad)) in
+          (p, Err err.0, fragment-error bad.0 slash bad.1 err.1, frame.compose a p p step err.2)
+      | inr (inr tag) ↦
+          let mismatch : Diagnostic = record { code = 17002; offset = p.end } in
+          bind p (TagName true) (name true p ready)
+              (λ b e bad tail.
+                  let full = frame.compose a p b step tail in
+                  let offset : (p.end < e.offset) ⊎ (e.offset ≤ p.end) = grind only (tag) in
+                  elim offset [
+                    | inl lt ↦ (b, Err mismatch,
+                        malformed tag slash bad (λ _. refl) (λ le. absurd (grind only (lt, le))),
+                        (full.0, full.1, grind only (tag), λ ok. absurd (grind only (ok))))
+                    | inr le ↦ (b, Err e, malformed tag slash bad (λ lt. absurd (grind only (lt, le))) (λ _. refl), full)
+                  ])
+              (λ b hit tail.
+                  let full = frame.compose a p b step tail in
+                  elim (equivalent b i j (length p.nodes)) [
+                    | inl same ↦ (b, Ok tt, paired tag slash hit same, full)
+                    | inr miss ↦ (b, Err mismatch, wrong tag slash hit miss refl,
+                        (full.0, full.1, grind only (tag), λ ok. absurd (grind only (ok))))
+                  ])
+    ]
