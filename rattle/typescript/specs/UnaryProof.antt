@@ -89,16 +89,25 @@ End a k _ x b r =
 end : (a : Parser) (k : ℕ) → Agrees (End a k)
 end _ _ _ _ _ _ _ x y = grind only (x, y)
 
+abbrev Simple : Clause
+Simple mode u x r =
+    (op.RequiredTag u → Evidence mode (links.jsx-element u x r)) ×
+    (¬ (op.RequiredTag u) → Evidence mode (links.unary-expression u x r))
+
+simple : Agrees Simple
+simple u _ c _ s x y =
+    elim (op.required u) [ | inl h ↦ x.0 h c s (y.0 h) | inr h ↦ x.1 h c s (y.1 h) ]
+
 abbrev Argument : Parser → Clause
 Argument a mode u x r =
     (op.Update a.token.kind × Evidence mode (chain false false false u x r)) ⊎
-    (¬ (op.Update a.token.kind) × Evidence mode (links.unary-expression u x r))
+    (¬ (op.Update a.token.kind) × Simple mode u x r)
 
 argument : (a : Parser) → Agrees (Argument a)
 argument _ _ _ c _ s (inl l) (inl u) = l.1 c s u.1
 argument _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
 argument _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
-argument _ _ _ c _ s (inr l) (inr u) = l.1 c s u.1
+argument _ a b c r s (inr l) (inr u) = simple a b c r s l.1 u.1
 
 abbrev Prefix : Parser → ℕ → Clause
 Prefix a k = Then (Head k) (Then (Argument a) (End a k))
@@ -149,15 +158,18 @@ plan mode (op.update-error {k = k} d update _) child =
 plan mode (op.update {k = k} d update _ eq) child =
     let h = first mode d (λ g req. child g (inl req)) in
     inr (inr (k, h.0, next h.1 (next (inl (update, child _ (inr refl))) (inr (λ power. power.1 update, eq, refl)))))
-plan mode (op.operand-error {k = k} d n _) child =
+plan mode (op.operand-error {k = k} d n _ _) child =
     let h = first mode d (λ g req. child g (inl req)) in
-    inr (inr (k, h.0, next h.1 (stop (inr (n, child _ (inr refl))))))
-plan mode (op.exponent {k = k} d _ power err) child =
+    inr (inr (k, h.0, next h.1 (stop (inr (n,
+        (λ yes. child _ (inr (inl (yes, refl))), λ no. child _ (inr (inr (no, refl)))))))))
+plan mode (op.exponent {k = k} d _ _ power err) child =
     let h = first mode d (λ g req. child g (inl req)) in
-    inr (inr (k, h.0, next h.1 (next (inr (power.1, child _ (inr refl))) (inl (power, refl, grind only (err))))))
-plan mode (op.prefix {k = k} d n _ absent eq) child =
+    inr (inr (k, h.0, next h.1 (next (inr (power.1,
+        (λ yes. child _ (inr (inl (yes, refl))), λ no. child _ (inr (inr (no, refl)))))) (inl (power, refl, grind only (err))))))
+plan mode (op.prefix {k = k} d n _ _ absent eq) child =
     let h = first mode d (λ g req. child g (inl req)) in
-    inr (inr (k, h.0, next h.1 (next (inr (n, child _ (inr refl))) (inr (absent, eq, refl)))))
+    inr (inr (k, h.0, next h.1 (next (inr (n,
+        (λ yes. child _ (inr (inl (yes, refl))), λ no. child _ (inr (inr (no, refl)))))) (inr (absent, eq, refl)))))
 
 pub unary-expression : (a b : Parser) (r : Step) → Advance (links.unary-expression a b r)
 unary-expression a b r d child _ c s (node y other) = agree a b c r s (plan true d child) (plan false y other)

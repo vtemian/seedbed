@@ -186,6 +186,16 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const unaryTags = ['<A/>', '<></>', '<A/> < b', '<A/> ** x', '<1/>', '<1', '<+/>', '<;', '<', '</>', '<A/><B/>']
+    for (const [i, op] of ['+', '-', '!', '~', 'delete ', 'typeof ', 'void ', 'await '].entries()) {
+      const prefix = i === 7 ? 'async function f() { x = ' : 'x = '
+      const suffix = i === 7 ? '; }' : ';'
+      unaryTags.forEach((v, j) => example('unary-tag-' + i + '-' + j, prefix + op + v + suffix, Number(j >= 3), '.tsx'))
+    }
+    for (const [i, op] of ['', '++', '--', '(', '++(', '+('].entries()) {
+      const end = op.endsWith('(') ? ');' : ';'
+      example('unary-tag-control-' + i, 'x = ' + op + '<1/>' + end, 1, '.tsx')
+    }
     const attrRoots = ['<B/>', '<F.K/>', '<></>', '<C a="v"></C>', '<Tags<T>/>']
     const attrNeighbors = ['<C/>', ' <C/>', '/*c*/<C/>', '\n<C/>', ' <C></C>', ' <></>', ' < b', ' < 2',
       ' </*c*/ b', '<C></D>', '<Z>']

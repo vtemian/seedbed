@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, close, Step
 from Rattle.seedbed_typescript.specs.Goals use unary-expression, chain, typed, jsx-element
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose
-from Rattle.seedbed_typescript.specs.UnaryRules use Head, UnaryHeadCalls, operator, assertion, jsx, bare, postfix, update, prefix
+from Rattle.seedbed_typescript.specs.UnaryRules use Head, UnaryHeadCalls, operator, assertion, required, jsx, bare, postfix, update, prefix
 
 head : {cap : ℕ} {a u : Parser} {k : ℕ} → (d : Head cap a k u) →
     All (UnaryHeadCalls cap d) → Grows a u
@@ -25,7 +25,10 @@ unary {a = a} {r = Ok _} (update {u = u} {x} {k = k} d _ _ end) next =
     let lead = head d (λ g n. next g (inl n)) in
     let body = next (chain false false false u x (Ok tt)) (inr refl) in
     rw end (root {a = a} {b = x} {c = close (mark a) k x} {k = k} (compose lead body) refl)
-unary {a = a} {r = Ok _} (prefix {u = u} {x} {k = k} d _ _ _ end) next =
+unary {cap} {a = a} {r = Ok _} (prefix {u = u} {x} {k = k} d _ _ _ _ end) next =
     let lead = head d (λ g n. next g (inl n)) in
-    let body = next (unary-expression u x (Ok tt)) (inr refl) in
+    let body : Grows u x = elim (required cap u) [
+      | inl h ↦ next (jsx-element u x (Ok tt)) (inr (inl (h, refl)))
+      | inr h ↦ next (unary-expression u x (Ok tt)) (inr (inr (h, refl)))
+    ] in
     rw end (root {a = a} {b = x} {c = close (mark a) k x} {k = k} (compose lead body) refl)

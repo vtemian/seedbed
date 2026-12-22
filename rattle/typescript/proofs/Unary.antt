@@ -56,20 +56,26 @@ parser-expression-parse_unary-returns-then-matches-clause-derivation known =
     links.checked-unary (rule.update {x = known.borrow-parse_left-then-matches.new} known.prove-2.0
         (grind) (grind with_elements) (grind)) (known.prove-2.1, grind)
 
+pub parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation known =
+    links.checked-unary (rule.operand-error known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
+
 pub parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation :
     needs.parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation-goal
 parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation known =
-    links.checked-unary (rule.operand-error known.prove-2.0 (grind) (grind)) (known.prove-2.1, grind)
+    links.checked-unary (rule.operand-error known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
 
 pub parser-expression-parse_unary-returns-then-at-clause-derivation :
     needs.parser-expression-parse_unary-returns-then-at-clause-derivation-goal
 parser-expression-parse_unary-returns-then-at-clause-derivation known =
-    links.checked-unary (rule.exponent known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
+    links.checked-unary (rule.exponent known.prove-2.0 (grind) (grind) (grind) (grind)) (known.prove-2.1, grind)
 
 pub parser-expression-parse_unary-returns-2-clause-derivation :
     needs.parser-expression-parse_unary-returns-2-clause-derivation-goal
 parser-expression-parse_unary-returns-2-clause-derivation known =
-    links.checked-unary (rule.prefix {x = known.borrow-parse_unary.new} known.prove-2.0 (grind) (grind) (grind) (grind)) (known.prove-2.1, grind)
+    links.checked-unary (rule.prefix {x = known.after-if-tsx.p} known.prove-2.0
+        (grind) (grind) (grind) (grind) (grind)) (known.prove-2.1, grind)
 
 pub parser-expression-parse_unary-returns-then-next-ne32-clause-derivation :
     needs.parser-expression-parse_unary-returns-then-next-ne32-clause-derivation-goal

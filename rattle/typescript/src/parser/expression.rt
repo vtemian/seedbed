@@ -380,7 +380,11 @@ fn parse_unary(p: &mut Parser) -> Step
         p.leave();
         return Ok(());
     }
-    parse_unary(p)?;
+    if p.tsx && p.at(LESS_THAN) && !closing_slash(p) {
+        parse_jsx(p)?;
+    } else {
+        parse_unary(p)?;
+    }
     if p.at(ASTERISK_ASTERISK) {
         let code = if kind == TYPE_ASSERTION_EXPRESSION {
             17007

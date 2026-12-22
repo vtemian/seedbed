@@ -37,15 +37,21 @@ derive h clear (update-error op test d) =
 derive h _ (update {x = x} op test d end) =
     let moved = head h op in
     (update {x = x} moved.0 test (left h tt d) end, join moved.1 (same tt))
-derive h clear (operand-error op test d) =
+derive h clear (operand-error {u = u} {b} op test tagged d) =
     let moved = head h op in
-    (operand-error moved.0 test (derive h clear d).0, join moved.1 (same clear))
-derive h _ (exponent op d test err) =
+    (operand-error moved.0 test
+        (λ tag. body {a = u} {b = b} h (tagged tag)) (λ no. (derive h clear (d no)).0),
+        join moved.1 (join (guard (λ _. same clear)) (guard (λ _. same clear))))
+derive h _ (exponent {u = u} {b} op tagged d test err) =
     let moved = head h op in
-    (exponent moved.0 (derive h tt d).0 test err, join moved.1 (same tt))
-derive h _ (prefix op test d power end) =
+    (exponent moved.0
+        (λ tag. body {a = u} {b = b} h (tagged tag)) (λ no. (derive h tt (d no)).0) test err,
+        join moved.1 (join (guard (λ _. same tt)) (guard (λ _. same tt))))
+derive h _ (prefix {u = u} {x} op test tagged d power end) =
     let moved = head h op in
-    (prefix moved.0 test (derive h tt d).0 power end, join moved.1 (same tt))
+    (prefix moved.0 test
+        (λ tag. body {a = u} {b = x} h (tagged tag)) (λ no. (derive h tt (d no)).0) power end,
+        join moved.1 (join (guard (λ _. same tt)) (guard (λ _. same tt))))
 
 pub lift : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (unary-expression a b r)
