@@ -30,7 +30,8 @@ private def modifierOwner (n parent : Node) (path : List Ancestor) (m : Node) :
   if n.kind == .parameter &&
       [Kind.staticKeyword, .exportKeyword, .declareKeyword, .asyncKeyword].contains k then
     return (⟨"parameter", by decide⟩, m.span)
-  if k == .abstractKeyword && n.kind != .classDeclaration && n.kind != .constructorType &&
+  if k == .abstractKeyword &&
+      (n.kind.accessor || n.kind == .methodDeclaration || n.kind == .propertyDeclaration) &&
       !(parent.kind == .classDeclaration && parent.hasModifier .abstractKeyword) then
     return (⟨"abstract_owner", by decide⟩, m.span)
   guard ((n.atRole "name").any (·.kind == .privateIdentifier))

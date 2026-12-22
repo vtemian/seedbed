@@ -21,10 +21,14 @@ import { privateCases } from './cases_private.mjs'
 import { fieldCases } from './cases_field.mjs'
 import { decoratorCases } from './cases_decorator.mjs'
 import { modifierCases } from './cases_modifier.mjs'
+import { memberCases } from './cases_member.mjs'
+import { classPairCases } from './cases_classPair.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...classPairCases,
+  ...memberCases,
   ...modifierCases,
   ...decoratorCases,
   ...fieldCases,
@@ -58,12 +62,13 @@ for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
     assert.ok(start >= 0 && start === bytes.lastIndexOf(selected), id)
     range = [start, start + Buffer.byteLength(selected)]
   }
+  const spans = Array.isArray(range[0]) ? range : [range]
   for (const suffix of suffixes) {
     const mode = suffix === 'tsx' ? suffix : 'ts'
     assert.ok(modes.get(id)?.includes(mode), id + ':' + mode)
     missing.delete(id + ':' + mode)
     const name = 'check.' + suffix
-    cases.push({ id, code, name, text: bad, range })
+    cases.push({ id, code, name, text: bad, range: spans[0], expected: spans })
     cases.push({ id, code, name, text: good, range: null })
   }
 }
@@ -86,7 +91,7 @@ const results = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8' }).trimEnd().split('\n')
 assert.equal(results.length, cases.length)
 const errors = []
-for (const [i, { id, code, name, text, range, suppressed }] of cases.entries()) {
+for (const [i, { id, code, name, text, range, expected, suppressed }] of cases.entries()) {
   try {
     if (!suppressed) assert.doesNotMatch(text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
     const file = parse(name, text)
@@ -94,9 +99,12 @@ for (const [i, { id, code, name, text, range, suppressed }] of cases.entries()) 
     assert.deepEqual(syntactic.map(d => d.code), [])
     const view = sourceView(file)
     const spans = later.filter(d => d.code === code).map(d => view.diagnostic(d))
-    assert.deepEqual(spans, range && !suppressed ? [range] : [])
+    assert.deepEqual(spans, range && !suppressed ? expected : [])
     const result = JSON.parse(results[i])
     assert.notEqual(result, 'parse error')
+    if (expected?.length > 1 && !suppressed) {
+      assert.deepEqual(result.all.filter(([key]) => key === id).map(([, span]) => span), expected)
+    }
     if (range && id === 'directives.directive_statement') {
       assert.equal(result.first[0], 'directives.non_simple_parameter')
       assert.deepEqual(result.all.filter(([key]) => key === id), [[id, range]])
