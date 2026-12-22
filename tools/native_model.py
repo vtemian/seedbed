@@ -693,6 +693,11 @@ def byte_tests(target):
           module, "Radix", "radix_model", (), ("radix", "byte"))
 
 
+def range_search(target):
+    paths(target, "lexer/name", "in_ranges", "fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool",
+          "RangeSearch", "Search", "search_model", ("-else-code-range",), ("ranges.now", "code"))
+
+
 def utf8_bytes(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
@@ -1765,7 +1770,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute")
+               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1846,6 +1851,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     byte_tests(target)
     native_bytes.attach(target, paths)
     utf8_bytes(target)
+    range_search(target)
     decode_widths(target)
     source_text(target)
     token_startup(target)

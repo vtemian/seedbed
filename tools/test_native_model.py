@@ -1033,6 +1033,20 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"ensures model {{ {clause} result }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_range_search_links_both_endpoints_and_the_exhausted_window(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.range_search(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures membership { names.Sorted ranges.now", linked)
+        self.assertIn("ensures model { rangesearch.Search ranges.now code result }", linked)
+        for suffix in ("-else-code-range", ""):
+            clause = f"lexer-name-in_ranges-returns{suffix}-clause-model known = search_model known.args.ranges.now known.args.code"
+            self.assertIn(clause, self.lib.read_text())
+
     def test_multibyte_decoders_link_the_scalar_width_and_all_early_returns(self):
         (self.root / "src/lexer").mkdir()
         (self.root / "specs").mkdir()

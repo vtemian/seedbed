@@ -934,6 +934,13 @@ dispatch. It uses those three contracts on their respective ranges.
 The multibyte decoder returns `None` on all other first bytes, including
 ASCII and the zero returned at and beyond EOF.
 
+`linked/RangeSearch.antt` compares the native `in_ranges` binary
+search with the extracted function for any table satisfying the
+Rust ordering and disjointness conditions. Those conditions imply
+the ordering used by the native search. A hit includes both
+endpoints of a range. Membership in the extracted list and a
+native witness index are equivalent, including for the empty table.
+
 `linked/TextStatus.antt` proves that skipping a valid, NUL-free prefix
 shifts the first error by the byte length of its UTF-8 encoding.
 At the first error, the byte is either a NUL or the start of a suffix
