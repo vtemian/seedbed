@@ -1,11 +1,12 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod DocFunctionProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close
-from Rattle.seedbed_typescript.specs.Types use DocEnd, DocPrefix, DocList, DocFunction
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.DocRules cap use DocEnd, DocPrefix, DocList, DocFunction
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, doc-parameter, annotation, DocPrefixCalls, DocListCalls, DocFunctionCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
-use Rattle.seedbed_typescript.specs.Types as ty
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.DocRules cap as ty
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.CommaProof as comma
 

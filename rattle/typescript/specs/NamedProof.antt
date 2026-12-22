@@ -1,15 +1,17 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod NamedProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Types use Primitive, LiteralStart
-from Rattle.seedbed_typescript.specs.Modules use ReferenceWord, NamedBase, NamedSyntax, Reference
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, NamedCalls, ReferenceCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Evidence
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Primitive
+from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use ReferenceWord, NamedBase, NamedSyntax, Reference
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, NamedCalls, ReferenceCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Evidence
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
-use Rattle.seedbed_typescript.specs.DocFunctionProof as doc
-use Rattle.seedbed_typescript.specs.ReferenceProof as refs
-use Rattle.seedbed_typescript.specs.PredicateProof as predicate
+use Rattle.seedbed_typescript.specs.DocFunctionProof cap as doc
+use Rattle.seedbed_typescript.specs.ReferenceProof cap as refs
+use Rattle.seedbed_typescript.specs.PredicateProof cap as predicate
 
 reference : (m : Mark) (a b c : Parser) (r s : Step) →
     (x : Reference NamedSyntax m a b r) → (y : Reference NamedSyntax m a c s) →

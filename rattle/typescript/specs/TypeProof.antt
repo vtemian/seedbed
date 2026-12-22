@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.TypeOperandProof use Basic
 from Rattle.seedbed_typescript.specs.Obligations use Advance
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.AtomicProof as atom
+use Rattle.seedbed_typescript.specs.AtomicProof 256 as atom
 use Rattle.seedbed_typescript.specs.TypeRecursionProof as recursion
 
 data Plan (mode : Bool) : Parser → Parser → Step → Type 0 where
