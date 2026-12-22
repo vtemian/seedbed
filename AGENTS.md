@@ -70,6 +70,7 @@ make corpus-ast     # compare trees with ast.parse on the python3.14 standard li
 make release    # native profile-guided release of the library and executables
 make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
+make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
 ```
 
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
@@ -91,7 +92,14 @@ pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 `file` (without the `invalid_*` rules) has a `parse_<rule>` function and a `parse_<rule>_spec`
 theorem, or is listed in `pending_functions.txt` or `pending_proofs.txt` in the same folder (both are empty now). A rule
 must leave a list when it is done, and `theorems.txt` names the top-level theorems that must stay.
-The oracle is `python3.14`.
+Use CPython 3.14.10 as `python3.14` for fixture comparisons. Both CI jobs that
+compare trees read `tools/python-oracle-version`. Review the grammar, proofs and fixtures together when
+updating the oracle. The benchmark and release packaging jobs only use
+Python as a build tool or corpus source and can follow the 3.14 series.
+
+If the system Python differs, install a local copy with
+`uv python install "$(cat tools/python-oracle-version)" --no-bin --install-dir .tools/python`.
+Make prefers that version when present and otherwise runs `python3.14` from `PATH`.
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
 
@@ -1839,16 +1847,20 @@ belong to a later file of the table).
   calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings`
   memoises the complete run, including any repeated `tstring` calls. With more than 32 units
   left after descending, a single plain string goes directly to `parse_string`. An adjacent
-  plain string or f-string still requires the full run. A replacement field of a
-  t-string is an `Interpolation` node (`value`, `str` the range of the expression text, from after the `{` to the end of the last token of the
-  expression, or to just after the last backslash continuation (outside a comment) between that token and the
-  token that ends the expression (`=`'s successor, `!`, `:` or `}`), `=` included then, as CPython does,
-  `conversion`, `format_spec`) where an f-string has a `FormattedValue`; a t-string is a
+  plain string or f-string still requires the full run. A t-string replacement field
+  stores an `Interpolation` with `value`, `str`, `conversion` and `format_spec`. Its `str`
+  range starts immediately after `{` and ends at the start of the first token after
+  `annotated_rhs` (`=`, `!`, `:` or `}`). This preserves trailing whitespace as in
+  [CPython 3.14.10](https://docs.python.org/3.14/whatsnew/changelog.html) (gh-154719).
+  In `t"{x = }"`, `str` spans bytes 3..5 and the separate debug constant spans 3..7.
+  An f-string field uses a `FormattedValue`. A t-string is a
   `TemplateStr` of `Constant` and `Interpolation` values, and a `strings` run of t-strings is one
   `TemplateStr` that concatenates the parts. The format specification of an interpolation is a
   `JoinedStr`, except that a specification holding a single text piece with an escape such as
   `{x:\N{DIGIT ONE}a}` is a bare `Constant`, as in CPython. `Means` checks an `Interpolation`'s
-  value, conversion and specification but not its `str` range. The f-string version
+  value, conversion and specification. `parse_tstring_replacement_field_text` proves
+  the stored `str` range at the rule's return, including the interpolation inside a debug
+  `JoinedStr`. This is a byte range proof. Decoding the text is separate. The f-string version
   `f"{x:\N{DIGIT ONE}a}"` still gives a `JoinedStr` where CPython gives a bare `Constant` (Known
   differences). Every
   rule returns a `NodeId`: `fstring_conversion` the `Name` node of the conversion character,
@@ -2114,6 +2126,29 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
   test names with `test_`.
 - No `print!`, `eprintln!` or `dbg!` in library code.
 - Functions stay under 100 lines, 5 arguments and 4 levels of nesting.
+- `make clippy` checks all targets for unnecessary collections, unused results and
+  avoidable allocations. Clippy flags estimated stack frames above 16 KiB and
+  large by-value arguments above 128 bytes where its lint applies. Keep the
+  nesting limit tests too. A single frame estimate cannot bound a recursive parse.
+- A second Clippy pass on libraries applies the cognitive complexity threshold
+  of 20. It also checks for discarded errors and must-use values, eager fallback
+  calls, string addition and direct string slicing. Examples can translate errors
+  into their own protocols. Test functions can group related assertions.
+
+### Rust design review
+
+Use the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html)
+and [Rust Design Patterns](https://rust-unofficial.github.io/patterns/) for new APIs.
+Prefer opaque identifiers when mixing indices would be a bug. Borrow input slices
+and use ranges for source text. Check who owns a value before cloning or boxing it.
+See Microsoft's [patterns book](https://microsoft.github.io/RustTraining/rust-patterns-book/)
+and [engineering guidelines](https://microsoft.github.io/rust-guidelines/).
+
+Keep the verified subset below. An idiom that requires closures can usually be
+expressed with a plain branch. For changes to scanning, parsing, allocation or tree
+layout, compare both release builds including destruction. Use the
+[Rust Performance Book](https://nnethercote.github.io/perf-book/) to choose measurements.
+A consistent slowdown calls for investigation even if the automated limits pass.
 
 Not enforced, still expected:
 
@@ -3419,7 +3454,7 @@ may stay in `Spec` namespaces for dot notation.
   one per alternative, and `crates/seedbed_python/resources/reject/<group>/<rule>__<n>.py` for
   input the rule must refuse. There are no expected files: CPython is the oracle at every run.
   Write the fixtures first, see `make ast ONLY=<group>/<rule>` fail, then write the rule. There
-  are 1897 files under `resources/ast` (26 groups) and 868 under `resources/reject` (25 groups);
+  are 1900 files under `resources/ast` (26 groups) and 868 under `resources/reject` (25 groups);
   `resources/tokens` holds 67 files and `resources/tokens_reject` 74.
 - `make ast` builds `examples/tree.rs` and runs `tools/diff_ast.py`. The example prints the tree
   one node per line, indented two spaces a level, each line `label: value`: the root is labelled
@@ -3515,11 +3550,41 @@ also runs the Rust test suite with that profile. Temporary profiles are removed 
 The compiler flags apply only to the release subprocesses. Translation and Lean verification
 continue to use the same Rust sources and proof obligations.
 
+The Rust guardrails workflow checks formatting, Clippy, structural rules, tests
+and Python fixtures on pull requests and pushes to main. Pull requests also
+compare profile-guided builds of the base and proposed merge on one Linux
+runner. The full translation and proof checks run in the commit hook and the
+release workflow.
+
 The release workflow runs on a manual dispatch or a `v*` tag. It gates native builds on
 `make check`, then trains, builds and tests separately on macOS ARM64, Linux x86-64,
 Linux ARM64 and Windows x86-64. The workflow retains a tar archive per host in Actions.
 
 ## Speed
+
+Save the reference executable after `make release` before rebuilding in the same checkout.
+
+```sh
+cp "target/pgo/$(rustc --print host-tuple)/release/examples/bench" target/reference-bench
+make bench-compare BASELINE=target/reference-bench
+```
+
+This rebuilds the candidate with PGO. It times both orders over the Python standard
+library with seven repetitions per block. Acceptance, byte and token totals must agree.
+Review the median for each stage. For different executables, the command fails if
+all 14 candidate end-to-end times exceed the slowest reference time. Identical
+executables still undergo the workload and heap checks. Overlapping times alone
+cannot establish equal speed.
+Rerun on a quiet machine and review any consistent slowdown before merging.
+
+On Linux with Valgrind, add `DHAT=1` to the comparison. The profiler measures
+`ast.py`, `tokenize.py`, `collections/__init__.py` and `json/decoder.py` from the
+same interpreter in both builds. Subtracting zero repetitions from one removes
+startup and input selection. The remaining work includes all four benchmark stages,
+their setup, timing and output. More allocated bytes or blocks fail the comparison.
+Instruction counts are reported for review. The ordinary Rust tests also bound
+type sizes and retained buffer capacity and exercise source ranges and checked
+parsing under byte mutations and truncation.
 
 `make bench` runs `make release` and passes its `bench` executable to `tools/bench.py`.
 `make bench-baseline` runs the same script on a plain release build. Both are separate
@@ -3840,7 +3905,7 @@ dropping the results. They exclude I/O, linting and type inference.
 The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
 
 - All 199 rules of CPython 3.14's `python.gram` (the ones reachable from `file`, without the `invalid_*`
-  rules) have a Rust function and a proved `parse_<rule>_spec` (199 names in `theorems.txt`, which has 262
+  rules) have a Rust function and a proved `parse_<rule>_spec` (199 names in `theorems.txt`, which has 263
   names in all). `pending_functions.txt` and `pending_proofs.txt` are empty. The specification is the single
   grammar `Spec.pythonGrammar`.
 - Whole-file theorems: `tokenize_correct`, `parse_file_correct`, `tokenize_then_parse_correct`,
@@ -3850,7 +3915,7 @@ The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
 - Tested against CPython: `make tokens` and `make ast` on the fixtures, `make corpus-tokens` and
   `make corpus-ast` on the 1870 files of python3.14's standard library. `make corpus-ast` through
   `parse_checked`: 1863 files give the same tree as `ast.parse`, 4 are refused by both, 3 are refused by
-  design (not UTF-8), 0 differ. `make ast`: 1897 fixtures match `ast.parse` and 868 reject fixtures are
+  design (not UTF-8), 0 differ. `make ast`: 1900 fixtures match `ast.parse` and 868 reject fixtures are
   refused by both.
 - Speed, build cost and sizes: see Speed and Proof cost.
 

@@ -12,6 +12,13 @@ publish = false
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
+ambiguous_negative_literals = "warn"
+elided_lifetimes_in_paths = "warn"
+let_underscore_drop = "warn"
+redundant_imports = "warn"
+redundant_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -2 }
@@ -49,6 +56,20 @@ str_to_string = "warn"
 redundant_clone = "warn"
 debug_assert_with_mut_call = "warn"
 unused_peekable = "warn"
+clear_with_drain = "warn"
+clone_on_ref_ptr = "warn"
+collection_is_never_read = "warn"
+deref_by_slicing = "warn"
+empty_drop = "warn"
+empty_enum_variants_with_brackets = "warn"
+large_stack_frames = "warn"
+large_types_passed_by_value = "warn"
+needless_collect = "warn"
+redundant_type_annotations = "warn"
+should_panic_without_expect = "warn"
+suspicious_operation_groupings = "warn"
+unnecessary_box_returns = "warn"
+unused_result_ok = "warn"
 
 [profile.release]
 lto = "fat"

@@ -4,6 +4,44 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
+def DirectInterpolationText (v : View) (id : tree.NodeId) (span : Spec.Span) : Prop :=
+  ∃ value range conv fmt outer,
+    v.nodes[id.val]? = some ⟨.Expr (.Interpolation value ⟨range, .Str⟩ conv fmt), outer⟩ ∧
+    specSpan range = span
+
+def DebugInterpolationChild (v : View) (id child : tree.NodeId) : Prop :=
+  ∃ items outer cid,
+    v.nodes[id.val]? = some ⟨.Expr (.JoinedStr items), outer⟩ ∧
+    slice v.lists items.start.val items.len.val = some [cid, child]
+
+def InterpolationText (v : View) (id : tree.NodeId) (debug : Bool) (span : Spec.Span) : Prop :=
+  if debug then ∃ child, DebugInterpolationChild v id child ∧ DirectInterpolationText v child span
+  else DirectInterpolationText v id span
+
+theorem DirectInterpolationText.grow {v w : View} {id : tree.NodeId} {span : Spec.Span}
+    (h : DirectInterpolationText v id span) (sub : v.Sub w) : DirectInterpolationText w id span := by
+  obtain ⟨e, range, cc, fmt, outer, hget, he⟩ := h
+  obtain ⟨tail, ht⟩ := sub.1
+  refine ⟨e, range, cc, fmt, outer, ?_, he⟩
+  rw [← ht, List.getElem?_append_left (Spec.lt_of_getElem?_some hget)]
+  exact hget
+
+theorem direct_interpolation_text_push (v : View) (id e : tree.NodeId) (range : text.TextRange)
+    (cc : U32) (fmt : Option tree.NodeId) (outer : text.TextRange) (hid : id.val = v.nodes.length) :
+    DirectInterpolationText (v.push ⟨.Expr (.Interpolation e ⟨range, .Str⟩ cc fmt), outer⟩) id
+      (specSpan range) := by
+  refine ⟨e, range, cc, fmt, outer, ?_, rfl⟩
+  simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
+    List.getElem?_cons_zero]
+
+theorem debug_interpolation_child_push (v : View) (id child cid : tree.NodeId)
+    (items : tree.NodeList) (outer : text.TextRange) (hid : id.val = v.nodes.length)
+    (hs : slice v.lists items.start.val items.len.val = some [cid, child]) :
+    DebugInterpolationChild (v.push ⟨.Expr (.JoinedStr items), outer⟩) id child := by
+  refine ⟨items, outer, cid, ?_, hs⟩
+  simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
+    List.getElem?_cons_zero]
+
 theorem ti_interpolation_means (l : View) (id e : tree.NodeId) (lit : tree.Literal) (conv : U32)
     (fmt : Option tree.NodeId) (range : text.TextRange) (ev : Spec.Node) (fv : Option Spec.Node)
     (hid : id.val = l.nodes.length) (h1 : Means l e ev) (h2 : MeansO l fmt fv) :
@@ -49,7 +87,7 @@ theorem debug_pair_means (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token
         r = .Ok (some ⟨jid, e⟩) ∧ e.val = template.close.val + 1 ∧ jid.val < s'.arena.nodes.val.length ∧
         Means (viewOf s') jid (Spec.interpolationNode (specSrc source) (specToks toks)
           (specSpan ⟨(toks.val[template.open.val]).range.start, (toks.val[template.close.val]).range.«end»⟩)
-          v true cv fv template.close.val)) ⦄ := by
+          v true cv fv template.close.val) ∧ DebugInterpolationChild (viewOf s') jid id) ⦄ := by
   obtain ⟨field, text, op, close⟩ := template
   obtain ⟨value, debug, conversion, format⟩ := field
   simp only at hdb hconv hfmt hp hc hmf ⊢
@@ -150,6 +188,10 @@ theorem debug_pair_means (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token
                 rw [hv3]
                 simp only [hs3, hl3, hitems]
                 exact slice_append _ _
+              refine ⟨?_, ?_⟩
+              swap
+              · rw [hv4]
+                exact debug_interpolation_child_push _ _ _ _ _ _ hjid hs
               have hj := fstr_joined_means (viewOf s3) jid nl ⟨t.range.start, stop⟩ [cid, id]
                 _ K hjid hs hm
               rw [← hv4] at hj

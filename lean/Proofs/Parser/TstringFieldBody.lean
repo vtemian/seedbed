@@ -11,10 +11,9 @@ def tiFieldClose2 (source : Slice U8) (state3 : Parser) (pos : Usize) (vend : Us
   let b1 ← parser.«at» state3 close token.TokenKind.Rbrace
   if b1
   then do
-    let i1 ← string.token_end state3 pos
-    let i2 ← string.field_text_end source state3 vend debug
+    let text ← string.interpolation_text state3 pos vend
     string.build_interpolation source state3
-      { field := { value := value, debug, conversion, format }, text := { start := i1, «end» := i2 },
+      { field := { value := value, debug, conversion, format }, text,
         «open» := pos, close }
   else do
     let r4 ← no_match tree.NodeId

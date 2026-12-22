@@ -1,6 +1,8 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
-PYTHON := python3.14
+ORACLE_VERSION := $(shell cat tools/python-oracle-version)
+LOCAL_PYTHON := $(wildcard .tools/python/cpython-$(ORACLE_VERSION)-*/bin/python3.14)
+PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
@@ -11,7 +13,7 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 
@@ -26,10 +28,14 @@ format:
 
 clippy:
 	cargo clippy --workspace --all-targets --all-features --locked --quiet -- -D warnings
+	cargo clippy --workspace --lib --all-features --locked --quiet -- -D warnings \
+		-D clippy::cognitive_complexity -D clippy::let_underscore_must_use -D clippy::map_err_ignore \
+		-D clippy::or_fun_call -D clippy::string_add -D clippy::string_slice
 
 test:
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
+	PYTHONPATH=tools $(PYTHON) -m unittest discover -s tools/perf
 	$(PYTHON) -m unittest discover -s tools/typescript
 	node tools/typescript/probe_audit.mjs
 	node tools/typescript/probe_fixtures.mjs
@@ -71,8 +77,16 @@ corpus-ast:
 release: toolchain
 	$(PYTHON) tools/pgo/build.py
 
+PGO_BENCH = target/pgo/$$(rustc --print host-tuple)/release/examples/bench
+
 bench: release
-	$(PYTHON) tools/bench.py --binary target/pgo/$$(rustc --print host-tuple)/release/examples/bench
+	$(PYTHON) tools/bench.py --binary "$(PGO_BENCH)"
+
+bench-compare: toolchain
+	@test -f "$(BASELINE)" && test -x "$(BASELINE)" || { echo "set BASELINE to the reference bench executable"; exit 1; }
+	@test ! "$(BASELINE)" -ef "$(PGO_BENCH)" || { echo "save the baseline outside the candidate build"; exit 1; }
+	$(MAKE) release
+	PYTHONPATH=tools $(PYTHON) tools/perf/compare.py "$(BASELINE)" "$(PGO_BENCH)" $(if $(filter 1,$(DHAT)),--dhat)
 
 bench-baseline:
 	cargo build --quiet --release --locked --package seedbed_python --example bench

@@ -13,7 +13,9 @@ theorem ti_field_after_eq_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec
     (hms : MemoSolid toks state1.memo.val) (hp : pos.val < toks.val.length)
     (value : tree.NodeId) (vv : Spec.Node) (hmv : Means (viewOf state1) value vv)
     (debug : Bool) (eqT : Spec.PTree Spec.Value) (heq : Spec.isSome' eqT = debug)
-    (after_equal : Usize) (hpa : pos.val < after_equal.val) (hab : after_equal.val < toks.val.length) :
+    (hboundary : Spec.InterpolationBoundary (specSrc src) (specToks toks) pos.val vend.val debug)
+    (after_equal : Usize) (hpa : pos.val < after_equal.val) (hab : after_equal.val < toks.val.length)
+    (hle : vend.val ≤ after_equal.val) :
     tiFieldAfterEq src state1 x pos vend value debug after_equal ⦃ r s' =>
       AltPost toks src seeds pos
         (fun n => SQ (specSrc src) (specToks toks) n
@@ -45,8 +47,8 @@ theorem ti_field_after_eq_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec
       rw [show tiFieldAfterConv src s2 x pos vend value debug after_equal none =
         tiFieldFmt src s2 x pos vend value debug none after_equal by unfold tiFieldAfterConv; simp only [bind_ok]; rfl]
       step with ti_field_fmt_spec h32 toks src seeds hr pos vend x f hf he hfit hF s2 g1
-        (by rw [g2.1]; exact hml) g5 g7 hp value vv (hmv.grow g2.2) debug eqT heq none none trivial
-        (fun c h => nomatch h) (.opt none) rfl after_equal hpa hab as ⟨r4, s4, ha⟩
+        (by rw [g2.1]; exact hml) g5 g7 hp value vv (hmv.grow g2.2) debug eqT heq hboundary none none trivial
+        (fun c h => nomatch h) (.opt none) rfl after_equal hpa hab hle as ⟨r4, s4, ha⟩
       obtain ⟨a1, a2, a3, a4, a5, a6⟩ := ha
       exact ⟨a1, g2.trans a2, a3, a4, a5, lift_optref_miss _ _ _ _ _ _ f hAA a6⟩
     | some hit =>
@@ -59,9 +61,9 @@ theorem ti_field_after_eq_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec
       rw [show tiFieldAfterConv src s2 x pos vend value debug after_equal (some ⟨hv, hend⟩) =
         tiFieldFmt src s2 x pos vend value debug (some hv) hend by unfold tiFieldAfterConv; simp only [bind_ok]; rfl]
       step with ti_field_fmt_spec h32 toks src seeds hr pos vend x f hf he hfit hF s2 g1
-        (by rw [g2.1]; exact hml) g5 g7 hp value vv (hmv.grow g2.2) debug eqT heq (some hv) (some cn) hmc
+        (by rw [g2.1]; exact hml) g5 g7 hp value vv (hmv.grow g2.2) debug eqT heq hboundary (some hv) (some cn) hmc
         (fun c h => by cases h; exact conv_spanned _ _ _ _ _ hsa) (.opt (some (.val (.node cn)))) rfl hend
-        (by scalar_tac) hlt as ⟨r4, s4, ha⟩
+        (by scalar_tac) hlt (by scalar_tac) as ⟨r4, s4, ha⟩
       obtain ⟨a1, a2, a3, a4, a5, a6⟩ := ha
       exact ⟨a1, g2.trans a2, a3, a4, a5, lift_optref_hit _ _ _ _ _ _ _ _ f hev a6⟩
 
