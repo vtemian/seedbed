@@ -58,9 +58,9 @@ example : (match params "(function(\n* T=\n* , U))" with
     | .hit args stop _ => stop == args.span.stop && args.items.values.length == 1
     | _ => false) = true := by decide +kernel
 
-example : ["(T=\n* , U)", "(T\n* * , U)", "(\n* number)", "(function(T\n* * , U))"].all
-    (fun s => match params s with
-      | .fail (.syntaxError _) => true
+example : [("(T=\n* , U)", 4), ("(T\n* * , U)", 5), ("(\n* number)", 4), ("(function(T\n* * , U))", 14)].all
+    (fun (s, offset) => match params s with
+      | .fail (.syntaxError p) => p == offset
       | _ => false) := by decide +kernel
 
 end Spec.TypeScript.Full.JSDocParameterExamples

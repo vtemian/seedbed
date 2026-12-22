@@ -70,10 +70,8 @@ def Node.endsWithOptionalType : Node → Bool
   | _ => false
 
 def jsdocListItem : Body .jsdoc_parameters Node :=
-  let prefetch : Body .jsdoc_parameters Token :=
-    .map Prod.fst (.seq Initial.leadingAsterisk (.look (.choice (tok .comma) (tok .rightParen))))
   .map Prod.fst (.suffix (fun ctx (n : Node) => !ctx.flags.inJSDoc && !n.endsWithOptionalType)
-    (.ref .jsdoc_parameter) prefetch)
+    (.ref .jsdoc_parameter) Initial.leadingAsterisk)
 
 def jsdocItems (items : Initial.Items Node) : Initial.Items Node :=
   match items.trailingComma, items.values.getLast? with
