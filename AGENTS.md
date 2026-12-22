@@ -137,6 +137,14 @@ result with the cases in `checks/cases.tsv`. Each refusal records the UTF-8 byte
 of the first duplicate name. The Rust error points to the start of that range.
 The unfiltered run also checks that compiler diagnostic suppression leaves our answer unchanged.
 
+The unfiltered `make ts-checks` also runs `tools/typescript/probe_syntax.mjs` on
+the full Lean grammar. Each check needs a failing example and a passing near miss
+in every listed mode. Both must parse. Compare the later diagnostic code and the
+exact UTF-8 byte range, including zero-length ranges. Suppression examples are
+separate. As Rust checks land, register each implementation and add matching
+fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
+per registered alternative and mode.
+
 `make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
 `limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
 one grammar alternative. Selecting either file runs the pair. Both programs must match
@@ -177,14 +185,33 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 922 alternatives across 311 rules, including lexical and file operations,
-the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
+tracks 964 alternatives across 322 rules, including lexical and file operations
+and 48 later syntax checks.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 An empty `pending_spec.txt` covers the current inventory, including file construction.
 Later syntax checks remain incomplete. The Rust and proof lists track their own remaining work.
+
+`Full.parseChecked` first calls `Full.parseFile`. It preserves a parse failure or
+returns the same source file on success. A later error carries its rule, alternative,
+byte range and check priority. `Full.syntaxChecks` fixes priority by list position.
+The first issue has the smallest byte start, then the lowest priority number.
+Equal keys retain preorder. `SourceFile.checkWith_minimum` proves that the result
+comes from a reachable node and precedes or ties all other candidates.
+`Node.visits_siblings` proves that the next sibling sees its own field name
+and the original enclosing path after a subtree.
+
+The current full checks cover directive prologues, strict and contextual names,
+control flow, active labels, loop heads, switch defaults, throw line breaks,
+variable lists and bindings, private enum names, JSDoc type forms, JSX attributes
+and comma expressions, and angle restrictions for module suffixes.
+Use the raw string spelling to enable strictness in a function body. The
+non-simple parameter check uses the decoded directive and reports both the
+parameter and the directive. The parameter comes first in source order.
+The JSX attribute check compares both parts of namespaced names, skips spread
+attributes and stops at the first duplicate or empty initializer in each tag.
 
 The full JSX rules read an opening tag once. The head ends at the end of the attributes.
 The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
