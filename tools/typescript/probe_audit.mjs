@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict'
 import { compilerAnchors } from './anchors.mjs'
 import { audit, auditResults } from './audit.mjs'
+import { ts } from './oracle.mjs'
+import { typeCallers } from './type_callers.mjs'
+
+const parser = ts.createSourceFile('parser.ts', `
+  function parseType() {}
+  function outer() {
+    tryParse(() => parseType())
+    function inner() { return list(parseType) }
+    return choose(parseType(), obj.parseType())
+  }
+`, ts.ScriptTarget.ESNext, false, ts.ScriptKind.JS)
+assert.deepEqual(typeCallers(parser), new Map([
+  ['outer', ['parseType()', 'parseType()']], ['inner', ['parseType']],
+]))
 
 const manifest = 'id\tmodes\towner\tbody\tedges\nfile.elements\tts,tsx\t18\tpending\t-\n'
 const header = 'source\tanchor\tmodes\towner\tid\n'

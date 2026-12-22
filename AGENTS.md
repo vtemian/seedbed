@@ -1040,6 +1040,20 @@ The optional tuple member in `[number?]` is legal. The tree comparison
 checks the first such diagnostic after parsing. Unresolved names
 have no effect on this check.
 
+`make ts-tree-probes` requires a matching tree, token trace and derivation
+in both TS and TSX for all 24 regular type node kinds and eight JSDoc
+type node kinds reachable in source files. A type operator can take
+`new` as a reference name in `keyof new`. A standalone `new` in type
+position starts a constructor signature.
+
+`tools/typescript/type_callers.mjs` records 67 uses of eight type entry
+points in 47 compiler parser functions. Each row gives the caller, a
+Lean witness in `sources.tsv` and the uses in source order. Parentheses
+mark a direct call. A bare name is passed as a callback. A batch number
+marks a caller awaiting its full grammar body. Only the JSDoc comment
+parser's augmentation helper is excluded. `make ts-grammar` checks the
+calls against the pinned compiler and the witnesses against the manifest.
+
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
 In `(keyof T)[K]` the index applies to the whole parenthesized type.

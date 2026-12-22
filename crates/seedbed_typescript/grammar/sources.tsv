@@ -285,6 +285,7 @@ ts_type_annotation	parser.ts#parseTypeAnnotation	ts,tsx	43	annotation.colon
 ts_number_keyword_type	parser.ts#parseNonArrayType	ts,tsx	43	type.number
 ts_type_reference	parser.ts#parseTypeReference	ts,tsx	43	type.reference
 ts_reference_type_arguments	parser.ts#parseTypeArgumentsOfTypeReference	ts,tsx	44	type_arguments.list
+ts_optional_type_arguments	parser.ts#tryParseTypeArguments	ts,tsx	44	type_arguments.list
 ts_type_conditional	parser.ts#parseType	ts,tsx	43	type.conditional
 ts_primary_type_keyword	parser.ts#parseNonArrayType	ts,tsx	43	primary_type.keyword
 ts_primary_type_this	parser.ts#parseNonArrayType	ts,tsx	43	primary_type.this
@@ -364,6 +365,7 @@ ts_constructor_type_new	parser.ts#parseFunctionOrConstructorType	ts,tsx	48	const
 ts_constructor_type_abstract	parser.ts#parseModifiersForConstructorType	ts,tsx	48	constructor_type.abstract
 ts_signature_return_arrow	parser.ts#shouldParseReturnType	ts,tsx	48	signature_return.arrow
 ts_signature_return_colon	parser.ts#shouldParseReturnType	ts,tsx	48	signature_return.colon
+ts_signature_return_type	parser.ts#parseReturnType	ts,tsx	48	signature_return.colon
 ts_type_or_predicate_predicate	parser.ts#parseTypeOrTypePredicate	ts,tsx	48	type_or_predicate.predicate
 ts_type_or_predicate_type	parser.ts#parseTypeOrTypePredicate	ts,tsx	48	type_or_predicate.type
 ts_type_predicate_name	parser.ts#parseTypePredicatePrefix	ts,tsx	48	type_predicate.name

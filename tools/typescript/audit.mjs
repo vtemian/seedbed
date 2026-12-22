@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { compilerAnchors } from './anchors.mjs'
 import { scannerGoals } from './scanner.mjs'
+import { auditTypeCallers } from './type_callers.mjs'
 
 const compilerPhases = new Map([
   ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'parser'], ['checker.ts', 'check'],
@@ -143,7 +144,8 @@ if (import.meta.main) {
   const sections = output.slice(0, -1).split('\n\n').map(section => section + '\n')
   assert.equal(sections.length, 4, 'Expected inventory, theorem list, implementations and results')
   const [manifest, theorems, implementations, results] = sections
-  const { rules, alternatives } = audit(manifest, sources, compilerAnchors())
+  const anchors = compilerAnchors(file => auditTypeCallers(file, sources, manifest))
+  const { rules, alternatives } = audit(manifest, sources, anchors)
   auditResults(manifest, results)
   for (const [file, contents] of [
     ['manifest.tsv', manifest], ['results.tsv', results],
