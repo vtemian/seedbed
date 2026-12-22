@@ -6,7 +6,9 @@ open Initial (Items opt tok)
 
 def classMemberScope (mods : Option (Items Node)) : Initial.Scope :=
   let has (kind : Kind) := mods.any fun ms => ms.values.any fun n => n.kind == kind
-  .classMember { isAsync := has .asyncKeyword, declared := has .declareKeyword,
+  .classMember {
+    isAsync := has .asyncKeyword
+    declared := has .declareKeyword
     accessor := has .accessorKeyword }
 
 def classNamedModifiers (mods : Items Node) : Items Node :=
