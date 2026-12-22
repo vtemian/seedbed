@@ -26,6 +26,12 @@ ClosingSlash p =
     p.tsx ≡ true × p.token.kind ≡ 30 × i < length p.source.now ×
     get_or p.source.now i 0 ≡ 47 × ¬ (get_or p.source.now (i + 1) 0 ≡ 42)
 
+abbrev pub Adjacent : Parser → Parser → Type 0
+Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
+
+abbrev pub overlap : Parser → Diagnostic
+overlap a = record { code = 2657; offset = a.token.start }
+
 abbrev pub Operand : Parser → Bool → Type 0
 Operand a result =
     (q : Parser) × Skip a q ×

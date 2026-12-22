@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, [], Bool, true, false, cond, eqb, inl, inr, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Prediction use
-    Binding, AfterAwait, Variables, lexical, ordinary, absent, resource
+    ClosingSlash, Adjacent, Binding, AfterAwait, Variables, lexical, ordinary, absent, resource
 from Rattle.seedbed_typescript.specs.Prediction use
     DeclPrefix, decl-start, decl-next, DeclAction, Declaration, decl-end, DeclModifier
 from Rattle.seedbed_typescript.specs.Grammar use Skip
@@ -115,3 +115,8 @@ DeclarationAgreement p x = (y : Bool) → Declaration p y → x ≡ y
 
 pub declaration-agrees : {a : Parser} {x : Bool} → Declaration a x → DeclarationAgreement a x
 declaration-agrees run _ other = declaration run other
+
+pub adjacent : (a p : Parser) → Adjacent a p ⊎ ¬ (Adjacent a p)
+adjacent a p =
+    let end : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    grind only (end)

@@ -10,6 +10,7 @@ from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, typed
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance, binary
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
 from Rattle.seedbed_typescript.specs.LoopProof use Loop, Action, Same
+from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
 use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.Operators as ops
 use Rattle.seedbed_typescript.specs.BinaryRules cap as bin
@@ -87,8 +88,8 @@ action limit m p b c r s x y = decide limit m x.0 b c r s x.2 (rw (scan {a = p} 
 
 abbrev Rest : ℕ → Parser → Clause
 Rest limit a mode p b r =
-    (bin.Adjacent a p × b ≡ p × r ≡ Err (bin.overlap a)) ⊎
-    (¬ (bin.Adjacent a p) × Loop (ActionAt limit (mark a)) mode p b r)
+    (Adjacent a p × b ≡ p × r ≡ Err (overlap a)) ⊎
+    (¬ (Adjacent a p) × Loop (ActionAt limit (mark a)) mode p b r)
 
 rest : (limit : ℕ) (a : Parser) → Agrees (Rest limit a)
 rest _ _ _ _ _ _ _ (inl x) (inl y) = grind only (x.1, x.2, y.1, y.2)

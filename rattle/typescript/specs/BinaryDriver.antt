@@ -5,11 +5,12 @@ mod BinaryDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use enter, Skip, Emit, mark, close
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
-from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash, Adjacent, overlap
+from Rattle.seedbed_typescript.specs.PredictionProof use adjacent as decide
 from Rattle.seedbed_typescript.specs.Greater use longest
 from Rattle.seedbed_typescript.specs.Roots use Builds, Binary
 from Rattle.seedbed_typescript.specs.BinaryRules cap use
-    Scan, Eligible, Infix, Cast, Chain, InfixCalls, first, cast, pair, done, unary, Begin, Adjacent, adjacent, overlap, type-error, operand
+    Scan, Eligible, Infix, Cast, Chain, InfixCalls, first, cast, pair, done, unary, Begin, adjacent, type-error, operand
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, rejected-infix
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.MovementDriver use emit, skip
@@ -160,11 +161,6 @@ items (suc n) min a p lt pre types binaries bound =
       | inr next ↦ items n min a next.0 lt next.1 types binaries
           (grind only (bound, next.2, pre.2.0.0, next.1.2.0.0))
     ]
-
-decide : (a p : Parser) → Adjacent a p ⊎ ¬ (Adjacent a p)
-decide a p =
-    let end : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
-    grind only (end)
 
 begin : (min : ℕ) (a : Parser) → a.depth < cap → Ready cap 4 (enter a) →
     Entries (cost cap 0 a) → Binaries (cost cap 0 a) → UnaryAnswer (enter a) → InfixAnswer min a

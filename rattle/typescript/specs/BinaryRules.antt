@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.Roots use Builds, Unary
 from Rattle.seedbed_typescript.specs.UnaryRules cap use Derive, Enter
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
 from Rattle.seedbed_typescript.specs.Greater use longest
-from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash, Adjacent, overlap
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unary-expression, typed, rejected-infix, precedence as infix-goal
 
@@ -30,12 +30,6 @@ abbrev pub Begin : Parser → Parser → Type 0
 Begin a b =
     let start = record a { depth = a.depth + 1 } in
     a.depth < cap × b.depth ≡ start.depth × Frame start b × Builds Unary start b × Derive start b (Ok tt)
-
-abbrev pub Adjacent : Parser → Parser → Type 0
-Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
-
-abbrev pub overlap : Parser → Diagnostic
-overlap a = record { code = 2657; offset = a.token.start }
 
 abbrev pub Cast : ℕ → Parser → Parser → Parser → Type 0
 Cast limit start left result =
