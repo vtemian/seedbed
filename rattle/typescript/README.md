@@ -2441,6 +2441,15 @@ A sequence produces an expression and a required body produces a
 statement. These results fix each root's start and end. Substituting
 the single variable declaration kind for the list failed verification.
 
+[Slots](specs/Slots.antt) specifies an optional child followed by a
+delimiter. If the next significant token is that delimiter, the field
+is empty. Otherwise one subtree starts at the next token, and a scan
+from the subtree's end must find the delimiter. Substituting its start
+failed verification. Given the same source, restart offset and combined
+children, `unique` identifies the field, the end of the delimiter and
+the remaining children. It does not require distinct node kinds for
+consecutive fields.
+
 [StatementAction](specs/StatementAction.antt) gives each statement its
 own recursive result, with a root kind allowed by the first token. The
 parser must append exactly that result's encoding to the preceding rows.

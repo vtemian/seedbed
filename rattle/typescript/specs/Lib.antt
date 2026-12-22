@@ -334,6 +334,7 @@ pub mod RunGrowth
 pub mod TreeAction
 pub mod Fields
 pub mod ItemActions
+pub mod Slots
 pub mod StatementAction
 pub mod RunReplay
 pub mod FileReplay

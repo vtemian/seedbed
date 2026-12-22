@@ -63,3 +63,31 @@ after a b c token rows = grind only (token.1, rows)
 
 pub before : (a b c : Parser) {v : View} → Output a b v → Skip b c → Output a c v
 before a b c rows token = grind only (rows, token.1)
+
+pub left : (v : View) → join nil v ≡ v
+left v =
+    let same : encode (join nil v) [] ≡ encode v [] = grind only (composition nil v [], vacant []) in
+    unique (interpret (join nil v) []).1 (rw same (interpret v []).1)
+
+nonempty : (k start stop : ℕ) (kids tail : View) → ¬ (join (add nil k start stop kids) tail ≡ nil)
+unfolding join
+nonempty _ _ _ _ nil h = absurd (grind only (h))
+nonempty _ _ _ _ (add _ _ _ _ _) h = absurd (grind only (h))
+
+split : (k start stop l i j : ℕ) (kids sub xs ys : View) →
+    join (add nil k start stop kids) xs ≡ join (add nil l i j sub) ys →
+    add nil k start stop kids ≡ add nil l i j sub × xs ≡ ys
+unfolding join
+split _ _ _ _ _ _ _ _ nil nil h = (h, refl)
+split _ _ _ l i j _ sub nil (add pre _ _ _ _) h = absurd (nonempty l i j sub pre (grind only (h)))
+split k start stop _ _ _ kids _ (add pre _ _ _ _) nil h = absurd (nonempty k start stop kids pre (grind only (h)))
+split k start stop l i j kids sub (add a _ _ _ _) (add b _ _ _ _) h =
+    let same = split k start stop l i j kids sub a b (grind only (h)) in
+    (same.0, grind only (same.1, h))
+
+pub separate : {a b : ℕ → Type 0} {start stop i j : ℕ} {u v xs ys : View} →
+    Item a start stop u → Item b i j v → join u xs ≡ join v ys →
+    u ≡ v × start ≡ i × stop ≡ j × xs ≡ ys
+separate {start = start} {stop} {i} {j} {xs = xs} {ys} x y h =
+    let same = split x.0 start stop y.0 i j x.1 y.1 xs ys (grind only (x.3, y.3, h)) in
+    grind only (same, x.3, y.3)

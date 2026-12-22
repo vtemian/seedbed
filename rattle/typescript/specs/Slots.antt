@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, List, [], refl, inl, inr, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, agree, ordinary, delimiter
+from Rattle.seedbed_typescript.specs.Fields use join, Item, Output, field, separate, left
+from Rattle.seedbed_typescript.specs.Forest use View, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Tracking use Transition
+from Rattle.seedbed_typescript.specs.ItemActions use Root
+from RattleGenerated.Prelude use true
+
+abbrev pub Token : List ℕ → ℕ → ℕ → ℕ → Type 0
+Token s i k stop = (start : ℕ) × Observed s i start stop k
+
+abbrev pub Starts : List ℕ → ℕ → ℕ → Type 0
+Starts s i start = (stop k : ℕ) × Observed s i start stop k
+
+abbrev pub Optional : (ℕ → Type 0) → List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Optional category s i k stop v =
+    (Token s i k stop × v ≡ nil) ⊎
+    (((end : ℕ) → ¬ (Token s i k end)) ×
+        (start end : ℕ) × Starts s i start × Item category start end v × Token s end k stop)
+
+pub end-agrees : {s : List ℕ} {i k a b : ℕ} → Token s i k a → Token s i k b → a ≡ b
+end-agrees x y = grind only (agree x.1 y.1.2, y.1.4)
+
+pub unique : {category : ℕ → Type 0} {s : List ℕ} {i k a b : ℕ} {u v xs ys : View} →
+    Optional category s i k a u → Optional category s i k b v → join u xs ≡ join v ys →
+    u ≡ v × a ≡ b × xs ≡ ys
+unique {xs = xs} {ys} (inl x) (inl y) h =
+    (grind only (x.1, y.1), end-agrees x.0 y.0, grind only (left xs, left ys, h, x.1, y.1))
+unique (inl x) (inr y) _ = absurd (y.0 _ x.0)
+unique (inr x) (inl y) _ = absurd (x.0 _ y.0)
+unique (inr x) (inr y) h =
+    let same = separate x.4 y.4 h in
+    (same.0, end-agrees x.5 (rw same.2 y.5), same.3)
+
+pub token : (a : Parser) (k : ℕ) → Delimiter k → Valid (point a) → a.token.kind ≡ k →
+    Token a.source.now a.end k a.token.end
+token a k simple cur hit =
+    (a.token.start, rw (← hit) (ordinary cur (grind only (simple, hit))))
+
+pub next : (a : Parser) → Valid (point a) → Starts a.source.now a.end a.token.start
+next a cur = (cur.5.0, cur.5.1, cur.5.2)
+
+pub read : (category : ℕ → Type 0) (a b : Parser) (k : ℕ) →
+    Delimiter k → Valid (point a) → Grows [] a.nodes → Transition true a b → b.token.kind ≡ k →
+    (a.token.kind ≡ k → a.end ≡ b.end × a.nodes ≡ b.nodes) →
+    (¬ (a.token.kind ≡ k) → Root category a b) →
+    (v : View) × Optional category a.source.now a.end k b.token.end v × Output a b v
+read category a b k simple cur pre move hit blank filled =
+    let done = move.1 cur in
+    let sep : Token a.source.now b.end k b.token.end = rw done.3 (token b k simple done.0 hit) in
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl h ↦ (nil, inl (rw (blank h).0 sep, refl), grind only ((blank h).1, vacant a.nodes))
+      | inr h ↦
+          let node = field category a b pre move.0 (filled h).0 (filled h).1 in
+          (node.0, inr (λ e d. h ((delimiter cur simple).1 (d.0, e, d.1)),
+              a.token.start, b.end, next a cur, node.1, sep), node.2)
+    ]
