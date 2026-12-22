@@ -615,6 +615,10 @@ const typeOperators = [k.KeyOfKeyword, k.UniqueKeyword, k.ReadonlyKeyword]
 assert.deepEqual(typeOperators.map(tokenName), ['kwKeyof', 'kwUnique', 'kwReadonly'])
 const conditionalKeys = ['checkType', 'extendsType', 'trueType', 'falseType']
 assert.deepEqual(layouts.get('ConditionalType'), [conditionalKeys, conditionalKeys.map(key => [key, 'child'])])
+assert.deepEqual(layouts.get('InferType'), [['typeParameter'], [['typeParameter', 'child']]])
+const parameterFields = [['modifiers', 'optionalMany'], ['name', 'child'], ['constraint', 'optional'],
+  ['default', 'optional'], ['expression', 'optional']]
+assert.deepEqual(layouts.get('TypeParameter'), [parameterFields.map(([key]) => key), parameterFields])
 assert.deepEqual(layouts.get('TypeOperator'), [
   ['operator', 'type'], [['operator', 'token'], ['type', 'child']],
 ])
@@ -635,6 +639,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
+  'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
@@ -742,6 +747,25 @@ function typeMarks(file, view, node, cover = () => {}) {
     visit(no)
   }
   function visitOperator(n) {
+    if (ts.isInferTypeNode(n)) {
+      const param = n.typeParameter
+      const { name, constraint } = param
+      const [word] = n.getChildren(file)
+      assert.deepEqual([word.kind, word.end, param.pos, param.end], [k.InferKeyword, name.pos, name.pos, n.end], text)
+      assert.deepEqual([param.modifiers, param.default, param.expression], [undefined, undefined, undefined], text)
+      assert.ok(ts.isIdentifier(name), text)
+      const bit = ts.NodeFlags.DisallowConditionalTypesContext
+      assert.deepEqual([param.flags & bit, name.flags & bit], [n.flags & bit, n.flags & bit], text)
+      range('type_operator.infer', n.pos, n.end)
+      range('infer_type.parameter', n.pos, name.end)
+      range('identifier_reference.name', name.pos, name.end)
+      if (constraint) {
+        if (n.flags & bit) cover('inferBound')
+        range('infer_type.constraint', name.end, constraint.end)
+        visit(constraint)
+      } else if (ts.isConditionalTypeNode(n.parent) && n.parent.checkType === n) cover('inferCheck')
+      return
+    }
     if (ts.isTypeOperatorNode(n)) {
       const [op] = n.getChildren(file)
       assert.ok(typeOperators.includes(n.operator), text)
@@ -860,6 +884,8 @@ const fallbackDiagnostics = new Map([
   ['f<A extends B ? F<K : U>>x', [[1005, 4]]],
   ['f<T.>+x', [[1003, 4]]], ['f<T. + y>(x)', [[1003, 5]]], ['f<typeof !>+x', [[1109, 10]]],
   ['f<A extends B. ? X : Y>+x', [[1005, 4], [1003, 15]]],
+  ['f<infer U>+x', [[1005, 8]]], ['f<infer const>(x)', [[1005, 8], [1134, 13]]],
+  ['f<infer U\nextends V ? X : Y>(x)', [[1005, 8], [1128, 10]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)

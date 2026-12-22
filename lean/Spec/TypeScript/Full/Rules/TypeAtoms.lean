@@ -160,7 +160,8 @@ def typeOperator : Body .type_operator Node :=
   .choice (typePrefix ⟨"keyof", by decide⟩ .kwKeyof (by decide))
     (.choice (typePrefix ⟨"unique", by decide⟩ .kwUnique (by decide))
       (.choice (typePrefix ⟨"readonly", by decide⟩ .kwReadonly (by decide))
-        (.tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type)))))
+        (.choice (.tag ⟨"infer", by decide⟩ (.ref .infer_type))
+          (.tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type))))))
 
 def TypeSeries.next {r} (s : TypeSeries) (member : Body r Node) : Body r (Token × Node) :=
   .seq (tok s.token) (.cut (.choice (missingConstituent s) member))

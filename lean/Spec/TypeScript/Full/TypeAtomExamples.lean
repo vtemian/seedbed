@@ -64,6 +64,25 @@ example : (match parse "A/*\n*/extends B ? C : D" with
     | .hit n 1 tr => n.kind == .typeReference && tr.tokens.map Token.kind == [.identifier]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "infer U extends A ? X : Y" with
+    | .hit n 25 tr =>
+      n.children.map Node.kind == [.inferType, .typeReference, .typeReference, .typeReference] &&
+      tr.marks.filter (fun m => m.rule == .infer_type) == [⟨.infer_type, "parameter", 0, 7⟩] &&
+      tr.marks.contains ⟨.conditional_type, "extends", 7, 25⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "T extends infer U extends A ? U : never" with
+    | .hit n 39 tr =>
+      (n.preorder.filter (·.flags.disallowConditionalTypes)).map Node.kind ==
+        [.inferType, .typeParameter, .identifier] &&
+      tr.marks.filter (fun m => m.rule == .infer_type) ==
+        [⟨.infer_type, "parameter", 9, 17⟩, ⟨.infer_type, "constraint", 17, 27⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "infer U\nextends A ? X : Y" with
+    | .hit n 7 tr => n.kind == .inferType && tr.tokens.map Token.kind == [.kwInfer, .identifier]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "A[][T][]" with
     | .hit n 8 tr =>
       n.preorder.map Node.kind == [.arrayType, .indexedAccessType, .arrayType, .typeReference,

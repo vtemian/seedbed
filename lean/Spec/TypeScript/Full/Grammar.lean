@@ -4,6 +4,7 @@ import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
@@ -53,6 +54,7 @@ def grammar : Grammar Value
   | .union_type => some unionType
   | .intersection_type => some intersectionType
   | .type_operator => some typeOperator
+  | .infer_type => some inferType
   | .postfix_type => some postfixType
   | .primary_type => some primaryType
   | .jsdoc_all_type => some jsdocAllType

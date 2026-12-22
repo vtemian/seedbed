@@ -40,14 +40,25 @@ theorem typePrefix_hit {label : Alternative .type_operator} {op : TokenKind}
 
 private theorem typeOperator_hit (hit : eval src call ctx pos typeOperator = .hit value stop tr) :
     (∃ label op h, eval src call ctx pos (typePrefix label op h) = .hit value stop tr) ∨
-      ∃ inner, call .postfix_type (ctx.enter .conditionalArm) pos = .hit value stop inner ∧
+      (∃ inner, call .infer_type ctx pos = .hit value stop inner ∧
+        tr = { inner with marks := ⟨.type_operator, "infer", pos, stop⟩ :: inner.marks }) ∨
+      ∃ inner, call .infer_type ctx pos = .fail .miss ∧
+        call .postfix_type (ctx.enter .conditionalArm) pos = .hit value stop inner ∧
         tr = { inner with marks := ⟨.type_operator, "postfix", pos, stop⟩ :: inner.marks } := by
   unfold typeOperator at hit
   iterate 3
     rw [eval] at hit
     split at hit <;> try exact .inl ⟨_, _, _, hit⟩
-  obtain ⟨_, inner, hc, rfl⟩ := eval_tag_hit.mp hit
-  exact .inr ⟨inner, hc, rfl⟩
+  rw [eval] at hit
+  split at hit
+  next miss =>
+    obtain ⟨_, inner, hc, rfl⟩ := eval_tag_hit.mp hit
+    refine .inr (.inr ⟨inner, ?_, hc, rfl⟩)
+    rw [eval_tag, ite_eq_left (by rfl), eval_ref] at miss
+    cases hi : call .infer_type ctx pos <;> simp [hi, markReply] at miss
+    rw [miss]
+  · obtain ⟨_, inner, hc, rfl⟩ := eval_tag_hit.mp hit
+    exact .inr (.inl ⟨inner, hc, rfl⟩)
 
 abbrev TypeOperatorToken := { t : Token //
   t.kind ∈ [TokenKind.kwKeyof, .kwUnique, .kwReadonly] ∧ t.flags = .plain }
@@ -59,20 +70,23 @@ def TypeOperatorToken.wrap (ctx : Context) (op : TypeOperatorToken) (operand : N
 theorem typeOperator_foldr {d : Nat} (strict : ctx.flags.typeProbe = false)
     (hit : run grammar src d .type_operator ctx pos = .hit value stop tr) :
     ∃ ops : List TypeOperatorToken, ∃ q n base inner,
-      run grammar src n .postfix_type (ctx.enter .conditionalArm) q = .hit base stop inner ∧
+      (run grammar src n .infer_type ctx q = .hit base stop inner ∨
+        run grammar src n .infer_type ctx q = .fail .miss ∧
+        run grammar src n .postfix_type (ctx.enter .conditionalArm) q = .hit base stop inner) ∧
       d = n + 1 + ops.length ∧ tr.tokens = ops.map Subtype.val ++ inner.tokens ∧
       value = ops.foldr (TypeOperatorToken.wrap ctx) base := by
   induction d generalizing pos value tr with
   | zero => cases hit
   | succ d ih =>
     change eval src (run grammar src d) ctx pos typeOperator = _ at hit
-    rcases typeOperator_hit hit with ⟨label, op, valid, hp⟩ | ⟨inner, hb, rfl⟩
+    rcases typeOperator_hit hit with ⟨label, op, valid, hp⟩ | ⟨inner, hi, rfl⟩ | ⟨inner, hm, hb, rfl⟩
     · obtain ⟨t, operand, _, _, rfl, plain, hc, rfl, rfl⟩ := typePrefix_hit strict hp
       obtain ⟨ops, q, n, base, inner, hb, hd, ht, hv⟩ := ih hc
       refine ⟨⟨t, valid, plain⟩ :: ops, q, n, base, inner, hb, ?_, ?_, ?_⟩
       · rw [List.length_cons, hd, Nat.add_assoc]
       · simp [ht]
       · rw [hv]; rfl
-    · exact ⟨[], pos, d, value, inner, hb, rfl, rfl, rfl⟩
+    · exact ⟨[], pos, d, value, inner, .inl hi, rfl, rfl, rfl⟩
+    · exact ⟨[], pos, d, value, inner, .inr ⟨hm, hb⟩, rfl, rfl, rfl⟩
 
 end Spec.TypeScript.Full

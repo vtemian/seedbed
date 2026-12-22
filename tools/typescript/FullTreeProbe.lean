@@ -240,6 +240,16 @@ private def typePrefixInputs : List String :=
 private def typePrefixErrors : List (String × Nat) :=
   ["f<!>(x)", "f<A[?]>(x)", "f<! | A>(x)", "f<?|>(x)"].map (·, 1110)
 
+private def inferInputs : List String :=
+  ["f<infer U>(x)", "f<infer U extends A>(x)", "f<infer U extends A ? X : Y>(x)",
+   "f<T extends infer U extends A ? U : never>(x)", "f<infer U extends (A extends B ? X : Y)>(x)",
+   "f<infer U\nextends V>(x)", "f<infer await, infer yield>(x)", "f<infer>+x", "f<infer + U>(x)"]
+
+private def inferErrors : List (String × Nat) :=
+  [("f<infer>(x)", 1003), ("f<infer #x>(x)", 18016), ("f<infer extends A>(x)", 1359),
+   ("f<infer U extends >(x)", 1110), ("f<A extends infer ? X : Y>(x)", 1003),
+   ("f<inf\\u0065r U>(x)", 1260), ("f<infer U ext\\u0065nds A>(x)", 1260)]
+
 private def conditionalTypeInputs : List String :=
   ["f<A extends B ? T : U>(x)", "f<A extends F<T extends U ? V : W> ? X : Y>(x)",
    "f<A extends B ? T : ?>(x)", "f<A extends B! ? ?T : U?>(x)",
@@ -300,7 +310,9 @@ private def expressionCases : IO (Array Json) := do
         else
           compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
           typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
-          ["x as A extends B ? T : U", "x as T extends U ? A : B ? y : z",
+          inferInputs ++ ["x as infer U", "x as infer U ? y : z", "x as infer U extends V + y",
+           "x as T extends infer U extends A ? U : never", "x satisfies infer U extends V?",
+           "x as A extends B ? T : U", "x as T extends U ? A : B ? y : z",
            "x satisfies A extends B ? T : U ?? y", "f?.<A extends B ? T : U>(x)",
            "x as A extends B ? T : U + y",
            "x as *", "x as ?T", "x as ??T", "x as ???T", "x as !T[]", "x satisfies ?A | B",
@@ -430,7 +442,9 @@ private def expressionCases : IO (Array Json) := do
 
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
-  let typed := [("x as A extends", 1110), ("x as A extends B /*🍐*/", 1005),
+  let typed := [("x as infer /*🍐*/", 1003), ("x as infer U extends", 1110),
+                ("x satisfies infer #x", 18016), ("x as inf\\u0065r T", 1260), ("f?.<infer>(x)", 1003),
+                ("x as A extends", 1110), ("x as A extends B /*🍐*/", 1005),
                 ("x as A extends B ? T /*🍐*/", 1005), ("x as A extends B ? T : /*🍐*/", 1110),
                 ("x as A ext\\u0065nds B ? T : U", 1260),
                 ("x as !", 1110), ("x as ? /*🍐*/", 1110), ("x as ??", 1110), ("x as ?:", 1110),
@@ -497,7 +511,7 @@ private def expressionErrors : IO (Array Json) := do
          ("<n\\u0075mber>x", 1260), ("<T.#x>x", 1003), ("<T>/x", 1161), ("<0x >x", 1125), ("<T>'x", 1002)]
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
         members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed ++
-        compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors ++ typeQueryErrors ++
+        compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors ++ typeQueryErrors ++ inferErrors ++
         typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -687,6 +701,16 @@ private def typeCases : IO (Array Json) := do
                    "? /*🍐*/ \n T", "!\nT", "(?)", "F<?, ?,>", "F<F<?>>", "A[? | B]", "?T?", "? if"]
   let prefixErrors := ["?", "!", "??", "?:", "A[?]", "?&", "?|", "??=", "**=", "???=",
                        "? /*🍐*/", "! /*π*/"].map (·, 1110)
+  let inferred :=
+    ["infer U", "infer U extends A", "infer U extends A ? X : Y", "infer U extends V?",
+     "infer U extends T? ? X : Y", "infer U\nextends V", "infer \\u0055", "infer number",
+     "keyof infer U", "(infer U)[]", "infer /*🍐*/ 𐐀 extends /*π*/ keyof U",
+     "T extends infer X ? X : never", "T extends infer U extends A ? U : never",
+     "T extends infer U extends A | keyof V ? U : never", "T extends infer U\nextends V ? X : Y",
+     "T extends (infer U extends A ? X : Y) ? R : S", "T extends infer U extends infer V extends A ? X : Y",
+     "infer U extends (A extends B ? X : Y)", "T extends F<infer U extends V ? X : Y> ? R : S"]
+  let badInfer := [("infer", 1003), ("infer const", 1359), ("infer #x", 18016), ("infer U extends", 1110),
+                   ("inf\\u0065r U", 1260), ("infer U ext\\u0065nds A", 1260), ("infer extends A", 1359)]
   let conditionals :=
     ["A extends B ? X : Y", "A | B extends C & D ? X | Y : X & Y",
      "A extends keyof F<B extends C ? D : E> & (G extends H ? J : K) | L[M extends N ? P : Q] ? R : S",
@@ -733,7 +757,7 @@ private def typeCases : IO (Array Json) := do
     for (before, after, ctx, tests) in
         [("let x:", ";", root,
           (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups ++ operators ++ queries ++
-            suffixes ++ prefixes ++ conditionals).map (·, 0) ++ errors ++ missing ++ brackets ++
+            suffixes ++ prefixes ++ conditionals ++ inferred).map (·, 0) ++ badInfer ++ errors ++ missing ++ brackets ++
             groupedStarts ++ operands ++ escaped ++ queryErrors ++ suffixErrors ++ prefixErrors ++ conditionalErrors),
          ("let x:", "\n!b;", root, [("T", 0)]),
          ("let x:", " /*🍐\n*/ !b;", root, [("T", 0)]),
@@ -753,7 +777,8 @@ private def typeCases : IO (Array Json) := do
            ("T<((await)),(yield)>", 0), ("T[(yield)][((await))]", 0), ("keyof await[yield][]", 0),
            ("readonly yield | keyof await", 0), ("typeof await.yield<await, yield>", 0),
            ("keyof typeof yield.await[]", 0), ("await![]?", 0), ("yield[await?]!", 0),
-           ("?await", 0), ("!yield", 0), ("await extends keyof yield ? yield : await", 0)])] do
+           ("?await", 0), ("!yield", 0), ("await extends keyof yield ? yield : await", 0),
+           ("infer yield extends await", 0), ("T extends infer await extends yield ? yield : await", 0)])] do
       for (input, code) in tests do
         let name := s!"type{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>
@@ -806,9 +831,10 @@ private def expressionTypeCases : IO (Array Json) := do
                  ("f<(1,T>(x)", 1005)]
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
-    let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs
+    let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs ++ inferInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
       typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
+      ["f<infer U>+x", "f<infer const>(x)", "f<infer U\nextends V ? X : Y>(x)"] ++
       ["f<T.X[Y]>(x)", "f<T.<U>>(x)", "f<typeof X!>(x)", "f<A extends typeof X ? T : U>(x)",
        "f<A extends B ? ?X : U>(x)", "f<A extends B ? typeof X.y : U>(x)", "f<typeof !x>(x)",
        "f<T.>+x", "f<typeof !>+x", "f<A extends B. ? X : Y>+x", "f<T. + y>(x)"] ++
@@ -823,7 +849,7 @@ private def expressionTypeCases : IO (Array Json) := do
        if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
     for (text, code) in inputs.map (·, 0) ++ errors ++ compositeTypeErrors ++ postfixTypeErrors ++
         typeOperatorErrors ++ typeQueryErrors ++ typeSuffixErrors ++ typePrefixErrors ++
-        conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors do
+        conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors ++ inferErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"

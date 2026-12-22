@@ -59,8 +59,8 @@ theorem conditionalSeparator_hit {kind : TokenKind} (strict : ctx.flags.typeProb
   obtain ⟨t, h, _⟩ := eval_map_hit.mp hit
   exact ⟨t, requiredRight_hit h⟩
 
-theorem conditionalOperand_strict (strict : ctx.flags.typeProbe = false) (scope : Scope) :
-    eval src call ctx pos (conditionalOperand scope) = call .type (ctx.enter scope) pos := by
+theorem conditionalOperand_strict {r : Rule} (strict : ctx.flags.typeProbe = false) (scope : Scope) :
+    eval src call ctx pos (conditionalOperand (r := r) scope) = call .type (ctx.enter scope) pos := by
   simp [conditionalOperand, missingTypeAt, eval, strict]
 
 theorem conditionalTail_hit (strict : ctx.flags.typeProbe = false)
