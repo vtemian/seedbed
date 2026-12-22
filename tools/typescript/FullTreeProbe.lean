@@ -2061,7 +2061,7 @@ private def nameCases : IO (Array Json) := do
               pure (← treeJson src (site.node value), tr.tokens)
           let trace := tokens.map fun t => (t.goal.name, t.row)
           cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
-            ("context", .str context), ("rule", .str rule), ("word", .str word),
+            ("context", .str context), ("rule", .str rule), ("word", .str word), ("pos", toJson pos),
             ("tree", tree), ("trace", toJson trace)])
   return cases
 

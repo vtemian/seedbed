@@ -13,6 +13,7 @@ import { moduleMarks } from './module_marks.mjs'
 import { namespaceMarks } from './namespace.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 import { comparePragmas } from './pragma.mjs'
+import { compareRows } from './rules.mjs'
 import { compareTrace, jsxGoal, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { compareSourceFiles } from './source_files.mjs'
@@ -2995,7 +2996,8 @@ for (const { name, text, rule, label, tree, trace, indicator } of atoms) {
 assert.equal(missingAtoms.size, 0, `Missing atom comparisons for ${[...missingAtoms].join(', ')}`)
 
 const coverage = new Map()
-for (const { name, text, context, rule, word, tree, trace } of names) {
+const rustNames = []
+for (const { name, text, context, rule, word, pos, tree, trace } of names) {
   const file = parse(name, text)
   const [fn] = file.statements
   assert.ok(ts.isFunctionDeclaration(fn) && fn.body, text)
@@ -3007,7 +3009,13 @@ for (const { name, text, context, rule, word, tree, trace } of names) {
   const node = stmt && select(stmt)
   const hit = !file.parseDiagnostics.length && node?.kind === (privateName ? k.PrivateIdentifier : k.Identifier)
   if (privateName) assert.ok(hit, text)
+  else {
+    const mode = file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+    const input = [mode, `full/${rule}/${context}`, pos, ...Buffer.from(text)].join(' ')
+    rustNames.push({ label: `${name} ${rule} at ${pos}`, input, tree, trace })
+  }
   if (hit) {
+    assert.equal(sourceView(file).offset(node.pos), pos, text)
     assert.equal(sourceView(file).raw(node), word, text)
     compareLeaf(file, node, tree, trace)
   } else {
@@ -3020,6 +3028,8 @@ for (const { name, text, context, rule, word, tree, trace } of names) {
     coverage.get(key).set(word, hit)
   }
 }
+compareRows(rustNames)
+console.log(`Matched ${rustNames.length} full name rule calls across Rust, Lean and TypeScript`)
 for (const mode of [ts.ScriptKind.TS, ts.ScriptKind.TSX]) {
   for (const [context, flags] of functions) {
     assert.ok(coverage.has([mode, context, 'private_name'].join('.')), `Missing private names in ${context}`)

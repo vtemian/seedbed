@@ -1,3 +1,6 @@
+#[path = "tree/full.rs"]
+mod full;
+
 use std::fmt::Write;
 use std::io;
 
@@ -46,32 +49,39 @@ struct Fields<'a> {
     arena: &'a Arena,
 }
 
+fn spelling(src: &[u8], span: Span) -> io::Result<String> {
+    let bytes = src
+        .get(span.start..span.stop)
+        .ok_or(io::ErrorKind::InvalidData)?;
+    quote(str::from_utf8(bytes).map_err(io::Error::other)?)
+}
+
+fn identifier_value(src: &[u8], span: Span) -> io::Result<String> {
+    let mut value = String::new();
+    let mut pos = span.start;
+    if pos == span.stop {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    while pos < span.stop {
+        let unit = replay_unit(src, pos, span.stop).ok_or(io::ErrorKind::InvalidData)?;
+        if unit.next <= pos || unit.next > span.stop {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        value.push(char::from_u32(unit.value).ok_or(io::ErrorKind::InvalidData)?);
+        pos = unit.next;
+    }
+    quote(&value)
+}
+
 impl Fields<'_> {
     fn spelling(&self, span: Span) -> io::Result<String> {
-        let bytes = self
-            .src
-            .get(span.start..span.stop)
-            .ok_or(io::ErrorKind::InvalidData)?;
-        let text = quote(str::from_utf8(bytes).map_err(io::Error::other)?)?;
+        let text = spelling(self.src, span)?;
         Ok(format!(r#"["spelling",{text}]"#))
     }
 
     fn identifier(&self, span: Span) -> io::Result<String> {
         let text = self.spelling(span)?;
-        let mut value = String::new();
-        let mut pos = span.start;
-        if pos == span.stop {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        while pos < span.stop {
-            let unit = replay_unit(self.src, pos, span.stop).ok_or(io::ErrorKind::InvalidData)?;
-            if unit.next <= pos || unit.next > span.stop {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-            value.push(char::from_u32(unit.value).ok_or(io::ErrorKind::InvalidData)?);
-            pos = unit.next;
-        }
-        let value = quote(&value)?;
+        let value = identifier_value(self.src, span)?;
         Ok(format!(r#"{text},["value",{value}]"#))
     }
 
@@ -446,6 +456,9 @@ fn run_file(src: &[u8], mode: Mode, checked: bool) -> io::Result<String> {
 }
 
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
+    if let Some(request) = rule.strip_prefix("full/") {
+        return full::rule_row(src, pos, mode, request);
+    }
     if matches!(rule, "run_file" | "run_checks") {
         if pos != 0 {
             return Err(io::ErrorKind::InvalidInput.into());
