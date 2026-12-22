@@ -289,13 +289,12 @@ pub mod AtomicReplay
 pub mod OperandReplay
 pub mod SeparatedReplay
 pub mod UnionReplay
+pub mod Cursor
 pub mod Tracking
 pub mod Transitions
 pub mod GrowthAt
-pub mod Growth
 pub mod SequenceGrowth
 pub mod BinaryGrowth
-pub mod TokenGrowth
 pub mod AssignmentGrowth
 pub mod StatementGrowth
 pub mod FlowGrowth
@@ -330,7 +329,6 @@ pub mod TupleGrowth
 pub mod ReferenceGrowth
 pub mod AtomicGrowth
 pub mod UnionGrowth
-pub mod Cursor
 pub mod RunGrowth
 pub mod RunReplay
 pub mod FileReplay

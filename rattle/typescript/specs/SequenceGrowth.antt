@@ -1,11 +1,12 @@
 from RattleGenerated.Prelude use ℕ, Bool, false, Ok, inl, inr, refl, ◌≡◌
+mod SequenceGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use seq, operand
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, compose
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, compose
 from Rattle.seedbed_typescript.specs.ExpressionRules use first, pair, done, missing, rejected, stalled
 
-pub from Rattle.seedbed_typescript.specs.Transitions false use emit, root
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root
 
 pub sequence : {cap : ℕ} {full : Bool} {a b : Parser} {r : Step} →
     GoalStep cap (seq full a b r)

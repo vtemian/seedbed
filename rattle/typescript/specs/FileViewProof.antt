@@ -1,9 +1,9 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, length, None, Ok, Err, [], ◌∷◌, ◌++◌, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, length, None, Ok, Err, [], ◌∷◌, ◌++◌, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tree use File as Valid, Preserves
 from Rattle.seedbed_typescript.specs.File use Initial, End, Complete, Output, Verdict
 from Rattle.seedbed_typescript.specs.FileRules use Parse
-from Rattle.seedbed_typescript.specs.RunGrowth use file as growth
+from Rattle.seedbed_typescript.specs.RunGrowth true use file as growth
 from Rattle.seedbed_typescript.specs.FileProof use exact
 from Rattle.seedbed_typescript.specs.VerdictProof use Correct
 from Rattle.seedbed_typescript.specs.Forest use Forest, Layout, layout, View, Means, nil, add, empty, snoc, unique
@@ -77,7 +77,7 @@ raw {xs = xs} (a, b, Ok _, origin, (p, pre, end), report) =
     let clean : b.error ≡ None = grind only (report) in
     let closed : Closed a p xs = grind only (origin.6, end.2, nodes, with_elements) in
     let built = growth {cap = 256} {a = a} {b = b} (p, pre, end) in
-    let forest : Forest xs 0 (length xs) = grind only (built.1, nodes, origin.6, with_elements) in
+    let forest : Forest xs 0 (length xs) = grind only (built.0.1, nodes, origin.6, with_elements) in
     let rows = layout forest in
     let before = prefix rows pre (preserve {a = a} {p = p} closed) in
     let full = assemble {a = a} {p = p} {v = before.0} closed (grind only (before.2, origin.6, with_elements)) in

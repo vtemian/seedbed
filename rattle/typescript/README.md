@@ -2335,8 +2335,7 @@ places EOF at the source length. A move preserves these bounds and the
 source length and never decreases the preceding end. The local lemmas
 cover ordinary transitions, bounded resets, splitting a shift and rescanning
 a greater-than operator. Extending an equals suffix by two bytes instead
-of one broke the rescan bound. These lemmas still need to be propagated
-through the recursive grammar.
+of one broke the rescan bound.
 
 For ordinary lookahead, the invariant records a scan from the preceding
 end. The `agree` lemma identifies its kind and both offsets with any
@@ -2350,7 +2349,19 @@ apply to successful steps with a valid starting cursor.
 boundary. [Transitions](specs/Transitions.antt) proves the same primitives
 for two obligations. The first is forest growth, and the second adds
 preservation of the cursor invariant. This lets both proofs share the
-same composition and node construction steps.
+same composition and node construction steps. The induction in
+[RunGrowth](specs/RunGrowth.antt) now gives both results for all 53
+successful cases at any depth limit. The prefix theorem carries them up
+to the lookahead before EOF. The file theorem includes the final advance
+and root. The cursor result assumes a valid entry point. The row result
+needs no such assumption.
+
+This distinction matters for punctuation and speculative parses. Treating
+a loop separator or an `extends` keyword as a no-op failed the cursor proof.
+The parser reads an expression constraint into a temporary arena, parses
+the default and then copies the temporary rows. The cursor proof follows
+the read order. The tree proof follows the copy order. Omitting the first
+read failed verification.
 
 For [binary expressions](specs/BinaryGrowth.antt), the same rows can
 have a different lookahead after rescanning. Treating that rescan as
