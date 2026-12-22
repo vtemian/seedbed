@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+pub from Rattle.seedbed_typescript.specs.Fields use Direct, final-row, earlier
+from Rattle.seedbed_typescript.specs.Fields use join, single, direct-split
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.FlowFields use Shape, Arm, simple, choice, repeat
+from Rattle.seedbed_typescript.specs.BodyFields use Test
+
+arm : {cap : ℕ} {s : List ℕ} {v body : View} → Arm cap s body → Direct v body → Arm cap s v
+arm d hit = rw (single (rw d.3.3 at hit)) (rw (← d.3.3) d)
+
+exclude : {cap k start stop : ℕ} {kids cond : View} → Statement k → Test cap cond →
+    ¬ (Direct (add nil k start stop kids) cond)
+exclude ok d hit =
+    let eq = single (rw d.2.3 at hit) in
+    grind only (eq, ok, d.2.2)
+
+pub body : {cap code k start stop : ℕ} {s : List ℕ} {kids fields : View} →
+    Statement k → Shape cap s code fields → Direct (add nil k start stop kids) fields →
+    Arm cap s (add nil k start stop kids)
+body {cap} ok (simple {cond = test} {body = branch} _ d a) hit =
+    elim (direct-split test branch hit) [
+      | inl bad ↦ absurd (exclude {cap = cap} ok d bad)
+      | inr good ↦ arm {cap = cap} a good
+    ]
+body {cap} ok (choice {cond = test} {left} {right} d a b) hit =
+    elim (direct-split test (join left right) hit) [
+      | inl bad ↦ absurd (exclude {cap = cap} ok d bad)
+      | inr good ↦ elim (direct-split left right good) [
+          | inl l ↦ arm {cap = cap} a l
+          | inr r ↦ arm {cap = cap} b r
+        ]
+    ]
+body {cap} ok (repeat {body = branch} {cond = test} a d) hit =
+    elim (direct-split branch test hit) [
+      | inl good ↦ arm {cap = cap} a good
+      | inr bad ↦ absurd (exclude {cap = cap} ok d bad)
+    ]

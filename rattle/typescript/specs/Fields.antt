@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, List, length, [], refl, ◌≡◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use ℕ, List, inl, inr, ◌⊎◌, length, [], refl, ◌≡◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, last, Span, Skip
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil, layout, unique
@@ -95,3 +95,23 @@ separate {start = start} {stop} {i} {j} {xs = xs} {ys} x y h =
 pub kind : (a b : Parser) (k : ℕ) (kids : View) → Builds a b k kids → (last b).kind ≡ k
 kind a b k kids rows =
     grind only (branch k a.token.start b.end kids a.nodes, rows, with_elements)
+
+pub data Direct (v : View) : View → Type 0 where
+    final-row : {pre kids : View} {k start stop : ℕ} → v ≡ add nil k start stop kids →
+        Direct v (add pre k start stop kids)
+    earlier : {pre kids : View} {k start stop : ℕ} → Direct v pre → Direct v (add pre k start stop kids)
+
+pub single : {v kids : View} {k start stop : ℕ} →
+    Direct v (add nil k start stop kids) → v ≡ add nil k start stop kids
+single (final-row h) = h
+single (earlier bad) = elim bad [ ]
+
+pub direct-split : {v : View} (a b : View) → Direct v (join a b) → Direct v a ⊎ Direct v b
+unfolding join
+direct-split _ nil hit = inl hit
+direct-split a (add b _ _ _ _) (final-row h) = inr (final-row h)
+direct-split a (add b _ _ _ _) (earlier hit) =
+    elim (direct-split a b hit) [
+      | inl left ↦ inl left
+      | inr right ↦ inr (earlier right)
+    ]
