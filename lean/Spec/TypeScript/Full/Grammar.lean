@@ -1,6 +1,7 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.AccessorSignature
 import Spec.TypeScript.Full.Rules.Array
+import Spec.TypeScript.Full.Rules.AttributeEntry
 import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
@@ -146,6 +147,7 @@ def grammar : Grammar Value
   | .tagged_template_span => some taggedTemplateSpan
   | .template_literal_type => some templateLiteralType
   | .template_type_span => some templateTypeSpan
+  | .attribute_entry => some attributeEntry
   | .array_literal => some arrayLiteral
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
@@ -195,7 +197,7 @@ def grammar : Grammar Value
 
 def ranks : Ranks where
   rank := fun
-    | .entity_name => 2
+    | .entity_name | .attribute_entry => 2
     | .type_reference => 3
     | .primary_type => 4
     | .postfix_type => 5

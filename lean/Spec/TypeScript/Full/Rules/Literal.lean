@@ -23,8 +23,11 @@ def numericLeaf {r} (label : Alternative r) : Leaf r :=
 def bigintLeaf {r} (label : Alternative r) : Leaf r :=
   ⟨label, .bigIntLiteral, .bigIntLiteral, fun _ => .derived .nil⟩
 
+def stringFields (t : Token) : Fields Node Kind.stringLiteral.layout :=
+  .derived (.derived (.flag t.flags.braced .nil))
+
 def stringLeaf {r} (label : Alternative r) : Leaf r :=
-  ⟨label, .stringLiteral, .stringLiteral, fun t => .derived (.derived (.flag t.flags.braced .nil))⟩
+  ⟨label, .stringLiteral, .stringLiteral, stringFields⟩
 
 def ordinaryLiterals : List (Leaf .literal) :=
   [⟨⟨"null", by decide⟩, .kwNull, .nullKeyword, fun _ => .nil⟩,
