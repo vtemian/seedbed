@@ -15,20 +15,23 @@ pub argument : (loc : ℕ) (p : Parser) (err : Diagnostic) {x y : Diagnostic} �
     ArgumentError loc p err x → ArgumentError loc p err y → x ≡ y
 argument _ p err l u =
     let k = p.token.kind in
-    let probe = err.code ≡ 1005 × ((k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)) in
+    let probe = jsx.Recoverable err.code k in
     let cases : probe ⊎ ¬ probe = grind in
     elim cases [
       | inr n ↦ grind only (l.0 n, u.0 n)
       | inl h ↦
           let x = l.1 h in
           let y = u.1 h in
-          let eq = move.nth {p = p} x.1 y.1 in
-          let angle : (x.0 ≡ 32) ⊎ ¬ (x.0 ≡ 32) = grind in
+          let eq = move.nth {p = p} x.3 y.3 in
+          let mid = move.nth {p = p} x.4 y.4 in
+          let end = move.nth {p = p} x.5 y.5 in
+          let finish-tag = jsx.OpenEnd k x.0 x.1 x.2 in
+          let angle : finish-tag ⊎ ¬ finish-tag = grind in
           elim angle [
-            | inr n ↦ grind only (x.2 n, y.2 (rw (← eq) n))
+            | inr n ↦ grind only (x.6 n, y.6 (grind only (n, eq, mid, end)))
             | inl t ↦
-                let a = x.3 t in
-                let b = y.3 (rw (← eq) t) in
+                let a = x.7 t in
+                let b = y.7 (grind only (t, eq, mid, end)) in
                 grind only (terminal.quote-end a.1 b.1, a.2, b.2)
           ]
     ]

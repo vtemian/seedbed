@@ -186,6 +186,10 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const commaAngles = ['<,>>', '<,> >', '<,> > text', '<,> /*gap*/ >', '<,> >{x}', '<,>>>',
+      '<T,,>>', '<,,>>', '<,T>>', '<, string>>', '<, /*c*/ T> >', '<,> //c\n>',
+      '<,>/>;', '<,>;', '<,>', '<,>></A>', '<,T>', '<,T>/>', '<,,>/>', '<,T>></A>']
+    commaAngles.forEach((v, j) => example('comma-angle-' + j, 'const x = <A' + v, 1, '.tsx'))
     const lessSlash = ['x = a</b/;', 'x = a</b/.source;', 'const a = b</c/g;', 'x = a<// comment\nb;',
       'x = a </b/;', 'x = a</x/.test(b);', 'x = a</[a-z]/;', 'a</b/;', 'f(a</b/);', 'let x = (a</b/);']
     const comparison = ['x = a</*c*/ b;', 'x = a< /b/;', 'x = a<\n/b/.x;', 'x = a < /b/;']

@@ -527,10 +527,18 @@ fn closing_name(p: &mut Parser, fragment: bool, first: usize, last: usize) -> St
 fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
     ensures choice { jsx.ArgumentError name p.now error result }
 {
-    if error.code != 1005 || !is_name(p.kind()) {
+    if !(error.code == 1005 && is_name(p.kind())) && !(error.code == 1110 && p.at(COMMA)) {
         return error;
     }
-    if p.nth(1) != GREATER_THAN {
+    let first = p.nth(1);
+    let second = p.nth(2);
+    let third = p.nth(3);
+    if p.at(COMMA) {
+        if second != GREATER_THAN || (first != GREATER_THAN
+            && !((is_name(first) || first == COMMA) && third == GREATER_THAN)) {
+            return error;
+        }
+    } else if first != GREATER_THAN {
         return error;
     }
     if attribute_end(p.source, p.token.end, b'<') == p.source.len() {

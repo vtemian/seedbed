@@ -4,7 +4,7 @@ mod JsxHeadDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use enter, Expect, issue, mark, close
 from Rattle.seedbed_typescript.specs.Roots use Jsx
-from Rattle.seedbed_typescript.specs.JsxTokens use TagName, ArgumentError, unclosed, leave
+from Rattle.seedbed_typescript.specs.JsxTokens use TagName, Recoverable, OpenEnd, ArgumentError, unclosed, leave
 from Rattle.seedbed_typescript.specs.JsxRules cap use
     Start, Named, Head, fragment, named, HeadCalls, TagArguments, angle, bad-tag, bad-types, bad-attributes, self-closing
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, jsx-element
@@ -26,20 +26,23 @@ argument : (loc : ℕ) (p : Parser) (err : Diagnostic) → ¬ (err.code ≡ 2321
     (e : Diagnostic) × ArgumentError loc p err e × ¬ (e.code ≡ 2321)
 argument loc p err clear =
     let k = p.token.kind in
-    let probe = err.code ≡ 1005 × ((k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)) in
+    let probe = Recoverable err.code k in
     let cases : probe ⊎ ¬ probe = grind only (clear) in
     elim cases [
       | inr miss ↦ (err, (λ _. refl, λ bad. absurd (miss bad)), clear)
       | inl hit ↦
           let d = nth p 1 in
-          let choice : (d.0 ≡ 32) ⊎ ¬ (d.0 ≡ 32) = grind only (hit) in
+          let u = nth p 2 in
+          let v = nth p 3 in
+          let finish-tag = OpenEnd k d.0 u.0 v.0 in
+          let choice : finish-tag ⊎ ¬ finish-tag = grind only (hit) in
           elim choice [
-            | inr miss ↦ (err, (λ _. refl, λ _. (d.0, d.1, λ _. refl, λ bad. absurd (miss bad))), clear)
+            | inr miss ↦ (err, (λ _. refl, λ _. (d.0, u.0, v.0, d.1, u.1, v.1, λ _. refl, λ bad. absurd (miss bad))), clear)
             | inl ok ↦
                 let t = stop p.source.now p.token.end 60 in
                 let e = cond (eqb t.0 (length p.source.now)) (unclosed loc false) err in
                 (e, (λ bad. absurd (bad hit),
-                    λ _. (d.0, d.1, λ bad. absurd (bad ok), λ _. (t.0, t.1, refl))), grind only (clear))
+                    λ _. (d.0, u.0, v.0, d.1, u.1, v.1, λ bad. absurd (bad ok), λ _. (t.0, t.1, refl))), grind only (clear))
           ]
     ]
 

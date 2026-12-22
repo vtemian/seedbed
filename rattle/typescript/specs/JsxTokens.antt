@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, eqb, ◌||◌, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape, Decoded
 from Rattle.seedbed_typescript.specs.Lexeme use Wide
-from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Name
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
 from Prim.Native.Nat use ◌-◌
@@ -209,13 +209,22 @@ pub data ClosingName (fragment : Bool) (first last : ℕ) (a : Parser) : Parser 
     paired : {p b : Parser} → fragment ≡ false → Slash a p → TagName true p b (Ok tt) →
         Equivalent b first last (length p.nodes) → ClosingName fragment first last a b (Ok tt)
 
+abbrev pub Recoverable : ℕ → ℕ → Type 0
+Recoverable code k = (code ≡ 1005 × Name k) ⊎ (code ≡ 1110 × k ≡ 28)
+
+abbrev pub OpenEnd : ℕ → ℕ → ℕ → ℕ → Type 0
+OpenEnd k t u v =
+    (¬ (k ≡ 28) × t ≡ 32) ⊎
+    (k ≡ 28 × u ≡ 32 × ((t ≡ 32) ⊎ (((t ≡ 28) ⊎ Name t) × v ≡ 32)))
+
 abbrev pub ArgumentError : ℕ → Parser → Diagnostic → Diagnostic → Type 0
 ArgumentError loc p err answer =
     let k = p.token.kind in
-    let probe = err.code ≡ 1005 × ((k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)) in
+    let probe = Recoverable err.code k in
     (¬ probe → answer ≡ err) ×
-    (probe → (t : ℕ) × Nth p 1 t × (¬ (t ≡ 32) → answer ≡ err) ×
-        (t ≡ 32 → (i : ℕ) × AttributeEnd p.source.now p.token.end 60 i ×
+    (probe → (t u v : ℕ) × Nth p 1 t × Nth p 2 u × Nth p 3 v ×
+        (¬ (OpenEnd k t u v) → answer ≡ err) ×
+        (OpenEnd k t u v → (i : ℕ) × AttributeEnd p.source.now p.token.end 60 i ×
             answer ≡ cond (eqb i (length p.source.now)) (unclosed loc false) err))
 
 abbrev pub leave : Parser → Parser
