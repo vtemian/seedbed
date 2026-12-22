@@ -51,11 +51,16 @@ def doWhileTerminator : Body .do_while_terminator Terminator :=
 
 def forSeparator : Body .for_separator Terminator := written ⟨"explicit", by decide⟩
 
+def typeMemberTerminator : Body .type_member_terminator Terminator :=
+  .choice (.tag ⟨"comma", by decide⟩ (.map (fun t => .written t.span) (.tok .normal .comma)))
+    (.tag ⟨"semicolon", by decide⟩ (.ref .terminator))
+
 def grammar : Grammar Value
   | .terminator => some terminator
   | .automatic_semicolon => some automaticSemicolon
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
+  | .type_member_terminator => some typeMemberTerminator
   | .type => some typeRule
   | .function_type => some functionType
   | .constructor_type => some constructorType
@@ -182,7 +187,7 @@ def ranks : Ranks where
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
     | .type_predicate | .modifier_list | .function_type | .decorator_list => 1
-    | .type_parameter | .parameter => 2
+    | .type_parameter | .parameter | .type_member_terminator => 2
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2
@@ -205,7 +210,7 @@ def ranks : Ranks where
     | .array_elements | .template_span | .tagged_template_span => 19
     | _ => 0
   strict := fun
-    | .terminator | .automatic_semicolon | .do_while_terminator => false
+    | .terminator | .automatic_semicolon | .do_while_terminator | .type_member_terminator => false
     | .array_elements | .property_list => false
     | _ => true
   levels := 20

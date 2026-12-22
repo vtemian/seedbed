@@ -43,6 +43,36 @@ theorem run_terminator (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t) :
       terminationReply, termination]
     rfl
 
+def typeMemberReply (pos : Nat) (next : Token) : Reply Terminator :=
+  if next.kind = .comma then
+    .hit (.written next.span) next.span.stop
+      ⟨[next], [⟨.type_member_terminator, "comma", pos, next.span.stop⟩]⟩
+  else markReply .type_member_terminator "semicolon" pos (terminationReply .statement pos next)
+
+theorem run_type_member_terminator (d : Nat) :
+    run grammar src (d + 3) .type_member_terminator ctx pos =
+      match scan src pos .normal ctx.mode with
+      | .error e => .fail (.lexical e)
+      | .ok next => typeMemberReply pos next := by
+  change eval src (run grammar src (d + 2)) ctx pos typeMemberTerminator = _
+  rw [typeMemberTerminator, eval_choice, eval_tag, ite_eq_left (by rfl),
+    eval_tag, ite_eq_left (by rfl), eval_ref]
+  cases hs : scan src pos .normal ctx.mode with
+  | error => simp [eval, hs, markReply, choiceReply]
+  | ok next =>
+    rw [run_terminator d hs]
+    by_cases hk : next.kind = .comma <;>
+      simp [eval, hs, hk, typeMemberReply, markReply, choiceReply]
+
+theorem type_member_terminator_exact {depth : Nat}
+    (h : run grammar src depth .type_member_terminator ctx pos ≠ .fail .exhausted) :
+    run grammar src depth .type_member_terminator ctx pos =
+      match scan src pos .normal ctx.mode with
+      | .error e => .fail (.lexical e)
+      | .ok next => typeMemberReply pos next := by
+  rw [← run_type_member_terminator depth]
+  exact (run_mono (Nat.le_add_right _ 3) h).symm
+
 theorem run_for_separator (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t) :
     run grammar src (d + 1) .for_separator ctx pos = terminationReply .forHeader pos t := by
   change eval src (run grammar src d) ctx pos forSeparator = _

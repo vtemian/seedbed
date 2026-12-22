@@ -20,15 +20,20 @@ private def probe (input : String) : IO String := do
   let [dialect, location, offset, text] := input.splitOn "|"
     | throw (IO.userError "Expected mode|site|pos|text")
   let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
-  let some site := parseSite location | throw (IO.userError s!"Unknown semicolon site {location}")
   let some pos := decimal offset | throw (IO.userError s!"Invalid byte offset {offset}")
   let src := Spec.Lexical.utf8_text text
   match scan src pos .normal mode with
   | .error e => throw (IO.userError s!"Lexical error {repr e.kind} at byte {e.offset}")
   | .ok token =>
-    let result := Full.runTermination src (.root mode) pos (Full.ranks.fuel src) site
-    unless result == Full.terminationReply site pos token do
-      throw (IO.userError s!"Terminator mismatch for {repr site} at byte {pos}")
+    let depth := Full.ranks.fuel src
+    let (result, expected) ← if location == "typeMember" then
+        pure (Initial.run Full.grammar src depth .type_member_terminator (.root mode) pos,
+          Full.typeMemberReply pos token)
+      else do
+        let some site := parseSite location | throw (IO.userError s!"Unknown terminator site {location}")
+        pure (Full.runTermination src (.root mode) pos depth site, Full.terminationReply site pos token)
+    unless result == expected do
+      throw (IO.userError s!"Terminator mismatch for {location} at byte {pos}")
     match result with
     | .hit (.written span) _ _ => return s!"written@{span.start}:{span.stop}"
     | .hit (.inserted atPos _) _ _ => return s!"inserted@{atPos}"

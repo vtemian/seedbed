@@ -17,19 +17,32 @@ for (const mode of ['ts', 'tsx']) {
     assert.deepEqual(errors, missing ? [[1005, ts.skipTrivia(text, head.length), "';' expected."]] : [], text)
     const first = file.statements[0]
     const block = ts.isFunctionDeclaration(first) ? first.body : first
-    const node = ts.isBlock(block) ? block.statements[0] : block
+    const members = site === 'typeMember' ? (first.type ?? first).members : undefined
+    const node = members ? members[0] : ts.isBlock(block) ? block.statements[0] : block
     assert.equal(ts.isDoStatement(node), site === 'doWhile', text)
     assert.equal(ts.isForStatement(node), site === 'forHeader', text)
-    const semi = node.getChildren(file).find(t => t.kind === k.SemicolonToken && t.pos === head.length)
-    if (site === 'forHeader') {
+    const children = node.getChildren(file)
+    const token = children.find(t => t.pos === head.length &&
+      (t.kind === k.SemicolonToken || (members && t.kind === k.CommaToken)))
+    if (members) {
+      const start = ts.skipTrivia(text, head.length)
+      const written = text[start] === ',' || text[start] === ';'
+      const end = written ? start + 1 : head.length
+      assert.deepEqual([node.pos, node.end], [members.pos, end], text)
+      assert.equal((node.type ?? children.find(t => t.kind === k.CloseParenToken)).end, head.length, text)
+      assert.equal(Boolean(token), written, text)
+      if (token) assert.deepEqual([token.kind, token.getStart(file), token.end],
+        [text[start] === ',' ? k.CommaToken : k.SemicolonToken, start, end], text)
+      if (members.length > 1) assert.equal(members[1].pos, end, text)
+    } else if (site === 'forHeader') {
       assert.ok(node.initializer.end === head.length || node.condition.end === head.length, text)
-      assert.equal(Boolean(semi), !missing, text)
+      assert.equal(Boolean(token), !missing, text)
     } else {
-      assert.equal(node.end, semi?.end ?? head.length, text)
+      assert.equal(node.end, token?.end ?? head.length, text)
       if (ts.isExpressionStatement(node)) assert.equal(node.expression.end, head.length, text)
     }
-    if (missing) assert.ok(!semi, text)
-    const expected = semi ? 'written@' + view.span(semi).join(':') : missing ? 'miss' : 'inserted@' + pos
+    if (missing) assert.ok(!token, text)
+    const expected = token ? 'written@' + view.span(token).join(':') : missing ? 'miss' : 'inserted@' + pos
     cases.push({ input, expected })
     return file
   }
@@ -58,6 +71,15 @@ for (const mode of ['ts', 'tsx']) {
     probe('for (π; y', gap + 'z) {}', 'forHeader', true)
   }
   for (const head of ['for (π', 'for (π; y']) probe(head, '', 'forHeader', true)
+
+  for (const head of ['type A = { /*🍐*/ (): T', 'interface A { new(x: π)']) {
+    for (const tail of ['}', ' /*🍐*/ }', ',}', ' /*π*/ ;}']) probe(head, tail, 'typeMember')
+    probe(head, ' /*🍐*/ new() }', 'typeMember', true)
+    for (const gap of ['\n', ' /*🍐\n*/ ', ' //π\r\n']) {
+      probe(head, gap + 'm(): U }', 'typeMember')
+      for (const token of [',', ';']) probe(head, gap + token + ' new() }', 'typeMember')
+    }
+  }
 
   for (const [head, kind] of [
     ['a\n(b)', k.CallExpression], ['a\n[b]', k.ElementAccessExpression], ['a\n/hi/g', k.BinaryExpression],
@@ -89,4 +111,4 @@ const lines = output.split(/\r?\n/)
 assert.equal(lines.pop(), '', 'Missing final newline')
 assert.equal(lines.length, cases.length, 'Terminator decision count')
 for (const [i, { input, expected }] of cases.entries()) assert.equal(lines[i], expected, JSON.stringify(input))
-console.log('Lean and TypeScript agree on ' + cases.length + ' semicolon decisions')
+console.log('Lean and TypeScript agree on ' + cases.length + ' terminator decisions')

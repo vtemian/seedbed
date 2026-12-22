@@ -1594,6 +1594,12 @@ preceding line break, including one in a block comment. After `do … while`,
 `do_while_terminator` also allows a same-line omission. Both `for_separator`
 positions in a classic `for` header require a written semicolon.
 
+`type_member_terminator` takes a comma before trying `terminator`.
+In `type F = { ()\n, new(): F }` the first signature includes the comma
+and its leading line break. Without the comma the signature ends at
+the closing parenthesis and the next member owns the line break.
+`Full.typeMemberReply` records the token and the nested marks in each case.
+
 The comparison supplies the byte where the enclosing production finishes
 its operand. It checks the grammar's result against the compiler's statement
 or delimiter boundaries. `Full.termination_exact` proves that every non-exhausted

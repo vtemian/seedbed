@@ -56,4 +56,28 @@ example : statement "x" .ts 1 = .fail .exhausted := by decide +kernel
 example : run grammar [] 2 .do_while_terminator (.root .tsx) 0 = .fail .exhausted := by
   decide +kernel
 
+private def afterMember (text : String) : Reply Terminator :=
+  run grammar (Initial.ascii text) 3 .type_member_terminator (.root .tsx) 1
+
+example : afterMember ")\n," =
+    .hit (.written ⟨2, 3⟩) 3
+      ⟨[⟨.comma, ⟨2, 3⟩, [⟨.lineTerminator, ⟨1, 2⟩⟩], .normal, .plain⟩],
+       [⟨.type_member_terminator, "comma", 1, 3⟩]⟩ := by decide +kernel
+
+example : afterMember ") ;" =
+    .hit (.written ⟨2, 3⟩) 3
+      ⟨[⟨.semicolon, ⟨2, 3⟩, [⟨.space, ⟨1, 2⟩⟩], .normal, .plain⟩],
+       [⟨.type_member_terminator, "semicolon", 1, 3⟩, ⟨.terminator, "explicit", 1, 3⟩]⟩ := by
+  decide +kernel
+
+private def insertedMember (reason : Initial.Insertion) (label : String) : Reply Terminator :=
+  .hit (.inserted 1 reason) 1
+    ⟨[], [⟨.type_member_terminator, "semicolon", 1, 1⟩, ⟨.terminator, "automatic", 1, 1⟩,
+      ⟨.automatic_semicolon, label, 1, 1⟩]⟩
+
+example : afterMember ")\n" = insertedMember .eof "eof" := by decide +kernel
+example : afterMember ")\n}" = insertedMember .closeBrace "close_brace" := by decide +kernel
+example : afterMember ")/*\n*/()" = insertedMember .lineBreak "line_break" := by decide +kernel
+example : afterMember ") ()" = .fail .miss := by decide +kernel
+
 end Spec.TypeScript.Full.TerminatorExamples
