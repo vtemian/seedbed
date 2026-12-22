@@ -2015,6 +2015,17 @@ def import_alias(target):
           })
 
 
+def node_shapes(target):
+    for fn, ty, model, proof, branches in (
+        ("shape_of", "Shape", "Classify", "shape_model", ("-in-Constant", "-in-JoinedStr")),
+        ("template_list", "Option<NodeList>", "Template", "template_model", ("-in-TemplateStr",)),
+    ):
+        signature = f"pub(super) fn {fn}(state: &Parser, id: NodeId) -> {ty}"
+        paths(target, "parser/action", fn, signature, "NodeShape", model, proof,
+              ("-then-index-len", *branches), ("state.now", "id"),
+              witnesses=("widen-index.result", "widen-index.ensures.model"), evidence="(grind with_elements)")
+
+
 def indexed_positions(target):
     signature = "pub(super) fn node_start(state: &Parser, id: NodeId) -> usize"
     paths(target, "parser/action", "node_start", signature, "NodeText", "Start", "node_start_model",
@@ -3061,7 +3072,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "ColdMemo", "NodeText", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
+               "Dotted", "ColdMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
@@ -3153,6 +3164,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)
+    node_shapes(target)
     field_positions(target)
     continuation(target)
     singletons(target)

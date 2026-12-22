@@ -2077,6 +2077,11 @@ node's complete range and for its start alone. The string parser's
 `token_start` and `token_end` instead index the token vector. Each
 position lookup returns zero for every out-of-bounds index.
 
+`linked/NodeShape.antt` uses that same arena lookup for `shape_of`
+and `template_list`. A constant uses the enclosing node's range and
+the literal's kind. Joined strings and template strings expose their
+own node lists. Invalid IDs give `Other` and `None` respectively.
+
 `linked/FieldPositions.antt` follows `last_token_end` to the preceding
 token or zero at the beginning. `stop_start` reads the current token
 for an ordinary replacement field. For a debug field it advances once

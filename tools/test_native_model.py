@@ -960,6 +960,20 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(fact in body, suffix in ("-in_err-list", ""))
             self.assertEqual("known.finish.ensures.model" in body, not suffix)
 
+    def test_node_shapes_cover_constant_joined_template_and_missing_ids(self):
+        original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(original)
+        native_model.node_shapes(self.root)
+        linked = self.source.read_text()
+        self.assertEqual(port_runtime.erase("parser/action", original).split(),
+                         port_runtime.erase("parser/action", linked).split())
+        self.assertIn("nodeshape.Classify state.now id result", linked)
+        self.assertIn("nodeshape.Template state.now id result", linked)
+        proof = self.lib.read_text()
+        for fn, branches in (("shape_of", ("-in-Constant", "-in-JoinedStr")), ("template_list", ("-in-TemplateStr",))):
+            for suffix in ("-then-index-len", *branches, ""):
+                self.assertIn(f"{fn}-returns{suffix}-clause-model known", proof)
+
     def test_position_reads_distinguish_node_ids_from_token_indices(self):
         names = ("parser/action", "parser/string")
         for name in names:
