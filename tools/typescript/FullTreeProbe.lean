@@ -2166,6 +2166,16 @@ private def sourceCases : IO (Array Json) := do
       cases := cases.push (← sourceCase s!"source{cases.size}.{ext}" text)
   return cases
 
+private def directSelfClosing : IO Json := do
+  let text := "<C<T>/>"
+  let src := Initial.ascii text
+  let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .jsx_self_closing_element
+      (.root .tsx) 0 | throw (IO.userError "Expected direct self-closing entry")
+  unless stop == src.length do throw (IO.userError "Unconsumed JSX bytes")
+  return .mkObj [("file", ← sourceCase "self.tsx" text), ("tree", ← treeJson src n),
+    ("trace", toJson (tr.tokens.map fun t => (t.goal.name, t.row))),
+    ("marks", toJson (tr.marks.map markJson))]
+
 private def readWitnesses : IO (Array Json) := do
   let mut rows := #[]
   for line in ← (← IO.getStdin).lines do
@@ -2177,7 +2187,8 @@ private def readWitnesses : IO (Array Json) := do
 
 def main (args : List String) : IO Unit := do
   if args == ["witnesses"] then
-    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← readWitnesses))]).compress
+    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← readWitnesses)),
+      ("self", ← directSelfClosing)]).compress
     return
   let sources ← sourceCases
   if args == ["files"] then

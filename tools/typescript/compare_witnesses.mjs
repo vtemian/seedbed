@@ -1,15 +1,34 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { fullFixtures } from './full_fixtures.mjs'
+import { projectFull } from './full_tree.mjs'
+import { parse, ts } from './oracle.mjs'
 import { compareSourceFile } from './source_files.mjs'
+
+function compareDirectSelfClosing({ file, tree, trace, marks }, layouts) {
+  compareSourceFile(file, layouts)
+  const source = parse(file.name, file.text)
+  const root = source.statements[0].expression
+  assert.ok(ts.isJsxSelfClosingElement(root))
+  const stop = Buffer.byteLength(file.text)
+  assert.deepEqual(projectFull(source, layouts, root), tree)
+  assert.deepEqual(file.trace.slice(0, -1), trace)
+  assert.deepEqual(marks[0], ['jsx_self_closing_element.tag', 0, stop])
+  const same = file.marks.findIndex(([id, start, end]) =>
+    id === 'jsx_element.tag' && start === 0 && end === stop)
+  assert.ok(same >= 0)
+  assert.ok(marks.slice(1).some(([id]) => id === 'jsx_opening_element.self_closing'))
+  assert.deepEqual(file.marks.slice(same + 1, same + marks.length), marks.slice(1))
+}
 
 export function compareWitnesses(files) {
   const input = files.map(({ path, text }) => [path, ...Buffer.from(text)].join(' ') + '\n').join('')
-  const { schema, sources } = JSON.parse(execFileSync('env', [
+  const { schema, sources, self } = JSON.parse(execFileSync('env', [
     '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
     'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean', 'witnesses',
   ], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 }))
   const layouts = new Map(schema)
+  compareDirectSelfClosing(self, layouts)
   assert.equal(sources.length, files.length)
   const errors = []
   let count = 0
