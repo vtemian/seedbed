@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.ArgumentReplay use list as arguments
 from Rattle.seedbed_typescript.specs.ItemReplay use body
 from Rattle.seedbed_typescript.specs.JsxTokens use Finish, child-failed, close-failed, closing
 from Rattle.seedbed_typescript.specs.JsxRules use Container, opening, vacant, ellipsis, absent, invalid, populated,
-    Value, braces, element, text, bad-value, Attribute, spread, bad-key, bare, initialized, Prefix, empty, append,
+    Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key, bare, initialized, Prefix, empty, append,
     Attributes, failed, blocked, done, Child, nested, interpolation, content, Forest, start, more, Children, eof,
     close-tag, child-error, text-eof, text-error, no-progress, Named, Head, fragment, named, Element, depth,
     angle, bad-tag, bad-types, bad-attributes, self-closing, bad-head, paired-element,
@@ -32,6 +32,8 @@ value : {lo hi : ℕ} {a b : Parser} {r : Step} →
 value h clear (braces test d) = let moved = container h clear d in (braces test moved.0, moved.1)
 value {a = a} {b} h clear (element test d root) =
     (element test (body {a = a} {b = b} h d) root, same clear)
+value {a = a} {b} h _ (adjacent test d root) =
+    (adjacent test (body {a = a} {b = b} h d) root, same tt)
 value _ _ (text test d) = (text test d, none)
 value _ _ (bad-value x y z err end) = (bad-value x y z err end, none)
 

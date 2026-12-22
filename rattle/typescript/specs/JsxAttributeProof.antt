@@ -3,6 +3,7 @@ mod JsxAttributeProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Expect
 from Rattle.seedbed_typescript.specs.JsxTokens use AttributeString, Stop, list-mark, TagName, Priority
+from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
 from Rattle.seedbed_typescript.specs.JsxRules cap use Value, Attribute, Prefix, Attributes
 from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, jsx-element, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
@@ -42,15 +43,28 @@ abbrev Bad : Parser → Parser → Step → Type 0
 Bad a b r = ¬ (a.token.kind ≡ 19) × ¬ (a.token.kind ≡ 30) × ¬ (a.token.kind ≡ 11) ×
     (e : Diagnostic) × Priority a 1145 e × b ≡ a × r ≡ Err e
 
+abbrev Result : Parser → Parser → Step → Step → Type 0
+Result a b raw r =
+    (raw ≡ Ok tt × Adjacent a b × r ≡ Err (overlap a)) ⊎
+    ((raw ≡ Ok tt → ¬ (Adjacent a b)) × r ≡ raw)
+
+unique : {a b : Parser} {t r s : Step} → Result a b t r → Result a b t s → r ≡ s
+unique (inl l) (inl u) = grind only (l.2, u.2)
+unique (inl l) (inr u) = absurd (u.0 l.0 l.1)
+unique (inr l) (inl u) = absurd (l.0 u.0 u.1)
+unique (inr l) (inr u) = grind only (l.1, u.1)
+
 abbrev ValuePlan : Clause
 ValuePlan mode a b r =
     (a.token.kind ≡ 19 × expr.Plan true false mode a b r) ⊎
-    (a.token.kind ≡ 30 × Evidence mode (jsx-element a b r)) ⊎
+    (a.token.kind ≡ 30 × (t : Step) × Evidence mode (jsx-element a b t) × Result a b t r) ⊎
     (a.token.kind ≡ 11 × AttributeString a b r) ⊎ Bad a b r
 
 value : Agrees ValuePlan
 value a b c r s (inl l) (inl u) = expr.agree true false a b c r s l.1 u.1
-value _ _ c _ s (inr (inl l)) (inr (inl u)) = l.1 c s u.1
+value a b c r s (inr (inl l)) (inr (inl u)) =
+    let same = l.2 c u.1 u.2 in
+    (same.0, unique {a = a} {b = b} {t = l.1} l.3 (rw (same.0, same.1) u.3))
 value a b c r s (inr (inr (inl l))) (inr (inr (inl u))) = string a b c r s l.1 u.1
 value a _ _ _ _ (inr (inr (inr l))) (inr (inr (inr u))) =
     grind only (expr.priority a 1145 l.4 u.4, l.5, l.6, u.5, u.6)
@@ -70,7 +84,10 @@ value _ _ _ _ _ (inr (inr (inr l))) (inr (inr (inl u))) = absurd (l.2 u.0)
 value-plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Value a b r) →
     ((g : Goal) → Need (ValueCalls d) g → Evidence mode g) → ValuePlan mode a b r
 value-plan mode (jsxRules.braces k d) sub = inl (k, expr.plan true false mode d sub)
-value-plan _ (jsxRules.element k _ _) sub = inr (inl (k, sub _ refl))
+value-plan _ {r = r} (jsxRules.element k _ root) sub =
+    inr (inl (k, r, sub _ refl, inr (λ ok. (root ok).1, refl)))
+value-plan _ (jsxRules.adjacent hit _ _) sub =
+    inr (inl (hit.1, Ok tt, sub _ refl, inl (refl, hit, refl)))
 value-plan _ (jsxRules.text k d) _ = inr (inr (inl (k, d)))
 value-plan _ (jsxRules.bad-value {e = e} n h k d eq) _ = inr (inr (inr (n, h, k, e, d, eq, refl)))
 

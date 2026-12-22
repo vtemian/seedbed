@@ -6,6 +6,7 @@ from native.List use get_or
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, Reset, Expect, mark, close, issue
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
 from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
+from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
 from Rattle.seedbed_typescript.specs.JsxTokens use Opened, MissingDots, End, AttributeString, Priority, TagName, Stop,
@@ -29,7 +30,8 @@ pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → 
 pub data Value (a : Parser) : Parser → Step → Type 0 where
     braces : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true false a b r → Value a b r
     element : {b : Parser} {r : Step} → a.token.kind ≡ 30 → Body a b r →
-        (r ≡ Ok tt → Builds Jsx a b) → Value a b r
+        (r ≡ Ok tt → Builds Jsx a b × ¬ (Adjacent a b)) → Value a b r
+    adjacent : {b : Parser} → Adjacent a b → Body a b (Ok tt) → Builds Jsx a b → Value a b (Err (overlap a))
     text : {b : Parser} {r : Step} → a.token.kind ≡ 11 → AttributeString a b r → Value a b r
     bad-value : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → ¬ (a.token.kind ≡ 30) →
         ¬ (a.token.kind ≡ 11) → Priority a 1145 e → b ≡ a → Value a b (Err e)
@@ -130,6 +132,7 @@ ContainerCalls (populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
 abbrev pub ValueCalls : {a b : Parser} {r : Step} → Value a b r → Calls
 ValueCalls (braces _ d) = ContainerCalls d
 ValueCalls {a} {b} {r} (element _ _ _) = one (jsx-element a b r)
+ValueCalls {a} {b} (adjacent _ _ _) = one (jsx-element a b (Ok tt))
 ValueCalls (text _ _) = absent-call
 ValueCalls (bad-value _ _ _ _ _) = absent-call
 

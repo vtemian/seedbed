@@ -1,5 +1,5 @@
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Container, opening, vacant, ellipsis, absent, invalid, populated
-pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Value, braces, element, text, bad-value, Attribute, spread, bad-key
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use bare, initialized, Prefix, empty, append, Attributes, failed, blocked
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use done, Child, nested, interpolation, content, Forest, start, more
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Children, eof, close-tag, child-error, text-eof, text-error

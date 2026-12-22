@@ -3,13 +3,16 @@ from Prim.Native.Nat use zero, suc
 mod JsxAttributeDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
 from Rattle.seedbed_typescript.specs.JsxTokens use TagName, Stop, list-mark
 from Rattle.seedbed_typescript.specs.JsxRules cap use
-    Value, ValueCalls, braces, element, text, bad-value, Attribute, JsxItemCalls, spread, bad-key, bare, initialized,
+    Value, ValueCalls, braces, element, adjacent, text, bad-value, Attribute, JsxItemCalls, spread, bad-key, bare, initialized,
     Prefix, JsxPrefixCalls, empty, append, Attributes, JsxListCalls, failed, blocked, done
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
-from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Elements
+from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Element, Elements
+from Rattle.seedbed_typescript.specs.PredictionProof use adjacent as decide
+from Rattle.seedbed_typescript.specs.Prediction use overlap
 from Rattle.seedbed_typescript.specs.MovementDriver use skip
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
@@ -35,6 +38,17 @@ Item a b r = (d : Attribute a b r) × ((g : Goal) → Need (JsxItemCalls d) g �
 abbrev pub ListRule : Parser → Parser → Step → Type 0
 ListRule a b r = (d : Attributes a b r) × ((g : Goal) → Need (JsxListCalls d) g → Run g)
 
+nested : (a : Parser) → a.token.kind ≡ 30 → Element a → Answer cap Val a
+nested a tag (b, Err e, child, finished, _) =
+    (b, Err e, (element tag (finished.0, grind) (grind), λ _ h. rw h child), finished)
+nested a tag (b, Ok _, child, finished, root) =
+    let body : Body a b (Ok tt) = (finished.0, λ ok. (finished.3 ok).0) in
+    elim (decide a b) [
+      | inl hit ↦ (b, Err (overlap a), (adjacent hit body (root refl), λ _ h. rw h child),
+          (finished.0, finished.1, grind, λ bad. absurd (grind only (bad))))
+      | inr clear ↦ (b, Ok tt, (element tag body (λ ok. (root ok, clear)), λ _ h. rw h child), finished)
+    ]
+
 value : (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) → Answer cap Val a
 value a cur inputs =
     let k = a.token.kind in
@@ -46,7 +60,7 @@ value a cur inputs =
           (d.0, d.1, (braces left d.2.0, d.2.1), d.3)
       | inr (inl tag) ↦
           let d = inputs.1 a (cur.0, grind only (cur.1)) (grind only (tag)) in
-          (d.0, d.1, (element tag (d.3.0, λ ok. (d.3.3 ok).0) d.4, λ _ h. rw h d.2), d.3)
+          nested a tag d
       | inr (inr (inl quote)) ↦
           let d = string cap a cur.0 quote in
           (d.0, d.1, (text quote d.2, λ _ h. absurd h), d.3)

@@ -186,6 +186,16 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const attrRoots = ['<B/>', '<F.K/>', '<></>', '<C a="v"></C>', '<Tags<T>/>']
+    const attrNeighbors = ['<C/>', ' <C/>', '/*c*/<C/>', '\n<C/>', ' <C></C>', ' <></>', ' < b', ' < 2',
+      ' </*c*/ b', '<C></D>', '<Z>']
+    for (const [i, v] of attrRoots.entries()) {
+      const first = 'const x = <A x=' + v
+      attrNeighbors.forEach((next, j) => example('attr-adjacent-' + i + '-' + j, first + next + '/>;', 1, '.tsx'))
+      example('attr-single-' + i, first + '/>;', 0, '.tsx')
+      example('attr-pair-' + i, first + ' b=<Z/> />;', 0, '.tsx')
+      example('attr-kids-' + i, first + '><X/><Y/></A>;', 0, '.tsx')
+    }
     const roots = ['<A/>', '<A></A>', '<><C/></>', '<A<T> b="c"/>', '<Ns.F>{x}</Ns.F>']
     const neighbors = ['<B/>', ' <B></B>', '\n<B/>', '/*c*/<><C/></>', '<B></C>', '<B/><C>',
       '<B/>/*', ' < 1', ' < b', ' </*c*/ b', ' <T,>(arg: T) => arg']

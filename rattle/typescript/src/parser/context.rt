@@ -336,7 +336,12 @@ fn attributes(p: &mut Parser) -> Step
                 if p.at(OPEN_BRACE) {
                     jsx_expression(p, true, false)?;
                 } else if p.at(LESS_THAN) {
+                    let start = p.token.start;
+                    let jsx = p.tsx;
                     parse_jsx(p)?;
+                    if jsx && p.at(LESS_THAN) && !closing_slash(p) {
+                        return Err(Diagnostic { code: 2657, offset: start });
+                    }
                 } else if p.at(STRING_LITERAL) {
                     attribute_string(p)?;
                 } else {
