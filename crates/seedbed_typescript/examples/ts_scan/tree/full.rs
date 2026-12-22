@@ -1,6 +1,8 @@
 use std::io;
 
-use seedbed_typescript::{Mode, NodeRule, ParseError, Rule, Span, full};
+use seedbed_typescript::{Mode, NodeRule, ParseError, Rule, Span, TokenKind, full, scan_bigint};
+
+use super::{identifier_value, numeric_flags, spelling, string_units};
 
 fn flags(ctx: full::Context) -> String {
     format!(
@@ -20,53 +22,125 @@ fn flags(ctx: full::Context) -> String {
     )
 }
 
-fn node_json(src: &[u8], state: &full::Parser, parsed: full::Parsed) -> io::Result<String> {
-    let node = state.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
+fn escaped_text(src: &[u8], span: Span) -> io::Result<String> {
+    let raw = spelling(src, span)?;
+    let value = identifier_value(src, span)?;
+    Ok(format!(r#"["escapedText",[{raw},{value}]]"#))
+}
+
+fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
-    if start != parsed.span.start || stop != parsed.span.stop {
-        return Err(io::Error::other("mismatched full node span"));
+    if start > stop || stop > src.len() {
+        return Err(io::Error::other("invalid full node span"));
     }
     let flags = flags(node.context);
-    match node.kind {
-        full::Kind::Identifier => {
-            let raw = super::spelling(src, node.span)?;
-            let value = super::identifier_value(src, node.span)?;
-            Ok(format!(
-                "{{\"kind\":\"Identifier\",\"span\":[{start},{stop}],\"flags\":{flags},\
-                 \"fields\":[[\"escapedText\",[{raw},{value}]]]}}"
-            ))
+    let (kind, fields) = match node.kind {
+        full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
+        full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
+        full::Kind::ThisKeyword => ("ThisKeyword", String::new()),
+        full::Kind::SuperKeyword => ("SuperKeyword", String::new()),
+        full::Kind::NullKeyword => ("NullKeyword", String::new()),
+        full::Kind::TrueKeyword => ("TrueKeyword", String::new()),
+        full::Kind::FalseKeyword => ("FalseKeyword", String::new()),
+        full::Kind::ImportKeyword => ("ImportKeyword", String::new()),
+        full::Kind::NumericLiteral => {
+            let raw = spelling(src, node.span)?;
+            let bits = numeric_flags(src, node.span)?;
+            (
+                "NumericLiteral",
+                format!(r#"["text",{raw}],["numericLiteralFlags",{bits}]"#),
+            )
         }
-    }
+        full::Kind::BigIntLiteral => {
+            if !matches!(scan_bigint(src, start), Ok(Some(n)) if n.stop == stop) {
+                return Err(io::Error::other("invalid BigInt literal span"));
+            }
+            let raw = spelling(src, node.span)?;
+            ("BigIntLiteral", format!(r#"["text",{raw}]"#))
+        }
+        full::Kind::StringLiteral {
+            extended_unicode_escape,
+        } => {
+            let raw = spelling(src, node.span)?;
+            let (units, extended) = string_units(src, node.span)?;
+            if extended != extended_unicode_escape {
+                return Err(io::Error::other("mismatched string escape flag"));
+            }
+            (
+                "StringLiteral",
+                format!(
+                    r#"["text",[{raw},[{units}]]],["singleQuote",null],["hasExtendedUnicodeEscape",{extended}]"#
+                ),
+            )
+        }
+        full::Kind::RegularExpressionLiteral => {
+            let raw = spelling(src, node.span)?;
+            ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
+        }
+        full::Kind::MetaProperty { keyword, name } => {
+            let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
+            if !matches!(child.kind, full::Kind::Identifier)
+                || !matches!(keyword, TokenKind::KwNew | TokenKind::KwImport)
+            {
+                return Err(io::Error::other("invalid meta-property"));
+            }
+            let key = crate::name(keyword);
+            let value = node_json(src, state, child)?;
+            (
+                "MetaProperty",
+                format!(r#"["keywordToken","{key}"],["name",{value}]"#),
+            )
+        }
+    };
+    Ok(format!(
+        r#"{{"kind":"{kind}","span":[{start},{stop}],"flags":{flags},"fields":[{fields}]}}"#
+    ))
 }
 
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
     let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
-    let rule = match name {
-        "binding_identifier" => NodeRule::BindingIdentifier,
-        "property_identifier" => NodeRule::PropertyIdentifier,
-        "identifier_reference" => NodeRule::IdentifierReference,
-        "label_identifier" => NodeRule::LabelIdentifier,
+    let (rule, depth) = match name {
+        "binding_identifier" => (NodeRule::BindingIdentifier, 1),
+        "property_identifier" => (NodeRule::PropertyIdentifier, 1),
+        "identifier_reference" => (NodeRule::IdentifierReference, 1),
+        "label_identifier" => (NodeRule::LabelIdentifier, 1),
+        "private_name" => (NodeRule::PrivateName, 1),
+        "this_expression" => (NodeRule::ThisExpression, 1),
+        "super_keyword" => (NodeRule::SuperKeyword, 1),
+        "literal" => (NodeRule::Literal, 1),
+        "import_head" => (NodeRule::ImportHead, 1),
+        "super_expression" => (NodeRule::SuperExpression, 2),
+        "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
+        "meta_property" => (NodeRule::MetaProperty, 3),
         _ => return Err(io::Error::other("unknown full rule")),
     };
-    let (yield_context, await_context) = match scope {
-        "ordinary" => (false, false),
-        "generator" => (true, false),
-        "asyncFunction" => (false, true),
-        "asyncGenerator" => (true, true),
+    let (yield_context, await_context, ambient) = match scope {
+        "ordinary" => (false, false, false),
+        "generator" => (true, false, false),
+        "asyncFunction" => (false, true, false),
+        "asyncGenerator" => (true, true, false),
+        "ambient" => (false, false, true),
         _ => return Err(io::Error::other("unknown function context")),
     };
     let request = full::Request {
         pos,
-        depth: 1,
+        depth,
         context: full::Context {
             yield_context,
             await_context,
+            ambient,
             ..full::Context::root()
         },
     };
     let mut state = full::Parser::empty(mode);
     let mut row = match full::parse_rule(src, &mut state, request, Rule::Node(rule)) {
-        Ok(full::Value::Node(parsed)) => node_json(src, &state, parsed)?,
+        Ok(full::Value::Node(parsed)) => {
+            let node = state.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
+            if node.span.start != parsed.span.start || node.span.stop != parsed.span.stop {
+                return Err(io::Error::other("mismatched full node span"));
+            }
+            node_json(src, &state, node)?
+        }
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
         Err(full::StageError::Pending(_)) => return Err(io::Error::other("pending full rule")),
         Err(full::StageError::Parse(_)) => return Err(io::Error::other("failed full rule")),

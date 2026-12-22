@@ -9,7 +9,7 @@ pub use crate::parser::primary::{
     parse_property_identifier,
 };
 use crate::text::Span;
-use crate::token::Mode;
+use crate::token::{Mode, TokenKind};
 use crate::trace::Trace;
 
 #[derive(Clone, Copy)]
@@ -54,6 +54,18 @@ pub struct NodeId(usize);
 
 pub enum Kind {
     Identifier,
+    PrivateIdentifier,
+    ThisKeyword,
+    SuperKeyword,
+    NullKeyword,
+    TrueKeyword,
+    FalseKeyword,
+    NumericLiteral,
+    BigIntLiteral,
+    StringLiteral { extended_unicode_escape: bool },
+    RegularExpressionLiteral,
+    ImportKeyword,
+    MetaProperty { keyword: TokenKind, name: NodeId },
 }
 
 pub struct Node {
