@@ -2408,6 +2408,45 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def text_characters(target):
+    file = "lexer/interpolated_string"
+    paths(target, file, "line_end_error", "fn line_end_error(pos: usize, context: Context) -> LexError",
+          "TextCharacter", "Line", "line_error_model", (), ("pos", "context"))
+    paths(target, file, "skip_doubled_brace",
+          "fn skip_doubled_brace(source: &[u8], pos: usize, context: Context) -> Result<usize, LexError>",
+          "TextCharacter", "Doubled", "doubled_model", (), ("source.now", "pos", "context"),
+          witnesses=("requires.0",), evidence="(grind default_tactic) (grind default_tactic)")
+    signature = """fn skip_text_character(
+    source: &[u8],
+    pos: usize,
+    context: Context,
+    named: bool,
+) -> Result<(usize, bool), LexError>"""
+    brace = """inl (grind default_tactic, known.skip_doubled_brace-end.result,
+        known.skip_doubled_brace-end.ensures.model, grind default_tactic)"""
+    char = """inr (grind default_tactic, (known.character_end-end.result,
+        known.character_end-end.ensures.model, grind default_tactic))"""
+    line = """inl (grind default_tactic, known.line_end_error.result, known.line_end_error.ensures.model, refl)"""
+
+    def ordinary(case):
+        return f"""inr (grind default_tactic, inr (grind default_tactic,
+        known.is_line_end.result, known.is_line_end.ensures.model, {case}))"""
+
+    evidence = {
+        "-then-named": "inl (grind default_tactic)",
+        "-then-byte-eq125": brace, "-in_err-end": brace,
+        "-then-byte-eq92": "inr (grind default_tactic, inl (grind default_tactic, known.skip_escape.ensures.model))",
+        "-then-not-triple": ordinary(line), "-in_err-end-2": ordinary(char), "": ordinary(char),
+    }
+    for path, term in evidence.items():
+        if path != "-then-named":
+            term = f"inr (grind default_tactic, {term})"
+        evidence[path] = f"(known.requires, known.element-source.is) (grind default_tactic) ({term})"
+    paths(target, file, "skip_text_character", signature, "TextCharacter", "Skip", "text_character_model",
+          tuple(k for k in evidence if k), ("source.now", "pos", "context", "named"),
+          witnesses=("element-source.value",), evidence=evidence)
+
+
 def skip_escape(target):
     signature = """fn skip_escape(
     source: &[u8],
@@ -2862,7 +2901,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
-               "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape",
+               "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -3033,6 +3072,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     text_stops(target)
     lex_string_end(target)
     skip_escape(target)
+    text_characters(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

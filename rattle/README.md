@@ -1052,6 +1052,11 @@ backslash followed by `N{` enters a named escape. `TextCursor` and
 `ScanTry` preserve character errors and pair each successful offset
 with its named-escape flag.
 
+`linked/TextCharacter.antt` compares a complete text step, including
+the different error offsets for a newline in text or a field.
+A closing brace ends a named escape before the doubled-brace rule
+can apply. Either successful brace path clears the named flag.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256
