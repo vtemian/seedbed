@@ -54,10 +54,17 @@ theorem fold_issues (xs : List SyntaxIssue) (best : Best) :
 
 def visitBest (checks : List (SyntaxCheck × Nat)) (env : CheckEnv) (best : Best) (v : Visit) : Best :=
   (env.atNode v.node).foldl (fun acc e =>
-    checks.foldl (fun b p =>
-      match SyntaxCheck.issue e v p with
-      | some i => recordIssue b i
-      | none => b) acc) best
+    checks.foldl (fun b p => earlier b (SyntaxCheck.issue e v p)) acc) best
+
+private theorem fold_checks (checks : List (SyntaxCheck × Nat)) (env : CheckEnv) (v : Visit)
+    (best : Best) :
+    (checks.filterMap (SyntaxCheck.issue env v)).foldl recordIssue best =
+      checks.foldl (fun b p => earlier b (SyntaxCheck.issue env v p)) best := by
+  induction checks generalizing best with
+  | nil => rfl
+  | cons p ps ih =>
+    cases h : SyntaxCheck.issue env v p <;>
+      simp [List.filterMap_cons, h, earlier_none, ih, recordIssue]
 
 def streamChecks (checks : List SyntaxCheck) (env : CheckEnv) (root : Node) : Best :=
   (root.visits []).foldl (visitBest checks.zipIdx env) none
@@ -66,7 +73,7 @@ theorem streamChecks_correct (checks : List SyntaxCheck) (env : CheckEnv) (root 
     streamChecks checks env root = firstIssue (candidates checks env root) := by
   calc
     _ = (candidates checks env root).foldl recordIssue none := by
-      simp only [candidates, List.foldl_flatMap, List.foldl_filterMap, streamChecks]
+      simp only [candidates, List.foldl_flatMap, fold_checks, streamChecks]
       rfl
     _ = _ := fold_issues _ none
 
