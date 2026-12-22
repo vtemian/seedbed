@@ -463,6 +463,7 @@ pub mod PrimaryDriver
 pub mod ChainDriver
 pub mod SignatureModifierDriver
 pub mod TypeSignatureDriver
+pub mod TypeMemberDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
