@@ -407,6 +407,7 @@ pub mod NamespaceDriver
 pub mod DeclarationCases
 pub mod DeclarationDriver
 pub mod BindingElementDriver
+pub mod BindingDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
