@@ -1,18 +1,11 @@
-from RattleGenerated.Prelude use ℕ, Bool, length, false, Ok, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, inl, inr, refl, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close
+from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use seq, operand
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, compose, wrap, identity
+from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, compose
 from Rattle.seedbed_typescript.specs.ExpressionRules use first, pair, done, missing, rejected, stalled
 
-pub emit : {a b : Parser} {k : ℕ} → Emit k a b → Grows a.nodes b.nodes
-emit {a} {b} {k} d =
-    rw d.1 (wrap {n = record { kind = k; first = length a.nodes; start = a.token.start; end = a.token.end }} identity refl)
-
-pub root : {a b c : Parser} {k : ℕ} →
-    Grows a.nodes b.nodes → c ≡ close (mark a) k b → Grows a.nodes c.nodes
-root {a} {b} {k = k} d eq =
-    rw eq (wrap {n = record { kind = k; first = length a.nodes; start = a.token.start; end = b.end }} d refl)
+pub from Rattle.seedbed_typescript.specs.Transitions false use emit, root
 
 pub sequence : {cap : ℕ} {full : Bool} {a b : Parser} {r : Step} →
     GoalStep cap (seq full a b r)

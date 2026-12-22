@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, [], ◌∷◌, ◌++◌, refl, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Cursor use Moves, Point, point
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+use Rattle.seedbed_typescript.specs.ForestGrowth as forest
+
+abbrev pub Boundary : Type 0
+Boundary = List Node × Point
+
+abbrev pub track : Parser → Boundary
+track p = (p.nodes, point p)
+
+abbrev pub Advance : Bool → Boundary → Boundary → Type 0
+Advance false x y = Grows x.0 y.0
+Advance true x y = Grows x.0 y.0 × Moves x.1 y.1
+
+abbrev pub Transition : Bool → Parser → Parser → Type 0
+Transition enabled a b = Advance enabled (track a) (track b)
+
+pub combine : (enabled : Bool) {x y : Boundary} →
+    Grows x.0 y.0 → (enabled ≡ true → Moves x.1 y.1) → Advance enabled x y
+combine false d _ = d
+combine true d step = (d, step refl)
+
+pub rows : (enabled : Bool) {x y : Boundary} → Advance enabled x y → Grows x.0 y.0
+rows false d = d
+rows true d = d.0
+
+pub move : (enabled : Bool) {x y : Boundary} → Advance enabled x y → enabled ≡ true → Moves x.1 y.1
+move false _ eq = absurd (grind only (eq))
+move true d _ = d.1
+
+pub identity : (enabled : Bool) {x : Boundary} → Advance enabled x x
+identity false = forest.identity
+identity true = (forest.identity, cursor.identity)
+
+pub compose : (enabled : Bool) {x y z : Boundary} → Advance enabled x y → Advance enabled y z → Advance enabled x z
+compose false a b = forest.compose a b
+compose true a b = (forest.compose a.0 b.0, cursor.compose a.1 b.1)
+
+pub wrap : (enabled : Bool) {x y : Boundary} {n : Node} →
+    Advance enabled x y → n.first ≡ length x.0 → Advance enabled x (y.0 ++ [ n ], y.1)
+wrap false {n = n} d eq = forest.wrap {n = n} d eq
+wrap true {n = n} d eq = (forest.wrap {n = n} d.0 eq, d.1)

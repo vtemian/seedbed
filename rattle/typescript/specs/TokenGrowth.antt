@@ -1,22 +1,11 @@
-from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, List, length, false, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node
-from Rattle.seedbed_typescript.specs.Grammar use close, Take, Skip
-from Rattle.seedbed_typescript.specs.Growth use Grows, identity, wrap
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit
-
-pub skip : (a b : Parser) → Skip a b → Grows a.nodes b.nodes
-skip a b d = rw d.1 identity
-
-pub take : (k : ℕ) (a b : Parser) → Take k a b → Grows a.nodes b.nodes
-take k a b d =
-    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
-    elim cases [
-      | inl positive ↦ emit {a = a} {b = b} {k = k} (d.0 positive)
-      | inr negative ↦ rw (d.1 negative) identity
-    ]
+from Rattle.seedbed_typescript.specs.Grammar use close
+from Rattle.seedbed_typescript.specs.Growth use Grows
+from Rattle.seedbed_typescript.specs.Cursor use point
+use Rattle.seedbed_typescript.specs.Transitions false as steps
+pub from Rattle.seedbed_typescript.specs.Transitions false use skip, take
 
 pub finish : {xs : List Node} (m : Mark) (k : ℕ) (x b : Parser) →
     length xs ≡ m.first → Grows xs x.nodes → b ≡ close m k x → Grows xs b.nodes
-finish m k x b start pre eq =
-    rw eq (wrap {n = record { kind = k; first = m.first; start = m.start; end = x.end }}
-        pre (grind only (start)))
+finish {xs} m k x b = steps.finish {x = (xs, point x)} m k x b

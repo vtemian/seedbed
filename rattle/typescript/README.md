@@ -2338,6 +2338,12 @@ a greater-than operator. Extending an equals suffix by two bytes instead
 of one broke the rescan bound. These lemmas still need to be propagated
 through the recursive grammar.
 
+[Tracking](specs/Tracking.antt) pairs the rows with a cursor at each
+boundary. [Transitions](specs/Transitions.antt) proves the same primitives
+for two obligations. The first is forest growth, and the second adds
+preservation of the cursor invariant. This lets both proofs share the
+same composition and node construction steps.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
