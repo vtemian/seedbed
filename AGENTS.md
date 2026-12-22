@@ -894,6 +894,14 @@ the committed tree and trace of a substituted template contain a head,
 one expression for each middle and exactly one final expression and tail.
 Nested templates finish their own tails before the outer scan resumes.
 
+`Full.templateLiteralType` uses the same scanner goals for a head and
+its continuations. Each substitution calls the type grammar.
+`templateLiteralType_hit` proves that every type is followed by a
+middle or a tail and that the tail ends the list. A type with no
+substitution uses `literal_type.template` and keeps the ordinary
+scanner's deferred escape errors. The tree probes exercise nested
+templates, mapped key remapping and conditional types with `infer`.
+
 `Full.taggedTemplate` starts with the normal scanner and resumes with
 `taggedTemplateContinuation`. `taggedTemplate_hit` proves the same pairing
 of expressions and fragments under those goals. Invalid escapes survive

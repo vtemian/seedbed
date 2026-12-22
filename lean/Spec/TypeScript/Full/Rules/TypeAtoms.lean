@@ -52,6 +52,9 @@ def primaryType : Body .primary_type Node :=
     (.peek .normal)
   let reference : Body .primary_type Node :=
     .choice missingTypeName (.map Prod.snd (.seq lead (.cut (.ref .type_reference))))
+  let literal : Body .primary_type Node :=
+    .choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
+      (.tag ⟨"template", by decide⟩ (.ref .template_literal_type))
   let jsdoc : Body .primary_type Node :=
     .choice (.tag ⟨"all", by decide⟩ (.ref .jsdoc_all_type))
       (.choice (.tag ⟨"question", by decide⟩ (.ref .jsdoc_question_type))
@@ -66,7 +69,7 @@ def primaryType : Body .primary_type Node :=
         (.seq (nextKind .kwThis) (.ref .type_predicate))))
       (.tag ⟨"asserts", by decide⟩ (.ref .asserts_predicate))
   .choice compound
-    (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
+    (.choice literal
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
         (.choice predicate
           (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))

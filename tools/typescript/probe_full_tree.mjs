@@ -697,6 +697,8 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'primary_type.mapped', 'mapped_type.braces', 'mapped_type_parameter.in', 'remap.as', 'mappedMembers', 'mappedEmpty',
   'readonly_modifier.readonly', 'readonly_modifier.plus', 'readonly_modifier.minus',
   'optional_modifier.question', 'optional_modifier.plus', 'optional_modifier.minus',
+  'primary_type.template', 'template_literal_type.substituted',
+  'template_type_span.type', 'template_type_span.middle', 'template_type_span.tail',
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
   'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
   'tuple_element.named', 'named_tuple_member.rest', 'named_tuple_member.optional', 'named_tuple_member.name',
@@ -855,6 +857,8 @@ function typeGoals(file, root, mark = () => {}) {
       goals.push('typeDelimiter')
       visit(n.type)
     } else if (ts.isRegularExpressionLiteral(n)) goals.push('regex')
+    else if (n.kind === k.TemplateHead) goals.push('templateStart')
+    else if (ts.isTemplateMiddleOrTemplateTail(n)) goals.push('templateContinuation')
     else if (ts.isToken(n)) {
       const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) && !signatureMember(n.parent)
       goals.push(open || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
@@ -1246,6 +1250,26 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
         assert.equal(name.end, n.end, text)
         cover('assertsOnly')
       }
+    } else if (ts.isTemplateLiteralTypeNode(n)) {
+      atom('template', 'template_literal_type', 'substituted')
+      const { head, templateSpans: spans } = n
+      assert.deepEqual([head.kind, head.pos, head.flags], [k.TemplateHead, n.pos, n.flags], text)
+      assert.deepEqual([spans.pos, spans.end, spans.hasTrailingComma], [head.end, n.end, false], text)
+      assert.ok(spans.length > 0, text)
+      let start = head.end
+      for (const [i, span] of spans.entries()) {
+        const { type, literal } = span
+        const last = i === spans.length - 1
+        assert.deepEqual([span.kind, span.pos, span.flags, type.pos],
+          [k.TemplateLiteralTypeSpan, start, n.flags, start], text)
+        assert.deepEqual([literal.kind, literal.pos, literal.end, literal.flags],
+          [last ? k.TemplateTail : k.TemplateMiddle, type.end, span.end, n.flags], text)
+        range('template_type_span.type', start, type.end)
+        visit(type)
+        range(last ? 'template_type_span.tail' : 'template_type_span.middle', type.end, span.end)
+        start = span.end
+      }
+      assert.equal(start, n.end, text)
     } else if (ts.isMappedTypeNode(n)) {
       atom('mapped', 'mapped_type', 'braces')
       mappedType(n)

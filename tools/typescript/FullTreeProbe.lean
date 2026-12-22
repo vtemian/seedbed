@@ -246,6 +246,9 @@ private def typeLiteralInputs : List String :=
 private def mappedTypeInputs : List String :=
   ["f<{[K in T]:U}>(x)", "f<{-readonly [K in T as K]+?:V}>(x)"]
 
+private def templateTypeInputs : List String :=
+  ["f<`a${T}${U}`>(x)", "f<`outer${`inner${T}`}`>(x)"]
+
 private def functionTypeInputs : List String :=
   ["f<<T>(x:T)=>T>(g)", "f<() => T>(g)", "f<(x)=>T>(g)", "f<(...args:T[])=>T>(g)",
    "f<(public readonly x: T)=>U>(x)", "f<(static\nx)=>U>(x)", "f<(static static)=>T>(x)",
@@ -413,7 +416,8 @@ private def expressionCases : IO (Array Json) := do
           compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
           typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
           predicateInputs ++ tupleInputs ++ inferInputs ++ constructorTypeInputs ++ functionTypeInputs ++
-          typeLiteralInputs ++ mappedTypeInputs ++
+          typeLiteralInputs ++ mappedTypeInputs ++ templateTypeInputs ++
+          ["x as `p${keyof T}`", "x satisfies `${T}${U}`"] ++
           ["x as A | (()=>T)", "x satisfies A & (new()=>T)"] ++
           ["x as () => T", "x satisfies <T>(x:T)=>T", "x as (x:T)=>x is T", "f?.<<T>(x:T)=>T>(g)"] ++
           ["x as new() => T", "x satisfies abstract new<T>(x:T)=>T", "x as abstract", "f?.<new() => T>(x)"] ++
@@ -1037,11 +1041,18 @@ private def typeCases : IO (Array Json) := do
      "{ /*π*/ - /*🍐*/ readonly [ 𐐀 in T as F<𐐀> ] + /*π*/ ? : U; }"]
   let mappedAliases :=
     ["{ -readonly [K in keyof T as Exclude<K, X>]+?: T[K] }", "{ [K in T as K extends X ? K : never]?:V }",
-     "{ [K in T]:{ [P in K]:V }; }"]
+     "{ [K in T]:{ [P in K]:V }; }", "{ [K in T as `get${Capitalize<K>}`]:T[K] }"]
   let badMappedTypes :=
     [("{ +readonly [K /*🍐*/ T]:V }", 1005), ("{ [K in T] + /*π*/ :V }", 1005),
      ("{ [K in T] - readonly:V }", 1005), ("{ [K in T]:V, x:T }", 1005),
      ("{ [K in T]:V x:U }", 1005), ("{ [K in ]:T }", 1110), ("{ [K in T as ]:T }", 1110)]
+  let templateTypes :=
+    ["`${T}${U}`", "`${`inner${T}`}`", "`🍐${ /*π*/ 𐐀 /*🍐*/ }é`",
+     "`a${ {x:T} /*π*/ }b${keyof T}c`", "`${T extends U ? A : B}`",
+     "`\\u{1f350}${T}\\n${U}\\x61`", "F<`${T}`, `${U}`>"]
+  let badTemplateTypes :=
+    [("`\\8${T}`", 1488), ("`${T}\\9${U}`", 1488), ("`${T}🍐\\8`", 1488),
+     ("`${T", 1005), ("`${}`", 1110), ("`${T}${ /*π*/ }`", 1110)]
   let functionTypes :=
     ["| (() => T)", "& (abstract new () => T)", "A | B | (<T>(x:T)=>T)", "A & B & (new() =>T)",
      "(public readonly x: T)=>U", "(static\nx)=>U", "(static static)=>T", "(readonly x)", "(readonly x)=>T",
@@ -1166,6 +1177,9 @@ private def typeCases : IO (Array Json) := do
          ("let x:", ";", root, typeLiterals.map (·, 0) ++ badTypeLiterals),
          ("let x:", ";", root, mappedTypes.map (·, 0) ++ badMappedTypes),
          ("type F =", ";", root, mappedAliases.map (·, 0)),
+         ("let x:", ";", root, templateTypes.map (·, 0) ++ badTemplateTypes),
+         ("type Key<T extends string> =", ";", root, [("`on${Capitalize<T>}${\"\" | \"Once\"}`", 0)]),
+         ("type Parts<S> =", ";", root, [("S extends `${infer H}/${infer R}` ? [H, ...Parts<R>] : [S]", 0)]),
          ("let x:", ";", root, functionTypes.map (·, 0) ++ badFunctions ++ bareCallables),
          ("type F =", ";", root, [("<T>(x:T)=>T", 0), ("() => T", 0), ("(public readonly x:T)=>T", 0)]),
          ("let x:", ";", root, constructors.map (·, 0) ++ badConstructors),
@@ -1252,7 +1266,7 @@ private def expressionTypeCases : IO (Array Json) := do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
     let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs ++
       inferInputs ++ tupleInputs ++ predicateInputs ++ constructorTypeInputs ++ functionTypeInputs ++
-      typeLiteralInputs ++ mappedTypeInputs
+      typeLiteralInputs ++ mappedTypeInputs ++ templateTypeInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
       typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
       ["f<new T>+x", "f<new T>-x", "f<new T>=x", "f<new T>>x", "f<new T", "f<new T<U>(x)",
