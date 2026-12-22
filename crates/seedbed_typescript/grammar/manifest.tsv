@@ -40,6 +40,8 @@ assignment_operator.right_shift	ts,tsx	31	full	normal.rightShiftAssign
 assignment_operator.slash	ts,tsx	31	full	normal.slashAssign
 assignment_operator.star	ts,tsx	31	full	normal.starAssign
 assignment_operator.unsigned_right_shift	ts,tsx	31	full	normal.unsignedRightShiftAssign
+attribute_entry.name	ts,tsx	51	full	identifier_or_keyword,cut:validate:normal.peek,cut:normal.colon,cut:assignment_expression,cut:validate:normal.peek
+attribute_entry.string	ts,tsx	51	full	normal.stringLiteral,cut:validate:normal.peek,cut:normal.colon,cut:assignment_expression,cut:validate:normal.peek
 automatic_semicolon.close_brace	ts,tsx	19	full	guard:normal.peek
 automatic_semicolon.eof	ts,tsx	19	full	guard:normal.peek
 automatic_semicolon.line_break	ts,tsx	19	full	guard:normal.peek
@@ -167,8 +169,16 @@ identifier_part.raw	ts,tsx	8	lexical	-
 identifier_reference.name	ts,tsx	22	full	guard:normal.ordinaryName
 identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
+import_attributes.assert_colon	ts,tsx	51	full	validate:normal.kwAssert,cut:validate:normal.peek,cut:normal.colon,cut:validate:normal.peek,cut:normal.leftBrace,cut:cut:normal.peek,cut:cut:attribute_entry,cut:cut:many:normal.comma,cut:cut:many:attribute_entry,cut:cut:normal.comma,cut:cut:guard:typeDelimiter.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightBrace
+import_attributes.with_colon	ts,tsx	51	full	validate:normal.kwWith,cut:validate:normal.peek,cut:normal.colon,cut:validate:normal.peek,cut:normal.leftBrace,cut:cut:normal.peek,cut:cut:attribute_entry,cut:cut:many:normal.comma,cut:cut:many:attribute_entry,cut:cut:normal.comma,cut:cut:guard:typeDelimiter.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightBrace
 import_head.angle	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 import_head.arguments	ts,tsx	22	full	normal.kwImport,guard:normal.peek
+import_type.plain	ts,tsx	51	full	import_type_body
+import_type.typeof	ts,tsx	51	full	validate:normal.kwTypeof,import_type_body
+import_type_attributes.options	ts,tsx	51	full	normal.comma,cut:validate:normal.peek,cut:normal.leftBrace,cut:cut:validate:normal.peek,cut:cut:import_attributes,cut:cut:normal.comma,cut:cut:guard:typeDelimiter.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightBrace
+import_type_body.arguments	ts,tsx	51	full	guard:normal.peek,type_arguments
+import_type_body.parentheses	ts,tsx	51	full	validate:normal.kwImport,cut:validate:normal.peek,cut:normal.leftParen,cut:cut:type,cut:cut:import_type_attributes,cut:cut:guard:typeDelimiter.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightParen
+import_type_body.qualifier	ts,tsx	51	full	normal.dot,cut:validate:normal.peek,cut:cut:entity_name
 index_parameters.brackets	ts,tsx	49	full	normal.leftBracket,cut:scope(indexParameters):parameter,cut:scope(indexParameters):many:normal.comma,cut:scope(indexParameters):many:parameter,cut:scope(indexParameters):normal.comma,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightBracket
 index_signature.brackets	ts,tsx	49	full	look:normal.leftBracket,look:normal.ellipsis,look:normal.rightBracket,look:guard:normal.propertyName,look:guard:normal.ordinaryName,look:guard:normal.propertyName,look:guard:normal.ordinaryName,look:normal.colon,look:normal.comma,look:normal.question,look:normal.colon,look:normal.comma,look:normal.rightBracket,cut:index_parameters,cut:annotation,cut:validate:normal.peek,cut:validate:type_member_terminator
 infer_type.constraint	ts,tsx	46	full	guard:look:guard:normal.kwExtends,guard:look:scope(typeProbe):guard:typeDelimiter.peek,guard:look:scope(typeProbe):scope(conditionalBound):type,guard:look:normal.question,validate:normal.kwExtends,cut:guard:typeDelimiter.peek,cut:scope(conditionalBound):type,guard:normal.peek
@@ -412,6 +422,7 @@ primary_type.all	ts,tsx	52	full	jsdoc_all_type
 primary_type.asserts	ts,tsx	48	full	asserts_predicate
 primary_type.bang	ts,tsx	52	full	jsdoc_non_nullable_type
 primary_type.group	ts,tsx	43	full	parenthesized_type
+primary_type.import	ts,tsx	51	full	import_type
 primary_type.jsdoc_function	ts,tsx	52	pending	-
 primary_type.keyword	ts,tsx	43	full	keyword_type
 primary_type.literal	ts,tsx	43	full	literal_type
@@ -420,6 +431,7 @@ primary_type.object	ts,tsx	49	full	type_literal
 primary_type.query	ts,tsx	45	full	type_query
 primary_type.question	ts,tsx	52	full	jsdoc_question_type
 primary_type.reference	ts,tsx	43	full	guard:typeDelimiter.peek,normal.dot,type_reference,guard:normal.peek,type_arguments,guard:normal.peek,type_arguments,validate:normal.peek,cut:type_reference
+primary_type.template	ts,tsx	51	full	template_literal_type
 primary_type.this	ts,tsx	43	full	this_type
 primary_type.this_predicate	ts,tsx	48	full	guard:normal.peek,type_predicate
 primary_type.tuple	ts,tsx	47	full	tuple_type
@@ -572,6 +584,7 @@ template_expression.literal	ts,tsx	25	full	templateStart.noSubstitutionTemplateL
 template_expression.substituted	ts,tsx	25	full	templateStart.templateHead,through:cut:template_span
 template_head.invalid_escape	ts,tsx	13	lexical	-
 template_head.valid	ts,tsx	13	lexical	-
+template_literal_type.substituted	ts,tsx	51	full	templateStart.templateHead,through:cut:template_type_span
 template_middle.invalid_escape	ts,tsx	13	lexical	-
 template_middle.valid	ts,tsx	13	lexical	-
 template_span.expression	ts,tsx	25	full	scope(allowIn):expression
@@ -579,6 +592,9 @@ template_span.middle	ts,tsx	25	full	cut:templateContinuation.templateMiddle
 template_span.tail	ts,tsx	25	full	cut:templateContinuation.templateTail
 template_tail.invalid_escape	ts,tsx	13	lexical	-
 template_tail.valid	ts,tsx	13	lexical	-
+template_type_span.middle	ts,tsx	51	full	cut:templateContinuation.templateMiddle
+template_type_span.tail	ts,tsx	51	full	cut:templateContinuation.templateTail
+template_type_span.type	ts,tsx	51	full	type
 terminator.automatic	ts,tsx	18	full	automatic_semicolon
 terminator.explicit	ts,tsx	18	full	normal.semicolon
 this_expression.keyword	ts,tsx	22	full	normal.kwThis

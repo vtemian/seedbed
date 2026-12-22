@@ -12,6 +12,7 @@ arrow_function	node
 asserts_predicate	node
 assignment_expression	node
 assignment_operator	node
+attribute_entry	node
 automatic_semicolon	terminator
 await_expression	node
 bigint	lexical
@@ -57,7 +58,11 @@ identifier_or_keyword	node
 identifier_part	lexical
 identifier_reference	node
 identifier_start	lexical
+import_attributes	node
 import_head	node
+import_type	node
+import_type_attributes	node
+import_type_body	node
 index_parameters	delimited
 index_signature	node
 infer_type	node
@@ -153,9 +158,11 @@ tagged_template_span	node
 template_escape	lexical
 template_expression	node
 template_head	lexical
+template_literal_type	node
 template_middle	lexical
 template_span	node
 template_tail	lexical
+template_type_span	node
 terminator	terminator
 this_expression	node
 this_parameter	node
