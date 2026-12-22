@@ -157,7 +157,7 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies are defined only in
-the full specification. `Spec.TypeScript.Full.grammar` defines 586 alternatives.
+the full specification. `Spec.TypeScript.Full.grammar` defines 622 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -174,17 +174,31 @@ accessor, call and construct signatures, type member terminators, aliases, inter
 enums, namespaces, ambient modules, blocks and statement lists, variable and resource
 declarations, branches, jumps, loops, switch clauses, exception handling, static imports,
 exports, module attributes, import-equals declarations, export assignments,
-angle assertions, `as`, `satisfies` and instantiation expressions.
-Twenty-four alternatives have both initial and full bodies.
+angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
+and fragments. Twenty-five alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 870 alternatives across 288 rules, including the lexical rules,
+tracks 905 alternatives across 305 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-An empty `pending_spec.txt` only covers the current inventory. Full JSX
-productions still need to be added. The Rust and proof lists track their own remaining work.
+An empty `pending_spec.txt` only covers the current inventory. File-level processing
+and later syntax checks remain incomplete. The Rust and proof lists track their own remaining work.
+
+The full JSX rules read an opening tag once. The head ends at the end of the attributes.
+The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
+so the first equals sign of `<A/>===x` remains available to the expression parser.
+The enclosing expression, child list or attribute selects the goal for the opening token.
+Child text keeps its raw spelling. A quote immediately after an attribute equals sign
+starts raw JSX text, while a quote after trivia starts an ordinary string.
+
+`jsxNamesMatch` compares the shape and case-sensitive spelling of each tag component.
+For `<A><B></A>` the missing closing tag points to B. The unary operand in `!<A/> < b`
+allows a following comparison. An ordinary JSX root followed by a second root fails.
+`make ts-tree-probes` compares the full tree, token goals, committed ranges and errors.
+It also runs the angle ambiguity cases through EOF in TS, TSX, MTS and CTS, separating
+later extension restrictions from parser diagnostics.
 
 Class declarations and expressions share the rules for names, type parameters, heritage
 and members. In `class implements {}`, the name is `implements`. In `class implements I {}`,
