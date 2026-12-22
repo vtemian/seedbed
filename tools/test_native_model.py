@@ -564,6 +564,10 @@ class ImplementationLinks(unittest.TestCase):
             path = f"src/parser/{module}.rt"
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         native_model.lambda_param(self.root)
+        action = (self.root / "src/parser/action.rt").read_text()
+        self.assertIn("lambdaparam.Annotated state.old state.new pos annotation end result", action)
+        annotated = self.lib.read_text().split("add_annotated_arg-returns-clause-model known = annotated_model", 1)[1]
+        self.assertIn("known.node_range-name.ensures.model known.finish.ensures.model", annotated.split("\n\n", 1)[0])
         for module in ("action", "lambda"):
             path = f"src/parser/{module}.rt"
             before = (native_model.link.RATTLE / path).read_text()

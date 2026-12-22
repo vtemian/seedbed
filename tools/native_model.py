@@ -2353,9 +2353,19 @@ def import_level(target):
 
 def lambda_param(target):
     pair = ("state.old", "state.new", "pos")
-    paths(target, "parser/action", "add_arg", "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>",
-          "LambdaParam", "Add", "add_arg_model", (), pair, recursive=True,
-          witnesses=("node_range-name.result", "node_range-name.ensures.model"), evidence="known.finish.ensures.model")
+    annotated = """pub(super) fn add_annotated_arg(
+    state: &mut Parser,
+    pos: usize,
+    annotation: Option<NodeId>,
+    end: usize,
+) -> Step<NodeId>"""
+    simple = "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>"
+    for fn, signature, model, proof, args in (
+        ("add_arg", simple, "Add", "add_arg_model", pair),
+        ("add_annotated_arg", annotated, "Annotated", "annotated_model", (*pair, "annotation", "end")),
+    ):
+        paths(target, "parser/action", fn, signature, "LambdaParam", model, proof, (), args, recursive=True,
+              witnesses=("node_range-name.result", "node_range-name.ensures.model"), evidence="known.finish.ensures.model")
     fn = "parse_lambda_param"
     signature = pattern_signature(fn).replace("source:", "_source:")
     paths(target, "parser/lambda", fn, signature, "LambdaParam", "Param", "param_model",

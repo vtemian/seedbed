@@ -22,6 +22,14 @@ abbrev pub Agrees : {A X : Type 0} (a : Coded A) → (A → X) → Run a →
     Result X rt.error-ParseError → rt.parser-Parser → Type 0
 Agrees a f op r new = Returns (state_code (code a)) (update (result f project.error-ParseError)) op (r, new)
 
+pub with_value : {A X B Y : Type 0} (a : Coded A) (f : A → X) (b : Coded B) (g : B → Y)
+    (op : Computation A ⦃cα = a⦄) (k : A → Run b) (v : X) (r : Result Y rt.error-ParseError) (new : rt.parser-Parser) →
+    Returns a f op v → ((x : A) → v ≡ f x → Agrees b g (k x) r new) →
+    Agrees b g (bind ⦃cα = a⦄ ⦃cβ = state_code (code b)⦄ op k) r new
+with_value a f b g op k v r new h next =
+    let tail = next h.0 h.2 in
+    (tail.0, follow a (state_code (code b)) op h.0 k tail.0 h.1 tail.1, tail.2)
+
 abbrev pub Passed : {X Y : Type 0} → (X → Type 0) → Result Y rt.error-ParseError →
     rt.parser-Parser → rt.parser-Parser → Result X rt.error-ParseError → Type 0
 Passed P out new mid (Ok x) = P x

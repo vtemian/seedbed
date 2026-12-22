@@ -1817,6 +1817,10 @@ An unlinked child gives the parent only the zero-budget case.
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an
 annotation nor a type comment. A miss leaves the parser unchanged.
+For `add_annotated_arg`, the name still spans one token. The node
+keeps the supplied optional annotation and the caller's separate
+end position. Both proofs use `Steps.with_value` to pass the exact
+result of each computation to the next call.
 
 `linked/LambdaFollow.antt` proves that `parse_lambda_param_no_default`
 consumes a comma and leaves a colon for the enclosing rule. The colon
