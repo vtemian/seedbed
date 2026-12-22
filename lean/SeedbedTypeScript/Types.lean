@@ -51,7 +51,7 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:0-199:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 41:0-201:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -212,6 +212,7 @@ inductive token.TokenKind where
 | TemplateTail : token.TokenKind
 | JsxText : token.TokenKind
 | JsxTextAllWhiteSpaces : token.TokenKind
+| JsdocNamepath : token.TokenKind
 | Eof : token.TokenKind
 
 /-- [seedbed_typescript::tree::NodeKind]
@@ -288,14 +289,14 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::token::TokenFlags]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 202:0-205:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 204:0-207:1
     Visibility: public -/
 structure token.TokenFlags where
   fixed : Bool
   braced : Bool
 
 /-- [seedbed_typescript::token::Goal]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-37:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-38:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.Goal where
@@ -308,6 +309,7 @@ inductive token.Goal where
 | TaggedTemplateContinuation : token.Goal
 | JsxChild : token.Goal
 | JsxAttribute : token.Goal
+| JsdocNamepath : token.Goal
 
 /-- [seedbed_typescript::token::TriviaKind]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-12:1
@@ -328,7 +330,7 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 207:0-213:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 209:0-215:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind
@@ -735,6 +737,14 @@ inductive scanner.keyword.WordClass where
 | Reserved : scanner.keyword.WordClass
 | FutureReserved : scanner.keyword.WordClass
 | Contextual : scanner.keyword.WordClass
+
+/-- [seedbed_typescript::scanner::jsdoc::PathName]
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 10:0-14:1 -/
+@[discriminant isize]
+inductive scanner.jsdoc.PathName where
+| Outside : scanner.jsdoc.PathName
+| Literal : scanner.jsdoc.PathName
+| Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:0-27:1

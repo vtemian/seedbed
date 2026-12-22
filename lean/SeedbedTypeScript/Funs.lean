@@ -914,7 +914,7 @@ def parser.Parser.node
     ok (r1, { self with arena := a })
 
 /-- [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}::eq]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:22-39:31
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:22-40:31
     Visibility: public -/
 def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   (self : token.TokenKind) (other : token.TokenKind) : Result Bool := do
@@ -1069,7 +1069,7 @@ def trace.Trace.push
     ok (core.result.Result.Ok (), { slots := v, live := i1 })
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 36:0-67:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 37:0-68:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -1527,7 +1527,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan_goal_leading]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 278:0-287:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 282:0-291:1 -/
 def scanner.scan_goal_leading
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal) :
   Result (core.result.Result ((alloc.vec.Vec token.Trivia) × Std.Usize)
@@ -1544,6 +1544,7 @@ def scanner.scan_goal_leading
     | token.Goal.TaggedTemplateContinuation => ok false
     | token.Goal.JsxChild => ok true
     | token.Goal.JsxAttribute => ok false
+    | token.Goal.JsdocNamepath => ok false
   if b
   then ok (core.result.Result.Ok (alloc.vec.Vec.new token.Trivia, pos))
   else scanner.trivia.scan_leading bytes pos
@@ -1656,7 +1657,7 @@ def scanner.jsx.text_run
   scanner.jsx.text_run_loop bytes pos scanner.jsx.JsxSpace.Horizontal
 
 /-- [seedbed_typescript::scanner::match_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 165:0-170:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 166:0-171:1 -/
 def scanner.match_byte
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
   Result (Option Std.Usize)
@@ -1724,7 +1725,7 @@ def scanner.jsx.scan_jsx_text
         residual
 
 /-- [seedbed_typescript::scanner::jsx_child_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 242:0-259:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 243:0-260:1 -/
 def scanner.jsx_child_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
@@ -2457,7 +2458,7 @@ def scanner.regexp.scan_regexp_literal
         error.LexError) residual
 
 /-- [seedbed_typescript::scanner::regexp_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 199:0-205:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 200:0-206:1 -/
 def scanner.regexp_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -2762,6 +2763,7 @@ def scanner.punctuator.split_kind
     | token.Goal.TaggedTemplateContinuation => ok false
     | token.Goal.JsxChild => ok false
     | token.Goal.JsxAttribute => ok false
+    | token.Goal.JsdocNamepath => ok false
   if b
   then
     let b1 ←
@@ -2775,6 +2777,7 @@ def scanner.punctuator.split_kind
       | token.Goal.TaggedTemplateContinuation => ok false
       | token.Goal.JsxChild => ok false
       | token.Goal.JsxAttribute => ok false
+      | token.Goal.JsdocNamepath => ok false
     if b1
     then
       let b2 ←
@@ -2838,6 +2841,7 @@ def scanner.punctuator.split_kind
                 | token.Goal.TaggedTemplateContinuation => ok false
                 | token.Goal.JsxChild => ok false
                 | token.Goal.JsxAttribute => ok false
+                | token.Goal.JsdocNamepath => ok false
               if b6
               then
                 let b7 ←
@@ -2996,7 +3000,7 @@ def scanner.punctuator.contextual_after
     | some kind => ok (some (kind, first.next))
 
 /-- [seedbed_typescript::scanner::symbol]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 207:0-215:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 208:0-216:1 -/
 def scanner.symbol
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (goal : token.Goal) (mode : token.Mode) :
@@ -3015,6 +3019,7 @@ def scanner.symbol
       | token.Goal.TaggedTemplateContinuation => ok false
       | token.Goal.JsxChild => ok false
       | token.Goal.JsxAttribute => ok false
+      | token.Goal.JsdocNamepath => ok false
     if b
     then scanner.regexp_lexeme bytes pos
     else
@@ -4300,7 +4305,7 @@ def scanner.number.scan_numeric_literal
         error.LexError) residual
 
 /-- [seedbed_typescript::scanner::number_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 184:0-197:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 185:0-198:1 -/
 def scanner.number_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -4317,7 +4322,7 @@ def scanner.number_lexeme
   | core.result.Result.Err error => ok (core.result.Result.Err error)
 
 /-- [seedbed_typescript::scanner::number_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 174:0-182:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 175:0-183:1 -/
 def scanner.number_lead
   (bytes : Slice Std.U8) (first : source.ByteStep) : Result Bool := do
   if first.value = 46#u8
@@ -4329,7 +4334,7 @@ def scanner.number_lead
   else scanner.run.digit first.value
 
 /-- [seedbed_typescript::scanner::template_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 143:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 144:0-151:1 -/
 def scanner.template_kind
   (continuation : Bool) (delimiter : scanner.template.TemplateDelimiter) :
   Result token.TokenKind
@@ -4349,7 +4354,7 @@ def scanner.template_kind
       ok token.TokenKind.TemplateHead
 
 /-- [seedbed_typescript::scanner::template_tagged]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 135:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 136:0-142:1 -/
 def scanner.template_tagged
   (continuation : Bool) (goal : token.Goal) : Result Bool := do
   if continuation
@@ -4364,6 +4369,7 @@ def scanner.template_tagged
     | token.Goal.TaggedTemplateContinuation => ok true
     | token.Goal.JsxChild => ok false
     | token.Goal.JsxAttribute => ok false
+    | token.Goal.JsdocNamepath => ok false
   else
     let b ←
       match goal with
@@ -4376,6 +4382,7 @@ def scanner.template_tagged
       | token.Goal.TaggedTemplateContinuation => ok false
       | token.Goal.JsxChild => ok false
       | token.Goal.JsxAttribute => ok false
+      | token.Goal.JsdocNamepath => ok false
     ok (¬ b)
 
 /-- [seedbed_typescript::scanner::string::add]:
@@ -5002,7 +5009,7 @@ def scanner.template.scan_template_literal
         error.LexError) residual
 
 /-- [seedbed_typescript::scanner::template_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 152:0-163:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 153:0-164:1 -/
 def scanner.template_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (continuation : Bool)
   (goal : token.Goal) :
@@ -5030,7 +5037,7 @@ def scanner.template_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::template_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 126:0-133:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 127:0-134:1 -/
 def scanner.template_lead
   (byte : Std.U8) (goal : token.Goal) : Result Bool := do
   if byte = 96#u8
@@ -5048,6 +5055,7 @@ def scanner.template_lead
       | token.Goal.TaggedTemplateContinuation => ok true
       | token.Goal.JsxChild => ok false
       | token.Goal.JsxAttribute => ok false
+      | token.Goal.JsdocNamepath => ok false
     else ok false
 
 /-- [seedbed_typescript::scanner::string::string_start]:
@@ -5181,7 +5189,7 @@ def scanner.string.scan_string_literal
       { fixed := false, braced := false, hex := false }
 
 /-- [seedbed_typescript::scanner::string_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 115:0-124:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 116:0-125:1 -/
 def scanner.string_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
@@ -5203,14 +5211,14 @@ def scanner.string_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::string_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 111:0-113:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 112:0-114:1 -/
 def scanner.string_lead (byte : Std.U8) : Result Bool := do
   if byte = 39#u8
   then ok true
   else ok (byte = 34#u8)
 
 /-- [seedbed_typescript::scanner::name_miss]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 89:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 90:0-96:1 -/
 def scanner.name_miss
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep) :
   Result error.LexError
@@ -5395,7 +5403,7 @@ def scanner.keyword.lookup_word
     scanner.keyword.lookup s key
 
 /-- [seedbed_typescript::scanner::name_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 75:0-87:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 76:0-88:1 -/
 def scanner.name_kind
   (id : scanner.name.IdentifierName) (hash : Bool) (jsx : Bool) :
   Result token.TokenKind
@@ -5413,7 +5421,7 @@ def scanner.name_kind
                 ok kind
 
 /-- [seedbed_typescript::scanner::name_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 97:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 98:0-110:1 -/
 def scanner.name_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (jsx : Bool) :
@@ -5465,7 +5473,7 @@ def scanner.run.name_start (byte : Std.U8) : Result Bool := do
       else ok false
 
 /-- [seedbed_typescript::scanner::name_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 71:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 72:0-74:1 -/
 def scanner.name_lead (byte : Std.U8) : Result Bool := do
   let b ← scanner.run.name_start byte
   if b
@@ -5478,7 +5486,7 @@ def scanner.name_lead (byte : Std.U8) : Result Bool := do
          else ok (byte >= 128#u8)
 
 /-- [seedbed_typescript::scanner::lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 217:0-240:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 218:0-241:1 -/
 def scanner.lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -5505,6 +5513,7 @@ def scanner.lexeme
         | token.Goal.TaggedTemplateContinuation => ok false
         | token.Goal.JsxChild => ok false
         | token.Goal.JsxAttribute => ok false
+        | token.Goal.JsdocNamepath => ok false
       scanner.name_lexeme bytes pos first b1
     else
       let b1 ← scanner.string_lead first.value
@@ -5573,8 +5582,759 @@ def scanner.jsx.scan_jsx_attribute_string
     let i ← scanner.string.StringQuote.byte quote
     scanner.jsx.attribute_body bytes pos first i
 
+/-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 221:8-233:5
+    Visibility: public -/
+@[rust_loop]
+def token.Token.preceding_line_break_loop
+  (self : token.Token) (i : Std.Usize) : Result Bool := do
+  let i1 := alloc.vec.Vec.len self.leading
+  if i < i1
+  then
+    let t ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Trivia)
+        self.leading i
+    let has_break ←
+      match t.kind with
+      | token.TriviaKind.Space => ok false
+      | token.TriviaKind.LineTerminator => ok true
+      | token.TriviaKind.LineComment => ok false
+      | token.TriviaKind.BlockComment has_line_break => ok has_line_break
+      | token.TriviaKind.Hashbang => ok false
+    if has_break
+    then ok true
+    else let i2 ← i + 1#usize
+         token.Token.preceding_line_break_loop self i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 219:4-233:5
+    Visibility: public -/
+@[reducible]
+def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
+  token.Token.preceding_line_break_loop self 0#usize
+
+/-- [seedbed_typescript::scanner::jsdoc::ordinary]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 65:0-68:1 -/
+def scanner.jsdoc.ordinary
+  (bytes : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
+  Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
+    error.LexError)
+  := do
+  let r ← scanner.trivia.scan_leading bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (_, start) := val
+    scanner.lexeme bytes start token.Goal.Normal mode
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (token.TokenKind × Std.Usize × token.TokenFlags) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::jsdoc::first]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 70:0-84:1 -/
+def scanner.jsdoc.first
+  (bytes : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
+  Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
+    error.LexError)
+  := do
+  let r ← scanner.trivia.scan_leading bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (leading, start) := val
+    let r1 ← scanner.lexeme bytes start token.Goal.Normal mode
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (kind, stop, flags) := val1
+      let b ←
+        match kind with
+        | token.TokenKind.Identifier => ok false
+        | token.TokenKind.PrivateIdentifier => ok false
+        | token.TokenKind.NumericLiteral => ok false
+        | token.TokenKind.BigIntLiteral => ok false
+        | token.TokenKind.StringLiteral => ok false
+        | token.TokenKind.Regex => ok false
+        | token.TokenKind.KwBreak => ok false
+        | token.TokenKind.KwCase => ok false
+        | token.TokenKind.KwCatch => ok false
+        | token.TokenKind.KwClass => ok false
+        | token.TokenKind.KwConst => ok false
+        | token.TokenKind.KwContinue => ok false
+        | token.TokenKind.KwDebugger => ok false
+        | token.TokenKind.KwDefault => ok false
+        | token.TokenKind.KwDelete => ok false
+        | token.TokenKind.KwDo => ok false
+        | token.TokenKind.KwElse => ok false
+        | token.TokenKind.KwEnum => ok false
+        | token.TokenKind.KwExport => ok false
+        | token.TokenKind.KwExtends => ok false
+        | token.TokenKind.KwFalse => ok false
+        | token.TokenKind.KwFinally => ok false
+        | token.TokenKind.KwFor => ok false
+        | token.TokenKind.KwFunction => ok false
+        | token.TokenKind.KwIf => ok false
+        | token.TokenKind.KwImport => ok false
+        | token.TokenKind.KwIn => ok false
+        | token.TokenKind.KwInstanceof => ok false
+        | token.TokenKind.KwNew => ok false
+        | token.TokenKind.KwNull => ok false
+        | token.TokenKind.KwReturn => ok false
+        | token.TokenKind.KwSuper => ok false
+        | token.TokenKind.KwSwitch => ok false
+        | token.TokenKind.KwThis => ok false
+        | token.TokenKind.KwThrow => ok false
+        | token.TokenKind.KwTrue => ok false
+        | token.TokenKind.KwTry => ok false
+        | token.TokenKind.KwTypeof => ok false
+        | token.TokenKind.KwVar => ok false
+        | token.TokenKind.KwVoid => ok false
+        | token.TokenKind.KwWhile => ok false
+        | token.TokenKind.KwWith => ok false
+        | token.TokenKind.KwImplements => ok false
+        | token.TokenKind.KwInterface => ok false
+        | token.TokenKind.KwLet => ok false
+        | token.TokenKind.KwPackage => ok false
+        | token.TokenKind.KwPrivate => ok false
+        | token.TokenKind.KwProtected => ok false
+        | token.TokenKind.KwPublic => ok false
+        | token.TokenKind.KwStatic => ok false
+        | token.TokenKind.KwYield => ok false
+        | token.TokenKind.KwAbstract => ok false
+        | token.TokenKind.KwAccessor => ok false
+        | token.TokenKind.KwAs => ok false
+        | token.TokenKind.KwAsserts => ok false
+        | token.TokenKind.KwAssert => ok false
+        | token.TokenKind.KwAny => ok false
+        | token.TokenKind.KwAsync => ok false
+        | token.TokenKind.KwAwait => ok false
+        | token.TokenKind.KwBoolean => ok false
+        | token.TokenKind.KwConstructor => ok false
+        | token.TokenKind.KwDeclare => ok false
+        | token.TokenKind.KwGet => ok false
+        | token.TokenKind.KwInfer => ok false
+        | token.TokenKind.KwIntrinsic => ok false
+        | token.TokenKind.KwIs => ok false
+        | token.TokenKind.KwKeyof => ok false
+        | token.TokenKind.KwModule => ok false
+        | token.TokenKind.KwNamespace => ok false
+        | token.TokenKind.KwNever => ok false
+        | token.TokenKind.KwOut => ok false
+        | token.TokenKind.KwReadonly => ok false
+        | token.TokenKind.KwRequire => ok false
+        | token.TokenKind.KwNumber => ok false
+        | token.TokenKind.KwObject => ok false
+        | token.TokenKind.KwSatisfies => ok false
+        | token.TokenKind.KwSet => ok false
+        | token.TokenKind.KwString => ok false
+        | token.TokenKind.KwSymbol => ok false
+        | token.TokenKind.KwType => ok false
+        | token.TokenKind.KwUndefined => ok false
+        | token.TokenKind.KwUnique => ok false
+        | token.TokenKind.KwUnknown => ok false
+        | token.TokenKind.KwUsing => ok false
+        | token.TokenKind.KwFrom => ok false
+        | token.TokenKind.KwGlobal => ok false
+        | token.TokenKind.KwBigint => ok false
+        | token.TokenKind.KwOverride => ok false
+        | token.TokenKind.KwOf => ok false
+        | token.TokenKind.KwDefer => ok false
+        | token.TokenKind.LeftParen => ok false
+        | token.TokenKind.RightParen => ok false
+        | token.TokenKind.LeftBrace => ok false
+        | token.TokenKind.RightBrace => ok false
+        | token.TokenKind.LeftBracket => ok false
+        | token.TokenKind.RightBracket => ok false
+        | token.TokenKind.Comma => ok false
+        | token.TokenKind.Colon => ok false
+        | token.TokenKind.Semicolon => ok false
+        | token.TokenKind.Dot => ok false
+        | token.TokenKind.Ellipsis => ok false
+        | token.TokenKind.Question => ok false
+        | token.TokenKind.QuestionDot => ok false
+        | token.TokenKind.At => ok false
+        | token.TokenKind.Backtick => ok false
+        | token.TokenKind.Hash => ok false
+        | token.TokenKind.Less => ok false
+        | token.TokenKind.LessSlash => ok false
+        | token.TokenKind.Greater => ok false
+        | token.TokenKind.LessEqual => ok false
+        | token.TokenKind.GreaterEqual => ok false
+        | token.TokenKind.EqualEqual => ok false
+        | token.TokenKind.NotEqual => ok false
+        | token.TokenKind.StrictEqual => ok false
+        | token.TokenKind.StrictNotEqual => ok false
+        | token.TokenKind.Arrow => ok false
+        | token.TokenKind.Plus => ok false
+        | token.TokenKind.Minus => ok false
+        | token.TokenKind.Star => ok true
+        | token.TokenKind.Power => ok false
+        | token.TokenKind.Slash => ok false
+        | token.TokenKind.Percent => ok false
+        | token.TokenKind.Increment => ok false
+        | token.TokenKind.Decrement => ok false
+        | token.TokenKind.LeftShift => ok false
+        | token.TokenKind.RightShift => ok false
+        | token.TokenKind.UnsignedRightShift => ok false
+        | token.TokenKind.Ampersand => ok false
+        | token.TokenKind.Bar => ok false
+        | token.TokenKind.Caret => ok false
+        | token.TokenKind.Bang => ok false
+        | token.TokenKind.Tilde => ok false
+        | token.TokenKind.LogicalAnd => ok false
+        | token.TokenKind.LogicalOr => ok false
+        | token.TokenKind.Nullish => ok false
+        | token.TokenKind.Equal => ok false
+        | token.TokenKind.PlusAssign => ok false
+        | token.TokenKind.MinusAssign => ok false
+        | token.TokenKind.StarAssign => ok false
+        | token.TokenKind.PowerAssign => ok false
+        | token.TokenKind.SlashAssign => ok false
+        | token.TokenKind.PercentAssign => ok false
+        | token.TokenKind.LeftShiftAssign => ok false
+        | token.TokenKind.RightShiftAssign => ok false
+        | token.TokenKind.UnsignedRightShiftAssign => ok false
+        | token.TokenKind.AmpersandAssign => ok false
+        | token.TokenKind.BarAssign => ok false
+        | token.TokenKind.CaretAssign => ok false
+        | token.TokenKind.LogicalAndAssign => ok false
+        | token.TokenKind.LogicalOrAssign => ok false
+        | token.TokenKind.NullishAssign => ok false
+        | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+        | token.TokenKind.TemplateHead => ok false
+        | token.TokenKind.TemplateMiddle => ok false
+        | token.TokenKind.TemplateTail => ok false
+        | token.TokenKind.JsxText => ok false
+        | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+        | token.TokenKind.JsdocNamepath => ok false
+        | token.TokenKind.Eof => ok false
+      if b
+      then
+        let b1 ←
+          token.Token.preceding_line_break
+            {
+              kind,
+              span := { start, stop },
+              leading,
+              goal := token.Goal.Normal,
+              flags
+            }
+        if b1
+        then scanner.jsdoc.ordinary bytes stop mode
+        else ok (core.result.Result.Ok val1)
+      else ok (core.result.Result.Ok val1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (token.TokenKind × Std.Usize × token.TokenFlags)
+        (core.convert.FromSame error.LexError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (token.TokenKind × Std.Usize × token.TokenFlags) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::jsdoc::path_stop]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 31:0-33:1 -/
+def scanner.jsdoc.path_stop (value : Std.U32) : Result Bool := do
+  match value with
+  | 44#uscalar => ok true
+  | 125#uscalar => ok true
+  | 9#uscalar => ok true
+  | 11#uscalar => ok true
+  | 12#uscalar => ok true
+  | 32#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_typescript::scanner::jsdoc::extend]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 23:0-29:1 -/
+def scanner.jsdoc.extend
+  (state : scanner.jsdoc.PathName) (item : scanner.identifier.IdentifierUnit) :
+  Result scanner.jsdoc.PathName
+  := do
+  let b ←
+    match state with
+    | scanner.jsdoc.PathName.Outside => ok false
+    | scanner.jsdoc.PathName.Literal => ok false
+    | scanner.jsdoc.PathName.Escaped => ok true
+  if b
+  then ok scanner.jsdoc.PathName.Escaped
+  else
+    let b1 := core.option.Option.is_some item.escape
+    if b1
+    then ok scanner.jsdoc.PathName.Escaped
+    else ok scanner.jsdoc.PathName.Literal
+
+/-- [seedbed_typescript::scanner::jsdoc::unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 16:0-21:1 -/
+def scanner.jsdoc.unit
+  (state : scanner.jsdoc.PathName) (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
+    error.LexError)
+  := do
+  match state with
+  | scanner.jsdoc.PathName.Outside =>
+    scanner.identifier.scan_identifier_start bytes pos
+  | scanner.jsdoc.PathName.Literal =>
+    scanner.identifier.scan_identifier_part bytes pos
+  | scanner.jsdoc.PathName.Escaped =>
+    scanner.identifier.scan_identifier_part bytes pos
+
+/-- [seedbed_typescript::scanner::jsdoc::path_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 35:0-55:1 -/
+def scanner.jsdoc.path_step
+  (bytes : Slice Std.U8) (pos : Std.Usize) (state : scanner.jsdoc.PathName) :
+  Result (core.result.Result (Option (Std.Usize × scanner.jsdoc.PathName))
+    error.LexError)
+  := do
+  let r ← scanner.jsdoc.unit state bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← scanner.utf8.scan_source_character bytes pos
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none => ok (core.result.Result.Ok none)
+        | some step =>
+          let b ← scanner.jsdoc.path_stop step.value
+          if b
+          then ok (core.result.Result.Ok none)
+          else
+            let b1 ←
+              match state with
+              | scanner.jsdoc.PathName.Outside => ok false
+              | scanner.jsdoc.PathName.Literal => ok true
+              | scanner.jsdoc.PathName.Escaped => ok false
+            if b1
+            then
+              if step.value = 45#u32
+              then
+                ok (core.result.Result.Ok (some (step.next,
+                  scanner.jsdoc.PathName.Literal)))
+              else
+                ok (core.result.Result.Ok (some (step.next,
+                  scanner.jsdoc.PathName.Outside)))
+            else
+              ok (core.result.Result.Ok (some (step.next,
+                scanner.jsdoc.PathName.Outside)))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (Std.Usize × scanner.jsdoc.PathName)) (core.convert.FromSame
+          error.LexError) residual
+    | some item =>
+      let pn ← scanner.jsdoc.extend state item
+      ok (core.result.Result.Ok (some (item.next, pn)))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option (Std.Usize × scanner.jsdoc.PathName)) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::jsdoc::path_run]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 58:4-63:1 -/
+@[rust_loop]
+def scanner.jsdoc.path_run_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) (state : scanner.jsdoc.PathName) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let r ← scanner.jsdoc.path_step bytes pos state
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok pos)
+    | some p =>
+      let (next, after) := p
+      scanner.jsdoc.path_run_loop bytes next after
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Std.Usize (core.convert.FromSame error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::jsdoc::path_run]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 57:0-63:1 -/
+@[reducible]
+def scanner.jsdoc.path_run
+  (bytes : Slice Std.U8) (pos : Std.Usize) (state : scanner.jsdoc.PathName) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  scanner.jsdoc.path_run_loop bytes pos state
+
+/-- [seedbed_typescript::scanner::jsdoc::path_end]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 86:0-95:1 -/
+def scanner.jsdoc.path_end
+  (bytes : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let r ← scanner.jsdoc.first bytes pos mode
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (kind, stop, _) := val
+    let b ←
+      match kind with
+      | token.TokenKind.Identifier => ok false
+      | token.TokenKind.PrivateIdentifier => ok false
+      | token.TokenKind.NumericLiteral => ok false
+      | token.TokenKind.BigIntLiteral => ok false
+      | token.TokenKind.StringLiteral => ok false
+      | token.TokenKind.Regex => ok false
+      | token.TokenKind.KwBreak => ok false
+      | token.TokenKind.KwCase => ok false
+      | token.TokenKind.KwCatch => ok false
+      | token.TokenKind.KwClass => ok false
+      | token.TokenKind.KwConst => ok false
+      | token.TokenKind.KwContinue => ok false
+      | token.TokenKind.KwDebugger => ok false
+      | token.TokenKind.KwDefault => ok false
+      | token.TokenKind.KwDelete => ok false
+      | token.TokenKind.KwDo => ok false
+      | token.TokenKind.KwElse => ok false
+      | token.TokenKind.KwEnum => ok false
+      | token.TokenKind.KwExport => ok false
+      | token.TokenKind.KwExtends => ok false
+      | token.TokenKind.KwFalse => ok false
+      | token.TokenKind.KwFinally => ok false
+      | token.TokenKind.KwFor => ok false
+      | token.TokenKind.KwFunction => ok false
+      | token.TokenKind.KwIf => ok false
+      | token.TokenKind.KwImport => ok false
+      | token.TokenKind.KwIn => ok false
+      | token.TokenKind.KwInstanceof => ok false
+      | token.TokenKind.KwNew => ok false
+      | token.TokenKind.KwNull => ok false
+      | token.TokenKind.KwReturn => ok false
+      | token.TokenKind.KwSuper => ok false
+      | token.TokenKind.KwSwitch => ok false
+      | token.TokenKind.KwThis => ok false
+      | token.TokenKind.KwThrow => ok false
+      | token.TokenKind.KwTrue => ok false
+      | token.TokenKind.KwTry => ok false
+      | token.TokenKind.KwTypeof => ok false
+      | token.TokenKind.KwVar => ok false
+      | token.TokenKind.KwVoid => ok false
+      | token.TokenKind.KwWhile => ok false
+      | token.TokenKind.KwWith => ok false
+      | token.TokenKind.KwImplements => ok false
+      | token.TokenKind.KwInterface => ok false
+      | token.TokenKind.KwLet => ok false
+      | token.TokenKind.KwPackage => ok false
+      | token.TokenKind.KwPrivate => ok false
+      | token.TokenKind.KwProtected => ok false
+      | token.TokenKind.KwPublic => ok false
+      | token.TokenKind.KwStatic => ok false
+      | token.TokenKind.KwYield => ok false
+      | token.TokenKind.KwAbstract => ok false
+      | token.TokenKind.KwAccessor => ok false
+      | token.TokenKind.KwAs => ok false
+      | token.TokenKind.KwAsserts => ok false
+      | token.TokenKind.KwAssert => ok false
+      | token.TokenKind.KwAny => ok false
+      | token.TokenKind.KwAsync => ok false
+      | token.TokenKind.KwAwait => ok false
+      | token.TokenKind.KwBoolean => ok false
+      | token.TokenKind.KwConstructor => ok false
+      | token.TokenKind.KwDeclare => ok false
+      | token.TokenKind.KwGet => ok false
+      | token.TokenKind.KwInfer => ok false
+      | token.TokenKind.KwIntrinsic => ok false
+      | token.TokenKind.KwIs => ok false
+      | token.TokenKind.KwKeyof => ok false
+      | token.TokenKind.KwModule => ok false
+      | token.TokenKind.KwNamespace => ok false
+      | token.TokenKind.KwNever => ok false
+      | token.TokenKind.KwOut => ok false
+      | token.TokenKind.KwReadonly => ok false
+      | token.TokenKind.KwRequire => ok false
+      | token.TokenKind.KwNumber => ok false
+      | token.TokenKind.KwObject => ok false
+      | token.TokenKind.KwSatisfies => ok false
+      | token.TokenKind.KwSet => ok false
+      | token.TokenKind.KwString => ok false
+      | token.TokenKind.KwSymbol => ok false
+      | token.TokenKind.KwType => ok false
+      | token.TokenKind.KwUndefined => ok false
+      | token.TokenKind.KwUnique => ok false
+      | token.TokenKind.KwUnknown => ok false
+      | token.TokenKind.KwUsing => ok false
+      | token.TokenKind.KwFrom => ok false
+      | token.TokenKind.KwGlobal => ok false
+      | token.TokenKind.KwBigint => ok false
+      | token.TokenKind.KwOverride => ok false
+      | token.TokenKind.KwOf => ok false
+      | token.TokenKind.KwDefer => ok false
+      | token.TokenKind.LeftParen => ok false
+      | token.TokenKind.RightParen => ok false
+      | token.TokenKind.LeftBrace => ok false
+      | token.TokenKind.RightBrace => ok true
+      | token.TokenKind.LeftBracket => ok false
+      | token.TokenKind.RightBracket => ok false
+      | token.TokenKind.Comma => ok true
+      | token.TokenKind.Colon => ok false
+      | token.TokenKind.Semicolon => ok false
+      | token.TokenKind.Dot => ok false
+      | token.TokenKind.Ellipsis => ok false
+      | token.TokenKind.Question => ok false
+      | token.TokenKind.QuestionDot => ok false
+      | token.TokenKind.At => ok false
+      | token.TokenKind.Backtick => ok false
+      | token.TokenKind.Hash => ok false
+      | token.TokenKind.Less => ok false
+      | token.TokenKind.LessSlash => ok false
+      | token.TokenKind.Greater => ok false
+      | token.TokenKind.LessEqual => ok false
+      | token.TokenKind.GreaterEqual => ok false
+      | token.TokenKind.EqualEqual => ok false
+      | token.TokenKind.NotEqual => ok false
+      | token.TokenKind.StrictEqual => ok false
+      | token.TokenKind.StrictNotEqual => ok false
+      | token.TokenKind.Arrow => ok false
+      | token.TokenKind.Plus => ok false
+      | token.TokenKind.Minus => ok false
+      | token.TokenKind.Star => ok false
+      | token.TokenKind.Power => ok false
+      | token.TokenKind.Slash => ok false
+      | token.TokenKind.Percent => ok false
+      | token.TokenKind.Increment => ok false
+      | token.TokenKind.Decrement => ok false
+      | token.TokenKind.LeftShift => ok false
+      | token.TokenKind.RightShift => ok false
+      | token.TokenKind.UnsignedRightShift => ok false
+      | token.TokenKind.Ampersand => ok false
+      | token.TokenKind.Bar => ok false
+      | token.TokenKind.Caret => ok false
+      | token.TokenKind.Bang => ok false
+      | token.TokenKind.Tilde => ok false
+      | token.TokenKind.LogicalAnd => ok false
+      | token.TokenKind.LogicalOr => ok false
+      | token.TokenKind.Nullish => ok false
+      | token.TokenKind.Equal => ok false
+      | token.TokenKind.PlusAssign => ok false
+      | token.TokenKind.MinusAssign => ok false
+      | token.TokenKind.StarAssign => ok false
+      | token.TokenKind.PowerAssign => ok false
+      | token.TokenKind.SlashAssign => ok false
+      | token.TokenKind.PercentAssign => ok false
+      | token.TokenKind.LeftShiftAssign => ok false
+      | token.TokenKind.RightShiftAssign => ok false
+      | token.TokenKind.UnsignedRightShiftAssign => ok false
+      | token.TokenKind.AmpersandAssign => ok false
+      | token.TokenKind.BarAssign => ok false
+      | token.TokenKind.CaretAssign => ok false
+      | token.TokenKind.LogicalAndAssign => ok false
+      | token.TokenKind.LogicalOrAssign => ok false
+      | token.TokenKind.NullishAssign => ok false
+      | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+      | token.TokenKind.TemplateHead => ok false
+      | token.TokenKind.TemplateMiddle => ok false
+      | token.TokenKind.TemplateTail => ok false
+      | token.TokenKind.JsxText => ok false
+      | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+      | token.TokenKind.JsdocNamepath => ok false
+      | token.TokenKind.Eof => ok true
+    if b
+    then ok (core.result.Result.Ok pos)
+    else scanner.jsdoc.path_run bytes stop scanner.jsdoc.PathName.Outside
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Std.Usize (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_typescript::scanner::jsdoc::namepath_lexeme]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 97:0-104:1 -/
+def scanner.jsdoc.namepath_lexeme
+  (bytes : Slice Std.U8) (start : Std.Usize) (mode : token.Mode) :
+  Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
+    error.LexError)
+  := do
+  let r ← scanner.lexeme bytes start token.Goal.Normal mode
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (kind, stop, flags) := val
+    let b ←
+      match kind with
+      | token.TokenKind.Identifier => ok false
+      | token.TokenKind.PrivateIdentifier => ok false
+      | token.TokenKind.NumericLiteral => ok false
+      | token.TokenKind.BigIntLiteral => ok false
+      | token.TokenKind.StringLiteral => ok false
+      | token.TokenKind.Regex => ok false
+      | token.TokenKind.KwBreak => ok false
+      | token.TokenKind.KwCase => ok false
+      | token.TokenKind.KwCatch => ok false
+      | token.TokenKind.KwClass => ok false
+      | token.TokenKind.KwConst => ok false
+      | token.TokenKind.KwContinue => ok false
+      | token.TokenKind.KwDebugger => ok false
+      | token.TokenKind.KwDefault => ok false
+      | token.TokenKind.KwDelete => ok false
+      | token.TokenKind.KwDo => ok false
+      | token.TokenKind.KwElse => ok false
+      | token.TokenKind.KwEnum => ok false
+      | token.TokenKind.KwExport => ok false
+      | token.TokenKind.KwExtends => ok false
+      | token.TokenKind.KwFalse => ok false
+      | token.TokenKind.KwFinally => ok false
+      | token.TokenKind.KwFor => ok false
+      | token.TokenKind.KwFunction => ok false
+      | token.TokenKind.KwIf => ok false
+      | token.TokenKind.KwImport => ok false
+      | token.TokenKind.KwIn => ok false
+      | token.TokenKind.KwInstanceof => ok false
+      | token.TokenKind.KwNew => ok false
+      | token.TokenKind.KwNull => ok false
+      | token.TokenKind.KwReturn => ok false
+      | token.TokenKind.KwSuper => ok false
+      | token.TokenKind.KwSwitch => ok false
+      | token.TokenKind.KwThis => ok false
+      | token.TokenKind.KwThrow => ok false
+      | token.TokenKind.KwTrue => ok false
+      | token.TokenKind.KwTry => ok false
+      | token.TokenKind.KwTypeof => ok false
+      | token.TokenKind.KwVar => ok false
+      | token.TokenKind.KwVoid => ok false
+      | token.TokenKind.KwWhile => ok false
+      | token.TokenKind.KwWith => ok false
+      | token.TokenKind.KwImplements => ok false
+      | token.TokenKind.KwInterface => ok false
+      | token.TokenKind.KwLet => ok false
+      | token.TokenKind.KwPackage => ok false
+      | token.TokenKind.KwPrivate => ok false
+      | token.TokenKind.KwProtected => ok false
+      | token.TokenKind.KwPublic => ok false
+      | token.TokenKind.KwStatic => ok false
+      | token.TokenKind.KwYield => ok false
+      | token.TokenKind.KwAbstract => ok false
+      | token.TokenKind.KwAccessor => ok false
+      | token.TokenKind.KwAs => ok false
+      | token.TokenKind.KwAsserts => ok false
+      | token.TokenKind.KwAssert => ok false
+      | token.TokenKind.KwAny => ok false
+      | token.TokenKind.KwAsync => ok false
+      | token.TokenKind.KwAwait => ok false
+      | token.TokenKind.KwBoolean => ok false
+      | token.TokenKind.KwConstructor => ok false
+      | token.TokenKind.KwDeclare => ok false
+      | token.TokenKind.KwGet => ok false
+      | token.TokenKind.KwInfer => ok false
+      | token.TokenKind.KwIntrinsic => ok false
+      | token.TokenKind.KwIs => ok false
+      | token.TokenKind.KwKeyof => ok false
+      | token.TokenKind.KwModule => ok true
+      | token.TokenKind.KwNamespace => ok false
+      | token.TokenKind.KwNever => ok false
+      | token.TokenKind.KwOut => ok false
+      | token.TokenKind.KwReadonly => ok false
+      | token.TokenKind.KwRequire => ok false
+      | token.TokenKind.KwNumber => ok false
+      | token.TokenKind.KwObject => ok false
+      | token.TokenKind.KwSatisfies => ok false
+      | token.TokenKind.KwSet => ok false
+      | token.TokenKind.KwString => ok false
+      | token.TokenKind.KwSymbol => ok false
+      | token.TokenKind.KwType => ok false
+      | token.TokenKind.KwUndefined => ok false
+      | token.TokenKind.KwUnique => ok false
+      | token.TokenKind.KwUnknown => ok false
+      | token.TokenKind.KwUsing => ok false
+      | token.TokenKind.KwFrom => ok false
+      | token.TokenKind.KwGlobal => ok false
+      | token.TokenKind.KwBigint => ok false
+      | token.TokenKind.KwOverride => ok false
+      | token.TokenKind.KwOf => ok false
+      | token.TokenKind.KwDefer => ok false
+      | token.TokenKind.LeftParen => ok false
+      | token.TokenKind.RightParen => ok false
+      | token.TokenKind.LeftBrace => ok false
+      | token.TokenKind.RightBrace => ok false
+      | token.TokenKind.LeftBracket => ok false
+      | token.TokenKind.RightBracket => ok false
+      | token.TokenKind.Comma => ok false
+      | token.TokenKind.Colon => ok false
+      | token.TokenKind.Semicolon => ok false
+      | token.TokenKind.Dot => ok false
+      | token.TokenKind.Ellipsis => ok false
+      | token.TokenKind.Question => ok false
+      | token.TokenKind.QuestionDot => ok false
+      | token.TokenKind.At => ok false
+      | token.TokenKind.Backtick => ok false
+      | token.TokenKind.Hash => ok false
+      | token.TokenKind.Less => ok false
+      | token.TokenKind.LessSlash => ok false
+      | token.TokenKind.Greater => ok false
+      | token.TokenKind.LessEqual => ok false
+      | token.TokenKind.GreaterEqual => ok false
+      | token.TokenKind.EqualEqual => ok false
+      | token.TokenKind.NotEqual => ok false
+      | token.TokenKind.StrictEqual => ok false
+      | token.TokenKind.StrictNotEqual => ok false
+      | token.TokenKind.Arrow => ok false
+      | token.TokenKind.Plus => ok false
+      | token.TokenKind.Minus => ok false
+      | token.TokenKind.Star => ok false
+      | token.TokenKind.Power => ok false
+      | token.TokenKind.Slash => ok false
+      | token.TokenKind.Percent => ok false
+      | token.TokenKind.Increment => ok false
+      | token.TokenKind.Decrement => ok false
+      | token.TokenKind.LeftShift => ok false
+      | token.TokenKind.RightShift => ok false
+      | token.TokenKind.UnsignedRightShift => ok false
+      | token.TokenKind.Ampersand => ok false
+      | token.TokenKind.Bar => ok false
+      | token.TokenKind.Caret => ok false
+      | token.TokenKind.Bang => ok false
+      | token.TokenKind.Tilde => ok false
+      | token.TokenKind.LogicalAnd => ok false
+      | token.TokenKind.LogicalOr => ok false
+      | token.TokenKind.Nullish => ok false
+      | token.TokenKind.Equal => ok false
+      | token.TokenKind.PlusAssign => ok false
+      | token.TokenKind.MinusAssign => ok false
+      | token.TokenKind.StarAssign => ok false
+      | token.TokenKind.PowerAssign => ok false
+      | token.TokenKind.SlashAssign => ok false
+      | token.TokenKind.PercentAssign => ok false
+      | token.TokenKind.LeftShiftAssign => ok false
+      | token.TokenKind.RightShiftAssign => ok false
+      | token.TokenKind.UnsignedRightShiftAssign => ok false
+      | token.TokenKind.AmpersandAssign => ok false
+      | token.TokenKind.BarAssign => ok false
+      | token.TokenKind.CaretAssign => ok false
+      | token.TokenKind.LogicalAndAssign => ok false
+      | token.TokenKind.LogicalOrAssign => ok false
+      | token.TokenKind.NullishAssign => ok false
+      | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+      | token.TokenKind.TemplateHead => ok false
+      | token.TokenKind.TemplateMiddle => ok false
+      | token.TokenKind.TemplateTail => ok false
+      | token.TokenKind.JsxText => ok false
+      | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+      | token.TokenKind.JsdocNamepath => ok false
+      | token.TokenKind.Eof => ok false
+    if b
+    then
+      let r1 ← scanner.jsdoc.path_end bytes stop mode
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (core.result.Result.Ok (token.TokenKind.JsdocNamepath, val1, flags))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (token.TokenKind × Std.Usize × token.TokenFlags)
+          (core.convert.FromSame error.LexError) residual
+    else ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (token.TokenKind × Std.Usize × token.TokenFlags) (core.convert.FromSame
+      error.LexError) residual
+
 /-- [seedbed_typescript::scanner::goal_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 261:0-276:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 262:0-280:1 -/
 def scanner.goal_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (start : Std.Usize)
   (goal : token.Goal) (mode : token.Mode) :
@@ -5592,6 +6352,7 @@ def scanner.goal_lexeme
     | token.Goal.TaggedTemplateContinuation => ok false
     | token.Goal.JsxChild => ok true
     | token.Goal.JsxAttribute => ok false
+    | token.Goal.JsdocNamepath => ok false
   if b
   then scanner.jsx_child_lexeme bytes start
   else
@@ -5605,29 +6366,45 @@ def scanner.goal_lexeme
       | token.Goal.TemplateContinuation => ok false
       | token.Goal.TaggedTemplateContinuation => ok false
       | token.Goal.JsxChild => ok false
-      | token.Goal.JsxAttribute => ok true
+      | token.Goal.JsxAttribute => ok false
+      | token.Goal.JsdocNamepath => ok true
     if b1
-    then
-      if pos = start
+    then scanner.jsdoc.namepath_lexeme bytes start mode
+    else
+      let b2 ←
+        match goal with
+        | token.Goal.Normal => ok false
+        | token.Goal.Regex => ok false
+        | token.Goal.TypeDelimiter => ok false
+        | token.Goal.JsxTag => ok false
+        | token.Goal.TemplateStart => ok false
+        | token.Goal.TemplateContinuation => ok false
+        | token.Goal.TaggedTemplateContinuation => ok false
+        | token.Goal.JsxChild => ok false
+        | token.Goal.JsxAttribute => ok true
+        | token.Goal.JsdocNamepath => ok false
+      if b2
       then
-        let r ← scanner.jsx.scan_jsx_attribute_string bytes start
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          match val with
-          | none => scanner.lexeme bytes start goal mode
-          | some span =>
-            ok (core.result.Result.Ok (token.TokenKind.StringLiteral,
-              span.stop, { fixed := false, braced := false }))
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (token.TokenKind × Std.Usize × token.TokenFlags)
-            (core.convert.FromSame error.LexError) residual
+        if pos = start
+        then
+          let r ← scanner.jsx.scan_jsx_attribute_string bytes start
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            match val with
+            | none => scanner.lexeme bytes start goal mode
+            | some span =>
+              ok (core.result.Result.Ok (token.TokenKind.StringLiteral,
+                span.stop, { fixed := false, braced := false }))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (token.TokenKind × Std.Usize × token.TokenFlags)
+              (core.convert.FromSame error.LexError) residual
+        else scanner.lexeme bytes start goal mode
       else scanner.lexeme bytes start goal mode
-    else scanner.lexeme bytes start goal mode
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 289:0-302:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 293:0-306:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -5863,6 +6640,7 @@ def name_role.generic_type (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.TemplateTail => ok false
   | token.TokenKind.JsxText => ok false
   | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+  | token.TokenKind.JsdocNamepath => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::property]:
@@ -6026,6 +6804,7 @@ def name_role.property (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.TemplateTail => ok false
   | token.TokenKind.JsxText => ok false
   | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+  | token.TokenKind.JsdocNamepath => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::ordinary]:
@@ -6189,6 +6968,7 @@ def name_role.ordinary (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.TemplateTail => ok false
   | token.TokenKind.JsxText => ok false
   | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+  | token.TokenKind.JsdocNamepath => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::{seedbed_typescript::name_role::NameRole}::accepts]:
@@ -6292,39 +7072,6 @@ def parser.Parser.finish
     let t ← trace.Trace.rewind self.log saved
     ok (result1, { self with log := t })
   else ok (result1, self)
-
-/-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 219:8-231:5
-    Visibility: public -/
-@[rust_loop]
-def token.Token.preceding_line_break_loop
-  (self : token.Token) (i : Std.Usize) : Result Bool := do
-  let i1 := alloc.vec.Vec.len self.leading
-  if i < i1
-  then
-    let t ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Trivia)
-        self.leading i
-    let has_break ←
-      match t.kind with
-      | token.TriviaKind.Space => ok false
-      | token.TriviaKind.LineTerminator => ok true
-      | token.TriviaKind.LineComment => ok false
-      | token.TriviaKind.BlockComment has_line_break => ok has_line_break
-      | token.TriviaKind.Hashbang => ok false
-    if has_break
-    then ok true
-    else let i2 ← i + 1#usize
-         token.Token.preceding_line_break_loop self i2
-  else ok false
-partial_fixpoint
-
-/-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 217:4-231:5
-    Visibility: public -/
-@[reducible]
-def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
-  token.Token.preceding_line_break_loop self 0#usize
 
 /-- [seedbed_typescript::parser::look_same_line]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 30:0-38:1
@@ -6728,6 +7475,7 @@ def parser.atom.jsx_escape
     | token.Goal.TaggedTemplateContinuation => ok false
     | token.Goal.JsxChild => ok false
     | token.Goal.JsxAttribute => ok false
+    | token.Goal.JsdocNamepath => ok false
   if b
   then if flags.fixed
        then ok true
@@ -8333,7 +9081,7 @@ def parser.file.parse_file
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:22-39:31 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:22-40:31 -/
 @[reducible]
 impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
   token.TokenKind token.TokenKind := {
@@ -8704,6 +9452,29 @@ def scanner.identifier.Place.Insts.CoreCloneClone : core.clone.Clone
 def scanner.identifier.Place.Insts.CoreMarkerCopy : core.marker.Copy
   scanner.identifier.Place := {
   cloneInst := scanner.identifier.Place.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::scanner::jsdoc::{impl core::clone::Clone for seedbed_typescript::scanner::jsdoc::PathName}::clone]:
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 9:9-9:14
+    Visibility: public -/
+def scanner.jsdoc.PathName.Insts.CoreCloneClone.clone
+  (self : scanner.jsdoc.PathName) : Result scanner.jsdoc.PathName := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::scanner::jsdoc::{impl core::clone::Clone for seedbed_typescript::scanner::jsdoc::PathName}]
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 9:9-9:14 -/
+@[reducible]
+def scanner.jsdoc.PathName.Insts.CoreCloneClone : core.clone.Clone
+  scanner.jsdoc.PathName := {
+  clone := scanner.jsdoc.PathName.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::scanner::jsdoc::{impl core::marker::Copy for seedbed_typescript::scanner::jsdoc::PathName}]
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 9:16-9:20 -/
+@[reducible]
+def scanner.jsdoc.PathName.Insts.CoreMarkerCopy : core.marker.Copy
+  scanner.jsdoc.PathName := {
+  cloneInst := scanner.jsdoc.PathName.Insts.CoreCloneClone
 }
 
 /-- [seedbed_typescript::scanner::keyword::{impl core::clone::Clone for seedbed_typescript::scanner::keyword::WordClass}::clone]:
@@ -9410,14 +10181,14 @@ def token.Goal.Insts.CoreMarkerCopy : core.marker.Copy token.Goal := {
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:9-39:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:9-40:14
     Visibility: public -/
 def token.TokenKind.Insts.CoreCloneClone.clone
   (self : token.TokenKind) : Result token.TokenKind := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:9-39:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:9-40:14 -/
 @[reducible]
 def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
   := {
@@ -9425,7 +10196,7 @@ def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:16-39:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:16-40:20 -/
 @[reducible]
 def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
   := {
@@ -9433,28 +10204,28 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::StructuralPartialEq for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:22-39:31 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:22-40:31 -/
 @[reducible]
 def token.TokenKind.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq token.TokenKind := {
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::Eq for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 39:33-39:35 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:33-40:35 -/
 @[reducible]
 def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
   partialEqInst := token.TokenKind.Insts.CoreCmpPartialEqTokenKind
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 201:9-201:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 203:9-203:14
     Visibility: public -/
 def token.TokenFlags.Insts.CoreCloneClone.clone
   (self : token.TokenFlags) : Result token.TokenFlags := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 201:9-201:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 203:9-203:14 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
   := {
@@ -9462,7 +10233,7 @@ def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 201:16-201:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 203:16-203:20 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreMarkerCopy : core.marker.Copy token.TokenFlags
   := {
