@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { compilerAnchors } from './anchors.mjs'
+import { ruleIds } from './rule_ids.mjs'
 import { scannerGoals } from './scanner.mjs'
 import { auditTypeCallers } from './type_callers.mjs'
 
@@ -152,6 +153,7 @@ if (import.meta.main) {
   auditResults(manifest, results)
   for (const [file, contents] of [
     ['manifest.tsv', manifest], ['results.tsv', results],
+    ['../src/parser/rule.rs', ruleIds(manifest, readResultKinds(results))],
     ['theorems.txt', theorems], ['implementations.tsv', implementations],
   ]) {
     const snapshot = new URL(file, folder)

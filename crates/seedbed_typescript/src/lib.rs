@@ -28,6 +28,9 @@ pub use crate::parser::file::{MAX_DEPTH, parse, parse_file};
 pub use crate::parser::head::{ArrowHead, CallHead, arrow_head, call_head};
 pub use crate::parser::jsx::{parse_jsx_attribute, parse_jsx_self_closing_element};
 pub use crate::parser::postfix::{parse_left_hand_side, parse_primary_expression};
+pub use crate::parser::rule::{
+    AccessRule, ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule, TerminatorRule,
+};
 pub use crate::parser::statement::parse_statement;
 pub use crate::parser::types::{
     parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,

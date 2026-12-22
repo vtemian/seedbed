@@ -6,6 +6,7 @@ pub(crate) mod head;
 pub(crate) mod jsx;
 mod keyword;
 pub(crate) mod postfix;
+pub(crate) mod rule;
 pub(crate) mod statement;
 pub(crate) mod types;
 pub(crate) mod variable;
