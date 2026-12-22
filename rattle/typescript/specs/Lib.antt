@@ -309,6 +309,8 @@ pub mod UnaryGrowth
 pub mod TemplateGrowth
 pub mod SourceGrowth
 pub mod ModuleGrowth
+pub mod ModifierGrowth
+pub mod PropertyGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

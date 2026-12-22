@@ -2273,6 +2273,11 @@ export bindings and sources. [SourceGrowth](specs/SourceGrowth.antt) handles
 import attributes and options. Including the preceding `type` keyword in a
 star export’s namespace node broke [BindingListGrowth](specs/BindingListGrowth.antt).
 
+[ModifierGrowth](specs/ModifierGrowth.antt) handles the same decorator
+sequence for both modifier summaries. [PropertyGrowth](specs/PropertyGrowth.antt)
+includes computed keys, object methods and shorthand initializers. Omitting
+the optional and definite assignment suffixes broke its key proof.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

@@ -152,12 +152,18 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `template` | [TemplateGrowth.value](specs/TemplateGrowth.antt) |
 | `import-statement` | [ModuleGrowth.load](specs/ModuleGrowth.antt) |
 | `export-statement` | [ModuleGrowth.publish](specs/ModuleGrowth.antt) |
+| `decoration` | [ModifierGrowth.decorator](specs/ModifierGrowth.antt) |
+| `modifiers` | [ModifierGrowth.list](specs/ModifierGrowth.antt) |
+| `summary` | [ModifierGrowth.flags](specs/ModifierGrowth.antt) |
+| `initialize` | [PropertyGrowth.initializer](specs/PropertyGrowth.antt) |
+| `property-name` | [PropertyGrowth.name](specs/PropertyGrowth.antt) |
+| `property` | [PropertyGrowth.item](specs/PropertyGrowth.antt) |
 
-**Declared** 28 of 53
+**Declared** 34 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `decoration`, `modifiers`, `summary`, `declaration`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
+**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `declaration`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `field`, `class-member`, `method`, `function`
 
 ## [src/ascii.rt](src/ascii.rt)
 
