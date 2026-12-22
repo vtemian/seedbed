@@ -71,7 +71,7 @@ inductive Kind where
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
   | jSDocOptionalType | jSDocVariadicType | jSDocFunctionType | jSDocNamepathType
-  | functionDeclaration | arrowFunction | equalsGreaterThanToken
+  | functionDeclaration | functionExpression | methodDeclaration | arrowFunction | equalsGreaterThanToken
   | parameter | decorator | callSignature | constructSignature
   | propertySignature | methodSignature | indexSignature
   | getAccessor | setAccessor | typeLiteral | mappedType
@@ -277,6 +277,14 @@ def Kind.layout : Kind → List Slot
     [.optionalMany "modifiers", .optional "asteriskToken", .optional "name",
      .optionalMany "typeParameters", .many "parameters", .optional "type", .optional "body",
      .optionalMany "typeArguments"]
+  | .functionExpression =>
+    [.optionalMany "modifiers", .optional "asteriskToken", .optional "name",
+     .optionalMany "typeParameters", .many "parameters", .optional "type", .child "body",
+     .derived "typeArguments" .absent]
+  | .methodDeclaration =>
+    [.optionalMany "modifiers", .optional "asteriskToken", .child "name", .optional "questionToken",
+     .optional "exclamationToken", .optionalMany "typeParameters", .many "parameters", .optional "type",
+     .optional "body", .derived "typeArguments" .absent]
   | .arrowFunction =>
     [.optionalMany "modifiers", .optionalMany "typeParameters", .many "parameters", .optional "type",
      .child "equalsGreaterThanToken", .child "body", .derived "typeArguments" .absent]

@@ -151,6 +151,8 @@ abbrev resultKind : Rule → ResultKind
   | .try_statement | .catch_clause | .finally_clause
   | .async_arrow_head | .single_parameter
   | .return_annotation
+  | .function_body | .function_declaration | .function_expression | .method_declaration
+  | .get_accessor | .set_accessor
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

@@ -159,9 +159,19 @@ full/type_arguments.list
 full/type_parameter.plain
 full/type_parameters.list
 full/variable_statement.const
+function_body.block
+function_declaration.async
+function_declaration.async_generator
+function_declaration.generator
+function_declaration.ordinary
+function_expression.async
+function_expression.async_generator
+function_expression.generator
+function_expression.ordinary
 function_type.generic
 function_type.parenthesized
 generic_arrow_head.parameters
+get_accessor.getter
 global_augmentation.global
 heritage_clause.extends
 heritage_clause.implements
@@ -276,6 +286,10 @@ member_expression.property
 member_expression.tagged
 meta_property.import
 meta_property.new
+method_declaration.async
+method_declaration.async_generator
+method_declaration.generator
+method_declaration.ordinary
 modifier.abstract
 modifier.accessor
 modifier.async
@@ -360,6 +374,7 @@ postfix_type.non_nullable
 postfix_type.nullable
 postfix_type.primary
 primary_expression.array
+primary_expression.function
 primary_expression.literal
 primary_expression.new
 primary_expression.new_target
@@ -431,6 +446,7 @@ rest_parameter.dots
 rest_type.dots
 return_annotation.colon
 return_statement.return
+set_accessor.setter
 shift.left
 shift.unsigned_right
 signature_return.arrow

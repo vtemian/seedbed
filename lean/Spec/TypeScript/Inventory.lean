@@ -77,6 +77,8 @@ inductive Rule where
   | try_statement | catch_clause | finally_clause
   | async_arrow_head | single_parameter | parenthesized_head | generic_arrow_head
   | return_annotation
+  | function_body | function_declaration | function_expression | method_declaration
+  | get_accessor | set_accessor
   deriving DecidableEq
 
 inductive Modes where
@@ -227,6 +229,12 @@ def Rule.alts : Rule → List Entry
   | .parenthesized_head => group 33 .both ["parameters"]
   | .generic_arrow_head => group 33 .both ["parameters"]
   | .return_annotation => group 33 .both ["colon"]
+  | .function_body => group 40 .both ["block"]
+  | .function_declaration => group 40 .both ["ordinary", "generator", "async", "async_generator"]
+  | .function_expression => group 40 .both ["ordinary", "generator", "async", "async_generator"]
+  | .method_declaration => group 40 .both ["ordinary", "generator", "async", "async_generator"]
+  | .get_accessor => group 40 .both ["getter"]
+  | .set_accessor => group 40 .both ["setter"]
   | .variable_statement => group 35 .both ["const", "var", "let", "using", "await_using"]
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
@@ -316,7 +324,7 @@ def Rule.alts : Rule → List Entry
       group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"] ++
       group 22 .both ["literal", "private", "this", "super"] ++
       group 23 .both ["array", "object"] ++ group 25 .both ["template"] ++
-      group 26 .both ["new", "new_target"]
+      group 26 .both ["new", "new_target"] ++ group 40 .both ["function"]
   | .array_literal => group 23 .both ["brackets"]
   | .array_elements => group 23 .both ["list"]
   | .array_element => group 23 .both ["assignment", "spread", "elision"]
