@@ -20,14 +20,14 @@ theorem namespaceSegment_hit
            ⟨.property_identifier, "name", dot.span.stop, stop⟩])⟩ := by
   change eval src (run grammar src (d + 2)) ctx pos namespaceSegment = _ at hit
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨dot, word, name⟩, h, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨⟨dot, word, _⟩, h, rfl⟩ := eval_map_hit.mp hm
   obtain ⟨_, _, _, hd, ht, rfl⟩ := eval_seq_hit.mp h
   obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hd
   obtain ⟨_, _, suffix, hp, hc, rfl⟩ := eval_seq_hit.mp ht
   obtain ⟨hw, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hp).1
   rw [eval_cut_hit, eval_ref] at hc
   change eval src (run grammar src (d + 1)) ctx dot.span.stop identifierOrKeyword =
-    .hit name stop suffix at hc
+    .hit value stop suffix at hc
   rw [identifierOrKeyword, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
     run_property_identifier, hw, nameReply] at hc
   by_cases ok : NameRole.property.accepts word.kind = true
@@ -36,11 +36,11 @@ theorem namespaceSegment_hit
       rw [eq] at ok
       have reject : NameRole.property.accepts .privateIdentifier ≠ true := by decide +kernel
       exact reject ok
-    simp only [if_pos ok, markReply, choiceReply] at hc
+    simp only [ite_eq_left ok, markReply, choiceReply] at hc
     cases hc
     exact ⟨dot, word, hs, hk, hw, by simp [propertyWord, ok], rfl, rfl,
       by simp [notHash, Derivation.append]⟩
-  · simp only [if_neg ok, markReply, choiceReply] at hc
+  · simp only [ite_eq_right ok, markReply, choiceReply] at hc
     obtain ⟨_, _, hash, rfl⟩ := eval_tag_hit.mp hc
     obtain ⟨_, read, rfl⟩ := eval_mapWithContext_hit.mp hash
     obtain ⟨scanned, kind, rfl, rfl⟩ := normalToken_hit read
