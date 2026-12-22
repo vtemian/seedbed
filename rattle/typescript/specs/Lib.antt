@@ -335,7 +335,9 @@ pub mod TreeAction
 pub mod Fields
 pub mod ItemActions
 pub mod Slots
+pub mod OptionalToken
 pub mod LoopSlots
+pub mod EachFields
 pub mod LoopAction
 pub mod LoopDispatch
 pub mod StatementAction
