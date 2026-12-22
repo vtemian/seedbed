@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, length, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, close, mark
-from Rattle.seedbed_typescript.specs.BindingListGrowth use right
+from Rattle.seedbed_typescript.specs.BindingListGrowth false use right
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take
 from Rattle.seedbed_typescript.specs.Growth use Grows, All, Step as GoalStep, identity, wrap, compose

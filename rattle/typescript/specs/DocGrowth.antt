@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, Ac
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
 from Rattle.seedbed_typescript.specs.AnnotationGrowth use result
-from Rattle.seedbed_typescript.specs.BindingListGrowth use phase
+from Rattle.seedbed_typescript.specs.BindingListGrowth false use phase
 use Rattle.seedbed_typescript.specs.DocRules as doc
 
 pub value : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-value a b r)

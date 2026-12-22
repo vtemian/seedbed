@@ -7,8 +7,8 @@ from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
 from Rattle.seedbed_typescript.specs.SequenceGrowth use root
 from Rattle.seedbed_typescript.specs.Transitions false use semi
 from Rattle.seedbed_typescript.specs.PrimaryGrowth false use ident
-from Rattle.seedbed_typescript.specs.BindingListGrowth use head, phase, entity, import-head, exports
-from Rattle.seedbed_typescript.specs.SourceGrowth use specifier, source
+from Rattle.seedbed_typescript.specs.BindingListGrowth false use head, phase, entity, import-head, exports
+from Rattle.seedbed_typescript.specs.SourceGrowth false use specifier, source
 from Rattle.seedbed_typescript.specs.ModuleBindings use AliasStart, awaiting
 from Rattle.seedbed_typescript.specs.ModuleRules use AliasHead, AliasHeadCalls, local-name, loaded, alias, terminate,
     imported, ExportHead, ExportHeadCalls, assigned, global-name, local-list, remote-list, exported
