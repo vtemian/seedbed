@@ -1,0 +1,129 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use prefix_end, prefix_end-loop as loop, is_letter, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use prefix_end-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-is_letter
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, increment, slice_size
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, Some, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run index_code
+
+abbrev stop : Count → Op
+stop j = returned ⦃cα = index_code⦄ j
+
+abbrev before : Count → Count → Op → Op
+before j e k = ite (Nat-Ltᵖ (count j) (count e)) ⦃h = Nat-dec_lt (count j) (count e)⦄ k (stop j)
+
+inside : (j e : Count) (k : Op) → count j < count e → before j e k ≡ k
+inside j e k h = ite-eq_left (Nat-Ltᵖ (count j) (count e)) (Nat-dec_lt (count j) (count e))
+    (to_lt (count j) (count e) h) Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) k (stop j)
+
+outside : (j e : Count) (k : Op) → ¬ count j < count e → before j e k ≡ stop j
+outside j e k h = ite-eq_right (Nat-Ltᵖ (count j) (count e)) (Nat-dec_lt (count j) (count e))
+    (λ p. absurd (h (from_lt (count j) (count e) p))) Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) k (stop j)
+
+mod _ (src : Bytes) (e j : Count) where
+  abbrev next : Op
+  next = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop src e)
+
+  abbrev branch : Bool → Op
+  branch b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ next (stop j)
+
+  abbrev read : Byte → Op
+  read x = bind ⦃cα = Bool-coded⦄ ⦃cβ = index_code⦄ (is_letter x) branch
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = index_code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j) read
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev Within : List ℕ → Span → ℕ → Type 0
+Within xs span i = (i < span.end) × (i < length xs)
+
+abbrev Read : List ℕ → ℕ → Bool → Type 0
+Read xs i b = (x : ℕ) × (get_elem? xs i ≡ Some x) × Exact-is_letter x b
+
+step : (xs : List ℕ) (span : Span) (i : ℕ) (b : Bool) (src : Bytes) (e j : Count) →
+    xs ≡ source src → span.end ≡ count e → i ≡ count j → Within xs span i → Read xs i b →
+    loop src e j ≡ branch src e j b
+unfolding Linked
+step xs span i b src e j same limit pos ok h =
+    let bytes = same ∙ raw src in
+    let size = Slice-len ⦃cα = byte_code⦄ src in
+    let len = ap length bytes ∙ slice_size byte_code byte src in
+    let k = inspect src e j in
+    let x = item byte_code byte src j (grind only (ok.1, pos, bytes)) in
+    let a = h.2 x.0 (grind only (h.1, x.2, bytes, pos)) in
+    prefix_end-loop-eq_def src e j ∙
+        inside j e (before j size k) (grind only (ok.0, limit, pos)) ∙
+        inside j size k (grind only (ok.1, len, pos)) ∙
+        advance byte_code index_code _ x.0 (read src e j) x.1 ∙
+        advance Bool-coded index_code _ b (branch src e j) (a.1 ∙ ap done (sym a.2))
+
+abbrev pub Track : List ℕ → Span → ℕ → Type 0
+Track xs span i = (src : Bytes) (q : model.TextRange) → xs ≡ source src → span ≡ project.text-TextRange q →
+    (j : Count) × (i ≡ count j) × (prefix_end src q ≡ loop src q.end j)
+
+pub start_letters : (xs : List ℕ) (span : Span) → Track xs span span.start
+start_letters xs span src q same eq = (q.start, (λ j. (eq j).start), refl)
+
+pub more_letters : (xs : List ℕ) (span : Span) (i after : ℕ) → Track xs span i →
+    Within xs span i → Read xs i true → after ≡ i + 1 → Track xs span after
+more_letters xs span i after h ok read add src q same eq =
+    let a = h src q same eq in
+    let v = increment byte_code byte src a.0 (grind only (ok.1, same, raw src, a.1)) in
+    (v.0, add ∙ (λ j. a.1 j + 1) ∙ v.2,
+      a.2 ∙ step xs span i true src q.end a.0 same (λ j. (eq j).end) a.1 ok read ∙
+          advance index_code index_code _ v.0 (loop src q.end) v.1)
+
+abbrev pub End : List ℕ → Span → ℕ → Type 0
+End xs span i = (src : Bytes) (q : model.TextRange) → xs ≡ source src → span ≡ project.text-TextRange q →
+    Returns index_code count (prefix_end src q) i
+
+pub end_letters : (xs : List ℕ) (span : Span) (i : ℕ) → Track xs span i →
+    (¬ Within xs span i) ⊎ Read xs i false → End xs span i
+end_letters xs span i h out src q same eq =
+    let a = h src q same eq in
+    let j = a.0 in
+    let k = inspect src q.end j in
+    let size = Slice-len ⦃cα = byte_code⦄ src in
+    let len = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let start = a.2 ∙ prefix_end-loop-eq_def src q.end j in
+    let limit : span.end ≡ count q.end = λ u. (eq u).end in
+    let path : prefix_end src q ≡ stop j = elim (dec_lt i span.end) [
+      | no bad ↦ start ∙ outside j q.end (before j size k) (grind only (bad, limit, a.1))
+      | yes room ↦ elim (dec_lt i (length xs)) [
+          | no bad ↦ start ∙ inside j q.end (before j size k) (grind only (room, limit, a.1)) ∙
+              outside j size k (grind only (bad, len, a.1))
+          | yes can ↦ elim out [
+              | inl bad ↦ absurd (bad (room, can))
+              | inr read ↦ a.2 ∙ step xs span i false src q.end j same limit a.1 (room, can) read
+            ]
+        ]
+    ] in
+    (j, path, a.1)

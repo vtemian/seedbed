@@ -945,6 +945,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_token.ensures.value"), 2)
         self.assertIn("known.singleton_kind.ensures.value, known.finish.ensures.model", proof)
 
+    def test_prefix_end_checks_the_two_bounds_and_the_letter_test(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.prefix_end(self.root)
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", source.read_text()).split())
+        self.assertIn("prefixend.End source.now range result", source.read_text())
+        loop = invariant.read_text().split("parser-string-prefix_end = record {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("now.args.range.start < now.index → now.index ≤ length now.source.now", loop)
+        self.assertIn("TrackLetters now.args.source.now now.args.range now.index", loop)
+        proof = self.lib.read_text()
+        self.assertIn("start_letters known.args.source.now known.args.range", proof)
+        self.assertIn("more_letters known.args.source.now known.args.range known.loop-index.index", proof)
+        self.assertIn("known.not-then-index-end.branch", proof)
+        self.assertIn("inl past_range", proof)
+        self.assertIn("inl past_source", proof)
+        self.assertIn("way.is_letter.ensures.model", proof)
+        self.assertIn("known.is_letter.ensures.model", proof)
+
     def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)

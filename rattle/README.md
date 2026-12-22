@@ -1633,6 +1633,13 @@ position with the parser state left by that miss. The proof compares
 the list of node IDs, cursor and parser state through public `parse_rule`
 and covers depth exhaustion and child errors.
 
+`linked/PrefixEnd.antt` checks the parser's `prefix_end` on arbitrary
+source bytes and token ranges. The loop stops at the first byte
+outside the range, past the last source byte or on a nonletter. A
+range starting past the source or at or beyond its own end returns
+the original start without reading a byte. Each advancing step and
+the nonletter exit use the verified ASCII letter test.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
