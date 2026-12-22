@@ -456,7 +456,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 99:0-103:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 100:0-104:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -464,7 +464,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:0-67:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 65:0-68:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -747,7 +747,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:0-27:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 25:0-28:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -763,7 +763,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 69:0-72:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 70:0-73:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
@@ -790,6 +790,303 @@ structure parser.head.ArrowHead where
 inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
+
+/-- [seedbed_typescript::parser::rule::ChainRule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 280:0-282:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.ChainRule where
+| OptionalChain : parser.rule.ChainRule
+
+/-- [seedbed_typescript::parser::rule::AccessRule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 275:0-277:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.AccessRule where
+| OptionalSuffix : parser.rule.AccessRule
+
+/-- [seedbed_typescript::parser::rule::TerminatorRule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 266:0-272:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.TerminatorRule where
+| AutomaticSemicolon : parser.rule.TerminatorRule
+| DoWhileTerminator : parser.rule.TerminatorRule
+| ForSeparator : parser.rule.TerminatorRule
+| Terminator : parser.rule.TerminatorRule
+| TypeMemberTerminator : parser.rule.TerminatorRule
+
+/-- [seedbed_typescript::parser::rule::DelimitedRule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 252:0-263:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.DelimitedRule where
+| Arguments : parser.rule.DelimitedRule
+| ClassBody : parser.rule.DelimitedRule
+| GenericArrowHead : parser.rule.DelimitedRule
+| IndexParameters : parser.rule.DelimitedRule
+| JsdocParameters : parser.rule.DelimitedRule
+| ParameterList : parser.rule.DelimitedRule
+| ParenthesizedHead : parser.rule.DelimitedRule
+| TypeArguments : parser.rule.DelimitedRule
+| TypeArgumentsInExpression : parser.rule.DelimitedRule
+| TypeParameters : parser.rule.DelimitedRule
+
+/-- [seedbed_typescript::parser::rule::ItemsRule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 240:0-249:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.ItemsRule where
+| ArrayElements : parser.rule.ItemsRule
+| DecoratorList : parser.rule.ItemsRule
+| File : parser.rule.ItemsRule
+| JsxChildren : parser.rule.ItemsRule
+| ModifierList : parser.rule.ItemsRule
+| PropertyList : parser.rule.ItemsRule
+| StatementList : parser.rule.ItemsRule
+| TypeMemberList : parser.rule.ItemsRule
+
+/-- [seedbed_typescript::parser::rule::NodeRule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 12:0-237:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.NodeRule where
+| AccessorSignature : parser.rule.NodeRule
+| Additive : parser.rule.NodeRule
+| AmbientModule : parser.rule.NodeRule
+| Annotation : parser.rule.NodeRule
+| Argument : parser.rule.NodeRule
+| ArrayBindingPattern : parser.rule.NodeRule
+| ArrayElement : parser.rule.NodeRule
+| ArrayLiteral : parser.rule.NodeRule
+| ArrowFunction : parser.rule.NodeRule
+| AssertClause : parser.rule.NodeRule
+| AssertsPredicate : parser.rule.NodeRule
+| AssignmentExpression : parser.rule.NodeRule
+| AssignmentOperator : parser.rule.NodeRule
+| AsyncArrowHead : parser.rule.NodeRule
+| AttributeEntry : parser.rule.NodeRule
+| AutoAccessor : parser.rule.NodeRule
+| AwaitExpression : parser.rule.NodeRule
+| AwaitUsingDeclaration : parser.rule.NodeRule
+| BindingElement : parser.rule.NodeRule
+| BindingIdentifier : parser.rule.NodeRule
+| BindingName : parser.rule.NodeRule
+| BindingProperty : parser.rule.NodeRule
+| BitwiseAnd : parser.rule.NodeRule
+| BitwiseOr : parser.rule.NodeRule
+| BitwiseXor : parser.rule.NodeRule
+| Block : parser.rule.NodeRule
+| BreakStatement : parser.rule.NodeRule
+| CallSignature : parser.rule.NodeRule
+| CaseBlock : parser.rule.NodeRule
+| CaseClause : parser.rule.NodeRule
+| CatchClause : parser.rule.NodeRule
+| ClassDeclaration : parser.rule.NodeRule
+| ClassElement : parser.rule.NodeRule
+| ClassExpression : parser.rule.NodeRule
+| ComputedName : parser.rule.NodeRule
+| ConciseBody : parser.rule.NodeRule
+| ConditionalExpression : parser.rule.NodeRule
+| ConditionalType : parser.rule.NodeRule
+| ConstructorDeclaration : parser.rule.NodeRule
+| ConstructorType : parser.rule.NodeRule
+| ContinueStatement : parser.rule.NodeRule
+| DebuggerStatement : parser.rule.NodeRule
+| Declaration : parser.rule.NodeRule
+| DeclarationList : parser.rule.NodeRule
+| Decorator : parser.rule.NodeRule
+| DecoratorExpression : parser.rule.NodeRule
+| DefaultClause : parser.rule.NodeRule
+| DefiniteAssignment : parser.rule.NodeRule
+| DoStatement : parser.rule.NodeRule
+| ElementAccess : parser.rule.NodeRule
+| EmptyStatement : parser.rule.NodeRule
+| EntityName : parser.rule.NodeRule
+| EnumDeclaration : parser.rule.NodeRule
+| EnumMember : parser.rule.NodeRule
+| Equality : parser.rule.NodeRule
+| ExponentiationExpression : parser.rule.NodeRule
+| ExportAssignment : parser.rule.NodeRule
+| ExportClause : parser.rule.NodeRule
+| ExportDeclaration : parser.rule.NodeRule
+| ExportDefault : parser.rule.NodeRule
+| ExportSpecifier : parser.rule.NodeRule
+| ExportedDeclaration : parser.rule.NodeRule
+| Expression : parser.rule.NodeRule
+| ExpressionStatement : parser.rule.NodeRule
+| ExternalModuleReference : parser.rule.NodeRule
+| FinallyClause : parser.rule.NodeRule
+| ForBinding : parser.rule.NodeRule
+| ForInit : parser.rule.NodeRule
+| ForStatement : parser.rule.NodeRule
+| FunctionBody : parser.rule.NodeRule
+| FunctionDeclaration : parser.rule.NodeRule
+| FunctionExpression : parser.rule.NodeRule
+| FunctionType : parser.rule.NodeRule
+| GetAccessor : parser.rule.NodeRule
+| GlobalAugmentation : parser.rule.NodeRule
+| HeritageClause : parser.rule.NodeRule
+| HeritageElement : parser.rule.NodeRule
+| IdentifierOrKeyword : parser.rule.NodeRule
+| IdentifierReference : parser.rule.NodeRule
+| IfStatement : parser.rule.NodeRule
+| ImportAttributes : parser.rule.NodeRule
+| ImportClause : parser.rule.NodeRule
+| ImportDeclaration : parser.rule.NodeRule
+| ImportEqualsDeclaration : parser.rule.NodeRule
+| ImportHead : parser.rule.NodeRule
+| ImportSpecifier : parser.rule.NodeRule
+| ImportType : parser.rule.NodeRule
+| ImportTypeAttributes : parser.rule.NodeRule
+| ImportTypeBody : parser.rule.NodeRule
+| IndexSignature : parser.rule.NodeRule
+| InferType : parser.rule.NodeRule
+| Initializer : parser.rule.NodeRule
+| InterfaceDeclaration : parser.rule.NodeRule
+| IntersectionType : parser.rule.NodeRule
+| IterationStatement : parser.rule.NodeRule
+| JsdocAllType : parser.rule.NodeRule
+| JsdocFunctionType : parser.rule.NodeRule
+| JsdocNamepathType : parser.rule.NodeRule
+| JsdocNonNullableType : parser.rule.NodeRule
+| JsdocParameter : parser.rule.NodeRule
+| JsdocParameterType : parser.rule.NodeRule
+| JsdocQuestionType : parser.rule.NodeRule
+| JsxAttribute : parser.rule.NodeRule
+| JsxAttributeName : parser.rule.NodeRule
+| JsxAttributeValue : parser.rule.NodeRule
+| JsxAttributes : parser.rule.NodeRule
+| JsxChild : parser.rule.NodeRule
+| JsxClosingElement : parser.rule.NodeRule
+| JsxClosingFragment : parser.rule.NodeRule
+| JsxElement : parser.rule.NodeRule
+| JsxExpression : parser.rule.NodeRule
+| JsxFragment : parser.rule.NodeRule
+| JsxMemberName : parser.rule.NodeRule
+| JsxNamespacedName : parser.rule.NodeRule
+| JsxOpeningElement : parser.rule.NodeRule
+| JsxOpeningFragment : parser.rule.NodeRule
+| JsxSelfClosingElement : parser.rule.NodeRule
+| JsxSpreadAttribute : parser.rule.NodeRule
+| JsxSpreadChild : parser.rule.NodeRule
+| JsxTagName : parser.rule.NodeRule
+| KeywordType : parser.rule.NodeRule
+| LabelIdentifier : parser.rule.NodeRule
+| LabelledStatement : parser.rule.NodeRule
+| LeftHandSide : parser.rule.NodeRule
+| Literal : parser.rule.NodeRule
+| LiteralType : parser.rule.NodeRule
+| LogicalAnd : parser.rule.NodeRule
+| LogicalOr : parser.rule.NodeRule
+| MappedType : parser.rule.NodeRule
+| MappedTypeParameter : parser.rule.NodeRule
+| MemberExpression : parser.rule.NodeRule
+| MetaProperty : parser.rule.NodeRule
+| MethodDeclaration : parser.rule.NodeRule
+| Modifier : parser.rule.NodeRule
+| ModuleAttributes : parser.rule.NodeRule
+| ModuleBlock : parser.rule.NodeRule
+| ModuleDeclaration : parser.rule.NodeRule
+| ModuleExportName : parser.rule.NodeRule
+| ModuleReference : parser.rule.NodeRule
+| ModuleSpecifier : parser.rule.NodeRule
+| Multiplicative : parser.rule.NodeRule
+| NamedBindings : parser.rule.NodeRule
+| NamedExports : parser.rule.NodeRule
+| NamedImports : parser.rule.NodeRule
+| NamedSignature : parser.rule.NodeRule
+| NamedTupleMember : parser.rule.NodeRule
+| NamespaceBody : parser.rule.NodeRule
+| NamespaceExport : parser.rule.NodeRule
+| NamespaceExportDeclaration : parser.rule.NodeRule
+| NamespaceImport : parser.rule.NodeRule
+| NamespaceSegment : parser.rule.NodeRule
+| NewExpression : parser.rule.NodeRule
+| ObjectBindingPattern : parser.rule.NodeRule
+| ObjectLiteral : parser.rule.NodeRule
+| OptionalModifier : parser.rule.NodeRule
+| OptionalType : parser.rule.NodeRule
+| Parameter : parser.rule.NodeRule
+| ParenthesizedType : parser.rule.NodeRule
+| PostfixType : parser.rule.NodeRule
+| PrimaryExpression : parser.rule.NodeRule
+| PrimaryType : parser.rule.NodeRule
+| PrivateName : parser.rule.NodeRule
+| Property : parser.rule.NodeRule
+| PropertyAccess : parser.rule.NodeRule
+| PropertyDeclaration : parser.rule.NodeRule
+| PropertyIdentifier : parser.rule.NodeRule
+| PropertyName : parser.rule.NodeRule
+| QualifiedName : parser.rule.NodeRule
+| ReadonlyModifier : parser.rule.NodeRule
+| Relational : parser.rule.NodeRule
+| Remap : parser.rule.NodeRule
+| RestBinding : parser.rule.NodeRule
+| RestParameter : parser.rule.NodeRule
+| RestType : parser.rule.NodeRule
+| ReturnAnnotation : parser.rule.NodeRule
+| ReturnStatement : parser.rule.NodeRule
+| SemicolonElement : parser.rule.NodeRule
+| SetAccessor : parser.rule.NodeRule
+| Shift : parser.rule.NodeRule
+| SignatureReturn : parser.rule.NodeRule
+| SingleParameter : parser.rule.NodeRule
+| SpreadElement : parser.rule.NodeRule
+| Statement : parser.rule.NodeRule
+| StatementListItem : parser.rule.NodeRule
+| StaticBlock : parser.rule.NodeRule
+| SuperExpression : parser.rule.NodeRule
+| SuperKeyword : parser.rule.NodeRule
+| SwitchStatement : parser.rule.NodeRule
+| TaggedTemplate : parser.rule.NodeRule
+| TaggedTemplateSpan : parser.rule.NodeRule
+| TemplateExpression : parser.rule.NodeRule
+| TemplateLiteralType : parser.rule.NodeRule
+| TemplateSpan : parser.rule.NodeRule
+| TemplateTypeSpan : parser.rule.NodeRule
+| ThisExpression : parser.rule.NodeRule
+| ThisParameter : parser.rule.NodeRule
+| ThisType : parser.rule.NodeRule
+| ThrowStatement : parser.rule.NodeRule
+| TryStatement : parser.rule.NodeRule
+| TupleElement : parser.rule.NodeRule
+| TupleElementType : parser.rule.NodeRule
+| TupleType : parser.rule.NodeRule
+| «Type» : parser.rule.NodeRule
+| TypeAliasBody : parser.rule.NodeRule
+| TypeAliasDeclaration : parser.rule.NodeRule
+| TypeArgument : parser.rule.NodeRule
+| TypeAssertion : parser.rule.NodeRule
+| TypeLiteral : parser.rule.NodeRule
+| TypeMember : parser.rule.NodeRule
+| TypeOperator : parser.rule.NodeRule
+| TypeOrPredicate : parser.rule.NodeRule
+| TypeParameter : parser.rule.NodeRule
+| TypePredicate : parser.rule.NodeRule
+| TypeQuery : parser.rule.NodeRule
+| TypeReference : parser.rule.NodeRule
+| UnaryExpression : parser.rule.NodeRule
+| UnionType : parser.rule.NodeRule
+| UpdateExpression : parser.rule.NodeRule
+| UsingDeclaration : parser.rule.NodeRule
+| VariableDeclaration : parser.rule.NodeRule
+| VariableStatement : parser.rule.NodeRule
+| WhileStatement : parser.rule.NodeRule
+| WithStatement : parser.rule.NodeRule
+| YieldExpression : parser.rule.NodeRule
+
+/-- [seedbed_typescript::parser::rule::Rule]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 2:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.rule.Rule where
+| Node : parser.rule.NodeRule → parser.rule.Rule
+| Items : parser.rule.ItemsRule → parser.rule.Rule
+| Delimited : parser.rule.DelimitedRule → parser.rule.Rule
+| Terminator : parser.rule.TerminatorRule → parser.rule.Rule
+| Access : parser.rule.AccessRule → parser.rule.Rule
+| Chain : parser.rule.ChainRule → parser.rule.Rule
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1

@@ -639,7 +639,7 @@ def trace.Trace.empty : Result trace.Trace := do
   ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 107:4-113:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 108:4-114:5
     Visibility: public -/
 def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
   let t ← trace.Trace.empty
@@ -896,7 +896,7 @@ def tree.Arena.push
     ok (core.result.Result.Err error.ParseError.TooLarge, self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 115:4-118:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 116:4-119:5
     Visibility: public -/
 def parser.Parser.node
   (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
@@ -6435,7 +6435,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::parser::terminal]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 40:0-61:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 41:0-62:1
     Visibility: public -/
 def parser.terminal
   (src : Slice Std.U8) (log : trace.Trace) (pos : Std.Usize)
@@ -6470,7 +6470,7 @@ def parser.terminal
     ok (core.result.Result.Err (error.ParseError.Lexical e), log)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::take]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 120:4-128:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 121:4-129:5 -/
 def parser.Parser.take
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (goal : token.Goal) (kind : token.TokenKind) :
@@ -6982,7 +6982,7 @@ def name_role.NameRole.accepts
   | name_role.NameRole.GenericType => name_role.generic_type kind
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident_as]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 130:4-141:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 131:4-142:5 -/
 def parser.Parser.ident_as
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (role : name_role.NameRole) :
@@ -7010,7 +7010,7 @@ def parser.Parser.ident_as
     ok (core.result.Result.Err (error.ParseError.Lexical e), self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 143:4-145:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 144:4-146:5
     Visibility: public -/
 def parser.Parser.ident
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize) :
@@ -7019,7 +7019,7 @@ def parser.Parser.ident
   parser.Parser.ident_as self src pos name_role.NameRole.Ordinary
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 79:4-96:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 80:4-97:5 -/
 def parser.Delimited.single
   (left : text.Span) (right : text.Span) (stop : Std.Usize)
   (item : tree.NodeId) (trailing_comma : Bool) :
@@ -7048,7 +7048,7 @@ def trace.Trace.rewind
   else ok self
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::finish]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 147:4-152:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 148:4-153:5 -/
 def parser.Parser.finish
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -7074,7 +7074,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::parser::look_same_line]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 30:0-38:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 31:0-39:1
     Visibility: public -/
 def parser.look_same_line
   (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode)
@@ -7557,7 +7557,7 @@ def parser.postfix.property
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::attempt]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 154:4-160:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 155:4-161:5 -/
 def parser.Parser.attempt
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -9302,15 +9302,176 @@ def parser.binary.Level.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.binary.Level.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::Rule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 1:9-1:14
+    Visibility: public -/
+def parser.rule.Rule.Insts.CoreCloneClone.clone
+  (self : parser.rule.Rule) : Result parser.rule.Rule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::Rule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 1:9-1:14 -/
+@[reducible]
+def parser.rule.Rule.Insts.CoreCloneClone : core.clone.Clone parser.rule.Rule
+  := {
+  clone := parser.rule.Rule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::Rule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 1:16-1:20 -/
+@[reducible]
+def parser.rule.Rule.Insts.CoreMarkerCopy : core.marker.Copy parser.rule.Rule
+  := {
+  cloneInst := parser.rule.Rule.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::NodeRule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 11:9-11:14
+    Visibility: public -/
+def parser.rule.NodeRule.Insts.CoreCloneClone.clone
+  (self : parser.rule.NodeRule) : Result parser.rule.NodeRule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::NodeRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 11:9-11:14 -/
+@[reducible]
+def parser.rule.NodeRule.Insts.CoreCloneClone : core.clone.Clone
+  parser.rule.NodeRule := {
+  clone := parser.rule.NodeRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::NodeRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 11:16-11:20 -/
+@[reducible]
+def parser.rule.NodeRule.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.rule.NodeRule := {
+  cloneInst := parser.rule.NodeRule.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::ItemsRule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 239:9-239:14
+    Visibility: public -/
+def parser.rule.ItemsRule.Insts.CoreCloneClone.clone
+  (self : parser.rule.ItemsRule) : Result parser.rule.ItemsRule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::ItemsRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 239:9-239:14 -/
+@[reducible]
+def parser.rule.ItemsRule.Insts.CoreCloneClone : core.clone.Clone
+  parser.rule.ItemsRule := {
+  clone := parser.rule.ItemsRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::ItemsRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 239:16-239:20 -/
+@[reducible]
+def parser.rule.ItemsRule.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.rule.ItemsRule := {
+  cloneInst := parser.rule.ItemsRule.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::DelimitedRule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 251:9-251:14
+    Visibility: public -/
+def parser.rule.DelimitedRule.Insts.CoreCloneClone.clone
+  (self : parser.rule.DelimitedRule) : Result parser.rule.DelimitedRule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::DelimitedRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 251:9-251:14 -/
+@[reducible]
+def parser.rule.DelimitedRule.Insts.CoreCloneClone : core.clone.Clone
+  parser.rule.DelimitedRule := {
+  clone := parser.rule.DelimitedRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::DelimitedRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 251:16-251:20 -/
+@[reducible]
+def parser.rule.DelimitedRule.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.rule.DelimitedRule := {
+  cloneInst := parser.rule.DelimitedRule.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::TerminatorRule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 265:9-265:14
+    Visibility: public -/
+def parser.rule.TerminatorRule.Insts.CoreCloneClone.clone
+  (self : parser.rule.TerminatorRule) : Result parser.rule.TerminatorRule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::TerminatorRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 265:9-265:14 -/
+@[reducible]
+def parser.rule.TerminatorRule.Insts.CoreCloneClone : core.clone.Clone
+  parser.rule.TerminatorRule := {
+  clone := parser.rule.TerminatorRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::TerminatorRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 265:16-265:20 -/
+@[reducible]
+def parser.rule.TerminatorRule.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.rule.TerminatorRule := {
+  cloneInst := parser.rule.TerminatorRule.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::AccessRule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 274:9-274:14
+    Visibility: public -/
+def parser.rule.AccessRule.Insts.CoreCloneClone.clone
+  (self : parser.rule.AccessRule) : Result parser.rule.AccessRule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::AccessRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 274:9-274:14 -/
+@[reducible]
+def parser.rule.AccessRule.Insts.CoreCloneClone : core.clone.Clone
+  parser.rule.AccessRule := {
+  clone := parser.rule.AccessRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::AccessRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 274:16-274:20 -/
+@[reducible]
+def parser.rule.AccessRule.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.rule.AccessRule := {
+  cloneInst := parser.rule.AccessRule.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::ChainRule}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 279:9-279:14
+    Visibility: public -/
+def parser.rule.ChainRule.Insts.CoreCloneClone.clone
+  (self : parser.rule.ChainRule) : Result parser.rule.ChainRule := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::ChainRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 279:9-279:14 -/
+@[reducible]
+def parser.rule.ChainRule.Insts.CoreCloneClone : core.clone.Clone
+  parser.rule.ChainRule := {
+  clone := parser.rule.ChainRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::rule::{impl core::marker::Copy for seedbed_typescript::parser::rule::ChainRule}]
+    Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 279:16-279:20 -/
+@[reducible]
+def parser.rule.ChainRule.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.rule.ChainRule := {
+  cloneInst := parser.rule.ChainRule.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 23:9-23:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:9-24:14
     Visibility: public -/
 def parser.Terminal.Insts.CoreCloneClone.clone
   (self : parser.Terminal) : Result parser.Terminal := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 23:9-23:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:9-24:14 -/
 @[reducible]
 def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
   := {
@@ -9318,7 +9479,7 @@ def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 23:16-23:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:16-24:20 -/
 @[reducible]
 def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
   := {
@@ -9326,21 +9487,21 @@ def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
 }
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 63:9-63:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:9-64:14
     Visibility: public -/
 def parser.Parsed.Insts.CoreCloneClone.clone
   (self : parser.Parsed) : Result parser.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 63:9-63:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:9-64:14 -/
 @[reducible]
 def parser.Parsed.Insts.CoreCloneClone : core.clone.Clone parser.Parsed := {
   clone := parser.Parsed.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 63:16-63:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:16-64:20 -/
 @[reducible]
 def parser.Parsed.Insts.CoreMarkerCopy : core.marker.Copy parser.Parsed := {
   cloneInst := parser.Parsed.Insts.CoreCloneClone
