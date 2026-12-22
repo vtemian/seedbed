@@ -140,8 +140,10 @@ pub mod BlockAgreement
 pub mod CommaProof
 pub mod PatternProof
 pub mod Switch
+pub mod ObligationsAt
 pub mod Obligations
 pub mod BodyProof
+pub mod CompositionAt
 pub mod Composition
 pub mod FlowProof
 pub mod HandlerProof

@@ -870,7 +870,7 @@ typechecked, so that import alone cannot test the budget of the operand relation
 [Induction.agreement](specs/Induction.antt) combines local agreement
 proofs by structural induction on the runs in [Links](specs/Links.antt).
 `Visit` follows a required child of that exact derivation. In
-[Contract](specs/Obligations.antt), `false` gives the premise and `true`
+[Contract](specs/ObligationsAt.antt), `false` gives the premise and `true`
 the conclusion. The `automatic` lemma discharges the premise in every
 case, including both sequence modes. Restoring even one open premise
 for chains made this lemma fail. Thus `resolve` applies to every run.
@@ -893,7 +893,7 @@ sequence with `in` enabled, restores the outer mode and distinguishes
 labels, standalone `declare`, missing separators and ordinary statements.
 Disabling `in` on the label path broke the proof.
 
-[Composition.bind](specs/Composition.antt) composes two agreement
+[CompositionAt.bind](specs/CompositionAt.antt) composes two agreement
 proofs for consecutive operations. Failure of the first skips the
 second. Success fixes the intermediate parser state for both runs.
 Conditions use this result twice, for the opening parenthesis, the
@@ -1451,7 +1451,7 @@ expression operand, with two conflicting sequence runs immediately
 after the keyword. This excludes even labelled jumps. The stronger `exact`
 postconditions above rule out different outputs directly.
 
-[DispatchProof.step](specs/DispatchProof.antt) reduces agreement of
+[DispatchAt.step](specs/DispatchAt.antt) reduces agreement of
 statement runs to agreement of the child actually selected. It works
 inside blocks and at file level. Depth exhaustion, misplaced tokens
 and empty statements fix the result directly. Otherwise two runs

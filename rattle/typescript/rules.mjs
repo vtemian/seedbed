@@ -86,7 +86,7 @@ export function inventory(text = read('rules.tsv')) {
 
 export function agreement(
   links = read('specs/Goals.antt'),
-  proof = read('specs/Obligations.antt') + '\n' + read('specs/Induction.antt')
+  proof = read('specs/ObligationsAt.antt') + '\n' + read('specs/Induction.antt')
 ) {
   const block = links.match(/^pub data Goal : Type 0 where\n((?: +[^\n]+\n)+)/m)
   if (!block) throw Error('Missing Goal constructors')
