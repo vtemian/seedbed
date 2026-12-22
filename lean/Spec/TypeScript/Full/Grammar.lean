@@ -95,7 +95,11 @@ def typeMemberTerminator : Body .type_member_terminator Terminator :=
   .choice (.tag ⟨"comma", by decide⟩ (.map (fun t => .written t.span) (.tok .normal .comma)))
     (.tag ⟨"semicolon", by decide⟩ (.ref .terminator))
 
+def sourceElements : Body .file (Initial.Items Node) :=
+  .tag ⟨"elements", by decide⟩ (.ref .statement_list)
+
 def grammar : Grammar Value
+  | .file => some sourceElements
   | .terminator => some terminator
   | .automatic_semicolon => some automaticSemicolon
   | .do_while_terminator => some doWhileTerminator
@@ -426,13 +430,14 @@ def ranks : Ranks where
     | .statement => 22
     | .statement_list_item => 23
     | .statement_list => 24
+    | .file => 25
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator | .type_member_terminator => false
-    | .array_elements | .property_list | .type_member_list | .statement_list => false
+    | .array_elements | .property_list | .type_member_list | .statement_list | .file => false
     | .jsx_attributes | .jsx_children => false
     | _ => true
-  levels := 25
+  levels := 26
   bound := by intro r; cases r <;> decide
 
 theorem grammar_checked (r : Rule) : ranks.checked grammar r = true := by
