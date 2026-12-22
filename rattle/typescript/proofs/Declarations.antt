@@ -229,11 +229,11 @@ parser-declaration-class_member-returns-then-method-ne175-clause-derivation know
         {x = known.borrow-parse_property_name.new} {k = known.method_kind-method.result}
         (grind) (grind) (grind) (grind)) (grind)
 
-pub parser-declaration-class_member-returns-then-at-clause-derivation :
-    needs.parser-declaration-class_member-returns-then-at-clause-derivation-goal
-parser-declaration-class_member-returns-then-at-clause-derivation known =
+pub parser-declaration-class_member-returns-then-constructor_name-clause-derivation :
+    needs.parser-declaration-class_member-returns-then-constructor_name-clause-derivation-goal
+parser-declaration-class_member-returns-then-constructor_name-clause-derivation known =
     links.checked-class-member (classes.constructor {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
-        {q = known.borrow-take.new} {x = known.borrow-bump-then-at.new}
+        {q = known.borrow-take.new} {x = known.borrow-bump-then-constructor_name.new}
         (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-derivation :
@@ -243,9 +243,9 @@ parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-deri
         {p = known.borrow-parse_modifiers.new} {q = known.borrow-take.new}
         (grind) (grind) (grind)) (grind)
 
-pub parser-declaration-class_member-returns-then-at-2-clause-derivation :
-    needs.parser-declaration-class_member-returns-then-at-2-clause-derivation-goal
-parser-declaration-class_member-returns-then-at-2-clause-derivation known =
+pub parser-declaration-class_member-returns-then-at-clause-derivation :
+    needs.parser-declaration-class_member-returns-then-at-clause-derivation-goal
+parser-declaration-class_member-returns-then-at-clause-derivation known =
     links.checked-class-member (classes.method {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
         {opt = known.take-optional.result} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-take.new} {x = known.borrow-parse_property_name-2.new}

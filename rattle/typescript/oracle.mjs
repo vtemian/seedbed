@@ -408,12 +408,18 @@ function generatedFixtures(test, recovery = false) {
       '*constructor() {}', 'constructor(public x: T) {}', 'async constructor() {await;}',
       'async constructor(x = await()) {}', 'constructor<T extends X>(x: T) {}',
       'async constructor<T>() {await(x)}', 'constructor\n<T>() {}', 'private constructor<T>() {}',
-      'static constructor() {}', 'get constructor() {}', 'set constructor(x) {}', '[constructor]() {}'
+      'static constructor() {}', 'get constructor() {}', 'set constructor(x) {}', '[constructor]() {}',
+      '"constructor"() {}', "'constructor' /* gap */\n() {}", 'static "constructor"() {}',
+      '"con\\u0073tructor"() {}', '"con\\u{0073}tructor"() {}', '"c\\x6Fnstructor"() {}',
+      '"\\c\\on\\structor"() {}', '"c\\\r\nonstructor"() {}', '"constructor\\\u2029"() {}',
+      '"co\\nstructor"() {}', '"constructo\\r"() {}', '"construc\\tor"() {}',
+      '"constructor"?() {}', '*"constructor"() {}', '["constructor"]() {}',
+      '"constructor"<T>() {}', '"constructor" = 1;', 'get "constructor"() {}'
     ]
     const malformedConstructors = [
       'constructor;', 'constructor', 'constructor: T;', 'constructor = 1;', 'constructor!;',
       'constructor?() {}', 'constructor<T>;', 'constructor?;', 'private constructor: T;',
-      'constructor() x;', 'constructor<T>('
+      'constructor() x;', 'constructor<T>(', '"constructor"() x;', '"c\\x6Fnstructor"('
     ]
     for (const [i, head] of ['class C { ', 'x = class { ', 'class C { x; '].entries()) {
       constructorForms.forEach((v, j) => example('constructor-ok-' + i + '-' + j, head + v + ' }', 0))

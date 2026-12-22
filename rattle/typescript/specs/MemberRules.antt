@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod MemberRules (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ConstructorName use Constructor
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use length
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Reject, close, mark
@@ -43,7 +44,7 @@ Ordinary a async p gen q =
 
 abbrev pub Key : Bool → Parser → Parser → Bool → Parser → Type 0
 Key gen q x opt y =
-    ¬ (gen ≡ false × q.token.kind ≡ 137) × PropertyName q x (Ok tt) ×
+    ¬ (gen ≡ false × Constructor q) × PropertyName q x (Ok tt) ×
     opt ≡ eqb x.token.kind 58 × Take 58 x y
 
 abbrev pub Callable : Bool → Parser → Type 0
@@ -66,9 +67,9 @@ pub data Member (a : Parser) : Parser → Step → Type 0 where
     accessor : {async : Bool} {p q x b : Parser} {k : ℕ} {r : Step} → Named a async p q k →
         ¬ (k ≡ 175) → PropertyName q x (Ok tt) → Method (mark a) k false false false false x b r → Member a b r
     constructor : {async : Bool} {p q x b : Parser} {r : Step} → Ordinary a async p false q →
-        q.token.kind ≡ 137 → Skip q x → Method (mark a) 177 false false false false x b r → Member a b r
+        Constructor q → Skip q x → Method (mark a) 177 false false false false x b r → Member a b r
     name-error : {async gen : Bool} {p q b : Parser} {e : Diagnostic} → Ordinary a async p gen q →
-        ¬ (gen ≡ false × q.token.kind ≡ 137) → PropertyName q b (Err e) → Member a b (Err e)
+        ¬ (gen ≡ false × Constructor q) → PropertyName q b (Err e) → Member a b (Err e)
     method : {async gen opt : Bool} {p q x y b : Parser} {r : Step} → Ordinary a async p gen q →
         Key gen q x opt y → Callable gen y → Method (mark a) 175 async gen false false y b r → Member a b r
     field : {async gen opt : Bool} {p q x y b : Parser} {r : Step} → Ordinary a async p gen q →

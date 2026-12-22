@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod MemberDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ConstructorName use Constructor, decide as constructor-name
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, issue
 from Rattle.seedbed_typescript.specs.MemberRules cap use
@@ -58,8 +59,9 @@ callable gen p = grind
 ordinary : (a : Parser) (async : Bool) (p : Parser) (gen : Bool) (q : Parser) →
     Prefix a async p → Ordinary a async p gen q → Open a q → Answer cap Rule a
 ordinary a async p gen q mods-run start pre =
-    let ctor = gen ≡ false × q.token.kind ≡ 137 in
-    let cases : ctor ⊎ ¬ ctor = grind only (pre.1.1) in
+    let ctor = gen ≡ false × Constructor q in
+    let t = nth q 1 in
+    let cases : ctor ⊎ ¬ ctor = grind only (constructor-name q t.0 t.1 (t.2.0 21)) in
     elim cases [
       | inl hit ↦
           let x = skip q in

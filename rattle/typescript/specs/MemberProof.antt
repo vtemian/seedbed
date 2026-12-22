@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, eqb, refl, ◌≡◌, ◌⊎◌
 mod MemberProof (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ConstructorName use Constructor
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, mark, close, issue
 from Rattle.seedbed_typescript.specs.Prediction use Index, ClassStart
@@ -35,9 +36,9 @@ key _ _ _ _ x _ c _ s (_, f, a, l, inr d) (_, g, b, u, inr h) =
 
 abbrev Ordinary : Mark → Bool → Bool → Clause
 Ordinary m async gen mode q b r =
-    ((gen ≡ false × q.token.kind ≡ 137) × (x : Parser) × Skip q x ×
+    ((gen ≡ false × Constructor q) × (x : Parser) × Skip q x ×
         Evidence mode (method m 177 false false false false x b r)) ⊎
-    (¬ (gen ≡ false × q.token.kind ≡ 137) × Then (Call property-name) (Key m async gen q) mode q b r)
+    (¬ (gen ≡ false × Constructor q) × Then (Call property-name) (Key m async gen q) mode q b r)
 
 ordinary : (m : Mark) (async gen : Bool) → Agrees (Ordinary m async gen)
 ordinary _ _ _ q _ c _ s (inl x) (inl y) = x.3 c s (rw (move.skip {a = q} x.2 y.2) y.3)

@@ -1,8 +1,7 @@
-from RattleGenerated.Prelude use length, inl, inr, ◌+◌, ◌≡◌, ◌⊎◌, ◌≤◌
+from RattleGenerated.Prelude use ℕ, length, inl, inr, ◌+◌, ◌≡◌, ◌⊎◌, ◌≤◌
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Prediction use Nth
-from Rattle.seedbed_typescript.specs.MovementDriver use nth
 from Rattle.seedbed_typescript.specs.ConstructorText use Spells, decide as spelling
 
 abbrev pub Quoted : Parser → Type 0
@@ -13,8 +12,9 @@ abbrev pub Constructor : Parser → Type 0
 Constructor p = (p.token.kind ≡ 137) ⊎ (Quoted p ×
     Spells p.source.now (p.token.end - 1) (p.token.start + 1) 0 × Nth p 1 21)
 
-pub decide : (p : Parser) → Constructor p ⊎ ¬ (Constructor p)
-decide p =
+pub decide : (p : Parser) → (k : ℕ) → Nth p 1 k → (Nth p 1 21 → k ≡ 21) →
+    Constructor p ⊎ ¬ (Constructor p)
+decide p k next unique =
     let cases : (p.token.kind ≡ 137) ⊎ Quoted p ⊎ (¬ (p.token.kind ≡ 137) × ¬ (Quoted p)) = grind in
     elim cases [
       | inl keyword ↦ inl (inl keyword)
@@ -24,12 +24,11 @@ decide p =
           elim d [
             | inr bad ↦ inr (grind only (bad, quoted.0))
             | inl exact ↦
-                let t = nth p 1 in
-                let test : (t.0 ≡ 21) ⊎ ¬ (t.0 ≡ 21) = grind in
+                let test : (k ≡ 21) ⊎ ¬ (k ≡ 21) = grind in
                 elim test [
-                  | inl ok ↦ inl (inr (quoted, exact, rw ok at t.1))
+                  | inl ok ↦ inl (inr (quoted, exact, rw ok at next))
                   | inr miss ↦
-                      let no-paren : ¬ (Nth p 1 21) = λ h. miss (t.2.0 21 h) in
+                      let no-paren : ¬ (Nth p 1 21) = λ h. miss (unique h) in
                       inr (grind only (no-paren, quoted.0))
                 ]
           ]

@@ -982,7 +982,7 @@ fn class_member(p: &mut Parser) -> Step
         return parse_method(p, mark, method, false, false, false, false);
     }
     let generator = p.take(ASTERISK);
-    if !generator && p.at(CONSTRUCTOR_KW) {
+    if !generator && constructor_name(p) {
         p.bump();
         return parse_method(p, mark, CONSTRUCTOR, false, false, false, false);
     }
