@@ -1,18 +1,20 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DecoratorProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, enter, depth-limit
-from Rattle.seedbed_typescript.specs.Statements use Finish, child
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Signatures use Decorator, decorator-depth, operand-error, decorated
-from Rattle.seedbed_typescript.specs.Methods use
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Decorator, decorator-depth, operand-error, decorated
+from Rattle.seedbed_typescript.specs.ClassElements cap use
     Earlier, MissingClass, Decorated, modifiers-failed, absent-class, class-depth, expression-class
-from Rattle.seedbed_typescript.specs.Links use Goal, Needs, node, chain, modifiers
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.DispatchProof as dispatch
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, chain, modifiers
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.DispatchAt cap as dispatch
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.BodyProof as body
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
 
 pub at : {a b : Parser} {r : Step} → Decorator a b r → a.token.kind ≡ 60
 at (decorator-depth token _ _) = token
@@ -21,8 +23,8 @@ at (decorated h _ _) = h.0
 
 abbrev Operand : Clause
 Operand mode a b r =
-    (256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
-    (a.depth < 256 × (p x : Parser) × Skip (enter a) p × Evidence mode (chain false false true p x r) ×
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × (p x : Parser) × Skip (enter a) p × Evidence mode (chain false false true p x r) ×
         Finish (mark a) 171 x (child b r) r)
 
 operand : Agrees Operand
@@ -47,8 +49,8 @@ decoration a b r d run _ c s (node y other) = operand a b c r s (project true d 
 abbrev Body : Mark → Clause
 Body m mode p b r =
     (¬ (p.token.kind ≡ 86) × b ≡ p × r ≡ Err record { code = 1109; offset = p.end }) ⊎
-    (p.token.kind ≡ 86 × 256 ≤ p.depth × b ≡ p × r ≡ Err (depth-limit p)) ⊎
-    (p.token.kind ≡ 86 × p.depth < 256 × Evidence mode (links.class m true false (enter p) (child b r) r))
+    (p.token.kind ≡ 86 × cap ≤ p.depth × b ≡ p × r ≡ Err (depth-limit p)) ⊎
+    (p.token.kind ≡ 86 × p.depth < cap × Evidence mode (links.class m true false (enter p) (child b r) r))
 
 class-body : (m : Mark) → Agrees (Body m)
 class-body _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)

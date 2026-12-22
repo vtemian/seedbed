@@ -1,17 +1,18 @@
-from RattleGenerated.Prelude use Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BindingProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark
-from Rattle.seedbed_typescript.specs.Statements use Finish
-from Rattle.seedbed_typescript.specs.Signatures use
-    Binding, BindingPart, target, element, selected, items, ElementStart, Spread, Rename, Destination, hole
-from Rattle.seedbed_typescript.specs.Links use Goal, Needs, node, property-name, initialize
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Signatures as sigs
-use Rattle.seedbed_typescript.specs.PatternProof 256 as pat
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.BindingRules cap use Binding, ElementStart, Spread, Rename, Destination, hole
+from Rattle.seedbed_typescript.specs.Goals use BindingPart, target, element, selected, items
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, property-name, initialize
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.BindingRules cap as sigs
+use Rattle.seedbed_typescript.specs.PatternProof cap as pat
 use Rattle.seedbed_typescript.specs.CommaProof as comma
-use Rattle.seedbed_typescript.specs.BodyProof as body
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
 abbrev Target : Clause

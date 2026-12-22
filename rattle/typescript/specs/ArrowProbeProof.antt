@@ -1,14 +1,15 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ArrowProbeProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue
-from Rattle.seedbed_typescript.specs.Arrows use
+from Rattle.seedbed_typescript.specs.ArrowRules cap use
     Angle, Compound, Candidate, Prefix, Definite, Single, Attempt, Probe, ResultOfProbe
-from Rattle.seedbed_typescript.specs.Links use Goal, Needs, node, arrow-signature
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Evidence
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Arrows as arrows
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, arrow-signature
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ArrowRules cap as arrows
 use Rattle.seedbed_typescript.specs.ArrowLook as look
 use Rattle.seedbed_typescript.specs.Movement as move
 

@@ -13,7 +13,7 @@ use Rattle.seedbed_typescript.specs.BodyProof as bodies
 use Rattle.seedbed_typescript.specs.Composition as composition
 use Rattle.seedbed_typescript.specs.FlowProof 256 as flows
 use Rattle.seedbed_typescript.specs.HandlerProof 256 as handlers
-use Rattle.seedbed_typescript.specs.BindingProof as bindings
+use Rattle.seedbed_typescript.specs.BindingProof 256 as bindings
 use Rattle.seedbed_typescript.specs.VariableProof as variables
 use Rattle.seedbed_typescript.specs.VariableListProof as lists
 use Rattle.seedbed_typescript.specs.ReturnProof as returns
@@ -21,12 +21,12 @@ use Rattle.seedbed_typescript.specs.ArgumentProof as arguments
 use Rattle.seedbed_typescript.specs.ProbeProof as probes
 use Rattle.seedbed_typescript.specs.InfixProof as infixes
 use Rattle.seedbed_typescript.specs.UnaryProof as unary
-use Rattle.seedbed_typescript.specs.DecoratorProof as decorators
-use Rattle.seedbed_typescript.specs.ModifierProof as mods
-use Rattle.seedbed_typescript.specs.ParameterProof as params
+use Rattle.seedbed_typescript.specs.DecoratorProof 256 as decorators
+use Rattle.seedbed_typescript.specs.ModifierProof 256 as mods
+use Rattle.seedbed_typescript.specs.ParameterProof 256 as params
 use Rattle.seedbed_typescript.specs.GenericProof as generics
 use Rattle.seedbed_typescript.specs.MethodProof as methods
-use Rattle.seedbed_typescript.specs.ArrowProbeProof as arrows
+use Rattle.seedbed_typescript.specs.ArrowProbeProof 256 as arrows
 use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
 use Rattle.seedbed_typescript.specs.IterationProof 256 as iterations
 use Rattle.seedbed_typescript.specs.SwitchProof 256 as switches
