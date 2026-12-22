@@ -38,7 +38,7 @@ recover (failure _) h eq = absurd (grind only eq)
 recover (success Option-none-con) h eq = absurd (grind only eq)
 recover (success (Option-some-con z)) h eq = (z, refl, grind only eq)
 
-abbrev Exit : Seq → NativeStep → Answer → Type 0
+abbrev pub Exit : Seq → NativeStep → Answer → Type 0
 Exit q (Err e) out = out ≡ Err e
 Exit q (Ok None) out = out ≡ Ok q
 Exit q (Ok (Some h)) out = (h.end ≤ q.end) × (out ≡ Ok q)

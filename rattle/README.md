@@ -1615,6 +1615,14 @@ including any nodes allocated before the miss. `parse_lambda_kwds`
 consumes `**` as one token and delegates to that rule with one less
 unit of depth.
 
+`linked/PlainParams.antt` connects the native `repeat_param_no_default`
+loop to the lambda parameter rule. Each iteration starts at the end of
+the current sequence and uses the original depth budget. An advancing
+hit appends the parameter ID. A miss or a hit without progress leaves
+the sequence unchanged. All exits, including errors, keep the parser
+state returned by the final parameter attempt. The proof covers any
+initial sequence.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current

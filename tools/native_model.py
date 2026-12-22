@@ -598,28 +598,37 @@ def separated_item(target):
 
 
 def repeat_separated(target):
-    module = "Rattle.seedbed_python.specs.Repeat"
+    repeat_nodes(target, "parser", "repeat_separated", "separated_item", "Repeat", "repeat", separated=True)
+
+
+def repeat_lambda_params(target):
+    repeat_nodes(target, "parser/lambda", "repeat_param_no_default", "parse_lambda_param_no_default",
+                 "PlainParams", "params")
+
+
+def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False):
+    module = f"Rattle.seedbed_python.specs.{specs}"
+    prefix = f"{file_name.replace('/', '-')}-{name}"
+    args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
+    initial = " ".join(f"now.args.{arg}" for arg in args)
     file = target / "proofs/Invariants.antt"
-    old = """parser-repeat_separated = record {
+    old = f"""{prefix} = record {{
   loop-found = λ now. Preserves now.args.state.old now.state.old;"""
-    new = old[:-1] + """ ×
-      TrackRepeat now.args.source.now now.args.state.old now.args.budget now.args.which now.args.sequence
-          now.state.old now.sequence;"""
-    file.write_text(f"from {module} use Track as TrackRepeat\n" + link.replace_once(file.read_text(), old, new))
-    signature = """fn repeat_separated(
+    new = old[:-1] + f" ×\n      Track{specs} {initial}\n          now.state.old now.sequence;"
+    file.write_text(f"from {module} use Track as Track{specs}\n" + link.replace_once(file.read_text(), old, new))
+    which = "\n    which: Separated," if separated else ""
+    signature = f"""fn {name}(
     source: &[u8],
     state: &mut Parser,
-    budget: usize,
-    which: Separated,
+    budget: usize,{which}
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>"""
-    args = ("source.now", "state.old", "budget", "which", "sequence")
-    call = """known.loop-found.state
-    (record { items = known.loop-found.sequence-items; end = known.loop-found.sequence-end })
-    known.borrow-separated_item.new known.separated_item-found.result
-    known.loop-found.invariant.1 known.separated_item-found.ensures.model"""
+    call = f"""known.loop-found.state
+    (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
+    known.borrow-{child}.new known.{child}-found.result
+    known.loop-found.invariant.1 known.{child}-found.ensures.model"""
     stop = f"{call} (grind default_tactic)"
-    paths(target, "parser", "repeat_separated", signature, "Repeat", "Repeat", "end_repeat",
+    paths(target, file_name, name, signature, specs, "Repeat", f"end_{suffix}",
           ("-in_err-found",), (*args, "state.new"), recursive=True, evidence={
               "-in_err-found": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
               "": f"""{stop}
@@ -630,15 +639,15 @@ def repeat_separated(target):
           })
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_repeat, keep_repeat\n{needs}")
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{suffix}, keep_{suffix}\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
     for ending, proof in (
-        ("init", f"begin_repeat {inputs}"),
-        ("preserved", f"""keep_repeat {inputs} {call}
+        ("init", f"begin_{suffix} {inputs}"),
+        ("preserved", f"""keep_{suffix} {inputs} {call}
     known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is (grind default_tactic)
     (grind only (known.ranges-loop-found.sequence-items-facts.0, known.wide_words.address_space))"""),
     ):
-        goal = f"parser-repeat_separated-loop-found-{ending}"
+        goal = f"{prefix}-loop-found-{ending}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
@@ -2193,7 +2202,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
@@ -2274,6 +2283,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     singletons(target)
     separated_item(target)
     repeat_separated(target)
+    repeat_lambda_params(target)
     import_names(target)
     import_statement(target)
     import_star(target)

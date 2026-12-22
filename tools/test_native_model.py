@@ -348,6 +348,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("known.ranges-loop-found.sequence-items-facts.0" in body, path == "loop-found-preserved")
             self.assertIn(key, body)
 
+    def test_lambda_repeat_tracks_the_plain_parameter_at_the_current_end(self):
+        source = self.root / "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / "src/parser/lambda.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.repeat_lambda_params(self.root)
+        self.assertEqual(port_runtime.erase("parser/lambda", original).split(),
+                         port_runtime.erase("parser/lambda", source.read_text()).split())
+        self.assertIn("plainparams.Repeat source.now state.old budget sequence state.new result", source.read_text())
+        name = "parser-lambda-repeat_param_no_default"
+        loop = invariant.read_text().split(f"{name} = record {{", 1)[1].split("\n}", 1)[0]
+        self.assertIn("TrackPlainParams now.args.source.now now.args.state.old now.args.budget now.args.sequence", loop)
+        self.assertIn("loop-found-measure = λ now. 18446744073709551616 - now.sequence.end", loop)
+        proof = self.lib.read_text()
+        self.assertIn(f"{name}-loop-found-init known = (grind default_tactic, begin_params", proof)
+        for path, key in (("loop-found-preserved", "known.borrow-push.new"),
+                          ("returns-in_err-found-clause-model", "known.in_err-found.is"),
+                          ("returns-clause-model", "known.after-match-found-2.branch")):
+            body = proof.split(f"{name}-{path} known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.borrow-parse_lambda_param_no_default.new", body)
+            self.assertIn("known.parse_lambda_param_no_default-found.ensures.model", body)
+            self.assertIn(key, body)
+
     def test_lambda_param_builds_an_argument_only_on_the_name_path(self):
         for module in ("action", "lambda"):
             path = f"src/parser/{module}.rt"
