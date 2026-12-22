@@ -45,20 +45,33 @@ def recognizedTokenError (src : Source) (start : Nat) : DiagnosticKind → Bool
   | .invalidPosition | .invalidUtf8 | .nonTextFile => false
   | _ => true
 
-def malformedToken (src : Source) (pos : Nat) (mode : Mode) : Bool :=
+def malformedKind (src : Source) (start : Nat) (kind : DiagnosticKind) : Option MalformedKind := do
+  let first ← readByte src start
+  if !recognizedTokenError src start kind then none
+  else if first.value == 35 then some .privateName
+  else if nameLead first.value then some .name
+  else if stringLead first.value then some .string
+  else if templateLead first.value .normal then some .template
+  else if numberLead src first then some .number
+  else none
+
+def malformedToken (src : Source) (pos : Nat) (mode : Mode) : Option MalformedKind :=
   match scanLeading src pos .normal with
-  | .error _ => false
+  | .error _ => none
   | .ok (_, start) =>
     match goalLexeme src pos start .normal mode with
-    | .error d => recognizedTokenError src start d.kind
-    | .ok _ => false
+    | .error d => malformedKind src start d.kind
+    | .ok _ => none
 
 def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) :
     {α : Type} → Form Out owner α → Reply α
   | _, .here => .hit pos pos {}
   | _, .context => .hit ctx pos {}
   | _, .numberAhead => if numberAhead src pos then .hit () pos {} else .fail .miss
-  | _, .malformedToken => if malformedToken src pos ctx.mode then .hit () pos {} else .fail .miss
+  | _, .malformedToken =>
+    match malformedToken src pos ctx.mode with
+    | some kind => .hit kind pos {}
+    | none => .fail .miss
   | _, .peek goal =>
     match scan src pos goal ctx.mode with
     | .error d => .fail (.lexical d)

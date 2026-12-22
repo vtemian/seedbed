@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes,
+  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -915,6 +915,40 @@ const roles = new Map([
 const words = new Set(Array.from({ length: k.LastKeyword - k.FirstKeyword + 1 },
   (_, i) => ts.tokenToString(k.FirstKeyword + i)))
 
+const starts = new Map([['.ts', new Map()], ['.tsx', new Map()]])
+for (const { name, text, start, hit } of typeStarts) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const input = text.slice(9, -1)
+  assert.equal(text, 'let x:T? ' + input + ';')
+  assert.equal(start, view.offset(8), text)
+  const type = file.statements[0].declarationList.declarations[0].type
+  const node = ts.isConditionalTypeNode(type) ? type.checkType : type
+  const first = file.parseDiagnostics[0]
+  assert.equal(hit, first?.code === 1005 && first.start === 7, text)
+  assert.equal(node.kind, hit ? k.TypeReference : k.JSDocNullableType, text)
+  assert.deepEqual(view.span(node), [6, hit ? 7 : 8], text)
+  if (!hit) assert.equal(node.postfix, true, text)
+  const base = hit ? node : node.type
+  assert.equal(base.kind, k.TypeReference, text)
+  assert.deepEqual(view.span(base), [6, 7], text)
+  assert.equal(view.raw(base.typeName), 'T', text)
+  const results = starts.get(name.slice(name.lastIndexOf('.')))
+  assert.ok(results && !results.has(input), name)
+  results.set(input, hit)
+}
+for (const [ext, results] of starts) {
+  for (const word of words) {
+    assert.ok(results.has(word) && results.has('(' + word + ')'), word + ext)
+  }
+  for (const input of ['X', '1__0', "'\\8'", '\\u{61', '-1n', '(#1)', '(const)', '((-1n))']) {
+    assert.equal(results.get(input), true, input + ext)
+  }
+  for (const input of ['#1', '#x', '\\u{30', '/*', '- x', '(#!)', 'const', '(((+1)))']) {
+    assert.equal(results.get(input), false, input + ext)
+  }
+}
+
 function compareLeaf(file, node, tree, trace) {
   assert.deepEqual(projectFull(file, layouts, node), tree, file.text)
   compareTrace(file, trace, node)
@@ -1123,7 +1157,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
-  `${types.length} type cases, ${expressionTypes.length} expression type lists, ` +
+  `${typeStarts.length} type starts, ${types.length} type cases, ${expressionTypes.length} expression type lists, ` +
   `${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)

@@ -969,6 +969,15 @@ unfinished identifier escapes. It skips no invalid trivia.
 `malformedToken_replay` proves that peeking at the same byte reports
 the original scanner error.
 
+`Full.typeAhead` decides whether a type can start after a question mark.
+The compiler probes use the end of the declared type in `let x:T? ...`.
+When a type can start, the question mark stays outside `T`. Otherwise it
+becomes a nullable suffix. The lookahead distinguishes a broken private
+name from a broken literal. A bare `#1` fails the guard. Both `(#1)` and
+`0x` pass. `typeAhead_hit` proves that successful lookahead leaves the
+cursor and trace unchanged. `typeAhead_error` gives the decision for each
+class of malformed token.
+
 `Full.typeArgumentsInExpression` tentatively reads an argument list. Only
 the outer closing angle uses the ordinary scanner. A shift or comparison
 token there makes the probe miss. The following token can commit the

@@ -25,12 +25,16 @@ def groupedTypeStart {r} : Body r Unit :=
     (.map (fun _ => ()) (.guard (fun ctx t => parenthesizedTypeLead ctx t.kind) (.peek .normal)))
     signedTypeStart
   .look (.seq (tok .leftParen)
-    (.seq (.many (.attempt (tok .leftParen))) (.choice (.attempt inner) .malformedToken)))
+    (.seq (.many (.attempt (tok .leftParen))) (.choice (.attempt inner) (.map (fun _ => ()) .malformedToken))))
 
 def typeStart {r} (first : Body r Token) : Body r Unit :=
   .choice groupedTypeStart
     (.choice (.map (fun _ => ()) (.guard (fun ctx t => typeArgumentLead ctx t.kind) first))
       signedTypeStart)
+
+def typeAhead {r} : Body r Unit :=
+  .choice (.attempt (typeStart (.peek .normal)))
+    (.map (fun _ => ()) (.guard (fun _ k => k != .privateName) .malformedToken))
 
 def typeArgumentStart : Body .type_argument Unit :=
   typeStart (.validate (fun _ t =>

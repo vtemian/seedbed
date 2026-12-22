@@ -10,12 +10,16 @@ def enabled (r : Rule) (a : Alternative r) (ctx : Context) : Bool :=
     | .ts => decide (ctx.mode = .ts)
     | .tsx => decide (ctx.mode = .tsx)
 
+inductive MalformedKind where
+  | name | privateName | number | string | template
+  deriving DecidableEq, Repr
+
 inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | here : Form Out owner Nat
   | context : Form Out owner Context
   | peek (goal : Goal) : Form Out owner Token
   | numberAhead : Form Out owner Unit
-  | malformedToken : Form Out owner Unit
+  | malformedToken : Form Out owner MalformedKind
   | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
   | name (goal : Goal) (role : NameRole) : Form Out owner Token
   | ref (r : Rule) : Form Out owner (Out r)

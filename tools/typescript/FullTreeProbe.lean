@@ -658,6 +658,35 @@ private def typeCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .type ctx)
   return cases
 
+private def typeStarts : IO (Array Json) := do
+  let mut cases := #[]
+  let words := wordTable.flatMap fun w => [w.text, "(" ++ w.text ++ ")"]
+  let heads := ["X", "𐐀", "#x", "#1", "#", "#!", "£", "@x", "\\u{61}", "\\u{61", "\\u{30",
+                "x\\u{30", "\\u{30}", "\\u0069f", "\\u0061wait", "\\u{79}ield",
+                "0", "0n", ".25", "1__0", "0x", "0b2", "1.0n", "1abc", "1_",
+                "'x'", "'\\8'", "\"\\xZ\"", "'x", "`a`", "`a${x}`", "`a", "`\\8",
+                "-", "-0", "-1n", "-.25", "- /*🍐*/ 0x", "-\n1__0", "- x", "- /*π*/ #x", "- /*", "-'x'"]
+  let inputs := words ++ heads ++ heads.map (fun h => "((" ++ h ++ "))") ++
+    ["", "(", ")", "()", "(#x)", "(#1)", "(#!)", "(@x)", "(((+1)))", "[", "]", "{", "}",
+     "=>", "<", "<<", ">", "=", "+1", "*", "?", "??", "!", "|", "&", "...", ".", ",", ";",
+     ":", "&&", "||", "/*🍐*/ X", "\r\nawait", "/*", "//x"]
+  let probe : Body .postfix_type Unit := typeAhead
+  for ext in ["ts", "tsx"] do
+    let ctx := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
+    for input in inputs do
+      let text := "let x:T? " ++ input ++ ";"
+      let src := Spec.Lexical.utf8_text text
+      let start := 8
+      let hit ← match Initial.eval src (Initial.run grammar src (ranks.fuel src)) ctx start probe with
+        | .hit () stop tr => do
+          unless stop == start && tr == {} do throw (IO.userError s!"Lookahead consumed input in {text}")
+          pure true
+        | .fail .miss => pure false
+        | _ => throw (IO.userError s!"Unexpected type lookahead failure in {text}")
+      cases := cases.push (Json.mkObj [("name", .str s!"typeStart{cases.size}.{ext}"),
+        ("text", .str text), ("start", toJson start), ("hit", toJson hit)])
+  return cases
+
 private def expressionTypeCases : IO (Array Json) := do
   let mut cases := #[]
   let tails := ["", ";", "(x)", "\n(x)", "`a`", "\n`a${x}`", "\nx", "\n++x", " /*🍐\n*/ [x]",
@@ -851,6 +880,6 @@ def main : IO Unit := do
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
-    ("expressionTypes", .arr (← expressionTypeCases)),
+    ("typeStarts", .arr (← typeStarts)), ("expressionTypes", .arr (← expressionTypeCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

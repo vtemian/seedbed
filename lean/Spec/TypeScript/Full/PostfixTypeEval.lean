@@ -32,9 +32,10 @@ theorem postfixTypeTail_lineBreak (hs : scan src pos .normal ctx.mode = .ok t)
   simp only [postfixTypeTail, indexedTypeTail, arrayTypeTail, postfixToken_lineBreak _ hs hb, eval]
   rfl
 
-theorem indexTypeStart_hit (hit : eval src call ctx pos indexTypeStart = .hit () stop tr) :
+theorem typeStart_hit {r : Rule}
+    (hit : eval src call ctx pos (typeStart (r := r) (.peek .normal)) = .hit () stop tr) :
     stop = pos ∧ tr = {} := by
-  unfold indexTypeStart typeStart groupedTypeStart signedTypeStart at hit
+  unfold typeStart groupedTypeStart signedTypeStart at hit
   rw [eval] at hit
   split at hit
   · rw [eval] at hit
@@ -46,6 +47,34 @@ theorem indexTypeStart_hit (hit : eval src call ctx pos indexTypeStart = .hit ()
       split at h <;> grind
   · rw [eval] at hit
     split at hit <;> grind
+
+theorem indexTypeStart_hit (hit : eval src call ctx pos indexTypeStart = .hit () stop tr) :
+    stop = pos ∧ tr = {} := typeStart_hit hit
+
+theorem typeAhead_hit {r : Rule}
+    (hit : eval src call ctx pos (typeAhead (r := r)) = .hit () stop tr) :
+    stop = pos ∧ tr = {} := by
+  rw [typeAhead, eval_choice, eval_attempt] at hit
+  cases h : eval src call ctx pos (typeStart (r := r) (.peek .normal)) with
+  | hit v q trace =>
+    simp [h, attemptReply, choiceReply] at hit
+    obtain ⟨rfl, rfl⟩ := hit
+    exact typeStart_hit h
+  | fail reason =>
+    cases reason <;> simp [h, attemptReply, choiceReply, Failure.speculate] at hit
+    all_goals
+      obtain ⟨_, hg, _⟩ := eval_map_hit.mp hit
+      rw [eval, eval] at hg
+      split at hg <;> grind
+
+theorem typeAhead_error {r : Rule} {d : Diagnostic}
+    (hs : scan src pos .normal ctx.mode = .error d) :
+    eval src call ctx pos (typeAhead (r := r)) =
+      if (malformedToken src pos ctx.mode).any (· != .privateName) then .hit () pos {} else .fail .miss := by
+  cases he : malformedToken src pos ctx.mode with
+  | none => simp [typeAhead, typeStart, groupedTypeStart, tok, eval, hs, he, Failure.speculate]
+  | some kind =>
+    cases kind <;> simp [typeAhead, typeStart, groupedTypeStart, tok, eval, hs, he, Failure.speculate]
 
 theorem typeBracketClose_strict (strict : ctx.flags.typeProbe = false) :
     eval src call ctx pos typeBracketClose =
