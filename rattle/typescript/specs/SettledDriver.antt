@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Cursor use initial
 from Rattle.seedbed_typescript.specs.RawDriver use look, safe
 from Rattle.seedbed_typescript.specs.Goals use statement
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
-from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run, prefix as advances
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.Replay use Clear
 from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Report
@@ -18,16 +18,16 @@ from Rattle.seedbed_typescript.specs.FileReplay use parse
 from Rattle.seedbed_typescript.specs.File use Output
 use Rattle.seedbed_typescript.specs.FileDriver as driver
 
-abbrev pub Statements : ℕ → Type 0
-Statements cap =
-    (p : Parser) → Ready cap 7 p → ¬ (p.token.kind ≡ 1) →
+abbrev pub Statements : ℕ → List ℕ → Type 0
+Statements cap s =
+    (p : Parser) → p.source.now ≡ s → Ready cap 7 p → ¬ (p.token.kind ≡ 1) →
         (b : Parser) × (r : Step) × Run cap (statement true p b r) × Fresh b × Clear r
 
-ordinary : {cap : ℕ} {p b : Parser} {r : Step} →
-    Statements cap → Ready cap 7 p → ¬ (p.token.kind ≡ 1) →
+ordinary : {cap : ℕ} {s : List ℕ} {p b : Parser} {r : Step} →
+    Statements cap s → p.source.now ≡ s → Ready cap 7 p → ¬ (p.token.kind ≡ 1) →
     Run cap (statement true p b r) → Fresh b × Clear r
-ordinary {cap} {p} {b} {r} evaluate ready more d =
-    let ans = evaluate p ready more in
+ordinary {cap} {p} {b} {r} evaluate src ready more d =
+    let ans = evaluate p src ready more in
     let eq = agreement cap d ans.0 ans.1 ans.2 in
     rw (eq.0, eq.1) (ans.3, ans.4)
 
@@ -35,23 +35,23 @@ restored : {cap : ℕ} {a b : Parser} → Run cap (statement true a b (Ok tt)) �
 restored (node d _) = (d.0.4 refl).2
 
 prefix : {cap : ℕ} {a p : Parser} →
-    Statements cap → Ready cap 7 a → Prefix cap a p → Ready cap 7 p
+    Statements cap a.source.now → Ready cap 7 a → Prefix cap a p → Ready cap 7 p
 prefix _ start empty = start
-prefix evaluate start (snoc {a = b} {b = p} pre item _) =
+prefix {a = a} evaluate start (snoc {a = b} {b = p} pre item _) =
     let cur = prefix evaluate start pre in
-    let done = ordinary evaluate cur item.0 item.1 in
+    let done = ordinary evaluate (grind only (((advances pre).1 start.0.0).3)) cur item.0 item.1 in
     later b p cur (run item.1).1 (restored item.1) done.0 (grind)
 
 finish : {cap : ℕ} {a b : Parser} {r : Step} →
-    Statements cap → Ready cap 7 a → File cap a b r → Pending b.error × Clear r
+    Statements cap a.source.now → Ready cap 7 a → File cap a b r → Pending b.error × Clear r
 finish {b = b} {r = Ok _} evaluate start (p, pre, end) =
     let cur = prefix evaluate start pre in
     (rw end.2 (pending p b.token b.line cur.0.1), tt)
 finish {r = Err _} evaluate start (_, pre, (more, inl step)) =
-    let done = ordinary evaluate (prefix evaluate start pre) more step in
+    let done = ordinary evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more step in
     (done.0.1, done.1)
 finish {b = b} {r = Err _} evaluate start (_, pre, (more, inr stuck)) =
-    let done = ordinary evaluate (prefix evaluate start pre) more stuck.0.1 in
+    let done = ordinary evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more stuck.0.1 in
     (done.0.1, rw stuck.2 (diagnostic {p = b} {n = 1128} done.0 (grind)))
 
 report : (cap : ℕ) (b : Parser) (r : Step) (out : Output) →
@@ -65,7 +65,7 @@ Stable cap s tsx out =
     Clear out × Exact (Finite Parse) s tsx out ×
         ((hi : ℕ) → cap ≤ hi → Exact (Parse hi) s tsx out)
 
-pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap →
+pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
     (out : Output) × Stable cap s tsx out
 total cap s tsx room evaluate =
     let token = look s 0 in
@@ -75,7 +75,8 @@ total cap s tsx room evaluate =
         ((initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin,
             ((safe token.2).1, λ _ bad. absurd (grind only (bad)))), grind only (room)) in
     let statements : driver.Statements cap a = λ p pre _ _ more.
-        let ans = evaluate p (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2) in
+        let ans = evaluate p (grind only (((advances pre).1 ready.0.0).3))
+            (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2) in
     let d = driver.file cap s tsx a origin statements in
     let result = driver.report cap d.0 d.1 in
     let ordinary-file = finish {b = d.0} {r = d.1} evaluate ready d.2 in

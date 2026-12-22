@@ -2688,6 +2688,18 @@ statement premise, the checked answer is ordinary and unique across
 all sufficient budgets. Assigning byte zero instead of the source length
 to structural failure broke the proof.
 
+[StatementDriver](specs/StatementDriver.antt) constructs ordinary raw
+and checked file answers without a statement evaluator for one fragment.
+At every scanner restart offset, the next significant token must be
+EOF, a brace, a semicolon or a token in [Invalid](specs/StatementEntry.antt).
+This condition applies even inside trivia. The proof covers unbalanced
+braces and arbitrary nesting. Each descent into a block decreases the
+remaining depth. Within a block, each successful iteration advances the
+next token or reports an error. Using the previous token for that error
+broke the [block proof](specs/BlockDriver.antt). Adding identifiers to
+the fragment also failed verification. For general inputs, `Remaining`
+still requires an evaluator for the other statement starts.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

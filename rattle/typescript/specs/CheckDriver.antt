@@ -93,7 +93,7 @@ Stable cap s tsx out =
     Clear out × Exact (Finite Checked) s tsx out ×
         ((hi : ℕ) → cap ≤ hi → Exact (Checked hi) s tsx out)
 
-pub settled : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → driver.Statements cap →
+pub settled : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → driver.Statements cap s →
     (out : Output) × Stable cap s tsx out
 settled cap s tsx room evaluate =
     let r = driver.total cap s tsx room evaluate in

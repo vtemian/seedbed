@@ -34,7 +34,7 @@ derive (node d kids) =
 
 abbrev pub Statements : ℕ → Parser → Type 0
 Statements cap a = (p : Parser) → Ready cap 7 p → More cap p →
-    cost cap 0 p < cost cap 1 a → item.Answer cap false p
+    p.source.now ≡ a.source.now → cost cap 0 p < cost cap 1 a → item.Answer cap false p
 
 abbrev pub Answer : ℕ → Parser → Type 0
 Answer cap a = (b : Parser) × (r : Step) × Run cap (block a b r) × Done cap a b r ×
@@ -95,7 +95,7 @@ loop (suc n) cap a p evaluate pre bound =
       | inl end ↦ finish cap a p pre end
       | inr (inl eof) ↦ missing cap a p pre eof
       | inr (inr more) ↦
-          let result = evaluate p pre.2 more (grind only ((pre.1.3 refl).0)) in
+          let result = evaluate p pre.2 more (grind only (pre.1.0.0)) (grind only ((pre.1.3 refl).0)) in
           elim (continue cap a p pre more result) [
             | inl stop ↦ stop
             | inr next ↦ loop n cap a next.0 evaluate next.1
@@ -126,7 +126,7 @@ total cap a cur evaluate =
 
 abbrev pub Children : ℕ → Parser → Type 0
 Children cap a = (p : Parser) → Ready cap 7 p → More cap p →
-    cost cap 0 p < cost cap 0 a → item.Answer cap false p
+    p.source.now ≡ a.source.now → cost cap 0 p < cost cap 0 a → item.Answer cap false p
 
 pub as-statement : (cap : ℕ) (file : Bool) (a : Parser) →
     Ready cap 7 a → a.token.kind ≡ 19 → Children cap a → item.Answer cap file a
@@ -136,8 +136,8 @@ as-statement cap file a cur kind evaluate =
     let decrease : cost cap 1 (enter a) < cost cap 0 a =
         smaller {cap = cap} {parent = 0} {child = 1} a (enter a)
             (grind only (room)) (grind) (grind) (grind) in
-    let result = total cap (enter a) start (λ p ready more lower.
-        evaluate p ready more (grind only (decrease, lower))) in
+    let result = total cap (enter a) start (λ p ready more source lower.
+        evaluate p ready more source (grind only (decrease, lower))) in
     let r = result.1 in
     let b = frame.leave a result.0 r in
     let d = frame.nested cap a result.0 r room result.3 in
