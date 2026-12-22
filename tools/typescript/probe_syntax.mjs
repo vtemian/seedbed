@@ -44,10 +44,12 @@ import { regexGroupCases } from './cases_regexGroup.mjs'
 import { regexEscapeCases } from './cases_regexEscape.mjs'
 import { regexClassCases } from './cases_regexClass.mjs'
 import { regexPropertyCases } from './cases_regexProperty.mjs'
+import { orderCases } from './cases_order.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...orderCases,
   ...regexPropertyCases,
   ...regexClassCases,
   ...regexEscapeCases,
