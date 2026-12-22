@@ -186,6 +186,18 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const superCalls = ['new super<T>();', 'super[0]<T>();', 'super.x<T>();', 'super();',
+      'super.x;', 'super[key];', 'new super();', 'new super<T, U>(a);']
+    const badSuper = ['super<T>();', 'super<1;', 'super < T > 1;', 'super<T>+y;',
+      'super < 1 > (x);', 'super /*x*/ <T>()', 'super<1>();', 'super << 1;',
+      'super<<T>()=>U>();', 'super < T >;', 'super<T>.x;', 'super<T>`x`;',
+      'super<T>?.();', 'super<1> x;', 'super < 1 > y;', 'super<T,>();', 'super<T,U>(a);',
+      'super?.();', 'super<', 'super <T> @', 'super<{}', 'super <T> /*x*/ @',
+      'super < T >> 1;', 'super<T>(x', 'super\n<T>()', 'super /*x*/ <1;']
+    for (const ext of ['.ts', '.tsx']) {
+      superCalls.forEach((v, j) => example('super-ok-' + j, 'x = ' + v, 0, ext))
+      badSuper.forEach((v, j) => example('super-bad-' + j, 'x = ' + v, 1, ext))
+    }
     example('operators', rows.join('\n'), 0)
     const kinds = ts.SyntaxKind
     for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {

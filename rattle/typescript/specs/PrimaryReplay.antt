@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from RattleGenerated.Prelude use ℕ, Bool, Some, None, true, false, Ok, Err, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
@@ -7,13 +7,17 @@ from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.PrimaryRules use Primary, PrimaryCalls, literal, super, super-error, import-target,
     meta, dynamic, depth, construct, group, collection, function, decorated, class, template, regex, reserved, name, invalid
 use Rattle.seedbed_typescript.specs.ItemReplay as list
+from Rattle.seedbed_typescript.specs.SuperProof use ordinary
 
 pub primary : {lo hi : ℕ} {ctor : Bool} {a b : Parser} {r : Step} →
     (deco : Bool) → lo ≤ hi → Clear r → (d : Primary lo ctor a b r) →
     (u : Primary hi ctor a b r) × Carries (PrimaryCalls lo deco d) (PrimaryCalls hi deco u)
 primary _ _ _ (literal kind emit) = (literal kind emit, none)
 primary _ _ _ (super kind emit test) = (super kind emit test, none)
-primary _ _ _ (super-error kind emit test err) = (super-error kind emit test err, none)
+primary _ _ _ (super-error {p} kind emit None err) =
+    (super-error {p = p} kind emit None err, none)
+primary {lo} _ _ clear (super-error {p} kind emit (Some r) err) =
+    (super-error {p = p} kind emit (Some r) err, same (ordinary lo p r (grind only (err.1, clear))))
 primary _ _ _ (import-target ctor kind err) = (import-target ctor kind err, none)
 primary _ _ _ (meta kind look start dot id end) = (meta kind look start dot id end, none)
 primary _ _ _ (dynamic kind look test emit) = (dynamic kind look test emit, none)

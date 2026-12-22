@@ -1,10 +1,11 @@
-from RattleGenerated.Prelude use Bool, true, false, ℕ, Ok, Err, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, None, Some, true, false, ℕ, Ok, Err, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod PrimaryProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use
     Step, Skip, Emit, Take, Ident, IdentifierName, issue, mark, close, depth-limit, enter
 from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
-from Rattle.seedbed_typescript.specs.AtomStart use Regex, Super, End
+from Rattle.seedbed_typescript.specs.AtomStart use Regex, End
+from Rattle.seedbed_typescript.specs.SuperProof cap use Base, base
 from Rattle.seedbed_typescript.specs.ItemRules cap use Items
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ListCalls, PrimaryCalls, GroupCalls
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Group, group, stop, next
@@ -53,16 +54,9 @@ Constructor deco mode a b r = (p : Parser) × Skip (enter a) p × Evidence mode 
 constructor : (deco : Bool) → Agrees (Constructor deco)
 constructor _ a _ c _ s l u = l.2 c s (rw (move.skip {a = enter a} l.1 u.1) u.2)
 
-abbrev Base : Bool → Clause
-Base ctor _ a b r = Emit 108 a b ×
-    ((Super ctor b.token.kind × r ≡ Ok tt) ⊎ (¬ (Super ctor b.token.kind) × r ≡ Err (issue b.token 1034)))
-
-base : (ctor : Bool) → Agrees (Base ctor)
-base _ a _ _ _ _ l u = grind only (move.emit {a = a} {k = 108} l.0 u.0, l.1, u.1)
-
 abbrev Outcome : Bool → Bool → Target → Clause
 Outcome _ _ pick.literal _ a b r = Emit a.token.kind a b × r ≡ Ok tt
-Outcome ctor _ pick.base _ a b r = Base ctor true a b r
+Outcome ctor _ pick.base mode a b r = Base ctor mode a b r
 Outcome _ _ pick.reject _ a b r = b ≡ a × r ≡ Err (issue a.token 1109)
 Outcome _ _ pick.meta mode a b r = Wrap 237 Meta mode a b r
 Outcome _ _ pick.dynamic _ a b r = Emit 102 a b × r ≡ Ok tt
@@ -114,8 +108,11 @@ collection mode {k} {a = a} {x} {b} {r} eq d sub e =
 plan : (deco mode : Bool) {ctor : Bool} {a b : Parser} {r : Step} → (d : Primary ctor a b r) →
     ((g : Goal) → Need (PrimaryCalls deco d) g → Evidence mode g) → Outcome ctor deco (route d) mode a b r
 plan _ _ (atoms.literal _ h) _ = (h, refl)
-plan _ _ (atoms.super _ h k) _ = (h, inl (k, refl))
-plan _ _ (atoms.super-error _ h n e) _ = (h, inr (n, grind only (e.1)))
+plan _ _ (atoms.super {b} _ h k) _ = (b, h, inl (refl, k.1, inl (k.0, refl)))
+plan _ _ (atoms.super-error {p} _ h None e) _ =
+    (p, h, inl (e.1.0, grind only (e.0), inr (e.0, grind only (e.1.1))))
+plan _ _ (atoms.super-error {p} _ h (Some r) e) child =
+    (p, h, inr (e.0, r, child _ refl, grind only (e.1)))
 plan _ _ (atoms.import-target _ _ e) _ = (e.0, grind only (e.1))
 plan _ _ {a = a} {b} {r} (atoms.meta {p} {q} {x} _ _ h k d end) _ =
     (x, (p, q, h, k, d), items.wrap a 237 x b r end)

@@ -827,7 +827,14 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         }
         SUPER_KW => {
             p.leaf();
-            if !constructor && !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT | LESS_THAN) {
+            if !constructor && p.at(LESS_THAN) {
+                let offset = p.end;
+                if type_args(p, false)? {
+                    return Err(Diagnostic { code: 2754, offset });
+                }
+                return Err(p.fail(1034));
+            }
+            if !constructor && !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT) {
                 return Err(p.fail(1034));
             }
             return Ok(());

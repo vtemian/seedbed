@@ -6,17 +6,35 @@ use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Methods as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use inl, inr, None, Some, Ok, Err, true, false
 
 pub parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation-goal
 parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation known =
     (rule.literal (grind) (grind), tt)
 
+pub parser-expression-parse_primary-returns-in_err-type_args-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-type_args-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-type_args-clause-derivation known =
+    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind)
+        (Some (Err known.in_err-type_args.field-0)) (grind), grind)
+
+pub parser-expression-parse_primary-returns-then-type_args-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-type_args-clause-derivation-goal
+parser-expression-parse_primary-returns-then-type_args-clause-derivation known =
+    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind)
+        (Some (Ok true)) (grind), grind)
+
+pub parser-expression-parse_primary-returns-then-at-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-at-clause-derivation-goal
+parser-expression-parse_primary-returns-then-at-clause-derivation known =
+    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind)
+        (Some (Ok false)) (grind), grind)
+
 pub parser-expression-parse_primary-returns-then-not-matches-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-not-matches-clause-derivation-goal
 parser-expression-parse_primary-returns-then-not-matches-clause-derivation known =
-    (rule.super-error (grind) (grind) (grind) (grind), tt)
+    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind) None (grind), tt)
 
 pub parser-expression-parse_primary-returns-in_108-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_108-clause-derivation-goal

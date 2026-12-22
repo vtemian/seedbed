@@ -1,20 +1,25 @@
-from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Option, Some, None, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod PrimaryRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, Root, enter
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
-from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Super, Import, Constructor, Name, Unsupported, End, Delimiters, Tag, Slash, Regex
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Super, SuperAngle, super-error-at, Import, Constructor, Name, Unsupported, End, Delimiters, Tag, Slash, Regex
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body, Items, GroupCalls, ListCalls
 from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, chain, decorated-class
 use Rattle.seedbed_typescript.specs.Goals as goals
 
+abbrev Explanation : Bool → Parser → Parser → Option (Result Bool Diagnostic) → Diagnostic → Type 0
+Explanation ctor p b None e = ¬ (Super ctor p.token.kind) × Reject 1034 p b e
+Explanation ctor p _ (Some r) e = SuperAngle ctor p × e ≡ super-error-at p r
+
 pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
     literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary ctor a b (Ok tt)
-    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b → Super ctor b.token.kind → Primary ctor a b (Ok tt)
-    super-error : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a b →
-        ¬ (Super ctor b.token.kind) → Reject 1034 b b e → Primary ctor a b (Err e)
+    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b →
+        Super ctor b.token.kind × ¬ (SuperAngle ctor b) → Primary ctor a b (Ok tt)
+    super-error : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a p →
+        (trial : Option (Result Bool Diagnostic)) → Explanation ctor p b trial e → Primary ctor a b (Err e)
     import-target : {b : Parser} {e : Diagnostic} → ctor ≡ true → a.token.kind ≡ 102 →
         Reject 1109 a b e → Primary ctor a b (Err e)
     meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105) →
@@ -48,7 +53,8 @@ pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
 abbrev pub PrimaryCalls : Bool → {ctor : Bool} {a b : Parser} {r : Step} → Primary ctor a b r → Calls
 PrimaryCalls _ (literal _ _) = empty
 PrimaryCalls _ (super _ _ _) = empty
-PrimaryCalls _ (super-error _ _ _ _) = empty
+PrimaryCalls _ (super-error _ _ None _) = empty
+PrimaryCalls _ (super-error {p} {b} _ _ (Some r) _) = one (goals.probe false p b r)
 PrimaryCalls _ (import-target _ _ _) = empty
 PrimaryCalls _ (meta _ _ _ _ _ _) = empty
 PrimaryCalls _ (dynamic _ _ _ _) = empty
