@@ -1,4 +1,6 @@
+import Spec.TypeScript.Full.Rules.Enum
 import Spec.TypeScript.Full.Rules.Modifier
+import Spec.TypeScript.Full.Rules.Namespace
 import Spec.TypeScript.Full.Rules.TypeDeclaration
 import Spec.TypeScript.Full.Rules.TypeMember
 import Spec.TypeScript.Lookahead
@@ -28,13 +30,21 @@ def declarationLead : Body .declaration Token :=
     (.seq (tok .kwDeclare) (.guard (fun _ t => !t.precedingLineBreak) (tok .kwType)))
   let exported : Body .declaration Token := .map Prod.fst
     (.seq (tok .kwExport) (.choice (tok .kwDefault) (tok .at)))
-  .choice named (.choice declared exported)
+  let enumeration : Body .declaration Token :=
+    .choice (tok .kwEnum) (.map Prod.fst (.seq (tok .kwConst) (tok .kwEnum)))
+  let space : Body .declaration Token := .map Prod.fst
+    (.seq (.choice (tok .kwModule) (tok .kwNamespace))
+      (.guard (fun _ t => !t.precedingLineBreak) (.choice referenceToken (tok .stringLiteral))))
+  let augmentation : Body .declaration Token := .map Prod.fst
+    (.seq (tok .kwGlobal) (.choice (tok .leftBrace) (.choice (tok .identifier) (tok .kwExport))))
+  .choice named (.choice declared (.choice exported (.choice enumeration (.choice space augmentation))))
 
 def declarationStart : Body .declaration Unit :=
   .look (.choice (tok .at) (.map Prod.snd (.seq (.many declarationPrefix) declarationLead)))
 
 def declarationWorker : Body .declaration Node :=
-  .choice (.ref .type_alias_declaration) (.ref .interface_declaration)
+  .choice (.choice (.ref .type_alias_declaration) (.ref .interface_declaration))
+    (.choice (.ref .enum_declaration) (.ref .module_declaration))
 
 def ambientModifier : Node → Node
   | .mk span kind fields flags => .mk span kind fields { flags with ambient := true }
@@ -44,6 +54,10 @@ def declarationModifiers (mods : Items Node) : Node → Node
     .mk (modifiedSpan mods span) .typeAliasDeclaration (.optionalMany (some mods) fs) flags
   | .mk span .interfaceDeclaration (.optionalMany _ fs) flags =>
     .mk (modifiedSpan mods span) .interfaceDeclaration (.optionalMany (some mods) fs) flags
+  | .mk span .enumDeclaration (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .enumDeclaration (.optionalMany (some mods) fs) flags
+  | .mk span .moduleDeclaration (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .moduleDeclaration (.optionalMany (some mods) fs) flags
   | n => n
 
 def modifiedDeclaration (ambient : Bool) : Body .declaration Node :=

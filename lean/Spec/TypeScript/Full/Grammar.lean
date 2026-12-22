@@ -82,6 +82,13 @@ def grammar : Grammar Value
   | .statement_list => some statementList
   | .block => some block
   | .module_block => some moduleBlock
+  | .module_declaration => some moduleDeclaration
+  | .namespace_body => some namespaceBody
+  | .namespace_segment => some namespaceSegment
+  | .ambient_module => some ambientModule
+  | .global_augmentation => some globalAugmentation
+  | .enum_declaration => some enumDeclaration
+  | .enum_member => some enumMember
   | .declaration => some declaration
   | .type_alias_declaration => some typeAliasDeclaration
   | .type_alias_body => some typeAliasBody
@@ -236,7 +243,9 @@ def ranks : Ranks where
     | .type => 10
     | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
     | .type_alias_body => 11
-    | .declaration => 2
+    | .global_augmentation => 1
+    | .module_declaration | .enum_member => 2
+    | .declaration => 3
     | .heritage_element => 3
     | .tuple_element_type | .jsdoc_parameter_type => 12
     | .tuple_element | .jsdoc_parameter => 13

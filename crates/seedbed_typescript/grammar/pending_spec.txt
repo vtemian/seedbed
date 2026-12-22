@@ -1,16 +1,6 @@
 accessor_signature.getter_body
 accessor_signature.setter_body
-ambient_module.quoted
 concise_body.block
-enum_declaration.enum
-enum_member.named
-global_augmentation.global
-module_declaration.ambient
-module_declaration.global
-module_declaration.named
-namespace_body.module
-namespace_body.namespace
-namespace_segment.dot
 property.getter
 property.method
 property.setter
