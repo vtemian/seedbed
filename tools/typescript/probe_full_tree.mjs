@@ -13,17 +13,19 @@ import { diagnostics, parse, ts } from './oracle.mjs'
 import { comparePragmas } from './pragma.mjs'
 import { compareTrace, jsxGoal, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
+import { compareSourceFiles } from './source_files.mjs'
 import { controlMarks } from './statement_marks.mjs'
 import { syntaxKeys } from './tree.mjs'
 
+const selection = process.argv.slice(2)
 const output = spawn('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
-  'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
+  'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean', ...selection,
 ], { cwd: new URL('../../lean/', import.meta.url), stdio: ['ignore', 'pipe', 'inherit'] })
 const [[status, signal], raw] = await Promise.all([once(output, 'close'), readText(output.stdout)])
 assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
-  schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
+  schema, cases, sources, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
   jsdocChecks, declarations, modules, pragmas, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
@@ -31,6 +33,12 @@ const {
   thisParameters, parameters, parameterLists,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
+compareSourceFiles(sources, layouts)
+if (selection.length) {
+  assert.deepEqual(selection, ['files'])
+  console.log(`Matched ${sources.length} whole files across seven TypeScript suffixes`)
+  process.exit(0)
+}
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
 assert.equal(fixtures.size, cases.length)
@@ -3175,7 +3183,7 @@ for (const [index, key, value] of [
   [5, 'hasExtendedUnicodeEscape', false], [6, 'text', '/x/g'],
 ]) reject('literals.ts', n => { n.expression.elements[index][key] = value })
 
-console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
+console.log(`Matched ${sources.length} whole files, ${cases.length} Lean trees, ${literals.length} literals, ${names.length} names, ` +
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +

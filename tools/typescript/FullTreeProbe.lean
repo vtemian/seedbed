@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.Checks
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.PragmaFile
+import Spec.TypeScript.Full.SourceFile
 import Spec.TypeScript.Full.TreeExamples
 import Spec.TypeScript.Lexical.LiteralProjection
 import Spec.TypeScript.Lexical.TemplateProjection
@@ -2126,7 +2127,50 @@ private def pragmaCases : IO (Array Json) := do
       cases := cases.push (← pragmaCase s!"pragma{cases.size}.{ext}" text)
   return cases
 
-def main : IO Unit := do
+private def sourceTexts : List String :=
+  ["", "/* a */", "let x=1; // π\n", "/// <reference path='🍐.ts'/>\nlet x;",
+   "/// <amd-module name='π'/>", "type X=import('m').X;", "import.defer;", "import.defer('m');",
+   "import.de\\u0066er<T>();", "import.foo;", "new.target;", "x < import.meta;", "x > import.meta;",
+   "await(x);", "obj.await(x); export {};", "import('m'); await(x);", "await(x);y;export {};",
+   "await\nx;y;export {};", "await(x); f<await>(x); export {};", "f<await>(x); export {};",
+   "π; /*🍐*/ await(x); y; await(z); w; export {};", "await /import.meta/ + x; await(y);",
+   "await /import.m\\u0065ta/ + x; y;", "await /import.meta/ + x; export {};",
+   "await /import.foo/ + x; await(y);", "await(x);function f(){ return import.meta.url; }",
+   "await(x); class C{ p=await(x); } export {}", "const obj={await:x}; export {};",
+   "function f(){await(x);} export {};", "async function f(){await(x);} export {};"]
+
+private def sourceCase (name text : String) : IO Json := do
+  let src := Spec.Lexical.utf8_text text
+  let some kind := FileKind.ofName name | throw (IO.userError name)
+  let .ok file := parseFile src kind | throw (IO.userError s!"Source file failed in {name} {text}")
+  let before := if file.first.any (·.diagnostic.isSome) then Json.null else
+    toJson (file.first.map fun x => Json.arr #[toJson x.item.start, toJson x.item.stop,
+      toJson x.mark.possible, toJson x.mark.active])
+  let selected := file.selected.items.map fun e => Json.arr #[toJson e.start, toJson e.stop,
+    toJson (e.pass == .reparse)]
+  let trace := file.trace.tokens.map fun t => (t.goal.name, t.row)
+  return .mkObj [("name", .str name), ("text", .str text), ("tree", ← treeJson src file.tree),
+    ("trace", toJson trace), ("marks", toJson ((file.trace.marks.take 2).map markJson)),
+    ("first", before), ("reparsed", toJson (needsReparse file.first)), ("selected", toJson selected),
+    ("indicator", indicatorJson src file.statements)]
+
+private def sourceCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "mts", "cts", "d.ts", "d.mts", "d.cts"] do
+    let some kind := FileKind.ofName ("source." ++ ext) | throw (IO.userError ext)
+    let retry := if kind.ambient then [] else ["await /x/;export {};", "const x=await /x/;export {};"]
+    let jsx := if kind.mode == .tsx then ["<await/>;", "<A await={x}/>;", "<A>{await(x)}</A>; export {};"]
+      else []
+    for text in sourceTexts ++ retry ++ jsx do
+      cases := cases.push (← sourceCase s!"source{cases.size}.{ext}" text)
+  return cases
+
+def main (args : List String) : IO Unit := do
+  let sources ← sourceCases
+  if args == ["files"] then
+    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr sources)]).compress
+    return
+  unless args.isEmpty do throw (IO.userError "Expected no arguments or files")
   let cases ← Examples.files.mapM fun (name, text, node) => do
     let src := Spec.Lexical.utf8_text text
     let .mk _ .sourceFile (.many statements _) _ := node
@@ -2153,7 +2197,7 @@ def main : IO Unit := do
     ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)),
     ("jsx", .arr (← jsxCases)), ("angles", .arr (← angleCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
-    ("pragmas", .arr (← pragmaCases)),
+    ("pragmas", .arr (← pragmaCases)), ("sources", .arr sources),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
     ("namedSignatures", .arr (← signatureCases .named_signature)),
