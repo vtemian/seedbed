@@ -1,0 +1,18 @@
+export const regexGroupCases = [
+  ['regex_group.name', 1514, '/(?<>a)/u;', [4, 4], '/(?<x>a)/u;'],
+  ['regex_group.name', 1514, '/\\k<>/u;', [4, 4], '/\\k<x>(?<x>a)/u;'],
+  ['regex_group.duplicate_name', 1515, '/(?<x>a)(?<x>b)/u;', [11, 12],
+    '/(?<x>a)|(?<x>b)/u;'],
+  ['regex_group.duplicate_name', 1515, '/(?<x>(?<x>a))/;', [9, 10],
+    '/(?<x>(?<y>a)|(?<y>b))/;'],
+  ['regex_group.duplicate_name', 1515, '/(?<ab>a)(?<a\\u0062>b)/u;', [12, 19],
+    '/(?<a\\u0062>a)\\k<ab>/u;'],
+  ['regex_group.reference', 1510, '/\\k/u;', [1, 3], '/\\k/;'],
+  ['regex_group.reference', 1510, '/\\k(?<x>a)/;', [1, 3], '/\\k<x>(?<x>a)/;'],
+  ['regex_group.unknown_name', 1532, '/\\k<𐐀>/u;', [4, 8], '/\\k<𐐀>(?<𐐀>a)/u;'],
+  ['regex_group.unknown_name', 1532, '/(?<π>a)\\k<β>/u;', [12, 14], '/(?<π>a)\\k<π>/u;'],
+  ['regex_group.unknown_index', 1533, '/\\2(a)/;', [2, 3], '/\\2(a)(b)/;'],
+  ['regex_group.unknown_index', 1533, '/((?:a))\\12/u;', [9, 11], '/((?:a))\\1/u;'],
+  ['regex_group.no_capture', 1534, '/\\1/;', [2, 3], '/\\0/;'],
+  ['regex_group.no_capture', 1534, '/(?:a)\\1/u;', [7, 8], '/(a)\\1/u;'],
+]
