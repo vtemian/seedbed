@@ -1661,13 +1661,16 @@ token streams with an initial end marker and later tokens. The separate
 startup rejection proof in `linked/Early.antt` also applies when the
 first token is absent or has a different kind.
 
-`linked/Quiet.antt` describes a token stream containing only comments,
-nonlogical newlines, byte order marks and end markers. For arbitrary
-source bytes, the native checker accepts such a stream if the tree has
-a single module node and an empty node ID list. The stream loop keeps
-both string flags and the pending conversion flag clear. The module
-body has length zero, and no node can be a pattern. This gives a
-success proof for each of the three calls in `check`.
+`linked/Quiet.antt` proves native checker success for arbitrary source
+bytes when the token stream has no string tokens (including parts of
+f-strings and t-strings), numbers or exclamation marks, and the arena
+contains no pattern or `ImportFrom` nodes. The stream loop keeps both
+string flags and the pending conversion flag clear. For any statement
+ID the future-import scan either finds no item or stops at its first
+probe. The pattern scan reaches the end without a match. The proof
+allows nonempty modules and requires no bound on the body length
+beyond the native type. A single empty module satisfies the arena
+condition as a special case.
 
 `linked/CheckEmpty.antt` links this success to the extracted `check`
 when filtering the token stream leaves exactly one end marker. The

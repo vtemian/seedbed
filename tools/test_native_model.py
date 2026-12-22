@@ -1879,7 +1879,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
-    def test_trivia_and_single_module_discharge_all_checker_passes(self):
+    def test_plain_tokens_and_nodes_without_patterns_or_from_imports_discharge_checks(self):
         source = self.root / "src/check.rt"
         proof = self.root / "proofs/Invariants.antt"
         original = (native_model.link.RATTLE / "src/check.rt").read_text()
@@ -1887,10 +1887,12 @@ class ImplementationLinks(unittest.TestCase):
         proof.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_check.attach(self.root, native_model.paths)
         linked = source.read_text()
-        self.assertEqual(linked.count("ensures quiet"), 9)
-        self.assertIn("quiet.Quiet tokens.now → quiet.Empty arena.now → result ≡ Ok tt", linked)
-        self.assertIn("body.len ≡ 0 → result ≡ Ok tt", linked)
-        self.assertIn("quiet.Empty arena.now → result ≡ false", linked)
+        self.assertEqual(linked.count("ensures quiet"), 11)
+        self.assertIn("quiet.Quiet tokens.now → quiet.Flat arena.now → result ≡ Ok tt", linked)
+        self.assertIn("quiet.Direct stmt.now → quiet.Clear result", linked)
+        self.assertIn("quiet.Flat arena.now → quiet.Clear result", linked)
+        self.assertIn("quiet.Flat arena.now → result ≡ Ok false", linked)
+        self.assertIn("quiet.Flat arena.now → result ≡ false", linked)
         self.assertIn("Quiet now.tokens.now → (now.run.open ≡ false)", proof.read_text())
         self.assertIn("ensures model { checkempty.Check tokens.now arena.now result }", linked)
         answers = self.lib.read_text()

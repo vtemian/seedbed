@@ -7,15 +7,17 @@ def attach(target, paths):
     anchor = "ghost { use Rattle.seedbed_python.specs.IntDigits as digits };"
     text = link.replace_once(text, anchor, anchor + "\nghost { use Rattle.seedbed_python.specs.Quiet as quiet };")
     stream = "quiet.Quiet tokens.now → result ≡ Ok tt"
-    tree = "quiet.Empty arena.now → result ≡ Ok tt"
+    tree = "quiet.Flat arena.now → result ≡ Ok tt"
     clauses = {
         "needs_check": "quiet.Plain kind → run.open ≡ false → run.bytes ≡ false → bang.waiting ≡ false → result ≡ false",
         "check_stream": stream,
         "check_tokens": stream,
-        "module_body": "quiet.Empty arena.now → (b : types.tree-NodeList) → result ≡ Some b → b.len ≡ 0",
-        "scan_future_imports": "body.len ≡ 0 → result ≡ Ok tt",
+        "stmt_view_of": "quiet.Direct stmt.now → quiet.Clear result",
+        "stmt_view": "quiet.Flat arena.now → quiet.Clear result",
+        "future_import_step": "quiet.Flat arena.now → result ≡ Ok false",
+        "scan_future_imports": tree,
         "check_future_imports": tree,
-        "has_pattern": "quiet.Empty arena.now → result ≡ false",
+        "has_pattern": "quiet.Flat arena.now → result ≡ false",
         "check_complex_parts": tree,
         "check": "quiet.Quiet tokens.now → " + tree,
     }

@@ -26,7 +26,7 @@ from Rattle.seedbed_python.specs.Early use code, Tokens, Tree
 from Rattle.seedbed_python.specs.Inputs use Tokens as Items, view, source, commutes, filter
 from Rattle.seedbed_python.specs.Kinds use unproject, undo
 from Rattle.seedbed_python.specs.ParserInput use Has, filtered
-from Rattle.seedbed_python.specs.Quiet use Empty, Quiet
+from Rattle.seedbed_python.specs.Quiet use Empty, Quiet, Flat, flat
 from Rattle.seedbed_python.specs.Results use Word, word
 from Rattle.seedbed_python.specs.Statements use ModuleKind
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -123,10 +123,10 @@ Check xs a out = Quiet xs → Marker (filtered xs) → Empty a →
         xs ≡ view (source ts) → a ≡ project.tree-Tree t → Passed src ts t)
 
 pub check_model : (xs : List rt.token-Token) (a : rt.tree-Tree) (out : Out) →
-    (Quiet xs → Empty a → out ≡ Ok tt) → Check xs a out
+    (Quiet xs → Flat a → out ≡ Ok tt) → Check xs a out
 unfolding Check
 check_model xs a out quiet q marker empty =
-    (quiet q empty, λ src ts t same arena.
+    (quiet q (flat a empty), λ src ts t same arena.
         let eq = List-filter-map model.Token model.Token-coded Spec-Tok Spec-Tok-coded spec_tok
             Spec-is_significant (source ts) in
         let single = subst Marker (ap filtered same ∙ commutes (source ts)) marker in

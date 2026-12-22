@@ -25,9 +25,9 @@ abbrev Stream : Type 0
 Stream = List rt.token-Token
 
 classify : (k : rt.token-TokenKind) → ((significant k ≡ false) × Plain k) ⊎ (significant k ≡ true)
-classify rt.Comment = inl (refl, inl refl)
-classify rt.NonLogicalNewline = inl (refl, inr (inl refl))
-classify rt.ByteOrderMark = inl (refl, inr (inr (inl refl)))
+classify rt.Comment = inl (refl, grind)
+classify rt.NonLogicalNewline = inl (refl, grind)
+classify rt.ByteOrderMark = inl (refl, grind)
 classify _ = inr refl
 
 abbrev Markers : Stream → Type 0
@@ -52,7 +52,7 @@ trivia (t ∷ ts) all =
           (subst Markers (filter_map-cons-none select t ts (ap test skip.0)) all))
       | inr keep ↦
           let h = subst Markers (filter_map-cons-some select t ts {b = t} (ap test keep)) all in
-          extend t ts (inr (inr (inr h.0))) (trivia ts h.1)
+          extend t ts (grind only h.0) (trivia ts h.1)
     ]
 
 abbrev pub Formed : Stream → Native → Type 0
