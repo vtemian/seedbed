@@ -1,0 +1,99 @@
+import Proofs.TypeScript.Parser.Rule
+import Proofs.TypeScript.Parser.FullNames
+import Spec.TypeScript.Full.Stage
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.dispatch
+
+open Spec.TypeScript
+
+def StagePost {A B : Type} (rel : full.Parser → A → B → Nat → Prop) (s : full.Parser)
+    (r : core.result.Result A StageError) (out : full.Parser) (answer : Initial.Reply B) : Prop :=
+  full.Extends s out ∧
+  match r with
+  | .Err (.Pending d) => out.log.tokens = s.log.tokens ∧ answer = .fail (.pending (rule.decode d))
+  | .Err (.Parse e) => full.FailurePost s out e answer
+  | .Ok p => full.HitPost s out (rel out p) answer
+
+def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (stop : Nat) : Prop :=
+  match v with
+  | .Node p => ∃ n : Full.Node, HEq x n ∧ full.NodeRel src out p n stop
+
+private abbrev NodeResult := Result (core.result.Result full.Parsed error.ParseError × full.Parser)
+private abbrev StageResult := Result (core.result.Result Value StageError × full.Parser)
+
+private def liftNode (m : NodeResult) : StageResult := do
+  let (r, out) ← m
+  let v ← node_result r
+  ok (v, out)
+
+private theorem liftNode_spec {src : Source} {s : full.Parser} {m : NodeResult}
+    {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.NodePost src s r out answer ⦄) :
+    liftNode m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ := by
+  unfold liftNode
+  apply WP.spec_bind h
+  rintro ⟨r, out⟩ ⟨ext, post⟩
+  cases r with
+  | Err e =>
+    simp only [node_result, Std.bind_ok, WP.spec_ok]
+    exact ⟨ext, post⟩
+  | Ok p =>
+    simp only [node_result, Std.bind_ok, WP.spec_ok]
+    obtain ⟨n, stop, tr, hit, rel, tokens⟩ := post
+    exact ⟨ext, n, stop, tr, hit, ⟨n, HEq.rfl, rel⟩, tokens⟩
+
+private def deferred (s : full.Parser) (q : full.Request) (d : rule.Rule) : StageResult := do
+  let r ← unavailable d q.depth
+  ok (r, s)
+
+private theorem deferred_spec (src : Source) (s : full.Parser) (q : full.Request)
+    (d : rule.Rule) (ctx : Initial.Context) (h : s.log.Valid)
+    (off : Full.available (rule.decode d) ≠ true) :
+    deferred s q d ⦃ r out => StagePost (ValueRel src) s r out
+      (Initial.run Full.stage src q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
+  rw [Full.run_stage, ite_eq_right off]
+  unfold deferred unavailable
+  by_cases hz : q.depth = 0#usize
+  · have zero : q.depth.val = 0 := by scalar_tac
+    simp only [ite_eq_left hz, ite_eq_left zero, Std.bind_ok, WP.spec_ok]
+    exact ⟨full.Extends.refl h, rfl⟩
+  · have positive : q.depth.val ≠ 0 := by scalar_tac
+    simp only [ite_eq_right hz, ite_eq_right positive, Std.bind_ok, WP.spec_ok]
+    exact ⟨full.Extends.refl h, rfl, rfl⟩
+
+private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
+    Rule → StageResult
+  | .binding_identifier => liftNode (primary.parse_binding_identifier src s q)
+  | .property_identifier => liftNode (primary.parse_property_identifier src s q)
+  | .label_identifier => liftNode (primary.parse_label_identifier src s q)
+  | .identifier_reference => liftNode (primary.parse_identifier_reference src s q)
+  | _ => deferred s q d
+
+private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
+    parse_rule src s q d =
+      if Full.available (rule.decode d) then route src s q d (rule.decode d) else deferred s q d := by
+  cases d <;> rename_i x <;> cases x <;> rfl
+
+private theorem active (r : Rule) (h : Full.available r = true) :
+    r = .binding_identifier ∨ r = .property_identifier ∨ r = .label_identifier ∨
+      r = .identifier_reference := by
+  unfold Full.available at h
+  split at h <;> simp_all
+
+theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_rule src s q d ⦃ r out => StagePost (ValueRel (specSource src)) s r out
+      (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
+  rw [parse_rule_eq]
+  by_cases ha : Full.available (rule.decode d) = true
+  · rw [ite_eq_left ha, Full.run_stage_available _ _ _ ha]
+    rcases active _ ha with eq | eq | eq | eq <;> rw [eq]
+    · exact liftNode_spec (primary.parse_binding_identifier_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_property_identifier_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_label_identifier_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
+  · rw [ite_eq_right ha]
+    exact deferred_spec (specSource src) s q d ctx h ha
+
+end seedbed_typescript.parser.dispatch
