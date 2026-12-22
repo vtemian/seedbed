@@ -1093,6 +1093,12 @@ includes the colon in its mark and calls the type grammar directly.
 The type clears both flags and checks its own syntax keywords for escapes.
 In `function f(thi\u0073: thi\u0073);` only the second escape gets TS1260.
 
+The compiler uses the same `Parameter` shape for ordinary parameters
+and JSDoc-style function types. Only a JSDoc function type can omit
+the name. `Node.parameter` and `Node.thisParameter` always supply one,
+and `applyParameterModifiers` preserves it. The tree comparison rejects
+an absent name under any other parent.
+
 `Full.typeOperandBoundary` includes the initializer's `=` and the signature's
 `=>`. During type argument lookahead an omitted annotation target leaves
 these tokens available to their callers. The same applies inside a union,

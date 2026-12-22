@@ -15,7 +15,7 @@ def annotation : Body .annotation Node :=
 def Node.thisParameter (ctx : Initial.Context) (t : Token) (ty : Option Node) (stop : Nat) : Node :=
   let name := Node.inContext ctx t.span .identifier (.derived .nil)
   Node.inContext ctx ⟨t.span.start, stop⟩ .parameter
-    (.optionalMany none (.optional none (.child name
+    (.optionalMany none (.optional none (.optional (some name)
       (.optional none (.optional ty (.optional none .nil))))))
 
 def thisParameter : Body .this_parameter Node :=
@@ -57,7 +57,7 @@ def parameterDefaultValue : Body .parameter Node :=
 def Node.parameter (ctx : Initial.Context) (dots : Option Node) (name : Node)
     (question ty init : Option Node) (stop : Nat) : Node :=
   Node.inContext ctx ⟨(dots.getD name).span.start, stop⟩ .parameter
-    (.optionalMany none (.optional dots (.child name
+    (.optionalMany none (.optional dots (.optional (some name)
       (.optional question (.optional ty (.optional init .nil))))))
 
 def bindingParameter : Body .parameter Node :=

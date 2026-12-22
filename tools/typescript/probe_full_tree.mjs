@@ -2218,6 +2218,11 @@ reject('array.ts', n => { n.expression.elements[0].end++ })
 reject('overload.ts', n => { n.modifiers = undefined })
 reject('overload.ts', n => { n.name.flags &= ~ts.NodeFlags.Ambient })
 reject('overload.ts', n => { n.parameters.pos++ })
+const unnamedFile = parse('unnamed.ts', 'function f(x: T) {}')
+const unnamedParameter = unnamedFile.statements[0].parameters[0]
+unnamedParameter.name = undefined
+assert.throws(() => projectFull(unnamedFile, layouts, unnamedParameter), /Missing ordinary parameter name/)
+mutations++
 reject('functionType.ts', n => { n.type.typeParameters = n.type.parameters })
 reject('functionType.ts', n => { n.type.modifiers = n.type.parameters })
 reject('functionType.ts', n => { n.type.parameters = undefined })

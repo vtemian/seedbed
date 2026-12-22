@@ -51,6 +51,24 @@ theorem annotation_miss :
       | hit => simp [eval, tok, hs, hk, hc, markReply]
     · simp [eval, tok, hs, hk, markReply]
 
+def Node.parameterName? : Node → Option Node
+  | .mk _ .parameter (.optionalMany _ fs) _ =>
+    match fs with
+    | .optional _ (.optional name _) => name
+  | _ => none
+
+theorem Node.thisParameter_name (t : Token) (ty : Option Node) :
+    (Node.thisParameter ctx t ty stop).parameterName? =
+      some (Node.inContext ctx t.span .identifier (.derived .nil)) := rfl
+
+theorem Node.parameter_name (dots : Option Node) (name : Node) (question ty init : Option Node) :
+    (Node.parameter ctx dots name question ty init stop).parameterName? = some name := rfl
+
+theorem applyParameterModifiers_name (mods : Items Node) (n : Node) :
+    (applyParameterModifiers mods n).parameterName? = n.parameterName? := by
+  unfold applyParameterModifiers
+  split <;> rfl
+
 theorem Node.thisParameter_children (t : Token) (ty : Option Node) :
     (Node.thisParameter ctx t ty stop).children =
       Node.inContext ctx t.span .identifier (.derived .nil) :: ty.toList := by

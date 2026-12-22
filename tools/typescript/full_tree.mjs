@@ -79,6 +79,9 @@ export function projectFull(file, schema, root = file) {
     if (template) checkTemplate(file, view, node)
     const expectedKeys = template && !node.hasExtendedUnicodeEscape ? keys.slice(0, -1) : keys
     assert.deepEqual(syntaxKeys(file, node), expectedKeys, `${kind} fields`)
+    if (ts.isParameter(node) && node.name === undefined) {
+      assert.ok(node.parent && ts.isJSDocFunctionType(node.parent), 'Missing ordinary parameter name')
+    }
     const children = []
     ts.forEachChild(node, child => { children.push(child) })
     let index = 0

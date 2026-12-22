@@ -68,7 +68,7 @@ def ambientOverload : Node :=
   let modifier := Node.mk ⟨0, 7⟩ .declareKeyword .nil flags
   let arg := Node.mk ⟨22, 28⟩ .stringKeyword .nil flags
   let param := Node.mk ⟨19, 28⟩ .parameter
-    (.optionalMany none (.optional none (.child (ident 19 20 flags)
+    (.optionalMany none (.optional none (.optional (some (ident 19 20 flags))
       (.optional none (.optional (some arg) (.optional none .nil)))))) flags
   let result := Node.mk ⟨31, 35⟩ .voidKeyword .nil flags
   .mk ⟨0, 36⟩ .functionDeclaration
@@ -262,7 +262,7 @@ private def emptyDelimited (p : Nat) : Delimited :=
 
 private def singleParameter (p : Nat) : Delimited :=
   let arg := Node.mk ⟨p, p + 4⟩ .parameter
-    (.optionalMany none (.optional none (.child (ident p (p + 1))
+    (.optionalMany none (.optional none (.optional (some (ident p (p + 1)))
       (.optional none (.optional (some (referenceAt (p + 3))) (.optional none .nil)))))) {}
   ⟨⟨p - 1, p + 5⟩, ⟨arg.span, [arg], false⟩⟩
 

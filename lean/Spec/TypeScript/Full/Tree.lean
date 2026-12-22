@@ -208,7 +208,7 @@ def Kind.layout : Kind → List Slot
      .optionalMany "typeParameters", .many "parameters", .optional "type", .optional "body",
      .optionalMany "typeArguments"]
   | .parameter =>
-    [.optionalMany "modifiers", .optional "dotDotDotToken", .child "name",
+    [.optionalMany "modifiers", .optional "dotDotDotToken", .optional "name",
      .optional "questionToken", .optional "type", .optional "initializer"]
   | .jsxElement => [.child "openingElement", .many "children", .child "closingElement"]
   | .jsxSelfClosingElement | .jsxOpeningElement =>
