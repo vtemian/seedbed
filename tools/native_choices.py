@@ -35,10 +35,10 @@ def check_body(source, name, children):
         raise ValueError(f"{name} does not match the ordered calls to {', '.join(children)}")
 
 
-def plan(children):
-    term = f"leaf impl.{children[-1]}"
+def plan(children, prefix="impl."):
+    term = f"leaf {prefix}{children[-1]}"
     for child in reversed(children[:-1]):
-        term = f"alt impl.{child} ({term})"
+        term = f"alt {prefix}{child} ({term})"
     return f"depth ({term})"
 
 

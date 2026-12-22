@@ -1,0 +1,49 @@
+import unittest
+
+import native_model
+import native_wrappers as wrappers
+
+
+class WrapperCalls(unittest.TestCase):
+    def test_registered_bodies_and_proven_depths(self):
+        rules = wrappers.bodies(native_model.link.RATTLE)
+        self.assertEqual(len(rules), 31)
+        limits = wrappers.limits(rules)
+        self.assertEqual({name for name in rules if limits[name] == 1}, {
+            "parse_params", "parse_lambda_params", "parse_maybe_star_pattern", "parse_annotated_rhs",
+        })
+        self.assertEqual(limits["parse_factor"], 0)
+        self.assertEqual(limits["parse_compound_stmt"], 0)
+        self.assertIsNone(limits["parse_star_pattern"])
+
+    def test_children_need_a_unique_definition_or_local_match(self):
+        index = {"lambda.star_parameters": (), "parameter.star_parameters": ()}
+        self.assertEqual(wrappers.resolve(index, "lambda", "star_parameters"), "lambda.star_parameters")
+        with self.assertRaisesRegex(ValueError, "unique"):
+            wrappers.resolve(index, "other", "star_parameters")
+        with self.assertRaisesRegex(ValueError, "unique"):
+            wrappers.resolve(index, "lambda", "other")
+
+    def test_alternatives_keep_their_own_states_and_evidence(self):
+        rules = wrappers.bodies(native_model.link.RATTLE)
+        children = rules["parse_maybe_star_pattern"][1]
+        facts = wrappers.evidence(children, wrappers.limits(rules), native_model.choice_evidence)
+        self.assertNotIn("parse_pattern.ensures", facts["-in-Some"])
+        self.assertIn("known.borrow-parse_star_pattern.new", facts[""])
+        self.assertIn("known.parse_star_pattern-found.ensures.model", facts[""])
+        self.assertIn("known.parse_pattern.ensures.ordered", facts[""])
+        self.assertNotIn("absurd", facts[""])
+
+    def test_names_and_equations_come_from_the_export(self):
+        rules = {"parse_a": ("outer", ["parse_b", "parse_c"]), "parse_b": ("inner", ["parse_star_pattern"])}
+        index = {
+            "outer.parse_a": ("F", "a", False), "outer.parse_a.eq_def": ("P", "a-eq", False),
+            "inner.parse_b": ("G", "parse-b", True), "outer.parse_c": ("F", "c", True),
+            "pattern.parse_star_pattern": ("H", "star", True),
+        }
+        code = wrappers.render(rules, index, wrappers.limits(rules))
+        self.assertIn("depth (alt source1.parse-b (leaf source0.c))", code)
+        self.assertIn("source2.a-eq src s p d k", code)
+        self.assertIn("prove source1.parse-b parse_b-plan refl", code)
+        self.assertIn("d ≤ 0 → Exact source0.a", code)
+        self.assertIn("parse_b xs old new i d r = Exact source1.parse-b", code)

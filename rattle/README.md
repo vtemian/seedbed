@@ -1641,6 +1641,18 @@ in `tools/native_choices.py` checks the native call order and
 arguments. AnTT checks the composition against each extracted
 function's defining equation and the native return paths.
 
+`tools/native_wrappers.py` applies the same construction to 31 more
+parser functions. It resolves each child in the export, including
+same-named helpers in the lambda and parameter grammars. The proof
+compares the entire ordered call sequence with the extracted definition.
+The native return proof also needs the model contract for each child
+that can run. The generator propagates the smallest available depth
+bound across alternatives, adding one for the parent's depth check.
+An unlinked child gives the parent only the zero-budget case.
+`parse_params`, `parse_lambda_params`, `parse_maybe_star_pattern` and
+`parse_annotated_rhs` currently cover budgets zero and one. The other
+27 cover zero. These bounded contracts add no rules to `RuleCalls.Covered`.
+
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an

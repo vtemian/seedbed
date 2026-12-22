@@ -19,6 +19,7 @@ import native_keywords
 import native_lists
 import native_rules
 import native_types
+import native_wrappers
 import native_xid
 import port_chunks
 import port_proofs
@@ -2406,7 +2407,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "RuleCalls"))
+                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -2495,6 +2496,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     named_import(target)
     relative_import(target)
     native_choices.attach(target, paths, pattern_signature, choice_evidence)
+    native_wrappers.attach(target, draft, paths, pattern_signature, choice_evidence)
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
