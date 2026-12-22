@@ -14,7 +14,7 @@ from Rattle.seedbed_typescript.specs.GenericGrowth use list as grow-type-paramet
 from Rattle.seedbed_typescript.specs.ProbeGrowth false use arguments as grow-type-arguments
 from Rattle.seedbed_typescript.specs.ParameterGrowth false use single as grow-parameter
 from Rattle.seedbed_typescript.specs.ParameterGrowth false use list as grow-parameters
-from Rattle.seedbed_typescript.specs.AnnotationGrowth use annotate as grow-annotation
+from Rattle.seedbed_typescript.specs.AnnotationGrowth false use annotate as grow-annotation
 from Rattle.seedbed_typescript.specs.UnionGrowth use entry as grow-typed
 from Rattle.seedbed_typescript.specs.UnionGrowth use constraint as grow-constraint-body
 from Rattle.seedbed_typescript.specs.JsxGrowth use element as grow-jsx-element
@@ -28,11 +28,11 @@ from Rattle.seedbed_typescript.specs.ModifierGrowth false use decorator as grow-
 from Rattle.seedbed_typescript.specs.ModifierGrowth false use list as grow-modifiers
 from Rattle.seedbed_typescript.specs.ModifierGrowth false use flags as grow-summary
 from Rattle.seedbed_typescript.specs.DeclarationGrowth use category as grow-declaration
-from Rattle.seedbed_typescript.specs.ModuleGrowth use load as grow-import-statement
-from Rattle.seedbed_typescript.specs.ModuleGrowth use publish as grow-export-statement
+from Rattle.seedbed_typescript.specs.ModuleGrowth false use load as grow-import-statement
+from Rattle.seedbed_typescript.specs.ModuleGrowth false use publish as grow-export-statement
 from Rattle.seedbed_typescript.specs.DeclarationGrowth use namespace as grow-namespace-body
-from Rattle.seedbed_typescript.specs.ClassGrowth use declaration as grow-class
-from Rattle.seedbed_typescript.specs.ClassGrowth use decorated as grow-decorated-class
+from Rattle.seedbed_typescript.specs.ClassGrowth false use declaration as grow-class
+from Rattle.seedbed_typescript.specs.ClassGrowth false use decorated as grow-decorated-class
 from Rattle.seedbed_typescript.specs.BindingGrowth false use binding as grow-destructure
 from Rattle.seedbed_typescript.specs.VariableGrowth false use variable as grow-binding-variable
 from Rattle.seedbed_typescript.specs.JumpGrowth false use declaration as grow-variable-statement

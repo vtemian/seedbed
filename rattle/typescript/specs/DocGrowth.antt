@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Goals use annotation, doc-value, doc-parame
 from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, Across, identity, compose
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
-from Rattle.seedbed_typescript.specs.AnnotationGrowth use result
+from Rattle.seedbed_typescript.specs.AnnotationGrowth false use result
 from Rattle.seedbed_typescript.specs.BindingListGrowth false use phase
 use Rattle.seedbed_typescript.specs.DocRules as doc
 

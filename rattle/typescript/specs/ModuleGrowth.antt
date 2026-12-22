@@ -1,22 +1,21 @@
-from RattleGenerated.Prelude use false, ℕ, true, Ok, Err, refl
+from RattleGenerated.Prelude use Bool, false, ℕ, true, Ok, Err, refl
+mod ModuleGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, finish, root, semi
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use import-statement, export-statement, operand
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, compose
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
-from Rattle.seedbed_typescript.specs.SequenceGrowth use root
-from Rattle.seedbed_typescript.specs.Transitions false use semi
-from Rattle.seedbed_typescript.specs.PrimaryGrowth false use ident
-from Rattle.seedbed_typescript.specs.BindingListGrowth false use head, phase, entity, import-head, exports
-from Rattle.seedbed_typescript.specs.SourceGrowth false use specifier, source
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, compose
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use ident
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use head, phase, entity, import-head, exports
+from Rattle.seedbed_typescript.specs.SourceGrowth enabled use specifier, source
 from Rattle.seedbed_typescript.specs.ModuleBindings use AliasStart, awaiting
 from Rattle.seedbed_typescript.specs.ModuleRules use AliasHead, AliasHeadCalls, local-name, loaded, alias, terminate,
     imported, ExportHead, ExportHeadCalls, assigned, global-name, local-list, remote-list, exported
 
-alias-start : (a p : Parser) → AliasStart a p → Grows a.nodes p.nodes
+alias-start : (a p : Parser) → AliasStart a p → Grows a p
 alias-start a p d = compose (ident a d.0 d.1) (skip d.0 p d.2.1)
 
-alias-head : {cap : ℕ} {a b : Parser} → (d : AliasHead cap a b) → All (AliasHeadCalls cap d) → Grows a.nodes b.nodes
+alias-head : {cap : ℕ} {a b : Parser} → (d : AliasHead cap a b) → All (AliasHeadCalls cap d) → Grows a b
 alias-head {a = a} (local-name {p} d _ name) _ = compose (alias-start a p d) (entity name)
 alias-head {cap} {a} (loaded {p} {x} {y} {z} d h spec token end) next =
     let ext = compose (skip p h.0 h.1.1.1) (skip h.0 x h.2.1) in
@@ -33,7 +32,7 @@ load {m = m} {a} {b} {r = Ok _} (imported {p} {x} {y} d h token eq) next = λ xs
     finish m 273 y b start (compose (compose pre (import-head a p d)) (compose (source h next) (semi x y token))) eq
 
 outgoing : {cap : ℕ} {a : Parser} {k : ℕ} {b : Parser} → (d : ExportHead cap a k b) →
-    All (ExportHeadCalls cap d) → Grows a.nodes b.nodes
+    All (ExportHeadCalls cap d) → Grows a b
 outgoing {a = a} {b = b} (assigned {x} d _) next =
     let lead = compose (skip a d.0 d.1.1) (skip d.0 x d.3) in
     compose lead (next (operand (awaiting x) b (Ok tt)) refl)

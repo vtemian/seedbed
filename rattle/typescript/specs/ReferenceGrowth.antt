@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
 from Rattle.seedbed_typescript.specs.BindingListGrowth false use entity
 from Rattle.seedbed_typescript.specs.SourceGrowth false use options
-from Rattle.seedbed_typescript.specs.AnnotationGrowth use assertion
+from Rattle.seedbed_typescript.specs.AnnotationGrowth false use assertion
 from Rattle.seedbed_typescript.specs.DocGrowth use function
 from Rattle.seedbed_typescript.specs.TypeEntry use Primitive
 from Rattle.seedbed_typescript.specs.NamedProof use Word
