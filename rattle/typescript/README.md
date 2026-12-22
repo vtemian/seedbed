@@ -2867,13 +2867,20 @@ opening angle leaves the parser unchanged. Lowering the exponentiation
 threshold or emitting a type reference for a type parameter failed
 verification.
 
-The conditional theorem `settled` now covers all statement branches.
-Its hypotheses are evaluators for smaller assignment expressions, type
-expressions, expression chains, functions, classes and type declarations.
-These have to cover errors as well as successes. The statement and
-required-body calls below the current induction bound are available
-when constructing them. These six inputs can require additional rules,
-including recursive expressions, types and binding patterns.
+[MethodDriver](specs/MethodDriver.antt) constructs the method header,
+switches the async and generator contexts for the parameters, annotation
+and body, and restores the outer context on success. It handles missing
+bodies and automatic semicolon insertion.
+[FunctionDriver](specs/FunctionDriver.antt) uses that construction for
+declarations and expressions, including generators and anonymous default
+exports. Ignoring the export context during annotation failed verification.
+
+The conditional theorem `settled` now derives function evaluation from
+smaller statement, expression and type calls. Its remaining inputs cover
+assignment expressions, type expressions, chains, unary and binary
+expressions, classes and type declarations. These must cover errors as
+well as successes. The statement and required-body calls below the
+current induction bound are available when constructing them.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

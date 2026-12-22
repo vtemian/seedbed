@@ -6,7 +6,10 @@ from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, cost, descend, smaller
 from Rattle.seedbed_typescript.specs.DispatchAt cap use
     braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
-from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, narrow
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, Classes, Types, narrow
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use Inputs as Operators
+from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
 from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, entries
@@ -24,7 +27,11 @@ abbrev pub Children : ℕ → Type 0
 Children n = Statements n × Bodies n
 
 abbrev pub Other : ℕ → Type 0
-Other n = Below n × Expressions n × Additional n
+Other n = Below n × Expressions n × Chains n × Operators n × Classes n × Types n
+
+additional : (n : ℕ) → Children n → Other n → Additional n
+additional n children other =
+    (other.2, functions n children.0 ((other.0, entries n other.1, other.2), other.3), other.4, other.5)
 
 bindings : {n : ℕ} → Other n → Variables n
 bindings {n} other = variables n other.0 (entries n other.1)
@@ -52,7 +59,7 @@ supply n p le children other declared _ _ =
     (λ q ready lower. other.0 q ready (grind only (le, lower)),
      λ allow q ready lower. bindings other allow q ready (grind only (le, lower)),
      λ q ready lower. children.0 q ready (grind only (le, lower)),
-     narrow n (cost cap 13 p) le other.2)
+     narrow n (cost cap 13 p) le (additional n children other))
 supply _ p le _ other imported _ _ = λ q ready lower. other.0 q ready (grind only (le, lower))
 supply _ p le _ other introduced _ _ = λ allow q ready lower. bindings other allow q ready (grind only (le, lower))
 
