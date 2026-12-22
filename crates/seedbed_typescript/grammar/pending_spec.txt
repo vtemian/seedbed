@@ -10,17 +10,6 @@ primary_type.query
 property.getter
 property.method
 property.setter
-relational.after_divide
-relational.after_left_shift
-relational.after_minus
-relational.after_multiply
-relational.after_plus
-relational.after_power
-relational.after_remainder
-relational.after_right_shift
-relational.after_unsigned_right_shift
-relational.as
-relational.satisfies
 type_operator.infer
 type_operator.keyof
 type_operator.readonly

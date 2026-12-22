@@ -150,13 +150,14 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 245 alternatives.
+`Spec.TypeScript.Full.grammar` defines 256 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments, angle assertions and instantiation expressions.
+qualified references, nested type arguments, angle assertions, `as`, `satisfies`
+and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 570 alternatives across 150 rules, including the lexical rules and the duplicate
@@ -1093,8 +1094,8 @@ operators with expression operands. Each level marks the head and each
 suffix separately. A suffix starts before the operator's leading trivia
 and ends after its right operand. Exponentiation recurses on the right.
 The other levels fold left, with `||` and `??` on the same level.
-The `in` suffix requires `allowIn`. Type operands for `as` and `satisfies`
-remain pending. `make ts-tree-probes` compares the trees, tokens and both
+The `in` suffix requires `allowIn`.
+`make ts-tree-probes` compares the trees, tokens and both
 suffix marks for all 25 × 25 ordered pairs in each dialect.
 
 The nine `relational.after_*` alternatives track the operators that can
@@ -1103,6 +1104,20 @@ at `number` and the addition ends at `y`. In `x + y as number` the
 addition ends at `y` and the assertion ends at `number`. Keep both
 boundaries in the trace. The compiler probes in
 `tools/typescript/probe_assertions.mjs` exercise both orders.
+
+`Full.assertionSuffix` accepts `as` or `satisfies` without a preceding
+line break, then a type and any tighter operators. `Assertion.tail_hit`
+identifies the exact keyword and type ranges. A line break before
+the keyword leaves it available to start a statement. An escaped
+operator gives TS1260 at the keyword. `assertionSuffix_hit` proves
+that the tighter operators fold over the assertion. The right operand
+of `**` still recurses through exponentiation.
+
+The comparison tests both orders with all 25 expression operators
+in both dialects. A literal type keeps `<` and `<<` available after
+the type. Parenthesize the assertion before `&` and `|` to keep
+those operators outside the type. The ungrouped forms need the
+intersection and union rules.
 
 `Full.expression` clears decorator context and folds commas to the left.
 Each pair of parentheses builds its own node. Inside a `for` initializer,

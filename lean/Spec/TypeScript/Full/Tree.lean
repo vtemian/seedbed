@@ -51,6 +51,7 @@ inductive Kind where
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
+  | asExpression | satisfiesExpression
   | deleteExpression | typeOfExpression | voidExpression | awaitExpression
   | yieldExpression | spreadElement
   | objectLiteralExpression | computedPropertyName | propertyAssignment
@@ -78,6 +79,7 @@ def Kind.layout : Kind → List Slot
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
   | .yieldExpression => [.optional "asteriskToken", .optional "expression"]
   | .typeAssertionExpression => [.child "type", .child "expression"]
+  | .asExpression | .satisfiesExpression => [.child "expression", .child "type"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
   | .prefixUnaryExpression =>
     [.token "operator" [.increment, .decrement, .plus, .minus, .tilde, .bang], .child "operand"]

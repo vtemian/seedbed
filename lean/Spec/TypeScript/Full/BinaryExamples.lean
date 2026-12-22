@@ -37,6 +37,25 @@ example : groups "a??b||c&&d" [(.barBarToken, ⟨0, 10⟩), (.questionQuestionTo
     (.ampersandAmpersandToken, ⟨6, 10⟩)] := by decide +kernel
 example : groups "a||b??c" [(.questionQuestionToken, ⟨0, 7⟩), (.barBarToken, ⟨0, 4⟩)] := by decide +kernel
 
+example : (match parse "a+b as T satisfies U" with
+    | .hit n 20 tr =>
+      (n.preorder.map Node.kind).take 3 == [.satisfiesExpression, .asExpression, .binaryExpression] &&
+      tr.marks.contains ⟨.relational, "as", 3, 8⟩ && tr.marks.contains ⟨.relational, "satisfies", 8, 20⟩
+    | _ => false) = true := by decide +kernel
+
+example : groups "x as T ** y ** z" [(.asteriskAsteriskToken, ⟨0, 16⟩),
+    (.asteriskAsteriskToken, ⟨10, 16⟩)] := by decide +kernel
+example : groups "x as T + y * z" [(.plusToken, ⟨0, 14⟩), (.asteriskToken, ⟨9, 14⟩)] := by decide +kernel
+
+example : (match parse "x as T in xs" false with
+    | .hit n 6 tr => n.kind == .asExpression && n.preorder.all (·.flags.disallowIn) &&
+      tr.tokens.map Token.kind == [.identifier, .kwAs, .identifier]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "x\nas T" with
+    | .hit n 1 tr => n.kind == .identifier && tr.tokens.map Token.kind == [.identifier]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "#x in y" false with
     | .hit n 2 ⟨[t], _⟩ => n.flags.disallowIn && t.kind == .privateIdentifier
     | _ => false) = true := by decide +kernel
@@ -48,6 +67,8 @@ private def errorAt (text : String) (pos : Nat) : Bool :=
 
 example : errorAt "a+" 2 := by decide +kernel
 example : errorAt "a**" 3 := by decide +kernel
+example : errorAt "x as T + ;" 9 := by decide +kernel
+example : errorAt "x s\\u0061tisfies T" 2 := by decide +kernel
 example : errorAt "super" 5 := by decide +kernel
 example : (match parse "super.x" with
     | .hit n 7 ⟨tokens, marks⟩ =>

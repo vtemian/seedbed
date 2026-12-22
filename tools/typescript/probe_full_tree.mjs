@@ -145,11 +145,16 @@ const updateMarks = new Map([
 ])
 const followLabels = ['call', 'template', 'line_break', 'binary', 'boundary']
 const assertionMarks = ['unary_expression.assertion', 'type_assertion.angle']
+const afterAssertion = new Map(Object.entries({
+  '**': 'power', '*': 'multiply', '/': 'divide', '%': 'remainder', '+': 'plus', '-': 'minus',
+  '<<': 'left_shift', '>>': 'right_shift', '>>>': 'unsigned_right_shift',
+}).map(([op, label]) => [ts.stringToToken(op), 'relational.after_' + label]))
 assert.deepEqual(layouts.get('TypeAssertionExpression'), [
   ['expression', 'type'], [['type', 'child'], ['expression', 'child']],
 ])
 const expressionIds = new Set([
   ...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values(), ...assertionMarks,
+  'relational.as', 'relational.satisfies', ...afterAssertion.values(), ...Object.values(suffixes),
   'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
   'array_element.assignment', 'array_element.elision', 'array_element.spread', 'spread_element.dots',
   'left_hand_side.call', 'arguments.parentheses', 'argument.assignment', 'argument.spread',
@@ -195,7 +200,13 @@ function typeEnd(file, node) {
   return node.getChildren(file).find(c => c.kind === k.GreaterThanToken).end
 }
 
-const missingExpressions = new Set([...expressionIds, 'loop', 'split'].flatMap(id =>
+const splitCalls = ['as(number)', 'satisfies(T)']
+const missingTypedPairs = new Set(['.ts', '.tsx'].flatMap(ext =>
+  ['as', 'satisfies'].flatMap(word => infix.flatMap(op => {
+    const asserted = op === '&' || op === '|' ? `(a ${word} 0)` : `a ${word} 0`
+    return [`${asserted} ${op} c${ext}`, `a ${op} b ${word} 0${ext}`]
+  }))))
+const missingExpressions = new Set([...expressionIds, 'loop', 'split', ...splitCalls].flatMap(id =>
   assertionMarks.includes(id) ? [id + '.ts'] : [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   const file = parse(name, text)
@@ -203,12 +214,16 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   const [stmt] = file.statements
   assert.equal(typeof loop, 'boolean', text)
   assert.equal(file.statements.length, split ? 2 : 1, text)
+  let splitId = 'split'
   if (split) {
     const tail = file.statements[1].expression
-    assert.ok(ts.isPrefixUnaryExpression(tail) && tail.operator === k.ExclamationToken, text)
+    if (ts.isCallExpression(tail)) {
+      splitId = tail.getText(file)
+      assert.ok(splitCalls.includes(splitId), text)
+    } else assert.ok(ts.isPrefixUnaryExpression(tail) && tail.operator === k.ExclamationToken, text)
     assert.deepEqual(projectFull(file, layouts, tail), split.tree, text)
     compareTrace(file, split.trace, tail)
-    assert.deepEqual(split.trace.map(([goal]) => goal), ['normal', 'normal'], text)
+    assert.deepEqual(split.trace.map(([goal]) => goal), Array(ts.isCallExpression(tail) ? 4 : 2).fill('normal'), text)
   }
   assert.ok(loop ? ts.isForStatement(stmt) : ts.isExpressionStatement(stmt), text)
   const node = loop ? stmt.initializer : stmt.expression
@@ -231,6 +246,22 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   function visit(n, index, siblings) {
     if (ts.isTypeAssertionExpression(n.parent) && (n === n.parent.type || n.kind === k.GreaterThanToken)) {
       return visitType(n)
+    }
+    if (ts.isAsExpression(n.parent) || ts.isSatisfiesExpression(n.parent)) {
+      if (n === n.parent.type) return visitType(n)
+      if (n !== n.parent.expression) {
+        assert.equal(n.kind, ts.isAsExpression(n.parent) ? k.AsKeyword : k.SatisfiesKeyword, text)
+        mark('relational.' + ts.tokenToString(n.kind), n.pos, n.parent.type.end)
+      }
+    }
+    if (ts.isBinaryExpression(n.parent) && n === n.parent.operatorToken) {
+      let label = suffixes[ts.tokenToString(n.kind)]
+      if (afterAssertion.has(n.kind)) {
+        let base = n.parent.left
+        while (ts.isBinaryExpression(base) && afterAssertion.has(base.operatorToken.kind)) base = base.left
+        if (ts.isAsExpression(base) || ts.isSatisfiesExpression(base)) label = afterAssertion.get(n.kind)
+      }
+      if (label) mark(label, n.pos, n.parent.right.end)
     }
     const call = ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)
     const suffix = members.has(n.parent) ? 'member_expression' : n.parent.questionDotToken ? 'optional_suffix'
@@ -369,12 +400,14 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   assert.deepEqual(marks.filter(([id]) => expressionIds.has(id)), expected, text)
   if (!file.isDeclarationFile) {
     const ext = name.slice(name.lastIndexOf('.'))
+    missingTypedPairs.delete(text + ext)
     for (const [id] of expected) missingExpressions.delete(id + ext)
     if (loop) missingExpressions.delete('loop' + ext)
-    if (split) missingExpressions.delete('split' + ext)
+    if (split) missingExpressions.delete(splitId + ext)
   }
 }
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
+assert.equal(missingTypedPairs.size, 0, `Missing assertion pairs for ${[...missingTypedPairs].join(', ')}`)
 
 function checkFirstError(file, code, start, error) {
   const [first] = file.parseDiagnostics

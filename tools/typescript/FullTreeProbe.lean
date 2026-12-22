@@ -182,10 +182,18 @@ private def binaryPairs (assign : Bool) : IO (Array Json) := do
 
 private def expressionCases : IO (Array Json) := do
   let mut cases := #[]
+  let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
+  let typedPairs := ["as", "satisfies"].flatMap fun word =>
+    ops.flatMap fun op =>
+      let left := if op == "&" || op == "|" then s!"(a {word} 0)" else s!"a {word} 0"
+      [s!"{left} {op} c", s!"a {op} b {word} 0"]
   for ext in ["ts", "tsx", "d.ts"] do
     for loop in [false, true] do
+      let pairs := if loop || ext == "d.ts" then [] else typedPairs
       let texts := if loop then
-          ["a ? b in c : (d in e)", "(a in b), x ? y : z", "a ? b ? c in d : e in f : g",
+          ["x as T", "x satisfies F<T>", "x as T ? y in xs : z", "{a:x as T in xs}",
+           "(x satisfies T in xs)", "a ? b in c : (d in e)", "(a in b), x ? y : z",
+           "a ? b ? c in d : e in f : g",
            "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]",
            "f(a in b,...c in d)", "f([x in y])(a in b)",
            "{[x in y]: a in b,z=c in d,...(e in f)}", "`a${x in y}${b in c}`",
@@ -194,6 +202,12 @@ private def expressionCases : IO (Array Json) := do
            "f?.x(a in b)`${x in y}`"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
+           "x as const", "x as T as U", "x as T satisfies U", "x satisfies T as U",
+           "x satisfies T satisfies U", "x as T ** y ** z", "x + y as T * z",
+           "x as T + y * z << a", "x as T >> y ** z + w", "x as T ** -y", "x as T in xs",
+           "x as T<B>>y", "x as T<B>+y", "x /*🍐*/ as\n /*π*/ A.B<C<D>>",
+           "({x:1} satisfies T)", "({[x as T]:y})", "(x as T).p", "x as T ? y : z",
+           "a = x as number", "x satisfies\nT", "f<T> as U",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
            "/*π*/ ((a /*2*/ , b)) /*a*/ ? c /*b*/ : d", "a ? /x/g : /y/u", "a?.3:0",
            "a=b=c,d", "a??=b?c=d:e=f", "a=b?c:d=e,f,g", "1 = b", "/x/ = b", "(a+b) = b",
@@ -266,8 +280,10 @@ private def expressionCases : IO (Array Json) := do
            "<T>++x", "<T>x++", "<T>/x/g", "<T>{a:1}", "<T>!x", "(<T>x).y",
            "(<T>x) ** y", "x ** <T>y", "x + <T>y * z", "<T>f<U>(x)",
            "/*🍐*/ < /*π*/ 𐐀 /*🍐*/ >\n /*π*/ 𐐀"]
-      let splits := if loop then [] else [("a", "\n!b"), ("x!", "/*🍐\n*/!b"), ("new a", "\r\n!b")]
-      for (input, rest) in (texts ++ assertions).map (·, "") ++ splits do
+      let splits := if loop then [] else
+          [("a", "\n!b"), ("x!", "/*🍐\n*/!b"), ("new a", "\r\n!b"),
+           ("a", "\nas(number)"), ("a", "/*🍐\n*/satisfies(T)")]
+      for (input, rest) in (texts ++ assertions ++ pairs).map (·, "") ++ splits do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let outer := Initial.Context.forFile kind false
@@ -298,6 +314,12 @@ private def expressionCases : IO (Array Json) := do
 
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
+  let typed := [("x as", 1110), ("x satisfies +y", 1110), ("x a\\u0073 T", 1260),
+                ("x sat\\u0069sfies U", 1260), ("x as F<,>", 1110), ("x satisfies F<T", 1005),
+                ("x as T.#x", 1003), ("x as n\\u0075mber", 1260), ("x as T **", 1109),
+                ("x satisfies number +", 1109), ("x as 0 + /*🍐*/ ;", 1109),
+                ("x satisfies T ** /*x*/", 1109), ("x as T ** -y ** z", 17006),
+                ("x as 0x ", 1125), ("x as 'bad", 1002), ("x satisfies T + /x", 1161)]
   let powers := ["+x ** y", "-x ** y", "~x ** y", "!x ** y", "delete x ** y",
                  "typeof x ** y", "void x ** y", "await ** y", "await++ ** y",
                  "x ** -y ** z", "/*🍐*/ -x ** y", "a + typeof (x) ** y", "await(x) ** y"]
@@ -340,7 +362,7 @@ private def expressionErrors : IO (Array Json) := do
          ("<>x", 1110), ("<F<,>>x", 1110), ("<T", 1005), ("<T /*🍐*/ x", 1005), ("<(T>x", 1005),
          ("<n\\u0075mber>x", 1260), ("<T.#x>x", 1003), ("<T>/x", 1161), ("<0x >x", 1125), ("<T>'x", 1002)]
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
-        members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions do
+        members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
