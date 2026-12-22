@@ -97,6 +97,14 @@ assert.equal(missingPairs.size, 0, `Missing operator pairs for ${[...missingPair
 
 const assignmentOps = binaryKinds.filter(ts.isAssignmentOperator).map(ts.tokenToString)
 assert.equal(assignmentOps.length, 16)
+function assignmentMarks(view, { operatorToken: op, right }) {
+  const start = view.offset(op.getFullStart())
+  const id = tokenName(op.kind).replace(/Assign$/, '').replace(/[A-Z]/g, c => '_' + c.toLowerCase())
+  return [
+    ['assignment_expression.assign', start, view.offset(right.end)],
+    ['assignment_operator.' + id, start, view.offset(op.end)],
+  ]
+}
 const missingAssignments = pairKeys(assignmentOps)
 for (const sample of assignments) {
   const { node, view, ext } = compareBinary(sample, 5)
@@ -104,14 +112,7 @@ for (const sample of assignments) {
   const ordered = [node, node.right]
   const key = ordered.map(n => view.raw(n.operatorToken)).join(' ') + ext
   assert.ok(missingAssignments.delete(key), `Unexpected or repeated assignment pair ${key}`)
-  const expected = ordered.flatMap(({ operatorToken: op, right }) => {
-    const start = view.offset(op.getFullStart())
-    const id = tokenName(op.kind).replace(/Assign$/, '').replace(/[A-Z]/g, c => '_' + c.toLowerCase())
-    return [
-      ['assignment_expression.assign', start, view.offset(right.end)],
-      ['assignment_operator.' + id, start, view.offset(op.end)],
-    ]
-  })
+  const expected = ordered.flatMap(n => assignmentMarks(view, n))
   assert.deepEqual(sample.marks, expected, sample.text)
 }
 assert.equal(missingAssignments.size, 0, `Missing assignments for ${[...missingAssignments].join(', ')}`)
@@ -699,6 +700,10 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'optional_modifier.question', 'optional_modifier.plus', 'optional_modifier.minus',
   'primary_type.template', 'template_literal_type.substituted',
   'template_type_span.type', 'template_type_span.middle', 'template_type_span.tail',
+  'primary_type.import', 'import_type.plain', 'import_type.typeof', 'import_type_body.parentheses',
+  'import_type_body.qualifier', 'import_type_body.arguments', 'import_type_attributes.options',
+  'import_attributes.with_colon', 'import_attributes.assert_colon', 'attribute_entry.name', 'attribute_entry.string',
+  'importEmpty', 'importBareArguments', 'attributeMultiLine', 'attributeComma', 1478,
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
   'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
   'tuple_element.named', 'named_tuple_member.rest', 'named_tuple_member.optional', 'named_tuple_member.name',
@@ -875,6 +880,12 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     expected.push([id, view.offset(start), view.offset(end)])
     cover(id)
   }
+  function identifierOrKeyword(n) {
+    assert.ok(ts.isIdentifier(n), text)
+    const hash = view.raw(n).startsWith('#')
+    range(hash ? 'identifier_or_keyword.hash' : 'identifier_or_keyword.name', n.pos, n.end)
+    if (!hash) range('property_identifier.name', n.pos, n.end)
+  }
   function entity(n) {
     if (ts.isQualifiedName(n)) {
       entity(n.left)
@@ -884,12 +895,67 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       range('property_access.name', n.right.pos, n.right.end)
       range('property_identifier.name', n.right.pos, n.right.end)
     } else {
-      assert.ok(ts.isIdentifier(n), text)
       range('entity_name.head', n.pos, n.end)
-      const hash = view.raw(n).startsWith('#')
-      range(hash ? 'identifier_or_keyword.hash' : 'identifier_or_keyword.name', n.pos, n.end)
-      if (!hash) range('property_identifier.name', n.pos, n.end)
+      identifierOrKeyword(n)
     }
+  }
+  function attachedArguments(n, children, rule, start) {
+    if (!n.typeArguments) return assert.equal(start, n.end, text)
+    if (children.some(splitTypeOpen)) cover('splitTypeOpen')
+    range(rule + '.arguments', start, n.end)
+    range('type_arguments.list', start, n.end)
+    for (const arg of n.typeArguments) {
+      range('type_argument.type', arg.pos, arg.end)
+      visit(arg)
+    }
+  }
+  function importOptions(n, children, close) {
+    const attrs = n.attributes
+    const i = children.indexOf(attrs)
+    const [comma, open, keyword, colon] = children.slice(i - 4, i)
+    const end = children[children.indexOf(close) - 1]
+    assert.deepEqual([comma.kind, open.kind, keyword.kind, colon.kind, end.kind],
+      [k.CommaToken, k.OpenBraceToken, attrs.token, k.ColonToken, k.CloseBraceToken], text)
+    assert.deepEqual([comma.pos, colon.end, end.end], [n.argument.end, attrs.pos, close.pos], text)
+    assert.ok(attrs.token === k.WithKeyword || attrs.token === k.AssertKeyword, text)
+    range('import_type_attributes.options', comma.pos, end.end)
+    range(attrs.token === k.WithKeyword ? 'import_attributes.with_colon' : 'import_attributes.assert_colon',
+      keyword.pos, attrs.end)
+    if (attrs.multiLine) cover('attributeMultiLine')
+    if (attrs.elements.hasTrailingComma) cover('attributeComma')
+    for (const entry of attrs.elements) {
+      const quoted = ts.isStringLiteral(entry.name)
+      range(quoted ? 'attribute_entry.string' : 'attribute_entry.name', entry.pos, entry.end)
+      if (!quoted) identifierOrKeyword(entry.name)
+      expected.push(...parameterExpression(view, entry.value, true))
+    }
+  }
+  function imported(n) {
+    const children = n.getChildren(file)
+    const [keyword, open] = children.slice(n.isTypeOf ? 1 : 0)
+    const close = children.find(child => child.kind === k.CloseParenToken)
+    assert.ok(file.flags & ts.NodeFlags.PossiblyContainsDynamicImport, text)
+    if (n.isTypeOf) assert.equal(children[0].kind, k.TypeOfKeyword, text)
+    assert.deepEqual([keyword.kind, open.kind, open.end], [k.ImportKeyword, k.OpenParenToken, n.argument.pos], text)
+    range('import_type_body.parentheses', keyword.pos, close.end)
+    visit(n.argument)
+    if (n.attributes) importOptions(n, children, close)
+    else assert.equal(n.argument.end, close.pos, text)
+    let start = close.end
+    if (n.qualifier) {
+      const name = n.qualifier
+      const dot = children[children.indexOf(name) - 1]
+      assert.deepEqual([dot.kind, dot.pos, dot.end], [k.DotToken, close.end, name.pos], text)
+      const trailing = children.find(c => c.kind === k.DotToken && c.pos === name.end)
+      start = trailing?.end ?? name.end
+      range('import_type_body.qualifier', close.end, start)
+      entity(name)
+      if (trailing) range('entity_name.type_dot', name.end, start)
+    } else if (n.typeArguments) {
+      cover('importBareArguments')
+    }
+    if (n.typeArguments?.length === 0) cover('importEmpty')
+    attachedArguments(n, children, 'import_type_body', start)
   }
   function members(n, kind, rule, visitMember) {
     const parts = n.kind === kind ? n.types : [n]
@@ -1299,6 +1365,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       assert.equal(n.postfix, false, text)
       atom('bang', 'jsdoc_non_nullable_type', 'bang')
       visitPrimary(n.type, true)
+    } else if (ts.isImportTypeNode(n)) {
+      atom('import', 'import_type', n.isTypeOf ? 'typeof' : 'plain')
+      imported(n)
     } else if (ts.isTypeReferenceNode(n) || ts.isTypeQueryNode(n)) {
       const query = ts.isTypeQueryNode(n)
       const name = query ? n.exprName : n.typeName
@@ -1320,15 +1389,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       range(query ? 'type_query.name' : 'type_reference.entity', n.pos, end)
       entity(name)
       if (dot) range('entity_name.type_dot', name.end, dot.end)
-      if (n.typeArguments) {
-        if (children.some(splitTypeOpen)) cover('splitTypeOpen')
-        range(query ? 'type_query.arguments' : 'type_reference.arguments', end, n.end)
-        range('type_arguments.list', end, n.end)
-        for (const arg of n.typeArguments) {
-          range('type_argument.type', arg.pos, arg.end)
-          visit(arg)
-        }
-      }
+      attachedArguments(n, children, query ? 'type_query' : 'type_reference', end)
     } else if (ts.isParenthesizedTypeNode(n)) {
       atom('group', 'parenthesized_type', 'group')
       visit(n.type)
@@ -1530,6 +1591,11 @@ function parameterExpression(view, root, assignmentRoot = false) {
     }
   }
   function assignment(n) {
+    if (ts.isBinaryExpression(n) && ts.isAssignmentOperator(n.operatorToken.kind)) {
+      assignment(n.left)
+      expected.push(...assignmentMarks(view, n))
+      return assignment(n.right)
+    }
     const levels = ['logical_or', 'logical_and', 'bitwise_or', 'bitwise_xor', 'bitwise_and',
       'equality', 'relational', 'shift', 'additive', 'multiplicative']
     mark(n, 'assignment_expression.conditional', 'conditional_expression.binary',

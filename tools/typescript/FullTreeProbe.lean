@@ -249,6 +249,9 @@ private def mappedTypeInputs : List String :=
 private def templateTypeInputs : List String :=
   ["f<`a${T}${U}`>(x)", "f<`outer${`inner${T}`}`>(x)"]
 
+private def importTypeInputs : List String :=
+  ["f<import(\"m\").X<T>>(x)", "f<typeof import(\"m\", {with:{type:\"json\"}})>(x)"]
+
 private def functionTypeInputs : List String :=
   ["f<<T>(x:T)=>T>(g)", "f<() => T>(g)", "f<(x)=>T>(g)", "f<(...args:T[])=>T>(g)",
    "f<(public readonly x: T)=>U>(x)", "f<(static\nx)=>U>(x)", "f<(static static)=>T>(x)",
@@ -416,7 +419,8 @@ private def expressionCases : IO (Array Json) := do
           compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
           typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
           predicateInputs ++ tupleInputs ++ inferInputs ++ constructorTypeInputs ++ functionTypeInputs ++
-          typeLiteralInputs ++ mappedTypeInputs ++ templateTypeInputs ++
+          typeLiteralInputs ++ mappedTypeInputs ++ templateTypeInputs ++ importTypeInputs ++
+          ["x as import(\"m\").X<T>", "x satisfies typeof import(\"m\").f"] ++
           ["x as `p${keyof T}`", "x satisfies `${T}${U}`"] ++
           ["x as A | (()=>T)", "x satisfies A & (new()=>T)"] ++
           ["x as () => T", "x satisfies <T>(x:T)=>T", "x as (x:T)=>x is T", "f?.<<T>(x:T)=>T>(g)"] ++
@@ -1053,6 +1057,26 @@ private def typeCases : IO (Array Json) := do
   let badTemplateTypes :=
     [("`\\8${T}`", 1488), ("`${T}\\9${U}`", 1488), ("`${T}🍐\\8`", 1488),
      ("`${T", 1005), ("`${}`", 1110), ("`${T}${ /*π*/ }`", 1110)]
+  let importTypes :=
+    ["import(\"m\")", "typeof import(\"m\").f", "typeof\nimport('m').ns.F<T>",
+     "import('m')<>", "import(T)<U>", "import('m').X<>", "import('m').X<T>", "import('m').X<<T>()=>T>",
+     "import('m').ns.X. /*π*/ <T>", "import('m').ns.F<A<B<C>>, D,>",
+     "import('m').F<import('n').X>", "import(`./${T}`).X", "`a${import('m').X}b`",
+     "import(\"m\", { with: { type: \"json\" } }).X", "import('m', {assert:{}})",
+     "import('m', {with:{\n}})", "import('m', {with:{class:true, #x:42}})",
+     "import('m', {with:{type: x = y, kind: format}})",
+     "import('m', {assert:{'resolution-mode':'import', \"type\":format,},})",
+     "typeof import /*🍐*/ ( 'm', { with: { /*π\n*/ type: fmt.json, 'pattern': /a/g, }, } ).X<T>",
+     "import('m', {with:{cl\\u0061ss:'ok'}}).\\u0069f"]
+  let badImports :=
+    [("import()", 1110), ("import('m'", 1005), ("import('m').", 1110),
+     ("import('m', {})", 1005), ("import('m', {other:{}})", 1005),
+     ("import('m', {with {}})", 1005), ("import('m', {assert: 0})", 1005),
+     ("import('m', {with:{x:1; y:2}})", 1005),
+     ("import('m', {with:{ /*🍐*/ 0:'json'}})", 1478), ("import('m', {with:{type 'json'}})", 1005),
+     ("import('m', {with:{type: /*π*/ }})", 1109), ("import('m', {with:{}}", 1005),
+     ("imp\\u006frt('m')", 1260), ("type\\u006ff import('m')", 1260),
+     ("import('m', {w\\u0069th:{}})", 1260), ("import('m', {\\u{61}ssert:{}})", 1260)]
   let functionTypes :=
     ["| (() => T)", "& (abstract new () => T)", "A | B | (<T>(x:T)=>T)", "A & B & (new() =>T)",
      "(public readonly x: T)=>U", "(static\nx)=>U", "(static static)=>T", "(readonly x)", "(readonly x)=>T",
@@ -1178,6 +1202,8 @@ private def typeCases : IO (Array Json) := do
          ("let x:", ";", root, mappedTypes.map (·, 0) ++ badMappedTypes),
          ("type F =", ";", root, mappedAliases.map (·, 0)),
          ("let x:", ";", root, templateTypes.map (·, 0) ++ badTemplateTypes),
+         ("let x:", ";", root, importTypes.map (·, 0) ++ badImports),
+         ("type X =", ";", root, [("typeof import('m').ns.f", 0), ("import('m').F<A<B>>", 0)]),
          ("type Key<T extends string> =", ";", root, [("`on${Capitalize<T>}${\"\" | \"Once\"}`", 0)]),
          ("type Parts<S> =", ";", root, [("S extends `${infer H}/${infer R}` ? [H, ...Parts<R>] : [S]", 0)]),
          ("let x:", ";", root, functionTypes.map (·, 0) ++ badFunctions ++ bareCallables),
@@ -1194,7 +1220,8 @@ private def typeCases : IO (Array Json) := do
          ("let x:", "\n[T];", root, [("A", 0)]),
          ("let x:", " /*🍐\n*/ [T];", root, [("A[]", 0)]),
          ("let x:", if ext == "tsx" then "\n<U/>;" else "\n<U>x;", root,
-          [("F", 0), ("F.", 0), ("typeof A", 0), ("typeof A.", 0)]),
+          [("F", 0), ("F.", 0), ("typeof A", 0), ("typeof A.", 0),
+           ("import('m')", 0), ("typeof import('m').X", 0)]),
          ("let x:", "=v;", root, [("F<A<B<C>>>", 0), ("*", 0), ("?", 0), ("????*", 0)]),
          ("let x:", " =v;", root, [("??", 0)]),
          ("async function* f(){let x:", "}", root.enter (.functionBody .asyncGenerator), [("?", 0)]),
@@ -1266,7 +1293,7 @@ private def expressionTypeCases : IO (Array Json) := do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
     let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs ++
       inferInputs ++ tupleInputs ++ predicateInputs ++ constructorTypeInputs ++ functionTypeInputs ++
-      typeLiteralInputs ++ mappedTypeInputs ++ templateTypeInputs
+      typeLiteralInputs ++ mappedTypeInputs ++ templateTypeInputs ++ importTypeInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
       typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
       ["f<new T>+x", "f<new T>-x", "f<new T>=x", "f<new T>>x", "f<new T", "f<new T<U>(x)",
