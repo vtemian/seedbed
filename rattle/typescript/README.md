@@ -197,17 +197,28 @@ Ten further cases combine markers with identifier statements and earlier
 scanner errors. Before both changes, the verified binary disagreed on 14
 of the 27 first-diagnostic or tree comparisons.
 
-The last full verified run below is at `6c0a795d`. All 30 Rattle unit tests passed
+For access expressions, [OptionalChain.Active](specs/OptionalChain.antt)
+describes which receiver paths contain an optional marker. The backward
+walk skips unrelated subtrees and decreases its row index on both kinds
+of step. [AccessName](specs/AccessName.antt) combines this decision with
+the current operator and the line break after a dot. The binary at
+`6c0a795d` disagreed with the compiler on 32 of 72 direct optional access
+cases with trivia, 38 of 72 line break and EOF cases, and 66 of 110
+receiver cases. All 254 now match in the main suite. Reversing the line
+break test or removing the tagged template exception broke the proofs.
+Leaving the row index unchanged broke the termination proof.
+
+The last full verified run below is at `b898bea4`. All 31 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 9,921 | 8,509 | 18,430/18,430 | 18,430/18,430 |
+| Fixtures and generated cases | 10,023 | 8,661 | 18,684/18,684 | 18,684/18,684 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 10,348 | 9,118 | 19,466/19,466 | 19,466/19,466 |
+| Total | 10,450 | 9,270 | 19,720/19,720 | 19,720/19,720 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2209,14 +2220,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `6c0a795d` matched 10 of 18, outside the table above.
+The verified build at `b898bea4` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `6c0a795d` matched 23 of 30, including all
+The verified build at `b898bea4` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2226,7 +2237,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `6c0a795d` matched 212 of 224 first diagnostics.
+The verified build at `b898bea4` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -2255,9 +2266,9 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 273 functions marked total, each with a
-postcondition. All 121 tracked rules have grammar clauses. The current
-inventory places 110 under composition and 11 under terminal. Every
+The current library has 278 functions marked total, each with a
+postcondition. All 122 tracked rules have grammar clauses. The current
+inventory places 110 under composition and 12 under terminal. Every
 primary alternative now requires a terminal transition or the matching
 child derivations. These counts describe the form of the contracts.
 Uniqueness for file derivations follows from `FileProof.exact`.
@@ -3156,19 +3167,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.403 | 19.350 | 1.202 | 20.520 | 39.946 | 335.600 |
-| 2 | 8.429 | 19.304 | 1.206 | 20.236 | 40.352 | 320.962 |
+| 1 | 8.338 | 19.147 | 1.172 | 20.377 | 38.648 | 286.180 |
+| 2 | 8.339 | 19.340 | 1.167 | 20.352 | 39.643 | 307.561 |
 
-For `6c0a795d` the first run varied from 307.71 to 363.37 ms for
-TypeScript and 20.33 to 20.63 ms for Rattle checked parsing. The two
+For `b898bea4` the first run varied from 272.70 to 301.24 ms for
+TypeScript and 20.20 to 20.59 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
-| tree | `74712eaaf4174284ce7d9e60958d9e06b76b7fb25e890703c725cd9eb0bd9a84` |
-| bench | `c8fdccf15d149cd31299adb0f12f91bc67fef895d81887307896b32185acdffa` |
+| tree | `e133ed157939476030359414bdb4c2fd8843539e2bc146380bab7581f3a12fb0` |
+| bench | `c7f0540d27b37acbb82aee300a3892561f58f9f4738f0b13cd53fe14b9a0c0be` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -3248,8 +3259,8 @@ If a name followed by `>` remains and there is no later `<`, it reports
 17008 at the tag name. Other forms of recovery can still affect which
 diagnostic sorts first in the compiler.
 
-These nine probes first disagreed at `c3d64a1c`. Both `super` examples
-and the U+FFFD example now match in the main suite. The table preserves
+These nine probes first disagreed at `c3d64a1c`. The `super`, private
+name, dot and U+FFFD examples now match in the main suite. The table preserves
 the earlier results, with the first diagnostic code and zero-based byte
 offset. The newline and U+FFFD below denote actual source characters.
 
