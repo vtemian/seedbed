@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import native_actions
 import native_bytes
 import native_check
 import native_choices
@@ -2738,6 +2739,26 @@ class ImplementationLinks(unittest.TestCase):
                                      "known.end-state"), 2)
         self.assertEqual(port_runtime.erase("parser/action", original).split(),
                          port_runtime.erase("parser/action", linked).split())
+
+    def test_statement_branches_retain_the_state_at_each_failed_list(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_actions.attach(self.root, native_model.paths)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", linked).split())
+        proof = self.lib.read_text()
+        for kind in ("If", "While"):
+            self.assertIn(f"actionplan.{kind} state.old state.new pos head.now orelse.now end result", linked)
+            for suffix in ("-in_err-body", "-in_err-orelse", ""):
+                goal = f"parser-compound-finish_{kind.lower()}-returns{suffix}-clause-model"
+                term = proof.split(f"{goal} known = ", 1)[1].split("\npub ", 1)[0]
+                self.assertIn("known.deref.result.now known.args.head.now.body", term)
+                self.assertEqual("known.finish_solid.ensures.model" in term, not suffix)
+                self.assertEqual("(refl, known.end-state)" in term, bool(suffix))
+                self.assertEqual("change_list known.borrow-add_list.new known.borrow-add_list-2.new" in term,
+                                 suffix != "-in_err-body")
 
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"

@@ -2012,6 +2012,14 @@ success and failure. `linked/FileTail.antt` applies it to the two
 call results and an end marker, the combined result agrees with
 `Proofs.Parser.ListFile.file_tail` for any body vector.
 
+`linked/ActionPlan.antt` pairs a parser computation with a proof
+that a sequence of native calls implements it. Each list operation
+passes the new arena and list ID to the next call or returns the error
+with the arena at that point. The plans for `finish_if` and `finish_while`
+store the body and the alternative before calling `finish_solid`.
+AnTT compares each complete plan with the corresponding extracted
+function by reduction, including the test ID and statement constructor.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other
