@@ -2344,6 +2344,11 @@ for two obligations. The first is forest growth, and the second adds
 preservation of the cursor invariant. This lets both proofs share the
 same composition and node construction steps.
 
+For [binary expressions](specs/BinaryGrowth.antt), the same rows can
+have a different lookahead after rescanning. Treating that rescan as
+identity failed the cursor proof. The stronger local obligations also
+cover unary expressions, assignments, arrow probes and type arguments.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

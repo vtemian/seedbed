@@ -1,20 +1,25 @@
 from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ProbeGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Tracking use combine
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.ForestGrowth as forest
 from Rattle.seedbed_typescript.specs.Grammar use Step, Split
 from Rattle.seedbed_typescript.specs.Goals use probe, type-arguments, typed, type-parameters, parameters, annotation,
     arrow-signature, arrow-probe
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, All, Grows, compose, identity
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
 use Rattle.seedbed_typescript.specs.TypeArguments as args
 from Rattle.seedbed_typescript.specs.ArrowRules use ResultOfProbe
 use Rattle.seedbed_typescript.specs.ArrowRules as arrows
 
-pub split : (a b : Parser) → Split a b → Grows a.nodes b.nodes
-split a b d = let same : b.nodes ≡ a.nodes = grind only (d) in rw same identity
+pub split : (a b : Parser) → Split a b → Grows a b
+split a b d =
+    let same : b.nodes ≡ a.nodes = grind only (d) in
+    combine enabled (rw same forest.identity) (λ _. cursor.split a b d)
 
 prefix : {cap : ℕ} {a b : Parser} → (d : args.Prefix cap a b) →
-    All (args.TypeItemCalls cap d) → Grows a.nodes b.nodes
+    All (args.TypeItemCalls cap d) → Grows a b
 prefix {a = a} {b} (args.angle {q} d token) _ = compose (split a q d) (skip q b token.1)
 prefix {b = b} (args.item {p} {x} pre _ _ sep _) next =
     let lead = prefix pre (λ g n. next g (inl n)) in
@@ -46,7 +51,7 @@ signature {a = a} {b} {r = Ok _} (arrows.returned {p} {q} _ _ _) next =
     let result = next (annotation true true q b (Ok tt)) (inr (inr refl)) in
     compose (compose types params) result
 
-lead : (cap : ℕ) (async : Bool) (a p : Parser) → arrows.Prefix cap a p async → Grows a.nodes p.nodes
+lead : (cap : ℕ) (async : Bool) (a p : Parser) → arrows.Prefix cap a p async → Grows a p
 lead _ true a p d = emit {a = a} {b = p} {k = 134} (d.3 refl)
 lead _ false _ _ d = rw (d.4 refl) identity
 
@@ -62,7 +67,7 @@ arrow {cap} {a} {b} (arrows.commit {x} {async = async} d _ token) next =
     let pre = lead cap async a d.0 d.1 in
     let full = arrows.Compound cap d.0.token.kind in
     let cases : full ⊎ ¬ full = grind in
-    let body : Grows d.0.nodes x.nodes = elim cases [
+    let body : Grows d.0 x = elim cases [
       | inl h ↦ next (arrow-signature d.0 x (Ok tt)) (h, grind only ((d.4 h).2.0 refl))
       | inr h ↦
         let hit = (d.5 h).2 refl in

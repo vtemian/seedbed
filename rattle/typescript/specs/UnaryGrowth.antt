@@ -1,14 +1,14 @@
-from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, inl, inr, refl
+mod UnaryGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, close, Step
 from Rattle.seedbed_typescript.specs.Goals use unary-expression, chain, typed, jsx-element
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, All, Grows, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose
 from Rattle.seedbed_typescript.specs.UnaryRules use Head, UnaryHeadCalls, operator, assertion, jsx, bare, postfix, update, prefix
 
 head : {cap : ℕ} {a u : Parser} {k : ℕ} → (d : Head cap a k u) →
-    All (UnaryHeadCalls cap d) → Grows a.nodes u.nodes
+    All (UnaryHeadCalls cap d) → Grows a u
 head {a = a} {u} (operator _ _ token) _ = skip (enter a) u token
 head {a = a} {u} (assertion {q} {x} _ l _ r) next =
     let body = next (typed true q x (Ok tt)) refl in
