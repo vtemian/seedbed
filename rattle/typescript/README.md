@@ -15,17 +15,21 @@ For ordinary results, equality with the parser’s output is equivalent to
 an ordinary derivation at some finite limit. A depth error rules out an
 ordinary result at any smaller or equal limit.
 
-Raw success requires a unique recursive tree and statement runs for the
-same body at every budget of at least 256. Checked success also requires
-in-bounds spans, ordered binary operands and EOF at the source length.
-Ordinary refusal requires a stable grammar error or a failed tree check.
-Every ordinary lookahead agrees with selection from a raw scan at the
-actual restart offset, even inside a previously scanned token.
+Raw success requires the exact encoding of a unique recursive program
+tree, with EOF at the source length and the same statement runs at every
+budget of at least 256. Checked success also requires in-bounds spans and
+ordered binary operands. An ordinary syntax refusal excludes a program
+tree at every budget. Failure of the tree check requires a stable program
+tree that violates the check. Ordinary lookahead agrees with selection
+from a raw scan at the actual restart offset, even inside a previously
+scanned token.
 
-Rust/Lean parity remains open. The nested view distinguishes ordered
-children and binary operand roles. It does not label every production’s
-fields. Coverage of the language and contextual rescan rules relative to
-TypeScript 5.9.3 remains a separate question. Known compiler differences
+Rust/Lean parity remains open. The stability proof starts from an
+ordinary derivation. It leaves open whether every input gets an ordinary
+grammar answer at some finite budget. The nested view distinguishes
+ordered children and binary operand roles. It does not label every
+production’s fields. Language coverage and contextual rescanning relative
+to TypeScript 5.9.3 remain separate questions. Known compiler differences
 appear below. Use trusted inputs only.
 
 ## Reproduce
@@ -124,7 +128,7 @@ Ten further cases combine markers with identifier statements and earlier
 scanner errors. Before both changes, the verified binary disagreed on 14
 of the 27 first-diagnostic or tree comparisons.
 
-The last full verified run below is at `d7da6fbe`. All 28 Rattle unit tests passed
+The last full verified run below is at `8c4efcd8`. All 28 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The executable hashes
 match `b574c96d` after the changes to contracts and proofs.
 
@@ -2105,14 +2109,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d7da6fbe` matched 10 of 18, outside the table above.
+The verified build at `8c4efcd8` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d7da6fbe` matched 23 of 30, including all
+The verified build at `8c4efcd8` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2122,7 +2126,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d7da6fbe` matched 212 of 224 first diagnostics.
+The verified build at `8c4efcd8` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -2426,6 +2430,15 @@ subtree starting at a nonzero index reconstructs exactly the prefix
 through that subtree. Counting the index before the preceding siblings
 failed the inverse proof.
 
+[Fields](specs/Fields.antt) composes field results in order. Even after an
+arbitrary prefix of rows, the appended rows determine the new forest
+uniquely. Reversing two fields failed the composition proof.
+[ItemActions](specs/ItemActions.antt) proves that a nonempty loop
+initializer produces an expression or a variable declaration list.
+A sequence produces an expression and a required body produces a
+statement. These results fix each root's start and end. Substituting
+the single variable declaration kind for the list failed verification.
+
 [StatementAction](specs/StatementAction.antt) gives each statement its
 own recursive result, with a root kind allowed by the first token. The
 parser must append exactly that result's encoding to the preceding rows.
@@ -2559,11 +2572,11 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.700 | 20.485 | 1.224 | 20.946 | 43.443 | 346.575 |
-| 2 | 9.594 | 21.397 | 1.224 | 23.336 | 50.116 | 411.868 |
+| 1 | 8.303 | 18.935 | 1.168 | 20.126 | 38.650 | 294.542 |
+| 2 | 8.292 | 18.893 | 1.164 | 20.052 | 39.073 | 291.109 |
 
-For `d7da6fbe` the first run varied from 261.09 to 439.07 ms for
-TypeScript and 20.14 to 22.70 ms for Rattle checked parsing. The two
+For `8c4efcd8` the first run varied from 272.92 to 312.79 ms for
+TypeScript and 20.07 to 20.29 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
