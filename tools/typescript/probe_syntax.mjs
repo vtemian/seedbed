@@ -26,10 +26,14 @@ import { classPairCases } from './cases_classPair.mjs'
 import { overloadCases } from './cases_overload.mjs'
 import { genericCases } from './cases_generic.mjs'
 import { angleListCases } from './cases_angleList.mjs'
+import { tupleCases } from './cases_tuple.mjs'
+import { typeContextCases } from './cases_typeContext.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...typeContextCases,
+  ...tupleCases,
   ...angleListCases,
   ...genericCases,
   ...overloadCases,

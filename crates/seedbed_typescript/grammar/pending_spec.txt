@@ -63,15 +63,6 @@ predicate_check.binding
 predicate_check.missing
 predicate_check.placement
 predicate_check.rest
-tuple_check.misplaced_rest
-tuple_check.optional_after_rest
-tuple_check.optional_rest
-tuple_check.repeated_rest
-tuple_check.required
-tuple_check.trailing_optional
-type_context.infer
-type_context.mapped_member
-type_context.mapped_property
 type_operator_check.binding
 type_operator_check.class_property
 type_operator_check.constant

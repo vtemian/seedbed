@@ -4,7 +4,7 @@ import Spec.TypeScript.Full.CheckOperator
 
 namespace Spec.TypeScript.Full
 
-private def mappedName (name : Node) : Bool :=
+def Node.mappedPropertyName (name : Node) : Bool :=
   name.kind == .computedPropertyName && (name.atRole "expression").any fun expr =>
     (expr.atRole "operatorToken").any (·.kind == .inKeyword)
 
@@ -14,7 +14,7 @@ private def fieldProblem (env : CheckEnv) (v : Visit) :
   guard (n.kind == .propertyDeclaration || n.kind == .propertySignature)
   let owner := (← v.path.head?).parent.kind
   let name ← n.atRole "name"
-  guard (!mappedName name)
+  guard (!name.mappedPropertyName)
   if n.kind == .propertySignature then
     let span ← operandSpan env (← n.atRole "initializer")
     if owner == .interfaceDeclaration then
