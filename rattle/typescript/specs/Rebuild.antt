@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, take, drop, refl, ◌++◌, ◌-◌, ◌≡◌
+from native.List use take-append-drop, drop-drop
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Tokens, eof, forward
+
+pub source : List ℕ → List Token → List ℕ
+source _ [] = []
+source s (t ∷ ts) = take (t.end - t.start) (drop t.start s) ++ source s ts
+
+end : (s : List ℕ) → drop (length s) s ≡ []
+end [] = refl
+end (_ ∷ s) = end s
+
+empty : (s : List ℕ) (n : ℕ) → source s [ eof n ] ≡ []
+unfolding source
+empty s n =
+    let same : n - n ≡ 0 = grind in
+    rw same refl
+
+pub remaining : {s : List ℕ} {i : ℕ} {ts : List Token} → Walk s (length s) i ts →
+    source s (ts ++ [ eof (length s) ]) ≡ drop i s
+unfolding source
+remaining {s} done = grind only (empty s (length s), end s)
+remaining {s} (item {i} {t} {rest} d lt tail) =
+    let n = t.end - t.start in
+    let eq : source s ((t ∷ rest) ++ [ eof (length s) ]) ≡
+        take n (drop t.start s) ++ source s (rest ++ [ eof (length s) ]) = refl in
+    grind only (d.0, (d.2 lt).0, eq, remaining tail, take-append-drop n (drop i s), drop-drop n i s)
+
+pub rebuild : {s : List ℕ} {ts : List Token} → Tokens s ts → source s ts ≡ s
+rebuild (xs, trail, eq) = rw eq (remaining (forward trail))

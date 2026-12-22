@@ -144,6 +144,9 @@ finite comparison. The table construction itself is outside AnTT.
 - `tokenize(source)` returns a vector of raw tokens including trivia and EOF.
   Each stores a kind, a half-open byte range and a possible diagnostic code and
   offset. The token dumper prints `kind start end` even for malformed syntax.
+  The [reconstruction proof](specs/Rebuild.antt) concatenates the slices
+  selected by every returned span. The result is the original byte sequence,
+  including trivia and bytes in tokens with a diagnostic. EOF adds no bytes.
 - `parse(source, tsx)` scans on demand. A saved cursor records the lookahead
   token, trivia line breaks, preceding end, pending lexical error, arena length,
   recursion depth and expression context. Speculative parses can roll back.

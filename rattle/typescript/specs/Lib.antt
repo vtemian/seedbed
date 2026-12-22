@@ -24,6 +24,7 @@ pub mod Maximal
 pub mod Whitespace
 pub mod Comments
 pub mod RawProof
+pub mod Rebuild
 pub mod TokenProof
 pub mod LookProof
 pub mod Names

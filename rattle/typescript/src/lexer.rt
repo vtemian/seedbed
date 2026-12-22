@@ -10,6 +10,7 @@ ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
+ghost { use Rattle.seedbed_typescript.specs.Rebuild as spans };
 ghost { use Rattle.seedbed_typescript.specs.TokenProof as tokens };
 ghost { use Rattle.seedbed_typescript.specs.RawDriver as reference };
 ghost { use Rattle.seedbed_typescript.specs.SelectDriver as selection };
@@ -227,6 +228,7 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
     ensures trace { tokens.Exact source.now result }
     ensures first { selection.First source.now result }
     ensures computed { result ≡ (reference.tokenize source.now).0 }
+    ensures rebuild { spans.source source.now result ≡ source.now }
     ensures { stream.Stream result (length source.now) }
 {
     let mut tokens = Vec::new();
