@@ -1,14 +1,18 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod FlowProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close
-from Rattle.seedbed_typescript.specs.Links use Goal, Needs, node, condition, required
-from Rattle.seedbed_typescript.specs.Statements use Derive, Otherwise, OptionalSemi, Finish
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Statements as forms
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, condition, required
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Otherwise, OptionalSemi, Finish
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementEntry cap as forms
+use Rattle.seedbed_typescript.specs.StatementForms as statementForms
+use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.BodyProof as body
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
 
 abbrev Header : Clause
 Header mode a b r =
@@ -68,25 +72,25 @@ tail m _ p b c r s (loop _ x) (loop _ y) = post m p b c r s x y
 abbrev Plan : Mark → Parser → Clause
 Plan m a = Then Header (Then (Call required) (Tail m a))
 
-plan : (mode : Bool) → {m : Mark} {a b : Parser} {r : Step} → (d : Derive (forms.flow m) a b r) →
+plan : (mode : Bool) → {m : Mark} {a b : Parser} {r : Step} → (d : Derive (statementForms.flow m) a b r) →
     ((g : Goal) → Needs (links.control m a b r) d g → Evidence mode g) → Plan m a mode a b r
-plan _ (forms.header-error {q = q} step h _) child =
+plan _ (statementRules.header-error {q = q} step h _) child =
     stop (q, step, λ k. absurd (h k), λ _. child _ refl)
-plan _ (forms.body-error {q = q} d _) child =
+plan _ (statementRules.body-error {q = q} d _) child =
     next (q, d.0, λ k. (d.1 k, refl), λ h. child _ (inl (h, refl))) (stop (child _ (inr refl)))
-plan _ (forms.plain {q = q} d _ k h root) child =
+plan _ (statementRules.plain {q = q} d _ k h root) child =
     next (q, d.0, λ i. (d.1 i, refl), λ _. child _ (inl refl))
         (next (child _ (inr refl)) (simple k h root))
-plan _ (forms.alternative {q = q} d _ k step _ root) child =
+plan _ (statementRules.alternative {q = q} d _ k step _ root) child =
     next (q, d.0, λ i. (d.1 i, refl), λ _. child _ (inl refl))
         (next (child _ (inr (inl refl))) (alternative k step (child _ (inr (inr refl))) root))
-plan _ (forms.while-error {q = q} k step _ err) child =
+plan _ (statementRules.while-error {q = q} k step _ err) child =
     next (q, step, λ _. (refl, refl), λ h. absurd (h k))
         (next (child _ refl) (loop k (stop err)))
-plan _ (forms.condition-error {q = q} k step _ before _) child =
+plan _ (statementRules.condition-error {q = q} k step _ before _) child =
     next (q, step, λ _. (refl, refl), λ h. absurd (h k))
         (next (child _ (inl refl)) (loop k (next before (stop (child _ (inr refl))))))
-plan _ (forms.post-test {q = q} {u = u} k step _ before _ semi root) child =
+plan _ (statementRules.post-test {q = q} {u = u} k step _ before _ semi root) child =
     next (q, step, λ _. (refl, refl), λ h. absurd (h k))
         (next (child _ (inl refl)) (loop k (next before (next (child _ (inr refl)) (u, semi, root, refl)))))
 

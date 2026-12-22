@@ -1,19 +1,22 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod IterationProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue
-from Rattle.seedbed_typescript.specs.Statements use Derive, Finish
-from Rattle.seedbed_typescript.specs.Loops use Open, Initial, Prefix, Classic, Close, Header, Error
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.LoopRules cap use Open, Initial, Prefix, Classic, Close, Header, Error
 from Rattle.seedbed_typescript.specs.Prediction use Variables
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, node, operand, seq, required, variables, InitialCalls, HeaderCalls, LoopErrorCalls, IterationCalls
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Statements as forms
-use Rattle.seedbed_typescript.specs.Loops as loops
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementForms as forms
+use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
+use Rattle.seedbed_typescript.specs.LoopRules cap as loops
 use Rattle.seedbed_typescript.specs.PredictionProof as predict
-use Rattle.seedbed_typescript.specs.BodyProof as body
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 
@@ -180,9 +183,9 @@ error mode (loops.increment-error pre d h inc) child =
 
 plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Derive (forms.iteration m) a b r) →
     ((g : Goal) → Need (IterationCalls d) g → Evidence mode g) → Plan m mode a b r
-plan mode (forms.for-error d) child = error mode d child
-plan mode (forms.for-close d h) child = header mode d child (stop h)
-plan mode (forms.for-body {z = z} d h _ eq) child =
+plan mode (statementRules.for-error d) child = error mode d child
+plan mode (statementRules.for-close d h) child = header mode d child (stop h)
+plan mode (statementRules.for-body {z = z} d h _ eq) child =
     header mode d (λ g req. child g (inl req)) (next h (z, child _ (inr refl), eq))
 
 pub iteration : (m : Mark) (a b : Parser) (r : Step) → Advance (links.iteration m a b r)

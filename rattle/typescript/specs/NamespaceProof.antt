@@ -1,20 +1,22 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+mod NamespaceProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, depth-limit, enter, mark, close, Expect, Semicolon
-from Rattle.seedbed_typescript.specs.Statements use External, ModuleName, ModuleEnd, Module, child
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, node, ModuleCalls, statement, prefix
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-from Rattle.seedbed_typescript.specs.DispatchProof use restore
-use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Statements as forms
+from Rattle.seedbed_typescript.specs.NamespaceRules cap use External, ModuleName, ModuleEnd, Module
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, ModuleCalls, statement, prefix
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.DispatchAt cap use restore
+use Rattle.seedbed_typescript.specs.BlocksAt cap as blocks
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.NamespaceRules cap as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 
 abbrev Name : ℕ → Clause
-Name k _ a b r = (256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎ ModuleName k a b r
+Name k _ a b r = (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎ ModuleName k a b r
 
 name : (k : ℕ) → Agrees (Name k)
 name _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)

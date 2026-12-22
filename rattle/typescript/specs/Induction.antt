@@ -11,8 +11,8 @@ use Rattle.seedbed_typescript.specs.SequenceProof as commas
 use Rattle.seedbed_typescript.specs.DispatchProof as dispatch
 use Rattle.seedbed_typescript.specs.BodyProof as bodies
 use Rattle.seedbed_typescript.specs.Composition as composition
-use Rattle.seedbed_typescript.specs.FlowProof as flows
-use Rattle.seedbed_typescript.specs.HandlerProof as handlers
+use Rattle.seedbed_typescript.specs.FlowProof 256 as flows
+use Rattle.seedbed_typescript.specs.HandlerProof 256 as handlers
 use Rattle.seedbed_typescript.specs.BindingProof as bindings
 use Rattle.seedbed_typescript.specs.VariableProof as variables
 use Rattle.seedbed_typescript.specs.VariableListProof as lists
@@ -28,13 +28,13 @@ use Rattle.seedbed_typescript.specs.GenericProof as generics
 use Rattle.seedbed_typescript.specs.MethodProof as methods
 use Rattle.seedbed_typescript.specs.ArrowProbeProof as arrows
 use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
-use Rattle.seedbed_typescript.specs.IterationProof as iterations
-use Rattle.seedbed_typescript.specs.SwitchProof as switches
+use Rattle.seedbed_typescript.specs.IterationProof 256 as iterations
+use Rattle.seedbed_typescript.specs.SwitchProof 256 as switches
 use Rattle.seedbed_typescript.specs.FieldProof as fields
 use Rattle.seedbed_typescript.specs.MemberProof as members
 use Rattle.seedbed_typescript.specs.PropertyProof as properties
 use Rattle.seedbed_typescript.specs.TemplateProof as templates
-use Rattle.seedbed_typescript.specs.NamespaceProof as namespaces
+use Rattle.seedbed_typescript.specs.NamespaceProof 256 as namespaces
 use Rattle.seedbed_typescript.specs.ClassProof as classes
 use Rattle.seedbed_typescript.specs.ImportProof as imports
 use Rattle.seedbed_typescript.specs.ExportProof as exports

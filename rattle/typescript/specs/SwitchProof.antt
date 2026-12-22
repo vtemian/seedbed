@@ -1,16 +1,19 @@
 from RattleGenerated.Prelude use ℕ, ⊤, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod SwitchProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
-from Rattle.seedbed_typescript.specs.Statements use Derive, Clause
-from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Need, Run, node, seq, LabelCalls, SelectionCalls
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Evidence
-from Rattle.seedbed_typescript.specs.Switch 256 use
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Need, Run, node, seq, LabelCalls, SelectionCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.Switch cap use
     Phase, outer, inner, goal, start, at, after, Tail, Prefix, Invoke, fail, stuck, go, test, begin,
     closed, invalid, matched, otherwise, punct, misplaced, item, leave, agree
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Expressions as expr
-use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.StatementForms as statementForms
 
 invoke : (mode : Bool) {a b : Parser} {r : Step} → Evidence mode (seq true a b r) → Invoke mode (seq true) a b r
 invoke true h = h
@@ -73,7 +76,7 @@ prefix true (inner _ _) d = d
 prefix false outer d = rewind d
 prefix false (inner _ _) d = rewind d
 
-plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Derive (forms.selection m) a b r) →
+plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Derive (statementForms.selection m) a b r) →
     ((j : Goal) → Need (SelectionCalls d) j → Evidence mode j) → Tail mode m start a b r
 plan mode (forms.discriminant-error step _) child = test step (condition mode (child _ refl)) fail
 plan mode {r = r} (forms.case-open-error d h) child = test d.1 (condition mode (child _ refl)) (begin {t = r} refl h fail)
