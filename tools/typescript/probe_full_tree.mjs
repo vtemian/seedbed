@@ -13,7 +13,8 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks, returns,
+  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
+  returns, signatureReturns,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -652,6 +653,8 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negati
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'primary_type.this_predicate', 'type_predicate.this', 'primary_type.asserts',
   'type_or_predicate.type', 'type_or_predicate.predicate', 'type_predicate.name', 'nestedPredicate',
+  'signature_return.colon', 'signature_return.arrow', 'signatureBound', 'signaturePredicateBound',
+  'signature1110', 'signature1260', 'signatureNested',
   'return1110', 'return1260', 'return18016',
   'asserts_predicate.name', 'asserts_predicate.this', 'asserts_predicate.is', 'assertsOnly',
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
@@ -690,8 +693,9 @@ function inferPrefix(name, text) {
 }
 
 const typeCases = types.concat(inferRollbacks.map(sample => ({ ...sample, rollback: true })),
-  returns.map(sample => ({ ...sample, returnType: true })))
-for (const { name, text, tree, trace, marks, code, start, error, rollback, returnType } of typeCases) {
+  returns.map(sample => ({ ...sample, returnType: true })),
+  signatureReturns.map(sample => ({ ...sample, returnType: true, signature: true })))
+for (const { name, text, tree, trace, marks, code, start, error, rollback, returnType, signature } of typeCases) {
   const file = rollback ? inferPrefix(name, text) : parse(name, text)
   function cover(label) {
     if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
@@ -699,7 +703,7 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
   if (code) {
     checkFirstError(file, code, start, error)
     if (returnType) assert.equal(file.parseDiagnostics.length, 1, text)
-    cover(returnType ? 'return' + code : code)
+    cover(signature ? 'signature' + code : returnType ? 'return' + code : code)
     continue
   }
   const view = sourceView(file)
@@ -707,13 +711,41 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
   const [outer] = file.statements
   const stmt = ts.isFunctionDeclaration(outer) && outer.body ? outer.body.statements[0] : outer
   const loop = ts.isForStatement(stmt)
-  const node = returnType ? stmt.type : (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
+  const declared = ts.isFunctionDeclaration(stmt) ? stmt.type :
+    (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
+  const node = signature && !ts.isFunctionDeclaration(stmt) ? (declared.extendsType ?? declared).type : declared
   if (rollback) cover('inferRollback')
   if (!returnType && (loop || stmt !== outer)) cover(loop ? 'loop' : 'async')
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
-  compareTrace(file, trace, node)
-  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
-  assert.deepEqual(marks, typeMarks(file, view, node, cover, returnType), text)
+  const expected = typeMarks(file, view, node, cover, returnType)
+  if (signature) {
+    const parent = node.parent
+    const arrow = ts.isFunctionTypeNode(parent)
+    const children = parent.getChildren(file)
+    const index = children.indexOf(node)
+    const [close, delimiter] = children.slice(index - 2, index)
+    assert.deepEqual([close.kind, delimiter.kind, delimiter.pos, delimiter.end],
+      [k.CloseParenToken, arrow ? k.EqualsGreaterThanToken : k.ColonToken, close.end, node.pos], text)
+    assert.equal(trace[0][0], 'normal', text)
+    compareTrace(file, trace.slice(0, 1), delimiter)
+    const label = arrow ? 'signature_return.arrow' : 'signature_return.colon'
+    expected.unshift([label, view.offset(delimiter.pos), view.offset(node.end)])
+    cover(label)
+    const active = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
+    if (stmt !== outer && (node.flags & active) === active) cover('signatureNested')
+    if (parent.parent.extendsType === parent) {
+      const bit = ts.NodeFlags.DisallowConditionalTypesContext
+      const predicate = ts.isTypePredicateNode(node)
+      const target = predicate ? node.type : node
+      assert.deepEqual([parent.flags & bit, node.flags & bit], [bit, 0], text)
+      if (target) assert.equal(target.flags & bit, 0, text)
+      if (target && ts.isConditionalTypeNode(target)) cover(predicate ? 'signaturePredicateBound' : 'signatureBound')
+    }
+  }
+  const body = signature ? trace.slice(1) : trace
+  compareTrace(file, body, node)
+  assert.deepEqual(body.map(([goal]) => goal), typeGoals(file, node), text)
+  assert.deepEqual(marks, expected, text)
 }
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
@@ -984,7 +1016,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
   }
   if (returnType) {
-    assert.ok(ts.isFunctionDeclaration(node.parent), text)
+    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionTypeNode(node.parent), text)
     const mask = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
     const named = ts.isTypePredicateNode(node) && !node.assertsModifier && ts.isIdentifier(node.parameterName)
     const active = named ? node.parent.flags & mask : 0

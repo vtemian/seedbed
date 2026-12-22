@@ -18,8 +18,6 @@ primary_type.jsdoc_function
 property.getter
 property.method
 property.setter
-signature_return.arrow
-signature_return.colon
 type.constructor
 type.function
 type_parameter.constrained

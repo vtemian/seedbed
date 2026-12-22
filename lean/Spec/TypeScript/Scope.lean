@@ -12,7 +12,7 @@ inductive Scope where
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
   | fieldInitializer | staticBlock
-  | type | conditionalBound | conditionalArm | typeProbe
+  | type | conditionalBound | conditionalArm | signatureReturn | typeProbe
   | disallowIn | allowIn | expression | decorator | conditionalTrue
   | strict | ambient | withStatement
   deriving DecidableEq, Repr
@@ -34,6 +34,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .type => { f with yieldContext := false, awaitContext := false }
   | .conditionalBound => { f with yieldContext := false, awaitContext := false, allowConditionalType := false }
   | .conditionalArm => { f with yieldContext := false, awaitContext := false, allowConditionalType := true }
+  | .signatureReturn => { f with allowConditionalType := true }
   | .typeProbe => { f with typeProbe := true }
   | .disallowIn => { f with allowIn := false }
   | .allowIn => { f with allowIn := true }
@@ -72,6 +73,13 @@ theorem Context.enter_inWithStatement (ctx : Context) (scope : Scope)
 theorem Context.enter_typeProbe (ctx : Context) (scope : Scope) :
     ((ctx.enter .typeProbe).enter scope).flags.typeProbe = true := by
   cases scope <;> rfl
+
+theorem Context.enter_signatureReturn (ctx : Context) :
+    (ctx.enter .signatureReturn).flags.allowConditionalType = true ∧
+    (ctx.enter .signatureReturn).flags.yieldContext = ctx.flags.yieldContext ∧
+    (ctx.enter .signatureReturn).flags.awaitContext = ctx.flags.awaitContext ∧
+    (ctx.enter .signatureReturn).enter .type = ctx.enter .conditionalArm :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 theorem Context.enter_functionBody (ctx : Context) (kind : FunctionKind) :
     let inner := ctx.enter (.functionBody kind)

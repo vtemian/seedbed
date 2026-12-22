@@ -60,6 +60,7 @@ def grammar : Grammar Value
   | .postfix_type => some postfixType
   | .primary_type => some primaryType
   | .type_or_predicate => some typeOrPredicate
+  | .signature_return => some signatureReturn
   | .type_predicate => some typePredicate
   | .asserts_predicate => some assertsPredicate
   | .tuple_type => some tupleType

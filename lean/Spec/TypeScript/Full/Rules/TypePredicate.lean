@@ -38,6 +38,17 @@ def typeOrPredicate : Body .type_or_predicate Node :=
       (.seq predicateAhead (.cut (.ref .type_predicate)))))
     (.tag ⟨"type", by decide⟩ (.ref .type))
 
+def returnPart (label : Alternative .signature_return) (delimiter : TokenKind) :
+    Body .signature_return Node :=
+  .tag label (.map Prod.snd
+    (.seq (tok delimiter) (.cut (.within .signatureReturn (.ref .type_or_predicate)))))
+
+def signatureReturn : Body .signature_return Node :=
+  .choice (returnPart ⟨"arrow", by decide⟩ .arrow) (returnPart ⟨"colon", by decide⟩ .colon)
+
+def returnAfter {r} (delimiter : TokenKind) : Body r Node :=
+  .map Prod.snd (.seq (nextKind delimiter) (.ref .signature_return))
+
 def assertsAhead {r} : Body r Unit :=
   .look (.seq (tok .kwAsserts) (.guard (fun _ t =>
     !t.precedingLineBreak && propertyWord t) (.peek .normal)))

@@ -488,8 +488,8 @@ shift.left	ts,tsx	30	full	many:normal.leftShift,many:cut:additive
 shift.operand	ts,tsx	30	shared	multiplicative|additive
 shift.right	ts,tsx	30	shared	many:normal.rightShift,many:cut:multiplicative|many:normal.rightShift,many:cut:additive
 shift.unsigned_right	ts,tsx	30	full	many:normal.unsignedRightShift,many:cut:additive
-signature_return.arrow	ts,tsx	48	pending	-
-signature_return.colon	ts,tsx	48	pending	-
+signature_return.arrow	ts,tsx	48	full	normal.arrow,cut:scope(signatureReturn):type_or_predicate
+signature_return.colon	ts,tsx	48	full	normal.colon,cut:scope(signatureReturn):type_or_predicate
 single_line_comment.slashes	ts,tsx	7	lexical	-
 source_character.scalar	ts,tsx	7	lexical	-
 source_start.bom	ts,tsx	7	lexical	-

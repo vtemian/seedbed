@@ -72,4 +72,19 @@ example : (match returnType "await is T", returnType "x\nis T" with
       x.tokens.map Token.kind == [.kwAwait] && y.tokens.map Token.kind == [.identifier]
     | _, _ => false) = true := by decide +kernel
 
+private def resultAfter (delimiter : TokenKind) (text : String) : Reply Node :=
+  let src := ascii text
+  eval src (run grammar src 40) ((Context.root .ts).enter .conditionalBound) 0
+    (returnAfter (r := .function_type) delimiter)
+
+example : (match resultAfter .arrow "=> X extends Y ? T : U" with
+    | .hit n 22 tr => n.kind == .conditionalType && !n.flags.disallowConditionalTypes &&
+      n.span == ⟨3, 22⟩ && tr.marks.head? == some ⟨.signature_return, "arrow", 0, 22⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match resultAfter .colon ": name is T", resultAfter .arrow ": name is T" with
+    | .hit n 11 tr, .fail .miss => n.kind == .typePredicate &&
+      n.span == ⟨2, 11⟩ && tr.marks.head? == some ⟨.signature_return, "colon", 0, 11⟩
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full

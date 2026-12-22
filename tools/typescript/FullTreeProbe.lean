@@ -715,6 +715,27 @@ private def returnCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .type_or_predicate ctx)
   return cases
 
+private def signatureReturnCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["T", " x is T", " this is T", " asserts this", " asserts x is T", " T extends U ? X : Y",
+                " /*🍐*/ 𐐀 /*π*/ is X | Y", "\nF<A<B>>"]
+  let errors := [("", 1110), (" /*π*/", 1110), (" x is", 1110), (" x i\\u0073 T", 1260)]
+  let common := plain.map (·, 0) ++ errors
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("signature." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (before, token, after, ctx, tests) in
+        [("function f()", ":", ";", root, common), ("let f: ()", "=>", ";", root, common),
+         ("async function* outer(){ function f()", ":", "; }", root.enter (.functionBody .asyncGenerator),
+          [(" x is await | yield", 0), (" asserts this", 0)]),
+         ("let x:A extends ()", "=>", " ? B : C;", root.enter .conditionalBound,
+          [(" T extends U ? X : Y", 0), (" x is T extends U ? X : Y", 0)])] do
+      for (input, code) in tests do
+        let name := s!"signatureReturn{cases.size}.{ext}"
+        cases := cases.push (← markedCase name before (token ++ input) after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .signature_return ctx)
+  return cases
+
 private def typeCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
@@ -1118,5 +1139,6 @@ def main : IO Unit := do
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
+    ("signatureReturns", .arr (← signatureReturnCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress
