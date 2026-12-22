@@ -1,7 +1,3 @@
-assignment_target.invalid
-assignment_target.optional
-loop_target.invalid
-loop_target.optional
 meta_check.defer_call
 meta_check.new_target
 meta_check.wrong_name
@@ -15,10 +11,6 @@ object_check.duplicate_data
 object_check.duplicate_method
 object_check.optional
 object_check.private_name
-operator_check.coalescing
-operator_check.delete_operand
-operator_check.delete_private
-operator_check.optional_tag
 private_check.constructor
 private_check.outside_class
 private_check.position
@@ -36,8 +28,6 @@ super_check.base
 super_check.call
 super_check.computed
 super_check.member
-update_target.invalid
-update_target.optional
 variable_context.await_using
 variable_context.resource_modifiers
 variable_context.static_resource

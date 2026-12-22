@@ -55,7 +55,7 @@ def Node.isAssignment (n : Node) : Bool :=
   n.kind == .binaryExpression && (n.atRole "operatorToken").any fun op =>
     assignmentOps.any (·.kind == op.kind)
 
-private def Node.writesOperand : Node → Bool
+def Node.writesOperand : Node → Bool
   | .mk _ .prefixUnaryExpression (.token op _ _) _ => op == .increment || op == .decrement
   | n => n.kind == .postfixUnaryExpression
 
