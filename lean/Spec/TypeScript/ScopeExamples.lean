@@ -43,7 +43,15 @@ private def decorated := initializer.enter .decorator
 
 example : decorated.flags.decorator = true ∧ decorated.flags.allowIn = false := by decide +kernel
 example : decorated.enter .expression = initializer := by decide +kernel
-example : decorated.enter .conditionalTrue = outerGenerator := by decide +kernel
+example : decorated.enter .conditionalTrue =
+    { outerGenerator with flags := { outerGenerator.flags with allowArrowReturn := false } } := by
+  decide +kernel
+example : let mid := decorated.enter .conditionalTrue
+    (mid.enter (.conciseArrow true)).flags.allowArrowReturn = false ∧
+    (mid.enter (.conciseArrow false)).flags.allowArrowReturn = false ∧
+    (mid.enter .expression).enter (.conciseArrow false) = outerGenerator.enter (.conciseArrow false) ∧
+    mid.enter (.functionBody .ordinary) = outerGenerator.enter (.functionBody .ordinary) := by
+  decide +kernel
 example : initializer.enter .allowIn = outerGenerator := by decide +kernel
 example : (decorated.enter (.functionBody .ordinary)).flags.decorator = false := by decide +kernel
 

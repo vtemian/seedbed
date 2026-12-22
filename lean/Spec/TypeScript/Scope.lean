@@ -14,7 +14,7 @@ inductive Scope where
   | classBody (exported : Bool)
   | fieldInitializer | staticBlock
   | type | conditionalBound | conditionalArm | signatureReturn | typeProbe | jsdoc
-  | disallowIn | allowIn | expression | decorator | conditionalTrue
+  | disallowIn | allowIn | expression | freshAssignment | decorator | conditionalTrue
   | strict | ambient | withStatement | exportBody
   deriving DecidableEq, Repr
 
@@ -24,13 +24,15 @@ private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) 
     awaitContext := kind == .asyncFunction || kind == .asyncGenerator }
 
 def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
-  | .parameters kind => { f.signature kind with parameterOuterAwait := f.awaitContext }
+  | .parameters kind =>
+    { f.signature kind with parameterOuterAwait := f.awaitContext, allowArrowReturn := true }
   | .indexParameters => { f with parameterOuterAwait := false }
   | .parameterModifiers => { f with awaitContext := f.parameterOuterAwait }
   | .parameterBinding => { f with topLevel := false }
   | .typeParameterModifiers => { f with permitConstModifier := true }
   | .functionBody kind =>
-    { f.signature kind with topLevel := false, allowReturn := true, decorator := false }
+    { f.signature kind with
+      topLevel := false, allowReturn := true, allowArrowReturn := true, decorator := false }
   | .conciseArrow isAsync =>
     { f with topLevel := false, yieldContext := false, awaitContext := isAsync, allowReturn := false }
   | .classBody exported => { f with strict := true, awaitContext := exported || f.awaitContext }
@@ -44,9 +46,10 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .jsdoc => { f with inJSDoc := true }
   | .disallowIn => { f with allowIn := false }
   | .allowIn => { f with allowIn := true }
-  | .expression => { f with decorator := false }
+  | .expression => { f with decorator := false, allowArrowReturn := true }
+  | .freshAssignment => { f with allowArrowReturn := true }
   | .decorator => { f with decorator := true }
-  | .conditionalTrue => { f with allowIn := true, decorator := false }
+  | .conditionalTrue => { f with allowIn := true, decorator := false, allowArrowReturn := false }
   | .strict => { f with strict := true }
   | .ambient => { f with ambient := true }
   | .withStatement => { f with inWithStatement := true }
@@ -72,6 +75,13 @@ theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.stri
 
 theorem Context.enter_withStatement (ctx : Context) :
     (ctx.enter .withStatement).flags.inWithStatement = true := rfl
+
+theorem Context.enter_arrowReturn (ctx : Context) (isAsync : Bool) :
+    let mid := ctx.enter .conditionalTrue
+    (mid.enter (.conciseArrow isAsync)).flags.allowArrowReturn = false ∧
+    (mid.enter .expression).flags.allowArrowReturn = true ∧
+    (mid.enter .freshAssignment).flags = { mid.flags with allowArrowReturn := true } :=
+  ⟨rfl, rfl, rfl⟩
 
 theorem Context.enter_exportBody (ctx : Context) :
     (ctx.enter .exportBody).flags = { ctx.flags with awaitContext := true } := rfl

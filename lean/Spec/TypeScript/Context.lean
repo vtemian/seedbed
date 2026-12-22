@@ -13,6 +13,7 @@ structure ContextFlags where
   parameterOuterAwait : Bool := false
   permitConstModifier : Bool := false
   allowReturn : Bool := false
+  allowArrowReturn : Bool := true
   decorator : Bool := false
   allowConditionalType : Bool := true
   inWithStatement : Bool := false

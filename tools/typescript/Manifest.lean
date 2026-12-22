@@ -54,6 +54,7 @@ private def scopeLabel : Scope → String
   | .expression => "expression"
   | .decorator => "decorator"
   | .conditionalTrue => "conditionalTrue"
+  | .freshAssignment => "freshAssignment"
   | .strict => "strict"
   | .ambient => "ambient"
   | .withStatement => "withStatement"
