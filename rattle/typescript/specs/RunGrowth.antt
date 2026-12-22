@@ -15,8 +15,8 @@ from Rattle.seedbed_typescript.specs.ProbeGrowth false use arguments as grow-typ
 from Rattle.seedbed_typescript.specs.ParameterGrowth false use single as grow-parameter
 from Rattle.seedbed_typescript.specs.ParameterGrowth false use list as grow-parameters
 from Rattle.seedbed_typescript.specs.AnnotationGrowth false use annotate as grow-annotation
-from Rattle.seedbed_typescript.specs.UnionGrowth use entry as grow-typed
-from Rattle.seedbed_typescript.specs.UnionGrowth use constraint as grow-constraint-body
+from Rattle.seedbed_typescript.specs.UnionGrowth false use entry as grow-typed
+from Rattle.seedbed_typescript.specs.UnionGrowth false use constraint as grow-constraint-body
 from Rattle.seedbed_typescript.specs.JsxGrowth use element as grow-jsx-element
 from Rattle.seedbed_typescript.specs.TemplateGrowth false use value as grow-template
 from Rattle.seedbed_typescript.specs.SequenceGrowth use sequence as grow-seq

@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use Bool, ℕ, length, Ok, true, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌
 mod Transitions (enabled : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use mark, close, Emit, Skip, Take, Semicolon
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Emit, Skip, Take, Semicolon, Reset
 from Rattle.seedbed_typescript.specs.Tracking use track, Boundary, Advance, Transition, combine, rows, identity, wrap
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 use Rattle.seedbed_typescript.specs.ForestGrowth as forest
@@ -43,3 +43,7 @@ root {a} {b} {c} {k} d eq = finish (mark a) k b c refl d eq
 pub semi : (a b : Parser) → Semicolon a b (Ok tt) → Transition enabled a b
 semi a b (inl d) = skip a b d.1
 semi _ _ (inr d) = rw d.2 (identity enabled)
+
+pub restart : (a b : Parser) (i : ℕ) → Reset a i b →
+    (cursor.Valid (cursor.point a) → a.end ≤ i × i ≤ length a.source.now) → Transition enabled a b
+restart a b i d room = combine enabled (rw d.1 forest.identity) (λ _. cursor.reset a b i d room)
