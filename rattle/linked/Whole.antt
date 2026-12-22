@@ -329,3 +329,20 @@ pub colon_equal : (r : Native) → Public (58 ∷ 61 ∷ []) r →
     r ≡ Ok (record { kind = rt.ColonEqual; range = record { start = 0; end = 2 } } ∷ closing 2 2)
 unfolding words.names Nat-bitwise
 colon_equal r h = (h.9 refl (grind only max64)).1
+
+abbrev delimiter : rt.token-TokenKind → ℕ → rt.token-Token
+delimiter k i = record { kind = k; range = record { start = i; end = i + 1 } }
+
+pub nested : (r : Native) → Public (40 ∷ 91 ∷ 123 ∷ 125 ∷ 93 ∷ 41 ∷ []) r →
+    r ≡ Ok (delimiter rt.Lpar 0 ∷ delimiter rt.Lsqb 1 ∷ delimiter rt.Lbrace 2 ∷ delimiter rt.Rbrace 3 ∷
+        delimiter rt.Rsqb 4 ∷ delimiter rt.Rpar 5 ∷ closing 6 6)
+unfolding words.names Nat-bitwise
+nested r h = (h.9 refl (grind only max64)).1
+
+pub mismatched : (r : Native) → Public (40 ∷ 93 ∷ []) r → r ≡ Err (rt.UnmatchedBracket 1)
+unfolding words.names Nat-bitwise
+mismatched r h = (h.9 refl (grind only max64)).1
+
+pub unclosed : (r : Native) → Public (123 ∷ []) r → r ≡ Err (rt.error-LexError.UnclosedBracket 1)
+unfolding words.names Nat-bitwise
+unclosed r h = (h.9 refl (grind only max64)).1

@@ -111,7 +111,7 @@ compare xs old new r n inside found op num h i at valid src s same state z path 
                           | inl mark ↦
                               let p : Punct xs old.pos n = grind only (found, at, mark.0) in
                               let eq = select xs old.pos n src s a.0 inside same pos value p in
-                              (op p i at (grind only mark.0.0) mark.1).1 src s same state z (sym (test ∙ eq) ∙ path)
+                              (op p).1 src s same state z (sym (test ∙ eq) ∙ path)
                           | inr first ↦ numbers.run xs old new r n src s a.0 inside same state value
                               (grind only (found, at, first)) num z (sym test ∙ path)
                         ]
@@ -147,7 +147,7 @@ frame xs old new r n found op num (inr (inr name)) i at valid =
           | inr low ↦ elim low [
               | inl letters ↦ (name.2 (grind only (found, at, letters.0)) letters.1).5.5
               | inr rest ↦ elim rest [
-                  | inl mark ↦ (op (grind only (found, at, mark.0)) i at (grind only mark.0.0) mark.1).0
+                  | inl mark ↦ (op (grind only (found, at, mark.0))).0 i at mark.1
                   | inr first ↦
                       let a = num (grind only (found, at, first)) in
                       numbers.stable old new r a.2 a.4

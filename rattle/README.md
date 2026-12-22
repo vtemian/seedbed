@@ -972,9 +972,10 @@ trailing equals sign. The proof compares both token kind and width.
 The other first bytes return no match. The lexer handles brackets,
 colons and exclamation marks separately.
 
-`linked/OperatorScan.antt` follows the ordinary branch of `lex_operator`.
-The two lookahead reads return zero beyond the source. When the extracted
-call returns, the native state and result agree. A match emits the
+`linked/OperatorScan.antt` checks `lex_operator` for all 256 first bytes.
+When the extracted call returns, the native state and result agree,
+including inside a replacement field. The ordinary branch reads two
+lookahead bytes, using zero beyond the source. A match emits the
 selected token and advances by its width. A miss leaves the lexer
 unchanged and reports `UnexpectedByte` at the original position. Neither
 case changes the interpolation stack.
@@ -1101,21 +1102,22 @@ error. At EOF the proof calls `finish` on the matched state.
 The public contract compares the whole result on every such return.
 
 `linked/NameSource.antt` gives a byte test for a family of covered
-sources. It permits every byte except single and double
-quotes, parentheses and square and curly brackets. The same
+sources. It permits every byte except single and double quotes. The same
 test applies inside comments. A successful blank scan inside the file
 cannot stop on whitespace or a backslash. No string prefix can lead
 to a quote. Each covered step that continues the loop preserves the
 live context count and the entire context array. Induction from the
-empty stack rules out a format specification at every colon, even
-after indentation and blank scanning.
+empty stack rules out entry into a format specification at a colon
+or a field close at a right brace, even after indentation and blank
+scanning.
 
 For these sources, when twice the byte count plus two fits in
 `usize`, the native tokenizer returns exactly the specification's
 tokens or error. This includes failed line joins and malformed UTF-8.
 `linked/Whole.antt` specializes this result to the complete token
 streams of `.5`, `1if`, `:` and `:=` and the error offsets of `1_`, `1e+`,
-`00_1`, `0x_` and `1andx`.
+`00_1`, `0x_` and `1andx`. It also checks every token and byte range
+of `([{}])`, the mismatched closer in `(]` and the EOF error for `{`.
 `Whole.pass_example` specializes the public contract to `pass\n`.
 It proves the keyword covers bytes 0 through 3, the newline covers
 byte 4 and EOF is at 5. All three tokens survive filtering and match

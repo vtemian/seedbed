@@ -22,7 +22,6 @@ from Rattle.seedbed_python.specs.Dispatch use route, ascii, test, other, identif
 from Rattle.seedbed_python.specs.LexerTry use check
 from Rattle.seedbed_python.specs.Lookahead use done
 from Rattle.seedbed_python.specs.Numbers use starts
-from Rattle.seedbed_python.specs.OperatorScan use special
 from Rattle.seedbed_python.specs.Runs use both, union
 from Rattle.seedbed_python.specs.Setup use to_lt
 from Rattle.seedbed_python.specs.Spelling use Bytes as Text, suffix, tail
@@ -34,7 +33,7 @@ from native.List use get_or-drop
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev pub symbol : ℕ → Bool
-symbol n = cond (special n || eqb n 35 || eqb n 10 || eqb n 13 || leb 128 n ||
+symbol n = cond (eqb n 35 || eqb n 10 || eqb n 13 || leb 128 n ||
     ascii n || is_ascii_digit n || eqb n 34 || eqb n 39) false true
 
 abbrev pub Punct : List ℕ → ℕ → ℕ → Type 0
