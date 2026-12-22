@@ -426,6 +426,7 @@ pub mod BinaryDriver
 pub mod UnaryStartDriver
 pub mod UnaryDriver
 pub mod ArrowPrediction
+pub mod ArrowProbeDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

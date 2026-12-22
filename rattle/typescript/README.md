@@ -2890,6 +2890,14 @@ prefix, update and assertion runs by induction, including the power
 operator restriction. Swapping the invalid tag diagnostic from 1109 to
 1003 or the assertion diagnostic from 17007 to 17006 broke verification.
 
+[ArrowPrediction](specs/ArrowPrediction.antt) decides whether an arrow
+signature is definite, including the TSX generic lookahead.
+[ArrowProbeDriver](specs/ArrowProbeDriver.antt) evaluates the signature
+and proves exact restoration on decline and strict byte progress on a
+committed arrow. The ordinary error case includes rejected definite
+signatures and missing arrows. Looking one token too early after `const`
+or accepting `=` in place of `=>` broke verification.
+
 The conditional theorem `settled` now derives function evaluation from
 smaller statement, expression and type calls. Its remaining inputs cover
 assignment expressions, type expressions, chains, JSX elements, classes
