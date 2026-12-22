@@ -9,6 +9,7 @@ ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.MethodFields as bodyFields };
 ghost { use Rattle.seedbed_typescript.specs.ModifierFields as modifiers };
 ghost { use Rattle.seedbed_typescript.specs.FunctionFields as functions };
+ghost { use Rattle.seedbed_typescript.specs.DeclarationKinds as origins };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
@@ -17,6 +18,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
     ensures derivation { links.Declaration p.old p.new result }
+    ensures origin { result ≡ Ok tt → origins.Origin 256 p.old p.new (forms.last p.new).kind }
     ensures frame { grammar.Frame p.old p.new }
     ensures root {
         result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new ×

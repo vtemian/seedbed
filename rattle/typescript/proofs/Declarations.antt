@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Declarations as rule
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.DeclarationKinds 256 as origins
 from Rattle.seedbed_typescript.specs.Grammar use mark
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -570,3 +571,43 @@ parser-declaration-constructor_name-returns-clause-prediction known =
     (grind, λ h.
         let token = known.nth.ensures.prediction.0 21 (grind) in
         grind)
+
+pub parser-declaration-parse_declaration-returns-in_95-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_95-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_95-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_95-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_102-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_102-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_102-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_102-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_100-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_100-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_100-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_100-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_86-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_86-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_86-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_86-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_87-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_87-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_87-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_87-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_120-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_120-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_120-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_120-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_94-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_94-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_94-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_94-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_144-clause-origin :
+    needs.parser-declaration-parse_declaration-returns-in_144-clause-origin-goal
+parser-declaration-parse_declaration-returns-in_144-clause-origin known =
+    origins.classify (parser-declaration-parse_declaration-returns-in_144-clause-derivation known)

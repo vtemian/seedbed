@@ -528,6 +528,7 @@ pub mod SignatureFields
 pub mod MethodFields
 pub mod ModifierFields
 pub mod FunctionFields
+pub mod DeclarationKinds
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
