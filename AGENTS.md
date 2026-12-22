@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 431 alternatives.
+`Spec.TypeScript.Full.grammar` defines 474 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -171,11 +171,12 @@ module namepaths, prefixes and suffixes,
 intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
 return annotations, formal parameters, object types, mapped types, property, method, index,
 accessor, call and construct signatures, type member terminators, aliases, interfaces, heritage clauses,
-enums, namespaces, ambient modules, blocks and statement lists,
+enums, namespaces, ambient modules, blocks and statement lists, static imports,
+exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Eighteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 727 alternatives across 220 rules, including the lexical rules,
+tracks 770 alternatives across 242 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
@@ -757,9 +758,12 @@ In `x < import.meta` both import flags are set even though the final tree
 has no dynamic import. `Full.moduleIndicator` takes the first explicit
 top-level indicator or, in its absence, the first reachable `import.meta`
 in preorder. It replays the identifier span, including escapes. The
-explicit statement predicate is a parameter until the declaration rules
-land. `make ts-tree-probes` compares the selected byte range on trees
-and keyword expressions without explicit imports or exports.
+predicate `Full.Node.explicitModule` recognizes top-level static imports,
+export declarations and assignments, external import-equals references
+and declarations carrying the export modifier. An internal alias such as
+`import X = A.B` requires that modifier to count. Neither a dynamic import
+nor `export as namespace Lib` alone selects a module. `make ts-tree-probes`
+compares the statement trees and selected byte range across all seven suffixes.
 
 The compiler probes in `tools/typescript/probe_context.mjs` exercise
 function signatures, arrow bodies, class members, conditional expressions
@@ -1055,7 +1059,8 @@ marks a caller awaiting its full grammar body. Only the JSDoc comment
 parser's augmentation helper is excluded. `make ts-grammar` checks the
 calls against the pinned compiler and the witnesses against the manifest.
 
-`Full.declaration` recognizes type aliases, interfaces, enums and modules. Bare `type`
+`Full.declaration` recognizes type aliases, interfaces, enums, modules, static
+imports and exports. Bare `type`
 and `interface` require a name on the same line. `declaration_rollback`
 proves that a failed prefix leaves the cursor, token list and marks
 unchanged. After `declare type` the declaration has already committed.
@@ -1090,6 +1095,27 @@ accepts empty statements, nested blocks, declarations and expression
 statements. Only ordinary blocks record a line break after the opening
 brace. The compiler comparison checks nested declaration marks, list
 bounds and automatic semicolons in TS, TSX and declaration files.
+
+`Full.importPhase` reads an ordinary, type-only or deferred clause.
+`import type from 'm'` binds the name `type`. In `import type from from 'm'`
+the name is `from`. Within braces, `type as X` renames a value while
+`type as as X` renames a type. `clausePart_hit` and `specifierParts_mark`
+relate these decisions to the imported names and derivation.
+Keep `import defer 'm'` distinct in the trace even though the tree has no clause.
+`import('m')` and `import.meta` remain expressions.
+
+`Full.exportValue` and `Full.exportPart` enable await while parsing the
+children and restore the original context on the parent. A default interface
+has export and default modifiers. A default expression has an `ExportAssignment`
+node whose `isExportEquals` field is `undefined`. Only `export = value` sets it to true.
+
+Static module attributes include the keyword in their range. The compiler
+fields `assertClause` and `attributes` refer to the same node. Traverse it once.
+The `with` clause on an import may follow a line break. An import's `assert`
+and both spellings on a re-export must start on the same line as the preceding
+token. `Node.reExport_attributes` requires a module specifier whenever a
+re-export carries attributes. The comparison in `tools/typescript/module_marks.mjs`
+checks the committed alternatives and byte ranges of these forms.
 
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
