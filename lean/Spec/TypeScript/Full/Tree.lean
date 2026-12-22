@@ -54,7 +54,7 @@ inductive Kind where
   | conditionalType | inferType | typeParameter | functionType | constructorType
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
-  | functionDeclaration | parameter
+  | functionDeclaration | parameter | decorator
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
@@ -82,7 +82,7 @@ inductive Kind where
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression | .spreadElement
-  | .computedPropertyName | .spreadAssignment
+  | .computedPropertyName | .spreadAssignment | .decorator
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
   | .yieldExpression => [.optional "asteriskToken", .optional "expression"]
   | .typeAssertionExpression => [.child "type", .child "expression"]

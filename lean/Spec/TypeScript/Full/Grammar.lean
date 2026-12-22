@@ -4,6 +4,7 @@ import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
+import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
@@ -91,6 +92,9 @@ def grammar : Grammar Value
   | .type_parameters => some typeParameters
   | .modifier => some modifier
   | .modifier_list => some modifierList
+  | .decorator_expression => some decoratorExpression
+  | .decorator => some decorator
+  | .decorator_list => some decoratorList
   | .annotation => some annotation
   | .this_parameter => some thisParameter
   | .rest_parameter => some restParameter
@@ -177,12 +181,12 @@ def ranks : Ranks where
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
-    | .type_predicate | .modifier_list | .function_type => 1
+    | .type_predicate | .modifier_list | .function_type | .decorator_list => 1
     | .type_parameter | .parameter => 2
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2
-    | .update_expression | .property_list => 3
+    | .update_expression | .property_list | .decorator_expression => 3
     | .unary_expression => 4
     | .exponentiation_expression => 5
     | .multiplicative => 6

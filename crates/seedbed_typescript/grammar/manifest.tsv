@@ -115,9 +115,9 @@ contextual_word.unknown	ts,tsx	8	lexical	-
 contextual_word.using	ts,tsx	8	lexical	-
 decimal_integer.nonzero	ts,tsx	9	lexical	-
 decimal_integer.zero	ts,tsx	9	lexical	-
-decorator.at	ts,tsx	41	pending	-
-decorator_expression.operand	ts,tsx	41	pending	-
-decorator_list.decorators	ts,tsx	41	pending	-
+decorator.at	ts,tsx	41	full	normal.at,cut:decorator_expression,cut:validate:normal.peek
+decorator_expression.operand	ts,tsx	41	full	scope(decorator):left_hand_side
+decorator_list.decorators	ts,tsx	41	full	decorator,many:decorator
 digits.plain	ts,tsx	9	lexical	-
 digits.separated	ts,tsx	9	lexical	-
 division_punctuator.slash	ts,tsx	11	lexical	-

@@ -158,8 +158,8 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 341 alternatives.
-These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
+`Spec.TypeScript.Full.grammar` defines 344 alternatives.
+These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
@@ -1098,7 +1098,7 @@ The optional marker, annotation and default have separate marks.
 `...x?: T[] = a` parses with all five children. Later checks decide
 whether the combination is legal. When an initializer is missing,
 the error points past trivia at the next token, as in `x = /* */ )`.
-Parameter modifiers and decorators remain pending.
+Attaching modifiers and decorators to parameters remains pending.
 
 During type argument lookahead an initializer can have a missing expression
 before a comma or closing `)`, `]` or `}`. The inserted identifier has
@@ -1135,6 +1135,14 @@ the compiler reports TS1003 at `1`. In `f<(x,1,y)=>T>(g)` the second comma
 stays available to the outer list and the generic call probe fails.
 `probeParameterStep_hit` proves which tokens each step consumes.
 `parameterList_hit` still requires real separators and delimiters in strict mode.
+
+`Full.decoratorList` requires at least one decorator and keeps them in
+source order. Each decorator node starts at `@` and retains the caller's
+flags. Only its operand enters decorator context. In `@d[x]: T` the
+decorator ends after `d`, leaving an array binding for the parameter.
+In `@d?.[x] y: T` the optional access belongs to the decorator. In
+`@(d[x])` the parentheses clear decorator context for the inner expression.
+Call arguments also clear that context.
 
 `Full.modifier` reads one of the fifteen keywords with `const` enabled.
 Check the following tokens before reporting an escaped modifier. The

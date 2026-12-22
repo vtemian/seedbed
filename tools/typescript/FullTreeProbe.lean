@@ -1233,6 +1233,34 @@ private def functions : List (Initial.FunctionKind × String × String) :=
    (.asyncFunction, "asyncFunction", "async function"),
    (.asyncGenerator, "asyncGenerator", "async function*")]
 
+private def decoratorCases (list : Bool) : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("decorator." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (before, after, ctx) in [("", " class C{}", root),
+        ("async function* f(){", " class C{}}", root.enter (.functionBody .asyncGenerator)),
+        ("async function* f(", " y:T);", root.enter (.parameters .generator)),
+        ("async function outer(){function f(", " y:T);}", root.enter (.parameters .asyncFunction))] do
+      let stacked := if list then ["@a.b /*🍐*/ @d()", "@d\n@ /*π*/ e.f @g(1)"] else []
+      let plain := ["@d", "@d?.[x]", "@(d[x])", "@d<T>()"] ++ stacked
+      let binding := if before.endsWith "(" then [("@d", after.replace " y:T" "[x]:T", 0)] else []
+      let first := if list then "@d /*🍐*/ " else ""
+      let tail := if before.endsWith "(" && ctx.flags.yieldContext then ":T);" else after
+      let words := [(first ++ "@await", after, if ctx.flags.awaitContext then 1109 else 0),
+                    (first ++ "@yield", tail, if ctx.flags.yieldContext then 1109 else 0)]
+      for (input, rest, code) in plain.map (·, after, 0) ++ binding ++ words do
+        let name := s!"decorator{cases.size}.{ext}"
+        if list then
+          cases := cases.push (← delimitedCase name before input rest code fun src pos =>
+            match Initial.run grammar src (ranks.fuel src) .decorator_list ctx pos with
+            | .hit items stop tr => .hit ⟨items.span, items⟩ stop tr
+            | .fail reason => .fail reason)
+        else
+          cases := cases.push (← markedCase name before input rest code fun src =>
+            Initial.run grammar src (ranks.fuel src) .decorator ctx)
+  return cases
+
 private def thisParameterCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["this", "th\\u0069s", "\\u{74}his: this", "this: F<await,yield>",
@@ -1407,6 +1435,7 @@ def main : IO Unit := do
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
+    ("decorators", .arr (← decoratorCases false)), ("decoratorLists", .arr (← decoratorCases true)),
     ("parameters", .arr (← parameterCases)), ("parameterLists", .arr (← parameterListCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

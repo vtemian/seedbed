@@ -1,9 +1,6 @@
 call_signature.call
 call_signature.construct
 concise_body.block
-decorator.at
-decorator_expression.operand
-decorator_list.decorators
 jsdoc_function_type.reference
 jsdoc_function_type.signature
 jsdoc_namepath_type.module

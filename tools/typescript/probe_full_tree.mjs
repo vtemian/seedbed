@@ -14,7 +14,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, typeParameters, modifiers, thisParameters, parameters, parameterLists,
+  returns, signatureReturns, typeParameters, modifiers, decorators, decoratorLists, thisParameters, parameters, parameterLists,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -1400,6 +1400,71 @@ const parameterIds = ['parameter.this', 'parameter.binding', 'parameter.optional
   'parameter.default', 'rest_parameter.dots', 'this_parameter.this', 'annotation.colon']
 const parameterCoverage = labels => new Set([...functions.values()].flatMap(flags =>
   ['ts', 'tsx', 'd.ts'].flatMap(ext => labels.map(label => [flags, ext, label].join('/')))))
+const missingDecorators = parameterCoverage(['single', 'list', 'stacked', 'await', 'yield', '@d<T>()', '@d?.[x]', '@(d[x])'])
+for (const flags of [YieldContext, AwaitContext]) {
+  for (const ext of ['ts', 'tsx', 'd.ts']) missingDecorators.add([flags, ext, 'binding'].join('/'))
+}
+assert.deepEqual(layouts.get('Decorator'), [['expression'], [['expression', 'child']]])
+for (const sample of decorators.concat(decoratorLists.map(s => ({ ...s, list: true })))) {
+  const { name, text, tree, args, stop, trace, marks, code, start, error, list } = sample
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const [outer] = file.statements
+  const target = outer.body?.statements[0] ?? outer
+  const owner = target.parameters?.[0] ?? target
+  const nodes = owner.modifiers
+  assert.ok(nodes.length && nodes.every(ts.isDecorator), text)
+  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  const flags = nodes[0].flags & (AwaitContext | YieldContext)
+  const cover = label => missingDecorators.delete([flags, ext, label].join('/'))
+  const word = text.match(/@(await|yield)\b/)?.[1]
+  if (word) cover(word)
+  const active = word === 'await' ? flags & AwaitContext : word === 'yield' && flags & YieldContext
+  assert.equal(code, active ? 1109 : undefined, text)
+  if (code) {
+    assert.equal(file.parseDiagnostics.length, 1, text)
+    checkFirstError(file, code, start, error)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  assert.ok(ts.isClassDeclaration(owner) || ts.isParameter(owner), text)
+  const span = [view.offset(nodes.pos), view.offset(nodes.end)]
+  if (ts.isParameter(owner) && ts.isArrayBindingPattern(owner.name)) {
+    assert.equal(nodes.end, owner.name.pos, text)
+    cover('binding')
+  }
+  const values = nodes.map(n => projectFull(file, layouts, n))
+  const expected = []
+  if (list) {
+    cover(nodes.length > 1 ? 'stacked' : 'list')
+    assert.equal(nodes.hasTrailingComma, false, text)
+    assert.deepEqual(args, { span, items: { span, values, trailingComma: false } }, text)
+    assert.equal(stop, span[1], text)
+    expected.push(['decorator_list.decorators', ...span])
+  } else {
+    cover('single')
+    assert.deepEqual([tree], values, text)
+  }
+  const root = list ? owner.getChildren(file)[0] : nodes[0]
+  assert.deepEqual([root.pos, root.end], [nodes.pos, nodes.end], text)
+  compareTrace(file, trace, root)
+  const goals = []
+  function visit(n) {
+    if (ts.isToken(n)) goals.push(n.kind === k.LessThanToken ? 'typeDelimiter' : 'normal')
+    else n.getChildren(file).forEach(visit)
+  }
+  visit(root)
+  assert.deepEqual(trace.map(([goal]) => goal), goals, text)
+  for (const n of nodes) {
+    cover(n.getText(file))
+    const [at] = n.getChildren(file)
+    assert.deepEqual([at.kind, at.end, n.expression.end], [k.AtToken, n.expression.pos, n.end], text)
+    expected.push(['decorator.at', view.offset(n.pos), view.offset(n.end)],
+      ['decorator_expression.operand', view.offset(at.end), view.offset(n.end)])
+  }
+  assert.deepEqual(marks.filter(([id]) => id.startsWith('decorator')), expected, text)
+}
+assert.equal(missingDecorators.size, 0, `Missing decorators for ${[...missingDecorators].join(', ')}`)
 const missingThis = parameterCoverage(['bare', 'fixed', 'braced', 'generic', 1003, 1005, 1110, 1260])
 const missingParams = parameterCoverage([...parameterIds, 'binding_name.array', 'binding_name.object',
   'initializer.equal', 'await', 'yield', 'regex', 1003, 1109, 1110, 1260, 1359, 18009])
@@ -1824,7 +1889,8 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
-  `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ${parameterCases.length} parameters, ` +
+  `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ` +
+  `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)
