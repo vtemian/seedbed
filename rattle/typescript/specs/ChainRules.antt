@@ -16,6 +16,12 @@ Question ctor p opt q =
     ¬ (ctor ≡ true × p.token.kind ≡ 29) ×
     ((opt ≡ true) ↔ (p.token.kind ≡ 29)) × Take 29 p q
 
+abbrev pub Private : Parser → Diagnostic → Type 0
+Private a e =
+    let early = ¬ (a.token.code ≡ 0) × a.token.offset ≤ a.end in
+    (early → e ≡ issue a.token 18030) ×
+    (¬ early → e ≡ record { code = 18030; offset = a.end })
+
 abbrev pub Ready : Bool → Parser → Bool → Parser → Type 0
 Ready ctor p opt q = Question ctor p opt q × ¬ (opt ≡ true × q.token.kind ≡ 81)
 
@@ -42,7 +48,7 @@ pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser →
     optional-new : {b : Parser} {e : Diagnostic} → ctor ≡ true → p.token.kind ≡ 29 →
         Reject 1209 p b e → Suffix m ctor heritage deco p b (Err e)
     private : {q b : Parser} {e : Diagnostic} → Question ctor p true q → q.token.kind ≡ 81 →
-        Reject 18030 q b e → Suffix m ctor heritage deco p b (Err e)
+        (b ≡ q × Private q e) → Suffix m ctor heritage deco p b (Err e)
     property : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
         Dot opt q → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) →
         Ident x y r → Finish m 212 y b r → Suffix m ctor heritage deco p b r

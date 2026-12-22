@@ -586,6 +586,16 @@ fn eat_index(p: &mut Parser, decorated: bool, optional: bool) -> bool
 }
 
 #[total]
+fn private_error(p: &Parser) -> Diagnostic
+    ensures transition { atoms.Private p.now result }
+{
+    if p.token.code != 0 && p.token.offset <= p.end {
+        return p.fail(18030);
+    }
+    Diagnostic { code: 18030, offset: p.end }
+}
+
+#[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
     ensures form {
@@ -604,7 +614,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
         }
         let optional = p.take(QUESTION_DOT);
         if optional && p.at(PRIVATE_IDENTIFIER) {
-            return Err(p.fail(18030));
+            return Err(private_error(p));
         }
         if (!optional && p.eat(DOT)) || (optional && is_name(p.kind())) {
             p.ident()?;

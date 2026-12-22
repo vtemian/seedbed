@@ -186,6 +186,15 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const privateTrivia = ['', ' ', '\n', '\r\n', '/* gap */', ' // gap\n', '/*\n*/ ', '\u2028', '\u00a0']
+    for (const ext of ['.ts', '.tsx']) {
+      privateTrivia.forEach((gap, j) => {
+        example('optional-private-' + j, 'x = a?.' + gap + '#x;', 1, ext)
+        example('optional-hash-' + j, 'x = a?.' + gap + '#;', 1, ext)
+        example('optional-normal-' + j, 'x = a?.' + gap + 'name;', 0, ext)
+        example('ordinary-private-' + j, 'x = a.' + gap + '#x;', 0, ext)
+      })
+    }
     const superCalls = ['new super<T>();', 'super[0]<T>();', 'super.x<T>();', 'super();',
       'super.x;', 'super[key];', 'new super();', 'new super<T, U>(a);']
     const badSuper = ['super<T>();', 'super<1;', 'super < T > 1;', 'super<T>+y;',

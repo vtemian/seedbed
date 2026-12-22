@@ -1,7 +1,7 @@
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseEnd, Base, base-error, base-chain, HeritageKeyword, BaseComma
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use ClauseEnd, Heritage, initial, keyword, next-base, next-clause
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use bad-base, base-stalled, bad-follower, clause-stalled, end-clauses
-pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Question, Ready, Dot, IndexStart, Bracket, Bang, Fallback, Finish
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Question, Private, Ready, Dot, IndexStart, Bracket, Bang, Fallback, Finish
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Suffix, optional-new, private, property, empty, index, non-null
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use continued, Chain, begin, more, failed, rejected, stalled, done
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Extend, LeftSide

@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod SuffixAgreement (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, close
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue
 from Rattle.seedbed_typescript.specs.ChainRules cap use Suffix, Dot, Bracket, Bang, Question, IndexStart, Fallback
@@ -53,11 +53,11 @@ detail m ctor h _ opt q b c r s (other _ _ _ l) (other _ _ _ u) = last m ctor h 
 
 abbrev pub Option : Mark → Bool → Bool → Bool → Bool → Action
 Option m ctor h deco opt mode q b r =
-    (opt ≡ true × q.token.kind ≡ 81 × b ≡ q × r ≡ Err (issue q.token 18030)) ⊎
+    (opt ≡ true × q.token.kind ≡ 81 × b ≡ q × (e : Diagnostic) × atoms.Private q e × r ≡ Err e) ⊎
     (¬ (opt ≡ true × q.token.kind ≡ 81) × Detail m ctor h deco opt mode q b r)
 
 option : (m : Mark) (ctor h deco opt : Bool) → Same (Option m ctor h deco opt)
-option _ _ _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+option _ _ _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l.2, l.4, l.5, u.2, u.4, u.5)
 option _ _ _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 (l.0, l.1))
 option _ _ _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 (u.0, u.1))
 option m ctor h deco opt q b c r s (inr l) (inr u) = detail m ctor h deco opt q b c r s l.1 u.1
@@ -85,7 +85,7 @@ pub plan : (mode : Bool) {m : Mark} {ctor h deco : Bool} {p b : Parser} {r : Ste
     (d : Suffix m ctor h deco p b r) →
     ((g : Goal) → Need (SuffixCalls d) g → Evidence mode g) → Part m ctor h deco mode p b (again r)
 plan _ (atoms.optional-new c k e) _ = inl (c, k, e.0, grind only (e.1))
-plan _ (atoms.private {q} h k e) _ = inr (q, true, h, inl (refl, k, e.0, grind only (e.1)))
+plan _ (atoms.private {q} {e = err} h k e) _ = inr (q, true, h, inl (refl, k, e.0, err, e.1, refl))
 plan _ {m} {b = b} {r} (atoms.property {opt} {q} {x} {y} h k l u d e) _ =
     inr (q, opt, h.0, inr (h.1, property k (y, r, (x, l, u, d), finish m 212 y b r e, refl)))
 plan _ (atoms.empty {opt} {q} h k z e) _ =
