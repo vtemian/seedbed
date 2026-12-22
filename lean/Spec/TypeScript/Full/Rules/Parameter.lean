@@ -24,16 +24,25 @@ def thisParameter : Body .this_parameter Node :=
 def restParameter : Body .rest_parameter Node :=
   .tag ⟨"dots", by decide⟩ (tokenNode .ellipsis .dotDotDotToken .nil)
 
+def missingParameterName : Body .parameter Node :=
+  .mapWithContext (fun ctx p => Node.inContext ctx ⟨p, p⟩ .identifier (.derived .nil))
+    (.guard (fun ctx _ => ctx.flags.typeProbe) .here)
+
+def parameterName : Body .parameter Node :=
+  let probe : Body .parameter Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  .choice (.ref .binding_name) (.map Prod.snd (.seq probe (.ref .private_name)))
+
 def requiredBindingName : Body .parameter Node :=
-  let lead : Body .parameter Token := .validate (fun _ t =>
-    if Initial.NameRole.ordinary.accepts t.kind || t.kind == .leftBracket ||
-        t.kind == .leftBrace || t.kind == .eof then none else some t.span.start) (.peek .normal)
-  .map Prod.snd (.seq lead (.ref .binding_name))
+  let lead : Body .parameter Token := .validate (fun ctx t =>
+    if ctx.flags.typeProbe || Initial.NameRole.ordinary.accepts t.kind ||
+        t.kind == .leftBracket || t.kind == .leftBrace || t.kind == .eof
+      then none else some t.span.start) (.peek .normal)
+  .map Prod.snd (.seq lead (.choice parameterName missingParameterName))
 
 def parameterHead : Body .parameter (Option Node × Node) :=
   .choice (.map (fun (dots, name) => (some dots, name))
       (.seq (.ref .rest_parameter) (.cut requiredBindingName)))
-    (.map (fun name => (none, name)) (.ref .binding_name))
+    (.map (fun name => (none, name)) parameterName)
 
 def parameterQuestion : Body .parameter Node :=
   .tag ⟨"optional", by decide⟩ (tokenNode .question .questionToken .nil)
@@ -67,9 +76,14 @@ def stalledParameterKinds : List TokenKind :=
 def stalledParameter : Body .parameter_list Token :=
   stalledParameterKinds.foldr (fun kind rest => .choice (tok kind) rest) (tok .less)
 
+def namelessOptionalParameter : Body .parameter_list (Option Node × Option Token) :=
+  .map (fun (_, _, _, comma) => (none, comma))
+    (.seq (tok .question) (.seq (opt (.ref .annotation))
+      (.seq (opt (.ref .initializer)) (opt (tok .comma)))))
+
 def probeParameterStep : Body .parameter_list (Option Node × Option Token) :=
   .choice (.map (fun (n, comma) => (some n, comma)) (.seq (.ref .parameter) (opt (tok .comma))))
-    (.map (fun _ => (none, none)) stalledParameter)
+    (.choice namelessOptionalParameter (.map (fun _ => (none, none)) stalledParameter))
 
 def probeParameterList : Body .parameter_list Delimited :=
   let probe : Body .parameter_list Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context

@@ -269,6 +269,19 @@ private def parameterInitializerErrors : List (String × Nat) :=
    "(a,{x=})=>T", "(a,[x=,y])=>T", "new ({x=,y})=>T", "(x=,)=>T", "(x= /*🍐*/ )=>T", "(x?=)=>T",
    "(this:T,y=) => T", "(x=1, y=) => T", "(a, ...r=) => T"].map (fun s => ("f<" ++ s ++ ">(x)", 1109))
 
+private def parameterNameErrors : List (String × Nat) :=
+  let missing :=
+    ["(.../*🍐*/)=>T", "(...:T)=>T", "(...? : T = v)=>U", "(...=v)=>T", "(...,y)=>T", "(...0)=>T",
+     "(x,?)=>T", "(x,?:T)=>T", "(x,?=1)=>T", "(x,?,y)=>T", "(x,/*π*/ ?:T=y,z)=>T", "new (? : T)=>T",
+     "<T>(?=v)=>T"]
+  let keywords := ["(...this)=>T", "(...this:U)=>T", "(...false)=>T", "new (...this)=>T"]
+  let privateNames :=
+    ["(...#x?:T=v)=>T", "(x,#p)=>T", "new (#p)=>T", "(x, /*🍐*/ #p?:U=v)=>T", "<U>(#x:U)=>T",
+     "(... /*🍐*/ #x:U, y)=>T"]
+  missing.map (fun s => ("f<" ++ s ++ ">(x)", 1003)) ++
+    keywords.map (fun s => ("f<" ++ s ++ ">(x)", 1359)) ++
+    privateNames.map (fun s => ("f<" ++ s ++ ">(x)", 18009))
+
 private def callableTailErrors : List (String × Nat) :=
   let delimiters :=
     ["(T,U", "()", "(x?)", "(x:T", "(x:T) /*🍐*/ U", "(x:T,)", "() x is Y", "() => new ()", "(),U",
@@ -598,7 +611,8 @@ private def expressionErrors : IO (Array Json) := do
         compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors ++ typeQueryErrors ++ inferErrors ++ tupleErrors ++
         typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors ++ missingCloseErrors ++
         missingNameErrors ++ predicateErrors ++ constructorTypeErrors ++ bareCallableErrors ++
-        callableParameterErrors ++ parameterAnnotationErrors ++ parameterInitializerErrors ++ callableTailErrors do
+        callableParameterErrors ++ parameterNameErrors ++ parameterAnnotationErrors ++
+        parameterInitializerErrors ++ callableTailErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
@@ -1140,6 +1154,7 @@ private def expressionTypeCases : IO (Array Json) := do
        "f<new ((x))>(g)", "f<new.target>+x", "f<(1,U)>(x)", "f<(T,U)>+bar", "f<<T> U>+x",
        "f<new F<T>()>(g)", "f<<T> F<U>()>(x)"] ++
       ["f<(x,1,y)=>T>(g)", "f<(x:T T<U>>(g)", "f<(T,U T<U>>(g)"] ++
+      ["f<(#p)=>T>(x)", "f<(...class)=>T>(x)", "f<(x,:T)=>T>(x)", "f<(?)=>T>(x)", "f<new (:T)=>T>(x)"] ++
       ["f<(x=1>(x)", "f<(x= /*π*/ >(x)", "f<([x=])=>T>(x)", "f<({x=})=>T>(x)",
        "f<([x=, y])=>T>(x)", "f<({x:y=})=>T>(x)"] ++
       ["f<A & () => T>+x", "f<A | new() => T>+x"] ++
@@ -1162,7 +1177,8 @@ private def expressionTypeCases : IO (Array Json) := do
         typeOperatorErrors ++ typeQueryErrors ++ typeSuffixErrors ++ typePrefixErrors ++
         conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors ++ inferErrors ++ tupleErrors ++
         predicateErrors ++ constructorTypeErrors ++ bareCallableErrors ++
-        callableParameterErrors ++ parameterAnnotationErrors ++ parameterInitializerErrors ++ callableTailErrors do
+        callableParameterErrors ++ parameterNameErrors ++ parameterAnnotationErrors ++
+        parameterInitializerErrors ++ callableTailErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"

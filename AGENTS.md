@@ -1110,6 +1110,14 @@ first decide whether the pattern starts a function type. During this
 lookahead `completeParameterName` rejects a binding tree containing a
 zero-width identifier. The generic call probe then fails.
 
+After `...` the probe can supply an empty name or consume a private name.
+An optional parameter with no name must consume its question mark.
+In `f<(x,?:T)=>T>(x)` strict replay reports TS1003 at the question mark.
+In `f<(x,:T)=>T>(x)` the probe stops before the colon and the call fails
+to match. A private name cannot start the first parameter during function
+type lookahead. In `f<new (#p)=>T>(x)` the constructor already requires
+parameters, so strict replay reports TS18009 at the hash.
+
 `Full.parameterList` takes the function's parameter context from its caller.
 The outer span includes both parentheses. The inner span starts after the
 opening parenthesis and ends before trivia on the closing one. In `( /* */ )`

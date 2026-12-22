@@ -67,12 +67,34 @@ example : (match formal "x= /* */ )", probeFormal "x= /* */ )" with
       tr.marks.contains ⟨.parameter, "default", 1, 2⟩
     | _, _ => false) = true := by decide +kernel
 
+example : (match formal "... ?:T", probeFormal "... ?:T" with
+    | .fail (.syntaxError 4), .hit n 7 tr =>
+      n.children.map Node.kind == [.dotDotDotToken, .identifier, .questionToken, .typeReference] &&
+      n.children.map Node.span == [⟨0, 3⟩, ⟨3, 3⟩, ⟨4, 5⟩, ⟨6, 7⟩] &&
+      tr.tokens.map Token.kind == [.ellipsis, .question, .colon, .identifier]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match formal "... #p?", probeFormal "... #p?" with
+    | .fail (.syntaxError 4), .hit n 7 tr =>
+      n.children.map Node.span == [⟨0, 3⟩, ⟨4, 6⟩, ⟨6, 7⟩] &&
+      tr.tokens.map Token.kind == [.ellipsis, .privateIdentifier, .question] &&
+      tr.marks.contains ⟨.private_name, "hash", 3, 6⟩
+    | _, _ => false) = true := by decide +kernel
+
 private def arguments (text : String) : Initial.Reply Delimited :=
   let src := Initial.ascii text
   Initial.eval src (Initial.run grammar src 60) (.root .tsx) 1 (expressionArguments (r := .left_hand_side))
 
 example : (match arguments "f<([x=])=>T>(x)", arguments "f<new ([x=])=>T>(x)" with
     | .fail .miss, .fail (.syntaxError 10) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match arguments "f<new (#p)=>T>(x)", arguments "f<(#p)=>T>(x)" with
+    | .fail (.syntaxError 7), .fail .miss => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match arguments "f<(x,?:T)=>T>(x)", arguments "f<(x,:T)=>T>(x)" with
+    | .fail (.syntaxError 5), .fail .miss => true
     | _, _ => false) = true := by decide +kernel
 
 private def formals (text : String) : Initial.Reply Delimited :=

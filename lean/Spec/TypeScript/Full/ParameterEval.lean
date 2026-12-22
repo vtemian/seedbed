@@ -90,6 +90,24 @@ theorem thisParameter_hit {d : Nat} (strict : ctx.flags.typeProbe = false)
     exact ⟨t, next, some target, hs, hk, hn, rfl, rfl, Node.thisParameter_children t _,
       eq, inner, body, by simp [Derivation.append]⟩
 
+private theorem choice_miss {α : Type} (reply : Reply α) :
+    choiceReply reply (.fail .miss) = reply := by
+  cases reply with
+  | hit => rfl
+  | fail why => cases why <;> rfl
+
+theorem parameterName_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos parameterName = call .binding_name ctx pos := by
+  rw [parameterName, eval_choice, eval_ref]
+  simp [eval, strict, choice_miss]
+
+theorem missingParameterName_result :
+    eval src call ctx pos missingParameterName =
+      if ctx.flags.typeProbe then
+        .hit (Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)) pos {}
+      else .fail .miss := by
+  cases h : ctx.flags.typeProbe <;> simp [missingParameterName, eval_mapWithContext, eval, h]
+
 theorem parameter_result :
     eval src call ctx pos parameter =
       choiceReply (markReply .parameter "this" pos (call .this_parameter ctx pos))
@@ -97,6 +115,7 @@ theorem parameter_result :
   rw [parameter, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref]
 
 theorem parameterHead_hit {d : Nat} {dots : Option Node} {name : Node}
+    (strict : ctx.flags.typeProbe = false)
     (hit : eval src (run grammar src (d + 1)) ctx pos parameterHead = .hit (dots, name) stop tr) :
     ∃ t, scan src pos .normal ctx.mode = .ok t ∧
       match dots with
@@ -108,6 +127,7 @@ theorem parameterHead_hit {d : Nat} {dots : Option Node} {name : Node}
   split at hit
   next miss =>
     obtain ⟨_, hn, eq⟩ := eval_map_hit.mp hit
+    rw [parameterName_strict strict] at hn
     cases eq
     simp only [eval_map, eval_seq, eval_ref, eval_cut] at miss
     cases hr : run grammar src (d + 1) .rest_parameter ctx pos with
@@ -136,6 +156,8 @@ theorem parameterHead_hit {d : Nat} {dots : Option Node} {name : Node}
     obtain ⟨⟨_, _⟩, hb, rfl⟩ := eval_map_hit.mp (eval_cut_hit.mp hc)
     obtain ⟨_, _, inner, hv, hn, rfl⟩ := eval_seq_hit.mp hb
     obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
+    rw [eval_choice, parameterName_strict strict, missingParameterName_result,
+      ite_eq_right (by simp [strict]), choice_miss] at hn
     exact ⟨t, hs, hk, rfl, inner, hn, rfl⟩
 
 theorem parameterQuestion_hit (hit : eval src call ctx pos parameterQuestion = .hit value stop tr) :
@@ -193,25 +215,42 @@ theorem stalledParameter_hit {t : Token}
 theorem probeParameterStep_hit {item : Option Node} {comma : Option Token}
     (hit : eval src call ctx pos probeParameterStep = .hit (item, comma) stop tr) :
     match item with
-    | none => comma = none ∧ call .parameter ctx pos = .fail .miss ∧ ∃ t,
-        scan src pos .normal ctx.mode = .ok t ∧ (t.kind = .less ∨ t.kind ∈ stalledParameterKinds) ∧
-        stop = t.span.stop ∧ tr = { tokens := [t] }
+    | none => call .parameter ctx pos = .fail .miss ∧ ∃ t, scan src pos .normal ctx.mode = .ok t ∧
+        ((t.kind = .less ∨ t.kind ∈ stalledParameterKinds) ∧ comma = none ∧
+          stop = t.span.stop ∧ tr = { tokens := [t] } ∨
+        t.kind = .question ∧ ∃ ty init p q first middle last,
+          optReply t.span.stop (call .annotation ctx t.span.stop) = .hit ty p first ∧
+          optReply p (call .initializer ctx p) = .hit init q middle ∧
+          eval src call ctx q (opt (r := .parameter_list) (tok .comma)) = .hit comma stop last ∧
+          tr = { tokens := [t] : Derivation }.append (first.append (middle.append last)))
     | some n => ∃ q first last, call .parameter ctx pos = .hit n q first ∧
         eval src call ctx q (opt (r := .parameter_list) (tok .comma)) = .hit comma stop last ∧
         tr = first.append last := by
   rw [probeParameterStep, eval] at hit
   split at hit
   next miss =>
-    obtain ⟨t, h, eq⟩ := eval_map_hit.mp hit
-    cases eq
-    refine ⟨rfl, ?_, t, stalledParameter_hit h⟩
-    simp only [eval_map, eval_seq, eval_ref, eval_opt] at miss
-    cases hc : call .parameter ctx pos with
-    | fail reason => simpa [hc, bindReply] using miss
-    | hit n q =>
-      cases ht : eval src call ctx q (tok (r := .parameter_list) .comma) with
-      | fail reason => cases reason <;> simp [hc, ht, bindReply, optReply] at miss
-      | hit => simp [hc, ht, bindReply, optReply] at miss
+    have skipped : call .parameter ctx pos = .fail .miss := by
+      simp only [eval_map, eval_seq, eval_ref, eval_opt] at miss
+      cases hc : call .parameter ctx pos with
+      | fail reason => simpa [hc, bindReply] using miss
+      | hit n q =>
+        cases ht : eval src call ctx q (tok (r := .parameter_list) .comma) with
+        | fail reason => cases reason <;> simp [hc, ht, bindReply, optReply] at miss
+        | hit => simp [hc, ht, bindReply, optReply] at miss
+    rw [eval] at hit
+    split at hit
+    · obtain ⟨t, h, eq⟩ := eval_map_hit.mp hit
+      cases eq
+      obtain ⟨hs, hk, rfl, rfl⟩ := stalledParameter_hit h
+      exact ⟨skipped, t, hs, .inl ⟨hk, rfl, rfl, rfl⟩⟩
+    · obtain ⟨⟨t, ty, init, _⟩, h, eq⟩ := eval_map_hit.mp hit
+      cases eq
+      obtain ⟨_, _, _, ht, ha, rfl⟩ := eval_seq_hit.mp h
+      obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
+      obtain ⟨p, first, _, hty, hi, rfl⟩ := eval_seq_hit.mp ha
+      obtain ⟨q, middle, last, hinit, hc, rfl⟩ := eval_seq_hit.mp hi
+      rw [eval_opt, eval_ref] at hty hinit
+      exact ⟨skipped, t, hs, .inr ⟨hk, ty, init, p, q, first, middle, last, hty, hinit, hc, rfl⟩⟩
   · obtain ⟨⟨n, sep⟩, h, eq⟩ := eval_map_hit.mp hit
     cases eq
     exact eval_seq_hit.mp h
