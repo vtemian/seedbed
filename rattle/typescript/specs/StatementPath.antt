@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use List, ℕ, length, refl, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning
+from Rattle.seedbed_typescript.specs.Slots use Starts
+from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, resolve
+
+pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
+    last : {v : View} → Select k first stop kids (add v k first stop kids)
+    earlier : {v w : View} {kind start end : ℕ} → Select k first stop kids v →
+        Select k first stop kids (add v kind start end w)
+    nested : {v w : View} {start end : ℕ} → Select k first stop kids w →
+        Select k first stop kids (add v 242 start end w)
+
+abbrev pub Details : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Details s k first stop kids =
+    (i cap : ℕ) × Starts s i first × Statement k × Meaning s i k first stop kids ×
+        Fields cap s i k first stop kids
+
+read : {s : List ℕ} {i k first stop : ℕ} {kids : View} →
+    Origin s i k first stop kids → (cap : ℕ) × Fields cap s i k first stop kids
+read {k = k} {kids = kids} (cap, file, a, b, src, pos, start, end, d, cur, rows) =
+    (cap, rw (src, pos, start, end) (resolve cap file a b k kids d cur rows))
+
+pub lookup : {s : List ℕ} {k first stop : ℕ} {kids v : View} →
+    Select k first stop kids v → {origin end : ℕ} → Body s origin v end → Details s k first stop kids
+lookup last (append {i = i} _ start kind roles) =
+    let fields = read roles.1 in
+    (i, fields.0, start, kind, roles.0, fields.1)
+lookup (earlier path) (append pre _ _ _) = lookup path pre
+lookup (nested path) (append _ _ _ roles) =
+    let block = (read roles.1).1.0 refl in
+    lookup path block.3
+
+abbrev pub Accessible : List ℕ → View → Type 0
+Accessible s tree =
+    (start : ℕ) (body : View) → tree ≡ FileView start (length s) body →
+    (k first stop : ℕ) (kids : View) → Select k first stop kids body → Details s k first stop kids
+
+pub accessible : {s : List ℕ} {tree : View} → Document s tree → Accessible s tree
+accessible d start body eq _ _ _ _ path =
+    let same : body ≡ d.2 = grind only (eq, d.3) in
+    lookup (rw same at path) d.5

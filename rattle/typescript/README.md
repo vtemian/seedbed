@@ -79,6 +79,15 @@ The two arms of an `if` with an `else` occur after the condition. A `do`
 body precedes its condition. Reversing this order in the specification
 broke the construction. Each arm carries its own loop field evidence
 even if the statement has no surrounding braces.
+For a statement in the file or in any number of nested statement
+blocks, [StatementPath](specs/StatementPath.antt) needs only a path in
+the returned view. Following an earlier sibling or entering a block
+recovers a statement's source position and loop, block or control fields.
+[StatementDispatch](specs/StatementDispatch.antt) derives these fields
+from the returned kind. The block case supplies both observed braces
+and the intervening list. These paths do not yet descend into a
+function, a class, a switch or an unbraced control body.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.

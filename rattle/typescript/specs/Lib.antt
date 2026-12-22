@@ -509,6 +509,7 @@ pub mod NestedFields
 pub mod ConstructorText
 pub mod ConstructorName
 pub mod StatementDispatch
+pub mod StatementPath
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
