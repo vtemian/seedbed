@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
+import { jsdocTrace } from './jsdoc_trace.mjs'
 import { projectKind } from './kinds.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
@@ -723,6 +724,7 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'jsdoc_parameters.list', 'jsdoc_parameter.unnamed', 'jsdoc_parameter.this', 'jsdoc_parameter.new',
   'jsdoc_parameter_type.type', 'jsdoc_parameter_type.variadic', 'jsdoc_parameter_type.optional',
   'jsdoc_parameter_type.namepath', 'jsdoc_namepath_type.module', 'namepathSpace', 1199, 1126,
+  'jsdocStar', 'jsdocNestedStar', 'jsdocMultipleStars', 'jsdocStarError',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 function inferPrefix(name, text) {
@@ -750,8 +752,10 @@ function inferPrefix(name, text) {
 const typeCases = types.concat(inferRollbacks.map(sample => ({ ...sample, rollback: true })),
   returns.map(sample => ({ ...sample, returnType: true })),
   signatureReturns.map(sample => ({ ...sample, returnType: true, signature: true })))
-for (const { name, text, tree, trace, marks, code, start, error, rollback, returnType, signature } of typeCases) {
-  const file = rollback ? inferPrefix(name, text) : parse(name, text)
+for (const sample of typeCases) {
+  const { name, text, tree, marks, code, start, error, rollback, returnType, signature } = sample
+  let file = rollback ? inferPrefix(name, text) : parse(name, text)
+  let { trace } = sample
   function cover(label) {
     if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
   }
@@ -761,6 +765,10 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
       assert.equal(first.start, text.indexOf(' ,'), text)
       cover('namepathSpace')
     }
+    if (code === 1005 && text.includes('number\n* * |')) {
+      assert.equal(first.start, text.lastIndexOf('*'), text)
+      cover('jsdocStarError')
+    }
     if (code === 1260 && ts.isConstructorTypeNode(ts.getTokenAtPosition(file, first.start).parent)) {
       cover('constructorEscape')
     }
@@ -768,8 +776,20 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
     cover(signature ? 'signature' + code : returnType ? 'return' + code : code)
     continue
   }
-  const view = sourceView(file)
   assert.deepEqual(file.parseDiagnostics, [], text)
+  if (trace.some(([goal, row]) => goal === 'normal' && row.startsWith('star\t')) &&
+      ts.isVariableStatement(file.statements[0]) && !signature) {
+    const root = file.statements[0].declarationList.declarations[0].type
+    const checked = jsdocTrace(file, root, trace)
+    if (checked.skipped) {
+      cover('jsdocStar')
+      if (checked.skipped > 1) cover('jsdocMultipleStars')
+      if (text.includes('function(function(')) cover('jsdocNestedStar')
+      file = checked.file
+      trace = checked.trace
+    }
+  }
+  const view = sourceView(file)
   const [outer] = file.statements
   const stmt = ts.isFunctionDeclaration(outer) && outer.body ? outer.body.statements[0] : outer
   const loop = ts.isForStatement(stmt)

@@ -283,7 +283,7 @@ productions and checks in the [plan](plans/2026-12-19-full-typescript-grammar.md
 |---|---|---|
 | 18–19, 34, 59 | Parser | Module reparse, directive prologues, restricted line breaks and semicolon insertion |
 | 22–33, 43–51 | Parser | Identifier roles, regex or division, template escape policy, type splits and expression continuations |
-| 52 | Type parser | Leading asterisks in nested parameter types and the type grammar audit |
+| 52 | Type parser | Audit the type grammar and all its callers |
 | 60–65 | TSX parser | Tag pairing, name restrictions, container boundaries and ambiguous generic heads |
 | 66–67 | File checks | First violation, strict names, labels, jumps and control flow |
 | 68–69 | Expression and declaration checks | Assignment targets, resource bindings, parameters, class members, modifiers and decorators |
@@ -300,8 +300,22 @@ asterisk skipped after a line break. A comma, closing brace or EOF here
 leaves the keyword alone. After any other token, `jsdocPathRun` takes
 raw text through the byte before a comma, closing brace, ASCII horizontal
 space or EOF. A closing parenthesis, hash or backtick can belong to the path.
-The parser rejects horizontal space at that boundary. In other parameter
-types, skipping a leading asterisk remains pending. JSDoc comments stay trivia.
+The parser rejects horizontal space at that boundary. JSDoc comments stay trivia.
+
+The compiler can skip one standalone `*` after a line break while reading
+a JSDoc parameter type. It has already scanned the first token when this
+mode begins. For example, `function(\n*)` has an all-type parameter and
+`function(T |\n* U)` has a union parameter. A nested parameter inherits
+the outermost entry position. After the optional `=`, the enclosing
+mode controls the next read. In `function(T\n* )` the closing parenthesis
+has already been scanned, so the star falls outside the parameter and list spans.
+
+`Form.jsdoc` retains both tokens in the trace and combines their leading
+trivia for line-break decisions. The original trace must replay on the
+original source. For tree comparison, `tools/typescript/jsdoc_trace.mjs`
+checks each skipped star with the compiler scanner, replaces it with one
+space and checks the compiler trees for matching ranges. An identifier
+after a skipped star can have its full start moved to the token itself.
 
 The path reader distinguishes literal identifier parts from the parts after
 the first escape. Only the former can include hyphens. In `module:x\u{30}`
@@ -851,6 +865,8 @@ The count excludes the work of computing the measurement itself. See
 `factor ^ depth + 1`. The factor is at least one. It bounds every rule's
 width by counting terminals and references on both branches of a choice
 and allowing one more repetition attempt than the source length in bytes.
+It doubles the resulting width to cover JSDoc parameter types. Each
+terminal there can make one extra request for a leading asterisk.
 Measure ambiguous prefixes separately as the grammar grows.
 
 `Graph.closed g keep` checks that each selected rule has a body with

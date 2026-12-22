@@ -1090,12 +1090,22 @@ private def typeCases : IO (Array Json) := do
      "function(module, T)", "function(module /*🍐*/ , T)", "function( /*🍐*/ module:pkg-a#Foo`T`🍐, T)",
      "function(this:module:pkg.T, new:module:pkg.U, T)", "function(module:pkg.T), T)",
      "function(module /*π*/ :pkg.T, T)", "function(module\n* :pkg.T, T)", "function(module:pkg/**/x, T)",
+     "function(\n*)", "function(number\n* | string)", "function(number/*🍐\n*/ * | string)",
+     "function(T |\n* U)", "function(T |\n* number)", "function(T |\n* *)",
+     "function(...\n* U)", "function(T\n* , U\n* )", "function(T\n* =, U)",
+     "function(U\r\n* ,)", "function(this:T\n* & V, U)",
+     "function(T |\n* F<\n* U>)", "function(T |\n* 𐐀)", "function(T |\n* -1)",
+     "function(module\n* , T)", "function(function(\n* T))", "function(function(T=\n* , U))",
      "function(module:\\u{61}, module:x\\u{30}, module:\\u0061, T)", "function(module:\\u00zz, T)"]
   let badJsdocFunctions :=
     [("function(x: number): void", 1005), ("function(this)", 1005), ("function(new /*🍐*/ T)", 1005),
      ("function(this:)", 1110), ("function(...)", 1110), ("function(number):", 1110),
      ("f\\u0075nction()", 1260), ("function(n\\u0075mber)", 1260),
      ("function(m\\u006fdule:pkg, T)", 1260), ("function(module:x , T)", 1005),
+     ("function(\n* number)", 1005), ("function(number\n* * | string)", 1005),
+     ("function(number\n*= string)", 1005), ("function(number\n** string)", 1005),
+     ("function(T=\n* , U)", 1005), ("function(function(T\n* * , U))", 1005),
+     ("function(T,\n* U)", 1005), ("function(T |\n* 1__2)", 6189),
      ("function(module:\\u{30}, T)", 1005), ("function(module:\\u{61, T)", 1199),
      ("function(module:pkg.T)", 1005)]
   let functionTypes :=
