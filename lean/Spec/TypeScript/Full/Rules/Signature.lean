@@ -30,17 +30,22 @@ def memberResult {r} : Body r (Option Node) :=
     if !ctx.flags.typeProbe && t.kind == .arrow then some t.span.start else none) (.peek .normal))
     (opt (.ref .signature_return)))
 
+def checkedStop {r} (ending : Body r Initial.Terminator) : Body r Nat :=
+  .map Prod.snd (.seq (.validate (fun ctx (t, term) =>
+    if !ctx.flags.typeProbe && term.isNone then some t.span.start else none)
+    (.seq (.peek .normal) (opt ending))) .here)
+
 def memberStop {r} : Body r Nat :=
-  .map Prod.snd (.seq (.validate (fun ctx (t, ending) =>
-    if !ctx.flags.typeProbe && ending.isNone then some t.span.start else none)
-    (.seq (.peek .normal) (opt (.ref .type_member_terminator)))) .here)
+  checkedStop (.ref .type_member_terminator)
+
+def signatureTail {r} : Body r (Option Delimited × Delimited × Option Node × Nat) :=
+  .seq (opt (.ref .type_parameters)) (.seq memberParameters (.seq memberResult memberStop))
 
 def signaturePart (label : Alternative .call_signature) (head : Body .call_signature (Option Token)) :
     Body .call_signature Node :=
   .tag label (.mapWithContext (fun ctx (kw, types, args, result, stop) =>
     Node.signature ctx kw types args result stop)
-    (.seq head (.cut (.seq (opt (.ref .type_parameters))
-      (.seq memberParameters (.seq memberResult memberStop))))))
+    (.seq head (.cut signatureTail)))
 
 def callSignature : Body .call_signature Node :=
   .choice (signaturePart ⟨"call", by decide⟩ callStart)
