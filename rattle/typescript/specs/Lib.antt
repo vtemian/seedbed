@@ -477,6 +477,7 @@ pub mod InferDriver
 pub mod TypeSuffixDriver
 pub mod PostfixDriver
 pub mod OperandDriver
+pub mod TupleValueDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
