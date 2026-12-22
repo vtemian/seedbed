@@ -10,6 +10,7 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, update
 from Rattle.seedbed_python.specs.ChildNode use Exact, Rule
+from Rattle.seedbed_python.specs.Declarations use Global, Nonlocal
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Guards use holds-statement-starts_keyword_statement as starts,
     check-statement-starts_keyword_statement as probe
@@ -34,6 +35,8 @@ Supported model.KeywordStatement-import-con = Unit {0}
 Supported model.KeywordStatement-pass-con = Unit {0}
 Supported model.KeywordStatement-break-con = Unit {0}
 Supported model.KeywordStatement-continue-con = Unit {0}
+Supported model.KeywordStatement-global-con = Unit {0}
+Supported model.KeywordStatement-nonlocal-con = Unit {0}
 Supported _ = ⊥
 
 abbrev child : model.KeywordStatement → Rule
@@ -51,6 +54,8 @@ Selected rt.parser-statement-KeywordStatement.Break xs old new i d r =
     Break old new i d r × Keyword rt.KwBreak (rt.tree-NodeKind.Stmt rt.tree-Stmt.Break) old new i d r
 Selected rt.parser-statement-KeywordStatement.Continue xs old new i d r =
     Continue old new i d r × Keyword rt.KwContinue (rt.tree-NodeKind.Stmt rt.tree-Stmt.Continue) old new i d r
+Selected rt.parser-statement-KeywordStatement.Global xs old new i d r = Global old new i d r
+Selected rt.parser-statement-KeywordStatement.Nonlocal xs old new i d r = Nonlocal old new i d r
 Selected _ _ _ _ _ _ _ = Unit {0}
 
 apply : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
@@ -60,6 +65,8 @@ apply model.KeywordStatement-import-con xs old new i d r ready h = h
 apply model.KeywordStatement-pass-con xs old new i d r ready h = λ src s p b bytes. h.0 src s p b
 apply model.KeywordStatement-break-con xs old new i d r ready h = λ src s p b bytes. h.0 src s p b
 apply model.KeywordStatement-continue-con xs old new i d r ready h = λ src s p b bytes. h.0 src s p b
+apply model.KeywordStatement-global-con xs old new i d r ready h = λ src s p b bytes. h src s p b
+apply model.KeywordStatement-nonlocal-con xs old new i d r ready h = λ src s p b bytes. h src s p b
 apply _ _ _ _ _ _ _ ready _ = absurd ready
 
 abbrev pub dispatch : model.KeywordStatement → Rule

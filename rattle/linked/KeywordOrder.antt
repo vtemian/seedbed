@@ -19,7 +19,7 @@ Parser = rt.parser-Parser
 
 abbrev pub Covered : List rt.token-Token → ℕ → Type 0
 Covered ts i = (¬ Has ts i rt.KwReturn) × (¬ Has ts i rt.KwRaise) × (¬ Has ts i rt.KwDel) ×
-    (¬ Has ts i rt.KwYield) × (¬ Has ts i rt.KwAssert) × (¬ Has ts i rt.KwGlobal) × (¬ Has ts i rt.KwNonlocal)
+    (¬ Has ts i rt.KwYield) × (¬ Has ts i rt.KwAssert)
 
 abbrev Ready : Parser → ℕ → Type 0
 Ready old i = (mid : Parser) (w : model.KeywordStatement) → mid.tokens ≡ old.tokens →
@@ -35,8 +35,8 @@ ready old i h mid model.KeywordStatement-yield-con eq at = absurd (grind only (h
 ready old i h mid model.KeywordStatement-assert-con eq at = absurd (grind only (h.4, eq, at))
 ready old i h mid model.KeywordStatement-break-con eq at = tt
 ready old i h mid model.KeywordStatement-continue-con eq at = tt
-ready old i h mid model.KeywordStatement-global-con eq at = absurd (grind only (h.5, eq, at))
-ready old i h mid model.KeywordStatement-nonlocal-con eq at = absurd (grind only (h.6, eq, at))
+ready old i h mid model.KeywordStatement-global-con eq at = tt
+ready old i h mid model.KeywordStatement-nonlocal-con eq at = tt
 
 abbrev plan : Plan
 plan =

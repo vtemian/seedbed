@@ -1320,17 +1320,17 @@ The comparison preserves the complete parser state on every return.
 `linked/KeywordStatement.antt` follows the guard and dispatch in
 `keyword_statement`. For all eleven choices a failed guard returns
 a miss and leaves the parser unchanged. A successful guard for
-`pass`, `break`, `continue` or imports calls the corresponding
-verified rule. Both `import` and `from` select the import rule.
+`pass`, `break`, `continue`, `global`, `nonlocal` or imports calls the
+corresponding verified rule. Both `import` and `from` select the import rule.
 These cases compare the result and final parser state with the
 extracted call, including depth and allocation errors. The three
 single-keyword statements also retain their node append contracts.
 
 `linked/KeywordOrder.antt` follows all eleven attempts in
 `keyword_statements`. It covers a missing token, any token for which
-all guards fail, and the five spellings `import`, `from`, `pass`,
-`break` and `continue`. At each miss the next rule receives the actual
-parser state returned by the previous call. Its token list still
+all guards fail, and the seven spellings `import`, `from`, `pass`,
+`break`, `continue`, `global` and `nonlocal`. At each miss the next rule
+receives the parser state returned by the previous call. Its token list still
 matches the original one. The first hit or error ends the search.
 The source and token list need not agree.
 
@@ -1345,16 +1345,20 @@ The other 80 allow the parser to skip the expression alternatives.
 `linked/SimpleKeyword.antt` follows that shortcut in `simple_stmt_raw`.
 When the current token allows it and the keyword search covers the
 position, the proof compares the complete returned step and state.
-At `KwPass` a budget greater than 32 suffices. The native contract
-also preserves the keyword rule's token range, next position, arena
+At `KwPass`, `KwGlobal` or `KwNonlocal` a budget greater than 32 suffices.
+For `KwPass` the native contract also preserves the keyword rule's
+token range, next position, arena
 append and allocation error. Paths through assignment, type aliases
 and expression statements still need separate proofs.
 
 `linked/PassNode.antt` follows the depth check in `parse_simple_stmt`.
 Depth zero needs no memo hypothesis. With depth left the comparison
 covers any cached result, or a fresh lookup at a position covered by
-the keyword shortcut after descent. At a `KwPass` token with a fresh
-entry and depth greater than 33, the new node takes the token's range
+the keyword shortcut after descent. For `global` and `nonlocal`,
+`PassNode.declaration` proves that a fresh lookup and depth greater
+than 33 suffice, even when the subsequent name list is malformed.
+At a `KwPass` token with a fresh entry and depth greater than 33,
+the new node takes the token's range
 and the next free ID. The memo write follows the append. If the ID
 cannot fit, the parser returns `TooLarge` and leaves the state intact.
 

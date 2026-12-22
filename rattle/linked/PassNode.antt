@@ -11,7 +11,7 @@ from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Depth, down
 from Rattle.seedbed_python.specs.ColdMemo use run, Cold, Fresh, Effect, Saved
 from Rattle.seedbed_python.specs.Memo use Writes, recorded
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.SimpleKeyword use Covered, on_pass
+from Rattle.seedbed_python.specs.SimpleKeyword use Covered, on_pass, on_declaration
 from Rattle.seedbed_python.specs.Statements use Append
 from Rattle.seedbed_python.specs.Steps use Passed
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -31,6 +31,10 @@ Ready old i d = (n : ℕ) → n + 1 ≡ d → (s : model.Parser) (p : Count) →
 
 pub ready : (old : Parser) (i d : ℕ) → Cold old i tag → Has old.tokens i rt.KwPass → 33 < d → Ready old i d
 ready old i d cold seen deep n left _ _ _ _ = inr (cold, on_pass old i n seen (grind only (deep, left)))
+
+pub declaration : (old : Parser) (i d : ℕ) → Cold old i tag →
+    Has old.tokens i rt.KwGlobal ⊎ Has old.tokens i rt.KwNonlocal → 33 < d → Ready old i d
+declaration old i d cold seen deep n left _ _ _ _ = inr (cold, on_declaration old i n seen (grind only (deep, left)))
 
 abbrev pub node : rt.token-Token → rt.tree-Node
 node t = record { kind = rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass; range = t.range }
