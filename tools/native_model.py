@@ -2026,6 +2026,18 @@ def indexed_positions(target):
               (), ("state.now", "index"), evidence="(grind with_elements)")
 
 
+def field_positions(target):
+    last = "fn last_token_end(state: &Parser, end: usize) -> usize"
+    paths(target, "parser/string", "last_token_end", last, "FieldPositions", "Last", "last_token_end_model",
+          (), ("state.now", "end"), evidence="(grind only known.if-end-eq0.branch)")
+    stop = "fn stop_start(state: &Parser, index: usize, debug: bool) -> usize"
+    paths(target, "parser/string", "stop_start", stop, "FieldPositions", "Stop", "stop_start_model",
+          ("-then-not-debug",), ("state.now", "index", "debug"), evidence={
+              "-then-not-debug": "(grind only (known.if-not-debug.is, known.token_start.ensures.model))",
+              "": "(grind only (known.if-not-debug.is, known.len.ensures.value, known.if-index-len.branch))",
+          })
+
+
 def dotted_alias(target):
     signature = "pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange"
     paths(target, "parser/action", "node_text_range", signature, "NodeText", "Range", "node_text_model",
@@ -2993,7 +3005,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
+               "Dotted", "ColdMemo", "NodeText", "FieldPositions", "DottedAlias", "ImportStatement", "ListToken",
+               "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
     for module in modules:
@@ -3079,6 +3092,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)
+    field_positions(target)
     singletons(target)
     separated_item(target)
     repeat_separated(target)

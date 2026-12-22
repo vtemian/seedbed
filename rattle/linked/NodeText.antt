@@ -132,16 +132,18 @@ edge pick g agree old i out h s p same pos =
               (Run index_code) c (fetch pick s p) none, q.0 (grind only (len, past)))
     ]
 
-abbrev pub TokenStart : rt.parser-Parser → ℕ → ℕ → Type 0
+unfoldable pub TokenStart : rt.parser-Parser → ℕ → ℕ → Type 0
 TokenStart = ReadToken token_start
 
 pub token_start_model : (old : rt.parser-Parser) (i out : ℕ) →
     Edge (λ x. x.start) old.tokens i out → TokenStart old i out
+unfolding TokenStart
 token_start_model = edge (λ x. x.start) (λ x. x.start) (λ _. refl)
 
-abbrev pub TokenEnd : rt.parser-Parser → ℕ → ℕ → Type 0
+unfoldable pub TokenEnd : rt.parser-Parser → ℕ → ℕ → Type 0
 TokenEnd = ReadToken token_end
 
 pub token_end_model : (old : rt.parser-Parser) (i out : ℕ) →
     Edge (λ x. x.end) old.tokens i out → TokenEnd old i out
+unfolding TokenEnd
 token_end_model = edge (λ x. x.end) (λ x. x.end) (λ _. refl)

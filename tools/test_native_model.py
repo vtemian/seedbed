@@ -973,6 +973,20 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"nodetext.Token{field.title()} state.now index result", strings)
             self.assertIn(f"token_{field}_model known.args.state.now known.args.index", proof)
 
+    def test_field_positions_use_the_previous_end_and_the_debug_flag(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        native_model.field_positions(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+        self.assertIn("fieldpositions.Last state.now end result", linked)
+        self.assertIn("fieldpositions.Stop state.now index debug result", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("stop_start_model known.args.state.now known.args.index known.args.debug"), 2)
+        self.assertIn("last_token_end_model known.args.state.now known.args.end", proof)
+
     def test_dotted_alias_reads_the_node_range_only_after_a_hit(self):
         for name in ("parser/action", "parser/import"):
             path = f"src/{name}.rt"

@@ -2045,6 +2045,12 @@ node's complete range and for its start alone. The string parser's
 `token_start` and `token_end` instead index the token vector. Each
 position lookup returns zero for every out-of-bounds index.
 
+`linked/FieldPositions.antt` follows `last_token_end` to the preceding
+token or zero at the beginning. `stop_start` reads the current token
+for an ordinary replacement field. For a debug field it advances once
+when the index is in bounds. Both the initial bounds test and the
+lookup after that advance can give zero.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other
