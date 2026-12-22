@@ -13,7 +13,11 @@ private theorem permits_reference_eq (ctx : Initial.Context) (k : token.TokenKin
   cases ha : ctx.flags.awaitContext <;> cases hy : ctx.flags.yieldContext <;>
     simp [permits_reference, full.project, ha, hy, Initial.Context.permitsReference, kind_eq,
       show specTokenKind .KwAwait = .kwAwait by rfl, show specTokenKind .KwYield = .kwYield by rfl]
-  all_goals split <;> simp_all
+  all_goals try split
+  all_goals try simp_all
+  all_goals
+    apply Bool.eq_iff_iff.mpr
+    simp_all
 
 private theorem name_hit {s : full.Parser} {src : Source} {t : trace.Trace} {x : token.Token}
     (ctx : Initial.Context) (owner : Rule) (pos : Nat)
@@ -44,8 +48,8 @@ private theorem name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (answer : Initial.Reply Full.Node) (hz : q.depth.val = 0 → answer = .fail .exhausted)
     (hp : ∀ d, q.depth.val = d + 1 → answer = Full.nameReply owner ctx q.pos.val
       (accepts ctx role reference) (Initial.scan (specSource src) q.pos.val .normal ctx.mode)) :
-    name src s q role reference ⦃ r out => full.NodePost (specSource src) s r out answer ⦄ := by
-  unfold name
+    primary.name src s q role reference ⦃ r out => full.NodePost (specSource src) s r out answer ⦄ := by
+  unfold primary.name
   split
   next he =>
     rw [WP.spec_ok]
@@ -73,15 +77,12 @@ private theorem name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         cases reference <;> cases hg : ctx.permitsReference (specToken x).kind <;>
           simp only [specScan, Full.nameReply, accepts, ha, hc, permits_reference_eq, hk', hg,
             Std.bind_ok, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
-        all_goals first
-          | exact (by rw [WP.spec_ok]; exact ⟨.refl h, rfl, rfl⟩)
-          | skip
+        all_goals try exact (by rw [WP.spec_ok]; exact ⟨.refl h, rfl, rfl⟩)
         all_goals
           step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, ht⟩
           rcases ht with ⟨rfl, rfl, hl⟩ | ⟨rfl, hv, _, ht⟩
-          · simp only [core.result.Result.Insts.CoreOpsTry.branch,
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-              Std.bind_ok, WP.spec_ok]
+          · simp [core.result.Result.Insts.CoreOpsTry.branch,
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
             exact ⟨.refl h, Or.inr (hl ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
           · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
             exact name_hit ctx owner q.pos.val h32 hv ht ⟨hlo.le, hhi⟩
