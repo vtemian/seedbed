@@ -1,0 +1,110 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.SeedbedPython.FunsPart001 use add-cmp-operators, finish-compare, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use finish_class
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Goal, Plan, Solid, Store, write, solid
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code, FinishSolid, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.FileTail use hit, values
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.ListActions use Model-add_cmp_operators
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result
+from std.Path use refl, subst, ◌≡◌
+
+abbrev Span : Type 0
+Span = ℕ × ℕ
+
+abbrev range : Count × Count → Span
+range p = (count p.0, count p.1)
+
+abbrev Parts : Type 0
+Parts = rt.parser-definition-ClassParts
+
+abbrev Ids : Type 0
+Ids = rt.tree-NodeList
+
+abbrev close : Parts → Span → Ids → Ids → Ids → Ids → Ids → Goal
+close x p a b c d t = Solid (rt.tree-NodeKind.Stmt (rt.tree-Stmt.ClassDef x.name a b c d t)) p.0 p.1
+
+abbrev ClassCalls : Parts → Nodes → Span → Goal
+ClassCalls x ds p = Store x.bases (λ a. Store x.keywords (λ b. Store x.body (λ c.
+    Store ds (λ d. Store x.type_params (close x p a b c d)))))
+
+abbrev pub Class : Parser → Parser → Parts → Nodes → Span → NativeStep → Type 0
+Class old new parts decorators span r = (s : model.Parser) (x : model.ClassParts) (v : Slice Word) (p : Count × Count) →
+    old ≡ project.parser-Parser s → parts ≡ project.parser-definition-ClassParts x →
+    decorators ≡ slice word_code project.tree-NodeId v → span ≡ range p → Agrees match_code hit (finish_class s x v p) r new
+
+pub finish_class_model : (old new : Parser) (parts : Parts) (decorators : Nodes) (span : Span) (r : NativeStep) →
+    ClassCalls parts decorators span old new r → Class old new parts decorators span r
+unfolding Add FinishSolid
+finish_class_model old new parts decorators span r calls s x v p same parts_eq ds_eq span_eq =
+    let k = close (project.parser-definition-ClassParts x) (range p) in
+    let ds = slice word_code project.tree-NodeId v in
+    let after_d = λ (a b c d : Ids). Store (values x.type_params) (k a b c d) in
+    let after_c = λ (a b c : Ids). Store ds (after_d a b c) in
+    let after_b = λ (a b : Ids). Store (values x.body) (after_c a b) in
+    let after_a = λ (a : Ids). Store (values x.keywords) (after_b a) in
+    let q = vector x.bases after_a (λ a.
+        let i = project.tree-NodeList a in
+        vector x.keywords (after_b i) (λ b.
+          let j = project.tree-NodeList b in
+          vector x.body (after_c i j) (λ c.
+            let l = project.tree-NodeList c in
+            write ds v refl (after_d i j l) (λ d.
+              vector x.type_params (k i j l (project.tree-NodeList d)) (λ t.
+                solid (model.NodeKind-Stmt-con (model.Stmt-class_def-con x.name a b c d t)) p.0 p.1))))) in
+    q.1 s old new r same (subst (λ P. P) (λ u. ClassCalls (parts_eq u) (ds_eq u) (span_eq u) old new r) calls)
+
+abbrev Operators : Type 0
+Operators = List rt.tree-CmpOperator
+
+abbrev Ops : Type 0
+Ops = rt.tree-CmpOperatorList
+
+abbrev CompareEnd : rt.tree-NodeId → Span → Ops → Ids → Goal
+CompareEnd left span ops ids old new r =
+    Finish old new (rt.tree-NodeKind.Expr (rt.tree-Expr.Compare left ops ids)) span.0 span.1 r
+
+abbrev CompareCalls : rt.tree-NodeId → Operators → Nodes → Span → Goal
+CompareCalls left ops ids span old new r = (mid : Parser) × (z : Result Ops rt.error-ParseError) ×
+    Model-add_cmp_operators old mid ops z × Passed (λ u. Store ids (CompareEnd left span u) mid new r) r new mid z
+
+abbrev operators : Slice model.CmpOperator → Operators
+operators = slice model.CmpOperator-coded project.tree-CmpOperator
+
+abbrev pub Compare : Parser → Parser → rt.tree-NodeId → Operators → Nodes → Span → NativeStep → Type 0
+Compare old new left ops ids span r =
+    (s : model.Parser) (x : Word) (u : Slice model.CmpOperator) (v : Slice Word) (p : Count × Count) →
+    old ≡ project.parser-Parser s → left ≡ project.tree-NodeId x → ops ≡ operators u →
+    ids ≡ slice word_code project.tree-NodeId v → span ≡ range p → Agrees match_code hit (finish-compare s x u v p) r new
+
+abbrev comparators : (x : Word) (v : Slice Word) (p : Count × Count) (a : model.CmpOperatorList) →
+    Plan (Store (slice word_code project.tree-NodeId v) (CompareEnd (project.tree-NodeId x) (range p)
+        (project.tree-CmpOperatorList a)))
+unfolding Finish
+comparators x v p a =
+    write (slice word_code project.tree-NodeId v) v refl
+        (CompareEnd (project.tree-NodeId x) (range p) (project.tree-CmpOperatorList a)) (λ b.
+            let k = model.NodeKind-Expr-con (model.Expr-Compare-con x a b) in
+            (λ t. finish t k p.0 p.1, λ t old new r same h. h t k p.0 p.1 same refl refl refl))
+
+pub finish_compare_model : (old new : Parser) (left : rt.tree-NodeId) (ops : Operators)
+    (ids : Nodes) (span : Span) (r : NativeStep) →
+    CompareCalls left ops ids span old new r → Compare old new left ops ids span r
+unfolding Add Finish
+finish_compare_model old new left ops ids span r calls s x u v p same eq a b c =
+    let h = subst (λ P. P) (λ i. CompareCalls (eq i) (a i) (b i) (c i) old new r) calls in
+    let k = comparators x v p in
+    let tail = λ (o : Ops). Store (slice word_code project.tree-NodeId v)
+        (CompareEnd (project.tree-NodeId x) (range p) o) h.0 new r in
+    chain model.CmpOperatorList-coded match_code (λ o. (k o).0) project.tree-CmpOperatorList hit h.0 new r tail
+        (add-cmp-operators s u) h.1 (h.2 s u same refl) h.3 (λ o t at rest. (k o).1 t h.0 new r at rest)

@@ -2772,6 +2772,24 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("(refl, known.end-state)", term)
             self.assertNotIn("known.finish_solid", term)
 
+    def test_span_actions_distinguish_vector_reads_and_arena_updates(self):
+        names = ("parser/definition", "parser/expression")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_actions.spans(self.root, native_model.paths)
+        for name in names:
+            path = f"src/{name}.rt"
+            self.assertEqual(port_runtime.erase(name, (native_model.link.RATTLE / path).read_text()).split(),
+                             port_runtime.erase(name, (self.root / path).read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("known.borrow-add_list-5.new known.deref-4.result.now known.args.parts.now.type_params", proof)
+        self.assertIn("known.borrow-add_list-4.new known.args.decorators.now known.args.decorators.now", proof)
+        self.assertEqual(proof.count("known.add_cmp_operators-ops.ensures.model"), 3)
+        self.assertEqual(proof.count("change_list known.borrow-add_cmp_operators.new known.borrow-add_list.new"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertEqual(proof.count("known.finish_solid.ensures.model"), 1)
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()

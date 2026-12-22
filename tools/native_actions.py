@@ -1,7 +1,7 @@
-def allocations(fields, finish="known.finish_solid.ensures.model"):
+def allocations(fields, finish="known.finish_solid.ensures.model", initial="known.args.state.old"):
     def witness(failed):
         last = "(refl, known.end-state)" if failed else finish
-        state = "known.args.state.old"
+        state = initial
         actions = []
         derefs = 0
         for index, (label, items) in enumerate(fields, 1):
@@ -71,3 +71,35 @@ def select(branch, left, right):
           | inl way ↦ grind only (way.{left}.is, way.kind-is, known.finish_solid.ensures.model)
           | inr way ↦ grind only (way.{right}.is, way.kind-is, known.finish_solid.ensures.model)
         ]"""
+
+
+def spans(target, paths):
+    class_def = """fn finish_class(
+    state: &mut Parser,
+    parts: &ClassParts,
+    decorators: &[NodeId],
+    span: (usize, usize),
+) -> Step<NodeId>"""
+    facts = allocations((("bases", "parts.bases"), ("keywords", "parts.keywords"), ("body", "parts.body"),
+                         ("decorator_list", "decorators"), ("type_params", "parts.type_params")))
+    paths(target, "parser/definition", "finish_class", class_def, "SpanActions", "Class", "finish_class_model",
+          tuple(k for k in facts if k), ("state.old", "state.new", "parts.now", "decorators.now", "span"),
+          evidence=facts)
+    compare = """fn finish_compare(
+    state: &mut Parser,
+    left: NodeId,
+    ops: &[CmpOperator],
+    comparators: &[NodeId],
+    span: (usize, usize),
+) -> Step<NodeId>"""
+    first = "known.borrow-add_cmp_operators.new"
+    rest = allocations((("comparators", "comparators"),), "known.finish.ensures.model", first)
+    facts = {}
+    for label, term in {"-in_err-ops": "(refl, known.end-state)", **rest}.items():
+        variant = "err" if label == "-in_err-ops" else "ok"
+        path = f"known.in_{variant}-ops"
+        facts[label] = f"""({first}, {variant.title()} {path}.field-0,
+        grind only ({path}.is, known.add_cmp_operators-ops.ensures.model), {term})"""
+    paths(target, "parser/expression", "finish_compare", compare, "SpanActions", "Compare", "finish_compare_model",
+          tuple(k for k in facts if k), ("state.old", "state.new", "left", "ops.now", "comparators.now", "span"),
+          evidence=facts)

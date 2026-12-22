@@ -2026,6 +2026,13 @@ with the same target, iterator, body and alternative. The star flag
 selects `TryStar` or `Try` after allocating the body, handlers, alternative
 and final body in that order. Each allocation can stop the sequence.
 
+`linked/SpanActions.antt` follows the two helpers that take their
+start and end positions as a pair. `finish_class` stores bases, keywords,
+body, decorators and type parameters before computing the solid range.
+`finish_compare` stores the operators and comparators in separate
+buffers in the arena and uses the ordinary range. Both comparisons preserve the
+entire parser state on success and on allocation failure.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other
