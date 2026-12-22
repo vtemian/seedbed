@@ -1,0 +1,1 @@
+ /*🍐*/ class C {[]:T, [k?]:T; [k: string]:T; [k,U]:T; [...k]:T; [k]:T;}

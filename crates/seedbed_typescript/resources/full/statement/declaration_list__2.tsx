@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { for (using x of xs); }

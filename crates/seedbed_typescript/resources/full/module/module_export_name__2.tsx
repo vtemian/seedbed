@@ -1,0 +1,1 @@
+ /*🍐*/ import {default as d, '🍐' as 𐐀, #x as #y, type 'x' as V} from 'pkg';

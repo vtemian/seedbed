@@ -1,0 +1,1 @@
+const e = async <T,>(x: T) => <>{x}</>

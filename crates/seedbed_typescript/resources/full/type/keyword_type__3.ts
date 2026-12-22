@@ -1,0 +1,1 @@
+x as unique symbol | keyof A

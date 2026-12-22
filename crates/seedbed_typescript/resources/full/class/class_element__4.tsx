@@ -1,0 +1,1 @@
+ /*🍐*/ class C {declare x:T; declare m():T; accessor x:T; accessor #y = 0;}

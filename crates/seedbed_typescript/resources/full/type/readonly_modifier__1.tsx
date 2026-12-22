@@ -1,0 +1,1 @@
+type F = /*🍐*/ { -readonly [K in keyof T as Exclude<K, X>]+?: T[K] };

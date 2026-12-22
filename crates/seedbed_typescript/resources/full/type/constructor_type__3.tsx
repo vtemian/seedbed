@@ -1,0 +1,1 @@
+f<abstract new<T>(x:T)=>T>(x)

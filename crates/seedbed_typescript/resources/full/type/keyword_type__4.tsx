@@ -1,0 +1,1 @@
+x as T extends infer U extends A ? U : never

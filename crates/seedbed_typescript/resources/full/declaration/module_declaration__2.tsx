@@ -1,0 +1,1 @@
+ /*🍐*/ declare module 'pkg' { import A = B; export {A}; }

@@ -1,0 +1,1 @@
+ /*🍐*/ declare interface I<T> { readonly x?: T; (x:T): void; }

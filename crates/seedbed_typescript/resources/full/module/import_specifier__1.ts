@@ -1,0 +1,1 @@
+ /*🍐*/ import type {X, type Y} from 'm';

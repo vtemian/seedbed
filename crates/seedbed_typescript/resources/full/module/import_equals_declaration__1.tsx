@@ -1,0 +1,1 @@
+async function* f(){ /*🍐*/ import type T = require('m');}

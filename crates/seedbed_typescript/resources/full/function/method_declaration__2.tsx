@@ -1,0 +1,1 @@
+ /*🍐*/ class C {async *[k](){yield await f()} @d static async m<T>(x:T):Promise<T>{return x;}}

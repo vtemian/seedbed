@@ -1,0 +1,1 @@
+ /*🍐*/ export declare const enum E { A = 1 << 2, B = A | 1, C = A + 2 * 3, D = 2 ** 3 ** 4 }

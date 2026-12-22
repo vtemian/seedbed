@@ -1,0 +1,1 @@
+let x: /*🍐*/ { +readonly [K in A | B]-?: K; x:T, };

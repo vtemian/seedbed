@@ -1,0 +1,1 @@
+let x: /*🍐*/ { readonly [K in keyof T]?: T[K] };

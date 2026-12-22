@@ -1,0 +1,1 @@
+type Parts<S> = /*🍐*/ S extends `${infer H}/${infer R}` ? [H, ...Parts<R>] : [S];

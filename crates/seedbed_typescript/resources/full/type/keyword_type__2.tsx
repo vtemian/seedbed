@@ -1,0 +1,1 @@
+f<readonly A[], unique symbol>(x)

@@ -1,0 +1,1 @@
+let g = /*🍐*/ function*(){yield* xs;};

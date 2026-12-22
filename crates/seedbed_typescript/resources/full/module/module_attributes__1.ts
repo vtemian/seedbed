@@ -1,0 +1,1 @@
+ /*🍐*/ import X, {Y, Z as W,} from 'm' assert {type:'json'};

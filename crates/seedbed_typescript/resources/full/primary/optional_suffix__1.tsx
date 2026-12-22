@@ -1,0 +1,1 @@
+function f /*🍐*/ (@d[x]?: T, @d?.[x] y:T, public ...args: U[],);

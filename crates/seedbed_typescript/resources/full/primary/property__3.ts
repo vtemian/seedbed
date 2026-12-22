@@ -1,0 +1,1 @@
+let g = /*🍐*/ {get(){}, set(){}, get x(){return x;}, set x(v){x=v;}};

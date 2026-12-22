@@ -1,0 +1,1 @@
+f<{readonly x:T; m():U}>(x)

@@ -1,0 +1,1 @@
+type F = { /*🍐*/ get x(v:T):v is U /*🍐*/ }

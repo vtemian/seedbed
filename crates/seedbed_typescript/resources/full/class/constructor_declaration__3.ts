@@ -1,0 +1,1 @@
+ /*🍐*/ class C {'constr\u0075ctor'(){} 'constructor'<T>(){} ['constructor'](){} *constructor(){}}

@@ -1,0 +1,1 @@
+let x: /*🍐*/ function(this:T, new:U, ...V=, T=,);

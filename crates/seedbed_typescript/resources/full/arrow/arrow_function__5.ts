@@ -1,0 +1,1 @@
+const b = <T>(x: T) => x

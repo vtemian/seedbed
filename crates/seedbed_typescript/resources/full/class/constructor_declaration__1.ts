@@ -1,0 +1,1 @@
+let g = /*🍐*/ new (class C {constructor(){}})();

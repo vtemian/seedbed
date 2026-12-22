@@ -1,0 +1,1 @@
+let g = /*🍐*/ async x => await x;
