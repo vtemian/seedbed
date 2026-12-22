@@ -1894,7 +1894,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("quiet.Flat arena.now → result ≡ Ok false", linked)
         self.assertIn("quiet.Flat arena.now → result ≡ false", linked)
         self.assertIn("Quiet now.tokens.now → (now.run.open ≡ false)", proof.read_text())
-        self.assertIn("ensures model { checkempty.Check tokens.now arena.now result }", linked)
+        self.assertIn("ensures model { checkpass.Check tokens.now arena.now result }", linked)
         answers = self.lib.read_text()
         for path in ("-in_err-check_tokens", "-in_err-check_future_imports", ""):
             self.assertIn(f"check-check-returns{path}-clause-model-goal", answers)
@@ -1936,7 +1936,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("single.Checked tokens.now result", (self.root / "src/check.rt").read_text())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.parse-arena.ensures.formed"), 3)
-        self.assertEqual(proof.count("known.check.ensures.model"), 2)
+        self.assertEqual(proof.count("known.check.ensures.model.0"), 2)
         for module in modules:
             path = f"src/{module}.rt"
             initial = port_runtime.erase(module, (native_model.link.RATTLE / path).read_text())

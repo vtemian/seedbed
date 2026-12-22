@@ -30,29 +30,29 @@ classify rt.NonLogicalNewline = inl (refl, grind)
 classify rt.ByteOrderMark = inl (refl, grind)
 classify _ = inr refl
 
-abbrev Markers : Stream → Type 0
-Markers [] = Unit {0}
-Markers (t ∷ ts) = (t.kind ≡ rt.EndOfFile) × Markers ts
+abbrev pub Simple : Stream → Type 0
+Simple [] = Unit {0}
+Simple (t ∷ ts) = Plain t.kind × Simple ts
 
-single : (xs : Stream) → Marker xs → Markers xs
+single : (xs : Stream) → Marker xs → Simple xs
 single [] h = absurd h.1
-single (t ∷ []) h = (h.1, tt)
+single (t ∷ []) h = (grind only h.1, tt)
 single (_ ∷ _ ∷ _) h = absurd (grind only (h.0))
 
 extend : (t : rt.token-Token) (xs : Stream) → Plain t.kind → Quiet xs → Quiet (t ∷ xs)
 extend t xs first rest zero u eq = subst Plain {x = t.kind} {y = u.kind} (grind only eq) first
 extend t xs first rest (suc i) u eq = rest i u eq
 
-trivia : (xs : Stream) → Markers (filtered xs) → Quiet xs
+pub trivia : (xs : Stream) → Simple (filtered xs) → Quiet xs
 trivia [] _ = λ i t eq. absurd (grind only eq)
 trivia (t ∷ ts) all =
     let test = λ (b : Bool). cond b (Some t) None in
     elim (classify t.kind) [
       | inl skip ↦ extend t ts skip.1 (trivia ts
-          (subst Markers (filter_map-cons-none select t ts (ap test skip.0)) all))
+          (subst Simple (filter_map-cons-none select t ts (ap test skip.0)) all))
       | inr keep ↦
-          let h = subst Markers (filter_map-cons-some select t ts {b = t} (ap test keep)) all in
-          extend t ts (grind only h.0) (trivia ts h.1)
+          let h = subst Simple (filter_map-cons-some select t ts {b = t} (ap test keep)) all in
+          extend t ts h.0 (trivia ts h.1)
     ]
 
 abbrev pub Formed : Stream → Native → Type 0

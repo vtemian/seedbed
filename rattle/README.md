@@ -1679,6 +1679,15 @@ transfers token filtering to the specification and uses `check_correct`
 with the modeled 64-bit index width. It checks all three return paths
 of the native function, including the two early exits.
 
+`linked/CheckPass.antt` proves that both checkers accept a module
+whose only statement is `pass`. The filtered stream must consist of
+`KwPass`, `Newline` and EOF. The arena must contain the pass node and
+the module in that order, with the module as root and its one-element
+body pointing to node zero. The proof recovers the meaning of that
+tree and checks it against the specification. It works for arbitrary
+source bytes and spans. The parser must separately establish this
+arena layout for a given input.
+
 `linked/CheckedEmpty.antt` proves that public `parse_checked` succeeds
 whenever filtering leaves exactly one end marker. The tokens can include
 arbitrary comments, byte order marks and nonlogical newlines. The proof

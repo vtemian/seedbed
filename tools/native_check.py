@@ -38,7 +38,7 @@ def attach(target, paths):
     proof.write_text(link.replace_once(text, before, after))
     paths(target, "check", "check",
           "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
-          "CheckEmpty", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),
+          "CheckPass", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),
           ("tokens.now", "arena.now"))
 
 
@@ -78,7 +78,7 @@ def checked(target):
     args = "known.args.tokens.now _ known.parse-arena.result"
     formed = "known.parse-arena.ensures.formed"
     run = f"""checked {args} known.in_ok-arena.field-0 known.check.result
-    {formed} known.parse-arena.ensures.empty known.in_ok-arena.is known.check.ensures.model"""
+    {formed} known.parse-arena.ensures.empty known.in_ok-arena.is known.check.ensures.model.0"""
     proofs = {
         "-in_err-arena": f"no_parse_error {args} known.in_err-arena.field-0 {formed} known.in_err-arena.is",
         "-in_err-check": run + " (grind only known.in_err-check.is)",

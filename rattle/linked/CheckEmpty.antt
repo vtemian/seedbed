@@ -14,7 +14,7 @@ from ml.Proofs.Parser.Basic use seedbed_python-parser-View as View, tree_view, V
 from ml.Proofs.Parser.Bridge use spec_src, spec_tok, slice, Means
 from ml.Proofs.Parser.ListFile use module_means
 from ml.SeedbedPython.FunsPart024 use check
-from ml.Spec.Actions use Spec-Node-module, Spec-is_significant
+from ml.Spec.Actions use Spec-Node, Spec-Node-module, Spec-is_significant
 from ml.Spec.Checks use Spec-CheckError, Spec-check
 from ml.Spec.Peg use Spec-Tok, Spec-Tok-coded
 use ml.SeedbedPython.Types as model
@@ -84,11 +84,11 @@ meaning t h =
 abbrev pub Marker : List rt.token-Token → Type 0
 Marker xs = (length xs ≡ 1) × Has xs 0 rt.EndOfFile
 
-abbrev NoError : Bytes → LeanList Spec-Tok → Type 0
-NoError src ts = Spec-check (spec_src src) ts (Spec-Node-module nil) ≡ Option-none-con
+abbrev pub NoError : Bytes → LeanList Spec-Node → LeanList Spec-Tok → Type 0
+NoError src ns ts = Spec-check (spec_src src) ts (Spec-Node-module ns) ≡ Option-none-con
 
 accept : (src : Bytes) (xs : Items) → Marker (view xs) →
-    NoError src (List-map ⦃cβ = Spec-Tok-coded⦄ spec_tok xs)
+    NoError src nil (List-map ⦃cβ = Spec-Tok-coded⦄ spec_tok xs)
 accept _ nil h = absurd h.1
 accept _ (cons _ (cons _ _)) h = absurd (grind only (h.0))
 accept src (cons t nil) h =
@@ -98,17 +98,17 @@ accept src (cons t nil) h =
 abbrev pub Passed : Bytes → Tokens → Tree → Type 0
 Passed src ts t = check src ts t ≡ returned ⦃cα = code (PUnit-coded {0})⦄ (success Unit-unit)
 
-passed : (src : Bytes) (ts : Tokens) (t : Tree) → Module (tree_view t) t.root →
-    NoError src (sig_toks ts) → Passed src ts t
-passed src ts t hm clear =
+pub passed : (src : Bytes) (ts : Tokens) (t : Tree) (ns : LeanList Spec-Node) →
+    Means (tree_view t) t.root (Spec-Node-module ns) → NoError src ns (sig_toks ts) → Passed src ts t
+passed src ts t ns hm clear =
     let bound : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
     let h = Nat-le_of_ble-eq_true (suc Aeneas-Std-U32-max) Usize-max (ble_of_le bound) in
-    let P = Eqᵖ (Maybe Spec-CheckError) (Spec-check (spec_src src) (sig_toks ts) (Spec-Node-module nil))
+    let P = Eqᵖ (Maybe Spec-CheckError) (Spec-check (spec_src src) (sig_toks ts) (Spec-Node-module ns))
         Option-none-con in
     let bad = Notᵖ P in
     let c = code (PUnit-coded {0}) in
     let r = complete c (check src ts t) (CheckResultᵖ bad)
-        (check_correct (record { out = h.out }) src ts t nil hm) in
+        (check_correct (record { out = h.out }) src ts t ns hm) in
     let E = Eqᵖ (Returned (PUnit {0}) model.ParseError) r.0 (success Unit-unit) in
     let ok = ↔ᵖ_mpr E (Notᵖ bad) (∧ᵖ_left (Iffᵖ E (Notᵖ bad)) _ r.2)
         (¬ᵖ_intro bad (λ no. ¬ᵖ_elim P no (≡ᵖ_intro _ _ _ clear))) in
@@ -130,5 +130,5 @@ check_model xs a out quiet q marker empty =
         let eq = List-filter-map model.Token model.Token-coded Spec-Tok Spec-Tok-coded spec_tok
             Spec-is_significant (source ts) in
         let single = subst Marker (ap filtered same ∙ commutes (source ts)) marker in
-        passed src ts t (meaning t (subst Empty arena empty))
-            (subst (NoError src) (sym eq) (accept src (filter (source ts)) single)))
+        passed src ts t nil (meaning t (subst Empty arena empty))
+            (subst (NoError src nil) (sym eq) (accept src (filter (source ts)) single)))
