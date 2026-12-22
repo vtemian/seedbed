@@ -2303,6 +2303,10 @@ member lists. [TypeDeclarationGrowth](specs/TypeDeclarationGrowth.antt)
 uses them in interfaces and mapped types. Dropping the bound before the
 remapped key failed verification.
 
+[DeclarationGrowth](specs/DeclarationGrowth.antt) connects modifiers to each
+declaration, including enum members and nested namespaces. Starting the
+namespace block before its name broke verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
