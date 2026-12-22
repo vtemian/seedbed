@@ -25,6 +25,8 @@ import Spec.TypeScript.Full.CheckGeneric
 import Spec.TypeScript.Full.CheckAngleList
 import Spec.TypeScript.Full.CheckTuple
 import Spec.TypeScript.Full.CheckTypeContext
+import Spec.TypeScript.Full.CheckPredicate
+import Spec.TypeScript.Full.CheckIndex
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -46,6 +48,7 @@ def syntaxChecks : List SyntaxCheck :=
     overloadChecks ++
     genericChecks ++ angleListChecks ++
     tupleChecks ++ typeContextChecks ++
+    predicateChecks ++ indexChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=
