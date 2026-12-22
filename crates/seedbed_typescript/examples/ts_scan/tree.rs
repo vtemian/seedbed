@@ -73,6 +73,38 @@ fn identifier_value(src: &[u8], span: Span) -> io::Result<String> {
     quote(&value)
 }
 
+fn numeric_flags(src: &[u8], span: Span) -> io::Result<u16> {
+    let Ok(Some(number)) = scan_numeric_literal(src, span.start) else {
+        return Err(io::ErrorKind::InvalidData.into());
+    };
+    if number.bigint || number.stop != span.stop {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut flags = match number.radix {
+        Radix::Decimal => 0,
+        Radix::Hex => 64,
+        Radix::Binary => 128,
+        Radix::Octal => 256,
+    };
+    if number.exponent.is_some() {
+        flags |= 16;
+    }
+    if number.separated {
+        flags |= 512;
+    }
+    Ok(flags)
+}
+
+fn string_units(src: &[u8], span: Span) -> io::Result<(String, bool)> {
+    let Ok(Some(literal)) = scan_string_literal(src, span.start) else {
+        return Err(io::ErrorKind::InvalidData.into());
+    };
+    if literal.span.start != span.start || literal.span.stop != span.stop {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok((super::string_value(src, &literal)?, literal.flags.braced))
+}
+
 impl Fields<'_> {
     fn spelling(&self, span: Span) -> io::Result<String> {
         let text = spelling(self.src, span)?;
@@ -86,38 +118,14 @@ impl Fields<'_> {
     }
 
     fn number(&self, span: Span) -> io::Result<String> {
-        let Ok(Some(number)) = scan_numeric_literal(self.src, span.start) else {
-            return Err(io::ErrorKind::InvalidData.into());
-        };
-        if number.bigint || number.stop != span.stop {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        let mut flags = match number.radix {
-            Radix::Decimal => 0,
-            Radix::Hex => 64,
-            Radix::Binary => 128,
-            Radix::Octal => 256,
-        };
-        if number.exponent.is_some() {
-            flags |= 16;
-        }
-        if number.separated {
-            flags |= 512;
-        }
+        let flags = numeric_flags(self.src, span)?;
         let text = self.spelling(span)?;
         Ok(format!(r#"{text},["numericLiteralFlags",{flags}]"#))
     }
 
     fn string(&self, span: Span) -> io::Result<String> {
-        let Ok(Some(literal)) = scan_string_literal(self.src, span.start) else {
-            return Err(io::ErrorKind::InvalidData.into());
-        };
-        if literal.span.start != span.start || literal.span.stop != span.stop {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
+        let (value, extended) = string_units(self.src, span)?;
         let text = self.spelling(span)?;
-        let value = super::string_value(self.src, &literal)?;
-        let extended = literal.flags.braced;
         Ok(format!(
             r#"{text},["value",[{value}]],["singleQuote",null],["hasExtendedUnicodeEscape",{extended}]"#
         ))
