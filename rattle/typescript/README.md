@@ -11,14 +11,22 @@ output, the implemented parser returns that output if and only if the
 [operational grammar](specs/File.antt) derives it. The comparison includes all
 node rows or the first diagnostic. The grammar uses the parser's 256-level
 depth limit. Its recursive agreement proof covers all 54 linked goals.
-For ordinary results, this equivalence also holds with the depth limit
-unspecified. A depth error rules out an ordinary result at any
-smaller or equal cap.
+For ordinary results, equality with the parser’s output is equivalent to
+an ordinary derivation at some finite limit. A depth error rules out an
+ordinary result at any smaller or equal limit.
 
-Rust/Lean parity remains open. This result leaves the language coverage of
-the grammar, contextual scanner correspondence
-and per-production tree semantics to check separately. Known
-compiler differences appear below. Use trusted inputs only.
+Checked success also requires a unique recursive tree, the consumed EOF
+and statement runs for the same body at every budget of at least 256.
+Ordinary refusal requires a stable grammar error or a failed tree check.
+Every ordinary lookahead agrees with selection from a raw scan at the
+actual restart offset, even inside a previously scanned token.
+
+Rust/Lean parity remains open. The raw parser still needs to establish
+the recursive tree before checking. The nested view distinguishes ordered
+children and binary operand roles. It does not label every production’s
+fields. Coverage of the language and contextual rescan rules relative to
+TypeScript 5.9.3 remains a separate question. Known compiler differences
+appear below. Use trusted inputs only.
 
 ## Reproduce
 
@@ -116,7 +124,9 @@ Ten further cases combine markers with identifier statements and earlier
 scanner errors. Before both changes, the verified binary disagreed on 14
 of the 27 first-diagnostic or tree comparisons.
 
-The last full verified run below is at `b574c96d`. All 28 Rattle unit tests passed.
+The last full verified run below is at `56749d22`. All 28 Rattle unit tests passed
+on a separate run with the Bazel test result cache disabled. The executable hashes
+match `b574c96d` after the changes to contracts and proofs.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
@@ -2095,14 +2105,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `b574c96d` matched 10 of 18, outside the table above.
+The verified build at `56749d22` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `b574c96d` matched 23 of 30, including all
+The verified build at `56749d22` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2112,7 +2122,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `b574c96d` matched 212 of 224 first diagnostics.
+The verified build at `56749d22` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -2367,11 +2377,11 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.567 | 23.471 | 1.213 | 22.478 | 48.020 | 362.798 |
-| 2 | 9.726 | 20.313 | 1.252 | 22.773 | 50.022 | 404.701 |
+| 1 | 8.297 | 18.916 | 1.165 | 20.059 | 38.420 | 284.602 |
+| 2 | 8.246 | 18.946 | 1.167 | 20.159 | 38.974 | 291.853 |
 
-For `b574c96d` the first run varied from 256.29 to 472.61 ms for
-TypeScript and 20.44 to 25.39 ms for Rattle checked parsing. The two
+For `56749d22` the first run varied from 265.29 to 305.20 ms for
+TypeScript and 19.97 to 20.37 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
