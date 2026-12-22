@@ -27,10 +27,10 @@ scanned token.
 Rust/Lean parity remains open. The stability proof starts from an
 ordinary derivation. It leaves open whether every input gets an ordinary
 grammar answer at some finite budget. The nested view distinguishes
-ordered children and binary operand roles. It does not label every
-production’s fields. Language coverage and contextual rescanning relative
-to TypeScript 5.9.3 remain separate questions. Known compiler differences
-appear below. Use trusted inputs only.
+ordered children, binary operand roles and the fields of top-level
+classic `for` statements. Other field roles remain open. Language coverage
+and contextual rescanning relative to TypeScript 5.9.3 remain separate
+questions. Known compiler differences appear below. Use trusted inputs only.
 
 ## Reproduce
 
@@ -2484,9 +2484,15 @@ of at least 256 and agrees with it on every successful run at any budget.
 The checked parser additionally requires `Well` for the source length.
 The converse for arbitrary arrays also requires equality to the encoding.
 Consequently an array that encodes no tree cannot be a successful result.
-These actions distinguish statement boundaries and the order of every
-child. Optional child roles inside statements still require
-production-specific results.
+The [document](specs/FileFields.antt) required by both postconditions
+starts scanning at zero, checks the start of every top-level statement
+from the preceding end, and observes EOF from the final statement's end.
+[LoopDispatch](specs/LoopDispatch.antt) proves that a statement of kind
+249, 250 or 251 must come from the iteration rule. Including 252 failed.
+For every top-level statement of kind 249 the document requires a unique
+assignment of its children to the classic loop fields. Restarting at
+zero for each loop broke the proof. Nested occurrences still need a
+corresponding guarantee in the file result.
 
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
