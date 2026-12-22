@@ -72,6 +72,7 @@ pub mod BindingRules
 pub mod ParameterRules
 pub mod ParameterLists
 pub mod ConstraintRules
+pub mod GenericRules
 pub mod Signatures
 pub mod Declarations
 pub mod Methods
@@ -206,4 +207,5 @@ pub mod BindingReplay
 pub mod ParameterReplay
 pub mod ParameterListReplay
 pub mod ConstraintReplay
+pub mod GenericReplay
 pub mod Induction

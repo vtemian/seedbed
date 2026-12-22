@@ -668,6 +668,11 @@ It retains the temporary node list, the restored outer list and the
 append result. Losing the unary operand before a failed exponent
 broke replay.
 
+[GenericReplay](specs/GenericReplay.antt) covers `type-parameters`.
+It preserves modifier lookahead, names, constraints, defaults and the
+first error. Replacing the list's calls with its completed prefix on
+a constraint or default error broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

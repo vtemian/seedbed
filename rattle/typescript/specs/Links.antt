@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use GenericPrefixCalls, GenericListCalls
 pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use ConstraintValueCalls, AfterCalls, ExpressionConstraintCalls
 pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use BoundCalls, GenericTailCalls
 pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use ParameterPrefixCalls, ParametersCalls, IndexSignatureCalls
@@ -679,19 +680,6 @@ MembersCalls (methods.close-members pre _ _) = MemberPrefixCalls pre
 abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → methods.TypeBody a b r → Calls
 TypeBodyCalls (methods.missing-open _) = empty
 TypeBodyCalls (methods.opened _ members) = MembersCalls members
-
-abbrev pub GenericPrefixCalls : {mode : Bool} {a b : Parser} → sigs.GenericListPrefix mode a b → Calls
-GenericPrefixCalls (sigs.open-list _) = empty
-GenericPrefixCalls (sigs.next-parameter pre item _ _) =
-    both (GenericPrefixCalls pre) (GenericTailCalls item.4)
-
-abbrev pub GenericListCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.GenericList mode a b r → Calls
-GenericListCalls (sigs.no-angles _ _) = empty
-GenericListCalls (sigs.head-error pre _ _) = GenericPrefixCalls pre
-GenericListCalls (sigs.tail-error pre _ _ tail) = both (GenericPrefixCalls pre) (GenericTailCalls tail)
-GenericListCalls (sigs.stalled-list pre item _ _ _) = both (GenericPrefixCalls pre) (GenericTailCalls item.4)
-GenericListCalls (sigs.closed-list pre _ _) = GenericPrefixCalls pre
-GenericListCalls (sigs.last-parameter pre item _ _) = both (GenericPrefixCalls pre) (GenericTailCalls item.4)
 
 abbrev pub MappingCalls : {a x : Parser} → methods.Mapping a x → Calls
 MappingCalls d = MappedParameterCalls d.6
