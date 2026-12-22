@@ -92,3 +92,7 @@ content _ p _ _ _ _ (text {i} l _ a x eq) (text {pos = j} {x = y} u _ b z et) =
     let pos = start {j = j} a (rw end b) in
     let reset = move.reset {a = p} {c = y} {i = i} x (rw end z) in
     grind only (pos, reset, eq, et)
+
+pub forward : {s : List ℕ} {a i : ℕ} {e : Option Diagnostic} → TextRun s a i e → a ≤ i
+forward initial = grind
+forward (extend pre _ _ _) = grind only (forward pre)
