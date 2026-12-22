@@ -846,6 +846,49 @@ private def arrowCases : IO (Array Json) := do
       cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("miss", .bool true)])
   return cases
 
+private def callableCases : IO (Array Json) := do
+  let mut cases := #[]
+  let declarations := ["function f(){}", "function* g(){yield;yield x;yield* xs;}",
+    "async function f(x:T):Promise<T>{return await x;}", "async function* g(){yield await x;}",
+    "export default function(){}", "export default async function*<T>(){}",
+    "declare function f(x:T):T;", "export declare function g():void;",
+    "function f():T", "function f()\n{}", "function f<T>(x:T):x is T;",
+    "function f({x}, y=1) {return x;}", "function 𐐀 /*🍐*/ (x=1, ...xs:T[]){}",
+    "export function f<T>(x:T):x is T {return true;}",
+    "interface I {get x():T {return x;} set y(v)\n{}}", "type A = {get x(){} set x(v){}};"]
+  let values := ["function(){}", "function f(x = 1) {return x;}", "function* g() {yield 1;}",
+    "async function a(){return await x;}", "async function* g<T>(x:T) {yield await x;}",
+    "(function(){})()", "function<T>(x:T):T{return x;}", "function*(){yield* xs;}",
+    "{get(){}, set(){}, get x(){return x;}, set x(v){x=v;}}",
+    "{async *[k](){yield await x;}}", "{*g(){},async f(){},m?<T>(x:T):T{return x;}}",
+    "{readonly x:1,public y,async z(){}}", "{get x<T>():T{}, set y(v):T{}}",
+    "{async get x(){return 1;}}", "{x, y:1, z=2, ...rest,}", "{set [k](v){}, get [k](){}}"]
+  let inner := ["function f(x=1){}", "function* g(x:T){yield x;}", "async function h(){await x;}",
+    "async function* g<T>(x:T){yield await x;}"]
+  let outer := "async function* outer(){"
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("callable." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let nested := root.enter (.functionBody .asyncGenerator)
+    for (before, after, ctx, value, tests) in
+        [("", "", root, false, declarations.map (·, 0) ++ [("function (){}", 1003), ("function f() 1", 1005)]),
+         ("let g =", ";", root, true, values.map (·, 0) ++ [("function f()", 1005)]),
+         (outer, "}", nested, false, inner.map (·, 0)),
+         (outer ++ "let g =", ";}", nested, true, (inner ++ ["{m(x){return x;}}"]).map (·, 0))] do
+      for (input, code) in tests do
+        let name := s!"callable{cases.size}.{ext}"
+        let row ← markedCase name before input after code fun src =>
+          let run := Initial.run grammar src (ranks.fuel src)
+          if value then run .assignment_expression ctx else run .declaration ctx
+        cases := cases.push (row.setObjVal! "nested" (toJson (before.startsWith outer)))
+    let name := s!"callable{cases.size}.{ext}"
+    let text := "async\nfunction f(){}"
+    let src := Spec.Lexical.utf8_text text
+    let .fail .miss := Initial.run grammar src (ranks.fuel src) .declaration root 0
+      | throw (IO.userError s!"Expected separated async in {text}")
+    cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("miss", .bool true)])
+  return cases
+
 private def inferConstraints : List (String × Nat) :=
   [("\nextends A", 0), ("\nex\\u0074ends A", 1260), ("\nextends n\\u0075mber", 1260),
    ("\nextends typeof", 1003), ("\nextends B.", 1003), ("\nextends T[K", 1005),
@@ -1913,6 +1956,7 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("jsdocChecks", .arr (← jsdocCheckCases)), ("arrows", .arr (← arrowCases)),
+    ("callables", .arr (← callableCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
