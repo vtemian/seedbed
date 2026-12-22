@@ -6,7 +6,15 @@ inductive FunctionKind where
   | ordinary | generator | asyncFunction | asyncGenerator
   deriving DecidableEq, Repr
 
+def FunctionKind.isAsync (kind : FunctionKind) : Bool :=
+  kind == .asyncFunction || kind == .asyncGenerator
+
+def FunctionKind.isGenerator (kind : FunctionKind) : Bool :=
+  kind == .generator || kind == .asyncGenerator
+
 inductive Scope where
+  | functionHead (exported : Option Bool) (isAsync : Bool)
+  | functionName (kind : FunctionKind)
   | parameters (kind : FunctionKind)
   | indexParameters | parameterModifiers | parameterBinding | typeParameterModifiers
   | functionBody (kind : FunctionKind)
@@ -19,11 +27,14 @@ inductive Scope where
   deriving DecidableEq, Repr
 
 private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) : ContextFlags :=
-  { flags with
-    yieldContext := kind == .generator || kind == .asyncGenerator
-    awaitContext := kind == .asyncFunction || kind == .asyncGenerator }
+  { flags with yieldContext := kind.isGenerator, awaitContext := kind.isAsync
+               functionExport := none, asyncModifier := false }
 
 def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
+  | .functionHead exported isAsync => { f with functionExport := exported, asyncModifier := isAsync }
+  | .functionName kind =>
+    { f with yieldContext := f.yieldContext || kind.isGenerator
+             awaitContext := f.awaitContext || kind.isAsync }
   | .parameters kind =>
     { f.signature kind with parameterOuterAwait := f.awaitContext, allowArrowReturn := true }
   | .indexParameters => { f with parameterOuterAwait := false }
@@ -122,6 +133,22 @@ theorem Context.enter_parameterModifiers (ctx : Context) (kind : FunctionKind) :
     modifiers.flags.yieldContext = parameters.flags.yieldContext ∧
     modifiers.flags.topLevel = ctx.flags.topLevel :=
   ⟨rfl, rfl, rfl⟩
+
+theorem Context.enter_functionHead (ctx : Context) (exported : Option Bool) (isAsync : Bool)
+    (kind : FunctionKind) :
+    let head := ctx.enter (.functionHead exported isAsync)
+    head.flags.awaitContext = ctx.flags.awaitContext ∧
+    head.flags.yieldContext = ctx.flags.yieldContext ∧
+    head.enter (.parameters kind) = ctx.enter (.parameters kind) ∧
+    head.enter (.functionBody kind) = ctx.enter (.functionBody kind) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+theorem Context.enter_functionName (ctx : Context) (kind : FunctionKind) :
+    let name := ctx.enter (.functionName kind)
+    let args := ctx.enter (.parameters kind)
+    name.flags.yieldContext = (ctx.flags.yieldContext || args.flags.yieldContext) ∧
+    name.flags.awaitContext = (ctx.flags.awaitContext || args.flags.awaitContext) :=
+  ⟨rfl, rfl⟩
 
 theorem Context.enter_parameterBinding (ctx : Context) (kind : FunctionKind) :
     let binding := (ctx.enter (.parameters kind)).enter .parameterBinding

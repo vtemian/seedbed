@@ -17,6 +17,17 @@ example : yieldAwait (outerGenerator.enter (.functionBody .asyncFunction)) = (fa
 example : yieldAwait (outerGenerator.enter (.conciseArrow false)) = (false, false) := by decide +kernel
 example : yieldAwait (outerGenerator.enter (.conciseArrow true)) = (false, true) := by decide +kernel
 
+example : let head := (Context.root .tsx).enter (.functionHead (some true) true)
+    let params := (head.enter .exportBody).enter (.parameters .ordinary)
+    head.flags.asyncModifier && head.flags.functionExport == some true &&
+    yieldAwait head == (false, false) && yieldAwait params == (false, false) &&
+    yieldAwait (params.enter .parameterModifiers) == (false, true) &&
+    params.flags.functionExport.isNone && !params.flags.asyncModifier := by decide +kernel
+
+example : let gen := (Context.root .ts).enter (.functionBody .generator)
+    yieldAwait (gen.enter (.functionName .asyncFunction)) = (true, true) ∧
+    yieldAwait (gen.enter (.parameters .asyncFunction)) = (false, true) := by decide +kernel
+
 example : let params := (Context.root .ts).enter (.parameters .asyncFunction)
     yieldAwait (params.enter .parameterModifiers) = (false, false) ∧
     yieldAwait (params.enter .parameterBinding) = (false, true) ∧
