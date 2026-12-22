@@ -31,10 +31,12 @@ import { typeContextCases } from './cases_typeContext.mjs'
 import { predicateCases } from './cases_predicate.mjs'
 import { indexCases } from './cases_index.mjs'
 import { typeOperatorCases } from './cases_typeOperator.mjs'
+import { placementCases } from './cases_placement.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...placementCases,
   ...typeOperatorCases,
   ...indexCases,
   ...predicateCases,

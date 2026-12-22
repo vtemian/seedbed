@@ -35,13 +35,6 @@ import_clause_check.type_alias
 import_clause_check.type_default
 import_clause_check.type_export
 import_clause_check.type_import
-module_placement.assignment
-module_placement.default
-module_placement.export
-module_placement.import
-module_placement.keyword
-module_placement.module
-module_placement.namespace
 namespace_check.assignment
 namespace_check.declaration
 namespace_check.default
