@@ -48,14 +48,16 @@ def declarationLead {r} : Body r Token :=
     (.seq (tok .kwGlobal) (.choice (tok .leftBrace) (.choice (tok .identifier) (tok .kwExport))))
   let imported : Body r Token := .map Prod.fst
     (.seq (tok .kwImport) (.guard (fun _ t => staticImportStart t) (.peek .normal)))
-  .choice named (.choice declared (.choice exported
-    (.choice enumeration (.choice space (.choice augmentation (.choice imported variableLead))))))
+  .choice (tok .kwFunction) (.choice named (.choice declared (.choice exported
+    (.choice enumeration (.choice space (.choice augmentation (.choice imported variableLead)))))))
 
 def declarationStart {r} : Body r Unit :=
   .look (.choice (tok .at) (.map Prod.snd (.seq (.many declarationPrefix) declarationLead)))
 
-def declarationWorker {r} : Body r Node :=
-  .choice (.choice (.ref .type_alias_declaration) (.ref .interface_declaration))
+def declarationWorker {r} (exported : Option Bool) (isAsync : Bool) : Body r Node :=
+  let functionPart : Body r Node := .map Prod.snd (.seq (nextKind .kwFunction)
+    (.within (.functionHead exported isAsync) (.ref .function_declaration)))
+  .choice (.choice functionPart (.choice (.ref .type_alias_declaration) (.ref .interface_declaration)))
     (.choice (.choice (.ref .enum_declaration) (.ref .module_declaration))
       (.choice (.choice (.ref .import_equals_declaration) (.ref .import_declaration))
         (.choice (.choice (.ref .export_default) (.ref .export_assignment))
@@ -66,6 +68,8 @@ def ambientModifier : Node → Node
   | .mk span kind fields flags => .mk span kind fields { flags with ambient := true }
 
 def declarationModifiers (mods : Items Node) : Node → Node
+  | .mk span .functionDeclaration (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .functionDeclaration (.optionalMany (some mods) fs) flags
   | .mk span .variableStatement (.optionalMany _ fs) flags =>
     .mk (modifiedSpan mods span) .variableStatement (.optionalMany (some mods) fs) flags
   | .mk span .typeAliasDeclaration (.optionalMany _ fs) flags =>
@@ -93,17 +97,21 @@ def exportModifier (ms : Items Node) : Option Bool :=
     some (ms.values.any (fun n => n.kind == .defaultKeyword))
   else none
 
-def modifiedDeclaration {r} (exported : Option Bool) (ambient : Bool) : Body r Node :=
+def modifiedDeclaration {r} (exported : Option Bool) (ambient isAsync : Bool) : Body r Node :=
   let mods : Body r (Items Node) := .guard (fun _ ms =>
-    exportModifier ms == exported &&
-    (ms.values.any fun n => n.kind == .declareKeyword) == ambient) modifierGroups
-  let worker : Body r Node := if ambient then .within .ambient declarationWorker else declarationWorker
+    (exportModifier ms == exported &&
+      (ms.values.any fun n => n.kind == .declareKeyword) == ambient) &&
+      (ms.values.any fun n => n.kind == .asyncKeyword) == isAsync) modifierGroups
+  let plain : Body r Node := declarationWorker exported isAsync
+  let worker : Body r Node := if ambient then .within .ambient plain else plain
   .map (fun (ms, n) =>
     let applied := if ambient then { ms with values := ms.values.map ambientModifier } else ms
     declarationModifiers applied n) (.seq mods (.cut worker))
 
 def modifiedStatement {r} (exported : Option Bool) : Body r Node :=
-  .choice (modifiedDeclaration exported false) (modifiedDeclaration exported true)
+  let pick (ambient : Bool) : Body r Node :=
+    .choice (modifiedDeclaration exported ambient false) (modifiedDeclaration exported ambient true)
+  .choice (pick false) (pick true)
 
 def exportedDeclaration : Body .exported_declaration Node :=
   .choice (.tag ⟨"default", by decide⟩ (modifiedStatement (some true)))
@@ -111,6 +119,6 @@ def exportedDeclaration : Body .exported_declaration Node :=
 
 def declaration : Body .declaration Node :=
   .tag ⟨"statement", by decide⟩ (.map Prod.snd (.seq declarationStart
-    (.choice (.ref .exported_declaration) (.choice declarationWorker (modifiedStatement none)))))
+    (.choice (.ref .exported_declaration) (.choice (declarationWorker none false) (modifiedStatement none)))))
 
 end Spec.TypeScript.Full

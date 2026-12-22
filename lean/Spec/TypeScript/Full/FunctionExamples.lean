@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.Grammar
+import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.Traversal
 
 namespace Spec.TypeScript.Full.FunctionExamples
@@ -50,6 +51,29 @@ example : (match expr "async function(x=1){}" with
         .numericLiteral, .block] &&
       n.preorder.map (·.flags.awaitContext) == [false, false, true, true, true, true] &&
       tr.marks.contains ⟨.initializer, "equal", 16, 18⟩
+    | _ => false) = true := by decide +kernel
+
+private def dispatch (text : String) : Initial.Reply Node :=
+  run grammar (ascii text) 64 .declaration (.root .ts) 0
+
+example : (match dispatch "export default async function*(){}" with
+    | .hit n 34 tr =>
+      n.kind == .functionDeclaration && n.span == ⟨0, 34⟩ && n.explicitModule &&
+      n.children.map Node.kind == [.exportKeyword, .defaultKeyword, .asyncKeyword,
+        .asteriskToken, .block] &&
+      tr.marks.contains ⟨.exported_declaration, "default", 0, 34⟩ &&
+      tr.marks.contains ⟨.function_declaration, "async_generator", 20, 34⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match dispatch "declare function f():T;" with
+    | .hit n 23 tr =>
+      n.kind == .functionDeclaration && !n.explicitModule && n.preorder.all (·.flags.ambient) &&
+      n.children.map Node.kind == [.declareKeyword, .identifier, .typeReference] &&
+      tr.marks.contains ⟨.terminator, "explicit", 22, 23⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match dispatch "async\nfunction f(){}" with
+    | .fail .miss => true
     | _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.FunctionExamples
