@@ -53,9 +53,9 @@ private theorem jsdocPathSuffix_hit {tail : Option Unit}
     · simp [extended] at hs
     · rw [jsdocPathBoundary_result] at hm
       split at hm
-      · contradiction
-      · split at hm <;> contradiction
-  | some unit =>
+      · cases hm
+      · split at hm <;> cases hm
+  | some _ =>
     obtain ⟨q, first, _, hh, _, hb, rfl⟩ := eval_suffix_some.mp hit
     rw [jsdocPathBoundary_result] at hb
     split at hb
