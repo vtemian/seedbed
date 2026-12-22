@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.Rules.LiteralType
 import Spec.TypeScript.Full.Rules.TypeArguments
+import Spec.TypeScript.Lookahead
 
 namespace Spec.TypeScript.Full
 
@@ -91,11 +92,38 @@ def arrayTypeTail : Body .postfix_type TypeBracket :=
   .tag ⟨"array", by decide⟩ (.map (fun (_, t) => ⟨none, t.span.stop⟩)
     (.seq (postfixToken .leftBracket) typeBracketClose))
 
-def postfixTypeTail : Body .postfix_type TypeBracket :=
+def typeBracketTail : Body .postfix_type TypeBracket :=
   .choice indexedTypeTail arrayTypeTail
 
+inductive TypeSuffix where
+  | bracket (b : TypeBracket)
+  | nullable (stop : Nat)
+  | nonNullable (stop : Nat)
+
+def TypeSuffix.stop : TypeSuffix → Nat
+  | .bracket b => b.stop
+  | .nullable p | .nonNullable p => p
+
+def TypeSuffix.build (ctx : Initial.Context) (head : Node) : TypeSuffix → Node
+  | .bracket b => b.build ctx head
+  | .nullable p => Node.inContext ctx ⟨head.span.start, p⟩ .jSDocNullableType
+      (.child head (.flag true .nil))
+  | .nonNullable p => Node.inContext ctx ⟨head.span.start, p⟩ .jSDocNonNullableType
+      (.child head (.flag true .nil))
+
+def nonNullableTail : Body .postfix_type TypeSuffix :=
+  .tag ⟨"non_nullable", by decide⟩
+    (.map (fun t => .nonNullable t.span.stop) (postfixToken .bang))
+
+def nullableTail : Body .postfix_type TypeSuffix :=
+  .tag ⟨"nullable", by decide⟩ (.map (fun (t, _) => .nullable t.span.stop)
+    (.seq (postfixToken .question) (.negative typeAhead)))
+
+def postfixTypeTail : Body .postfix_type TypeSuffix :=
+  .choice (.map .bracket typeBracketTail) (.choice nonNullableTail nullableTail)
+
 def postfixType : Body .postfix_type Node :=
-  .mapWithContext (fun ctx (head, rest) => rest.foldl (TypeBracket.build ctx) head)
+  .mapWithContext (fun ctx (head, rest) => rest.foldl (TypeSuffix.build ctx) head)
     (.seq (.tag ⟨"primary", by decide⟩ (.ref .primary_type)) (.many postfixTypeTail))
 
 inductive TypeSeries where

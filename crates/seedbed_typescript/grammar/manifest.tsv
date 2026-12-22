@@ -347,8 +347,8 @@ parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
 postfix_type.array	ts,tsx	45	full	many:guard:normal.leftBracket,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
 postfix_type.indexed	ts,tsx	45	full	many:guard:normal.leftBracket,many:look:normal.leftParen,many:look:many:attempt:normal.leftParen,many:look:attempt:guard:normal.peek,many:look:attempt:look:normal.minus,many:look:attempt:look:normal.numberAhead,many:look:normal.malformedToken,many:guard:normal.peek,many:look:normal.minus,many:look:normal.numberAhead,many:cut:type,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
-postfix_type.non_nullable	ts,tsx	52	pending	-
-postfix_type.nullable	ts,tsx	52	pending	-
+postfix_type.non_nullable	ts,tsx	52	full	many:guard:normal.bang
+postfix_type.nullable	ts,tsx	52	full	many:guard:normal.question,many:guard:look:attempt:look:normal.leftParen,many:guard:look:attempt:look:many:attempt:normal.leftParen,many:guard:look:attempt:look:attempt:guard:normal.peek,many:guard:look:attempt:look:attempt:look:normal.minus,many:guard:look:attempt:look:attempt:look:normal.numberAhead,many:guard:look:attempt:look:normal.malformedToken,many:guard:look:attempt:guard:normal.peek,many:guard:look:attempt:look:normal.minus,many:guard:look:attempt:look:normal.numberAhead,many:guard:look:guard:normal.malformedToken
 postfix_type.primary	ts,tsx	45	full	primary_type
 primary_expression.array	ts,tsx	23	full	array_literal
 primary_expression.bigint	ts,tsx	22	initial	normal.bigIntLiteral

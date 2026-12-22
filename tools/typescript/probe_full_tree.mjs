@@ -625,6 +625,9 @@ assert.deepEqual(layouts.get('ArrayType'), [['elementType'], [['elementType', 'c
 assert.deepEqual(layouts.get('IndexedAccessType'), [
   ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
 ])
+for (const kind of ['JSDocNullableType', 'JSDocNonNullableType']) {
+  assert.deepEqual(layouts.get(kind), [['type', 'postfix'], [['type', 'child'], ['postfix', 'flag']]])
+}
 const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity_name.head',
   'entity_name.qualified', 'entity_name.type_dot', 'qualified_name.dot', 'identifier_or_keyword.hash',
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
@@ -633,7 +636,7 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negati
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
-  'postfix_type.array', 'postfix_type.indexed', 'mixedPostfix',
+  'postfix_type.array', 'postfix_type.indexed', 'postfix_type.nullable', 'postfix_type.non_nullable', 'mixedPostfix',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start, error } of types) {
@@ -724,6 +727,15 @@ function typeMarks(file, view, node, cover = () => {}) {
     visitPostfix(n)
   }
   function visitPostfix(n) {
+    if (n.postfix === true && (ts.isJSDocNullableType(n) || ts.isJSDocNonNullableType(n))) {
+      const nullable = ts.isJSDocNullableType(n)
+      const [, op] = n.getChildren(file)
+      const kind = nullable ? k.QuestionToken : k.ExclamationToken
+      assert.deepEqual([op.kind, op.pos, op.end], [kind, n.type.end, n.end], text)
+      visitPostfix(n.type)
+      range(nullable ? 'postfix_type.nullable' : 'postfix_type.non_nullable', n.type.end, n.end)
+      return
+    }
     if (ts.isArrayTypeNode(n) || ts.isIndexedAccessTypeNode(n)) {
       const base = n.elementType ?? n.objectType
       assert.equal(base.pos, n.pos, text)

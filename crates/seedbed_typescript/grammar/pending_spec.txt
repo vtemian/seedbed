@@ -29,8 +29,6 @@ named_tuple_member.optional
 named_tuple_member.rest
 optional_type.question
 optional_type.type
-postfix_type.non_nullable
-postfix_type.nullable
 primary_type.all
 primary_type.asserts
 primary_type.bang

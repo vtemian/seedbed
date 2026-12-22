@@ -147,7 +147,12 @@ export function projectFull(file, schema, root = file) {
 
     const fields = layout.map(([name, role]) => [name, field(name, role)])
     assert.equal(index, children.length, `${kind} child count`)
-    return { kind, span: view.span(node), flags: projectFlags(node, view), fields }
+    const span = view.span(node)
+    if (ts.isJSDocNullableType(node) || ts.isJSDocNonNullableType(node)) {
+      span[0] = view.offset(ts.skipTrivia(file.text, node.pos))
+      if (node.postfix) assert.equal(span[0], fields[0][1].span[0], `${kind} operand start`)
+    }
+    return { kind, span, flags: projectFlags(node, view), fields }
   }
 
   return visit(root)

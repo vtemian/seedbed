@@ -61,6 +61,24 @@ example : (match parse "A[]/*\n*/[T]" with
     | .hit n 3 tr => n.kind == .arrayType && tr.tokens.length == 3
     | _ => false) = true := by decide +kernel
 
+example : (match parse "T![]?" with
+    | .hit (.mk span .jSDocNullableType (.child inner (.flag true .nil)) _) 5 tr =>
+      span == ⟨0, 5⟩ && inner.preorder.map Node.kind ==
+        [.arrayType, .jSDocNonNullableType, .typeReference, .identifier] &&
+      tr.marks.filter (fun m => m.rule == .postfix_type) ==
+        [⟨.postfix_type, "primary", 0, 1⟩, ⟨.postfix_type, "non_nullable", 1, 2⟩,
+         ⟨.postfix_type, "array", 2, 4⟩, ⟨.postfix_type, "nullable", 4, 5⟩]
+    | _ => false) = true := by decide +kernel
+
+example : ["T? []", "T? !", "T? | B", "T? -1", "T?\n(X)", "T??x", "T!=x", "T\n!", "T/*\n*/?"].all
+    (fun text => match parse text with
+      | .hit n 1 tr => n.kind == .typeReference && tr.tokens.map Token.kind == [.identifier]
+      | _ => false) := by decide +kernel
+
+example : (match parse "T? -x" with
+    | .hit n 2 tr => n.kind == .jSDocNullableType && tr.tokens.map Token.kind == [.identifier, .question]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "keyof readonly unique symbol[]" with
     | .hit n 30 tr =>
       n.preorder.map Node.kind == [.typeOperator, .typeOperator, .typeOperator, .arrayType, .symbolKeyword] &&

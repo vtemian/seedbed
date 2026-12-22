@@ -150,14 +150,14 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 268 alternatives.
+`Spec.TypeScript.Full.grammar` defines 270 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, prefix type operators, type queries,
-array and indexed access types,
+array and indexed access types, nullable and non-nullable type suffixes,
 intersections, unions, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -890,17 +890,30 @@ identifies the signed literal's two tokens and exact child, or the
 miss or lexical error after the minus. `parenthesizedType_hit` gives
 both directions of the grouping rule, including the inner trace.
 
-`Full.postfixType` folds same-line brackets over a primary type.
+`Full.postfixType` folds same-line brackets, `!` and `?` over a primary type.
 `A[][T]` indexes the array and `A[T][]` forms an array of the indexed
 type. A line break before `[` ends the type. Line breaks inside the
 brackets are allowed. The index guard recognizes a type start, including
 a signed literal or a nested parenthesized type. In `A[-x]` and `A[(+1)]`
 the array rule expects a closing bracket at the first interior token.
 `indexTypeStart_hit` proves that the guard consumes no input or tokens.
-`postfixType_order` and `TypeBracket.spans` give the increasing ends
+`postfixType_order` and `TypeSuffix.spans` give the increasing ends
 of all intermediate nodes. During diagnostic lookahead a missing `]`
 can be inserted before a comma, a closing angle or a closing parenthesis.
 The strict rule always requires the real closing bracket.
+
+In `T![]?` the array contains a non-nullable type and the array itself
+is nullable. Both JSDoc nodes have `postfix` set to true. A single `?`
+stays available for a conditional when a type can follow. In
+`x as T? -1 : y` the expression branches on `x as T`. In `x as T? - y`
+the subtraction follows an assertion to `T?`. Neither `??` nor `!=`
+splits at a type suffix.
+
+For JSDoc type nodes the compiler's `getStart` stops at a leading
+comment. In `/*🍐*/ T![]` that places the child `T!` before its parent
+array. The full tree projection uses `skipTrivia` at the JSDoc node's
+`pos` to find the first syntax byte. For a suffix this must equal the
+operand's start. Marks and token trivia still cover the comment.
 
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
