@@ -156,14 +156,13 @@ the defining module and the allowed assumptions.
 
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
-Angle assertions and constrained type parameters are defined only in the full specification.
-Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 531 alternatives.
+Angle assertions, constrained type parameters and block arrow bodies are defined only in
+the full specification. `Spec.TypeScript.Full.grammar` defines 545 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
-grouping, comma expressions, assignments, conditionals, yield, type atoms,
+grouping, comma expressions, assignments, conditionals, yield, arrow functions, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 template literal types, import types and their attribute lists,
 array and indexed access types, named and unnamed tuples, JSDoc-style function types,
@@ -175,15 +174,28 @@ enums, namespaces, ambient modules, blocks and statement lists, variable and res
 declarations, branches, jumps, loops, switch clauses, exception handling, static imports,
 exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies` and instantiation expressions.
-Twenty-one alternatives have both initial and full bodies.
+Twenty-four alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 824 alternatives across 268 rules, including the lexical rules,
+tracks 834 alternatives across 273 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods and accessors.
+
+The full grammar reads simple, parenthesized and generic arrow functions with or without
+`async`. In TS, `<T>(x)=>x` is a possible arrow. In TSX the arrow probe declines that head
+and accepts `<T,>`, `<T = U>`, `<const T,>` and `<T extends {}>`. A line break after
+`async` disallows the modifier. The simple parameter keeps the outer context. Parenthesized
+parameters and the body clear the outer yield context and take their await context from
+the modifier. Run `make ts-tree-probes` for the trees, token goals and derivations.
+
+In the middle of a conditional, an ambiguous arrow that takes a return annotation
+must leave a colon after its body. `possibleArrow_rollback` restores the starting byte
+and empty trace if that colon is absent. Thus `c ? (x) : y => y` has the arrow on the
+right and `c ? (x): T => x : y` has the arrow in the middle. Definite heads such as
+`(x: T)` and independent assignments inside arguments start with return annotations enabled.
 
 The full statement grammar distinguishes `var`, `let`, `const`, `using` and `await using`.
 The required same-line binding follows `using`. A newline between `await` and `using` is legal.
