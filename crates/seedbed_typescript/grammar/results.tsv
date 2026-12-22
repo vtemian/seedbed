@@ -1,4 +1,5 @@
 rule	result
+accessor_check	check
 accessor_signature	node
 additive	node
 ambient_module	node
@@ -21,6 +22,7 @@ async_arrow_head	node
 attribute_entry	node
 auto_accessor	node
 automatic_semicolon	terminator
+await_check	check
 await_expression	node
 await_using_declaration	node
 bigint	lexical
@@ -42,11 +44,14 @@ class_body	delimited
 class_declaration	node
 class_element	node
 class_expression	node
+class_member_check	check
+class_private	check
 computed_name	node
 concise_body	node
 conditional_expression	node
 conditional_type	node
 conflict_marker	lexical
+constructor_check	check
 constructor_declaration	node
 constructor_type	node
 contextual_word	lexical
@@ -57,6 +62,7 @@ decimal_integer	lexical
 declaration	node
 declaration_list	node
 decorator	node
+decorator_check	check
 decorator_expression	node
 decorator_list	items
 default_clause	node
@@ -87,6 +93,7 @@ expression	node
 expression_statement	node
 external_module_indicator	file
 external_module_reference	node
+field_check	check
 file	items
 finally_clause	node
 for_binding	node
@@ -98,9 +105,11 @@ function_body	node
 function_declaration	node
 function_expression	node
 function_type	node
+generator_check	check
 generic_arrow_head	delimited
 get_accessor	node
 global_augmentation	node
+heritage_check	check
 heritage_clause	node
 heritage_element	node
 hex_escape	lexical
@@ -180,10 +189,13 @@ loop_target	check
 mapped_type	node
 mapped_type_parameter	node
 member_expression	node
+member_modifier	check
 meta_check	check
 meta_property	node
+method_check	check
 method_declaration	node
 modifier	node
+modifier_check	check
 modifier_list	items
 module_attributes	node
 module_block	node
@@ -216,8 +228,12 @@ optional_chain_punctuator	lexical
 optional_modifier	node
 optional_suffix	access
 optional_type	node
+overload_check	check
 parameter	node
+parameter_check	check
+parameter_default	check
 parameter_list	delimited
+parameter_property	check
 parenthesized_head	delimited
 parenthesized_type	node
 postfix_type	node
@@ -236,6 +252,7 @@ property_name	node
 punctuator	lexical
 qualified_name	node
 readonly_modifier	node
+receiver_check	check
 reference_directive	file
 regexp_body	lexical
 regexp_class	lexical
@@ -331,4 +348,5 @@ variable_statement	node
 while_statement	node
 white_space	lexical
 with_statement	node
+yield_check	check
 yield_expression	node
