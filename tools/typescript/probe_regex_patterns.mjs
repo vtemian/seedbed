@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { ts } from './oracle.mjs'
+import { readFileSync } from 'node:fs'
+import { diagnostics, ts } from './oracle.mjs'
 import { patternCases } from './pattern_cases.mjs'
 import { regexCases } from './regex_cases.mjs'
-import { sourceView } from './source.mjs'
+import { parseBytes, sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
 const rows = new Map()
@@ -36,6 +37,22 @@ function add(text, whole) {
 
 for (const raw of regexCases()) add(raw, false)
 for (const raw of patternCases()) add(raw, true)
+const common = rows.size
+const root = new URL('../../crates/seedbed_typescript/resources/differences/regex/', import.meta.url)
+for (const [fileName, reference, compiler, lean] of [
+  ['regex_group__1.ts', 'abcd', [[1532, 24, 28]], []],
+  ['regex_group__2.tsx', 'abd', [], [[1532, 24, 27]]],
+]) {
+  const file = parseBytes(fileName, readFileSync(new URL(fileName, root)))
+  const raw = '/(?<a\\u0062c\\u{64}>x)\\k<' + reference + '>/u'
+  assert.equal(file.text, raw + ';\n')
+  const { syntactic, later } = diagnostics(file)
+  assert.deepEqual(syntactic, [])
+  assert.deepEqual(later.map(d => [d.code, ...sourceView(file).diagnostic(d)]), compiler)
+  add(raw, true)
+  assert.deepEqual(rows.get(raw), compiler)
+  rows.set(raw, lean)
+}
 const input = [...rows.keys()].map(raw => Buffer.from(raw).join(' ') + '\n').join('')
 const lines = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
@@ -50,4 +67,4 @@ for (const [i, [raw, expected]] of [...rows].entries()) {
   }
 }
 assert.equal(differences.length, 0, differences.slice(0, 30).join('\n'))
-console.log('Matched regex diagnostics in scanner order on ' + rows.size + ' literals')
+console.log('Matched regex diagnostics in scanner order on ' + common + ' literals and checked two name differences')
