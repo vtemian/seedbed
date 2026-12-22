@@ -307,6 +307,7 @@ def grammar : Grammar Value
   | .jsx_namespaced_name => some jsxNamespacedName
   | .jsx_attribute_name => some jsxAttributeName
   | .jsx_opening_element => some jsxOpeningElement
+  | .jsx_self_closing_element => some jsxSelfClosingElement
   | .jsx_closing_element => some jsxClosingElement
   | .jsx_attributes => some jsxAttributes
   | .jsx_attribute => some jsxAttribute
@@ -361,7 +362,7 @@ def ranks : Ranks where
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 21
     | .jsx_tag_name | .jsx_attribute_name => 1
-    | .jsx_element | .jsx_fragment => 1
+    | .jsx_element | .jsx_fragment | .jsx_self_closing_element => 1
     | .jsx_child | .jsx_attribute | .jsx_attribute_value => 2
     | .jsx_children | .jsx_attributes => 3
     | .class_expression => 2

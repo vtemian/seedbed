@@ -25,6 +25,10 @@ def jsxOpeningElement : Body .jsx_opening_element Node :=
     else Node.inContext ctx span .jsxOpeningElement fields)
     (.seq jsxOpeningHead (.cut jsxOpeningEnd))
 
+def jsxSelfClosingElement : Body .jsx_self_closing_element Node :=
+  .tag ⟨"tag", by decide⟩
+    (.guard (fun _ n => n.kind == .jsxSelfClosingElement) (.ref .jsx_opening_element))
+
 def jsxClosingElement : Body .jsx_closing_element Node :=
   .tag ⟨"tag", by decide⟩ (.mapWithContext (fun ctx (l, name, r) =>
     Node.inContext ctx ⟨l.span.start, r.span.stop⟩ .jsxClosingElement (.child name .nil))

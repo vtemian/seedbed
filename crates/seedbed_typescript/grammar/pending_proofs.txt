@@ -158,6 +158,7 @@ full/assignment_expression.conditional
 full/concise_body.expression
 full/conditional_expression.binary
 full/expression.assignment
+full/jsx_self_closing_element.tag
 full/left_hand_side.call
 full/left_hand_side.primary
 full/left_hand_side.property
