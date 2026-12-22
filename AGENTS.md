@@ -149,12 +149,12 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 192 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 224 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
-grouping, comma expressions, assignments, conditionals and yield.
+grouping, comma expressions, assignments, conditionals, yield and the first type atoms.
 Twelve alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
@@ -848,6 +848,17 @@ of expressions and fragments under those goals. Invalid escapes survive
 in the tagged fragments. An untagged template inside a substitution
 still reports its own escape errors. A tag can follow a line break,
 another template or a call. Generic tags remain pending.
+
+`Full.typeRule` clears the enclosing await and yield flags. The precedence
+rules currently pass a single primary type through each level. The
+eleven primitive keywords produce leaves. Ten of them defer to a
+qualified name when a dot follows, even across trivia. That decision
+precedes TS1260 for escaped syntax keywords. `void` always stays a
+keyword. `this` produces a `ThisType` leaf. Each literal type contains
+one child. For `-1n` that child is a prefix expression with a BigInt
+operand. Template literal types without substitutions keep invalid escapes.
+The type probes check complete subtrees, token traces and marks inside
+ordinary declarations, loops and async generators.
 
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.

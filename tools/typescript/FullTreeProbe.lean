@@ -421,6 +421,41 @@ private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Js
           ("tree", ← treeJson src n), ("trace", toJson trace)])
   return cases
 
+private def markedCase (name before input after : String) (code : Nat)
+    (parse : Source → Nat → Initial.Reply Node) : IO Json := do
+  let head := before ++ " /*🍐*/ " ++ input
+  let text := head ++ after
+  let src := Spec.Lexical.utf8_text text
+  let fields ← match parse src before.toUTF8.size with
+    | .hit n stop tr => do
+      unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
+      let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+      pure [("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+    | .fail (.syntaxError p) => do
+      if code == 0 then throw (IO.userError text)
+      pure [("code", toJson code), ("start", toJson p)]
+    | _ => throw (IO.userError s!"Unexpected parser result in {text}")
+  return Json.mkObj (("name", .str name) :: ("text", .str text) :: fields)
+
+private def typeCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
+                "never", "object", "void", "this", "true", "false", "null", ".25", "0xF_F", "0b1_0n",
+                "-1", "- /*π*/ 0x10n", "'\\uD800'", "`a\\u{61}\\8`", "( this )", "(( /*π*/ -1n ))"]
+  let errors := [("n\\u0075mber", 1260), ("\\u{61}ny", 1260), ("+1", 1110)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (before, after, ctx, tests) in
+        [("let x:", ";", root, plain.map (·, 0) ++ errors),
+         ("for(let x:", ";;);", root.enter .disallowIn, [("(string)", 0)]),
+         ("async function* f(){let x:", ";}", root.enter (.functionBody .asyncGenerator), [("((-1n))", 0)])] do
+      for (input, code) in tests do
+        let name := s!"type{cases.size}.{ext}"
+        cases := cases.push (← markedCase name before input after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .type ctx)
+  return cases
+
 private def bindingCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["x", "[]", "{}", "{a: [b=1,,...r], [k]:x}", "{a, b=1,...c,}",
@@ -437,20 +472,8 @@ private def bindingCases : IO (Array Json) := do
           [("{await, x=await z}", 0), ("[await, y=await /x/g]", 0)])] do
       for (input, code) in tests do
         let name := s!"binding{cases.size}.{ext}"
-        let head := before ++ " /*🍐*/ " ++ input
-        let text := head ++ after
-        let src := Spec.Lexical.utf8_text text
-        let result := Initial.run grammar src (ranks.fuel src) .binding_name ctx before.toUTF8.size
-        let fields ← match result with
-          | .hit n stop tr => do
-            unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
-            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
-            pure [("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
-          | .fail (.syntaxError p) => do
-            if code == 0 then throw (IO.userError text)
-            pure [("code", toJson code), ("start", toJson p)]
-          | _ => throw (IO.userError s!"Unexpected binding result in {text}")
-        cases := cases.push (Json.mkObj (("name", .str name) :: ("text", .str text) :: fields))
+        cases := cases.push (← markedCase name before input after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .binding_name ctx)
   return cases
 
 private def functions : List (Initial.FunctionKind × String × String) :=
@@ -570,6 +593,6 @@ def main : IO Unit := do
     ("leftHandSides", toJson ((kinds.filter Kind.isLeftHandSide).map Kind.name)),
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
-    ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)),
+    ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

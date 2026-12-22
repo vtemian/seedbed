@@ -1,0 +1,44 @@
+import Spec.TypeScript.Full.Grammar
+
+namespace Spec.TypeScript.Full.TypeAtomExamples
+
+private def keyword (text : String) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 4 .keyword_type (.root .ts) 0
+
+private def parse (text : String) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 32 .type
+    ⟨.tsx, { awaitContext := true, yieldContext := true, ambient := true }⟩ 0
+
+private def dotted (word : String) : Bool :=
+  match keyword word, keyword (word ++ " /*a*/ .X") with
+  | .hit n q tr, .fail .miss => q == word.length && n.span == ⟨0, q⟩ &&
+      tr.marks.contains ⟨.keyword_type, word, 0, q⟩
+  | _, _ => false
+
+example : ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
+    "never", "object"].all dotted := by decide +kernel
+example : (match keyword "void.X" with
+    | .hit n 4 _ => n.kind == .voidKeyword
+    | _ => false) = true := by decide +kernel
+example : (match keyword "n\\u0075mber.X" with | .fail .miss => true | _ => false) = true := by
+  decide +kernel
+
+example : (match parse "(this)" with
+    | .hit n 6 tr => n.preorder.map Node.kind == [.parenthesizedType, .thisType] &&
+      n.preorder.all (fun child => child.flags == { ambient := true }) &&
+      tr.marks.contains ⟨.this_type, "this", 1, 5⟩
+    | _ => false) = true := by decide +kernel
+example : (match parse "-1n" with
+    | .hit n 3 tr => n.preorder.map Node.kind == [.literalType, .prefixUnaryExpression, .bigIntLiteral] &&
+      tr.marks.contains ⟨.literal_type, "negative_bigint", 0, 3⟩
+    | _ => false) = true := by decide +kernel
+
+private def errorAt (text : String) (pos : Nat) : Bool :=
+  match parse text with
+  | .fail (.syntaxError p) => p == pos
+  | _ => false
+
+example : errorAt "  n\\u0075mber" 2 := by decide +kernel
+example : errorAt "+1" 0 := by decide +kernel
+
+end Spec.TypeScript.Full.TypeAtomExamples

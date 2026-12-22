@@ -6,6 +6,7 @@ import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Template
+import Spec.TypeScript.Full.Rules.TypeAtoms
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
 
@@ -41,6 +42,17 @@ def grammar : Grammar Value
   | .automatic_semicolon => some automaticSemicolon
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
+  | .type => some typeRule
+  | .conditional_type => some conditionalType
+  | .union_type => some unionType
+  | .intersection_type => some intersectionType
+  | .type_operator => some typeOperator
+  | .postfix_type => some postfixType
+  | .primary_type => some primaryType
+  | .keyword_type => some keywordType
+  | .this_type => some thisType
+  | .literal_type => some literalType
+  | .parenthesized_type => some parenthesizedType
   | .literal => some literal
   | .identifier_reference => some identifierReference
   | .binding_identifier => some bindingIdentifier
@@ -106,6 +118,13 @@ def grammar : Grammar Value
 
 def ranks : Ranks where
   rank := fun
+    | .primary_type => 1
+    | .postfix_type => 2
+    | .type_operator => 3
+    | .intersection_type => 4
+    | .union_type => 5
+    | .conditional_type => 6
+    | .type => 7
     | .terminator | .super_expression | .identifier_or_keyword => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2

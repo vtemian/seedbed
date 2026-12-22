@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains, bindings,
+  expressionErrors, awaits, yields, yieldChains, bindings, types,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -506,6 +506,70 @@ for (const { name, text, context, tree, trace, marks } of yieldChains) {
 }
 assert.equal(missingChains.size, 0, `Missing yield chains for ${[...missingChains].join(', ')}`)
 
+const typeSteps = ['type.conditional', 'conditional_type.union', 'union_type.first',
+  'intersection_type.first', 'type_operator.postfix', 'postfix_type.primary']
+const typeKeywords = ['any', 'unknown', 'string', 'number', 'bigint', 'symbol', 'boolean',
+  'undefined', 'never', 'object', 'void']
+const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 'regex')
+  .map(([label, kind]) => [kind, label]))
+typeLiterals.set(k.NoSubstitutionTemplateLiteral, 'template')
+const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
+  'this', 'group', 'loop', 'async', 1260, 1110].flatMap(label => [label + '.ts', label + '.tsx']))
+for (const { name, text, tree, trace, marks, code, start } of types) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  function cover(label) {
+    if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
+  }
+  if (code) {
+    const [first] = file.parseDiagnostics
+    assert.equal(first?.code, code, text)
+    assert.equal(view.offset(first.start), start, text)
+    cover(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [outer] = file.statements
+  const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
+  const loop = ts.isForStatement(stmt)
+  const node = (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
+  if (loop || stmt !== outer) cover(loop ? 'loop' : 'async')
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  for (const [goal] of trace) assert.equal(goal, 'normal', text)
+  const expected = []
+  function visit(n) {
+    function mark(id) {
+      expected.push([id, view.offset(n.pos), view.offset(n.end)])
+    }
+    function atom(kind, rule, label) {
+      mark('primary_type.' + kind)
+      mark(rule + '.' + label)
+      cover(label)
+    }
+    typeSteps.forEach(mark)
+    if (ts.isParenthesizedTypeNode(n)) {
+      atom('group', 'parenthesized_type', 'group')
+      visit(n.type)
+    } else if (ts.isThisTypeNode(n)) {
+      atom('this', 'this_type', 'this')
+    } else if (ts.isLiteralTypeNode(n)) {
+      const negative = ts.isPrefixUnaryExpression(n.literal)
+      if (negative) assert.equal(n.literal.operator, k.MinusToken, text)
+      const label = typeLiterals.get((negative ? n.literal.operand : n.literal).kind)
+      assert.ok(label, text)
+      atom('literal', 'literal_type', negative ? 'negative_' + label : label)
+    } else {
+      const label = ts.tokenToString(n.kind)
+      assert.ok(typeKeywords.includes(label), text)
+      atom('keyword', 'keyword_type', label)
+    }
+  }
+  visit(node)
+  assert.deepEqual(marks, expected, text)
+}
+assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
+
 const bindingIds = new Set([
   'binding_name.identifier', 'binding_name.array', 'binding_name.object',
   'array_binding_pattern.brackets', 'object_binding_pattern.braces',
@@ -772,5 +836,6 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
-  `${bindings.length} bindings and ${contexts.length} contexts, checked ${expressionErrors.length} expression errors, ` +
+  `${types.length} type cases, ${bindings.length} bindings and ${contexts.length} contexts, ` +
+  `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)

@@ -43,6 +43,9 @@ inductive Kind where
   | elementAccessExpression | callExpression | newExpression
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember
+  | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
+  | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
+  | thisType | literalType | parenthesizedType
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
@@ -96,9 +99,13 @@ def Kind.layout : Kind → List Slot
   | .ampersandEqualsToken | .barEqualsToken | .caretEqualsToken
   | .ampersandAmpersandEqualsToken | .barBarEqualsToken | .questionQuestionEqualsToken => []
   | .endOfFileToken | .questionDotToken | .questionToken | .stringKeyword | .voidKeyword
+  | .anyKeyword | .unknownKeyword | .numberKeyword | .bigIntKeyword | .symbolKeyword
+  | .booleanKeyword | .undefinedKeyword | .neverKeyword | .objectKeyword | .thisType
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
   | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []
+  | .literalType => [.child "literal"]
+  | .parenthesizedType => [.child "type"]
   | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]
   | .bigIntLiteral => [.derived "text" .bigint]

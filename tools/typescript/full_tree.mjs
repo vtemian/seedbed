@@ -20,7 +20,8 @@ function checkTemplate(file, view, node) {
   const continuation = node.kind === k.TemplateMiddle || node.kind === k.TemplateTail
   const template = continuation ? node.parent.parent : node.kind === k.TemplateHead ? node.parent : node
   const tagged = ts.isTaggedTemplateExpression(template.parent) && template.parent.template === template
-  const token = scanTemplate(file, view.offset(node.pos), tagged)
+  const literalType = node.kind === k.NoSubstitutionTemplateLiteral && ts.isLiteralTypeNode(node.parent)
+  const token = scanTemplate(file, view.offset(node.pos), tagged || literalType)
   assert.deepEqual(token.errors, [])
   assert.equal(token.kind, node.kind)
   assert.deepEqual([token.start, token.stop], view.span(node))
