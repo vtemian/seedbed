@@ -79,6 +79,8 @@ inductive Rule where
   | return_annotation
   | function_body | function_declaration | function_expression | method_declaration
   | get_accessor | set_accessor
+  | class_declaration | class_expression | class_body | class_element | constructor_declaration
+  | property_declaration | auto_accessor | static_block | semicolon_element
   deriving DecidableEq
 
 inductive Modes where
@@ -235,6 +237,17 @@ def Rule.alts : Rule → List Entry
   | .method_declaration => group 40 .both ["ordinary", "generator", "async", "async_generator"]
   | .get_accessor => group 40 .both ["getter"]
   | .set_accessor => group 40 .both ["setter"]
+  | .class_declaration => group 41 .both ["class"]
+  | .class_expression => group 41 .both ["class"]
+  | .class_body => group 42 .both ["braces"]
+  | .class_element => group 42 .both
+      ["empty", "modifiers", "static_block", "getter", "setter", "constructor", "index",
+       "method", "property", "accessor"]
+  | .constructor_declaration => group 42 .both ["keyword", "quoted"]
+  | .property_declaration => group 42 .both ["field"]
+  | .auto_accessor => group 42 .both ["accessor"]
+  | .static_block => group 42 .both ["block"]
+  | .semicolon_element => group 42 .both ["semicolon"]
   | .variable_statement => group 35 .both ["const", "var", "let", "using", "await_using"]
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
@@ -324,7 +337,7 @@ def Rule.alts : Rule → List Entry
       group 22 .both ["name", "integer", "bigint", "string", "regex", "group"] ++ group 61 .tsx ["jsx"] ++
       group 22 .both ["literal", "private", "this", "super"] ++
       group 23 .both ["array", "object"] ++ group 25 .both ["template"] ++
-      group 26 .both ["new", "new_target"] ++ group 40 .both ["function"]
+      group 26 .both ["new", "new_target"] ++ group 40 .both ["function"] ++ group 41 .both ["class"]
   | .array_literal => group 23 .both ["brackets"]
   | .array_elements => group 23 .both ["list"]
   | .array_element => group 23 .both ["assignment", "spread", "elision"]

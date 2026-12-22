@@ -61,6 +61,8 @@ inductive Kind where
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember | optionalType | restType
   | intrinsicKeyword | interfaceDeclaration | heritageClause
+  | classDeclaration | classExpression | classStaticBlockDeclaration | semicolonClassElement
+  | «constructor» | propertyDeclaration
   | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType | typePredicate | assertsKeyword
@@ -264,6 +266,17 @@ def Kind.layout : Kind → List Slot
      .optional "equalsToken", .optional "objectAssignmentInitializer"]
   | .typeAliasDeclaration =>
     [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .child "type"]
+  | .classDeclaration | .classExpression =>
+    [.optionalMany "modifiers", .optional "name", .optionalMany "typeParameters",
+     .optionalMany "heritageClauses", .many "members"]
+  | .classStaticBlockDeclaration => [.optionalMany "modifiers", .child "body"]
+  | .semicolonClassElement => []
+  | .«constructor» =>
+    [.optionalMany "modifiers", .optionalMany "typeParameters", .many "parameters", .optional "type",
+     .optional "body", .derived "typeArguments" .absent]
+  | .propertyDeclaration =>
+    [.optionalMany "modifiers", .child "name", .optional "questionToken", .optional "exclamationToken",
+     .optional "type", .optional "initializer"]
   | .interfaceDeclaration =>
     [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters",
      .optionalMany "heritageClauses", .many "members"]
@@ -367,6 +380,8 @@ theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
   cases k <;> decide +kernel
 
 def Kind.fieldKeys : Kind → List String
+  | .classStaticBlockDeclaration => ["body", "modifiers"]
+  | .«constructor» => ["modifiers", "parameters", "body", "typeParameters", "type", "typeArguments"]
   | .namespaceExportDeclaration => ["name", "modifiers"]
   | .yieldExpression => ["expression", "asteriskToken"]
   | .typeAssertionExpression => ["expression", "type"]

@@ -45,6 +45,7 @@ assignment_operator.unsigned_right_shift
 async_arrow_head.async
 attribute_entry.name
 attribute_entry.string
+auto_accessor.accessor
 automatic_semicolon.close_brace
 automatic_semicolon.eof
 automatic_semicolon.line_break
@@ -72,11 +73,26 @@ case_block.braces
 case_clause.case
 catch_clause.bare
 catch_clause.binding
+class_body.braces
+class_declaration.class
+class_element.accessor
+class_element.constructor
+class_element.empty
+class_element.getter
+class_element.index
+class_element.method
+class_element.modifiers
+class_element.property
+class_element.setter
+class_element.static_block
+class_expression.class
 computed_name.brackets
 concise_body.block
 conditional_expression.ternary
 conditional_type.extends
 conditional_type.union
+constructor_declaration.keyword
+constructor_declaration.quoted
 constructor_type.abstract
 constructor_type.new
 continue_statement.jump
@@ -374,6 +390,7 @@ postfix_type.non_nullable
 postfix_type.nullable
 postfix_type.primary
 primary_expression.array
+primary_expression.class
 primary_expression.function
 primary_expression.literal
 primary_expression.new
@@ -410,6 +427,7 @@ property.shorthand
 property.spread
 property_access.name
 property_access.private
+property_declaration.field
 property_identifier.name
 property_list.list
 property_name.bigint
@@ -446,6 +464,7 @@ rest_parameter.dots
 rest_type.dots
 return_annotation.colon
 return_statement.return
+semicolon_element.semicolon
 set_accessor.setter
 shift.left
 shift.unsigned_right
@@ -468,6 +487,7 @@ statement.try
 statement.with
 statement_list.items
 statement_list_item.statement
+static_block.block
 super_expression.call
 super_expression.element
 super_expression.property
