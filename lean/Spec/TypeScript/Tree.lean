@@ -142,6 +142,12 @@ abbrev resultKind : Rule → ResultKind
   | .module_reference | .external_module_reference | .import_equals_declaration | .namespace_export
   | .export_clause | .export_declaration | .export_default | .export_assignment
   | .namespace_export_declaration | .exported_declaration | .module_attributes | .assert_clause
+  | .variable_declaration | .definite_assignment | .declaration_list | .using_declaration
+  | .await_using_declaration | .if_statement | .labelled_statement | .break_statement
+  | .continue_statement | .return_statement | .throw_statement | .with_statement
+  | .debugger_statement | .iteration_statement | .while_statement | .do_statement | .for_statement
+  | .for_init | .for_binding | .switch_statement | .case_block | .case_clause | .default_clause
+  | .try_statement | .catch_clause | .finally_clause
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

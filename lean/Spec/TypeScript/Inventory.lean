@@ -69,6 +69,12 @@ inductive Rule where
   | module_reference | external_module_reference | import_equals_declaration | namespace_export
   | export_clause | export_declaration | export_default | export_assignment
   | namespace_export_declaration | exported_declaration | module_attributes | assert_clause
+  | variable_declaration | definite_assignment | declaration_list | using_declaration
+  | await_using_declaration | if_statement | labelled_statement | break_statement
+  | continue_statement | return_statement | throw_statement | with_statement
+  | debugger_statement | iteration_statement | while_statement | do_statement | for_statement
+  | for_init | for_binding | switch_statement | case_block | case_clause | default_clause
+  | try_statement | catch_clause | finally_clause
   deriving DecidableEq
 
 inductive Modes where
@@ -150,7 +156,9 @@ def Rule.alts : Rule → List Entry
   | .for_separator => group 19 .both ["explicit"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++
-      group 34 .both ["expression", "empty", "block", "declaration"]
+      group 34 .both ["expression", "empty", "block", "declaration"] ++
+      group 36 .both ["label", "break", "continue", "return", "throw", "debugger", "with"] ++
+      group 37 .both ["iteration"] ++ group 38 .both ["switch", "try"]
   | .statement_list => group 18 .both ["items"]
   | .statement_list_item => group 18 .both ["statement"]
   | .block => group 18 .both ["braces"]
@@ -186,7 +194,33 @@ def Rule.alts : Rule → List Entry
   | .exported_declaration => group 56 .both ["named", "default"]
   | .module_attributes => group 57 .both ["with", "assert"]
   | .assert_clause => group 57 .both ["assert"]
-  | .variable_statement => group 35 .both ["const"]
+  | .variable_declaration => group 35 .both ["binding"]
+  | .definite_assignment => group 35 .both ["bang"]
+  | .declaration_list => group 35 .both ["var", "let", "const", "using", "await_using"]
+  | .using_declaration => group 35 .both ["using"]
+  | .await_using_declaration => group 35 .both ["await_using"]
+  | .if_statement => group 36 .both ["then", "else"]
+  | .labelled_statement => group 36 .both ["label"]
+  | .break_statement => group 36 .both ["jump"]
+  | .continue_statement => group 36 .both ["jump"]
+  | .return_statement => group 36 .both ["return"]
+  | .throw_statement => group 36 .both ["expression", "line_break"]
+  | .with_statement => group 36 .both ["body"]
+  | .debugger_statement => group 36 .both ["debugger"]
+  | .iteration_statement => group 37 .both ["while", "do", "for"]
+  | .while_statement => group 37 .both ["loop"]
+  | .do_statement => group 37 .both ["loop"]
+  | .for_statement => group 37 .both ["head", "classic", "in", "of"]
+  | .for_init => group 37 .both ["expression", "binding"]
+  | .for_binding => group 37 .both ["declaration"]
+  | .switch_statement => group 38 .both ["switch"]
+  | .case_block => group 38 .both ["braces"]
+  | .case_clause => group 38 .both ["case"]
+  | .default_clause => group 38 .both ["default"]
+  | .try_statement => group 38 .both ["try"]
+  | .catch_clause => group 38 .both ["bare", "binding"]
+  | .finally_clause => group 38 .both ["finally"]
+  | .variable_statement => group 35 .both ["const", "var", "let", "using", "await_using"]
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
   | .primary_type =>
