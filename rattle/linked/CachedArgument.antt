@@ -1,0 +1,126 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-val, Vec-property
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use Usize-max, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.NatLaws use le_of_ble, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con, Option-some-con, List-length, Nat-Leᵖ, Nat-dec_le,
+    Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use cached_argument, memo_get, closed-07836c1086ad as one
+from ml.SeedbedPython.Types use Parser, seedbed_python-parser-Memo as Memo, seedbed_python-parser-Memo-coded as memo_code,
+    Memo-unknown-con as unknown, Memo-no_match-con as miss, Memo-matched-con as matched,
+    Memoized-expression-con as expression, TokenKind-rpar-con as close, TokenKind-star-con as star,
+    TokenKind-colon_equal-con as assign, MemoRow, MemoRow-coded
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use match_code, follow
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns, Word
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use length, Option, Some, None
+from native.Decide use dec_le
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Native : Type 0
+Native = Option (rt.parser-Hit rt.tree-NodeId)
+
+abbrev Op : Type 0
+Op = Run match_code
+
+abbrev empty : Op
+empty = returned ⦃cα = match_code⦄ Option-none-con
+
+abbrev skip : (r : Native) → r ≡ None → Returns match_code hit empty r
+skip r h = (Option-none-con, refl, h)
+
+abbrev Ready : rt.parser-Parser → ℕ → ℕ → Type 0
+Ready st i d = (32 < d) × (¬ Has st.tokens i rt.Rpar) × (¬ Has st.tokens i rt.Star)
+
+abbrev End : rt.parser-Parser → ℕ → ℕ → Type 0
+End st i j = Has st.tokens j rt.Rpar × (¬ Has st.tokens (i + 1) rt.ColonEqual)
+
+abbrev After : rt.parser-Parser → ℕ → Native → rt.parser-Memo → Type 0
+After st i r m = (m ≡ rt.Unknown → r ≡ None) × (m ≡ rt.NoMatch → r ≡ None) ×
+    ((n : rt.tree-NodeId) (j : ℕ) → m ≡ rt.Matched n j →
+      (i < length st.memo.rows) × (End st i j → r ≡ Some record { value = n; end = j }) ×
+      (¬ End st i j → r ≡ None))
+
+abbrev Facts : rt.parser-Parser → ℕ → ℕ → Native → Type 0
+Facts st i d r = (¬ Ready st i d → r ≡ None) ×
+    (Ready st i d → (m : rt.parser-Memo) × Get st i rt.parser-Memoized.Expression m × After st i r m)
+
+mod _ (s : Parser) (p : Count) where
+  abbrev check : Word → Count → Count → Op
+  check n e q = choose match_code s q assign empty
+      (returned ⦃cα = match_code⦄ (Option-some-con record { value = n; end = e }))
+
+  abbrev ahead : Word → Count → Op
+  ahead n e = bind ⦃cα = index_code⦄ ⦃cβ = match_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p one) (check n e)
+
+  abbrev consider : Memo → Op
+  consider m = elim m [
+    | unknown ↦ empty
+    | miss ↦ empty
+    | matched n e ↦ choose match_code s e close (ahead n e) empty
+  ]
+
+  abbrev read : Op
+  read = bind ⦃cα = memo_code⦄ ⦃cβ = match_code⦄ (memo_get s p expression) consider
+
+  replay : (r : Native) (m : Memo) → After (project.parser-Parser s) (count p) r (project.parser-Memo m) →
+      Returns match_code hit (consider m) r
+  replay r unknown h = skip r (h.0 refl)
+  replay r miss h = skip r (h.1 refl)
+  replay r (matched n e) h =
+      let a = h.2 (project.tree-NodeId n) (count e) refl in
+      pick match_code s e close (ahead n e) empty hit r
+        (λ paren.
+          let rows = Vec-val ⦃cα = MemoRow-coded⦄ s.memo.rows in
+          let len = List-length rows in
+          let bound = le_of_ble len Usize-max
+              (Nat-ble-eq_true_of_le len Usize-max (Vec-property MemoRow MemoRow-coded s.memo.rows)) in
+          let q = increment p (grind only (a.0, size project.parser-MemoRow rows, bound)) in
+          let result = pick match_code s q.0 assign empty
+              (returned ⦃cα = match_code⦄ (Option-some-con record { value = n; end = e })) hit r
+              (λ yes. skip r (a.2 (λ ok. ok.1 (grind only (yes, q.2)))))
+              (λ no. (Option-some-con record { value = n; end = e }, refl,
+                  a.1 (paren, λ bad. no (grind only (bad, q.2))))) in
+          (result.0, follow index_code match_code _ q.0 (check n e) result.0 q.1 result.1, result.2))
+        (λ no. skip r (a.2 (λ ok. no ok.0)))
+
+abbrev pub Argument : rt.parser-Parser → ℕ → ℕ → Native → Type 0
+Argument st i d r = (s : Parser) (p b : Count) → st ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+    Returns match_code hit (cached_argument s p b) r
+
+pub argument_model : (st : rt.parser-Parser) (i d : ℕ) (r : Native) → Facts st i d r → Argument st i d r
+argument_model st i d r h s p b same pos budget =
+    let a = subst (λ P. P) (λ j. Facts (same j) (pos j) (budget j) r) h in
+    let k = choose match_code s p star empty (read s p) in
+    let op = choose match_code s p close empty k in
+    let c = Aeneas-Std-Result-coded ⦃cα = match_code⦄ in
+    let depth = count b in
+    let test = Nat-dec_le depth 32 in
+    elim (dec_le depth 32) [
+      | yes low ↦ (Option-none-con, ite-eq_left (Nat-Leᵖ depth 32) test
+          (Nat-le_of_ble-eq_true depth 32 (ble_of_le low)).out Op c empty op, a.0 (λ y. grind only (y.0, low)))
+      | no high ↦
+          let z = pick match_code s p close empty k hit r
+              (λ paren. skip r (a.0 (λ y. y.1 paren))) (λ not_closed.
+                pick match_code s p star empty (read s p) hit r
+                  (λ splat. skip r (a.0 (λ y. y.2 splat))) (λ plain.
+                    let call = a.1 (grind only high, not_closed, plain) in
+                    let m = call.1 s p expression refl refl refl in
+                    let y = replay s p r m.0 (subst (After (project.parser-Parser s) (count p) r) m.2 call.2) in
+                    (y.0, follow memo_code match_code _ m.0 (consider s p) y.0 m.1 y.1, y.2))) in
+          (z.0, ite-eq_right (Nat-Leᵖ depth 32) test
+              (λ u. high (le_of_ble depth 32 (Nat-ble-eq_true_of_le depth 32 (record { out = u }))))
+              Op c empty op ∙ z.1, z.2)
+    ]

@@ -390,6 +390,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("slash_no_default_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con", last)
         self.assertIn("slash_no_default_then.ensures.model model.Follow-colon-con", last)
 
+    def test_cached_argument_reads_the_expression_entry_only_after_the_initial_guards(self):
+        source = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        native_model.cached_argument(self.root)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", source.read_text()).split())
+        self.assertIn("cachedargument.Argument state.now pos budget result", source.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("-then-at", "-else-memo_get", "-then-at-2", ""):
+            clause = f"cached_argument-returns{suffix}-clause-model known = argument_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.memo_get-node.result, known.memo_get-node.ensures.model" in body, suffix != "-then-at")
+
     def test_lambda_param_builds_an_argument_only_on_the_name_path(self):
         for module in ("action", "lambda"):
             path = f"src/parser/{module}.rt"

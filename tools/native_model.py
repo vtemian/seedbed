@@ -322,6 +322,15 @@ def cached_calls(target):
           ("-in_err-found",), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"))
 
 
+def cached_argument(target):
+    signature = "fn cached_argument(state: &Parser, pos: usize, budget: usize) -> Option<super::Hit<NodeId>>"
+    read = """(grind default_tactic, λ _. (known.memo_get-node.result, known.memo_get-node.ensures.model,
+        grind default_tactic))"""
+    paths(target, "parser/expression", "cached_argument", signature, "CachedArgument", "Argument",
+          "argument_model", ("-then-at", "-else-memo_get", "-then-at-2"), ("state.now", "pos", "budget"),
+          evidence={"-then-at": "(grind default_tactic)", "-else-memo_get": read, "-then-at-2": read, "": read})
+
+
 def cold_calls(target):
     evidence = {
         "-in_err-found": """(λ fresh. (known.borrow-memo_dispatch.new, Err known.in_err-found.field-0,
@@ -2326,7 +2335,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
+               "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
@@ -2352,6 +2362,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     memo_slots(target)
     memo_access(target)
     cached_calls(target)
+    cached_argument(target)
     dotted_names(target)
     cold_calls(target)
     attributes(target)

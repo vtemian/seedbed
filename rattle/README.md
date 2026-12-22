@@ -818,6 +818,13 @@ proof for a fresh call. It splits on the entry the native lookup
 actually read. For a saved entry, uniqueness of the extracted lookup
 result rules out an extracted `Unknown`.
 
+`linked/CachedArgument.antt` compares `cached_argument` for every
+parser state, position and budget. A budget of 32 or less, a closing
+parenthesis or a star prevents the lookup. A saved expression match
+must end at a closing parenthesis, and the token after the start
+must not be `:=`. The bound for advancing to that token comes from
+the memo row, even if the token vector is shorter.
+
 `linked/ColdMemo.antt` covers an `Unknown` entry for `SimpleStmt`
 when `SimpleKeyword.Covered` holds. An initial table satisfies the
 lookup condition at every position. The proof follows the native
