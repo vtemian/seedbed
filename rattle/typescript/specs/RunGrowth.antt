@@ -6,8 +6,8 @@ from Rattle.seedbed_typescript.specs.Growth use Step, Growth, Grows, identity, w
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File
 from Rattle.seedbed_typescript.specs.ProbeGrowth false use angles as grow-probe
-from Rattle.seedbed_typescript.specs.DocGrowth use value as grow-doc-value
-from Rattle.seedbed_typescript.specs.DocGrowth use parameter as grow-doc-parameter
+from Rattle.seedbed_typescript.specs.DocGrowth false use value as grow-doc-value
+from Rattle.seedbed_typescript.specs.DocGrowth false use parameter as grow-doc-parameter
 from Rattle.seedbed_typescript.specs.ProbeGrowth false use signature as grow-arrow-signature
 from Rattle.seedbed_typescript.specs.ProbeGrowth false use arrow as grow-arrow-probe
 from Rattle.seedbed_typescript.specs.GenericGrowth false use list as grow-type-parameters

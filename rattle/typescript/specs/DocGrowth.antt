@@ -1,12 +1,14 @@
-from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod DocGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish
+from Rattle.seedbed_typescript.specs.Tracking use combine, rows
+use Rattle.seedbed_typescript.specs.Cursor as cursor
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, doc-value, doc-parameter
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, Across, identity, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
-from Rattle.seedbed_typescript.specs.AnnotationGrowth false use result
-from Rattle.seedbed_typescript.specs.BindingListGrowth false use phase
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use result
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use phase
 use Rattle.seedbed_typescript.specs.DocRules as doc
 
 pub value : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-value a b r)
@@ -14,7 +16,7 @@ value {r = Err _} _ _ = tt
 value {a = a} {r = Ok _} (doc.parameter-value {variadic} {p} {q} {x} d t vari plain opt) next =
     let body = compose (phase variadic a p d.1 d.2) (result t next) in
     let rest : (variadic ≡ true) ⊎ (variadic ≡ false) = grind in
-    let pre : Grows a.nodes x.nodes = elim rest [
+    let pre : Grows a x = elim rest [
       | inl h ↦ root {a = a} {b = q} {k = 319} body (vari h)
       | inr h ↦ rw (plain h) body
     ] in
@@ -24,34 +26,38 @@ value {a = a} {r = Ok _} (doc.parameter-value {variadic} {p} {q} {x} d t vari pl
       | inr h ↦ rw (opt.1 h) pre
     ]
 
-path : {cap : ℕ} {a b : Parser} → doc.DocPath cap a b (Ok tt) → Grows a.nodes b.nodes
+path : {cap : ℕ} {a b : Parser} → doc.DocPath cap a b (Ok tt) → Grows a b
 path {a = a} (doc.path-empty {p} _ token _ end) = root {a = a} {b = p} {k = 320} (skip a p token) end
 path {a = a} (doc.path-ok {x} _ d _ end) =
-    let tail = skip (record d.0 { token = record d.0.token { end = d.1 } }) x d.5 in
-    root {a = a} {b = x} {k = 320} (compose (skip a d.0 d.2) tail) end
+    let t = record d.0.token { end = d.1 } in
+    let tail = skip (record d.0 { token = t }) x d.5 in
+    let step : Grows d.0 x = combine enabled (rows enabled tail)
+        (λ _. rw d.5.1 (cursor.revised d.0 x t d.5.0 (λ cur.
+            (grind only (cur.0, cur.1, d.4.0.0), grind only (cur.2, d.4.0.1))))) in
+    root {a = a} {b = x} {k = 320} (compose (skip a d.0 d.2) step) end
 
 pub parameter : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-parameter a b r)
 parameter {r = Err _} _ _ = tt
 parameter {cap} {a} {r = Ok _} (doc.doc-item {p} {x} d child end) next =
     let recv = doc.Receiver cap a.token.kind in
     let cases : recv ⊎ ¬ recv = grind in
-    let lead : Grows a.nodes p.nodes = elim cases [
+    let lead : Grows a p = elim cases [
       | inl h ↦ let u = d.1 h in compose (emit {a = a} {b = u.0} {k = 80} u.1) (skip u.0 p u.2.1)
       | inr h ↦ rw (d.2 h) identity
     ] in
     let paths : (p.token.kind ≡ 144) ⊎ ¬ (p.token.kind ≡ 144) = grind in
-    let body : Grows p.nodes x.nodes = elim paths [
+    let body : Grows p x = elim paths [
       | inl h ↦ path (child.0 h)
       | inr h ↦ next (doc-value p x (Ok tt)) (h, refl)
     ] in root {a = a} {b = x} {k = 170} (compose lead body) end
 
-prefix : {cap : ℕ} {a b : Parser} → (d : doc.DocPrefix cap a b) → All (doc.DocPrefixCalls cap d) → Grows a.nodes b.nodes
+prefix : {cap : ℕ} {a b : Parser} → (d : doc.DocPrefix cap a b) → All (doc.DocPrefixCalls cap d) → Grows a b
 prefix {a = a} {b} (doc.doc-open {p} _ l r) _ = compose (skip a p l) (skip p b r.1)
 prefix {b = b} (doc.doc-more {p} {x} pre _ _ sep _) next =
     let item = next (doc-parameter p x (Ok tt)) (inr refl) in
     compose (compose (prefix pre (λ g n. next g (inl n))) item) (skip x b sep.1)
 
-list : {cap : ℕ} {a b : Parser} → (d : doc.DocList cap a b) → All (doc.DocListCalls cap d) → Grows a.nodes b.nodes
+list : {cap : ℕ} {a b : Parser} → (d : doc.DocList cap a b) → All (doc.DocListCalls cap d) → Grows a b
 list (doc.doc-end pre _) next = prefix pre next
 list {b = b} (doc.doc-final {p} pre _ _ _) next =
     compose (prefix pre (λ g n. next g (inl n))) (next (doc-parameter p b (Ok tt)) (inr refl))

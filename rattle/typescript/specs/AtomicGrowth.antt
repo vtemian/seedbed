@@ -6,9 +6,9 @@ from Rattle.seedbed_typescript.specs.Goals use typed
 from Rattle.seedbed_typescript.specs.Growth use Grows, All, Across, compose, identity
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
-from Rattle.seedbed_typescript.specs.ReferenceGrowth use named
+from Rattle.seedbed_typescript.specs.ReferenceGrowth false use named
 from Rattle.seedbed_typescript.specs.TemplateGrowth false use token, literal
-from Rattle.seedbed_typescript.specs.TupleGrowth use tuple
+from Rattle.seedbed_typescript.specs.TupleGrowth false use tuple
 from Rattle.seedbed_typescript.specs.TypeMemberGrowth false use type-body
 from Rattle.seedbed_typescript.specs.TypeDeclarationGrowth false use mapped
 from Rattle.seedbed_typescript.specs.TypeMembers use TypeBody

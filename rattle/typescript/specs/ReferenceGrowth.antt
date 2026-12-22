@@ -1,36 +1,36 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌, ◌≤◌
+mod ReferenceGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Goals use typed, type-arguments
-from Rattle.seedbed_typescript.specs.Growth use Grows, All, Across, compose, identity
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
-from Rattle.seedbed_typescript.specs.BindingListGrowth false use entity
-from Rattle.seedbed_typescript.specs.SourceGrowth false use options
-from Rattle.seedbed_typescript.specs.AnnotationGrowth false use assertion
-from Rattle.seedbed_typescript.specs.DocGrowth use function
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, compose, identity
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use entity
+from Rattle.seedbed_typescript.specs.SourceGrowth enabled use options
+from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use assertion
+from Rattle.seedbed_typescript.specs.DocGrowth enabled use function
 from Rattle.seedbed_typescript.specs.TypeEntry use Primitive
 from Rattle.seedbed_typescript.specs.NamedProof use Word
 use Rattle.seedbed_typescript.specs.ReferenceRules as r
 
-optional : (cap k : ℕ) (p : Parser) (flag : Bool) (q : Parser) → r.Optional cap k p flag q → Grows p.nodes q.nodes
+optional : (cap k : ℕ) (p : Parser) (flag : Bool) (q : Parser) → r.Optional cap k p flag q → Grows p q
 optional _ _ p _ q (inl d) = skip p q d.2
 optional _ _ _ _ _ (inr d) = rw d.2 identity
 
 start : (cap : ℕ) (a : Parser) (query imp : Bool) (x : Parser) →
-    r.ReferenceStart cap a query imp x → Grows a.nodes x.nodes
+    r.ReferenceStart cap a query imp x → Grows a x
 start cap a query imp x d = compose (optional cap 114 a query d.0 d.1) (optional cap 102 d.0 imp x d.2)
 
 argument : (cap : ℕ) (a : Parser) (query : Bool) (y : Parser) →
     (d : r.ImportArgument cap (r.NamedSyntax cap) a query y) →
-    All (r.ParameterCall cap {a = a} {y = y} {query = query} d) → Grows a.nodes y.nodes
+    All (r.ParameterCall cap {a = a} {y = y} {query = query} d) → Grows a y
 argument cap a query y d next =
     compose (compose (start cap a query true d.0 d.2) (skip d.0 d.1 d.3.1)) (next (typed true d.1 y (Ok tt)) refl)
 
 source : (cap : ℕ) (a : Parser) (query : Bool) (z : Parser) →
     (d : r.ImportSource cap (r.NamedSyntax cap) a query z) →
-    All (r.ImportTypeCalls cap {a = a} {z = z} {query = query} d) → Grows a.nodes z.nodes
+    All (r.ImportTypeCalls cap {a = a} {z = z} {query = query} d) → Grows a z
 source cap a query _ (y, arg, inl h) next = rw h.1 (argument cap a query y arg next)
 source cap a query _ (y, arg, inr h) next =
     let lead = argument cap a query y arg (λ g n. next g (inl n)) in
@@ -38,19 +38,19 @@ source cap a query _ (y, arg, inr h) next =
 
 prefix : (cap : ℕ) (a : Parser) (query imp : Bool) (y : Parser) →
     (d : r.ReferenceSource cap (r.NamedSyntax cap) a query imp y) →
-    All (r.ReferenceSourceCalls cap {a = a} {y = y} {query = query} {imported = imp} d) → Grows a.nodes y.nodes
+    All (r.ReferenceSourceCalls cap {a = a} {y = y} {query = query} {imported = imp} d) → Grows a y
 prefix cap a query _ y (inl h) _ = start cap a query false y h.1
 prefix cap a query _ y (inr h) next = compose (source cap a query h.1 h.2 next) (skip h.1 y h.3.1)
 
 base : (cap : ℕ) (a : Parser) (query imp : Bool) (p : Parser) →
     (d : r.ReferenceBase cap (r.NamedSyntax cap) a query imp p) →
-    All (r.ReferenceSourceCalls cap {a = a} {y = d.0} {query = query} {imported = imp} d.1) → Grows a.nodes p.nodes
+    All (r.ReferenceSourceCalls cap {a = a} {y = d.0} {query = query} {imported = imp} d.1) → Grows a p
 base cap a query imp p d next =
     let lead = prefix cap a query imp d.0 d.1 next in
     elim d.2 [
       | inl h ↦ rw h.2 lead
       | inr h ↦
-          let dot : Grows d.0.nodes h.0.nodes = elim h.1 [
+          let dot : Grows d.0 h.0 = elim h.1 [
             | inl t ↦ rw t.1 identity
             | inr t ↦ skip d.0 h.0 t.1.1
           ] in
@@ -60,7 +60,7 @@ base cap a query imp p d next =
 reference : {cap : ℕ} {m : Mark} {a b : Parser} → (d : r.Reference cap (r.NamedSyntax cap) m a b (Ok tt)) →
     All (r.ReferenceCalls cap d) → Across m a b
 reference {cap} {m} {a} {b} (r.reference-end {query} {imported = imp} {p} {x} d (inl h) eq) next = λ xs pos pre.
-    let lead : Grows a.nodes x.nodes = rw h.1 (base cap a query imp p d next) in
+    let lead : Grows a x = rw h.1 (base cap a query imp p d next) in
     finish m (cond imp 206 (cond query 187 184)) x b pos (compose pre lead) eq
 reference {cap} {m} {a} {b} (r.reference-end {query} {imported = imp} {p} {x} d (inr _) eq) next = λ xs pos pre.
     let lead = base cap a query imp p d (λ g n. next g (inl n)) in
@@ -69,7 +69,7 @@ reference {cap} {m} {a} {b} (r.reference-end {query} {imported = imp} {p} {x} d 
 
 pub named : (cap : ℕ) (a b : Parser) → Word cap a.token.kind →
     (d : r.NamedBase cap (r.NamedSyntax cap) (mark a) a b (Ok tt)) →
-    All (r.NamedCalls cap {m = mark a} {a = a} {b = b} {r = Ok tt} d) → Grows a.nodes b.nodes
+    All (r.NamedCalls cap {m = mark a} {a = a} {b = b} {r = Ok tt} d) → Grows a b
 named cap a b word d next =
     let k = a.token.kind in
     let cases : r.ReferenceWord cap k ⊎ (k ≡ 116) ⊎ (Primitive cap k × ¬ (k ≡ 116)) ⊎ (k ≡ 131) ⊎ (k ≡ 100) =
