@@ -150,13 +150,13 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 262 alternatives.
+`Spec.TypeScript.Full.grammar` defines 265 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments, array and indexed access types,
+qualified references, nested type arguments, prefix type operators, array and indexed access types,
 intersections, unions, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -888,6 +888,17 @@ the array rule expects a closing bracket at the first interior token.
 of all intermediate nodes. During diagnostic lookahead a missing `]`
 can be inserted before a comma, a closing angle or a closing parenthesis.
 The strict rule always requires the real closing bracket.
+
+`Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
+In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
+In `(keyof T)[K]` the index applies to the whole parenthesized type.
+`typeOperator_foldr` proves that each prefix consumes one level of depth
+and wraps the result of the remaining operators in source order.
+`typePrefix_hit` requires a plain spelling in the strict grammar.
+In `f<keyof .X<T>[]>(x)`, diagnostic lookahead can supply a missing name
+before the dot, then read the nested arguments and the array brackets.
+Strict replay reports TS1110 at the dot. `missingTypeName_strict` proves
+that a missing name can never enter a successful ordinary parse this way.
 
 `Full.typeSeries` groups intersections more tightly than unions.
 Each level produces one flat list. A leading separator creates a

@@ -43,16 +43,27 @@ def parenthesizedType : Body .parenthesized_type Node :=
     Node.inContext ctx e.span .parenthesizedType (.child e.value .nil))
     (.delimited (tok .leftParen) (.ref .type) typeParenClose))
 
+def missingTypeName : Body .primary_type Node :=
+  let head : Body .primary_type Node := missingTypeAt (.guard (fun _ t =>
+    t.kind == .dot || t.kind == .less) (.peek .typeDelimiter))
+  let args : Body .primary_type Unit := .map (fun _ => ())
+    (.seq (.guard (fun _ t => !t.precedingLineBreak) (.peek .normal)) (.ref .type_arguments))
+  let right := Initial.Form.choice (.map (fun _ => ()) (.ref .type_reference)) args
+  let dotted := Initial.Form.map (fun _ => ()) (.seq (tok .dot) (Initial.opt right))
+  .map Prod.fst (.seq head (.choice dotted args))
+
 def primaryType : Body .primary_type Node :=
   let lead : Body .primary_type Token := .validate (fun _ t =>
     if Initial.NameRole.genericType.accepts t.kind || t.kind == .privateIdentifier ||
         dottedKeywords.any (fun x => x.token == t.kind) || t.kind == .eof then none else some t.span.start)
     (.peek .normal)
+  let reference : Body .primary_type Node :=
+    .choice missingTypeName (.map Prod.snd (.seq lead (.cut (.ref .type_reference))))
   .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
     (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
         (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
-          (.tag ⟨"reference", by decide⟩ (.map Prod.snd (.seq lead (.cut (.ref .type_reference))))))))
+          (.tag ⟨"reference", by decide⟩ reference))))
 
 structure TypeBracket where
   index : Option Node
@@ -86,9 +97,6 @@ def postfixType : Body .postfix_type Node :=
   .mapWithContext (fun ctx (head, rest) => rest.foldl (TypeBracket.build ctx) head)
     (.seq (.tag ⟨"primary", by decide⟩ (.ref .primary_type)) (.many postfixTypeTail))
 
-def typeOperator : Body .type_operator Node :=
-  .tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type))
-
 inductive TypeSeries where
   | union | intersection
 
@@ -110,6 +118,24 @@ def missingConstituent {r} (s : TypeSeries) : Body r Node :=
   missingTypeAt (.guard (fun _ t =>
     t.kind == .greater || t.kind == .comma || t.kind == .rightParen || t.kind == .rightBracket ||
       t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
+
+def typeKeyword {r} (kind : TokenKind) : Body r Token :=
+  .validate (fun ctx t =>
+    if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then some t.span.start else none)
+    (tok kind)
+
+def typePrefix (label : Alternative .type_operator) (op : TokenKind)
+    (h : op ∈ [TokenKind.kwKeyof, .kwUnique, .kwReadonly]) : Body .type_operator Node :=
+  .tag label (.mapWithContext (fun ctx (t, operand) =>
+    Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .typeOperator
+      (.token op h (.child operand .nil)))
+    (.seq (typeKeyword op) (.cut (.choice (missingConstituent .intersection) (.ref .type_operator)))))
+
+def typeOperator : Body .type_operator Node :=
+  .choice (typePrefix ⟨"keyof", by decide⟩ .kwKeyof (by decide))
+    (.choice (typePrefix ⟨"unique", by decide⟩ .kwUnique (by decide))
+      (.choice (typePrefix ⟨"readonly", by decide⟩ .kwReadonly (by decide))
+        (.tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type)))))
 
 def TypeSeries.next {r} (s : TypeSeries) (member : Body r Node) : Body r (Token × Node) :=
   .seq (tok s.token) (.cut (.choice (missingConstituent s) member))

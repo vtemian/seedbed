@@ -613,6 +613,11 @@ const typeKeywords = ['any', 'unknown', 'string', 'number', 'bigint', 'symbol', 
 const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 'regex')
   .map(([label, kind]) => [kind, label]))
 typeLiterals.set(k.NoSubstitutionTemplateLiteral, 'template')
+const typeOperators = [k.KeyOfKeyword, k.UniqueKeyword, k.ReadonlyKeyword]
+assert.deepEqual(typeOperators.map(tokenName), ['kwKeyof', 'kwUnique', 'kwReadonly'])
+assert.deepEqual(layouts.get('TypeOperator'), [
+  ['operator', 'type'], [['operator', 'token'], ['type', 'child']],
+])
 assert.deepEqual(layouts.get('ArrayType'), [['elementType'], [['elementType', 'child']]])
 assert.deepEqual(layouts.get('IndexedAccessType'), [
   ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
@@ -623,6 +628,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
+  'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'postfix_type.array', 'postfix_type.indexed', 'mixedPostfix',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
@@ -702,6 +708,14 @@ function typeMarks(file, view, node, cover = () => {}) {
       members(part, k.IntersectionType, 'intersection_type', visitOperator))
   }
   function visitOperator(n) {
+    if (ts.isTypeOperatorNode(n)) {
+      const [op] = n.getChildren(file)
+      assert.ok(typeOperators.includes(n.operator), text)
+      assert.deepEqual([op.kind, op.pos, op.end, n.end], [n.operator, n.pos, n.type.pos, n.type.end], text)
+      range('type_operator.' + ts.tokenToString(n.operator), n.pos, n.end)
+      if (ts.isTypeOperatorNode(n.type)) cover('nestedTypeOperator')
+      return visitOperator(n.type)
+    }
     range('type_operator.postfix', n.pos, n.end)
     visitPostfix(n)
   }

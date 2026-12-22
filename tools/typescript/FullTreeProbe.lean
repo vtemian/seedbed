@@ -202,6 +202,19 @@ private def groupedTypeInputs : List String :=
    "f<(-1)>(x)", "f<((-1n))>(x)", "f<(- /*🍐*/ .25)>(x)", "f<((await)),(yield)>(x)",
    "f<((const)),(default),(export),(in),(#x)>(x)"]
 
+private def typeOperatorInputs : List String :=
+  ["f<keyof T>(x)", "f<readonly A[], unique symbol>(x)", "f<keyof\nA.B<T>[K]>(x)",
+   "f<(keyof T)[K]>(x)", "f<keyof -1n>(x)", "f<A.k\\u0065yof>(x)", "f<keyof if>(x)",
+   "f<keyof await, readonly yield[]>(x)", "f<readonly +A>(x)", "f<unique -x>(x)",
+   "f<keyof>+x", "f<k\\u0065yof>+x", "f<keyof | A>+x"]
+
+private def typeOperatorErrors : List (String × Nat) :=
+  [("f<keyof>(x)", 1110), ("f<keyof | A>(x)", 1110), ("f<A[keyof]>(x)", 1110),
+   ("f<(readonly)>(x)", 1110), ("f<keyof .X>(x)", 1110), ("f<readonly, A>(x)", 1110),
+   ("f<keyof .X.Y<T>[]>(x)", 1110), ("f<keyof <T>>(x)", 1110), ("f<keyof .<T>>(x)", 1110),
+   ("f<unique & A>(x)", 1110), ("f<F<keyof>>(x)", 1110), ("f<k\\u0065yof T>(x)", 1260),
+   ("f<un\\u0069que symbol>(x)", 1260), ("f<r\\u{65}adonly T[]>(x)", 1260)]
+
 private def expressionCases : IO (Array Json) := do
   let mut cases := #[]
   let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
@@ -213,7 +226,8 @@ private def expressionCases : IO (Array Json) := do
     for loop in [false, true] do
       let pairs := if loop || ext == "d.ts" then [] else typedPairs
       let texts := if loop then
-          ["x as A[T][]", "f<A[K]>(x in xs)", "x as A | B", "f<A & B>(x in xs)",
+          ["x as keyof T[K]", "f<keyof A>(x in xs)",
+           "x as A[T][]", "f<A[K]>(x in xs)", "x as A | B", "f<A & B>(x in xs)",
            "x as T", "x satisfies F<T>", "x as T ? y in xs : z", "{a:x as T in xs}",
            "(x satisfies T in xs)", "a ? b in c : (d in e)", "(a in b), x ? y : z",
            "a ? b ? c in d : e in f : g",
@@ -224,8 +238,10 @@ private def expressionCases : IO (Array Json) := do
            "new C[x in y](a in b, ...z in t)", "a?.[x in y]?.(b in c)[z in t]",
            "f?.x(a in b)`${x in y}`"]
         else
-          compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++
-          ["x as A[]", "x satisfies A[K | L][]", "(x as A[])[i]", "f?.<A[T][]>(x)",
+          compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
+          ["x as keyof T[]", "x satisfies readonly A[K][]", "x as unique symbol | keyof A",
+           "f?.<keyof T>(x)", "keyof + unique * readonly", "obj.k\\u0065yof",
+           "x as A[]", "x satisfies A[K | L][]", "(x as A[])[i]", "f?.<A[T][]>(x)",
            "x as A | B", "(x as A) | B", "x satisfies A & B", "(x satisfies A) & B",
            "x as |A & B | C satisfies D & E", "x as A || B", "x satisfies A && B", "f?.<A | B>(x)",
            "(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
@@ -341,7 +357,9 @@ private def expressionCases : IO (Array Json) := do
 
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
-  let typed := [("x as T<((if))>", 1005), ("x as T<(+1)>", 1005),
+  let typed := [("x as keyof", 1110), ("x as keyof /*🍐*/", 1110), ("x satisfies readonly ;", 1110),
+                ("f?.<keyof>(x)", 1110), ("x as k\\u0065yof T", 1260),
+                ("x as T<((if))>", 1005), ("x as T<(+1)>", 1005),
                 ("f?.<(+1)>(x)", 1003), ("f?.<((-x))>(x)", 1003),
                 ("f<(-0x )>(x)", 1125), ("f<((-1__0))>(x)", 6189),
                 ("x as A[", 1005), ("x as A[T /*🍐*/", 1005), ("x as A[-x]", 1005),
@@ -396,7 +414,7 @@ private def expressionErrors : IO (Array Json) := do
          ("<n\\u0075mber>x", 1260), ("<T.#x>x", 1003), ("<T>/x", 1161), ("<0x >x", 1125), ("<T>'x", 1002)]
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
         members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed ++
-        compositeTypeErrors ++ postfixTypeErrors do
+        compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
@@ -555,6 +573,15 @@ private def typeCases : IO (Array Json) := do
   let groups := ["T<(-1)>", "T<((-1n))>", "T<(- /*🍐*/ .25)>", "T[(-1n)]", "T[(const)]",
                  "T<((const)),(default),(export),(in),(#x)>", "T[((private))]", "T<((T | U))>",
                  "T<(-1n), ((number)),>", "(if)"]
+  let operators := ["keyof A", "unique symbol", "readonly A[]", "keyof readonly T[K][]",
+                    "(keyof T)[K]", "keyof (T | U)[]", "keyof T & unique symbol | readonly U[]",
+                    "readonly unique keyof A", "keyof readonly unique symbol[]", "keyof\nA.B<C<D>>",
+                    "readonly /*🍐*/\n /*π*/ T[]", "keyof if", "keyof #x", "A.keyof.unique.readonly",
+                    "A.k\\u0065yof", "keyof N.readonly", "keyof -1n", "keyof A[keyof B]"]
+  let operands := ["keyof", "unique", "readonly /*🍐*/ ", "keyof .X", "keyof | A", "keyof & A",
+                   "A[readonly]", "(unique)", "F<keyof, A>", "readonly +A", "unique -x"].map (·, 1110)
+  let escaped := ["k\\u0065yof A", "un\\u0069que symbol", "r\\u{65}adonly T[]",
+                  "keyof r\\u0065adonly T[]"].map (·, 1260)
   let starts := [("#good", 0), ("'\\x61'", 0), ("`x`", 0), ("\\u{61}", 0), ("x\\u{30}", 0),
                  ("#", 1127), ("#1", 1127), ("/*🍐*/ #1", 1127), ("'\\8'", 1488),
                  ("\"\\xZ\"", 1125), ("'x", 1002), ("`x", 1160), ("`\\8", 1160),
@@ -583,18 +610,20 @@ private def typeCases : IO (Array Json) := do
     let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
-        [("let x:", ";", root, (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups).map (·, 0) ++
-           errors ++ missing ++ brackets ++ groupedStarts),
+        [("let x:", ";", root,
+          (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups ++ operators).map (·, 0) ++
+           errors ++ missing ++ brackets ++ groupedStarts ++ operands ++ escaped),
          ("let x:", "\n[T];", root, [("A", 0)]),
          ("let x:", " /*🍐\n*/ [T];", root, [("A[]", 0)]),
          ("let x:", if ext == "tsx" then "\n<U/>;" else "\n<U>x;", root, [("F", 0), ("F.", 0)]),
          ("let x:", "=v;", root, [("F<A<B<C>>>", 0)]),
          ("for(let x:", ";;);", root.enter .disallowIn,
-          [("(string)", 0), ("| A & B | C", 0), ("A[][T | U]", 0)]),
+          [("(string)", 0), ("| A & B | C", 0), ("A[][T | U]", 0), ("keyof T & readonly U[]", 0)]),
          ("async function* f(){let x:", ";}", root.enter (.functionBody .asyncGenerator),
           [("((-1n))", 0), ("Box<await,yield>", 0), ("await | yield & await", 0),
            ("F<|yield, &await>", 0), ("await[yield][]", 0), ("A[await | yield]", 0),
-           ("T<((await)),(yield)>", 0), ("T[(yield)][((await))]", 0)])] do
+           ("T<((await)),(yield)>", 0), ("T[(yield)][((await))]", 0), ("keyof await[yield][]", 0),
+           ("readonly yield | keyof await", 0)])] do
       for (input, code) in tests do
         let name := s!"type{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>
@@ -618,14 +647,16 @@ private def expressionTypeCases : IO (Array Json) := do
                  ("f<(1,T>(x)", 1005)]
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
-    let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++
+    let activeInputs := groupedTypeInputs ++ typeOperatorInputs
+    let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ activeInputs ++
       ["f<A[T>+x", "f<>()", "f<T,>()", "f<F<T>>(x)", "f<F<T>>x", "f<+1>(x)", "f<n\\u0075mber>+x",
        "f<\\u{61}ny>-x", "f<F<n\\u0075mber>>+x", "f<T.#x>+x", "f<T,,U>+x", "f<T U>(x)",
        "f<if>(x)", "f<T,+U>(x)", "f< foo \n bar > (x)", "f<(T>+x", "f<T, if>(x)", "f<,>+x", "f<A|>+x",
        "f<n\\u0075mber.X>(x)", "f<F.n\\u0075mber>(x)", "f<\\u{61}ny.X>(x)",
        "f /*🍐*/ < /*π*/ T, A.B<(-1n)>,   > (x)", "f\n<T> (x)", "for (f<T> in y);",
        if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
-    for (text, code) in inputs.map (·, 0) ++ errors ++ compositeTypeErrors ++ postfixTypeErrors do
+    for (text, code) in inputs.map (·, 0) ++ errors ++ compositeTypeErrors ++ postfixTypeErrors ++
+        typeOperatorErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"
@@ -637,13 +668,13 @@ private def expressionTypeCases : IO (Array Json) := do
           ("code", toJson code), ("start", toJson p)])
         continue
       let .hit result stop tr := reply | throw (IO.userError text)
-      if groupedTypeInputs.contains text then
+      if activeInputs.contains text then
         let active := root.enter (.functionBody .asyncGenerator)
         let .hit other endPos otherTrace :=
             Initial.eval src (Initial.run grammar src (ranks.fuel src)) active 1 probe
           | throw (IO.userError text)
         unless other.isSome == result.isSome && endPos == stop && otherTrace == tr do
-          throw (IO.userError s!"Async generator changed grouped type arguments in {text}")
+          throw (IO.userError s!"Async generator changed type argument decision in {text}")
       let args ← match result with
         | none => pure Json.null
         | some a => do

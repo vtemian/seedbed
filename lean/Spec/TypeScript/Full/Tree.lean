@@ -48,7 +48,7 @@ inductive Kind where
   | thisType | literalType | parenthesizedType
   | typeReference | qualifiedName
   | unionType | intersectionType
-  | arrayType | indexedAccessType
+  | arrayType | indexedAccessType | typeOperator
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
@@ -116,6 +116,7 @@ def Kind.layout : Kind → List Slot
   | .unionType | .intersectionType => [.many "types"]
   | .arrayType => [.child "elementType"]
   | .indexedAccessType => [.child "objectType", .child "indexType"]
+  | .typeOperator => [.token "operator" [.kwKeyof, .kwUnique, .kwReadonly], .child "type"]
   | .qualifiedName => [.child "left", .child "right"]
   | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]

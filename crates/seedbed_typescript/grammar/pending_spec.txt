@@ -7,9 +7,6 @@ property.getter
 property.method
 property.setter
 type_operator.infer
-type_operator.keyof
-type_operator.readonly
-type_operator.unique
 type_parameter.constrained
 type_parameter.default
 type_parameter.expression

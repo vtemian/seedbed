@@ -341,7 +341,7 @@ primary_type.group	ts,tsx	43	full	parenthesized_type
 primary_type.keyword	ts,tsx	43	full	keyword_type
 primary_type.literal	ts,tsx	43	full	literal_type
 primary_type.query	ts,tsx	45	pending	-
-primary_type.reference	ts,tsx	43	full	validate:normal.peek,cut:type_reference
+primary_type.reference	ts,tsx	43	full	guard:typeDelimiter.peek,normal.dot,type_reference,guard:normal.peek,type_arguments,guard:normal.peek,type_arguments,validate:normal.peek,cut:type_reference
 primary_type.this	ts,tsx	43	full	this_type
 private_identifier.hash	ts,tsx	8	lexical	-
 private_name.hash	ts,tsx	22	full	normal.privateIdentifier
@@ -521,10 +521,10 @@ type_close.unsigned_right_shift_assign	ts,tsx	11	lexical	-
 type_open.left_shift	ts,tsx	11	lexical	-
 type_open.less	ts,tsx	11	lexical	-
 type_operator.infer	ts,tsx	45	pending	-
-type_operator.keyof	ts,tsx	45	pending	-
+type_operator.keyof	ts,tsx	45	full	validate:normal.kwKeyof,cut:guard:typeDelimiter.peek,cut:type_operator
 type_operator.postfix	ts,tsx	45	full	scope(conditionalArm):postfix_type
-type_operator.readonly	ts,tsx	45	pending	-
-type_operator.unique	ts,tsx	45	pending	-
+type_operator.readonly	ts,tsx	45	full	validate:normal.kwReadonly,cut:guard:typeDelimiter.peek,cut:type_operator
+type_operator.unique	ts,tsx	45	full	validate:normal.kwUnique,cut:guard:typeDelimiter.peek,cut:type_operator
 type_parameter.constrained	ts,tsx	44	pending	-
 type_parameter.default	ts,tsx	44	pending	-
 type_parameter.expression	ts,tsx	44	pending	-

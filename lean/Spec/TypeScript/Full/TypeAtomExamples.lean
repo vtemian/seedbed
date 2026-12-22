@@ -61,6 +61,20 @@ example : (match parse "A[]/*\n*/[T]" with
     | .hit n 3 tr => n.kind == .arrayType && tr.tokens.length == 3
     | _ => false) = true := by decide +kernel
 
+example : (match parse "keyof readonly unique symbol[]" with
+    | .hit n 30 tr =>
+      n.preorder.map Node.kind == [.typeOperator, .typeOperator, .typeOperator, .arrayType, .symbolKeyword] &&
+      n.preorder.map Node.span == [⟨0, 30⟩, ⟨6, 30⟩, ⟨15, 30⟩, ⟨22, 30⟩, ⟨22, 28⟩] &&
+      tr.marks.filter (fun m => m.rule == .type_operator) ==
+        [⟨.type_operator, "keyof", 0, 30⟩, ⟨.type_operator, "readonly", 5, 30⟩,
+         ⟨.type_operator, "unique", 14, 30⟩, ⟨.type_operator, "postfix", 21, 30⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "keyof A[B][] & C" with
+    | .hit n 16 _ => (n.preorder.map Node.kind).take 4 ==
+        [.intersectionType, .typeOperator, .arrayType, .indexedAccessType]
+    | _ => false) = true := by decide +kernel
+
 private def errorAt (text : String) (pos : Nat) : Bool :=
   match parse text with
   | .fail (.syntaxError p) => p == pos
@@ -72,5 +86,7 @@ example : errorAt "A & | B" 4 := by decide +kernel
 example : errorAt "A | B | " 7 := by decide +kernel
 example : errorAt "A[(+1)]" 2 := by decide +kernel
 example : errorAt "A[T  " 5 := by decide +kernel
+example : errorAt "readonly u\\u006Eique symbol" 9 := by decide +kernel
+example : errorAt "keyof /*a*/ .X" 12 := by decide +kernel
 
 end Spec.TypeScript.Full.TypeAtomExamples
