@@ -22,6 +22,7 @@ binding_property	node
 bitwise_and	node
 bitwise_or	node
 bitwise_xor	node
+call_signature	node
 computed_name	node
 concise_body	node
 conditional_expression	node
@@ -30,6 +31,9 @@ conflict_marker	lexical
 constructor_type	node
 contextual_word	lexical
 decimal_integer	lexical
+decorator	node
+decorator_expression	node
+decorator_list	items
 digits	lexical
 division_punctuator	lexical
 do_while_terminator	terminator
@@ -85,6 +89,8 @@ logical_and	node
 logical_or	node
 member_expression	node
 meta_property	node
+modifier	node
+modifier_list	items
 multi_line_comment	lexical
 multiplicative	node
 named_tuple_member	node
@@ -98,6 +104,7 @@ optional_chain	chain
 optional_chain_punctuator	lexical
 optional_suffix	access
 optional_type	node
+parameter	node
 parameter_list	delimited
 parenthesized_type	node
 postfix_type	node
@@ -119,6 +126,7 @@ regexp_flags	lexical
 regexp_literal	lexical
 relational	node
 rest_binding	node
+rest_parameter	node
 rest_type	node
 shift	node
 signature_return	node
@@ -141,6 +149,7 @@ template_span	node
 template_tail	lexical
 terminator	terminator
 this_expression	node
+this_parameter	node
 this_type	node
 trivia	lexical
 tuple_element	node
@@ -152,6 +161,7 @@ type_arguments	delimited
 type_arguments_in_expression	delimited
 type_assertion	node
 type_close	lexical
+type_member_terminator	terminator
 type_open	lexical
 type_operator	node
 type_or_predicate	node

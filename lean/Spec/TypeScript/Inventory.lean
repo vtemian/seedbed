@@ -50,6 +50,9 @@ inductive Rule where
   | type_or_predicate | type_predicate | asserts_predicate
   | jsdoc_all_type | jsdoc_question_type | jsdoc_non_nullable_type | jsdoc_function_type
   | jsdoc_parameters | jsdoc_parameter | jsdoc_parameter_type | jsdoc_namepath_type
+  | parameter | this_parameter | rest_parameter | call_signature
+  | modifier | modifier_list | decorator_list | decorator | decorator_expression
+  | type_member_terminator
   deriving DecidableEq
 
 inductive Modes where
@@ -260,6 +263,18 @@ def Rule.alts : Rule → List Entry
   | .type_parameter => group 44 .both ["plain", "constrained", "modifiers", "expression", "default"]
   | .type_parameters => group 44 .both ["list"]
   | .parameter_list => group 39 .both ["parameters"]
+  | .parameter => group 39 .both ["this", "binding", "modifiers", "optional"]
+  | .this_parameter => group 39 .both ["this"]
+  | .rest_parameter => group 39 .both ["dots"]
+  | .call_signature => group 39 .both ["call", "construct"]
+  | .modifier => group 41 .both
+      ["abstract", "accessor", "async", "const", "declare", "default", "export", "in",
+       "out", "override", "private", "protected", "public", "readonly", "static"]
+  | .modifier_list => group 41 .both ["keywords"]
+  | .decorator_list => group 41 .both ["decorators"]
+  | .decorator => group 41 .both ["at"]
+  | .decorator_expression => group 41 .both ["operand"]
+  | .type_member_terminator => group 49 .both ["comma", "semicolon"]
   | .concise_body => group 33 .both ["expression", "block"]
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
 

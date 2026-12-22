@@ -49,6 +49,8 @@ bitwise_or.operand
 bitwise_or.or
 bitwise_xor.operand
 bitwise_xor.xor
+call_signature.call
+call_signature.construct
 computed_name.brackets
 concise_body.block
 conditional_expression.ternary
@@ -56,6 +58,9 @@ conditional_type.extends
 conditional_type.union
 constructor_type.abstract
 constructor_type.new
+decorator.at
+decorator_expression.operand
+decorator_list.decorators
 do_while_terminator.ordinary
 do_while_terminator.same_line
 element_access.brackets
@@ -163,6 +168,22 @@ member_expression.property
 member_expression.tagged
 meta_property.import
 meta_property.new
+modifier.abstract
+modifier.accessor
+modifier.async
+modifier.const
+modifier.declare
+modifier.default
+modifier.export
+modifier.in
+modifier.out
+modifier.override
+modifier.private
+modifier.protected
+modifier.public
+modifier.readonly
+modifier.static
+modifier_list.keywords
 multiplicative.multiply
 multiplicative.remainder
 named_tuple_member.name
@@ -186,6 +207,10 @@ optional_suffix.property
 optional_suffix.tagged
 optional_type.question
 optional_type.type
+parameter.binding
+parameter.modifiers
+parameter.optional
+parameter.this
 parenthesized_type.group
 postfix_type.array
 postfix_type.indexed
@@ -252,6 +277,7 @@ relational.less_equal
 relational.operand
 relational.satisfies
 rest_binding.dots
+rest_parameter.dots
 rest_type.dots
 shift.left
 shift.unsigned_right
@@ -275,6 +301,7 @@ template_span.tail
 terminator.automatic
 terminator.explicit
 this_expression.keyword
+this_parameter.this
 this_type.this
 tuple_element.named
 tuple_element.unnamed
@@ -292,6 +319,8 @@ type_arguments_in_expression.line_break
 type_arguments_in_expression.list
 type_arguments_in_expression.template
 type_assertion.angle
+type_member_terminator.comma
+type_member_terminator.semicolon
 type_operator.infer
 type_operator.keyof
 type_operator.postfix

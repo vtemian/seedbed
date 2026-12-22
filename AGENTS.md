@@ -162,7 +162,7 @@ intersections, unions, conditional types, `infer`, type predicates, return annot
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Fifteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 620 alternatives across 170 rules, including the lexical rules and the duplicate
+tracks 649 alternatives across 180 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -183,6 +183,17 @@ the marker belongs to `B`. In `[(A | B)?]` it applies to the whole entry.
 The `signature_return` rule distinguishes the arrow of a function type
 from the colon of a return annotation. A bare name before `is` is a
 predicate only in a `type_or_predicate` position.
+
+The signature inventory reuses `parameter_list.parameters`, `annotation.colon`
+and `initializer.equal`. The `this` parameter has a separate route from a
+binding with optional rest, question mark, annotation and default.
+Call and construct signatures own their trailing comma or semicolon.
+An implicit terminator adds no bytes. Preserve all fifteen modifier
+keywords and the positions of decorator groups before checking which
+owners allow them. A constructor parameter property has the same tree
+shape as a modified parameter in another signature. In an await context,
+the compiler's special decorator branch for `@await` reports TS1109.
+Outside that context `await` can be the decorator's name.
 
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave

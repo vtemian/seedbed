@@ -91,8 +91,9 @@ abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
 abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
-  | .file | .array_elements | .property_list => .items
-  | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator => .terminator
+  | .file | .array_elements | .property_list | .modifier_list | .decorator_list => .items
+  | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator
+  | .type_member_terminator => .terminator
   | .type_arguments | .type_parameters | .parameter_list | .arguments
   | .type_arguments_in_expression | .jsdoc_parameters => .delimited
   | .optional_suffix => .access
@@ -114,6 +115,8 @@ abbrev resultKind : Rule → ResultKind
   | .template_middle | .template_tail => .lexical
   | .jsx_text | .jsx_attribute_string | .jsx_delimiter => .lexical
   | .type | .annotation | .type_parameter | .type_assertion
+  | .parameter | .this_parameter | .rest_parameter | .call_signature
+  | .modifier | .decorator | .decorator_expression
   | .primary_type | .keyword_type | .this_type | .literal_type | .type_reference
   | .entity_name | .qualified_name | .parenthesized_type | .type_argument
   | .type_query | .postfix_type | .type_operator

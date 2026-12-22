@@ -59,6 +59,8 @@ bitwise_or.operand	ts,tsx	30	full	bitwise_xor
 bitwise_or.or	ts,tsx	30	full	many:normal.bar,many:cut:bitwise_xor
 bitwise_xor.operand	ts,tsx	30	full	bitwise_and
 bitwise_xor.xor	ts,tsx	30	full	many:normal.caret,many:cut:bitwise_and
+call_signature.call	ts,tsx	39	pending	-
+call_signature.construct	ts,tsx	39	pending	-
 computed_name.brackets	ts,tsx	23	full	normal.leftBracket,cut:scope(allowIn):expression,cut:normal.rightBracket
 concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
@@ -113,6 +115,9 @@ contextual_word.unknown	ts,tsx	8	lexical	-
 contextual_word.using	ts,tsx	8	lexical	-
 decimal_integer.nonzero	ts,tsx	9	lexical	-
 decimal_integer.zero	ts,tsx	9	lexical	-
+decorator.at	ts,tsx	41	pending	-
+decorator_expression.operand	ts,tsx	41	pending	-
+decorator_list.decorators	ts,tsx	41	pending	-
 digits.plain	ts,tsx	9	lexical	-
 digits.separated	ts,tsx	9	lexical	-
 division_punctuator.slash	ts,tsx	11	lexical	-
@@ -307,6 +312,22 @@ member_expression.property	ts,tsx	26	full	many:normal.dot,many:validate:normal.p
 member_expression.tagged	ts,tsx	25	full	many:tagged_template
 meta_property.import	ts,tsx	26	full	normal.kwImport,normal.dot,validate:normal.peek,cut:identifier_or_keyword
 meta_property.new	ts,tsx	26	full	normal.kwNew,normal.dot,validate:normal.peek,cut:identifier_or_keyword
+modifier.abstract	ts,tsx	41	pending	-
+modifier.accessor	ts,tsx	41	pending	-
+modifier.async	ts,tsx	41	pending	-
+modifier.const	ts,tsx	41	pending	-
+modifier.declare	ts,tsx	41	pending	-
+modifier.default	ts,tsx	41	pending	-
+modifier.export	ts,tsx	41	pending	-
+modifier.in	ts,tsx	41	pending	-
+modifier.out	ts,tsx	41	pending	-
+modifier.override	ts,tsx	41	pending	-
+modifier.private	ts,tsx	41	pending	-
+modifier.protected	ts,tsx	41	pending	-
+modifier.public	ts,tsx	41	pending	-
+modifier.readonly	ts,tsx	41	pending	-
+modifier.static	ts,tsx	41	pending	-
+modifier_list.keywords	ts,tsx	41	pending	-
 multi_line_comment.block	ts,tsx	7	lexical	-
 multiplicative.divide	ts,tsx	30	shared	many:normal.slash,many:cut:left_hand_side|many:normal.slash,many:cut:exponentiation_expression
 multiplicative.multiply	ts,tsx	30	full	many:normal.star,many:cut:exponentiation_expression
@@ -343,6 +364,10 @@ optional_suffix.property	ts,tsx	27	full	validate:validate:normal.peek,validate:c
 optional_suffix.tagged	ts,tsx	27	full	tagged_template
 optional_type.question	ts,tsx	47	full	suffix:normal.peek
 optional_type.type	ts,tsx	47	full	type
+parameter.binding	ts,tsx	39	pending	-
+parameter.modifiers	ts,tsx	39	pending	-
+parameter.optional	ts,tsx	39	pending	-
+parameter.this	ts,tsx	39	pending	-
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
 postfix_type.array	ts,tsx	45	full	many:guard:normal.leftBracket,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
@@ -483,6 +508,7 @@ relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	full	many:validate:guard:normal.kwSatisfies,many:cut:type
 rest_binding.dots	ts,tsx	24	full	normal.ellipsis
+rest_parameter.dots	ts,tsx	39	pending	-
 rest_type.dots	ts,tsx	47	full	normal.ellipsis,cut:guard:normal.peek,cut:type
 shift.left	ts,tsx	30	full	many:normal.leftShift,many:cut:additive
 shift.operand	ts,tsx	30	shared	multiplicative|additive
@@ -533,6 +559,7 @@ template_tail.valid	ts,tsx	13	lexical	-
 terminator.automatic	ts,tsx	18	full	automatic_semicolon
 terminator.explicit	ts,tsx	18	full	normal.semicolon
 this_expression.keyword	ts,tsx	22	full	normal.kwThis
+this_parameter.this	ts,tsx	39	pending	-
 this_type.this	ts,tsx	43	full	validate:normal.kwThis
 trivia.hashbang	ts,tsx	7	lexical	-
 trivia.line_terminator	ts,tsx	7	lexical	-
@@ -564,6 +591,8 @@ type_close.right_shift	ts,tsx	11	lexical	-
 type_close.right_shift_assign	ts,tsx	11	lexical	-
 type_close.unsigned_right_shift	ts,tsx	11	lexical	-
 type_close.unsigned_right_shift_assign	ts,tsx	11	lexical	-
+type_member_terminator.comma	ts,tsx	49	pending	-
+type_member_terminator.semicolon	ts,tsx	49	pending	-
 type_open.left_shift	ts,tsx	11	lexical	-
 type_open.less	ts,tsx	11	lexical	-
 type_operator.infer	ts,tsx	45	full	infer_type
