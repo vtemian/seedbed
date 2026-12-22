@@ -1045,6 +1045,23 @@ full parser separately as `full/<id>` in `pending_functions.txt` and
 `pending_proofs.txt`. A full-only row uses its plain ID. The specification
 and compiler source lists always use plain IDs.
 
+`make ts-tree-probes` also compares the 17 file operations in both modes and
+the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
+Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
+range. One file can witness many alternatives. The 348 files cover 587 TS and
+620 TSX pairs, including 24 zero-width matches. A separate TSX probe compares
+the direct self-closing entry with the selected opening tag in `<C<T>/>`.
+The 65 initial pairs remain covered by `make ts-ast`.
+
+After building the TypeScript probe dependencies, use
+`ONLY=jsx node tools/typescript/compare_witnesses.mjs` to select a group,
+rule or numbered case. To propose a new set of files, run
+`node tools/typescript/gen_witnesses.mjs target/new-full` with a fresh output
+directory. It uses compiler-accepted inputs from the comparison examples,
+collects marks from Lean's final file pass and favors inputs covering the most
+remaining pairs. Review changes to sources and ranges together before replacing
+the committed suite. The regular comparison always reads the committed files.
+
 `Spec.TypeScript.Initial.resultKind` assigns a result to each rule. Its
 `denote` function determines the return type of `Grammar.body Value r`.
 Use `action` to build a result from the typed children of an alternative.

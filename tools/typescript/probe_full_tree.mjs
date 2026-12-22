@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { text as readText } from 'node:stream/consumers'
+import { compareWitnesses } from './compare_witnesses.mjs'
+import { fullFixtures } from './full_fixtures.mjs'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { heritageInstantiation, heritageMarks } from './heritage.mjs'
 import { jsdocTrace } from './jsdoc_trace.mjs'
@@ -18,7 +20,10 @@ import { controlMarks } from './statement_marks.mjs'
 import { syntaxKeys } from './tree.mjs'
 
 const selection = process.argv.slice(2)
-if (!selection.length) await import('./probe_file_operations.mjs')
+if (!selection.length) {
+  await import('./probe_file_operations.mjs')
+  compareWitnesses(fullFixtures())
+}
 const output = spawn('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean', ...selection,
