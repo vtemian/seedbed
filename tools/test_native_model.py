@@ -2759,6 +2759,18 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual("(refl, known.end-state)" in term, bool(suffix))
                 self.assertEqual("change_list known.borrow-add_list.new known.borrow-add_list-2.new" in term,
                                  suffix != "-in_err-body")
+        self.assertIn("compoundactions.For state.old state.new pos parts.now orelse.now end result", linked)
+        self.assertIn("compoundactions.Try state.old state.new pos parts.now tail.now result", linked)
+        self.assertIn("way.in-Plain.is, way.kind-is, known.finish_solid.ensures.model", proof)
+        self.assertIn("way.in-Async.is, way.kind-is, known.finish_solid.ensures.model", proof)
+        self.assertEqual(proof.count("way.if-star.is, way.kind-is, known.finish_solid.ensures.model"), 2)
+        for index, field in enumerate(("body", "handlers", "orelse", "finalbody"), 1):
+            goal = f"parser-compound-finish_try-returns-in_err-{field}-clause-model"
+            term = proof.split(f"{goal} known = ", 1)[1].split("\npub ", 1)[0]
+            self.assertEqual(term.count("change_list "), index)
+            self.assertIn(f"known.in_err-{field}.is", term)
+            self.assertIn("(refl, known.end-state)", term)
+            self.assertNotIn("known.finish_solid", term)
 
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"

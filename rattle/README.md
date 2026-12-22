@@ -2020,6 +2020,12 @@ store the body and the alternative before calling `finish_solid`.
 AnTT compares each complete plan with the corresponding extracted
 function by reduction, including the test ID and statement constructor.
 
+`linked/CompoundActions.antt` checks the extra constructor choice for
+`finish_for` and `finish_try`. The loop flavor selects `For` or `AsyncFor`
+with the same target, iterator, body and alternative. The star flag
+selects `TryStar` or `Try` after allocating the body, handlers, alternative
+and final body in that order. Each allocation can stop the sequence.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other

@@ -1,6 +1,6 @@
-def allocations(fields, finish="finish_solid"):
+def allocations(fields, finish="known.finish_solid.ensures.model"):
     def witness(failed):
-        last = "(refl, known.end-state)" if failed else f"known.{finish}.ensures.model"
+        last = "(refl, known.end-state)" if failed else finish
         state = "known.args.state.old"
         actions = []
         derefs = 0
@@ -46,3 +46,28 @@ def attach(target, paths):
         paths(target, "parser/compound", f"finish_{name}", signature, "ActionPlan", name.title(),
               f"finish_{name}_model", tuple(k for k in facts if k),
               ("state.old", "state.new", "pos", "head.now", "orelse.now", "end"), evidence=facts)
+    loop = """fn finish_for(
+    state: &mut Parser,
+    pos: usize,
+    parts: &ForParts,
+    orelse: &[NodeId],
+    end: usize,
+) -> Step<NodeId>"""
+    facts = allocations((("body", "parts.body"), ("orelse", "orelse")),
+                        select("match-flavor", "in-Plain", "in-Async"))
+    paths(target, "parser/compound", "finish_for", loop, "CompoundActions", "For", "finish_for_model",
+          tuple(k for k in facts if k), ("state.old", "state.new", "pos", "parts.now", "orelse.now", "end"),
+          evidence=facts)
+    attempt = "fn finish_try(state: &mut Parser, pos: usize, parts: &TryParts, tail: &TryTail) -> Step<NodeId>"
+    facts = allocations((("body", "parts.body"), ("handlers", "parts.handlers"),
+                         ("orelse", "tail.orelse"), ("finalbody", "tail.finalbody")),
+                        select("if-star", "if-star", "if-star"))
+    paths(target, "parser/compound", "finish_try", attempt, "CompoundActions", "Try", "finish_try_model",
+          tuple(k for k in facts if k), ("state.old", "state.new", "pos", "parts.now", "tail.now"), evidence=facts)
+
+
+def select(branch, left, right):
+    return f"""elim known.{branch}.branch [
+          | inl way ↦ grind only (way.{left}.is, way.kind-is, known.finish_solid.ensures.model)
+          | inr way ↦ grind only (way.{right}.is, way.kind-is, known.finish_solid.ensures.model)
+        ]"""
