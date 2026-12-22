@@ -43,7 +43,7 @@ tryParseConstructorDeclaration constructor_declaration.keyword,constructor_decla
 parseMethodDeclaration method_declaration.ordinary parseTypeParameters() parseReturnType()
 parsePropertyDeclaration property_declaration.field parseTypeAnnotation()
 parseAccessorDeclaration accessor_signature.getter,get_accessor.getter,set_accessor.setter parseTypeParameters() parseReturnType()
-parseClassDeclarationOrExpression 41 parseTypeParameters()
+parseClassDeclarationOrExpression class_declaration.class,class_expression.class parseTypeParameters()
 parseExpressionWithTypeArguments heritage_element.base tryParseTypeArguments()
 tryParseTypeArguments type_arguments.list parseType
 parseInterfaceDeclaration interface_declaration.interface parseTypeParameters()

@@ -48,7 +48,7 @@ def declarationLead {r} : Body r Token :=
     (.seq (tok .kwGlobal) (.choice (tok .leftBrace) (.choice (tok .identifier) (tok .kwExport))))
   let imported : Body r Token := .map Prod.fst
     (.seq (tok .kwImport) (.guard (fun _ t => staticImportStart t) (.peek .normal)))
-  .choice (tok .kwFunction) (.choice named (.choice declared (.choice exported
+  .choice (.choice (tok .kwFunction) (tok .kwClass)) (.choice named (.choice declared (.choice exported
     (.choice enumeration (.choice space (.choice augmentation (.choice imported variableLead)))))))
 
 def declarationStart {r} : Body r Unit :=
@@ -57,7 +57,10 @@ def declarationStart {r} : Body r Unit :=
 def declarationWorker {r} (exported : Option Bool) (isAsync : Bool) : Body r Node :=
   let functionPart : Body r Node := .map Prod.snd (.seq (nextKind .kwFunction)
     (.within (.declarationHead exported isAsync) (.ref .function_declaration)))
-  .choice (.choice functionPart (.choice (.ref .type_alias_declaration) (.ref .interface_declaration)))
+  let classPart : Body r Node := .map Prod.snd (.seq (nextKind .kwClass)
+    (.within (.declarationHead exported false) (.ref .class_declaration)))
+  .choice (.choice (.choice functionPart classPart)
+      (.choice (.ref .type_alias_declaration) (.ref .interface_declaration)))
     (.choice (.choice (.ref .enum_declaration) (.ref .module_declaration))
       (.choice (.choice (.ref .import_equals_declaration) (.ref .import_declaration))
         (.choice (.choice (.ref .export_default) (.ref .export_assignment))
@@ -68,6 +71,8 @@ def ambientModifier : Node → Node
   | .mk span kind fields flags => .mk span kind fields { flags with ambient := true }
 
 def declarationModifiers (mods : Items Node) : Node → Node
+  | .mk span .classDeclaration (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .classDeclaration (.optionalMany (some mods) fs) flags
   | .mk span .functionDeclaration (.optionalMany _ fs) flags =>
     .mk (modifiedSpan mods span) .functionDeclaration (.optionalMany (some mods) fs) flags
   | .mk span .variableStatement (.optionalMany _ fs) flags =>

@@ -1,3 +1,0 @@
-class_declaration.class
-class_expression.class
-primary_expression.class

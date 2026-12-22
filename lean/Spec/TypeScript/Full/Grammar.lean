@@ -8,6 +8,7 @@ import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Branch
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
+import Spec.TypeScript.Full.Rules.Class
 import Spec.TypeScript.Full.Rules.ClassConstructor
 import Spec.TypeScript.Full.Rules.ClassElement
 import Spec.TypeScript.Full.Rules.ClassField
@@ -141,6 +142,8 @@ def grammar : Grammar Value
   | .static_block => some staticBlock
   | .semicolon_element => some semicolonElement
   | .class_body => some classBody
+  | .class_declaration => some classDeclaration
+  | .class_expression => some classExpression
   | .class_element => some classElement
   | .module_block => some moduleBlock
   | .module_declaration => some moduleDeclaration
@@ -334,17 +337,18 @@ def ranks : Ranks where
     | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
-    | .module_specifier => 19
+    | .module_specifier => 21
+    | .class_expression => 2
     | .class_element => 4
     | .property_declaration => 2
     | .auto_accessor => 3
     | .method_declaration | .get_accessor | .set_accessor => 2
     | .function_body => 1
     | .arrow_function => 2
-    | .concise_body => 18
+    | .concise_body => 20
     | .single_parameter | .parenthesized_head | .generic_arrow_head | .return_annotation => 1
     | .for_binding => 2
-    | .for_init => 19
+    | .for_init => 21
     | .iteration_statement => 1
     | .labelled_statement => 1
     | .variable_declaration | .variable_statement => 2
@@ -358,7 +362,7 @@ def ranks : Ranks where
     | .import_specifier | .export_specifier => 3
     | .module_declaration | .enum_member => 2
     | .declaration => 3
-    | .heritage_element => 3
+    | .heritage_element => 5
     | .tuple_element_type | .jsdoc_parameter_type => 12
     | .tuple_element | .jsdoc_parameter => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
@@ -367,37 +371,40 @@ def ranks : Ranks where
     | .index_signature | .mapped_type_parameter | .import_type => 1
     | .type_member => 3
     | .type_member_list => 4
-    | .primary_expression | .property_name | .binding_name | .property_access => 1
-    | .do_while_terminator | .left_hand_side | .member_expression => 2
+    | .primary_expression => 3
+    | .property_name | .binding_name | .property_access => 1
+    | .do_while_terminator => 2
+    | .left_hand_side | .member_expression => 4
     | .binding_element | .binding_property | .optional_suffix => 2
-    | .update_expression | .property | .decorator_expression => 3
+    | .property => 3
+    | .update_expression | .decorator_expression => 5
     | .property_list => 4
-    | .unary_expression => 4
-    | .exponentiation_expression => 5
-    | .multiplicative => 6
-    | .additive => 7
-    | .shift => 8
-    | .relational => 9
-    | .equality => 10
-    | .bitwise_and => 11
-    | .bitwise_xor => 12
-    | .bitwise_or => 13
-    | .logical_and => 14
-    | .logical_or => 15
-    | .conditional_expression => 16
-    | .assignment_expression => 17
-    | .expression | .array_element | .argument => 18
-    | .array_elements | .template_span | .tagged_template_span => 19
-    | .expression_statement => 19
-    | .statement => 20
-    | .statement_list_item => 21
-    | .statement_list => 22
+    | .unary_expression => 6
+    | .exponentiation_expression => 7
+    | .multiplicative => 8
+    | .additive => 9
+    | .shift => 10
+    | .relational => 11
+    | .equality => 12
+    | .bitwise_and => 13
+    | .bitwise_xor => 14
+    | .bitwise_or => 15
+    | .logical_and => 16
+    | .logical_or => 17
+    | .conditional_expression => 18
+    | .assignment_expression => 19
+    | .expression | .array_element | .argument => 20
+    | .array_elements | .template_span | .tagged_template_span => 21
+    | .expression_statement => 21
+    | .statement => 22
+    | .statement_list_item => 23
+    | .statement_list => 24
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator | .type_member_terminator => false
     | .array_elements | .property_list | .type_member_list | .statement_list => false
     | _ => true
-  levels := 23
+  levels := 25
   bound := by intro r; cases r <;> decide
 
 theorem grammar_checked (r : Rule) : ranks.checked grammar r = true := by

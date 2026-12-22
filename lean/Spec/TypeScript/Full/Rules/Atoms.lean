@@ -24,6 +24,11 @@ def primaryFunction : Body .primary_expression Node :=
     (.seq (.guard (fun _ t => t.kind == .kwFunction || t.kind == .kwAsync) (.peek .normal))
       (.ref .function_expression)))
 
+def primaryClass : Body .primary_expression Node :=
+  .tag ⟨"class", by decide⟩ (.map Prod.snd
+    (.seq (.guard (fun _ t => t.kind == .kwClass || t.kind == .at) (.peek .normal))
+      (.ref .class_expression)))
+
 def primaryExpression : Body .primary_expression Node :=
   .choice parenthesizedExpression
     (.choice (.tag ⟨"array", by decide⟩ (.ref .array_literal))
@@ -31,7 +36,7 @@ def primaryExpression : Body .primary_expression Node :=
         (.choice (.tag ⟨"template", by decide⟩ (.ref .template_expression))
           (.choice (metaStart ⟨"new_target", by decide⟩ .kwNew)
             (.choice (.tag ⟨"new", by decide⟩ (.ref .new_expression))
-              (.choice primaryFunction primaryAtom))))))
+              (.choice primaryClass (.choice primaryFunction primaryAtom)))))))
 
 def propertyLiterals : List (Leaf .property_name) :=
   [numericLeaf ⟨"number", by decide⟩, bigintLeaf ⟨"bigint", by decide⟩,
