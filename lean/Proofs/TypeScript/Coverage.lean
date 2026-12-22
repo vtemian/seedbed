@@ -51,6 +51,7 @@ import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Encoding
 import Proofs.TypeScript.Parser.Dispatch
 import Proofs.TypeScript.Parser.StageNegative
+import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.File
@@ -610,6 +611,27 @@ theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
           (Initial.run Full.stage (specSource src) q.depth.val (parser.rule.decode d) ctx q.pos.val)) ∧
       out.log.tokens = s.log.tokens ∧ out.log.live = s.log.live ⦄ :=
   @parser.dispatch.parse_negative_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_optional : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (d : parser.rule.Rule) (ctx : Initial.Context)
+    (_ : ctx.mode = specMode s.mode) (_ : q.context = parser.full.project ctx)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.dispatch.parse_optional src s q d ⦃ r out =>
+      parser.dispatch.OptionalPost (specSource src) s r out
+        (Initial.run Full.stage (specSource src) q.depth.val (parser.rule.decode d) ctx q.pos.val) ⦄ :=
+  @parser.dispatch.parse_optional_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_choice : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (first second : parser.rule.Rule) (ctx : Initial.Context)
+    (_ : ctx.mode = specMode s.mode) (_ : q.context = parser.full.project ctx)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.dispatch.parse_choice src s q first second ⦃ r out =>
+      parser.dispatch.ChoicePost (specSource src) s r out
+        (Initial.run Full.stage (specSource src) q.depth.val (parser.rule.decode first) ctx q.pos.val)
+        (Initial.run Full.stage (specSource src) q.depth.val (parser.rule.decode second) ctx q.pos.val) ⦄ :=
+  @parser.dispatch.parse_choice_spec
 
 theorem coverage.parser_empty : ∀ (mode : token.Mode),
     parser.Parser.empty mode ⦃ s => s.mode = mode ∧ s.log.Valid ∧ s.log.live.val = 0 ∧
