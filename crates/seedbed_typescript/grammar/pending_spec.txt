@@ -2,15 +2,9 @@ accessor_signature.getter_body
 accessor_signature.setter_body
 concise_body.block
 export_assignment.equals
-export_clause.named
-export_clause.namespace
-export_declaration.named
-export_declaration.namespace
-export_declaration.star
 export_default.expression
 exported_declaration.default
 exported_declaration.named
-namespace_export.star
 namespace_export_declaration.namespace
 property.getter
 property.method

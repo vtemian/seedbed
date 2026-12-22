@@ -57,6 +57,7 @@ private def scopeLabel : Scope → String
   | .strict => "strict"
   | .ambient => "ambient"
   | .withStatement => "withStatement"
+  | .exportBody => "exportBody"
 
 private def stepText : Step → String
   | .scope value => s!"scope({scopeLabel value})"

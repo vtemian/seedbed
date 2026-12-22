@@ -8,6 +8,7 @@ import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Declaration
 import Spec.TypeScript.Full.Rules.Decorator
+import Spec.TypeScript.Full.Rules.ExportDeclaration
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.ImportAttributes
 import Spec.TypeScript.Full.Rules.ImportClause
@@ -105,6 +106,9 @@ def grammar : Grammar Value
   | .external_module_reference => some externalModuleReference
   | .import_equals_declaration => some importEqualsDeclaration
   | .import_declaration => some importDeclaration
+  | .namespace_export => some namespaceExport
+  | .export_clause => some exportClause
+  | .export_declaration => some exportDeclaration
   | .module_specifier => some moduleSpecifier
   | .module_attributes => some moduleAttributes
   | .assert_clause => some assertClause
@@ -264,6 +268,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .export_clause => 1
     | .module_reference => 1
     | .named_bindings => 1
     | .import_clause => 2

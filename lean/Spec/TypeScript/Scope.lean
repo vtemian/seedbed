@@ -15,7 +15,7 @@ inductive Scope where
   | fieldInitializer | staticBlock
   | type | conditionalBound | conditionalArm | signatureReturn | typeProbe | jsdoc
   | disallowIn | allowIn | expression | decorator | conditionalTrue
-  | strict | ambient | withStatement
+  | strict | ambient | withStatement | exportBody
   deriving DecidableEq, Repr
 
 private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) : ContextFlags :=
@@ -50,6 +50,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .strict => { f with strict := true }
   | .ambient => { f with ambient := true }
   | .withStatement => { f with inWithStatement := true }
+  | .exportBody => { f with awaitContext := true }
 
 def Context.enter (ctx : Context) (scope : Scope) : Context :=
   ⟨ctx.mode, ctx.flags.enter scope⟩
@@ -71,6 +72,9 @@ theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.stri
 
 theorem Context.enter_withStatement (ctx : Context) :
     (ctx.enter .withStatement).flags.inWithStatement = true := rfl
+
+theorem Context.enter_exportBody (ctx : Context) :
+    (ctx.enter .exportBody).flags = { ctx.flags with awaitContext := true } := rfl
 
 theorem Context.enter_inWithStatement (ctx : Context) (scope : Scope)
     (h : ctx.flags.inWithStatement = true) : (ctx.enter scope).flags.inWithStatement = true := by
