@@ -184,8 +184,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
-          reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None):
+def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -204,7 +203,6 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
             text = link.replace_once(text, header, start + header)
         if header + anchor in text:
             anchor = header + anchor
-        function = f"impl-{owner}-{function}"
     else:
         for attribute in ("#[inline]", "#[inline(always)]"):
             if attribute + "\n" + anchor in text:
@@ -216,6 +214,14 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     params = args if unit else (*args, "result")
     clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(params)} }}"
     source.write_text(text[:index] + clause + text[index:])
+
+
+def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
+          reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None, proof_module=None):
+    ensure_model(target, file, signature, specs, model, args, owner=owner, recursive=recursive, unit=unit)
+    if owner:
+        function = f"impl-{owner}-{function}"
+    module = f"Rattle.seedbed_python.specs.{proof_module or specs}"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
@@ -292,20 +298,117 @@ def memo_access(target):
                     "": "_ known.memo_put-2.ensures.model (grind, grind)"})
 
 
-def cached_calls(target):
-    paths(target, "parser", "stop_growth", "fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool",
-          "StopGrowth", "Stop", "stop_model", ("-then-end-pos",), ("state.now", "rule", "pos", "end"))
-    for function, model, branches in (("memoized", "Simple", ("-in_err-found",)), ("left_recursive", "Left", ())):
-        signature = f"""fn {function}(
+MEMO_ARGS = ("source.now", "state.old", "state.new", "pos", "budget", "rule")
+
+
+def memo_signature(function):
+    return f"""fn {function}(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId>"""
-        paths(target, "parser", function, signature, "Cached", model, model.lower(), branches,
-              ("source.now", "state.old", "state.new", "pos", "budget", "rule"), recursive=True,
-              witnesses=("memo_get.result", "memo_get.ensures.model"))
+
+
+def cached_calls(target):
+    paths(target, "parser", "stop_growth", "fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool",
+          "StopGrowth", "Stop", "stop_model", ("-then-end-pos",), ("state.now", "rule", "pos", "end"))
+    paths(target, "parser", "memoized", memo_signature("memoized"), "Cached", "Simple", "simple",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"))
+
+
+def growth_loop(target):
+    ensure_model(target, "parser", memo_signature("grow"), "Growth", "Grow", MEMO_ARGS, recursive=True)
+    module = "Rattle.seedbed_python.specs.Growth"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-grow = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
+    new = old[:-1] + """ ×
+      TrackGrowth now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
+          now.state.old now.best now.best_end;"""
+    file.write_text(f"from {module} use Track as TrackGrowth\n" + link.replace_once(file.read_text(), old, new))
+    inputs = "known.args.source.now known.args.state.old known.args.pos known.args.budget known.args.rule"
+    write = f"""{inputs}
+    known.loop-state.state known.loop-state.best known.loop-state.best_end known.borrow-memo_put.new
+    known.loop-state.invariant.1 known.memo_put.ensures.model"""
+    test = """(subst (Stop known.borrow-memo_put.new known.args.rule known.args.pos known.loop-state.best_end)
+        known.if-stop_growth.is known.stop_growth.ensures.model)"""
+    child = f"""{write} {test}
+    known.after-if-best_end-pos.state known.after-if-best_end-pos.value
+    (elim known.after-if-best_end-pos.branch [
+      | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
+          grind only (way.state-is, way.value-is, way.first_round-found.ensures.model))
+      | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
+          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.model))
+    ])"""
+    finish = f"end_growth {child} known.args.state.new _ (grind default_tactic)"
+    proofs = {
+        "loop-state-init": f"(grind default_tactic, begin_growth {inputs})",
+        "loop-state-preserved": f"""(grind default_tactic, keep_growth {child}
+    known.in-Some.field-0 (grind default_tactic) known.if-end-best_end.is)""",
+        "returns-then-stop_growth-clause-model": f"""stop_early {write} known.args.state.new _ {test}
+    (grind default_tactic) (grind default_tactic)""",
+        "returns-in_err-found-clause-model": f"{finish} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
+        "returns-clause-model": f"""{finish}
+    (elim known.after-match-found-2.branch [
+      | inl way ↦ (Ok (Some way.in-Some.field-0), grind default_tactic, (way.if-end-best_end.is, grind default_tactic))
+      | inr way ↦ (Ok None, grind default_tactic, grind default_tactic)
+    ])""",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    imports = f"""from {module} use begin_growth, keep_growth, stop_early, end_growth
+from Rattle.seedbed_python.specs.StopGrowth use Stop
+"""
+    text = link.replace_once(lib.read_text(), needs, imports + needs)
+    for ending, proof in proofs.items():
+        goal = f"parser-grow-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
+def dotted_names(target):
+    growth_loop(target)
+    paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
+          (), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"),
+          evidence="""(elim known.after-match-memo_get.branch [
+      | inl way ↦ inl (way.in-Unknown.is, grind only (way.value-is, way.grow.ensures.model))
+      | inr way ↦ inr (grind only way.after-match-memo_get-2.branch, way.end-state,
+          grind only (way.value-is, way.memo_found.ensures.value))
+    ])""")
+    for fn, model, child in (("first_round", "Round", "memo_dispatch"), ("memo_dispatch", "Dispatch", "dotted_name_raw")):
+        signature = memo_signature(fn)
+        block = (target / "src/parser.rt").read_text().split(signature, 1)[1].split("\n}", 1)[0]
+        arms = re.findall(r"(Memoized::\w+(?:\s*\|\s*Memoized::\w+)*) =>", block)
+        if len(arms) != (3 if fn == "first_round" else 14):
+            raise ValueError(f"unexpected {fn} dispatch")
+        cases = []
+        for arm in arms:
+            if "Memoized::DottedName" in arm:
+                cases.append(f"grind only (way.value-is, way.{child}.ensures.model)")
+            else:
+                cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
+        paths(target, "parser", fn, signature, "Growth", model, f"{model.lower()}_model", (), MEMO_ARGS,
+              recursive=True, proof_module="Dotted", evidence=f"(λ tag. {native_rules.branches(cases, 'rule')})")
+    tail = {
+        "-then-not-at": "(grind default_tactic)",
+        "": "((λ _. (grind default_tactic, known.dotted_name_node.ensures.model)), grind default_tactic)",
+    }
+    for fn, model, proof, evidence in (
+        ("dotted_name_extend", "Extend", "extend_model", child_call("parse_dotted_name", tail)),
+        ("dotted_name_raw", "Raw", "raw_model", choice_evidence("dotted_name_extend", "known.dotted_name_first.ensures.model")),
+        ("parse_dotted_name", "Parse", "dotted_parse_model", depth_evidence("left_recursive")),
+    ):
+        signature = pattern_signature(fn)
+        if fn == "dotted_name_extend":
+            signature = signature.removeprefix("pub(super) ")
+        paths(target, "parser/import", fn, signature, "Dotted", model, proof, tuple(k for k in evidence if k),
+              MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
 def start_parser(target):
@@ -1461,6 +1564,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     memo_slots(target)
     memo_access(target)
     cached_calls(target)
+    dotted_names(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",
              "Significant", "significant_model")

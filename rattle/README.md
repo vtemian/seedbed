@@ -811,8 +811,8 @@ to store in a slot.
 all fourteen rules whenever the extracted lookup returns a saved
 match or miss. It uses the native `memo_get` result to choose the
 same branch, then checks the exact answer and unchanged parser state.
-An `Unknown` entry runs a new parse or starts the growth loop. Those
-paths need separate proofs.
+An `Unknown` entry runs a new parse or starts the growth loop.
+The growth proof below covers that case for `DottedName`.
 
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
@@ -825,20 +825,21 @@ return. Only the initial position with a positive budget selects
 `first_round`. A strictly longer match starts a new iteration with
 that match. A miss or shorter or equal match returns the prior best
 with the child's updated state. An error keeps that state as well.
-The native loop must supply the call results on each iteration.
 
 `linked/Growth.antt` defines the loop invariant for dotted names.
 It equates the initial call with the remaining loop at the current
-state, best match and end. The preservation and exit lemmas consume
-the write, test and child contracts. Applying them to the native loop
-requires the recursive calls to supply those contracts.
+state, best match and end. The native loop supplies the write, test
+and selected child contracts on each iteration. The existing measure
+decreases when the end advances.
 
 `linked/Dotted.antt` supplies the child lemmas for dotted names.
 It checks the dot before advancing to look for the following name.
 An extension that misses falls back to the first name in the state
 left by the extension. The dispatch and first-round lemmas route
 `DottedName` to that choice. The outer rule checks depth before
-consulting the cache and starts growth on an unknown entry.
+consulting the cache and starts growth on an unknown entry. Rattle
+checks the seven recursive calls together. Returning from the extension
+to the outer rule spends depth before another lookup can begin.
 
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
@@ -1287,16 +1288,16 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 22 arms in eight dispatch groups to the
+`tools/native_rules.py` links 23 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_from_as_name`,
-`import_from_as_names`, `lambda_param`, `lambda_param_no_default`,
+`import_from_as_names`, `dotted_name`, `lambda_param`, `lambda_param_no_default`,
 `lambda_kwds` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 22 rules through the public
+`linked/PublicRule.antt` follows the same 23 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes

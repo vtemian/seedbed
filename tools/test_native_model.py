@@ -110,13 +110,43 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"parser-stop_growth-returns{suffix}-clause-model known = stop_model"
             self.assertIn(clause + " known.args.state.now known.args.rule known.args.pos known.args.end _",
                           self.lib.read_text())
-        for function, model, suffix in (("memoized", "Simple", "-in_err-found"), ("memoized", "Simple", ""),
-                                        ("left_recursive", "Left", "")):
-            self.assertIn(f"cached.{model} source.now state.old state.new pos budget rule result", linked)
-            clause = f"parser-{function}-returns{suffix}-clause-model known = {model.lower()}"
+        self.assertIn("cached.Simple source.now state.old state.new pos budget rule result", linked)
+        for suffix in ("-in_err-found", ""):
+            clause = f"parser-memoized-returns{suffix}-clause-model known = simple"
             self.assertIn(clause + " known.args.source.now known.args.state.old known.args.state.new known.args.pos "
                           "known.args.budget known.args.rule _ known.memo_get.result known.memo_get.ensures.model",
                           self.lib.read_text())
+
+    def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
+        files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
+        for file in files:
+            (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
+        native_model.cached_calls(self.root)
+        native_model.dotted_names(self.root)
+        for name in ("parser", "parser/import"):
+            original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+            linked = (self.root / f"src/{name}.rt").read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        parser = (self.root / files[0]).read_text()
+        self.assertIn("#[inline(always)]\nfn memo_dispatch(", parser)
+        self.assertIn("#[inline]\nfn left_recursive(", parser)
+        for model in ("dotted.Left", "growth.Grow", "growth.Round", "growth.Dispatch"):
+            self.assertIn(f"ensures model {{ {model} source.now state.old state.new pos budget rule result }}", parser)
+        invariant = (self.root / files[2]).read_text().split("parser-grow = record {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("Preserves now.args.state.old now.state.old ×", invariant)
+        self.assertIn("now.state.old now.best now.best_end", invariant)
+        self.assertIn("loop-state-measure = λ now. 18446744073709551616 - now.best_end", invariant)
+        proof = self.lib.read_text()
+        for suffix in ("-then-stop_growth", "-in_err-found", ""):
+            clause = f"parser-grow-returns{suffix}-clause-model known = "
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.memo_put.ensures.model", body)
+            self.assertIn("known.stop_growth.ensures.model", body)
+            for fn in ("first_round", "memo_dispatch"):
+                self.assertEqual(f"way.{fn}-found.ensures.model" in body, suffix != "-then-stop_growth")
+        for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "memo_dispatch",
+                   "left_recursive", "grow", "memo_get"):
+            self.assertIn(f".{fn}.ensures.model", proof)
 
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"
@@ -155,7 +185,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 22)
+        self.assertEqual(count, 23)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -180,6 +210,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
         self.assertIn("way.from_node-in-LambdaParam.ensures.model", proof)
         self.assertIn("way.parse_import_from_as_names.ensures.model way.from_nodes-in-ImportFromAsNames.ensures.model", proof)
+        self.assertIn("way.parse_dotted_name.ensures.model way.from_node-in-DottedName.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)
 

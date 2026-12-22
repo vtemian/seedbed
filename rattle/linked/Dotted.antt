@@ -148,9 +148,9 @@ left_model xs old new i d name r e read cases =
 abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Parse = Exact parse-dotted-name
 
-pub parse_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+pub dotted_parse_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     Depth old new i d r (λ n. Left xs old new i n rt.DottedName r) → Parse xs old new i d r
-parse_model xs old new i d r h src s p depth bytes st pos budget =
+dotted_parse_model xs old new i d r h src s p depth bytes st pos budget =
     let a = down (λ b t q n. left_recursive b t q n dotted_rule) xs old new i d r
         (λ n. Left xs old new i n rt.DottedName r) h (λ n next b t q k text same at size.
           next.1 b t q k dotted_rule dotted text same at size refl) src s p depth bytes st pos budget in
