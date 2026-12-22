@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.Rules.Enum
+import Spec.TypeScript.Full.Rules.ImportDeclaration
 import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.Namespace
 import Spec.TypeScript.Full.Rules.TypeDeclaration
@@ -37,14 +38,18 @@ def declarationLead {r} : Body r Token :=
       (.guard (fun _ t => !t.precedingLineBreak) (.choice referenceToken (tok .stringLiteral))))
   let augmentation : Body r Token := .map Prod.fst
     (.seq (tok .kwGlobal) (.choice (tok .leftBrace) (.choice (tok .identifier) (tok .kwExport))))
-  .choice named (.choice declared (.choice exported (.choice enumeration (.choice space augmentation))))
+  let imported : Body r Token := .map Prod.fst
+    (.seq (tok .kwImport) (.guard (fun _ t => staticImportStart t) (.peek .normal)))
+  .choice named (.choice declared (.choice exported
+    (.choice enumeration (.choice space (.choice augmentation imported)))))
 
 def declarationStart {r} : Body r Unit :=
   .look (.choice (tok .at) (.map Prod.snd (.seq (.many declarationPrefix) declarationLead)))
 
 def declarationWorker : Body .declaration Node :=
   .choice (.choice (.ref .type_alias_declaration) (.ref .interface_declaration))
-    (.choice (.ref .enum_declaration) (.ref .module_declaration))
+    (.choice (.choice (.ref .enum_declaration) (.ref .module_declaration))
+      (.choice (.ref .import_equals_declaration) (.ref .import_declaration)))
 
 def ambientModifier : Node → Node
   | .mk span kind fields flags => .mk span kind fields { flags with ambient := true }
@@ -58,6 +63,10 @@ def declarationModifiers (mods : Items Node) : Node → Node
     .mk (modifiedSpan mods span) .enumDeclaration (.optionalMany (some mods) fs) flags
   | .mk span .moduleDeclaration (.optionalMany _ fs) flags =>
     .mk (modifiedSpan mods span) .moduleDeclaration (.optionalMany (some mods) fs) flags
+  | .mk span .importEqualsDeclaration (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .importEqualsDeclaration (.optionalMany (some mods) fs) flags
+  | .mk span .importDeclaration (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .importDeclaration (.optionalMany (some mods) fs) flags
   | n => n
 
 def modifiedDeclaration (ambient : Bool) : Body .declaration Node :=

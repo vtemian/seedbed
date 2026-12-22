@@ -10,15 +10,6 @@ export_declaration.star
 export_default.expression
 exported_declaration.default
 exported_declaration.named
-external_module_reference.require
-import_declaration.clause
-import_declaration.deferred_side_effect
-import_declaration.side_effect
-import_equals_declaration.ordinary
-import_equals_declaration.type
-module_reference.dot
-module_reference.external
-module_reference.name
 namespace_export.star
 namespace_export_declaration.namespace
 property.getter
