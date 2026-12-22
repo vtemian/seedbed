@@ -16,6 +16,7 @@ from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, 
 from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
+use Rattle.seedbed_python.specs.CheckPass as pass
 from Rattle.seedbed_python.specs.CheckedEmpty use Checked
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 use Rattle.seedbed_python.specs.CommentLines as lines
@@ -24,6 +25,7 @@ from Rattle.seedbed_python.specs.Inputs use view, values
 from Rattle.seedbed_python.specs.Lexical use Correct, expected, realize
 use Rattle.seedbed_python.specs.NameSource as words
 from Rattle.seedbed_python.specs.ParserInput use filtered, eof
+from Rattle.seedbed_python.specs.PassParse use Checked as CheckedPass
 from Rattle.seedbed_python.specs.Quiet use Empty
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt
@@ -195,22 +197,75 @@ attach xs r bytes fits h =
         (λ quiet. verify xs r s.0 s.1 h (lines.covered xs quiet)), comments xs r s.0 s.1 h,
         λ all. verify xs r s.0 s.1 h (words.covered xs all))
 
+abbrev pub PassFile : List ℕ → Native → Bytes → Stream → Type 0
+PassFile xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
+    (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) ×
+    ((out : parser.Native) → CheckedPass xs ts out →
+        (a : rt.tree-Tree) × (out ≡ Ok a) × pass.Shape a ×
+        (t : parser.Tree) × (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ (success t)) ×
+        (a ≡ project.tree-Tree t) × Agrees src v (success t))
+
+pub pass_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    Covered xs → 2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → pass.Line (filtered ts) →
+    PassFile xs r h.1 ts
+pass_file xs r h ts covered room spec line =
+    let lex = h.5 covered (grind only room) in
+    let ok = lex.1 ∙ spec in
+    let found = recover lex.0.0 ts (sym ok ∙ lex.0.2) in
+    let v = found.0 in
+    let run = lex.0.1 ∙ ap (returned ⦃cα = tokens⦄) found.1 in
+    let matches = file h.1 v (grind only (room, h.2)) run in
+    let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
+    (ok, spec, v, run, found.2, λ out checked.
+        let a = checked line in
+        let p = a.3 h.1 (slice v) h.2 (found.2 ∙ ap view (sym path)) in
+        (a.0, a.1, a.2, p.0, p.1, p.2, matches (success p.0) p.1))
+
 abbrev pub pass_line : List ℕ
 pass_line = 112 ∷ 97 ∷ 115 ∷ 115 ∷ 10 ∷ []
 
+abbrev keyword : rt.token-Token
+keyword = record { kind = rt.KwPass; range = record { start = 0; end = 4 } }
+
+abbrev closing : ℕ → ℕ → Stream
+closing start end =
+    let nl : rt.token-Token = record { kind = rt.Newline; range = record { start = start; end = end } } in
+    nl ∷ eof end ∷ []
+
 abbrev pub pass_tokens : Stream
-pass_tokens =
-    let kw : rt.token-Token = record { kind = rt.KwPass; range = record { start = 0; end = 4 } } in
-    let end : rt.token-Token = record { kind = rt.Newline; range = record { start = 4; end = 5 } } in
-    kw ∷ end ∷ eof 5 ∷ []
+pass_tokens = keyword ∷ closing 4 5
+
+pub pass_checked : (r : Native) → (h : Public pass_line r) → PassFile pass_line r h.1 pass_tokens
+unfolding words.names Nat-bitwise filter_map
+pass_checked r h = pass_file pass_line r h pass_tokens (words.covered pass_line refl)
+    (grind only max64) refl (refl, refl, refl)
 
 pub pass_example : (r : Native) → (h : Public pass_line r) →
     (r ≡ Ok pass_tokens) × (filtered pass_tokens ≡ pass_tokens) ×
     (v : Vector) × (tokenize h.1 ≡ returned ⦃cα = tokens⦄ (success v)) × (pass_tokens ≡ view (values v))
-unfolding words.names Nat-bitwise filter_map
+unfolding filter_map
 pass_example r h =
-    let a = h.9 refl (grind only max64) in
-    let example : expected pass_line ≡ Ok pass_tokens = refl in
-    let ok = a.1 ∙ example in
-    let b = recover a.0.0 pass_tokens (sym ok ∙ a.0.2) in
-    (ok, refl, b.0, a.0.1 ∙ ap (returned ⦃cα = tokens⦄) b.1, b.2)
+    let a = pass_checked r h in
+    (a.0, refl, a.2, a.3, a.4)
+
+abbrev pub no_final_newline : List ℕ
+no_final_newline = 112 ∷ 97 ∷ 115 ∷ 115 ∷ []
+
+pub pass_implicit : (r : Native) → (h : Public no_final_newline r) →
+    PassFile no_final_newline r h.1 (keyword ∷ closing 4 4)
+unfolding words.names Nat-bitwise filter_map
+pass_implicit r h = pass_file no_final_newline r h (keyword ∷ closing 4 4)
+    (words.covered no_final_newline refl) (grind only max64) refl (refl, refl, refl)
+
+abbrev pub commented : List ℕ
+commented = 112 ∷ 97 ∷ 115 ∷ 115 ∷ 32 ∷ 35 ∷ 120 ∷ 13 ∷ 10 ∷ []
+
+abbrev annotated : Stream
+annotated =
+    let note : rt.token-Token = record { kind = rt.Comment; range = record { start = 5; end = 7 } } in
+    keyword ∷ note ∷ closing 7 9
+
+pub pass_comment : (r : Native) → (h : Public commented r) → PassFile commented r h.1 annotated
+unfolding words.names Nat-bitwise filter_map
+pass_comment r h = pass_file commented r h annotated (words.covered commented refl)
+    (grind only max64) refl (refl, refl, refl)

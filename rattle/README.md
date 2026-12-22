@@ -1032,6 +1032,11 @@ tokens or error. This includes failed line joins and malformed UTF-8.
 It proves the keyword covers bytes 0 through 3, the newline covers
 byte 4 and EOF is at 5. All three tokens survive filtering and match
 the vector returned by the extracted tokenizer.
+`Whole.pass_checked` follows this vector through the public checked
+parser. `Whole.pass_implicit` checks `pass` without a final newline,
+where the newline has zero width at byte 4. `Whole.pass_comment`
+checks `pass #x\r\n`, where the tokenizer retains the comment and
+the parser sees a two-byte newline after filtering.
 
 `linked/CommentLines.antt` proves coverage by induction on that
 history for any number of comment and blank lines. After an optional
@@ -1843,6 +1848,18 @@ CR and LF each produce a nonlogical newline and EOF. A single
 The proof checks those exact streams against the lexical specification
 and shows that filtering leaves just EOF. None of these five file
 proofs assumes either call succeeded.
+
+`Whole.pass_file` connects the public tokenizer and checked parser for
+covered sources whose lexical specification yields exactly `KwPass`,
+`Newline` and EOF after filtering. Twice the byte count plus four must
+fit in `usize`. It proves the exact native token stream before filtering
+and uses that stream for the parser call. The extracted parser reads
+a slice of the very same vector returned by the extracted tokenizer.
+The native tree equals the projection of the successful result, with
+a `Module` rooted at ID 1 and a single `Pass` statement at ID 0.
+`Agreement.file` supplies the specification's token equality and
+`CheckedAgrees` for that result. The three concrete source proofs
+above discharge coverage, size and the lexical specification directly.
 
 The `CommentFile` result covers all sources satisfying
 `CommentLines.Lines` when twice the byte count plus four fits in
