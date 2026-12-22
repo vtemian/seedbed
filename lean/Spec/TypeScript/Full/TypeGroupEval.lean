@@ -10,15 +10,23 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
 theorem typeParenClose_strict (strict : ctx.flags.typeProbe = false) :
     eval src call ctx pos typeParenClose =
       eval src call ctx pos (requiredRight (r := .parenthesized_type) .rightParen) := by
-  simp [typeParenClose, eval, strict]
+  simp [typeParenClose, typeClose, eval, strict]
+
+theorem typeClose_missing {r : Rule} {t : Token} {outer : TokenKind} (kind : TokenKind)
+    (probe : ctx.flags.typeProbe = true)
+    (hs : scan src pos .typeDelimiter ctx.mode = .ok t)
+    (hk : t.kind = .greater ∨ t.kind = .comma ∨ t.kind = outer) :
+    eval src call ctx pos (typeClose (r := r) kind outer) =
+      .hit ⟨kind, ⟨pos, pos⟩, [], .normal, .plain⟩ pos {} := by
+  simp [typeClose, eval, probe, hs, or_assoc, hk]
+  rfl
 
 theorem typeParenClose_missing {t : Token} (probe : ctx.flags.typeProbe = true)
     (hs : scan src pos .typeDelimiter ctx.mode = .ok t)
-    (hk : t.kind = .greater ∨ t.kind = .comma) :
+    (hk : t.kind = .greater ∨ t.kind = .comma ∨ t.kind = .rightBracket) :
     eval src call ctx pos typeParenClose =
-      .hit ⟨.rightParen, ⟨pos, pos⟩, [], .normal, .plain⟩ pos {} := by
-  simp [typeParenClose, eval, probe, hs, hk]
-  rfl
+      .hit ⟨.rightParen, ⟨pos, pos⟩, [], .normal, .plain⟩ pos {} :=
+  typeClose_missing .rightParen probe hs hk
 
 theorem parenthesizedType_hit (strict : ctx.flags.typeProbe = false) :
     eval src call ctx pos parenthesizedType = .hit value stop tr ↔

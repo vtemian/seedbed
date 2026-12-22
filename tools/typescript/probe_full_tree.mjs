@@ -613,12 +613,17 @@ const typeKeywords = ['any', 'unknown', 'string', 'number', 'bigint', 'symbol', 
 const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 'regex')
   .map(([label, kind]) => [kind, label]))
 typeLiterals.set(k.NoSubstitutionTemplateLiteral, 'template')
+assert.deepEqual(layouts.get('ArrayType'), [['elementType'], [['elementType', 'child']]])
+assert.deepEqual(layouts.get('IndexedAccessType'), [
+  ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
+])
 const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity_name.head',
   'entity_name.qualified', 'entity_name.type_dot', 'qualified_name.dot', 'identifier_or_keyword.hash',
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
+  'postfix_type.array', 'postfix_type.indexed', 'mixedPostfix',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start, error } of types) {
@@ -697,6 +702,19 @@ function typeMarks(file, view, node, cover = () => {}) {
       members(part, k.IntersectionType, 'intersection_type', visitOperator))
   }
   function visitOperator(n) {
+    range('type_operator.postfix', n.pos, n.end)
+    visitPostfix(n)
+  }
+  function visitPostfix(n) {
+    if (ts.isArrayTypeNode(n) || ts.isIndexedAccessTypeNode(n)) {
+      const base = n.elementType ?? n.objectType
+      assert.equal(base.pos, n.pos, text)
+      visitPostfix(base)
+      range(n.indexType ? 'postfix_type.indexed' : 'postfix_type.array', base.end, n.end)
+      if (n.indexType ? ts.isArrayTypeNode(base) : ts.isIndexedAccessTypeNode(base)) cover('mixedPostfix')
+      if (n.indexType) visit(n.indexType)
+      return
+    }
     function mark(id) {
       range(id, n.pos, n.end)
     }
@@ -705,7 +723,6 @@ function typeMarks(file, view, node, cover = () => {}) {
       mark(rule + '.' + label)
       cover(label)
     }
-    mark('type_operator.postfix')
     mark('postfix_type.primary')
     if (ts.isTypeReferenceNode(n)) {
       mark('primary_type.reference')
@@ -749,7 +766,7 @@ const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
   ['f<T,,U>+x', [[1109, 4]]], ['f<T U>(x)', [[1005, 4]]], ['f<(T>+x', [[1005, 7]]],
   ['f<if>(x)', [[1109, 2], [1005, 4], [1005, 8]]], ['f<T, if>(x)', [[1109, 5], [1005, 7], [1005, 11]]],
-  ['f<,>+x', [[1109, 2], [1109, 3]]], ['f<A|>+x', [[1109, 4]]],
+  ['f<,>+x', [[1109, 2], [1109, 3]]], ['f<A|>+x', [[1109, 4]]], ['f<A[T>+x', [[1005, 8]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)

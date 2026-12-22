@@ -1,0 +1,110 @@
+import Spec.TypeScript.Full.CallEval
+import Spec.TypeScript.Full.UpdateEval
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
+  {tr : Derivation} {value : Node} {t : Token} {b : TypeBracket} {xs : List TypeBracket}
+
+theorem TypeBracket.build_span (ctx : Context) (head : Node) (b : TypeBracket) :
+    (b.build ctx head).span = ⟨head.span.start, b.stop⟩ := by
+  obtain ⟨index, _⟩ := b
+  cases index <;> rfl
+
+theorem TypeBracket.build_children (ctx : Context) (head : Node) (b : TypeBracket) :
+    (b.build ctx head).children = head :: b.index.toList := by
+  obtain ⟨index, _⟩ := b
+  cases index <;> rfl
+
+theorem TypeBracket.spans (ctx : Context) (head : Node) (xs : List TypeBracket) :
+    (xs.scanl (TypeBracket.build ctx) head).map Node.span =
+      head.span :: xs.map (fun b => ⟨head.span.start, b.stop⟩) := by
+  induction xs generalizing head with
+  | nil => simp
+  | cons b rest ih =>
+    rw [List.scanl_cons, List.map_cons, ih, List.map_cons, TypeBracket.build_span]
+
+theorem postfixTypeTail_lineBreak (hs : scan src pos .normal ctx.mode = .ok t)
+    (hb : t.precedingLineBreak = true) :
+    eval src call ctx pos postfixTypeTail = .fail .miss := by
+  simp only [postfixTypeTail, indexedTypeTail, arrayTypeTail, postfixToken_lineBreak _ hs hb, eval]
+  rfl
+
+theorem indexTypeStart_hit (hit : eval src call ctx pos indexTypeStart = .hit () stop tr) :
+    stop = pos ∧ tr = {} := by
+  rw [indexTypeStart, eval] at hit
+  split at hit
+  · rw [eval] at hit
+    split at hit
+    · rw [eval] at hit
+      split at hit <;> grind
+    · obtain ⟨_, h, _⟩ := eval_map_hit.mp hit
+      rw [eval, eval] at h
+      split at h <;> grind
+  · rw [eval] at hit
+    split at hit <;> grind
+
+theorem typeBracketClose_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos typeBracketClose =
+      eval src call ctx pos (requiredRight (r := .postfix_type) .rightBracket) := by
+  simp [typeBracketClose, typeClose, eval, strict]
+
+theorem postfixTypeTail_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos postfixTypeTail = .hit b stop tr) :
+    b.stop = stop ∧ ∃ left right, scan src pos .normal ctx.mode = .ok left ∧
+      left.kind = .leftBracket ∧ left.precedingLineBreak = false ∧
+      right.kind = .rightBracket ∧ right.span.stop = stop ∧
+      match b.index with
+      | none => scan src left.span.stop .normal ctx.mode = .ok right ∧
+          tr = ⟨[left, right], [⟨.postfix_type, "array", pos, stop⟩]⟩
+      | some i => ∃ q inner, call .type ctx left.span.stop = .hit i q inner ∧
+          scan src q .normal ctx.mode = .ok right ∧
+          tr = ⟨left :: (inner.tokens ++ [right]),
+            ⟨.postfix_type, "indexed", pos, stop⟩ :: inner.marks⟩ := by
+  rw [postfixTypeTail, eval] at hit
+  split at hit
+  · obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
+    obtain ⟨⟨left, right⟩, hp, rfl⟩ := eval_map_hit.mp h
+    obtain ⟨_, _, _, hl, hr, rfl⟩ := eval_seq_hit.mp hp
+    obtain ⟨hs, hk, _, hb, rfl, rfl⟩ := postfixToken_hit.mp hl
+    rw [typeBracketClose_strict strict] at hr
+    obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
+    exact ⟨rfl, left, right, hs, hk, hb, hu, rfl, ht, rfl⟩
+  · obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
+    obtain ⟨⟨left, _, i, right⟩, hp, rfl⟩ := eval_map_hit.mp h
+    obtain ⟨_, _, _, hl, ht, rfl⟩ := eval_seq_hit.mp hp
+    obtain ⟨hs, hk, _, hb, rfl, rfl⟩ := postfixToken_hit.mp hl
+    obtain ⟨_, _, _, ha, hc, rfl⟩ := eval_seq_hit.mp ht
+    obtain ⟨rfl, rfl⟩ := indexTypeStart_hit ha
+    obtain ⟨q, inner, _, hi, hr, rfl⟩ := eval_seq_hit.mp hc
+    rw [typeBracketClose_strict strict] at hr
+    obtain ⟨hx, hu, rfl, rfl⟩ := requiredRight_hit hr
+    exact ⟨rfl, left, right, hs, hk, hb, hu, rfl, q, inner, eval_cut_hit.mp hi, hx,
+      by simp [Derivation.append]⟩
+
+theorem postfixType_order (strict : ctx.flags.typeProbe = false)
+    (steps : Repeated (fun p => eval src call ctx p postfixTypeTail) pos xs stop tr) :
+    (∀ a ∈ xs, pos < a.stop ∧ a.stop ≤ stop) ∧ xs.Pairwise (fun a b => a.stop < b.stop) := by
+  induction steps with
+  | stop => simp
+  | @next p a q first xs last rest step lt tail ih =>
+    have he := (postfixTypeTail_hit strict step).1
+    have hq := Nat.le_trans (Nat.le_add_right q _) tail.bounds
+    simp only [List.pairwise_cons, List.forall_mem_cons, he]
+    exact ⟨⟨⟨lt, hq⟩, fun b hb => ⟨Nat.lt_trans lt (ih.1 b hb).1, (ih.1 b hb).2⟩⟩,
+      fun b hb => (ih.1 b hb).1, ih.2⟩
+
+theorem postfixType_hit (hit : eval src call ctx pos postfixType = .hit value stop tr) :
+    ∃ head q first rest last, call .primary_type ctx pos = .hit head q first ∧
+      Repeated (fun p => eval src call ctx p postfixTypeTail) q rest stop last ∧
+      value = rest.foldl (TypeBracket.build ctx) head ∧
+      tr = Derivation.append
+        { first with marks := ⟨.postfix_type, "primary", pos, q⟩ :: first.marks } last := by
+  obtain ⟨⟨head, rest⟩, h, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨q, _, last, hh, ht, rfl⟩ := eval_seq_hit.mp h
+  obtain ⟨_, first, hc, rfl⟩ := eval_tag_hit.mp hh
+  exact ⟨head, q, first, rest, last, hc, (eval_many_hit.mp ht).2, rfl, rfl⟩
+
+end Spec.TypeScript.Full

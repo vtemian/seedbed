@@ -27,13 +27,16 @@ def keywordType : Body .keyword_type Node :=
 def thisType : Body .this_type Node :=
   typeKeywordLeaf ⟨⟨"this", by decide⟩, .kwThis, .thisType, fun _ => .nil⟩
 
-def typeParenClose : Body .parenthesized_type Token :=
-  let probe : Body .parenthesized_type Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
-  let boundary : Body .parenthesized_type Token := .guard
-    (fun _ t => t.kind == .greater || t.kind == .comma) (.peek .typeDelimiter)
-  let missing := Initial.Form.map (fun (_, p, _) => Token.mk .rightParen ⟨p, p⟩ [] .normal .plain)
+def typeClose {r} (kind outer : TokenKind) : Body r Token :=
+  let probe : Body r Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  let boundary : Body r Token := .guard
+    (fun _ t => t.kind == .greater || t.kind == .comma || t.kind == outer) (.peek .typeDelimiter)
+  let missing := Initial.Form.map (fun (_, p, _) => Token.mk kind ⟨p, p⟩ [] .normal .plain)
     (.seq probe (.seq .here boundary))
-  .choice missing (requiredRight .rightParen)
+  .choice missing (requiredRight kind)
+
+def typeParenClose : Body .parenthesized_type Token :=
+  typeClose .rightParen .rightBracket
 
 def parenthesizedType : Body .parenthesized_type Node :=
   .tag ⟨"group", by decide⟩ (.mapWithContext (fun ctx e =>
@@ -51,8 +54,47 @@ def primaryType : Body .primary_type Node :=
         (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
           (.tag ⟨"reference", by decide⟩ (.map Prod.snd (.seq lead (.cut (.ref .type_reference))))))))
 
+structure TypeBracket where
+  index : Option Node
+  stop : Nat
+
+def TypeBracket.build (ctx : Initial.Context) (head : Node) (b : TypeBracket) : Node :=
+  let span : Span := ⟨head.span.start, b.stop⟩
+  match b.index with
+  | none => Node.inContext ctx span .arrayType (.child head .nil)
+  | some i => Node.inContext ctx span .indexedAccessType (.child head (.child i .nil))
+
+def parenthesizedTypeLead (ctx : Initial.Context) : TokenKind → Bool
+  | .rightParen | .privateIdentifier | .at | .kwConst | .kwDefault | .kwExport | .kwIn => true
+  | k => typeArgumentLead ctx k
+
+def indexTypeStart : Body .postfix_type Unit :=
+  let signed : Body .postfix_type Unit := .look (.seq (tok .minus) .numberAhead)
+  let inner : Body .postfix_type Unit := .choice
+    (.map (fun _ => ()) (.guard (fun ctx t => parenthesizedTypeLead ctx t.kind) (.peek .normal))) signed
+  let group : Body .postfix_type Unit :=
+    .look (.seq (tok .leftParen) (.seq (.many (tok .leftParen)) inner))
+  .choice group (.choice (.map (fun _ => ()) (.guard (fun ctx t =>
+    t.kind != .leftParen && typeArgumentLead ctx t.kind) (.peek .normal))) signed)
+
+def typeBracketClose : Body .postfix_type Token :=
+  typeClose .rightBracket .rightParen
+
+def indexedTypeTail : Body .postfix_type TypeBracket :=
+  .tag ⟨"indexed", by decide⟩ (.map (fun (_, _, i, t) => ⟨some i, t.span.stop⟩)
+    (.seq (postfixToken .leftBracket)
+      (.seq indexTypeStart (.seq (.cut (.ref .type)) typeBracketClose))))
+
+def arrayTypeTail : Body .postfix_type TypeBracket :=
+  .tag ⟨"array", by decide⟩ (.map (fun (_, t) => ⟨none, t.span.stop⟩)
+    (.seq (postfixToken .leftBracket) typeBracketClose))
+
+def postfixTypeTail : Body .postfix_type TypeBracket :=
+  .choice indexedTypeTail arrayTypeTail
+
 def postfixType : Body .postfix_type Node :=
-  .tag ⟨"primary", by decide⟩ (.ref .primary_type)
+  .mapWithContext (fun ctx (head, rest) => rest.foldl (TypeBracket.build ctx) head)
+    (.seq (.tag ⟨"primary", by decide⟩ (.ref .primary_type)) (.many postfixTypeTail))
 
 def typeOperator : Body .type_operator Node :=
   .tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type))
@@ -76,7 +118,7 @@ def TypeSeries.build (s : TypeSeries) (ctx : Initial.Context) (pos : Nat)
 
 def missingConstituent {r} (s : TypeSeries) : Body r Node :=
   missingTypeAt (.guard (fun _ t =>
-    t.kind == .greater || t.kind == .comma || t.kind == .rightParen ||
+    t.kind == .greater || t.kind == .comma || t.kind == .rightParen || t.kind == .rightBracket ||
       t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
 
 def TypeSeries.next {r} (s : TypeSeries) (member : Body r Node) : Body r (Token × Node) :=

@@ -47,6 +47,20 @@ example : (match parse "|&A" with
       [.unionType, .intersectionType, .typeReference, .identifier]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "A[][T][]" with
+    | .hit n 8 tr =>
+      n.preorder.map Node.kind == [.arrayType, .indexedAccessType, .arrayType, .typeReference,
+        .identifier, .typeReference, .identifier] &&
+      tr.marks.filter (fun m => m.rule == .postfix_type) ==
+        [⟨.postfix_type, "primary", 0, 1⟩, ⟨.postfix_type, "array", 1, 3⟩,
+         ⟨.postfix_type, "indexed", 3, 6⟩, ⟨.postfix_type, "primary", 4, 5⟩,
+         ⟨.postfix_type, "array", 6, 8⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "A[]/*\n*/[T]" with
+    | .hit n 3 tr => n.kind == .arrayType && tr.tokens.length == 3
+    | _ => false) = true := by decide +kernel
+
 private def errorAt (text : String) (pos : Nat) : Bool :=
   match parse text with
   | .fail (.syntaxError p) => p == pos
@@ -56,5 +70,7 @@ example : errorAt "  n\\u0075mber" 2 := by decide +kernel
 example : errorAt "+1" 0 := by decide +kernel
 example : errorAt "A & | B" 4 := by decide +kernel
 example : errorAt "A | B | " 7 := by decide +kernel
+example : errorAt "A[(+1)]" 2 := by decide +kernel
+example : errorAt "A[T  " 5 := by decide +kernel
 
 end Spec.TypeScript.Full.TypeAtomExamples

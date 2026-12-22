@@ -318,8 +318,8 @@ optional_suffix.property	ts,tsx	27	full	validate:validate:normal.peek,validate:c
 optional_suffix.tagged	ts,tsx	27	full	tagged_template
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
-postfix_type.array	ts,tsx	45	pending	-
-postfix_type.indexed	ts,tsx	45	pending	-
+postfix_type.array	ts,tsx	45	full	many:guard:normal.leftBracket,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
+postfix_type.indexed	ts,tsx	45	full	many:guard:normal.leftBracket,many:look:normal.leftParen,many:look:many:normal.leftParen,many:look:guard:normal.peek,many:look:look:normal.minus,many:look:look:normal.numberAhead,many:guard:normal.peek,many:look:normal.minus,many:look:normal.numberAhead,many:cut:type,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
 postfix_type.primary	ts,tsx	45	full	primary_type
 primary_expression.array	ts,tsx	23	full	array_literal
 primary_expression.bigint	ts,tsx	22	initial	normal.bigIntLiteral

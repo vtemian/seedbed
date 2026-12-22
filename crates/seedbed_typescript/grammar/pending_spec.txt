@@ -2,8 +2,6 @@ concise_body.block
 conditional_type.extends
 infer_type.constraint
 infer_type.parameter
-postfix_type.array
-postfix_type.indexed
 primary_type.query
 property.getter
 property.method
