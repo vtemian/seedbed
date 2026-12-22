@@ -11,6 +11,7 @@ import { namespaceMarks } from './namespace.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
+import { controlMarks } from './statement_marks.mjs'
 import { syntaxKeys } from './tree.mjs'
 
 const output = spawn('env', [
@@ -1384,26 +1385,70 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     assert.deepEqual([open.kind, list.kind, close.kind], [k.OpenBraceToken, k.SyntaxList, k.CloseBraceToken], text)
     assert.deepEqual([open.end, close.pos], [n.statements.pos, n.statements.end], text)
     range(ts.isBlock(n) ? 'block.braces' : 'module_block.braces', n.pos, n.end)
-    range('statement_list.items', open.end, close.pos)
-    for (const item of n.statements) {
+    statements(n.statements)
+  }
+  function statements(items) {
+    range('statement_list.items', items.pos, items.end)
+    for (const item of items) {
       range('statement_list_item.statement', item.pos, item.end)
-      if (ts.isEmptyStatement(item)) {
-        range('statement.empty', item.pos, item.end)
-        range('empty_statement.semicolon', item.pos, item.end)
-      } else if (ts.isBlock(item)) {
-        range('statement.block', item.pos, item.end)
-        block(item)
-      } else if (ts.isExpressionStatement(item)) {
-        range('statement.expression', item.pos, item.end)
-        range('expression_statement.value', item.pos, item.end)
-        range('expression.assignment', item.expression.pos, item.expression.end)
-        expected.push(...parameterExpression(view, item.expression, true))
-        terminator(item.getChildren(file).at(-1), item.expression.end, item.end)
-      } else {
-        assert.ok(declarationKind(item), text)
-        range('statement.declaration', item.pos, item.end)
-        declaration(item)
-      }
+      statement(item)
+    }
+  }
+  function expression(n, assignmentOnly = false) {
+    expected.push(...parameterExpression(view, n, assignmentOnly || 'expression'))
+  }
+  function binding(n) {
+    expected.push(...bindingMarks(file, view, n.name, true))
+    const bang = n.exclamationToken
+    if (bang) range('definite_assignment.bang', bang.pos, bang.end)
+    if (n.type) {
+      range('annotation.colon', (bang ?? n.name).end, n.type.end)
+      visit(n.type)
+    }
+    if (n.initializer) {
+      range('initializer.equal', (n.type ?? bang ?? n.name).end, n.end)
+      expression(n.initializer, true)
+    }
+  }
+  function variableLabel(n) {
+    const kind = projectFlags(n, view).declarationKind
+    return kind === 'awaitUsing' ? 'await_using' : kind
+  }
+  function variableList(n) {
+    const label = variableLabel(n)
+    range('declaration_list.' + label, n.pos, n.end)
+    if (label === 'using' || label === 'await_using') range(label + '_declaration.' + label, n.pos, n.end)
+    for (const item of n.declarations) {
+      range('variable_declaration.binding', item.pos, item.end)
+      binding(item)
+    }
+  }
+  function variable(n) {
+    const list = n.declarationList
+    range('variable_statement.' + variableLabel(list), list.pos, n.end)
+    variableList(list)
+    terminator(n.getChildren(file).at(-1), list.end, n.end)
+  }
+  function statement(n) {
+    if (ts.isEmptyStatement(n)) {
+      range('statement.empty', n.pos, n.end)
+      range('empty_statement.semicolon', n.pos, n.end)
+    } else if (ts.isBlock(n)) {
+      range('statement.block', n.pos, n.end)
+      block(n)
+    } else if (ts.isExpressionStatement(n)) {
+      range('statement.expression', n.pos, n.end)
+      range('expression_statement.value', n.pos, n.end)
+      expression(n.expression)
+      terminator(n.getChildren(file).at(-1), n.expression.end, n.end)
+    } else if (ts.isVariableStatement(n) && !n.modifiers) {
+      range('statement.variable', n.pos, n.end)
+      variable(n)
+    } else if (declarationKind(n) || ts.isVariableStatement(n)) {
+      range('statement.declaration', n.pos, n.end)
+      declaration(n)
+    } else {
+      controlMarks(file, n, { range, terminator, block, statement, statements, expression, variableList, binding })
     }
   }
   function declaration(n) {
@@ -1430,6 +1475,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
         } else range('modifier.' + ts.tokenToString(m.kind), m.pos, m.end)
       }
     }
+    if (ts.isVariableStatement(n)) return variable(n)
     const alias = ts.isTypeAliasDeclaration(n)
     const children = n.getChildren(file)
     const keyword = children[n.modifiers ? 1 : 0]
@@ -1878,11 +1924,24 @@ function parameterExpression(view, root, assignmentRoot = false) {
       else mark(n, 'unary_expression.delete')
       return unary(n.expression)
     }
+    if (ts.isPostfixUnaryExpression(n)) {
+      mark(n, 'unary_expression.update')
+      mark(n.operand, 'update_expression.operand')
+      leftHandSide(n.operand)
+      expected.push([updateMarks.get(n.operator)[1], view.offset(n.operand.end), view.offset(n.end)])
+      return
+    }
     const update = ts.isPrefixUnaryExpression(n) && updateMarks.get(n.operator)
     mark(n, 'unary_expression.update', update ? update[0] : 'update_expression.operand')
     leftHandSide(update ? n.operand : n)
   }
   function leftHandSide(base) {
+    if (ts.isElementAccessExpression(base)) {
+      leftHandSide(base.expression)
+      const span = [view.offset(base.expression.end), view.offset(base.end)]
+      expected.push(['left_hand_side.element', ...span], ['element_access.brackets', ...span])
+      return expression(base.argumentExpression)
+    }
     if (ts.isCallExpression(base)) {
       assert.equal(base.typeArguments, undefined)
       leftHandSide(base.expression)
@@ -1909,8 +1968,7 @@ function parameterExpression(view, root, assignmentRoot = false) {
     }
     else if (ts.isParenthesizedExpression(base)) {
       mark(base, 'primary_expression.group')
-      mark(base.expression, 'expression.assignment')
-      assignment(base.expression)
+      expression(base.expression)
     } else {
       const [literal] = [...literalKinds].find(([, kind]) => kind === base.kind)
       mark(base, 'primary_expression.literal', 'literal.' + literal)
@@ -1938,10 +1996,27 @@ function parameterExpression(view, root, assignmentRoot = false) {
       expected.push(...assignmentMarks(view, n))
       return assignment(n.right)
     }
-    mark(n, 'assignment_expression.conditional', 'conditional_expression.binary')
-    binary(n, 0)
+    mark(n, 'assignment_expression.conditional')
+    const test = ts.isConditionalExpression(n) ? n.condition : n
+    mark(test, 'conditional_expression.binary')
+    binary(test, 0)
+    if (test !== n) {
+      expected.push(['conditional_expression.ternary', view.offset(test.end), view.offset(n.end)])
+      assignment(n.whenTrue)
+      assignment(n.whenFalse)
+    }
+  }
+  function expression(n) {
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === k.CommaToken) {
+      expression(n.left)
+      expected.push(['expression.comma', view.offset(n.left.end), view.offset(n.end)])
+      return assignment(n.right)
+    }
+    mark(n, 'expression.assignment')
+    assignment(n)
   }
   if (assignmentRoot === 'lhs') leftHandSide(root)
+  else if (assignmentRoot === 'expression') expression(root)
   else if (assignmentRoot) assignment(root)
   else unary(root)
   return expected
@@ -2329,7 +2404,7 @@ for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
 }
 assert.equal(missingBindings.size, 0, `Missing bindings for ${[...missingBindings].join(', ')}`)
 
-function bindingMarks(file, view, node) {
+function bindingMarks(file, view, node, complete = false) {
   const expected = []
   function visit(n, index, siblings) {
     function mark(id, end = n.end) {
@@ -2349,6 +2424,15 @@ function bindingMarks(file, view, node) {
       assert.equal(comma?.kind, k.CommaToken, file.text)
       mark('binding_element.elision', comma.end)
     } else if (ts.isBindingElement(n.parent)) {
+      if (complete && n === n.parent.initializer) {
+        expected.push(...parameterExpression(view, n, true))
+        return
+      }
+      if (complete && n === n.parent.propertyName) {
+        assert.ok(ts.isIdentifier(n), file.text)
+        mark('property_name.name')
+        mark('property_identifier.name')
+      }
       if (n === n.parent.dotDotDotToken) mark('rest_binding.dots')
       if (n.kind === k.EqualsToken) mark('initializer.equal', n.parent.initializer.end)
       if (n === n.parent.name && (n.parent.propertyName || ts.isArrayBindingPattern(n.parent.parent))) {

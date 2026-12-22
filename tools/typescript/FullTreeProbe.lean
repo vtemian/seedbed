@@ -1050,6 +1050,8 @@ private def declarationCases : IO (Array Json) := do
     "type Key<T extends string> = `on${Capitalize<T>}${\"\" | \"Once\"}`",
     "declare type A = intrinsic;", "export type Name = string;", "export declare type X<T,>=T",
     "export\ntype T = number", "public readonly type T = number;", "@d declare type T = A",
+    "namespace N { let x!: T; if (x) { return x; } }",
+    "namespace N { for (let i=0; i<n; i++) try { f(i); } finally {} }",
     "interface I {}", "interface type<T> { value: T; f(n: number): T }",
     "declare interface I<T> { readonly x?: T; (x:T): void; }", "export default interface I {}",
     "export default interface\nI {}", "interface I<T> extends A<T>, ns.B { x:T }",
