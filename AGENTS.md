@@ -149,7 +149,7 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 241 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 243 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -163,8 +163,7 @@ JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for methods, accessors
-and generic optional calls and tags.
+The inventory includes pending alternatives for methods and accessors.
 The type inventory separates the initial `type.number` and `type.reference`
 from the full grammar's `type.conditional` entry. It tracks the eleven
 primitive keywords, signed and unsigned literal types, qualified names,
@@ -999,6 +998,16 @@ how to replay the same tokens as ordinary non-null assertions when
 no member follows. After the property lookahead succeeds,
 `chainProperty_private_before` places TS18030 at the byte after the
 dot, before any leading trivia or a later malformed suffix.
+
+After `?.`, a committed type argument list needs a call or tagged
+template. The `optional_suffix.generic_call` and `generic_tagged` marks
+start before the opening angle's trivia and end after the entire suffix.
+In `f?.<T>` the missing parenthesis gives TS1005 at EOF. In `f?.<T>[i]`
+the list probe declines and the missing name gives TS1003 at `<`.
+In `a?.b!!<T>(x)` both assertions carry the optional chain flag.
+With a template in place of `(x)`, both assertions and the tag
+stay outside the chain. In `f<T>?.<U>(x)` the call has type argument
+`U` and its target is an instantiation with type argument `T`.
 
 `Full.objectLiteral` accepts property assignments, shorthand properties
 with or without defaults, and spreads. A shorthand key must be a valid

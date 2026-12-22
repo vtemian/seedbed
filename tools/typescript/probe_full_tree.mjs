@@ -160,6 +160,7 @@ const expressionIds = new Set([
   'left_hand_side.optional', 'optional_chain.start', 'optional_chain.non_null',
   'optional_chain.property', 'optional_chain.element', 'optional_chain.call', 'optional_chain.tagged',
   'optional_suffix.property', 'optional_suffix.element', 'optional_suffix.call', 'optional_suffix.tagged',
+  'optional_suffix.generic_call', 'optional_suffix.generic_tagged',
   'primary_expression.object', 'object_literal.braces', 'property_list.list',
   'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
   'property_name.computed', 'computed_name.brackets',
@@ -226,11 +227,18 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
     const call = ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)
     const suffix = members.has(n.parent) ? 'member_expression' : n.parent.questionDotToken ? 'optional_suffix'
       : implicitBase(n.parent) ? 'optional_chain' : 'left_hand_side'
+    const genericChain = n.parent.typeArguments && (suffix === 'optional_suffix' || suffix === 'optional_chain')
     if (n.parent.typeArguments) {
       if (n.kind === k.LessThanToken) {
         const end = typeEnd(file, n.parent)
-        const rule = ts.isNewExpression(n.parent) ? 'member_expression' : suffix
-        mark(rule + '.instantiation', n.pos, end)
+        if (genericChain) {
+          assert.ok(ts.isCallExpression(n.parent) || ts.isTaggedTemplateExpression(n.parent), text)
+          const prefix = n.parent.questionDotToken ? 'optional_suffix.generic_' : 'optional_chain.'
+          mark(prefix + (call ? 'call' : 'tagged'), n.pos, n.parent.end)
+        } else {
+          const rule = ts.isNewExpression(n.parent) ? 'member_expression' : suffix
+          mark(rule + '.instantiation', n.pos, end)
+        }
         mark('type_arguments_in_expression.list', n.pos, end)
         goals.push('typeDelimiter')
         return
@@ -250,7 +258,8 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
       mark('optional_chain.start', n.pos, n.parent.end)
     }
     if (call && n.kind === k.OpenParenToken) {
-      mark(ts.isNewExpression(n.parent) ? 'new_expression.arguments' : suffix + '.call', n.pos, n.parent.end)
+      if (ts.isNewExpression(n.parent)) mark('new_expression.arguments', n.pos, n.parent.end)
+      else if (!genericChain) mark(suffix + '.call', n.pos, n.parent.end)
       mark('arguments.parentheses', n.pos, n.parent.end)
     } else if (call && n.kind === k.ImportKeyword) {
       mark('left_hand_side.import', n.pos, n.end)
@@ -317,7 +326,8 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
       assert.equal(n.template.pos, n.typeArguments ? typeEnd(file, n) : n.questionDotToken?.end ?? n.tag.end, text)
       tagged.add(n.template)
     } else if (ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-      mark(tagged.has(n) ? suffix + '.tagged' : 'primary_expression.template', n.pos, n.end)
+      if (!tagged.has(n)) mark('primary_expression.template', n.pos, n.end)
+      else if (!genericChain) mark(suffix + '.tagged', n.pos, n.end)
       const rule = tagged.has(n) ? 'tagged_template' : 'template_expression'
       mark(rule + (ts.isTemplateExpression(n) ? '.substituted' : '.literal'), n.pos, n.end)
     } else if (ts.isTemplateSpan(n)) {

@@ -17,6 +17,11 @@ example : flagged "a?.b!?.x" [8, 4] := by decide +kernel
 example : flagged "a?.b!`foo`.#p" [4] := by decide +kernel
 example : flagged "(a?.b)!.x" [5] := by decide +kernel
 example : flagged "a?.(x)?.`t`" [11, 6] := by decide +kernel
+example : flagged "f?.<T>(x)" [9] := by decide +kernel
+example : flagged "f?.<T>`x`" [9] := by decide +kernel
+example : flagged "a?.b!!<T>(x)" [12, 6, 5, 4] := by decide +kernel
+example : flagged "a?.b!!<T>`x`" [4] := by decide +kernel
+example : flagged "a?.b!!<T>" [4] := by decide +kernel
 
 example : (match parse "a?.b!.x(y)[i]`t`" with
     | .hit n 16 tr => n.kind == .taggedTemplateExpression && n.flags.optionalChain &&
@@ -41,5 +46,7 @@ private def errorAt (text : String) (pos : Nat) : Bool :=
 
 example : errorAt "a?. /*x*/ #p[ ]" 3 := by decide +kernel
 example : errorAt "a?.b. /*x*/ #p[ ]" 5 := by decide +kernel
+example : errorAt "f?.<T> ;" 7 := by decide +kernel
+example : errorAt "f?.<T>[x]" 3 := by decide +kernel
 
 end Spec.TypeScript.Full.ChainExamples

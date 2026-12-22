@@ -4,8 +4,6 @@ infer_type.constraint
 infer_type.parameter
 intersection_type.leading
 intersection_type.more
-optional_suffix.generic_call
-optional_suffix.generic_tagged
 postfix_type.array
 postfix_type.indexed
 primary_type.query

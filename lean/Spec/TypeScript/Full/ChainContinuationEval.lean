@@ -9,8 +9,7 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {xs : List Suffix} {tr : Derivation}
 
 theorem chainContinuation_hit (hit : eval src call ctx pos chainContinuation = .hit xs stop tr) :
-    (∃ s, eval src call ctx pos (takenSuffix (r := .optional_chain)
-        (taggedSuffix ⟨"tagged", by decide⟩)) = .hit s stop tr ∧ xs = [s]) ∨
+    (∃ s, eval src call ctx pos (takenSuffix chainTagged) = .hit s stop tr ∧ xs = [s]) ∨
     ∃ bangs q first member rest,
       Repeated (fun p => eval src call ctx p (takenSuffix (r := .optional_chain)
         (nonNullSuffix ⟨"non_null", by decide⟩))) pos bangs q first ∧
@@ -61,8 +60,7 @@ theorem chainBangs_replay
     simpa [ordinaryBangTrace, Derivation.append] using Repeated.next head lt ih.2
 
 theorem chainContinuation_rollback
-    (tag : eval src call ctx pos (takenSuffix (r := .optional_chain)
-      (taggedSuffix ⟨"tagged", by decide⟩)) = .fail .miss)
+    (tag : eval src call ctx pos (takenSuffix chainTagged) = .fail .miss)
     (bangs : eval src call ctx pos (.many chainBang) = .hit xs stop tr)
     (member : eval src call ctx stop chainMember = .fail .miss) :
     eval src call ctx pos chainContinuation = .fail .miss ∧
