@@ -236,6 +236,7 @@ pub mod JsxEndProof
 pub mod JsxElementProof
 pub mod ItemsProof
 pub mod PrimaryChoice
+pub mod SuperProof
 pub mod PrimaryProof
 pub mod TypeListProof
 pub mod InvocationProof

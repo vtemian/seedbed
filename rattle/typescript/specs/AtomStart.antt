@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, List, length, ◌+◌, Bool, eqb, ◌↔◌, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, List, length, ◌+◌, Bool, eqb, ◌↔◌, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Reset, Reject, Emit, mark, close
 from native.List use get_or
@@ -19,6 +19,14 @@ Leaf k = (9 ≤ k × k ≤ 11) ⊎ (k ≡ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎
 
 abbrev pub Super : Bool → ℕ → Type 0
 Super ctor k = (ctor ≡ true) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+
+abbrev pub SuperAngle : Bool → Parser → Type 0
+SuperAngle ctor p = ctor ≡ false × p.token.kind ≡ 30
+
+abbrev pub super-error-at : Parser → Result Bool Diagnostic → Diagnostic
+super-error-at p (Ok true) = record { code = 2754; offset = p.end }
+super-error-at p (Ok false) = issue p.token 1034
+super-error-at _ (Err e) = e
 
 abbrev pub Import : ℕ → Type 0
 Import k = (k ≡ 21) ⊎ (k ≡ 30)
