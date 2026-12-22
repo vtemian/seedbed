@@ -2408,6 +2408,18 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_string_end(target):
+    signature = "fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError>"
+    paths(target, "lexer/interpolated_string", "lex_string_end", signature,
+          "QuoteEnd", "End", "quote_end_model", (), ("state.old", "state.new", "context"), recursive=True,
+          evidence="""(elim known.match-part.branch [
+        | inl hit ↦ inl (hit.in-Text.is, (hit.borrow-emit.new,
+            grind only (hit.emit.ensures.model, hit.end_kind.ensures.value, hit.end.is, hit.if-triple.branch),
+            hit.drop_context.ensures.value, hit.value-is))
+        | inr miss ↦ inr (grind only miss, miss.end-state, miss.value-is)
+    ])""")
+
+
 def text_stops(target):
     signature = "fn text_stops(source: &[u8], pos: usize, context: Context, named: bool) -> bool"
     paths(target, "lexer/interpolated_string", "text_stops", signature,
@@ -2825,7 +2837,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
-               "TextStops",
+               "TextStops", "QuoteEnd",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -2994,6 +3006,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lex_string_start(target)
     lex_quoted(target)
     text_stops(target)
+    lex_string_end(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

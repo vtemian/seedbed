@@ -1040,6 +1040,12 @@ Doubled opening braces stay in text and resumed specifications.
 During a named Unicode escape, only the closing brace test is
 suppressed.
 
+`linked/QuoteEnd.antt` compares `lex_string_end` before and after
+the closing token is emitted. The token spans one or three bytes.
+Dropping the context decrements only the live count and leaves zero
+unchanged. A quote in a field or format specification reports the
+current position and preserves the entire lexer.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

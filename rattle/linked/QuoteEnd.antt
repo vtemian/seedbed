@@ -1,0 +1,142 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-e44edb300cb7 as three
+from ml.SeedbedPython.FunsPart023 use lex-string-end, end-kind, drop_context, seedbed_python-lexer-emit as emit
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, Interpolation,
+    Interpolation-format-con as format, Interpolation-Template-con as template, TokenKind, TokenKind-coded,
+    TokenKind-fstring_end-con as fs, TokenKind-tstring_end-con as ts, LexError-unexpected_byte-con as unexpected,
+    seedbed_python-lexer-interpolated_string-Context as Context, seedbed_python-lexer-interpolated_string-Part as Part,
+    Part-text-con as text, Part-Field-con as field, Part-Spec-con as spec, Part-resumed_spec-con as resume
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Brackets use failed, bad
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op, write
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, lexer-interpolated_string-Interpolation as mode,
+    token-TokenKind as tag, lexer-interpolated_string-Context as context
+from Rattle.seedbed_python.specs.QuoteStart use add, State, Mode
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TextStops use Item
+from Rattle.seedbed_python.specs.TokenWrite use room
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact, split
+from RattleGenerated.Prelude use Ok, Err, cond, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pop : State → State
+pop s = record s { context_levels = s.context_levels - 1 }
+
+abbrev reduce : Lexer → Count → Run Lexer-coded
+reduce s i = returned ⦃cα = Lexer-coded⦄ (record s { context_levels = i })
+
+dropped : (s : Lexer) → Returns Lexer-coded state (drop_context s) (pop (state s))
+dropped s =
+    let j = count s.context_levels in
+    let op = Aeneas-Std-Result-coded ⦃cα = Lexer-coded⦄ in
+    let after = UScalar-sub {ty = UScalarTy-Usize-con} s.context_levels one in
+    let take = bind ⦃cα = index_code⦄ ⦃cβ = Lexer-coded⦄ after (reduce s) in
+    let skip = returned ⦃cα = Lexer-coded⦄ s in
+    elim (dec_le j 0) [
+    | yes empty ↦
+        (s, ite-eq_right (Nat-Ltᵖ 0 j) (Nat-dec_lt 0 j) (λ h. absurd (grind only (empty, from_lt 0 j h)))
+            (Run Lexer-coded) op take skip, grind only empty)
+    | no live ↦
+        let pos : 0 < j = grind only live in
+        let test = ite-eq_left (Nat-Ltᵖ 0 j) (Nat-dec_lt 0 j) (to_lt 0 j pos) (Run Lexer-coded) op take skip in
+        let i = decrement s.context_levels pos in
+        (record s { context_levels = i.0 }, test ∙ advance index_code Lexer-coded after i.0 (reduce s) i.1,
+            λ l. record (state s) { context_levels = i.2 l })
+    ]
+
+abbrev kind : Mode → rt.token-TokenKind
+kind rt.lexer-interpolated_string-Interpolation.Format = rt.FstringEnd
+kind rt.lexer-interpolated_string-Interpolation.Template = rt.TstringEnd
+
+token : (m : Interpolation) → Returns TokenKind-coded tag (end-kind m) (kind (mode m))
+token format = (fs, refl, refl)
+token template = (ts, refl, refl)
+
+abbrev width : Bool → Run index_code
+width b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (returned ⦃cα = index_code⦄ three) (returned ⦃cα = index_code⦄ one)
+
+size : (b : Bool) → Returns index_code count (width b) (cond b 3 1)
+size true = (three, refl, refl)
+size false = (one, refl, refl)
+
+abbrev leave : Lexer → Op
+leave t = write (drop_context t)
+
+abbrev send : Lexer → Count → TokenKind → Op
+send s j k = bind ⦃cα = Lexer-coded⦄ ⦃cβ = code⦄ (emit s k j) leave
+
+abbrev finish : Lexer → Context → Count → Op
+finish s c j = bind ⦃cα = TokenKind-coded⦄ ⦃cβ = code⦄ (end-kind c.interpolation) (send s j)
+
+abbrev move : Lexer → Context → Count → Op
+move s c w = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (add s.pos w) (finish s c)
+
+abbrev Ended : State → State → Item → Native → Type 0
+Ended old new a r = (mid : State) × Emit old mid (kind a.interpolation) (old.pos + cond a.triple 3 1) ×
+    (new ≡ pop mid) × (r ≡ Ok tt)
+
+abbrev Evidence : State → State → Item → Native → Type 0
+Evidence old new a r =
+    ((a.part ≡ rt.lexer-interpolated_string-Part.Text) × Ended old new a r) ⊎
+    ((¬ (a.part ≡ rt.lexer-interpolated_string-Part.Text)) × (new ≡ old) × (r ≡ Err (rt.UnexpectedByte old.pos)))
+
+sent : (s : Lexer) (c : Context) (old new : State) (a : Item) (r : Native) →
+    old ≡ state s → a ≡ context c → old.pos + 3 ≤ 18446744073709551615 → Ended old new a r →
+    OnReturn code view (bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (width c.triple) (move s c)) (r, new)
+unfolding Emit
+sent s c old new a r st key small h z path =
+    let w = size c.triple in
+    let i = plus s.pos w.0 (grind only (st, small, w.2)) in
+    let k = token c.interpolation in
+    let eq = advance index_code code _ w.0 (move s c) w.1 ∙ advance index_code code _ i.0 (finish s c) i.1 ∙
+        advance TokenKind-coded code _ k.0 (send s i.0) k.1 in
+    let hit = split Lexer-coded code (emit s k.0 i.0) leave z (sym eq ∙ path) in
+    let mid = h.1 (grind only (st, room s k.0 i.0 hit.0 hit.1)) s k.0 i.0 st
+        (grind only (key, k.2)) (grind only (st, key, w.2, i.2)) in
+    let same = exact Lexer-coded state _ h.0 mid hit.0 hit.1 in
+    let d = dropped hit.0 in
+    let step = advance Lexer-coded code (drop_context hit.0) d.0
+        (λ t. returned ⦃cα = code⦄ (success Unit-unit, t)) d.1 in
+    exact code view (leave hit.0) (r, new)
+        ((success Unit-unit, d.0), step, λ l. (h.3 l, (h.2 ∙ ap pop same ∙ d.2) l)) z hit.2
+
+reject : (s : Lexer) (old new : State) (a : Item) (r : Native) → old ≡ state s →
+    ¬ (a.part ≡ rt.lexer-interpolated_string-Part.Text) → Evidence old new a r →
+    OnReturn code view (bad s (unexpected s.pos)) (r, new)
+reject s old new a r st other (inl ok) = absurd (other ok.0)
+reject s old new a r st other (inr err) =
+    failed s (unexpected s.pos) new r (err.1 ∙ st) (grind only (err.2, st))
+
+dispatch : (s : Lexer) (c : Context) (p : Part) (old new : State) (a : Item) (r : Native) →
+    old ≡ state s → a ≡ context (record c { part = p }) → old.pos + 3 ≤ 18446744073709551615 →
+    Evidence old new a r → OnReturn code view (lex-string-end s (record c { part = p })) (r, new)
+dispatch s c text old new a r st key small (inl ok) = sent s (record c { part = text }) old new a r st key small ok.1
+dispatch s c text old new a r st key small (inr err) = absurd (err.0 (grind only key))
+dispatch s c field old new a r st key small h = reject s old new a r st (grind only key) h
+dispatch s c spec old new a r st key small h = reject s old new a r st (grind only key) h
+dispatch s c resume old new a r st key small h = reject s old new a r st (grind only key) h
+
+abbrev pub End : State → State → Item → Native → Type 0
+End old new a r = old.pos + 3 ≤ 18446744073709551615 → (s : Lexer) (c : Context) →
+    old ≡ state s → a ≡ context c → OnReturn code view (lex-string-end s c) (r, new)
+
+pub quote_end_model : (old new : State) (a : Item) (r : Native) → Evidence old new a r → End old new a r
+quote_end_model old new a r h small s c st key = dispatch s c c.part old new a r st key small h

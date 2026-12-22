@@ -1576,6 +1576,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_string_end_emits_before_dropping_the_text_context(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.lex_string_end(self.root)
+        self.assertIn("quoteend.End state.old state.new context result", source.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("lex_string_end-returns-clause-model known = quote_end_model", proof)
+        for witness in ("hit.borrow-emit.new", "hit.emit.ensures.model", "hit.end_kind.ensures.value",
+                        "hit.drop_context.ensures.value", "miss.end-state", "miss.value-is"):
+            self.assertIn(witness, proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_text_stops_tracks_named_escapes_and_arbitrary_contexts(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()
