@@ -150,14 +150,14 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 289 alternatives.
+`Spec.TypeScript.Full.grammar` defines 293 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, prefix type operators, type queries,
-array and indexed access types, unnamed tuples, JSDoc-style type prefixes and suffixes,
+array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
 intersections, unions, conditional types, `infer`, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -982,12 +982,18 @@ offset and the empty trace. The probe cannot enter itself recursively.
 `Full.tupleType` preserves an empty list in `[]` and the final comma in `[T?, ...U?,]`.
 The first element becomes an `OptionalType`. The second is a `RestType` with
 a nullable child. Only an outer postfix nullable node becomes optional.
-`[A | B?]` keeps the nullable node inside the union. `[(A | B)?]` converts it.
 `postfix_type.nullable` consumes the question mark. The zero-width
 `optional_type.question` records the conversion at the end of the element.
 `tupleItem_single` proves that a strict parse requires a comma between
 elements. The diagnostic probe can advance over a missing comma in
 `f<[T U]>(x)` so that strict replay reports TS1005 at `U`.
+
+The tuple label probe looks through optional dots, one identifier or
+keyword and an optional question mark to the colon. The surrounding
+list tests the first token as a type start. This admits `[...if:T]` and
+rejects `[if:T]`. In `[...x?: T?]` the dots and first question mark are
+children of the named member. Only the second question mark belongs to
+the type. The parser preserves misplaced markers for later checks.
 
 The diagnostic probe for a generic call can insert missing separators
 and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,

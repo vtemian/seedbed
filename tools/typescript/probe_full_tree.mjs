@@ -628,6 +628,9 @@ assert.deepEqual(layouts.get('TypeQuery'), [
 ])
 assert.deepEqual(layouts.get('ArrayType'), [['elementType'], [['elementType', 'child']]])
 assert.deepEqual(layouts.get('TupleType'), [['elements'], [['elements', 'many']]])
+const memberFields = [['dotDotDotToken', 'optional'], ['name', 'child'],
+  ['questionToken', 'optional'], ['type', 'child']]
+assert.deepEqual(layouts.get('NamedTupleMember'), [memberFields.map(([key]) => key), memberFields])
 for (const kind of ['RestType', 'OptionalType']) {
   assert.deepEqual(layouts.get(kind), [['type'], [['type', 'child']]])
 }
@@ -647,6 +650,7 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negati
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
   'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
+  'tuple_element.named', 'named_tuple_member.rest', 'named_tuple_member.optional', 'named_tuple_member.name',
   'emptyTuple', 'tupleComma',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
@@ -831,6 +835,31 @@ function typeMarks(file, view, node, cover = () => {}) {
     range('postfix_type.primary', n.pos, n.end)
     visitPrimary(n)
   }
+  function tupleElement(n) {
+    assert.equal(n.flags, n.parent.flags, text)
+    if (!ts.isNamedTupleMember(n)) {
+      range('tuple_element.unnamed', n.pos, n.end)
+      return tupleElementType(n)
+    }
+    const { dotDotDotToken: dots, name, questionToken: question, type } = n
+    const colon = n.getChildren(file).at(-2)
+    assert.deepEqual([colon.kind, colon.pos, colon.end, type.end],
+      [k.ColonToken, (question ?? name).end, type.pos, n.end], text)
+    assert.deepEqual([name.kind, name.pos], [k.Identifier, dots?.end ?? n.pos], text)
+    assert.equal(name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape, n.flags, text)
+    assert.equal(type.flags, n.flags, text)
+    range('tuple_element.named', n.pos, n.end)
+    if (dots) {
+      assert.deepEqual([dots.kind, dots.pos, dots.flags], [k.DotDotDotToken, n.pos, n.flags], text)
+      range('named_tuple_member.rest', dots.pos, dots.end)
+    }
+    if (question) {
+      assert.deepEqual([question.kind, question.pos, question.flags], [k.QuestionToken, name.end, n.flags], text)
+    }
+    range(question ? 'named_tuple_member.optional' : 'named_tuple_member.name', name.pos, n.end)
+    range('property_identifier.name', name.pos, name.end)
+    tupleElementType(type)
+  }
   function tupleElementType(n) {
     const rest = ts.isRestTypeNode(n)
     range(rest ? 'tuple_element_type.rest' : 'tuple_element_type.element', n.pos, n.end)
@@ -861,12 +890,7 @@ function typeMarks(file, view, node, cover = () => {}) {
       assert.deepEqual([n.elements.pos, n.elements.end], [open.end, close.pos], text)
       if (!n.elements.length) cover('emptyTuple')
       if (n.elements.hasTrailingComma) cover('tupleComma')
-      for (const element of n.elements) {
-        assert.ok(!ts.isNamedTupleMember(element), text)
-        assert.equal(element.flags, n.flags, text)
-        range('tuple_element.unnamed', element.pos, element.end)
-        tupleElementType(element)
-      }
+      n.elements.forEach(tupleElement)
     } else if (ts.isJSDocAllType(n)) {
       atom('all', 'jsdoc_all_type', 'star')
     } else if (ts.isJSDocUnknownType(n)) {
@@ -945,6 +969,7 @@ const fallbackDiagnostics = new Map([
   ['f<A extends B. ? X : Y>+x', [[1005, 4], [1003, 15]]],
   ['f<infer U>+x', [[1005, 8]]], ['f<infer const>(x)', [[1005, 8], [1134, 13]]],
   ['f<infer U\nextends V ? X : Y>(x)', [[1005, 8], [1128, 10]]],
+  ['f<[x:T]>+z', [[1005, 4]]], ['f<[if:T]>(z)', [[1137, 3], [1005, 5], [1434, 6], [1128, 7], [1109, 8]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)

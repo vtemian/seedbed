@@ -92,6 +92,16 @@ example : (match parse "[T?, ...U?,]" with
         [⟨.optional_type, "type", 1, 3⟩, ⟨.optional_type, "question", 3, 3⟩]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "[...x?:T?]" with
+    | .hit n 10 tr =>
+      n.preorder.map Node.kind == [.tupleType, .namedTupleMember, .dotDotDotToken, .identifier,
+        .questionToken, .optionalType, .typeReference, .identifier] &&
+      tr.marks.filter (fun m => m.rule == .named_tuple_member) ==
+        [⟨.named_tuple_member, "rest", 1, 4⟩, ⟨.named_tuple_member, "optional", 4, 9⟩] &&
+      tr.tokens.map Token.kind == [.leftBracket, .ellipsis, .identifier, .question, .colon,
+        .identifier, .question, .rightBracket]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "A[][T][]" with
     | .hit n 8 tr =>
       n.preorder.map Node.kind == [.arrayType, .indexedAccessType, .arrayType, .typeReference,

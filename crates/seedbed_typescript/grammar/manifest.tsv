@@ -312,9 +312,9 @@ multiplicative.divide	ts,tsx	30	shared	many:normal.slash,many:cut:left_hand_side
 multiplicative.multiply	ts,tsx	30	full	many:normal.star,many:cut:exponentiation_expression
 multiplicative.operand	ts,tsx	30	shared	left_hand_side|exponentiation_expression
 multiplicative.remainder	ts,tsx	30	full	many:normal.percent,many:cut:exponentiation_expression
-named_tuple_member.name	ts,tsx	47	pending	-
-named_tuple_member.optional	ts,tsx	47	pending	-
-named_tuple_member.rest	ts,tsx	47	pending	-
+named_tuple_member.name	ts,tsx	47	full	property_identifier,normal.colon,cut:guard:normal.peek,cut:tuple_element_type
+named_tuple_member.optional	ts,tsx	47	full	property_identifier,normal.question,normal.colon,cut:guard:normal.peek,cut:tuple_element_type
+named_tuple_member.rest	ts,tsx	47	full	normal.ellipsis
 new_expression.arguments	ts,tsx	26	full	arguments
 new_expression.constructor	ts,tsx	26	full	normal.kwNew,validate:guard:normal.peek,cut:member_expression,validate:normal.peek
 no_substitution_template.invalid_escape	ts,tsx	13	lexical	-
@@ -539,7 +539,7 @@ trivia.line_terminator	ts,tsx	7	lexical	-
 trivia.multi_line_comment	ts,tsx	7	lexical	-
 trivia.single_line_comment	ts,tsx	7	lexical	-
 trivia.white_space	ts,tsx	7	lexical	-
-tuple_element.named	ts,tsx	47	pending	-
+tuple_element.named	ts,tsx	47	full	look:normal.ellipsis,look:normal.propertyName,look:normal.question,look:normal.colon,cut:named_tuple_member
 tuple_element.unnamed	ts,tsx	47	full	tuple_element_type
 tuple_element_type.element	ts,tsx	47	full	optional_type
 tuple_element_type.rest	ts,tsx	47	full	rest_type

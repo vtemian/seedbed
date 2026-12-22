@@ -60,6 +60,7 @@ def grammar : Grammar Value
   | .primary_type => some primaryType
   | .tuple_type => some tupleType
   | .tuple_element => some tupleElement
+  | .named_tuple_member => some namedTupleMember
   | .tuple_element_type => some tupleElementType
   | .optional_type => some optionalType
   | .rest_type => some restType
@@ -155,7 +156,7 @@ def ranks : Ranks where
     | .type_argument | .optional_type => 11
     | .tuple_element_type => 12
     | .tuple_element => 13
-    | .terminator | .super_expression | .identifier_or_keyword => 1
+    | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2
     | .binding_element | .binding_property | .optional_suffix => 2

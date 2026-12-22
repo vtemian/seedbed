@@ -58,8 +58,8 @@ theorem optionalType_result {next : Token} (parsed : call .type ctx pos = .hit v
   have active : enabled .optional_type ⟨"question", by decide⟩ ctx = true := rfl
   cases h : value.tupleOptional <;> simp [eval, markReply, h, follow, active, Derivation.append]
 
-theorem tupleOperand_strict {r : Rule} (strict : ctx.flags.typeProbe = false) :
-    eval src call ctx pos (tupleOperand (r := r)) = call .type ctx pos := by
+theorem tupleOperand_strict {r : Rule} {actual : Body r Node} (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos (tupleOperand actual) = eval src call ctx pos actual := by
   simp [tupleOperand, missingTypeAt, eval, strict]
 
 theorem tupleItem_single {nodes : List Node} (strict : ctx.flags.typeProbe = false)

@@ -242,11 +242,13 @@ private def typePrefixErrors : List (String × Nat) :=
 
 private def tupleInputs : List String :=
   ["f<[]>(x)", "f<[T?]>(x)", "f<[T, ...U[]]>(x)", "f<readonly [T?, ...U[],]>(x)",
+   "f<[x?: T, ...rest: U[]]>(z)", "f<[...x?:...T?]>(z)", "f<[...if:T]>(z)", "f<[n\\u0075mber:T]>(z)",
    "f<[T]>+x", "f<[,T]>+x", "f<[T+U]>(x)"]
 
 private def tupleErrors : List (String × Nat) :=
   [("f<[,T]>(x)", 1110), ("f<[T,,U]>(x)", 1110), ("f<[...]>(x)", 1110), ("f<[?]>(x)", 1110),
-   ("f<[T U]>(x)", 1005), ("f<[T>(x)", 1005)]
+   ("f<[T U]>(x)", 1005), ("f<[T>(x)", 1005), ("f<[x:,...y:U]>(z)", 1110),
+   ("f<[x?:]>(z)", 1110), ("f<[x:...]>(z)", 1110), ("f<[x:T y:U]>(z)", 1005), ("f<[x:T>(z)", 1005)]
 
 private def inferInputs : List String :=
   ["f<infer U>(x)", "f<infer U extends A>(x)", "f<infer U extends A ? X : Y>(x)",
@@ -319,6 +321,7 @@ private def expressionCases : IO (Array Json) := do
           compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
           typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
           tupleInputs ++ inferInputs ++ ["x as []", "x as [T?, ...U[]]", "x satisfies readonly [T, U]",
+           "x as [x:T?, ...rest?:U[]]", "x satisfies readonly [x?:T?, U]", "f?.<[x:T]>(z)",
            "f?.<[T,]>(x)", "x as infer U", "x as infer U ? y : z", "x as infer U extends V + y",
            "x as T extends infer U extends A ? U : never", "x satisfies infer U extends V?",
            "x as A extends B ? T : U", "x as T extends U ? A : B ? y : z",
@@ -452,6 +455,7 @@ private def expressionCases : IO (Array Json) := do
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
   let typed := [("x as [T U]", 1005), ("x as [T,,U]", 1110), ("x satisfies [...]", 1110),
+                ("x as [x:]", 1110), ("x satisfies [...x:]", 1110),
                 ("x as infer /*🍐*/", 1003), ("x as infer U extends", 1110),
                 ("x satisfies infer #x", 18016), ("x as inf\\u0065r T", 1260), ("f?.<infer>(x)", 1003),
                 ("x as A extends", 1110), ("x as A extends B /*🍐*/", 1005),
@@ -729,9 +733,15 @@ private def typeCases : IO (Array Json) := do
   let tuples :=
     ["[]", "[ /*🍐*/ ]", "[T]", "[T,]", "[T?, U, ...V[],]", "[ /*🍐*/ T /*π*/ ?, ... /*🍐*/ V[] ]",
      "[T? , ?U, ...V?]", "[?T?]", "[T!?]", "[T | U?]", "[(T | U)?]", "[...T[]?, ...U]",
+     "[x?: T, ...rest: U[]]", "[x: T, U, ...V[], y: W]", "[...x?:...T?]", "[x:T?]", "[x?:T?]",
+     "[...if:T]", "[n\\u0075mber:T]", "[new:T, true:U, this:V]", "[x:if]", "[x\n?: T]",
+     "[𐐀 /*🍐*/ ? /*π*/ : /*🍐*/ T, ... /*π*/ rest: U[],]", "[x: ?T, y:...?U, z:??V]",
+     "[x: [y?:T], ...rest: readonly U[]]", "T extends [x: infer U extends string] ? U : never",
      "readonly [T?, ...U[]]", "[-1n, true, ...readonly T[]]", "[A extends B ? X : Y, [K?,...L[]][]]",
      "T extends [infer U extends string] ? U : never", "T extends [infer U extends string ? U : never] ? U : never"]
   let badTuples := [("[,T]", 1110), ("[T,,U]", 1110), ("[...]", 1110), ("[...,...T]", 1110),
+                    ("[if:T]", 1110), ("[x:]", 1110), ("[x?:]", 1110), ("[x:...]", 1110),
+                    ("[x:T y:U]", 1005), ("[x:T, ...rest:U[]", 1005),
                     ("[?]", 1110), ("[T,U", 1005), ("[T /*🍐*/ U]", 1005), ("[T\nU]", 1005)]
   let inferred :=
     ["infer U", "infer U extends A", "infer U extends A ? X : Y", "infer U extends V?",
@@ -812,6 +822,7 @@ private def typeCases : IO (Array Json) := do
            ("readonly yield | keyof await", 0), ("typeof await.yield<await, yield>", 0),
            ("keyof typeof yield.await[]", 0), ("await![]?", 0), ("yield[await?]!", 0),
            ("?await", 0), ("!yield", 0), ("await extends keyof yield ? yield : await", 0),
+           ("[x:await, yield:yield, await?:T]", 0),
            ("infer yield extends await", 0), ("T extends infer await extends yield ? yield : await", 0)])] do
       for (input, code) in tests do
         let name := s!"type{cases.size}.{ext}"
@@ -868,6 +879,7 @@ private def expressionTypeCases : IO (Array Json) := do
     let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs ++ inferInputs ++ tupleInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
       typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
+      ["f<[x:T]>+z", "f<[if:T]>(z)"] ++
       ["f<infer U>+x", "f<infer const>(x)", "f<infer U\nextends V ? X : Y>(x)"] ++
       ["f<T.X[Y]>(x)", "f<T.<U>>(x)", "f<typeof X!>(x)", "f<A extends typeof X ? T : U>(x)",
        "f<A extends B ? ?X : U>(x)", "f<A extends B ? typeof X.y : U>(x)", "f<typeof !x>(x)",

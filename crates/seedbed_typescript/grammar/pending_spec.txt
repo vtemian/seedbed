@@ -17,9 +17,6 @@ jsdoc_parameter_type.optional
 jsdoc_parameter_type.type
 jsdoc_parameter_type.variadic
 jsdoc_parameters.list
-named_tuple_member.name
-named_tuple_member.optional
-named_tuple_member.rest
 primary_type.asserts
 primary_type.jsdoc_function
 primary_type.this_predicate
@@ -28,7 +25,6 @@ property.method
 property.setter
 signature_return.arrow
 signature_return.colon
-tuple_element.named
 type.constructor
 type.function
 type_or_predicate.predicate
