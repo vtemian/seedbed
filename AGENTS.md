@@ -157,12 +157,13 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies are defined only in
-the full specification. `Spec.TypeScript.Full.grammar` defines 545 alternatives.
+the full specification. `Spec.TypeScript.Full.grammar` defines 566 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
-grouping, comma expressions, assignments, conditionals, yield, arrow functions, type atoms,
+grouping, comma expressions, assignments, conditionals, yield, arrow functions, function declarations
+and expressions, object methods and accessors, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 template literal types, import types and their attribute lists,
 array and indexed access types, named and unnamed tuples, JSDoc-style function types,
@@ -176,13 +177,23 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Twenty-four alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 834 alternatives across 273 rules, including the lexical rules,
+tracks 850 alternatives across 279 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for methods and accessors.
+An empty `pending_spec.txt` only covers the current inventory. Class and full JSX
+productions still need to be added. The Rust and proof lists track their own remaining work.
+
+Function declarations, expressions and methods share four kinds determined by `async`
+and `*`. A declaration keeps the enclosing context on its name. An expression name
+adds its own yield and await flags. Parameters, defaults and the nested body take
+their flags from the new function. Exported functions enter the await context after
+the type parameters, including for parameter modifiers and the return annotation.
+`functionEnd_hit` gives a block priority over automatic termination across a line break.
+An expression always requires a body. Run `make ts-tree-probes` for the trees, token
+goals, grammar marks and first parse errors in TS, TSX and declaration files.
 
 The full grammar reads simple, parenthesized and generic arrow functions with or without
 `async`. In TS, `<T>(x)=>x` is a possible arrow. In TSX the arrow probe declines that head
@@ -1536,8 +1547,8 @@ survive parsing for later checks.
 `Full.accessorSignature` recognizes a getter or setter only before a
 property name, including across a line break. The method `get(): T`
 and the property `set?: T` still use `Full.namedSignature`. The grammar
-retains type parameters and setter return types. A following block
-belongs to the separate accessor body alternatives in batch 40.
+retains type parameters and setter return types. A following block selects
+`getter_body` or `setter_body`, even on the next line.
 
 `Full.typeMemberList` records each comma or semicolon on the member
 that consumed it. The list itself never has a trailing comma flag.
@@ -1652,7 +1663,8 @@ entire expression, including a comma in `[a,b]`. Both computed keys and
 property values allow `in`. Object spreads inherit the outer restriction.
 `propertyList_order` applies `commaItems_order` to show strict separation
 of member spans given containment of each member in its consumed range.
-Modifiers, methods and accessors still need their own rules.
+The list rejects a leading decorator on any member. In `{get(){}, get x(){}}`
+the first member is a method and the second is a getter.
 
 `Full.bindingName` accepts binding identifiers and nested array or
 object patterns. In `{x, k: y}` the first element has no separate

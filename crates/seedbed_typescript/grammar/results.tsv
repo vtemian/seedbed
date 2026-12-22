@@ -82,8 +82,12 @@ for_init	node
 for_separator	terminator
 for_statement	node
 fraction	lexical
+function_body	node
+function_declaration	node
+function_expression	node
 function_type	node
 generic_arrow_head	delimited
+get_accessor	node
 global_augmentation	node
 heritage_clause	node
 heritage_element	node
@@ -144,6 +148,7 @@ mapped_type	node
 mapped_type_parameter	node
 member_expression	node
 meta_property	node
+method_declaration	node
 modifier	node
 modifier_list	items
 module_attributes	node
@@ -204,6 +209,7 @@ rest_parameter	node
 rest_type	node
 return_annotation	node
 return_statement	node
+set_accessor	node
 shift	node
 signature_return	node
 single_line_comment	lexical
