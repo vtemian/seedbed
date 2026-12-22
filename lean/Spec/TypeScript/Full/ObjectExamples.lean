@@ -50,6 +50,7 @@ private def errorAt (text : String) (pos : Nat) (ctx : Initial.Context := restri
   | _ => false
 
 example : errorAt "{...a in b}" 5 := by decide +kernel
+example : errorAt "{@d m(){}}" 1 && errorAt "{x, @d y:1}" 4 := by decide +kernel
 example : errorAt "{[]:0}" 2 := by decide +kernel
 example : errorAt "{[a,b]}" 6 := by decide +kernel
 example : errorAt "{a=}" 3 && errorAt "{a:}" 3 := by decide +kernel

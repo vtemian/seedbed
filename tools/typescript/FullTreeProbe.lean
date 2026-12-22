@@ -872,7 +872,8 @@ private def callableCases : IO (Array Json) := do
     let nested := root.enter (.functionBody .asyncGenerator)
     for (before, after, ctx, value, tests) in
         [("", "", root, false, declarations.map (·, 0) ++ [("function (){}", 1003), ("function f() 1", 1005)]),
-         ("let g =", ";", root, true, values.map (·, 0) ++ [("function f()", 1005)]),
+         ("let g =", ";", root, true, values.map (·, 0) ++
+           [("function f()", 1005), ("{@d m(){}}", 1136), ("{x, @d y:1}", 1136)]),
          (outer, "}", nested, false, inner.map (·, 0)),
          (outer ++ "let g =", ";}", nested, true, (inner ++ ["{m(x){return x;}}"]).map (·, 0))] do
       for (input, code) in tests do

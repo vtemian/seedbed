@@ -50,11 +50,13 @@ def objectMember : Body .property Node :=
       (.tag ⟨"method", by decide⟩ (.ref .method_declaration)))
 
 def property : Body .property Node :=
+  let start : Body .property Token := .validate (fun _ t =>
+    if t.kind == .at then some t.span.start else none) (.peek .normal)
   let defaultValue := .seq (tokenNode .equal .equalsToken .nil) propertyValue
-  .choice (.choice spreadAssignment objectMember)
+  .map Prod.snd (.seq start (.choice (.choice spreadAssignment objectMember)
     (.choice (shorthand ⟨"default", by decide⟩ (.map some defaultValue))
       (.choice (shorthand ⟨"shorthand", by decide⟩ (.map (fun _ => none) (.negative (tok .colon))))
-        propertyAssignment))
+        propertyAssignment))))
 
 def propertyList : Body .property_list (Items Node) :=
   .tag ⟨"list", by decide⟩ (.commaItems (.ref .property) true true)
