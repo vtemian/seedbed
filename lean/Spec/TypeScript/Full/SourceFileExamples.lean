@@ -35,7 +35,7 @@ example : (match parse "x; /*a*/\n" with
     | .ok f =>
       f.tree.span == ⟨0, 9⟩ && f.eof.span == ⟨9, 9⟩ && f.selected.stop == 2 &&
       f.trace.tokens.map Token.kind == [.identifier, .semicolon, .eof] &&
-      f.selected.eof.spans == [⟨2, 3⟩, ⟨3, 8⟩, ⟨8, 9⟩] &&
+      f.selected.eof.spans == [⟨2, 3⟩, ⟨3, 8⟩, ⟨8, 9⟩, ⟨9, 9⟩] &&
       rebuild (Initial.ascii "x; /*a*/\n") f.trace.tokens == Initial.ascii "x; /*a*/\n"
     | _ => false) = true := by decide +kernel
 
