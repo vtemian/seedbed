@@ -87,8 +87,8 @@ def selector(module, name, op, label, types, labels):
     (_, ty, choices), = (row for row in types[label] if row[0] == key)
     native = f"(state : rt.parser-Parser) (pos : ℕ) (which : rt.{key})"
     model = f"(s : model.Parser) (p : Count) (w : model.{ty})"
-    facts = [f"abbrev holds-{name} : {native} → Type 0"]
-    tests = [f"""check-{name} : {model} →
+    facts = [f"abbrev pub holds-{name} : {native} → Type 0"]
+    tests = [f"""pub check-{name} : {model} →
     Test ({op} s p w) (holds-{name} (project.parser-Parser s) (count p) (project.{key} w))"""]
     for variant, tag in choices.items():
         kinds = [variant]

@@ -1182,6 +1182,23 @@ def keyword_rules(target):
               branches, ("state.old", "state.new", "pos", "budget"), evidence=evidence)
 
 
+def keyword_statement(target):
+    source = target / "src/parser/statement.rt"
+    guard = "    ensures model { guards.Model-statement-starts_keyword_statement state.now pos which result }"
+    source.write_text(link.replace_once(source.read_text(), guard, guard + """
+    ensures starts { (result ≡ true) ↔ guards.holds-statement-starts_keyword_statement state.now pos which }"""))
+    signature = """fn keyword_statement(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: KeywordStatement,
+) -> Step<NodeId>"""
+    paths(target, "parser/statement", "keyword_statement", signature, "KeywordStatement", "Checked",
+          "statement_model", ("-then-not-starts_keyword_statement",),
+          ("source.now", "state.old", "state.new", "pos", "budget", "which"), recursive=True)
+
+
 def lookahead_rules(target):
     for module, name, item, model, proof, branches in (
         ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
@@ -1921,7 +1938,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -1973,6 +1990,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     if not keyword_table:
         keyword_lookup(target)
     keyword_rules(target)
+    keyword_statement(target)
     lookahead_rules(target)
     augassign(target)
     single_node(target)

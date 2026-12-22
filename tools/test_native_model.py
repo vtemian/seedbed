@@ -613,6 +613,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_keyword_statement_uses_the_same_guard_for_early_misses_and_dispatch(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        signature = "fn starts_keyword_statement(state: &Parser, pos: usize, which: KeywordStatement) -> bool"
+        native_model.paths(self.root, "parser/statement", "starts_keyword_statement", signature, "Guards",
+                           "Model-statement-starts_keyword_statement", "link-statement-starts_keyword_statement",
+                           (), ("state.now", "pos", "which"))
+        native_model.keyword_statement(self.root)
+        linked = source.read_text()
+        self.assertIn("guards.holds-statement-starts_keyword_statement state.now pos which", linked)
+        self.assertIn("keywordstatement.Checked source.now state.old state.new pos budget which result", linked)
+        for path in ("-then-not-starts_keyword_statement", ""):
+            self.assertIn(f"parser-statement-keyword_statement-returns{path}-clause-model known = statement_model",
+                          self.lib.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
     def test_lookahead_rules_link_depth_errors_and_keep_the_existing_result_checks(self):
         rules = {"definition": "parse_func_type_comment", "target": "parse_t_lookahead"}
         for module in rules:
@@ -1765,6 +1783,8 @@ class ImplementationLinks(unittest.TestCase):
         ]}
         labels = {"KwReturn": "r", "KwImport": "i", "KwFrom": "f"}
         proof = native_guards.selector("statement", "starts", "impl.starts", "KeywordStatement", types, labels)
+        self.assertIn("abbrev pub holds-starts", proof)
+        self.assertIn("pub check-starts", proof)
         self.assertIn("model.ret = (probe s p model.r)", proof)
         self.assertIn("model.imp = (either (probe s p model.i) (probe s p model.f))", proof)
 

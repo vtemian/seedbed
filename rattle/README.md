@@ -1302,8 +1302,15 @@ checked equation in `Proofs.Parser.KeywordStep`. It covers a zero
 budget, an absent or different token, a successful node append and
 the arena limit. On a hit, the range is the matched token's range.
 The comparison preserves the complete parser state on every return.
-These are individual grammar rules. The surrounding statement
-parser and the later checks need their own links.
+
+`linked/KeywordStatement.antt` follows the guard and dispatch in
+`keyword_statement`. For all eleven choices a failed guard returns
+a miss and leaves the parser unchanged. A successful guard for
+`pass`, `break`, `continue` or imports calls the corresponding
+verified rule. Both `import` and `from` select the import rule.
+These cases compare the result and final parser state with the
+extracted call, including depth and allocation errors. The three
+single-keyword statements also retain their node append contracts.
 
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
