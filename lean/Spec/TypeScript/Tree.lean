@@ -111,6 +111,10 @@ abbrev resultKind : Rule → ResultKind
   | .template_middle | .template_tail => .lexical
   | .jsx_text | .jsx_attribute_string | .jsx_delimiter => .lexical
   | .type | .annotation | .type_parameter | .type_assertion
+  | .primary_type | .keyword_type | .this_type | .literal_type | .type_reference
+  | .entity_name | .qualified_name | .parenthesized_type | .type_argument
+  | .type_query | .postfix_type | .type_operator
+  | .infer_type | .intersection_type | .union_type | .conditional_type
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

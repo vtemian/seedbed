@@ -24,6 +24,7 @@ bitwise_xor	node
 computed_name	node
 concise_body	node
 conditional_expression	node
+conditional_type	node
 conflict_marker	lexical
 contextual_word	lexical
 decimal_integer	lexical
@@ -32,6 +33,7 @@ division_punctuator	lexical
 do_while_terminator	terminator
 duplicate_jsx_attribute	check
 element_access	node
+entity_name	node
 equality	node
 escape_sequence	lexical
 exponent	lexical
@@ -48,7 +50,9 @@ identifier_part	lexical
 identifier_reference	node
 identifier_start	lexical
 import_head	node
+infer_type	node
 initializer	node
+intersection_type	node
 jsx_attribute	node
 jsx_attribute_string	lexical
 jsx_delimiter	lexical
@@ -56,6 +60,7 @@ jsx_identifier	lexical
 jsx_self_closing_element	node
 jsx_text	lexical
 keyword	lexical
+keyword_type	node
 label_identifier	node
 left_hand_side	node
 legacy_escape	lexical
@@ -64,6 +69,7 @@ line_continuation	lexical
 line_terminator	lexical
 line_terminator_sequence	lexical
 literal	node
+literal_type	node
 logical_and	node
 logical_or	node
 member_expression	node
@@ -80,7 +86,10 @@ optional_chain	chain
 optional_chain_punctuator	lexical
 optional_suffix	access
 parameter_list	delimited
+parenthesized_type	node
+postfix_type	node
 primary_expression	node
+primary_type	node
 private_identifier	lexical
 private_name	node
 property	node
@@ -89,6 +98,7 @@ property_identifier	node
 property_list	items
 property_name	node
 punctuator	lexical
+qualified_name	node
 regexp_body	lexical
 regexp_class	lexical
 regexp_escape	lexical
@@ -116,18 +126,24 @@ template_span	node
 template_tail	lexical
 terminator	terminator
 this_expression	node
+this_type	node
 trivia	lexical
 type	node
+type_argument	node
 type_arguments	delimited
 type_arguments_in_expression	delimited
 type_assertion	node
 type_close	lexical
 type_open	lexical
+type_operator	node
 type_parameter	node
 type_parameters	delimited
 type_prefix	lexical
+type_query	node
+type_reference	node
 unary_expression	node
 unicode_escape	lexical
+union_type	node
 update_expression	node
 utf8_sequence	lexical
 variable_statement	node

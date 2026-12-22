@@ -41,6 +41,10 @@ inductive Rule where
   | arguments | argument | member_expression | new_expression | property_access | element_access
   | optional_chain | optional_suffix
   | type_arguments_in_expression
+  | primary_type | keyword_type | this_type | literal_type | type_reference
+  | entity_name | qualified_name | parenthesized_type | type_argument
+  | type_query | postfix_type | type_operator
+  | infer_type | intersection_type | union_type | conditional_type
   deriving DecidableEq
 
 inductive Modes where
@@ -124,8 +128,26 @@ def Rule.alts : Rule → List Entry
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
   | .variable_statement => group 35 .both ["const"]
   | .annotation => group 43 .both ["colon"]
-  | .type => group 43 .both ["number", "reference"]
+  | .type => group 43 .both ["number", "reference", "conditional"]
+  | .primary_type =>
+      group 43 .both ["keyword", "this", "literal", "reference", "group"] ++ group 45 .both ["query"]
+  | .keyword_type => group 43 .both
+      ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined", "never", "object", "void"]
+  | .this_type => group 43 .both ["this"]
+  | .literal_type => group 43 .both
+      ["null", "true", "false", "number", "bigint", "string", "template", "negative_number", "negative_bigint"]
+  | .type_reference => group 43 .both ["entity", "arguments"]
+  | .entity_name => group 43 .both ["head", "qualified", "type_dot"]
+  | .qualified_name => group 43 .both ["dot"]
+  | .parenthesized_type => group 43 .both ["group"]
   | .type_arguments => group 44 .both ["list"]
+  | .type_argument => group 44 .both ["type"]
+  | .type_query => group 45 .both ["name", "arguments"]
+  | .postfix_type => group 45 .both ["primary", "array", "indexed"]
+  | .type_operator => group 45 .both ["postfix", "keyof", "unique", "readonly", "infer"]
+  | .infer_type => group 46 .both ["parameter", "constraint"]
+  | .intersection_type | .union_type => group 46 .both ["leading", "first", "more"]
+  | .conditional_type => group 46 .both ["union", "extends"]
   | .expression => group 31 .both ["assignment", "comma"]
   | .assignment_expression => group 31 .both ["arrow", "conditional", "assign", "yield"]
   | .yield_expression => group 31 .both ["bare", "value", "delegate"]
@@ -205,7 +227,7 @@ def Rule.alts : Rule → List Entry
   | .jsx_self_closing_element => group 61 .tsx ["tag"]
   | .jsx_attribute => group 62 .tsx ["expression"]
   | .type_assertion => group 29 .ts ["angle"]
-  | .type_parameter => group 44 .both ["plain", "constrained"]
+  | .type_parameter => group 44 .both ["plain", "constrained", "modifiers", "expression", "default"]
   | .type_parameters => group 44 .both ["list"]
   | .parameter_list => group 39 .both ["parameters"]
   | .concise_body => group 33 .both ["expression", "block"]

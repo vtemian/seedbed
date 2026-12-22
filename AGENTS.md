@@ -157,13 +157,20 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals and yield.
 Twelve alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 502 alternatives across 134 rules, including the lexical rules and the duplicate
+tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors
 and type arguments in expressions, including optional calls and tags.
+The type inventory separates the initial `type.number` and `type.reference`
+from the full grammar's `type.conditional` entry. It tracks the eleven
+primitive keywords, signed and unsigned literal types, qualified names,
+type arguments and parameters, queries, prefix and postfix operators,
+intersections, unions, inference and conditional types. Distinguish the
+dot in `A.B` from the dot before type arguments in `A.<T>`. Only the
+first creates a `QualifiedName`.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
