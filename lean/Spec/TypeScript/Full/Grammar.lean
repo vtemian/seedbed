@@ -24,6 +24,7 @@ import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Parameter
 import Spec.TypeScript.Full.Rules.Signature
+import Spec.TypeScript.Full.Rules.Specifier
 import Spec.TypeScript.Full.Rules.Statement
 import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Tuple
@@ -89,6 +90,11 @@ def grammar : Grammar Value
   | .global_augmentation => some globalAugmentation
   | .enum_declaration => some enumDeclaration
   | .enum_member => some enumMember
+  | .module_export_name => some moduleExportName
+  | .import_specifier => some importSpecifier
+  | .export_specifier => some exportSpecifier
+  | .named_imports => some namedImports
+  | .named_exports => some namedExports
   | .declaration => some declaration
   | .type_alias_declaration => some typeAliasDeclaration
   | .type_alias_body => some typeAliasBody
@@ -244,6 +250,8 @@ def ranks : Ranks where
     | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
     | .type_alias_body => 11
     | .global_augmentation => 1
+    | .module_export_name => 2
+    | .import_specifier | .export_specifier => 3
     | .module_declaration | .enum_member => 2
     | .declaration => 3
     | .heritage_element => 3

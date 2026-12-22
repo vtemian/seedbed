@@ -9,10 +9,6 @@ export_declaration.named
 export_declaration.namespace
 export_declaration.star
 export_default.expression
-export_specifier.alias
-export_specifier.type
-export_specifier.type_alias
-export_specifier.value
 exported_declaration.default
 exported_declaration.named
 external_module_reference.require
@@ -24,14 +20,8 @@ import_declaration.deferred_side_effect
 import_declaration.side_effect
 import_equals_declaration.ordinary
 import_equals_declaration.type
-import_specifier.alias
-import_specifier.type
-import_specifier.type_alias
-import_specifier.value
 module_attributes.assert
 module_attributes.with
-module_export_name.name
-module_export_name.string
 module_reference.dot
 module_reference.external
 module_reference.name
@@ -39,8 +29,6 @@ module_specifier.expression
 module_specifier.string
 named_bindings.named
 named_bindings.namespace
-named_exports.braces
-named_imports.braces
 namespace_export.star
 namespace_export_declaration.namespace
 namespace_import.star
