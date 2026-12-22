@@ -1910,6 +1910,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", linked).split())
 
+    def test_replacement_updates_the_live_slot_and_preserves_the_opening_offset(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.replace_contexts(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for clause in ("Change context depth fields part result", "Unterminated context result",
+                       "Replace state.old state.new context"):
+            self.assertIn(f"ensures model {{ replacecontext.{clause} }}", linked)
+        for name, lemma in (("with_part", "change"), ("unterminated", "unterminated"), ("replace_top", "replace")):
+            self.assertIn(f"{name}-returns-clause-model known = {lemma}_model", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", linked).split())
+
     def test_saving_indent_and_context_matches_the_whole_state(self):
         (self.root / "src/lexer").mkdir()
         stacks = [("indentation", "Indent", "save_indent", ""),

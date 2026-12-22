@@ -1234,6 +1234,16 @@ def field_context(target):
           witnesses=("top.result", "top.ensures.model"))
 
 
+def replace_contexts(target):
+    file = "lexer/interpolated_string"
+    paths(target, file, "with_part", "fn with_part(context: Context, depth: usize, fields: usize, part: Part) -> Context",
+          "ReplaceContext", "Change", "change_model", (), ("context", "depth", "fields", "part"))
+    paths(target, file, "unterminated", "fn unterminated(context: Context) -> LexError",
+          "ReplaceContext", "Unterminated", "unterminated_model", (), ("context",))
+    paths(target, file, "replace_top", "fn replace_top(state: &mut Lexer, context: Context)",
+          "ReplaceContext", "Replace", "replace_model", (), ("state.old", "state.new", "context"), unit=True)
+
+
 def save_stacks(target):
     paths(target, "lexer/indentation", "save_indent", "fn save_indent(state: &mut Lexer)",
           "Saves", "Indent", "save_indent_model", (), ("state.old", "state.new"), unit=True,
@@ -2556,7 +2566,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
-               "Trace", "TextContext", "FieldContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
+               "Trace", "TextContext", "FieldContext", "ReplaceContext", "Blanks", "Stack", "Saves", "Capacity", "Indent",
+               "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
@@ -2705,6 +2716,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     implicit_line(target)
     contexts(target)
     field_context(target)
+    replace_contexts(target)
     save_stacks(target)
     columns(target)
     scan_step(target)

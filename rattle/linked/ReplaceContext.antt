@@ -1,0 +1,110 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
+    Aeneas-Std-bind as bind, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use with_part, replace_top, seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
+    seedbed_python-lexer-interpolated_string-Context-coded as ctx, seedbed_python-lexer-interpolated_string-Part as Part,
+    Lexer, Lexer-coded as code, LexError-coded, LexError-unexpected_byte-con
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.Projection use lexer-interpolated_string-Context as context,
+    lexer-interpolated_string-Part as tag, lexer-Lexer as state, error-LexError as error
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use pair, borrow, borrowed
+from Rattle.seedbed_python.specs.Storage use count, index_code, Count
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use cond, ltb, length, ◌&&◌
+from native.Decide use dec_le
+from native.List use set
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Item : Type 0
+Item = rt.lexer-interpolated_string-Context
+
+abbrev Kind : Type 0
+Kind = rt.lexer-interpolated_string-Part
+
+abbrev pub Change : Item → ℕ → ℕ → Kind → Item → Type 0
+Change c d f k v = (x : Context) (p q : Count) (t : Part) →
+    c ≡ context x → d ≡ count p → f ≡ count q → k ≡ tag t →
+    Returns ctx context (with_part x p q t) v
+
+pub change_model : (c : Item) (d f : ℕ) (k : Kind) (v : Item) →
+    v ≡ record c { depth = d; fields = f; part = k } → Change c d f k v
+change_model c d f k v eq x p q t a b u w =
+    (record x { depth = p; fields = q; part = t }, refl,
+        eq ∙ (λ i. record (a i) { depth = b i; fields = u i; part = w i }))
+
+abbrev pub Unterminated : Item → rt.error-LexError → Type 0
+Unterminated c e = (x : Context) → c ≡ context x → Returns LexError-coded error (unterminated x) e
+
+pub unterminated_model : (c : Item) (e : rt.error-LexError) →
+    e ≡ rt.UnexpectedByte c.opening → Unterminated c e
+unterminated_model c e eq x same = (LexError-unexpected_byte-con x.opening, refl, eq ∙ (λ i. rt.UnexpectedByte (same i).opening))
+
+abbrev update : rt.lexer-Lexer → Item → rt.lexer-Lexer
+update s c = record s {
+    contexts = cond (ltb 0 s.context_levels && ltb (s.context_levels - 1) (length s.contexts))
+        (set s.contexts (s.context_levels - 1) c) s.contexts
+}
+
+abbrev pub Replace : rt.lexer-Lexer → rt.lexer-Lexer → Item → Type 0
+Replace old new c = (s : Lexer) (x : Context) → old ≡ state s → c ≡ context x →
+    Returns code state (replace_top s x) new
+
+mod _ (s : Lexer) (x : Context) where
+  abbrev write : Count → Run code
+  write i = bind ⦃cα = pair ctx⦄ ⦃cβ = code⦄ (borrow ctx s.contexts i)
+      (uncurry (λ _ back. returned ⦃cα = code⦄ (record s { contexts = back x })))
+
+  abbrev put : Run code
+  put = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.context_levels one) write
+
+  exact : Returns code state (replace_top s x) (update (state s) (context x))
+  exact =
+      let j = count s.context_levels in
+      let n = count (Vec-len ⦃cα = ctx⦄ s.contexts) in
+      let len = vector_size ctx context s.contexts in
+      let skip = returned ⦃cα = code⦄ s in
+      let op = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+      let check = ite (Nat-Leᵖ j n) ⦃h = Nat-dec_le j n⦄ put skip in
+      elim (dec_le j 0) [
+        | yes empty ↦
+            (s, ite-eq_right (Nat-Ltᵖ 0 j) (Nat-dec_lt 0 j) (λ h. absurd (grind only (empty, from_lt 0 j h)))
+                (Run code) op check skip, grind only empty)
+        | no active ↦
+            let pos : 0 < j = grind only active in
+            let start = ite-eq_left (Nat-Ltᵖ 0 j) (Nat-dec_lt 0 j) (to_lt 0 j pos) (Run code) op check skip in
+            elim (dec_le j n) [
+              | no stale ↦
+                  (s, start ∙ ite-eq_right (Nat-Leᵖ j n) (Nat-dec_le j n)
+                      (λ h. stale ((le j n).2.0 h)) (Run code) op put skip, grind only (len, stale, pos))
+              | yes inside ↦
+                  let live = ite-eq_left (Nat-Leᵖ j n) (Nat-dec_le j n) ((le j n).2.1 inside) (Run code) op put skip in
+                  let i = decrement s.context_levels pos in
+                  let b = borrowed ctx context s.contexts i.0 (grind only (len, inside, pos, i.2)) in
+                  let eq = advance index_code code _ i.0 write i.1 ∙
+                      advance (pair ctx) code _ b.0 (uncurry (λ _ back. returned ⦃cα = code⦄
+                          (record s { contexts = back x }))) b.1 in
+                  let ys = (state s).contexts in
+                  let out : (update (state s) (context x)).contexts ≡ set ys (count i.0) (context x) =
+                      grind only (len, inside, pos, i.2) in
+                  (record s { contexts = b.0.1 x }, start ∙ live ∙ eq,
+                      λ k. record (state s) { contexts = (out ∙ b.3 x) k })
+            ]
+      ]
+
+pub replace_model : (old new : rt.lexer-Lexer) (c : Item) → new ≡ update old c → Replace old new c
+replace_model old new c eq s x same item =
+    let r = exact s x in
+    (r.0, r.1, eq ∙ (λ i. update (same i) (item i)) ∙ r.2)

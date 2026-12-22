@@ -1278,6 +1278,12 @@ stack lookup. Only a replacement field at the current bracket depth
 is active. The proof compares the entire returned context and rules
 out a match if the stack has no live top entry.
 
+`linked/ReplaceContext.antt` checks how `with_part` changes the depth,
+field count and part while preserving the original string opener.
+`replace_top` writes only the live slot. A zero level or a level past
+the end of the array leaves the entire lexer unchanged. The error
+from `unterminated` points to the opening byte.
+
 `linked/TextContext.antt` follows the native call to `top` and the
 conditional call to `outside_field`. Both implementations select code
 for an empty stack or a replacement field. Text, format specifications
