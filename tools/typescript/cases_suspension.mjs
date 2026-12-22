@@ -1,0 +1,17 @@
+export const suspensionCases = [
+  ['parameter_default.await', 2524, 'async function f(x = await g()) {}', 'await g()',
+    'async function f(x = async () => await g()) {}'],
+  ['parameter_default.await', 2524, 'async function f({args: [x = await y]}) {}', 'await y',
+    'async function f({args: [x = y]}) { await x; }'],
+  ['parameter_default.yield', 2523, 'function* f(x = yield y) {}', 'yield',
+    'function* f(x = function* () { yield y; }) {}'],
+  ['parameter_default.yield', 2523, 'function* f([{x = yield y}]) {}', 'yield',
+    'function* f([{x = y}]) { yield x; }'],
+  ['await_check.context', 1308, 'async function f() { function g() { await x; } }', 'await',
+    'async function f() { async function g() { await x; } }'],
+  ['await_check.static', 18037, 'class C { static { await g(); } }', 'await g()',
+    'class C { static { const f = async () => await g(); } }'],
+  ['await_check.script', 1375, 'await x;', 'await', 'await x; export {};'],
+  ['yield_check.context', 1163, 'function* f() { function g() { yield x; } }', 'yield',
+    'function* f() { function* g() { yield x; } }'],
+]

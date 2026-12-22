@@ -9,6 +9,8 @@ import Spec.TypeScript.Full.CheckPattern
 import Spec.TypeScript.Full.CheckObject
 import Spec.TypeScript.Full.CheckResource
 import Spec.TypeScript.Full.CheckParameter
+import Spec.TypeScript.Full.CheckReceiver
+import Spec.TypeScript.Full.CheckSuspension
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -21,6 +23,7 @@ def syntaxChecks : List SyntaxCheck :=
     objectChecks ++
     resourceChecks ++
     parameterChecks ++
+    receiverChecks ++ suspensionChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=

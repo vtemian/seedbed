@@ -8,9 +8,6 @@ accessor_check.setter_optional
 accessor_check.setter_rest
 accessor_check.setter_return
 accessor_check.type_parameters
-await_check.context
-await_check.script
-await_check.static
 class_private.duplicate
 class_private.static_instance
 constructor_check.return_type
@@ -58,14 +55,3 @@ modifier_check.parameter
 modifier_check.private_modifier
 modifier_check.private_visibility
 modifier_check.visibility
-parameter_default.await
-parameter_default.yield
-parameter_property.name
-parameter_property.owner
-parameter_property.pattern
-parameter_property.rest
-receiver_check.accessor
-receiver_check.arrow
-receiver_check.constructor
-receiver_check.placement
-yield_check.context
