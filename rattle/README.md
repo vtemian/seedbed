@@ -1288,16 +1288,17 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 26 arms in eight dispatch groups to the
+`tools/native_rules.py` links 27 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
-`func_type_comment`, `fstring_conversion`, `import_name`, `import_from_as_name`,
-`import_from_as_names`, `dotted_name`, `dotted_as_name`, `dotted_as_names`,
-`lambda_param`, `lambda_param_no_default`, `lambda_kwds` and `t_lookahead`.
+`func_type_comment`, `fstring_conversion`, `import_name`, `import_from_targets`,
+`import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
+`dotted_as_names`, `lambda_param`, `lambda_param_no_default`, `lambda_kwds`
+and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 26 rules through the public
+`linked/PublicRule.antt` follows the same 27 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1367,6 +1368,13 @@ wildcard in `from m import *`. The `targets_star` helper creates one
 alias with the star's range and no second name, then returns its ID
 in a singleton list. A missing star leaves the parser unchanged.
 An error from storing the alias keeps that call's parser state.
+
+`linked/ImportTargets.antt` proves that `parse_import_from_targets`
+tries a parenthesized list, a plain list and a wildcard in order.
+A parenthesized list accepts one trailing comma before the required
+closing parenthesis. A plain list followed by a comma gives a miss.
+Each alternative starts at the same token position in the parser
+state left by the preceding miss. Errors stop the search.
 
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance

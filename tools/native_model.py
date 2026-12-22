@@ -1420,6 +1420,40 @@ def import_star(target):
           })
 
 
+def three_choices(first, second, last):
+    evidence = choice_evidence(first, "")
+    del evidence[""]
+    for suffix, term in choice_evidence(second, last).items():
+        term = term.replace("known.in_err-found.", "known.in_err-found-2.")
+        term = term.replace("known.in-Some.", "known.in-Some-found.")
+        key = suffix + "-2" if suffix else ""
+        evidence[key] = choice_evidence(first, term)[""]
+    return evidence
+
+
+def import_targets(target):
+    first = "parse_import_from_as_names"
+    plain = child_call(first, {"-then-at": "(grind default_tactic)", "": "(grind default_tactic)"})
+    grouped = {"-then-not-at": "(inr (grind default_tactic))"}
+    close = "(known.optional-after.result, known.optional-after.ensures.model, ({} (grind default_tactic)))"
+    for suffix, term in child_call(first, {"-then-not-at-2": close.format("inr"), "": close.format("inl")}).items():
+        grouped[suffix] = f"(inl (grind default_tactic, {term}))"
+    targets = {"-in_err-budget": "(grind default_tactic)"}
+    calls = three_choices("targets_parenthesised", "targets_plain", "known.targets_star.ensures.model")
+    for suffix, term in calls.items():
+        targets[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
+    for fn, model, proof, evidence in (
+        ("targets_plain", "Plain", "targets_plain_model", plain),
+        ("targets_parenthesised", "Grouped", "targets_grouped_model", grouped),
+        ("parse_import_from_targets", "Targets", "import_targets_model", targets),
+    ):
+        signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
+        if fn != "parse_import_from_targets":
+            signature = signature.removeprefix("pub(super) ")
+        paths(target, "parser/import", fn, signature, "ImportTargets", model, proof, tuple(k for k in evidence if k),
+              MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def lambda_param(target):
     pair = ("state.old", "state.new", "pos")
     paths(target, "parser/action", "add_arg", "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>",
@@ -1602,7 +1636,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar")
+               "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1667,6 +1701,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_names(target)
     import_statement(target)
     import_star(target)
+    import_targets(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)

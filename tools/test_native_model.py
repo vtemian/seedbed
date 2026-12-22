@@ -185,7 +185,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 26)
+        self.assertEqual(count, 27)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -214,6 +214,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_dotted_as_name.ensures.model way.from_node-in-DottedAsName.ensures.model", proof)
         self.assertIn("way.parse_dotted_as_names.ensures.model way.from_nodes-in-DottedAsNames.ensures.model", proof)
         self.assertIn("way.parse_import_name.ensures.model way.from_node.ensures.model", proof)
+        self.assertIn("way.parse_import_from_targets.ensures.model way.from_nodes.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)
 
@@ -325,6 +326,31 @@ class ImplementationLinks(unittest.TestCase):
         body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
+
+    def test_import_targets_try_grouped_plain_and_star_in_order(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.import_targets(self.root)
+        self.assertEqual(port_runtime.erase("parser/import", original).split(),
+                         port_runtime.erase("parser/import", source.read_text()).split())
+        proof = self.lib.read_text()
+        for suffix in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2", ""):
+            clause = f"targets_parenthesised-returns{suffix}-clause-model known = targets_grouped_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_import_from_as_names-found.ensures.model" in body, suffix != "-then-not-at")
+            self.assertEqual("known.optional-after.ensures.model" in body, suffix in ("-then-not-at-2", ""))
+        for suffix in ("-in_err-found", "-else-found", "-then-at", ""):
+            clause = f"targets_plain-returns{suffix}-clause-model known = targets_plain_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_import_from_as_names-found.ensures.model", body)
+            self.assertNotIn("known.optional-after", body)
+        calls = ("targets_parenthesised-found", "targets_plain-found", "targets_star")
+        for suffix, count in (("-in_err-budget", 0), ("-in_err-found", 1), ("-in-Some", 1),
+                              ("-in_err-found-2", 2), ("-in-Some-2", 2), ("", 3)):
+            clause = f"parse_import_from_targets-returns{suffix}-clause-model known = import_targets_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(re.findall(r"known\.(\S+?)\.ensures.model", body), list(calls[:count]))
 
     def test_star_import_builds_one_alias_and_propagates_node_failure(self):
         source = self.root / "src/parser/import.rt"
