@@ -445,6 +445,7 @@ pub mod HeritageDriver
 pub mod MemberPrediction
 pub mod MemberKeyDriver
 pub mod FieldDriver
+pub mod MemberDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
