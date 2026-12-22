@@ -36,6 +36,7 @@ pub mod ConditionRules
 pub mod StatementForms
 pub mod ChoiceRules
 pub mod StatementRules
+pub mod StatementSteps
 pub mod Statements
 pub mod File
 pub mod FileProof
@@ -229,4 +230,5 @@ pub mod OutcomeReplay
 pub mod ConditionReplay
 pub mod ChoiceReplay
 pub mod DerivationReplay
+pub mod StatementReplay
 pub mod Induction

@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod StatementSteps (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
+use Rattle.seedbed_typescript.specs.StatementForms as form
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.Goals use Goal, seq, required, statement, expression, prefix
+
+abbrev pub Evaluation : {a b : Parser} {r : Step} →
+    forms.Derive form.expression a b r → Goal → Type 0
+Evaluation (forms.expression-error {a} {b} {e} _) g = g ≡ seq true (record a { no_in = false }) b (Err e)
+Evaluation (forms.labeled {a} {p} {q} {x} {b} {r} ev _ _ _ _) g =
+    (g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)) ⊎ (g ≡ required q x r)
+Evaluation (forms.standalone-declare {a} ev _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
+Evaluation (forms.bad-name {a} ev _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
+Evaluation (forms.bare {a} ev _ _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
+
+abbrev pub Required : {a b : Parser} {r : Step} → forms.Derive form.required a b r → Goal → Type 0
+Required (forms.restricted-depth _ _ _ _) _ = ⊥
+Required (forms.restricted-body {a} {b} {r} _ _ _ _) g = g ≡ expression (enter a) (child b r) r
+Required (forms.missing-body _ _ _) _ = ⊥
+Required (forms.body {a} {b} {r} _ _) g = g ≡ statement false a b r
+
+abbrev pub Prefix : {a b : Parser} → forms.Derive form.prefix a b (Ok tt) → Goal → Type 0
+Prefix (forms.opening _) _ = ⊥
+Prefix (forms.append {a} {b} {c} _ _ _ _) g =
+    (g ≡ prefix a b) ⊎ (g ≡ statement false b c (Ok tt))
+
+abbrev pub Block : {a b : Parser} {r : Step} → forms.Derive form.block a b r → Goal → Type 0
+Block (forms.closing {a} {b} _ _ _ _) g = g ≡ prefix a b
+Block (forms.missing-open _) _ = ⊥
+Block (forms.missing-close {a} {b} _ _ _) g = g ≡ prefix a b
+Block (forms.rejected {a} {b} {c} {e} _ _ _) g =
+    (g ≡ prefix a b) ⊎ (g ≡ statement false b c (Err e))
+Block (forms.stalled {a} {b} {c} _ _ _ _ _) g =
+    (g ≡ prefix a b) ⊎ (g ≡ statement false b c (Ok tt))

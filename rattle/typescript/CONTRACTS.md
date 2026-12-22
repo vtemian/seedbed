@@ -84,10 +84,15 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `jump` | [JumpReplay.transfer](specs/JumpReplay.antt) |
 | `variable-statement` | [JumpReplay.declaration](specs/JumpReplay.antt) |
 | `condition` | [ConditionReplay.lift](specs/ConditionReplay.antt) |
+| `expression` | [StatementReplay.evaluate](specs/StatementReplay.antt) |
+| `required` | [StatementReplay.require](specs/StatementReplay.antt) |
+| `prefix` | [StatementReplay.before](specs/StatementReplay.antt) |
+| `block` | [StatementReplay.group](specs/StatementReplay.antt) |
+| `statement` | [StatementReplay.lift](specs/StatementReplay.antt) |
 
-**Declared** 27 of 54
+**Declared** 32 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `iteration`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `iteration`, `selection`, `cases`, `clause`, `handler`, `control`
 
 ## [src/ascii.rt](src/ascii.rt)
 

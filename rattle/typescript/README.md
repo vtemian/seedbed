@@ -721,6 +721,12 @@ of the recursive statement relation, including expressions, blocks and switch
 clauses. The dispatch case uses the original depth bound for all six guarded
 branches. Replacing it with the larger bound broke the block branch.
 
+[StatementReplay](specs/StatementReplay.antt) connects expressions, required
+bodies, statement dispatch, block prefixes and complete blocks to their child
+goals. Every requested child of the replayed branch has an ordinary derivation
+obligation in the original branch. The proof failed when given only the
+larger limit's evidence for that obligation.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
