@@ -157,7 +157,7 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies are defined only in
-the full specification. `Spec.TypeScript.Full.grammar` defines 622 alternatives.
+the full specification. `Spec.TypeScript.Full.grammar` defines 623 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -175,7 +175,7 @@ enums, namespaces, ambient modules, blocks and statement lists, variable and res
 declarations, branches, jumps, loops, switch clauses, exception handling, static imports,
 exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
-and fragments. Twenty-five alternatives have both initial and full bodies.
+and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 922 alternatives across 311 rules, including lexical and file operations,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
@@ -183,7 +183,7 @@ The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The remaining entries in `pending_spec.txt` cover pass selection and file construction.
+An empty `pending_spec.txt` covers the current inventory, including file construction.
 Later syntax checks remain incomplete. The Rust and proof lists track their own remaining work.
 
 The full JSX rules read an opening tag once. The head ends at the end of the attributes.
@@ -828,7 +828,22 @@ marks and the final statement ends in bytes. In `await /import.meta/ + x;`
 the first tree contains two divisions and a module indicator. A nonambient
 file gets a second pass in which the divisions and indicator become a
 single regex. The final tree is a script. No third pass follows.
-The full grammar still needs to produce those marks and boundaries itself.
+
+`Full.parseFile` computes the marks from the first tree, including identifier
+spellings, exclusions for names and nested scopes, and each statement's start
+before leading trivia. On a first-pass error in an ordinary file, the parser tries
+the statement with await enabled. If it succeeds, it keeps the original error
+until the module decision. A script still reports the error. A module can replace
+that statement. This covers `await /x/; export {};` without exposing a recovered
+tree. The parser stops at an error that neither interpretation resolves.
+
+`SourceFile.origin` identifies retained and replaced statements. The reachable
+nodes come from the selected statements and the file and EOF nodes.
+`SourceFile.rebuild` proves that replaying the committed tokens, including
+trivia before EOF, recovers the source. After building the full specification,
+run `node tools/typescript/probe_full_tree.mjs files` to compare the first-pass
+markers, selected ranges, final trees, module indicators and scanner traces in
+all seven file kinds.
 
 The compiler can also set an import hint during a failed lookahead.
 In `x < import.meta` both import flags are set even though the final tree
