@@ -140,7 +140,7 @@ entity_name.head	ts,tsx	43	full	identifier_or_keyword
 entity_name.qualified	ts,tsx	43	full	many:qualified_name
 entity_name.type_dot	ts,tsx	43	full	normal.dot,guard:normal.peek
 enum_declaration.enum	ts,tsx	54	full	validate:normal.kwEnum,validate:normal.peek,cut:identifier_reference,validate:normal.peek,normal.leftBrace,cut:scope(type):enum_member,cut:scope(type):many:normal.comma,cut:scope(type):many:enum_member,cut:scope(type):normal.comma,cut:validate:normal.peek,cut:normal.rightBrace
-enum_member.named	ts,tsx	54	full	guard:look:normal.privateIdentifier,property_name,scope(allowIn):initializer
+enum_member.named	ts,tsx	54	full	property_name,scope(allowIn):initializer
 equality.equal	ts,tsx	30	full	many:normal.equalEqual,many:cut:relational
 equality.not_equal	ts,tsx	30	full	many:normal.notEqual,many:cut:relational
 equality.operand	ts,tsx	30	full	relational
