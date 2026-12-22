@@ -1425,6 +1425,20 @@ class ImplementationLinks(unittest.TestCase):
                           "restore_model known.args.state.old known.args.state.new", proof)
         self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
 
+    def test_indentation_preserves_the_string_context_stack(self):
+        name = "lexer/indentation"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.indentation_context(self.root)
+        linked = target.read_text()
+        for fn in ("save_indent", "restore_indent", "lex_indent", "lex_dedents", "lex_line_start"):
+            contract = linked.split(f"fn {fn}(", 1)[1].split("\n{\n", 1)[0]
+            self.assertIn("state.new.context_levels ≡ state.old.context_levels", contract)
+            self.assertIn("state.new.contexts ≡ state.old.contexts", contract)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_each_dedent_uses_the_restored_column_and_pushed_token(self):
         invariants = self.root / "proofs/Invariants.antt"
         original = (native_model.link.RATTLE / "proofs/Invariants.antt").read_text()
@@ -1432,6 +1446,8 @@ class ImplementationLinks(unittest.TestCase):
         native_model.dedent_loop(self.root)
         linked = invariants.read_text()
         self.assertIn("TrackDedents now.args.state.old now.state.old now.args.column now.args.at", linked)
+        self.assertIn("now.state.old.context_levels ≡ now.args.state.old.context_levels", linked)
+        self.assertIn("now.state.old.contexts ≡ now.args.state.old.contexts", linked)
         self.assertIn("Dedents now.args.state.old.tokens now.state.old.tokens now.args.at", linked)
         self.assertIn("loop-state-measure = λ now. now.state.levels + min now.state.indent.tab_to_eight 1", linked)
         proof = self.lib.read_text()

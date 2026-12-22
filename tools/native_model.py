@@ -1064,11 +1064,27 @@ def restore_indent(target):
           unit=True, recursive=True)
 
 
+def indentation_context(target):
+    source = target / "src/lexer/indentation.rt"
+    text = source.read_text()
+    clause = """    ensures context {
+        (state.new.context_levels ≡ state.old.context_levels) × (state.new.contexts ≡ state.old.contexts)
+    }
+"""
+    for name in ("save_indent", "restore_indent", "lex_indent", "lex_dedents", "lex_line_start"):
+        start = text.index(f"fn {name}(")
+        end = text.index("\n{\n", start) + 1
+        text = text[:end] + clause + text[end:]
+    source.write_text(text)
+
+
 def dedent_loop(target):
     module = "Rattle.seedbed_python.specs.DedentLoop"
     file = target / "proofs/Invariants.antt"
     old = "loop-state = λ now. Dedents now.args.state.old.tokens"
     new = """loop-state = λ now. TrackDedents now.args.state.old now.state.old now.args.column now.args.at ×
+      (now.state.old.context_levels ≡ now.args.state.old.context_levels) ×
+      (now.state.old.contexts ≡ now.args.state.old.contexts) ×
       Dedents now.args.state.old.tokens"""
     file.write_text(f"from {module} use TrackDedents\n" + link.replace_once(file.read_text(), old, new))
     lib = target / "proofs/Lib.antt"
@@ -1088,6 +1104,7 @@ def dedent_loop(target):
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known =
     ({proof},
+     grind default_tactic, grind default_tactic,
      grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic)
 """
     lib.write_text(text)
@@ -2012,6 +2029,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     restore_indent(target)
     dedent_loop(target)
     dedents(target)
+    indentation_context(target)
     finish(target)
     emission(target)
     comments(target)

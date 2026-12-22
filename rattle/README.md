@@ -1156,6 +1156,9 @@ ending or a comment, only the byte position changes. Other lines
 use the final column to select `lex_indent` or `lex_dedents`.
 With the initial stack level in bounds, every extracted return
 agrees on both the result and all eleven state fields.
+The native indentation contracts also preserve the interpolation
+stack and its live depth on every return. This includes each iteration
+of a dedent and both errors after the loop.
 `linked/LexerTry.antt` checks how the scan's `?` forwards errors
 and resumes on success.
 
