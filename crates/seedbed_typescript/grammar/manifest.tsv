@@ -152,7 +152,7 @@ for_separator.explicit	ts,tsx	19	full	normal.semicolon
 fraction.digits	ts,tsx	9	lexical	-
 fraction.dot	ts,tsx	9	lexical	-
 function_type.generic	ts,tsx	48	full	type_parameters,cut:guard:normal.peek,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
-function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:normal.kwThis,look:guard:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
+function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:scope(typeProbe):modifier_list,look:normal.kwThis,look:guard:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
 hex_escape.two_digits	ts,tsx	10	lexical	-
 hex_integer.prefix	ts,tsx	9	lexical	-
 identifier_name.sequence	ts,tsx	8	lexical	-

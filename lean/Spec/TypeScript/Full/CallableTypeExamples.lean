@@ -57,6 +57,30 @@ example : (match parsed "A | () => ;", parsed "A & /* */ n\\u0065w()=>C", parsed
     | .fail (.syntaxError 10), .fail (.syntaxError 10), .fail (.syntaxError 14) => true
     | _, _, _ => false) = true := by decide +kernel
 
+private def ahead (text : String) : Initial.Reply Unit :=
+  let src := Initial.ascii text
+  Initial.eval src (Initial.run grammar src 50) (.root .tsx) 0 functionTypeAhead
+
+example : (match parsed "(readonly T)", parsed "(readonly T)=>U" with
+    | .hit group 12 a, .hit fn 15 b =>
+      group.kind == .parenthesizedType && fn.kind == .functionType &&
+      a.marks.contains ⟨.type_operator, "readonly", 1, 11⟩ &&
+      b.marks.filter (fun m => m.rule == .modifier) == [⟨.modifier, "readonly", 1, 9⟩]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match ahead "(public ...x)=>U", parsed "new (public ...x)=>U" with
+    | .fail .miss, .hit ctor 20 tr => ctor.kind == .constructorType &&
+      tr.marks.contains ⟨.parameter, "modifiers", 5, 11⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match ahead "(public x)", ahead "(public x:T)", parsed "(public x:T);" with
+    | .fail .miss, .hit () 0 tr, .fail (.syntaxError 12) => tr == {}
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match ahead "(pu\\u0062lic x)=>T", parsed "(pu\\u0062lic x)=>T" with
+    | .hit () 0 tr, .fail (.syntaxError 1) => tr == {}
+    | _, _ => false) = true := by decide +kernel
+
 private def arguments (text : String) : Initial.Reply Delimited :=
   let src := Initial.ascii text
   Initial.eval src (Initial.run grammar src 60) (.root .tsx) 1 (expressionArguments (r := .left_hand_side))

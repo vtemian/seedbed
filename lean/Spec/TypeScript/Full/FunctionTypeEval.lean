@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.ConstructorTypeEval
+import Spec.TypeScript.Full.NameEval
 
 namespace Spec.TypeScript.Full
 
@@ -6,6 +7,59 @@ open Initial
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {tr : Derivation} {value : Node}
+
+theorem functionParameterName_result {t : Token} (hs : scan src pos .normal ctx.mode = .ok t) :
+    eval src call ctx pos functionParameterName =
+      if t.kind = .kwThis then .hit () t.span.stop { tokens := [t] }
+      else match call .binding_name ctx pos with
+        | .fail why => .fail why
+        | .hit n p trace => if completeParameterName ctx n then .hit () p trace else .fail .miss := by
+  by_cases hk : t.kind = .kwThis
+  · simp [functionParameterName, eval, tok, hs, hk]
+  · cases h : call .binding_name ctx pos with
+    | fail => simp [functionParameterName, eval, tok, hs, hk, h]
+    | hit n p trace =>
+      cases hc : completeParameterName ctx n <;> simp [functionParameterName, eval, tok, hs, hk, h, hc]
+
+theorem functionParameterName_miss (d : Nat) {t : Token} (hs : scan src pos .normal ctx.mode = .ok t)
+    (skip : t.kind = .at ∨ t.kind = .ellipsis) :
+    eval src (run grammar src (d+2)) ctx pos functionParameterName = .fail .miss := by
+  have ha : run grammar src (d+1) .array_binding_pattern ctx pos = .fail .miss := by
+    change eval src (run grammar src d) ctx pos arrayBindingPattern = _
+    rw [arrayBindingPattern, eval_tag, ite_eq_left (by rfl), eval_mapWithContext,
+      eval_delimited_missing_left]
+    · rfl
+    · rcases skip with h | h <;> simp [tok, eval, hs, h]
+  have ho : run grammar src (d+1) .object_binding_pattern ctx pos = .fail .miss := by
+    change eval src (run grammar src d) ctx pos objectBindingPattern = _
+    rw [objectBindingPattern, eval_tag, ite_eq_left (by rfl), eval_mapWithContext,
+      eval_delimited_missing_left]
+    · rfl
+    · rcases skip with h | h <;> simp [tok, eval, hs, h]
+  have miss : run grammar src (d+2) .binding_name ctx pos = .fail .miss := by
+    change eval src (run grammar src (d+1)) ctx pos bindingName = _
+    have hn : NameRole.ordinary.accepts t.kind = false := by
+      rcases skip with h | h <;> rw [h] <;> decide +kernel
+    simp [bindingName, eval, run_binding_identifier, hs, ha, ho, nameReply, hn]
+  rw [functionParameterName_result hs, miss]
+  rcases skip with h | h <;> simp [h]
+
+theorem functionParameterStart_result {t : Token} (hs : scan src pos .normal ctx.mode = .ok t) :
+    eval src call ctx pos functionParameterStart =
+      if t.kind = .rightParen ∨ t.kind = .ellipsis then .hit t pos {}
+      else bindReply (optReply pos (call .modifier_list (ctx.enter .typeProbe) pos)) fun _ q =>
+        bindReply (eval src call ctx q functionParameterName) fun _ p =>
+          eval src call ctx p functionParameterSuffix := by
+  have finish (x : Reply Token) : bindReply x (fun y p => .hit y p {}) = x := by
+    cases x <;> simp [bindReply, Derivation.append]
+  unfold functionParameterStart
+  dsimp only
+  rw [eval_choice, peek_guard _ hs]
+  simp only [Bool.or_eq_true, beq_iff_eq]
+  split
+  · rfl
+  · simp only [choiceReply, eval_map, eval_seq, eval_opt, eval_within, eval_ref, bindReply_assoc,
+      bindReply_pure, finish]
 
 theorem functionTypeAhead_hit :
     eval src call ctx pos functionTypeAhead = .hit () stop tr ↔

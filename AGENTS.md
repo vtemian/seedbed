@@ -1296,6 +1296,14 @@ the list, so the property access belongs to the comparison instead.
 `typeItems_strict` and `typeClose_strict` show that the ordinary
 rules still require the real items and delimiters.
 
+`Full.functionParameterStart` recognizes `)` or `...` immediately after
+the opening parenthesis. Otherwise it skips modifier keywords before
+testing a name, `this` or a binding pattern. It leaves decorators for
+signatures that already require parameters. In `(readonly T)` the keyword
+is a type operator. In `(readonly T)=>U` it modifies the parameter.
+An escaped modifier reports TS1260 only if the parser commits to the
+function type. The name test runs in the original context.
+
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
 literal type and reports TS1005 at the comma. Only a preceding `new`

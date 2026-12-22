@@ -242,8 +242,15 @@ private def typePrefixErrors : List (String × Nat) :=
 
 private def functionTypeInputs : List String :=
   ["f<<T>(x:T)=>T>(g)", "f<() => T>(g)", "f<(x)=>T>(g)", "f<(...args:T[])=>T>(g)",
+   "f<(public readonly x: T)=>U>(x)", "f<(static\nx)=>U>(x)", "f<(static static)=>T>(x)",
+   "f<(readonly x)>(x)", "f<(readonly x)=>T>(x)", "f<<T>(@d x)=>T>(x)", "f<new (public ...x)=>T>(x)",
    "f<(x: /*π*/ T)=>T>(x)", "f<(x:?,y:U)=>T>(x)",
    "f<(x:T)=>x is T>(g)", "f<(x + y)>(g)", "f<(x)>+g", "f<A & (() => T)>(g)", "f<| (new() => T)>(g)"]
+
+private def modifiedCallableErrors : List (String × Nat) :=
+  [("f<(public x:T)>(x)", 1005), ("f<new (public ...x)>(x)", 1005), ("f<<T>(@d x)>(x)", 1005),
+   ("f<(p\\u0075blic x)=>T>(x)", 1260), ("f<( /*🍐*/ public this)=>T>(x)", 1433),
+   ("f<new (public this)=>T>(x)", 1433)]
 
 private def callableParameterErrors : List (String × Nat) :=
   let separators := ["(x:T => T", "(T,U => T", "(T,U/*🍐*/ => T", "new (x:T => U", "<T>(x:T => U",
@@ -611,7 +618,7 @@ private def expressionErrors : IO (Array Json) := do
         compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors ++ typeQueryErrors ++ inferErrors ++ tupleErrors ++
         typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors ++ missingCloseErrors ++
         missingNameErrors ++ predicateErrors ++ constructorTypeErrors ++ bareCallableErrors ++
-        callableParameterErrors ++ parameterNameErrors ++ parameterAnnotationErrors ++
+        modifiedCallableErrors ++ callableParameterErrors ++ parameterNameErrors ++ parameterAnnotationErrors ++
         parameterInitializerErrors ++ callableTailErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
@@ -962,6 +969,8 @@ private def typeCases : IO (Array Json) := do
                        "? /*🍐*/", "! /*π*/"].map (·, 1110)
   let functionTypes :=
     ["| (() => T)", "& (abstract new () => T)", "A | B | (<T>(x:T)=>T)", "A & B & (new() =>T)",
+     "(public readonly x: T)=>U", "(static\nx)=>U", "(static static)=>T", "(readonly x)", "(readonly x)=>T",
+     "(public [x]: T)=>T", "(public x)=>T", "(p\\u0075blic)=>T", "(x, @d /*🍐*/ y:T)=>T", "<T>(@d x)=>T",
      "() => T", "(x)=>T", "(x)", "(x?)=>T", "(x,y:U,) => T", "(x)\n/*π*/=> T",
      "(this:T,...xs:T[])=>T", "(x:T)=>x is T", "(x:T)=>asserts x is T", "(this:T)=>this is T",
      "([x],{y})=>T", "({x})=>T", "([x])", "(x | y)", "<>()=>T", "<T extends U,>(x:T)=>T",
@@ -971,6 +980,9 @@ private def typeCases : IO (Array Json) := do
      "(\\u{78}?:T)=>T", "(x /*🍐*/ : /*π*/ T) /*🍐*/ => /*π*/ U"]
   let badFunctions :=
     [("()", 1005), ("(x?)", 1005), ("(x,)", 1005), ("(x:T) /*🍐*/ ", 1005), ("(x: T => U", 1005),
+     ("(public x:T)", 1005), ("(public x)", 1005), ("(public ...x)", 1005), ("(public ...x)=>T", 1005),
+     ("(p\\u0075blic x)", 1005), ("(p\\u0075blic x)=>T", 1260), ("( /*🍐*/ public this)=>T", 1433),
+     ("(@d x)", 1110), ("(@d x)=>T", 1110), ("<T>(@d x)", 1005),
      ("(x:) => U", 1110), ("(x: T) =>", 1110), ("(x:T) => x is", 1110), ("(...)=>R", 1003),
      ("<T> /*🍐*/ => U", 1005), ("<T>() /*🍐*/ T", 1005), ("<T,,U>()=>T", 1139),
      ("(th\\u0069s)", 1260), ("(n\\u0075mber)", 1260), ("(x: n\\u0075mber)=>T", 1260)]
@@ -982,6 +994,7 @@ private def typeCases : IO (Array Json) := do
      ("A | (x: n\\u0075mber)=>T", 1260), ("A & new() =>", 1110), ("A | (x:T) /*🍐*/ T", 1005)]
   let constructors :=
     ["new () => T", "new <>() => T", "new <T extends U>(x:T)=>T", "new <T extends keyof U>(x?:T)=>F<T>",
+     "new (public ...x)=>T", "new (@d x:T)=>U",
      "abstract new () => T", "abstract\nnew <T,>(this: T, ...args: U[]) => T", "abstract /*🍐*/ new /*π*/ <T>() => U",
      "new () => new () => T", "new (x: new()=>T) => U", "new () => X | Y", "A | (new () => T)",
      "T extends abstract new () => U extends V ? X : Y ? B : C", "(abstract new () => T)[]",
@@ -989,6 +1002,7 @@ private def typeCases : IO (Array Json) := do
      "abstract", "abstract<T>", "abstract.new", "abstr\\u{61}ct", "abstr\\u{61}ct<T>"]
   let badConstructors :=
     [("new", 1005), ("new /*🍐*/ T", 1005), ("abstract new<T> /*🍐*/ => X", 1005),
+     ("new (public ...x)", 1005), ("new (public this)=>T", 1433), ("new (p\\u0075blic x)=>T", 1260),
      ("new () /*🍐*/ T", 1005), ("abstract new (x: T) /*🍐*/ ", 1005), ("new (x:T => U", 1005),
      ("new () =>", 1110), ("abstract new () => /*🍐*/ ", 1110), ("new () => x is", 1110),
      ("n\\u0065w () => T", 1260), ("abstr\\u{61}ct new () => T", 1260), ("abstract n\\u0065w () => T", 1260)]
@@ -1075,9 +1089,9 @@ private def typeCases : IO (Array Json) := do
             groupedStarts ++ operands ++ escaped ++ queryErrors ++ suffixErrors ++ prefixErrors ++ conditionalErrors),
          ("let x:", ";", root, tuples.map (·, 0) ++ badTuples),
          ("let x:", ";", root, functionTypes.map (·, 0) ++ badFunctions ++ bareCallables),
-         ("type F =", ";", root, [("<T>(x:T)=>T", 0), ("() => T", 0)]),
+         ("type F =", ";", root, [("<T>(x:T)=>T", 0), ("() => T", 0), ("(public readonly x:T)=>T", 0)]),
          ("let x:", ";", root, constructors.map (·, 0) ++ badConstructors),
-         ("type C =", ";", root, [("abstract new<T>(x:T)=>T", 0), ("new()=>C", 0)]),
+         ("type C =", ";", root, [("abstract new<T>(x:T)=>T", 0), ("new()=>C", 0), ("new (@d x:T)=>U", 0)]),
          ("let x:", ";", root, predicates.map (·, 0) ++ badPredicates),
          ("let x:", "\nis;", root, [("this", 0)]),
          ("let x:", " /*🍐\n*/ is;", root, [("this", 0)]),
@@ -1166,6 +1180,7 @@ private def expressionTypeCases : IO (Array Json) := do
        "f<new ((x))>(g)", "f<new.target>+x", "f<(1,U)>(x)", "f<(T,U)>+bar", "f<<T> U>+x",
        "f<new F<T>()>(g)", "f<<T> F<U>()>(x)"] ++
       ["f<(x,1,y)=>T>(g)", "f<(x:T T<U>>(g)", "f<(T,U T<U>>(g)"] ++
+      ["f<(public x)>(x)", "f<(p\\u0075blic x)>(x)", "f<(public ...x)=>T>(x)", "f<(@d x)>(x)"] ++
       ["f<(#p)=>T>(x)", "f<(...class)=>T>(x)", "f<(x,:T)=>T>(x)", "f<(?)=>T>(x)", "f<new (:T)=>T>(x)"] ++
       ["f<(x=1>(x)", "f<(x= /*π*/ >(x)", "f<([x=])=>T>(x)", "f<({x=})=>T>(x)",
        "f<([x=, y])=>T>(x)", "f<({x:y=})=>T>(x)"] ++
@@ -1189,7 +1204,7 @@ private def expressionTypeCases : IO (Array Json) := do
         typeOperatorErrors ++ typeQueryErrors ++ typeSuffixErrors ++ typePrefixErrors ++
         conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors ++ inferErrors ++ tupleErrors ++
         predicateErrors ++ constructorTypeErrors ++ bareCallableErrors ++
-        callableParameterErrors ++ parameterNameErrors ++ parameterAnnotationErrors ++
+        modifiedCallableErrors ++ callableParameterErrors ++ parameterNameErrors ++ parameterAnnotationErrors ++
         parameterInitializerErrors ++ callableTailErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text

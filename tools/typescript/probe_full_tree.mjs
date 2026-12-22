@@ -681,6 +681,7 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'type.constructor', 'constructor_type.new', 'constructor_type.abstract', 'constructorGeneric',
   'constructorEmpty', 'constructorEscape', 'constructorAlias',
   'type.function', 'function_type.generic', 'function_type.parenthesized', 'functionAlias', 'splitTypeOpen',
+  'parameter.modifiers', 'decorator.at', 'staticName', 'escapedName', 1433,
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'primary_type.this_predicate', 'type_predicate.this', 'primary_type.asserts',
   'type_or_predicate.type', 'type_or_predicate.predicate', 'type_predicate.name', 'nestedPredicate',
@@ -1112,7 +1113,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
 }
 
 const missingFollows = new Set([...followLabels, 'miss', genericFunctionCall, ...callableErrors.keys(),
-  1260, 1110, 1003, 1005, 1109, 1138, 1359, 18009]
+  1260, 1110, 1003, 1005, 1109, 1138, 1359, 1433, 18009]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
@@ -1133,6 +1134,10 @@ const fallbackDiagnostics = new Map([
   ['f<A & () => T>+x', [[1109, 7], [1005, 9]]], ['f<A | new() => T>+x', [[1109, 10], [1005, 12]]],
   ['f<(x,1,y)=>T>(g)', [[1005, 9]]], ['f<(x:T T<U>>(g)', [[1005, 4], [1434, 5]]],
   ['f<(T,U T<U>>(g)', [[1005, 7]]],
+  ['f<(public x)>(x)', [[1005, 10], [1128, 11], [1109, 12]]],
+  ['f<(p\\u0075blic x)>(x)', [[1005, 15], [1128, 16], [1109, 17]]],
+  ['f<(public ...x)=>T>(x)', [[1005, 10], [1434, 13], [1128, 14], [1128, 15]]],
+  ['f<(@d x)>(x)', [[1109, 5], [1005, 6], [1128, 7], [1109, 8]]],
   ['f<(#p)=>T>(x)', [[1005, 6]]], ['f<(...class)=>T>(x)', [[1109, 3], [1005, 11], [1128, 12]]],
   ['f<(x,:T)=>T>(x)', [[1109, 5], [1434, 6], [1128, 7], [1128, 8]]],
   ['f<(?)=>T>(x)', [[1109, 3], [1109, 4], [1005, 5]]],
@@ -1568,6 +1573,12 @@ function parameterMarks(file, view, p, flags, direct, cover) {
       if (decorator) {
         mark('decorator.at', m)
         mark('decorator_expression.operand', m.expression)
+        if (ts.isFunctionOrConstructorTypeNode(p.parent)) {
+          assert.ok(ts.isIdentifier(m.expression), text)
+          mark('left_hand_side.primary', m.expression)
+          mark('primary_expression.name', m.expression)
+          mark('identifier_reference.name', m.expression)
+        }
       } else mark('modifier.' + ts.tokenToString(m.kind), m)
     }
     if (p.name.text === 'static' && mods.some(m => m.kind === k.StaticKeyword)) cover('staticName')

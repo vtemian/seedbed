@@ -47,15 +47,23 @@ def completeParameterName (ctx : Initial.Context) (name : Node) : Bool :=
   !ctx.flags.typeProbe || name.preorder.all fun n =>
     n.kind != .identifier || n.span.start != n.span.stop
 
-def functionParameterStart : Body .function_type Token :=
-  let immediate : Body .function_type Token := .guard (fun _ t =>
-    t.kind == .rightParen || t.kind == .ellipsis) (.peek .normal)
-  let name : Body .function_type Unit := .choice (.map (fun _ => ()) (tok .kwThis))
+def functionParameterName : Body .function_type Unit :=
+  .choice (.map (fun _ => ()) (tok .kwThis))
     (.map (fun _ => ()) (.guard completeParameterName (.ref .binding_name)))
+
+def functionParameterSuffix : Body .function_type Token :=
   let suffix : Body .function_type Token := .guard (fun _ t =>
     t.kind == .colon || t.kind == .comma || t.kind == .question || t.kind == .equal) (.peek .normal)
   let arrow : Body .function_type Token := .map Prod.snd (.seq (tok .rightParen) (tok .arrow))
-  .choice immediate (.map Prod.snd (.seq name (.choice suffix arrow)))
+  .choice suffix arrow
+
+def functionParameterStart : Body .function_type Token :=
+  let immediate : Body .function_type Token := .guard (fun _ t =>
+    t.kind == .rightParen || t.kind == .ellipsis) (.peek .normal)
+  let skipped : Body .function_type (Option (Initial.Items Node)) :=
+    opt (.within .typeProbe (.ref .modifier_list))
+  .choice immediate (.map (fun (_, _, t) => t)
+    (.seq skipped (.seq functionParameterName functionParameterSuffix)))
 
 def functionTypeAhead : Body .function_type Unit :=
   .look (.seq (tok .leftParen) functionParameterStart)
