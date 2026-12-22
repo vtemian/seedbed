@@ -2408,6 +2408,31 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def scan_text(target):
+    module = "Rattle.seedbed_python.specs.TextScan"
+    invariant = target / "proofs/Invariants.antt"
+    old = "loop-pos = λ now. now.args.start ≤ now.pos;"
+    new = old[:-1] + " ×\n      WalkText now.source.now now.start now.context now.pos now.named;"
+    invariant.write_text(f"from {module} use Walk as WalkText\n" + link.replace_once(invariant.read_text(), old, new))
+    signature = "fn scan_text(source: &[u8], start: usize, context: Context) -> Result<usize, LexError>"
+    current = "known.loop-pos.pos known.loop-pos.named"
+    stop = "grind only (known.if-text_stops.is, known.text_stops.ensures.model)"
+    step = f"""(grind default_tactic, {stop},
+        grind only (known.in_ok-pos.is, known.skip_text_character-pos.ensures.model))"""
+    paths(target, "lexer/interpolated_string", "scan_text", signature, "TextScan", "Scan", "end_text",
+          ("-then-text_stops", "-in_err-pos"), ("source.now", "start", "context"),
+          witnesses=("loop-pos.pos", "loop-pos.named", "loop-pos.invariant.1"), evidence={
+              "-then-text_stops": f"(inr (inl (grind default_tactic, {stop}, refl)))",
+              "-in_err-pos": f"""(inr (inr (known.in_err-pos.field-0, (grind default_tactic, {stop},
+        grind only (known.in_err-pos.is, known.skip_text_character-pos.ensures.model)), refl)))""",
+              "": "(inl (grind default_tactic, known.unterminated.result, known.unterminated.ensures.model, refl))",
+          })
+    inputs = "known.args.source.now known.args.start known.args.context"
+    init = f"begin_text {inputs}"
+    more = f"more_text {inputs} {current} known.in_ok-pos.field-0 known.loop-pos.invariant.1 {step}"
+    scanner_invariants(target, "lexer-interpolated_string-scan_text", module, "text", init, more)
+
+
 def text_characters(target):
     file = "lexer/interpolated_string"
     paths(target, file, "line_end_error", "fn line_end_error(pos: usize, context: Context) -> LexError",
@@ -2587,16 +2612,19 @@ def scan_quoted(target, name, width, step, endings):
     paths(target, "lexer/string", f"scan_{name}", signature, f"{kind}Quote", kind, f"end_{name}", tuple(endings), args,
           witnesses=("element-source.value", "loop-pos.pos", "loop-pos.invariant.1"),
           evidence={**endings, "": "(inl (grind default_tactic, grind default_tactic))"})
+    init = f"""begin_{name} {inputs} known.pos.result
+        (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""
+    more = f"""more_{name} {inputs} known.loop-pos.pos known.in_ok-pos.field-0
+        known.loop-pos.invariant.1 ({step}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""
+    scanner_invariants(target, f"lexer-string-scan_{name}", module, name, init, more)
+
+
+def scanner_invariants(target, function, module, name, init, more):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{name}, more_{name}\n{needs}")
-    for ending, proof in (
-        ("init", f"""begin_{name} {inputs} known.pos.result
-        (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""),
-        ("preserved", f"""more_{name} {inputs} known.loop-pos.pos known.in_ok-pos.field-0
-        known.loop-pos.invariant.1 ({step}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""),
-    ):
-        goal = f"lexer-string-scan_{name}-loop-pos-{ending}"
+    for ending, proof in (("init", init), ("preserved", more)):
+        goal = f"{function}-loop-pos-{ending}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
@@ -2901,7 +2929,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
-               "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter",
+               "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -3073,6 +3101,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lex_string_end(target)
     skip_escape(target)
     text_characters(target)
+    scan_text(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

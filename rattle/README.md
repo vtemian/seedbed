@@ -1057,6 +1057,13 @@ the different error offsets for a newline in text or a field.
 A closing brace ends a named escape before the doubled-brace rule
 can apply. Either successful brace path clears the named flag.
 
+`linked/TextScan.antt` relates the native `scan_text` loop to the
+translated loop at the same byte and with the same named-escape
+flag. Each successful character step carries both values into the
+next iteration. Stopping returns the current byte position. EOF
+reports the opening offset, and a failed character step propagates
+its own error.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

@@ -1576,6 +1576,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_text_loop_tracks_both_components_and_preserves_every_exit(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        invariant = self.lib.with_name("Invariants.antt")
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.scan_text(self.root)
+        self.assertIn("WalkText now.source.now now.start now.context now.pos now.named", invariant.read_text())
+        self.assertIn("textscan.Scan source.now start context result", source.read_text())
+        proof = self.lib.read_text()
+        for path in ("", "-then-text_stops", "-in_err-pos"):
+            self.assertIn(f"scan_text-returns{path}-clause-model known = end_text", proof)
+        for suffix in ("init", "preserved"):
+            self.assertIn(f"scan_text-loop-pos-{suffix} known =", proof)
+        self.assertEqual(proof.count("known.skip_text_character-pos.ensures.model"), 2)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_text_characters_link_all_paths_and_clear_the_named_flag_at_braces(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()
