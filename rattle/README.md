@@ -1430,6 +1430,11 @@ simple parser starts at the same token in the unchanged state.
 The comparison covers the complete batch result and parser state,
 including the new node and the memo write.
 
+`linked/BinaryOperator.antt` proves `next_operator` at every token
+position for all six binary precedence levels. Each table reduces to
+the corresponding extracted sequence of tests. The native branches
+establish every hit and miss, including the end of the token slice.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

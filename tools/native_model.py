@@ -1424,6 +1424,14 @@ def optional_matches(target):
               args, recursive=recursive, witnesses=(f"{child}-found.result", f"{child}-found.ensures.model"))
 
 
+def binary_operator(target):
+    levels = ("BitwiseOr", "BitwiseXor", "BitwiseAnd", "ShiftExpr", "Sum", "Term")
+    cases = [f"(_, way.in-{level}.is, grind only way)" for level in levels]
+    signature = "fn next_operator(state: &Parser, pos: usize, level: BinaryLevel) -> Option<Operator>"
+    paths(target, "parser/expression", "next_operator", signature, "BinaryOperator", "Exact", "binary_operator",
+          (), ("state.now", "pos", "level"), evidence=native_rules.branches(cases, "level"))
+
+
 def augassign(target):
     signature = """pub(super) fn parse_augassign(
     _source: &[u8],
@@ -2379,7 +2387,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "Augassign",
+               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
@@ -2448,6 +2456,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     simple_batch(target)
     statement_batch(target)
     lookahead_rules(target)
+    binary_operator(target)
     augassign(target)
     single_node(target)
     constants(target)

@@ -390,6 +390,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("slash_no_default_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con", last)
         self.assertIn("slash_no_default_then.ensures.model model.Follow-colon-con", last)
 
+    def test_binary_operator_checks_each_precedence_level_and_retains_the_bound(self):
+        source = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        native_model.binary_operator(self.root)
+        linked = source.read_text()
+        self.assertIn("result ≡ Some op → pos < length state.now.tokens", linked)
+        self.assertIn("ensures model { binaryoperator.Exact state.now pos level result }", linked)
+        proof = self.lib.read_text().split("known = binary_operator", 1)[1]
+        self.assertIn("known.match-level.branch", proof)
+        for level in ("BitwiseOr", "BitwiseXor", "BitwiseAnd", "ShiftExpr", "Sum", "Term"):
+            self.assertIn(f"way.in-{level}.is", proof)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", linked).split())
+
     def test_cached_argument_reads_the_expression_entry_only_after_the_initial_guards(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
