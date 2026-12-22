@@ -1576,7 +1576,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
-    def test_single_quote_loop_tracks_reads_and_all_returns(self):
+    def test_quoted_string_loops_track_reads_and_all_returns(self):
         source = self.root / "src/lexer/string.rt"
         source.parent.mkdir()
         original = (native_model.link.RATTLE / "src/lexer/string.rt").read_text()
@@ -1584,14 +1584,20 @@ class ImplementationLinks(unittest.TestCase):
         invariant = self.lib.with_name("Invariants.antt")
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.scan_single(self.root)
+        native_model.scan_triple(self.root)
         self.assertIn("singlequote.Single source.now quote_at kind result", source.read_text())
+        self.assertIn("triplequote.Triple source.now quote_at kind result", source.read_text())
         self.assertIn("WalkSingle now.source.now now.quote_at now.kind now.quote now.pos", invariant.read_text())
+        self.assertIn("WalkTriple now.source.now now.quote_at now.kind now.quote now.pos", invariant.read_text())
         proof = self.lib.read_text()
         for suffix in ("", "-then-byte-quote", "-then-is_line_end", "-in_err-pos"):
             self.assertIn(f"scan_single-returns{suffix}-clause-model known = end_single", proof)
+        for suffix in ("", "-then-byte_at-quote", "-in_err-pos"):
+            self.assertIn(f"scan_triple-returns{suffix}-clause-model known = end_triple", proof)
         for suffix in ("init", "preserved"):
             self.assertIn(f"scan_single-loop-pos-{suffix} known =", proof)
-        self.assertEqual(proof.count("known.skip_character-pos.ensures.model"), 2)
+            self.assertIn(f"scan_triple-loop-pos-{suffix} known =", proof)
+        self.assertEqual(proof.count("known.skip_character-pos.ensures.model"), 4)
         self.assertEqual(port_runtime.erase("lexer/string", original).split(),
                          port_runtime.erase("lexer/string", source.read_text()).split())
 

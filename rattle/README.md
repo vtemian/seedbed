@@ -999,6 +999,12 @@ uses that invariant for `scan_single`. Only the matching quote ends
 the token. An unescaped line break or EOF reports the opening byte,
 and character errors retain the exact error returned by the reader.
 
+`linked/TripleQuote.antt` uses the same loop invariant with a start
+three bytes past the opening position. It checks both lookahead
+bytes against the original quote. If either differs, the character
+reader starts at the first byte of the attempted match. A match
+returns the offset after all three bytes.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

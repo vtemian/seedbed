@@ -2409,37 +2409,50 @@ def newlines(target):
 
 
 def scan_single(target):
-    module = "Rattle.seedbed_python.specs.SingleQuote"
-    invariant = target / "proofs/Invariants.antt"
-    old = "loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos;"
-    new = old[:-1] + " ×\n      WalkSingle now.source.now now.quote_at now.kind now.quote now.pos;"
-    invariant.write_text(f"from {module} use Walk as WalkSingle\n" + link.replace_once(invariant.read_text(), old, new))
-    args = ("source.now", "quote_at", "kind")
-    inputs = "known.args.source.now known.args.quote_at known.args.kind known.element-source.value"
     step = """known.element-source-2.value, (grind default_tactic, known.element-source-2.is),
         grind only known.if-byte-quote.is, grind only (known.if-is_line_end.is, known.is_line_end.ensures.model)"""
-    signature = "fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>"
-    paths(target, "lexer/string", "scan_single", signature, "SingleQuote", "Single", "end_single",
-          ("-then-byte-quote", "-then-is_line_end", "-in_err-pos"), args,
-          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.invariant.1"),
-          evidence={
-              "-then-byte-quote": """(inr (inl ((grind default_tactic, grind default_tactic),
+    scan_quoted(target, "single", 1, step, {
+        "-then-byte-quote": """(inr (inl ((grind default_tactic, grind default_tactic),
         grind default_tactic, refl)))""",
-              "-then-is_line_end": f"""(inr (inr (inl ({step}, grind default_tactic))))""",
-              "-in_err-pos": f"""(inr (inr (inr (known.in_err-pos.field-0, refl, ({step},
+        "-then-is_line_end": f"""(inr (inr (inl ({step}, grind default_tactic))))""",
+        "-in_err-pos": f"""(inr (inr (inr (known.in_err-pos.field-0, refl, ({step},
         grind only (known.in_err-pos.is, known.skip_character-pos.ensures.model))))))""",
-              "": "(inl (grind default_tactic, grind default_tactic))",
-          })
+    })
+
+
+def scan_triple(target):
+    test = """(known.element-source-2.value, (grind default_tactic, known.element-source-2.is),
+        grind default_tactic, grind default_tactic)"""
+    scan_quoted(target, "triple", 3, test, {
+        "-then-byte_at-quote": f"(inr (inl ({test}, refl)))",
+        "-in_err-pos": f"""(inr (inr (known.in_err-pos.field-0, refl, ({test},
+        grind only (known.in_err-pos.is, known.skip_character-pos.ensures.model)))))""",
+    })
+
+
+def scan_quoted(target, name, width, step, endings):
+    kind = name.title()
+    module = f"Rattle.seedbed_python.specs.{kind}Quote"
+    invariant = target / "proofs/Invariants.antt"
+    old = f"loop-pos = λ now. now.args.quote_at + {width} ≤ now.pos;"
+    new = old[:-1] + f" ×\n      Walk{kind} now.source.now now.quote_at now.kind now.quote now.pos;"
+    invariant.write_text(f"from {module} use Walk as Walk{kind}\n" + link.replace_once(invariant.read_text(), old, new))
+    args = ("source.now", "quote_at", "kind")
+    inputs = "known.args.source.now known.args.quote_at known.args.kind known.element-source.value"
+    signature = f"fn scan_{name}(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>"
+    paths(target, "lexer/string", f"scan_{name}", signature, f"{kind}Quote", kind, f"end_{name}", tuple(endings), args,
+          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.invariant.1"),
+          evidence={**endings, "": "(inl (grind default_tactic, grind default_tactic))"})
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_single, more_single\n{needs}")
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{name}, more_{name}\n{needs}")
     for ending, proof in (
-        ("init", f"""begin_single {inputs} known.pos.result
+        ("init", f"""begin_{name} {inputs} known.pos.result
         (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""),
-        ("preserved", f"""more_single {inputs} known.loop-pos.pos known.in_ok-pos.field-0
+        ("preserved", f"""more_{name} {inputs} known.loop-pos.pos known.in_ok-pos.field-0
         known.loop-pos.invariant.1 ({step}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""),
     ):
-        goal = f"lexer-string-scan_single-loop-pos-{ending}"
+        goal = f"lexer-string-scan_{name}-loop-pos-{ending}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
@@ -2737,7 +2750,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
-               "StringCharacter", "StringLoop", "SingleQuote", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2900,6 +2913,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     closing(target)
     string_characters(target)
     scan_single(target)
+    scan_triple(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)
