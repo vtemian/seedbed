@@ -1474,7 +1474,7 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 34 arms in eight dispatch groups to the
+`tools/native_rules.py` links 35 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 thirteen pattern rules, `pass_stmt`, `break_stmt`, `continue_stmt`,
@@ -1482,11 +1482,12 @@ thirteen pattern rules, `pass_stmt`, `break_stmt`, `continue_stmt`,
 `func_type_comment`, `fstring_conversion`, `import_stmt`, `import_name`,
 `import_from`, `import_from_targets`,
 `import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
-`dotted_as_names`, `lambda_param`, `lambda_param_no_default`, `lambda_kwds`
+`dotted_as_names`, `lambda_param`, `lambda_param_no_default`,
+`lambda_slash_no_default`, `lambda_kwds`
 and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 34 rules through the public
+`linked/PublicRule.antt` follows the same 35 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1622,6 +1623,15 @@ hit appends the parameter ID. A miss or a hit without progress leaves
 the sequence unchanged. All exits, including errors, keep the parser
 state returned by the final parameter attempt. The proof covers any
 initial sequence.
+
+`linked/LambdaSlash.antt` starts with an empty list at the current
+token and requires the parameter loop to advance. The next token must
+be a slash. A comma after it advances the cursor once more. A colon
+stays available to the enclosing rule. If the comma alternative misses,
+the colon alternative repeats the parameter scan from the original
+position with the parser state left by that miss. The proof compares
+the list of node IDs, cursor and parser state through public `parse_rule`
+and covers depth exhaustion and child errors.
 
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and

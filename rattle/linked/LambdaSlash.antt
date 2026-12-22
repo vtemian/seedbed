@@ -1,0 +1,196 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite
+from ml.Proofs.Parser.KvBase use or_else_g
+from ml.SeedbedPython.FunsPart001 use parse-lambda-slash_no_default,
+    seedbed_python-parser-lambda-slash_no_default_then as slash_then,
+    seedbed_python-parser-lambda-repeat-param_no_default as repeat,
+    seedbed_python-parser-lambda-Follow-width as size, seedbed_python-parser-lambda-follows as follows,
+    closed-07836c1086ad as one, closed-4008483fc0ee as zero
+from ml.SeedbedPython.Types use seedbed_python-parser-lambda-Follow as Follow,
+    seedbed_python-parser-lambda-Follow-comma-con as comma, Follow-colon-con as colon,
+    TokenKind-slash-con as slash
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Choices use Model, Choice, choose
+from Rattle.seedbed_python.specs.Constants use offset, next_token
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.Guards use Model-lambda-follows
+from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
+from Rattle.seedbed_python.specs.KeywordRules use with_depth
+from Rattle.seedbed_python.specs.LambdaFollow use width
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.PlainParams use Repeat
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested, choose as check, pick
+from RattleGenerated.Prelude use List, Result, Ok, Err, Bool, true, Some, None, [], length, ◌⊎◌, inl, inr
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-lambda-Follow
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Matches : Type 0
+Matches = Result Seq rt.error-ParseError
+
+abbrev take : Follow → model.Parser → model.Sequence → Count → Run lists
+take w s q j =
+    let c = state_code (code lists) in
+    bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (size w) (λ n.
+        bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} j n)
+            (λ stop. give (some record { value = q.items; end = stop }) s))
+
+abbrev test : Follow → model.Parser → model.Sequence → Count → Run lists
+test w s q j = decide (state_code (code lists)) (follows s j w) (take w s q j) (give none s)
+
+abbrev past : Follow → model.Parser → model.Sequence → Run lists
+past w s q = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code lists)⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} q.end one) (test w s q)
+
+abbrev finish : Follow → Count → model.Sequence → model.Parser → Run lists
+finish w p q s = ite (Eqᵖ Count q.end p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p⦄
+    (give none s) (check (state_code (code lists)) s q.end slash (past w s q) (give none s))
+
+abbrev Take : Tag → Parser → Seq → ℕ → Out → Type 0
+Take w t q j r = (j < length t.tokens) × (r ≡ Ok (Some record { value = q.items; end = j + width w }))
+
+abbrev Test : Tag → Parser → Seq → ℕ → Out → Type 0
+Test w t q j r = (b : Bool) × Model-lambda-follows t j w b ×
+    (b ≡ true → Take w t q j r) × (¬ (b ≡ true) → r ≡ Ok None)
+
+abbrev After : Tag → Parser → ℕ → Out → Seq → Type 0
+After w t i r q = (q.end ≡ i → r ≡ Ok None) × (q.end ≢ i →
+    (¬ Has t.tokens q.end rt.token-TokenKind.Slash → r ≡ Ok None) ×
+    (Has t.tokens q.end rt.token-TokenKind.Slash → (q.end < length t.tokens) × Test w t q (q.end + 1) r))
+
+mod _ (s : model.Parser) (q : model.Sequence) (r : Out) where
+  abbrev t : Parser
+  t = project.parser-Parser s
+
+  abbrev seq : Seq
+  seq = project.parser-Sequence q
+
+  sized : (w : Follow) (j n : Count) → size w ≡ returned ⦃cα = index_code⦄ n →
+      width (project.parser-lambda-Follow w) ≡ count n → count n ≤ 1 →
+      Take (project.parser-lambda-Follow w) t seq (count j) r → Agrees lists view (take w s q j) r t
+  sized w j n eq amount small h =
+      let c = state_code (code lists) in
+      let a = offset s j n (grind only (h.0, small)) in
+      let b = returned_list (some record { value = q.items; end = a.0 }) s t r
+          (h.1 ∙ (λ i. Ok (Some record { value = seq.items; end = (ap (λ v. count j + v) amount ∙ a.2) i }))) refl in
+      (b.0, follow index_code c _ n _ b.0 eq (follow index_code c _ a.0 _ b.0 a.1 b.1), b.2)
+
+  taken : (w : Follow) (j : Count) → Take (project.parser-lambda-Follow w) t seq (count j) r →
+      Agrees lists view (take w s q j) r t
+  taken comma j = sized comma j one refl refl (grind)
+  taken colon j = sized colon j zero refl refl (grind)
+
+  tested_end : (w : Follow) (j : Count) → Test (project.parser-lambda-Follow w) t seq (count j) r →
+      Agrees lists view (test w s q j) r t
+  unfolding Model-lambda-follows
+  tested_end w j h =
+      let a = h.1 s j w refl refl refl in
+      tested (state_code (code lists)) (follows s j w) (take w s q j) (give none s)
+          (update (result view project.error-ParseError)) (r, t) (h.0 ≡ true)
+          (a.0, a.1, (λ e. a.2 ∙ e, λ e. sym a.2 ∙ e))
+          (λ yes. taken w j (h.2 yes)) (λ no. returned_list none s t r (h.3 no) refl)
+
+  done : (w : Follow) (p : Count) → After (project.parser-lambda-Follow w) t (count p) r seq →
+      Agrees lists view (finish w p q s) r t
+  done w p h =
+      let prop = Eqᵖ Count q.end p in
+      let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p in
+      let c = state_code (code lists) in
+      let op = Aeneas-Std-Result-coded ⦃cα = c⦄ in
+      let no = give none s in
+      let yes = check c s q.end slash (past w s q) no in
+      let split : (count q.end ≡ count p) ⊎ (count q.end ≢ count p) = grind in
+      elim split [
+        | inl same ↦
+            let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end p same in
+            let a = returned_list none s t r (h.0 same) refl in
+            (a.0, ite-eq_left prop dec (≡ᵖ_intro Count q.end p eq) (Run lists) op no yes ∙ a.1, a.2)
+        | inr diff ↦
+            let z = h.1 diff in
+            let a = pick c s q.end slash (past w s q) no (update (result view project.error-ParseError)) (r, t)
+                (λ seen.
+                  let v = z.1 seen in
+                  let j = next_token s q.end v.0 in
+                  let b = tested_end w j.0 (subst (λ n. Test (project.parser-lambda-Follow w) t seq n r) j.2 v.1) in
+                  (b.0, follow index_code c _ j.0 _ b.0 j.1 b.1, b.2))
+                (λ missing. returned_list none s t r (z.0 missing) refl) in
+            (a.0, ite-eq_right prop dec (λ e. diff (ap count (≡ᵖ_elim Count index_code q.end p e)))
+                (Run lists) op no yes ∙ a.1, a.2)
+      ]
+
+abbrev rule : Follow → Bytes → model.Parser → Count → Count → Run lists
+rule w src s p d = slash_then src s p d w
+
+abbrev pub Then : List ℕ → Parser → Parser → ℕ → ℕ → Tag → Out → Type 0
+Then xs old new i d w r = (k : Follow) → w ≡ project.parser-lambda-Follow k →
+    Model (Vec-coded ⦃cα = word_code⦄) values (rule k) xs old new i d r
+
+abbrev Outcome : Tag → Parser → ℕ → Out → Matches → Type 0
+Outcome w mid i r v = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e)) ⊎
+    ((q : Seq) × (v ≡ Ok q) × After w mid i r q)
+
+pub then_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Tag) (r : Out)
+    (items : List rt.tree-NodeId) (mid : Parser) (v : Matches) → items ≡ [] →
+    Repeat xs old d (record { items = items; end = i }) mid v → new ≡ mid →
+    Outcome w mid i r v → Then xs old new i d w r
+then_model xs old new i d w r items mid v blank loop state h k tag src s p depth bytes same pos budget =
+    let q : model.Sequence = record { items = empty; end = p } in
+    let eq : record { items = items; end = i } ≡ project.parser-Sequence q =
+        λ j. record { items = (blank ∙ empty_eq) j; end = pos j } in
+    let first = loop src s depth q bytes same budget eq in
+    let pass = Passed (After w mid i r) r new mid in
+    let out : pass v = elim h [
+      | inl e ↦ subst pass (sym e.1) (e.2, state)
+      | inr ok ↦ subst pass (sym ok.1) ok.2
+    ] in
+    chain model.Sequence-coded lists (finish k p) project.parser-Sequence view mid new r (After w mid i r)
+        (repeat src s depth q) v first out (λ value t st a.
+          let path = state ∙ st in
+          let b = done t value r k p
+              (subst (λ P. P) (λ j. After (tag j) (st j) (pos j) r (project.parser-Sequence value)) a) in
+          (b.0, b.1, λ j. ((b.2 j).0, (path ∙ (λ u. (b.2 u).1)) j)))
+
+abbrev pub Slash : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Slash = Model (Vec-coded ⦃cα = word_code⦄) values parse-lambda-slash_no_default
+
+abbrev Pick : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Pick xs old new i n r = Choice (Vec-coded ⦃cα = word_code⦄) values (rule comma) xs old new i n r
+    (λ mid. Model (Vec-coded ⦃cα = word_code⦄) values (rule colon) xs mid new i n r)
+
+pub slash_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × Pick xs old new i n r) → Slash xs old new i d r
+slash_model xs old new i d r h src s p depth bytes same pos budget =
+    let c = Vec-coded ⦃cα = word_code⦄ in
+    let f = rule comma in
+    let g = rule colon in
+    with_depth lists view s p depth (or_else_g ⦃cT = c⦄ f g src s p) r new
+        (λ zero. let e = h.0 (budget ∙ zero) in
+            (e.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), e.1 ∙ same))
+        (λ n left.
+          let a = h.1 (grind only (budget, left)) in
+          choose c values f g xs old new i a.0 r (λ mid. Model c values g xs mid new i a.0 r) a.2 (λ _ b. b)
+              src s p n bytes same pos (grind only (a.1, budget, left)))

@@ -29,7 +29,7 @@ Parser = rt.parser-Parser
 abbrev Tag : Type 0
 Tag = rt.parser-lambda-Follow
 
-abbrev width : Tag → ℕ
+abbrev pub width : Tag → ℕ
 width rt.parser-lambda-Follow.Comma = 1
 width rt.parser-lambda-Follow.Colon = 0
 

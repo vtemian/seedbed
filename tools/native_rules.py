@@ -11,7 +11,8 @@ RULES = {
     "DefinitionRule": ("parse_func_type_comment",),
     "ImportRule": ("parse_import_name", "parse_import_from", "parse_import_from_targets", "parse_import_from_as_name",
                    "parse_import_from_as_names", "parse-dotted-name", "parse-dotted_as_name", "parse-dotted_as_names"),
-    "LambdaRule": ("parse-lambda-param", "parse-lambda-param_no_default", "parse-lambda-kwds"),
+    "LambdaRule": ("parse-lambda-param", "parse-lambda-param_no_default", "parse-lambda-kwds",
+                   "parse-lambda-slash_no_default"),
     "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign", "parse_import_stmt",
                       "parse_global_stmt", "parse_nonlocal_stmt"),
     "StringRule": ("parse-fstring-conversion",),
@@ -73,7 +74,8 @@ def evidence(owner, fn, adapter, field, model):
         part = "definition" if fn == "parse_func_type_comment" else "leaf"
     parsed = f"way.{fn}.ensures.model"
     uses_source = (owner.startswith("Pattern") or (owner == "ImportRule" and part != "leaf")
-                   or fn in {"parse_lambda_param_no_default", "parse_lambda_kwds", "parse_import_stmt"})
+                   or fn in {"parse_lambda_param_no_default", "parse_lambda_kwds", "parse_lambda_slash_no_default",
+                             "parse_import_stmt"})
     if not uses_source:
         depth = "" if fn == "parse_augassign" else " depth"
         parsed = f"(λ src s p d _ same pos depth. {parsed} src s p d same pos{depth})"

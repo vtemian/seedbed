@@ -239,7 +239,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 34)
+        self.assertEqual(count, 35)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -371,6 +371,21 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.borrow-parse_lambda_param_no_default.new", body)
             self.assertIn("known.parse_lambda_param_no_default-found.ensures.model", body)
             self.assertIn(key, body)
+
+    def test_lambda_slash_checks_progress_and_tries_comma_before_colon(self):
+        source = self.root / "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / "src/parser/lambda.rt").read_text()
+        source.write_text(original)
+        native_model.lambda_slash(self.root)
+        self.assertEqual(port_runtime.erase("parser/lambda", original).split(),
+                         port_runtime.erase("parser/lambda", source.read_text()).split())
+        self.assertIn("parse-lambda-slash_no_default", native_rules.RULES["LambdaRule"])
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.repeat_param_no_default-plain.ensures.model"), 4)
+        self.assertEqual(proof.count("known.follows.ensures.model"), 2)
+        last = proof.split("parser-lambda-parse_lambda_slash_no_default-returns-clause-model known =", 1)[1]
+        self.assertIn("slash_no_default_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con", last)
+        self.assertIn("slash_no_default_then.ensures.model model.Follow-colon-con", last)
 
     def test_lambda_param_builds_an_argument_only_on_the_name_path(self):
         for module in ("action", "lambda"):

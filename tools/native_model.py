@@ -1995,6 +1995,32 @@ def lambda_param(target):
           })
 
 
+def lambda_slash(target):
+    file = "parser/lambda"
+    module = "LambdaSlash"
+    args = ("source.now", "state.old", "state.new", "pos", "budget")
+    child = "slash_no_default_then"
+    signature = pattern_signature(child).removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
+    signature = signature.replace("Step<NodeId>", "Step<Vec<NodeId>>")
+    prefix = """(grind default_tactic) known.repeat_param_no_default-plain.ensures.model known.end-state """
+    failed = "(inl (known.in_err-plain.field-0, known.in_err-plain.is, refl))"
+    success = "(inr (known.in_ok-plain.field-0, known.in_ok-plain.is, {}))"
+    skipped = success.format("grind default_tactic")
+    checked = success.format("""(grind default_tactic, λ _. (grind default_tactic, λ _. (grind default_tactic,
+        (known.follows.result, known.follows.ensures.model, grind default_tactic, grind default_tactic))))""")
+    paths(target, file, child, signature, module, "Then", "then_model",
+          ("-in_err-plain", "-then-not-at", "-then-not-follows"), (*args, "follow"), recursive=True,
+          witnesses=("new.result", "borrow-repeat_param_no_default.new", "repeat_param_no_default-plain.result"),
+          evidence={"-in_err-plain": prefix + failed, "-then-not-at": prefix + skipped,
+                    "-then-not-follows": prefix + checked, "": prefix + checked})
+    comma = "(known.slash_no_default_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con refl)"
+    colon = "(known.slash_no_default_then.ensures.model model.Follow-colon-con refl)"
+    branches = native_choices.descending(choice_evidence(child, colon, comma))
+    fn = "parse_lambda_slash_no_default"
+    paths(target, file, fn, pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>"),
+          module, "Slash", "slash_model", tuple(k for k in branches if k), args, recursive=True, evidence=branches)
+
+
 def lambda_follow(target):
     file = "parser/lambda"
     module = "LambdaFollow"
@@ -2202,7 +2228,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
@@ -2298,6 +2324,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_choices.attach(target, paths, pattern_signature, choice_evidence)
     lambda_param(target)
     lambda_follow(target)
+    lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)
     native_check.attach(target, paths)
