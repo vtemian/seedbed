@@ -4,6 +4,7 @@ import { projectFlags, projectFull } from './full_tree.mjs'
 import { heritageInstantiation, heritageMarks } from './heritage.mjs'
 import { jsdocTrace } from './jsdoc_trace.mjs'
 import { projectKind } from './kinds.mjs'
+import { namespaceMarks } from './namespace.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
@@ -909,9 +910,20 @@ for (const { name, text, tree, trace, marks, code, start, error, accepts } of si
 }
 assert.equal(missingSignatures.size, 0, `Missing signatures for ${[...missingSignatures].join(', ')}`)
 
+function declarationKind(n) {
+  return ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) ||
+    ts.isEnumDeclaration(n) || ts.isModuleDeclaration(n)
+}
+
 const missingDeclarations = new Set([
   'declaration.statement', 'type_alias_declaration.alias', 'type_alias_body.intrinsic', 'type_alias_body.type',
   'interface_declaration.interface', 'heritage_clause.extends', 'heritage_clause.implements', 'heritage_element.base',
+  'enum_declaration.enum', 'enum_member.named', 'module_declaration.named', 'module_declaration.ambient',
+  'module_declaration.global', 'namespace_body.namespace', 'namespace_body.module', 'namespace_segment.dot',
+  'ambient_module.quoted', 'global_augmentation.global', 'module_block.braces', 'block.braces',
+  'statement_list.items', 'statement_list_item.statement', 'statement.empty', 'statement.block',
+  'statement.declaration', 'statement.expression', 'empty_statement.semicolon', 'expression_statement.value',
+  'modifier.const', 'initializer.equal', 'property_name.computed', 1132, 1003, 1109, 1128,
   'left_hand_side.instantiation', 'type_arguments.list', 'automatic_semicolon.eof', 'automatic_semicolon.close_brace',
   'automatic_semicolon.line_break', 'terminator.explicit', 'declare', 'miss', 'nested', 1110, 1005, 1142, 1260, 1176,
 ].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
@@ -932,7 +944,7 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of decla
     continue
   }
   const n = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
-  assert.ok(ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n), text)
+  assert.ok(declarationKind(n), text)
   if (n !== outer) cover('nested')
   if (n.modifiers?.some(m => m.kind === k.DeclareKeyword)) {
     assert.ok(n.flags & ts.NodeFlags.Ambient, text)
@@ -1304,6 +1316,49 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     typeMembers(n.members, list.pos, take(k.CloseBraceToken).pos)
     assert.equal(i, children.length, text)
   }
+  function enumMarks(n, keyword) {
+    assert.deepEqual([keyword.kind, keyword.end], [k.EnumKeyword, n.name.pos], text)
+    range('enum_declaration.enum', keyword.pos, n.end)
+    range('identifier_reference.name', n.name.pos, n.name.end)
+    for (const m of n.members) {
+      assert.ok(ts.isEnumMember(m), text)
+      assert.equal(m.flags & (ts.NodeFlags.AwaitContext | ts.NodeFlags.YieldContext), 0, text)
+      range('enum_member.named', m.pos, m.end)
+      propertyName(m.name)
+      if (m.initializer) {
+        range('initializer.equal', m.name.end, m.end)
+        expected.push(...parameterExpression(view, m.initializer, true))
+      }
+    }
+  }
+  function block(n) {
+    assert.ok(ts.isBlock(n) || ts.isModuleBlock(n), text)
+    const [open, list, close] = n.getChildren(file)
+    assert.deepEqual([open.kind, list.kind, close.kind], [k.OpenBraceToken, k.SyntaxList, k.CloseBraceToken], text)
+    assert.deepEqual([open.end, close.pos], [n.statements.pos, n.statements.end], text)
+    range(ts.isBlock(n) ? 'block.braces' : 'module_block.braces', n.pos, n.end)
+    range('statement_list.items', open.end, close.pos)
+    for (const item of n.statements) {
+      range('statement_list_item.statement', item.pos, item.end)
+      if (ts.isEmptyStatement(item)) {
+        range('statement.empty', item.pos, item.end)
+        range('empty_statement.semicolon', item.pos, item.end)
+      } else if (ts.isBlock(item)) {
+        range('statement.block', item.pos, item.end)
+        block(item)
+      } else if (ts.isExpressionStatement(item)) {
+        range('statement.expression', item.pos, item.end)
+        range('expression_statement.value', item.pos, item.end)
+        range('expression.assignment', item.expression.pos, item.expression.end)
+        expected.push(...parameterExpression(view, item.expression, true))
+        terminator(item.getChildren(file).at(-1), item.expression.end, item.end)
+      } else {
+        assert.ok(declarationKind(item), text)
+        range('statement.declaration', item.pos, item.end)
+        declaration(item)
+      }
+    }
+  }
   function declaration(n) {
     function lhs(expr) {
       expected.push(...parameterExpression(view, expr, 'lhs'))
@@ -1327,6 +1382,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     const alias = ts.isTypeAliasDeclaration(n)
     const children = n.getChildren(file)
     const keyword = children[n.modifiers ? 1 : 0]
+    if (ts.isEnumDeclaration(n)) return enumMarks(n, keyword)
+    if (ts.isModuleDeclaration(n)) return namespaceMarks(file, n, keyword, range, terminator, block)
     assert.deepEqual([keyword.kind, keyword.pos, keyword.end],
       [alias ? k.TypeKeyword : k.InterfaceKeyword, n.modifiers?.end ?? n.pos, n.name.pos], text)
     range(alias ? 'type_alias_declaration.alias' : 'interface_declaration.interface', keyword.pos, n.end)
@@ -1347,7 +1404,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     typeMembers(n.members, open.end, close.pos)
   }
   function visit(n) {
-    if (ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) return declaration(n)
+    if (declarationKind(n)) return declaration(n)
     if (ts.isAccessor(n)) {
       const getter = ts.isGetAccessorDeclaration(n)
       const keyword = n.getChildren(file)[n.modifiers ? 1 : 0]
@@ -1804,17 +1861,30 @@ function parameterExpression(view, root, assignmentRoot = false) {
       mark(base, 'primary_expression.literal', 'literal.' + literal)
     }
   }
+  const levels = ['logical_or', 'logical_and', 'bitwise_or', 'bitwise_xor', 'bitwise_and',
+    'equality', 'relational', 'shift', 'additive', 'multiplicative']
+  function binary(n, from) {
+    if (!ts.isBinaryExpression(n)) {
+      mark(n, ...levels.slice(from).map(level => level + '.operand'), 'exponentiation_expression.unary')
+      return unary(n)
+    }
+    const label = suffixes[ts.tokenToString(n.operatorToken.kind)]
+    const power = n.operatorToken.kind === k.AsteriskAsteriskToken
+    const index = power ? levels.length : levels.indexOf(label.split('.')[0])
+    assert.ok(index >= from, view.raw(n))
+    mark(n, ...levels.slice(from, index).map(level => level + '.operand'))
+    binary(n.left, index)
+    expected.push([label, view.offset(n.operatorToken.pos), view.offset(n.end)])
+    binary(n.right, power ? index : index + 1)
+  }
   function assignment(n) {
     if (ts.isBinaryExpression(n) && ts.isAssignmentOperator(n.operatorToken.kind)) {
       assignment(n.left)
       expected.push(...assignmentMarks(view, n))
       return assignment(n.right)
     }
-    const levels = ['logical_or', 'logical_and', 'bitwise_or', 'bitwise_xor', 'bitwise_and',
-      'equality', 'relational', 'shift', 'additive', 'multiplicative']
-    mark(n, 'assignment_expression.conditional', 'conditional_expression.binary',
-      ...levels.map(level => level + '.operand'), 'exponentiation_expression.unary')
-    unary(n)
+    mark(n, 'assignment_expression.conditional', 'conditional_expression.binary')
+    binary(n, 0)
   }
   if (assignmentRoot === 'lhs') leftHandSide(root)
   else if (assignmentRoot) assignment(root)

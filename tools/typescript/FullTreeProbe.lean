@@ -999,28 +999,53 @@ private def declarationCases : IO (Array Json) := do
     "interface X extends A<B<T>> {}", "interface X extends mixin(B)<T> implements I, J {}",
     "interface I extends {}", "interface I extends {} {}", "interface I extends {}, A {}",
     "interface X extends A, {}", "interface I implements A {}", "interface I extends implements.X {}",
-    "interface I extends A extends B {}", "declare interface 𐐀<T> extends A /*🍐*/ <T>, B { [k:string]:T }"]
+    "interface I extends A extends B {}", "declare interface 𐐀<T> extends A /*🍐*/ <T>, B { [k:string]:T }",
+    "enum E {}", "enum\nE { /*🍐*/ }", "const\nenum E { A, B = 2, }",
+    "enum E { [k], 1, 2n, 'quoted', if, def\\u0061ult = f(x), }",
+    "export const enum E { A = -1, B = ns.f(A) }", "declare enum E { A, B }",
+    "export declare const enum E { A = 1 << 2, B = A | 1, C = A + 2 * 3, D = 2 ** 3 ** 4 }",
+    "enum E { [a + b] = x in y, X = 1 + 2 + 3 }",
+    "namespace N {}", "module M {}", "export namespace A.B.C { export enum E { X } }",
+    "declare namespace 𐐀 /*🍐*/ . /*π*/ B. default { interface I {} }",
+    "module A. /*🍐*/ B.def\\u0061ult { type T = number }",
+    "module 'm';", "declare module '*.css'", "declare module 'm' { export type T = string; }",
+    "module 'm'\n{ ; }", "global {}", "declare global\n{ interface Window {} }",
+    "declare gl\\u006fbal {}", "declare module 'm' { export enum E { X=1 }; interface I extends X {} }",
+    "namespace N { type(x); ({}) }", "export declare namespace N.A.B { export type T = number }",
+    "namespace N { ; {} {\n} { ; { x; } } }", "namespace N { x\nf(y); { /*🍐\n*/ g() } }",
+    "namespace N { private\nin x; }", "namespace N { private enum E {} }",
+    "namespace N { module 'm' }", "namespace N { namespace A.B { type T = intrinsic } }"]
   let nested := ["type T = intrinsic", "type X = intrinsic.T", "type X<T extends F<await,yield>> = yield",
     "type X<T = await> = yield", "type X<T extends await x> = yield",
-    "interface I<T> extends A<T> { x: T }", "declare type T = string;"]
+    "interface I<T> extends A<T> { x: T }", "declare type T = string;",
+    "enum E { await = yield, yield = await, [await] = f(yield) }",
+    "namespace N { enum E { A = await } }"]
   let errors := [("type T = ;", 1110), ("type T number;", 1005), ("type X = intrinsic<T>", 1005),
     ("type X = function(x: number): void", 1005),
     ("type X = intrinsic | T", 1005), ("type X = intr\\u0069nsic", 1260), ("t\\u0079pe X = T", 1260),
     ("declare type\nX = Y", 1142), ("declare type /*π\n*/ X = Y;", 1142),
-    ("interface X { p: }", 1110), ("interface I {", 1005), ("interface I extends A", 1005)]
+    ("interface X { p: }", 1110), ("interface I {", 1005), ("interface I extends A", 1005),
+    ("enum E { , }", 1132), ("enum E { A, /*🍐*/ #p }", 1132), ("enum E { A,, B }", 1132),
+    ("enum {}", 1003), ("enum E { A B }", 1005), ("enum E { A = /*🍐*/ }", 1109),
+    ("en\\u0075m E {}", 1260), ("const en\\u0075m E {}", 1260),
+    ("namespace 'm' {}", 1003), ("namespace A. /*🍐*/ {}", 1003), ("module M;", 1005),
+    ("namespace N {", 1005), ("namespace N { private in x; }", 1128),
+    ("n\\u0061mespace N {}", 1260), ("m\\u006fdule 'm';", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("decl." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
         [("", "", root, plain.map (·, 0) ++ errors),
-         ("", "\ntype U = Y;", root, [("type X = T", 0)]),
+         ("", "\ntype U = Y;", root, [("type X = T", 0), ("declare module 'm'", 0)]),
+         ("", "\nx;", root, [("global", 0)]),
          ("async function* f(){", "}", root.enter (.functionBody .asyncGenerator),
           nested.map (·, 0) ++ [("type X<T extends await> = yield", 1109)])] do
       for (input, code) in tests do
         let name := s!"declaration{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>
           Initial.run grammar src (ranks.fuel src) .declaration ctx)
-    for input in ["type(x);", "interface.x;", "type\nT = Y;", "type /*🍐\n*/ T = Y;", "interface\nI;"] do
+    for input in ["type(x);", "interface.x;", "type\nT = Y;", "type /*🍐\n*/ T = Y;", "interface\nI;",
+        "module(x);", "namespace.x;", "module\n'm';", "namespace /*🍐\n*/ N;", "global();"] do
       let name := s!"declaration{cases.size}.{ext}"
       let text := " /*🍐*/ " ++ input
       let src := Spec.Lexical.utf8_text text
