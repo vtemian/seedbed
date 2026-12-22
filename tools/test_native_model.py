@@ -1033,6 +1033,23 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"ensures model {{ {clause} result }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_lex_name_links_the_initial_error_and_successful_suffix_scan(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.lex_name(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { lexname.Lex source.now start result }", linked)
+        self.assertIn("ensures error", linked)
+        self.assertIn("ensures progress", linked)
+        proofs = self.lib.read_text()
+        for suffix in ("-then-width-eq0", ""):
+            self.assertIn(f"lexer-name-lex_name-returns{suffix}-clause-model known = lex_name_model", proofs)
+        self.assertEqual(proofs.count("known.start_width-width.ensures.model"), 2)
+        self.assertIn("known.scan_name.ensures.model", proofs)
+
     def test_scan_name_links_both_advances_and_all_three_exits(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()

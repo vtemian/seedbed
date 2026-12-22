@@ -744,6 +744,17 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def lex_name(target):
+    signature = "pub(crate) fn lex_name(source: &[u8], start: usize) -> Result<usize, LexError>"
+    paths(target, "lexer/name", "lex_name", signature, "LexName", "Lex", "lex_name_model",
+          ("-then-width-eq0",), ("source.now", "start"),
+          witnesses=("start_width-width.result", "start_width-width.ensures.model"), evidence={
+              "-then-width-eq0": "(inl (grind only known.if-width-eq0.is, refl))",
+              "": """(inr (grind only known.if-width-eq0.is, grind default_tactic,
+        known.scan_name.result, known.scan_name.ensures.model, refl))""",
+          })
+
+
 def name_widths(target):
     for role, name in (("start", "Initial"), ("continue", "Subsequent")):
         function = f"{role}_width"
@@ -1841,7 +1852,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
-               "NameWidth", "ScanName")
+               "NameWidth", "ScanName", "LexName")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1926,6 +1937,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     range_search(target)
     name_widths(target)
     scan_name(target)
+    lex_name(target)
     decode_widths(target)
     source_text(target)
     token_startup(target)

@@ -961,6 +961,10 @@ with the original call. ASCII advances by one byte and Unicode advances
 by the decoded width. A non-continuation or a zero width stops before
 the current byte. Starting at or beyond EOF leaves the position unchanged.
 
+`linked/LexName.antt` connects `lex_name` to the initial width and the
+scan loop. At every in-bounds start it returns the same exclusive end
+offset as Rust or the same `UnexpectedByte` error at the starting byte.
+
 `linked/TextStatus.antt` proves that skipping a valid, NUL-free prefix
 shifts the first error by the byte length of its UTF-8 encoding.
 At the first error, the byte is either a NUL or the start of a suffix
