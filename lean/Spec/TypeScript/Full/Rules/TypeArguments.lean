@@ -12,10 +12,13 @@ def typeArgumentLead (ctx : Initial.Context) : TokenKind → Bool
   | .templateHead => true
   | k => Initial.NameRole.ordinary.accepts k && ctx.permitsReference k
 
-def parenthesizedTypeLead (ctx : Initial.Context) : TokenKind → Bool
-  | .kwYield | .kwAwait | .rightParen | .privateIdentifier | .at
+def parameterOrTypeLead (ctx : Initial.Context) : TokenKind → Bool
+  | .kwYield | .kwAwait | .privateIdentifier | .at
   | .kwConst | .kwDefault | .kwExport | .kwIn => true
   | k => typeArgumentLead ctx k
+
+def parenthesizedTypeLead (ctx : Initial.Context) (k : TokenKind) : Bool :=
+  k == .rightParen || parameterOrTypeLead ctx k
 
 def signedTypeStart {r} : Body r Unit :=
   .look (.seq (tok .minus) .numberAhead)

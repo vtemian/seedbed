@@ -1,0 +1,55 @@
+import Spec.TypeScript.Full.Rules.TypeAtoms
+
+namespace Spec.TypeScript.Full
+
+open Initial (opt tok)
+
+def Node.jsdocOptional (ctx : Initial.Context) (ty : Node) : Option Token → Node
+  | none => ty
+  | some t => .inContext ctx ⟨ty.span.start, t.span.stop⟩ .jSDocOptionalType (.child ty .nil)
+
+def jsdocVariadic : Body .jsdoc_parameter_type Node :=
+  .tag ⟨"variadic", by decide⟩ (.mapWithContext (fun ctx (t, ty) =>
+    Node.inContext ctx ⟨t.span.start, ty.span.stop⟩ .jSDocVariadicType (.child ty .nil))
+    (.seq (tok .ellipsis) (.cut (.ref .type_or_predicate))))
+
+def jsdocTypedParameter : Body .jsdoc_parameter_type Node :=
+  let ty := Initial.Form.choice jsdocVariadic
+    (.tag ⟨"type", by decide⟩ (.map Prod.snd
+      (.seq (.negative (tok .kwModule)) (.ref .type_or_predicate))))
+  .mapWithContext (fun ctx (ty, eq) => Node.jsdocOptional ctx ty eq)
+    (.seq ty (opt (.tag ⟨"optional", by decide⟩ (tok .equal))))
+
+def jsdocParameterType : Body .jsdoc_parameter_type Node :=
+  jsdocTypedParameter
+
+def Node.jsdocParameter (ctx : Initial.Context) (name : Option Node) (ty : Node) : Node :=
+  .inContext ctx ⟨(name.getD ty).span.start, ty.span.stop⟩ .parameter
+    (.optionalMany none (.optional none (.optional name
+      (.optional none (.optional (some ty) (.optional none .nil))))))
+
+def jsdocNamed (label : Alternative .jsdoc_parameter) (kind : TokenKind) :
+    Body .jsdoc_parameter Node :=
+  .tag label (.mapWithContext (fun ctx (t, _, ty) =>
+    let name := Node.inContext ctx t.span .identifier (.derived .nil)
+    Node.jsdocParameter ctx (some name) ty)
+    (.seq (tok kind) (.cut (.seq (requiredRight .colon) (.ref .jsdoc_parameter_type)))))
+
+def jsdocParameterStart : Body .jsdoc_parameter Unit :=
+  let first : Body .jsdoc_parameter Token :=
+    .guard (fun ctx t => parameterOrTypeLead ctx t.kind) (.peek .normal)
+  .choice groupedTypeStart (.choice (.map (fun _ => ()) first) signedTypeStart)
+
+def jsdocParameter : Body .jsdoc_parameter Node :=
+  let unnamed : Body .jsdoc_parameter Node :=
+    .tag ⟨"unnamed", by decide⟩ (.mapWithContext (fun ctx (_, ty) => Node.jsdocParameter ctx none ty)
+      (.seq jsdocParameterStart (.ref .jsdoc_parameter_type)))
+  .choice (jsdocNamed ⟨"this", by decide⟩ .kwThis)
+    (.choice (jsdocNamed ⟨"new", by decide⟩ .kwNew) unnamed)
+
+def jsdocParameters : Body .jsdoc_parameters Delimited :=
+  .tag ⟨"list", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
+    (.delimited (tok .leftParen) (.within .type (.commaItems (.ref .jsdoc_parameter) true true))
+      (typeClose .rightParen (requiredRight .rightParen))))
+
+end Spec.TypeScript.Full

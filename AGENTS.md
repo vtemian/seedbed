@@ -985,6 +985,13 @@ element. In this position `keyof`, `readonly`, `unique`, `infer` and
 `new` can start ordinary references. Both prefix wrappers have
 `postfix` set to false.
 
+`Full.jsdocParameters` clears the yield and await flags for the list.
+Each parameter holds a type or type predicate. In `function(...T=)`
+the optional wrapper contains the variadic wrapper around `T`.
+The parameter's rest token, question token and initializer stay absent.
+In `function(this:T, new:U, V)` the first two names are identifiers,
+and the last parameter contains only the type `V`.
+
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
 In `(keyof T)[K]` the index applies to the whole parenthesized type.

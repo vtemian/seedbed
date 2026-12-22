@@ -12,6 +12,7 @@ import Spec.TypeScript.Full.Rules.ImportAttributes
 import Spec.TypeScript.Full.Rules.ImportType
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
+import Spec.TypeScript.Full.Rules.JSDocParameter
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.MappedParts
 import Spec.TypeScript.Full.Rules.MappedType
@@ -94,6 +95,9 @@ def grammar : Grammar Value
   | .jsdoc_all_type => some jsdocAllType
   | .jsdoc_question_type => some jsdocQuestionType
   | .jsdoc_non_nullable_type => some jsdocNonNullableType
+  | .jsdoc_parameter_type => some jsdocParameterType
+  | .jsdoc_parameter => some jsdocParameter
+  | .jsdoc_parameters => some jsdocParameters
   | .keyword_type => some keywordType
   | .this_type => some thisType
   | .literal_type => some literalType
@@ -213,8 +217,8 @@ def ranks : Ranks where
     | .conditional_type => 9
     | .type => 10
     | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
-    | .tuple_element_type => 12
-    | .tuple_element => 13
+    | .tuple_element_type | .jsdoc_parameter_type => 12
+    | .tuple_element | .jsdoc_parameter => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
     | .type_predicate | .modifier_list | .function_type | .decorator_list | .call_signature => 1
     | .type_parameter | .parameter | .type_member_terminator | .named_signature => 2
