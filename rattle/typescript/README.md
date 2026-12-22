@@ -2437,6 +2437,17 @@ program gives a successful derivation. Two programs on the same input and
 in the same language mode have equal trees even at different budgets.
 This proves uniqueness conditional on success.
 
+Both public entry points have an [actions](specs/ActionResult.antt)
+postcondition. For any proposed recursive tree, the raw parser returns
+its encoding exactly when the grammar gives that tree at every budget
+of at least 256 and agrees with it on every successful run at any budget.
+The checked parser additionally requires `Well` for the source length.
+The converse for arbitrary arrays also requires equality to the encoding.
+Consequently an array that encodes no tree cannot be a successful result.
+These actions distinguish statement boundaries and the order of every
+child. Optional child roles inside statements still require
+production-specific results.
+
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
 a successful grammar run between the corresponding parser states. Its final

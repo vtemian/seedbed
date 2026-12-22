@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
 use Rattle.seedbed_typescript.specs.FileViewProof as view
+use Rattle.seedbed_typescript.specs.ActionResult as actions
 use Rattle.seedbed_typescript.specs.FileFailure as failures
 from RattleGenerated.Prelude use inl, inr, length
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -259,6 +260,21 @@ pub parser-parse-returns-clause-stable :
 parser-parse-returns-clause-stable known =
     limits.raw {tsx = known.args.tsx} (grind with_elements)
 
+pub parser-parse-returns-in-Some-clause-actions :
+    needs.parser-parse-returns-in-Some-clause-actions-goal
+parser-parse-returns-in-Some-clause-actions known =
+    actions.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in_err-result-clause-actions :
+    needs.parser-parse-returns-in_err-result-clause-actions-goal
+parser-parse-returns-in_err-result-clause-actions known =
+    actions.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-actions :
+    needs.parser-parse-returns-clause-actions-goal
+parser-parse-returns-clause-actions known =
+    actions.raw {tsx = known.args.tsx} (grind with_elements)
+
 pub parser-parse-returns-in-Some-clause-interpreted :
     needs.parser-parse-returns-in-Some-clause-interpreted-goal
 parser-parse-returns-in-Some-clause-interpreted known =
@@ -293,6 +309,18 @@ pub check-parse_checked-returns-in_err-nodes-clause-correct :
     needs.check-parse_checked-returns-in_err-nodes-clause-correct-goal
 check-parse_checked-returns-in_err-nodes-clause-correct known =
     verdict.correct {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind) (grind with_elements)
+
+pub check-parse_checked-returns-clause-actions :
+    needs.check-parse_checked-returns-clause-actions-goal
+check-parse_checked-returns-clause-actions known =
+    actions.checked {tsx = known.args.tsx}
+        (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-actions :
+    needs.check-parse_checked-returns-in_err-nodes-clause-actions-goal
+check-parse_checked-returns-in_err-nodes-clause-actions known =
+    actions.checked {tsx = known.args.tsx}
+        (check-parse_checked-returns-in_err-nodes-clause-correct known)
 
 pub check-parse_checked-returns-clause-pipeline :
     needs.check-parse_checked-returns-clause-pipeline-goal
