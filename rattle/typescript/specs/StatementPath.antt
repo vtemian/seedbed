@@ -1,11 +1,15 @@
-from RattleGenerated.Prelude use List, ℕ, length, refl, ◌≡◌
-from Rattle.seedbed_typescript.specs.Forest use View, add
+from RattleGenerated.Prelude use List, ℕ, length, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning
 from Rattle.seedbed_typescript.specs.Slots use Starts
 from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, resolve
+from Rattle.seedbed_typescript.specs.StatementDispatch 256 use Conditional
+from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
+from Rattle.seedbed_typescript.specs.FlowFields use Arm
+from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
 
 pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
     last : {v : View} → Select k first stop kids (add v k first stop kids)
@@ -43,3 +47,49 @@ pub accessible : {s : List ℕ} {tree : View} → Document s tree → Accessible
 accessible d start body eq _ _ _ _ path =
     let same : body ≡ d.2 = grind only (eq, d.3) in
     lookup (rw same at path) d.5
+
+pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
+    entry : {k first stop : ℕ} {kids : View} → Select k first stop kids v → Reach v k first stop kids
+    block : {a b k first stop : ℕ} {rows kids : View} →
+        Reach v 242 a b rows → Select k first stop kids rows → Reach v k first stop kids
+    arm : {code a b k first stop : ℕ} {rows kids : View} →
+        Reach v code a b rows → Conditional code → Statement k →
+        Direct (add nil k first stop kids) rows → Reach v k first stop kids
+
+abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
+    Fields cap s i k first stop kids
+
+project : {s : List ℕ} {k first stop : ℕ} {kids : View} →
+    Details s k first stop kids → Roles s k first stop kids
+project d = (d.0, d.1, d.3, d.4, d.5)
+
+child : {cap : ℕ} {s : List ℕ} {k first stop : ℕ} {kids : View} →
+    Arm cap s (add nil k first stop kids) → Roles s k first stop kids
+child {cap} {s} {k} {first} {stop} {kids} d =
+    let test : Simple cap k ⊎ ¬ (Simple cap k) = grind in
+    let fields : (n : ℕ) × Fields n s d.0 k first stop kids = elim test [
+      | inl other ↦ (cap, grind only (other))
+      | inr active ↦ read (grind only (d.3.3, d.3.5 (grind only (d.3.3, active))))
+    ] in
+    (d.0, fields.0, grind only (d.3.3, d.3.2), grind only (d.3.3, d.3.4), fields.1)
+
+pub follow : {s : List ℕ} {i j : ℕ} {v : View} {k first stop : ℕ} {kids : View} →
+    Body s i v j → Reach v k first stop kids → Roles s k first stop kids
+follow rows (entry path) = project (lookup path rows)
+follow rows (block parent path) =
+    let braces = (follow rows parent).4.0 refl in
+    project (lookup path braces.3)
+follow rows (arm parent flow valid path) =
+    let d = follow rows parent in
+    child {cap = d.1} (choose valid (d.4.1 flow) path)
+
+abbrev pub ThroughControls : List ℕ → View → Type 0
+ThroughControls s tree =
+    (start : ℕ) (body : View) → tree ≡ FileView start (length s) body →
+    (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Roles s k first stop kids
+
+pub through : {s : List ℕ} {tree : View} → Document s tree → ThroughControls s tree
+through d start body eq _ _ _ _ path =
+    let same : body ≡ d.2 = grind only (eq, d.3) in
+    follow d.5 (rw same at path)

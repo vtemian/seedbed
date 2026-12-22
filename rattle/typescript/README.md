@@ -85,8 +85,12 @@ the returned view. Following an earlier sibling or entering a block
 recovers a statement's source position and loop, block or control fields.
 [StatementDispatch](specs/StatementDispatch.antt) derives these fields
 from the returned kind. The block case supplies both observed braces
-and the intervening list. These paths do not yet descend into a
-function, a class, a switch or an unbraced control body.
+and the intervening list. The extended path
+`Reach` can alternate between blocks and the statement children of
+`if`, `while`, `with` and `do` at arbitrary depth. [ArmPath](specs/ArmPath.antt)
+rules out selecting the condition as a body by separating expression
+and statement node kinds. The paths do not yet descend through a
+function, class, switch, label or `for` root.
 
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
