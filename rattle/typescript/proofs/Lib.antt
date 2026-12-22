@@ -37,8 +37,9 @@ use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Whitespace as ws
 use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.TokenProof as tokenProof
+use Rattle.seedbed_typescript.specs.SelectDriver as selection
 use Rattle.seedbed_typescript.specs.LookProof as look
-from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal, lexer-tokenize-returns-clause-first-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-marker-clause-spelling-goal
@@ -171,6 +172,9 @@ lexer-tokenize-loop-i-preserved known =
 
 pub lexer-tokenize-returns-clause-trace {𝓁} : lexer-tokenize-returns-clause-trace-goal {𝓁}
 lexer-tokenize-returns-clause-trace known = tokenProof.exact (grind default_tactic)
+
+pub lexer-tokenize-returns-clause-first {𝓁} : lexer-tokenize-returns-clause-first-goal {𝓁}
+lexer-tokenize-returns-clause-first known = selection.first (lexer-tokenize-returns-clause-trace known).0
 
 pub parser-significant-loop-t-init {𝓁} : parser-significant-loop-t-init-goal {𝓁}
 parser-significant-loop-t-init known = (grind, grind, scan.empty)

@@ -2606,6 +2606,13 @@ constructs a statement failure and rules out all child obligations.
 The general statement evaluator and an unconditional sufficient budget
 remain open.
 
+[SelectDriver](specs/SelectDriver.antt) constructs the next significant
+token for every raw window through EOF. It decides whether a block comment
+contains a line break by induction over its byte interval. The `first`
+postcondition on [tokenize](src/lexer.rt) now produces the initial
+lookahead, proves its uniqueness and gives the exact budget-zero answer
+in both dialects.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

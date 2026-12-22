@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
 ghost { use Rattle.seedbed_typescript.specs.TokenProof as tokens };
+ghost { use Rattle.seedbed_typescript.specs.SelectDriver as selection };
 ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
 ghost { use Rattle.seedbed_typescript.specs.Comments as comments };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -223,6 +224,7 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token
 #[total]
 pub fn tokenize(source: &[u8]) -> Vec<Token>
     ensures trace { tokens.Exact source.now result }
+    ensures first { selection.First source.now result }
     ensures { stream.Stream result (length source.now) }
 {
     let mut tokens = Vec::new();
