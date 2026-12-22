@@ -533,6 +533,7 @@ pub mod FunctionPath
 pub mod HeritageFields
 pub mod KeyFields
 pub mod MemberHead
+pub mod InitialFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

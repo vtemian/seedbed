@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use take-length
@@ -584,3 +585,8 @@ parser-types-parse_return_annotation-returns-clause-run known =
             (links.return-result parsed.parse_return_type.ensures.derivation parsed.in_ok-parse_return_type.is)
       | inr absent ↦ links.no-annotation (grind) (grind) (grind)
     ]
+
+pub parser-types-parse_annotation-returns-clause-fields :
+    needs.parser-types-parse_annotation-returns-clause-fields-goal
+parser-types-parse_annotation-returns-clause-fields known =
+    initial.annotation-field (parser-types-parse_annotation-returns-clause-run known)

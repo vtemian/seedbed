@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
@@ -15,6 +16,7 @@ ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.AnnotationMode conditional false p.old p.new result }
+    ensures fields { result ≡ Ok tt → initial.TypeField 256 p.old p.new }
     ensures run { links.Run (links.annotation conditional false p.old p.new result) }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
