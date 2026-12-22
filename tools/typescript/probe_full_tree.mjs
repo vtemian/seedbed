@@ -24,7 +24,7 @@ assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  jsdocChecks, declarations, modules, arrows, callables, classes, jsx,
+  jsdocChecks, declarations, modules, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -1171,6 +1171,51 @@ for (const { name, text, tree, trace, marks, nested, code, error, start } of jsx
 assert.equal(missingJsx.size, 0, `Missing JSX for ${[...missingJsx].join(', ')}`)
 assert.equal(missingJsxErrors.size, 0, `Missing JSX errors for ${[...missingJsxErrors].join(', ')}`)
 
+const angleKinds = {
+  a: k.TypeAssertionExpression, b: k.ArrowFunction, c: k.ArrowFunction,
+  d: k.ArrowFunction, e: k.ArrowFunction, f: k.BinaryExpression,
+  g: k.CallExpression, h: k.JsxElement, i: k.BinaryExpression,
+}
+const angleRows = new Set()
+for (const { name, label, text, tree, trace, marks, start, error } of angles) {
+  const ext = name.slice(name.lastIndexOf('.') + 1)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const invalid = (ext === 'tsx' ? 'abj' : 'dehj').includes(label)
+  const key = ext + ':' + text
+  assert.ok(!angleRows.has(key), key)
+  angleRows.add(key)
+  assert.equal(!tree, invalid, key)
+  assert.equal(file.parseDiagnostics.length > 0, invalid, key)
+  if (invalid) {
+    const matches = file.parseDiagnostics.some(d => view.offset(d.start) === start &&
+      (scannerDiagnostics[d.code] ?? 'syntaxError') === error)
+    assert.ok(matches, `${key} expected ${error} at ${start}`)
+    continue
+  }
+  assert.equal(file.statements.length, 1, key)
+  const [stmt] = file.statements
+  const n = stmt.declarationList.declarations[0].initializer
+  assert.equal(n.kind, angleKinds[label], key)
+  assert.deepEqual(projectFull(file, layouts, stmt), tree, key)
+  compareTrace(file, trace)
+  assert.deepEqual(trace.map(([goal]) => goal), [...typeGoals(file, stmt), 'normal'], key)
+  const ids = new Set(marks.map(([id]) => id))
+  assert.equal(ids.has('type_assertion.angle'), label === 'a', key)
+  assert.equal(ids.has('type_arguments_in_expression.list'), label === 'g', key)
+  assert.equal(ids.has('assignment_expression.arrow'), 'bcde'.includes(label), key)
+  assert.equal(ids.has('update_expression.jsx'), 'deh'.includes(label), key)
+  assert.equal(ids.has('relational.less'), 'fi'.includes(label), key)
+  if (label === 'a' || label === 'b' || label === 'c') {
+    const { syntactic, later } = diagnostics(file)
+    assert.deepEqual(syntactic, [], key)
+    const restricted = ext === 'mts' || ext === 'cts'
+    const expected = restricted && label !== 'c' ? [label === 'a' ? 7059 : 7060] : []
+    assert.deepEqual(later.map(d => d.code).filter(code => code === 7059 || code === 7060), expected, key)
+  }
+}
+assert.equal(angleRows.size, 4 * 4 * 10)
+
 function jsxRoot(n) {
   return ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
 }
@@ -1201,8 +1246,9 @@ function typeGoals(file, root, mark = () => {}) {
     else if (ts.isToken(n)) {
       const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) && !valueCallable(n.parent) &&
         !signatureMember(n.parent) && !ts.isClassLike(n.parent) && !ts.isTypeAliasDeclaration(n.parent) &&
-        !ts.isInterfaceDeclaration(n.parent)
-      const close = n.kind === k.GreaterThanToken && !heritageInstantiation(file, n.parent)
+        !ts.isInterfaceDeclaration(n.parent) && !ts.isTypeAssertionExpression(n.parent)
+      const close = n.kind === k.GreaterThanToken && !heritageInstantiation(file, n.parent) &&
+        !ts.isCallExpression(n.parent)
       goals.push((open || close) && !ts.isBinaryExpression(n.parent) ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
   }
@@ -3136,7 +3182,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
   `${expressionTypes.length} expression type lists, ${declarations.length} declarations, ` +
   `${modules.length} module indicators, ${arrows.length} arrow cases, ${callables.length} callable cases, ` +
-  `${classes.length} class cases, ${jsx.length} JSX cases, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
+  `${classes.length} class cases, ${jsx.length} JSX cases, ${angles.length} angle cases, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${jsdocChecks.length} JSDoc cases and ${expressionErrors.length} expression errors, ` +

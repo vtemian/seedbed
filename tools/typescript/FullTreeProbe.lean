@@ -981,6 +981,43 @@ private def jsxCases : IO (Array Json) := do
       Initial.run grammar src (ranks.fuel src) .assignment_expression root)
   return cases
 
+private def angleInputs (gap : String) : List (String × String) :=
+  [("a", "<T" ++ gap ++ ">x"),
+   ("b", "<T" ++ gap ++ ">(x: T) => x"),
+   ("c", "<T" ++ gap ++ ",>(x: T) => x"),
+   ("d", "<T" ++ gap ++ " extends {}>(x: T) => <C<T> value={x}/>"),
+   ("e", "async <T" ++ gap ++ ",>(x: T) => <>{x}</>"),
+   ("f", "a < b" ++ gap ++ " > c"),
+   ("g", "f<T" ++ gap ++ ">(x)"),
+   ("h", "<C" ++ gap ++ " value={<D/>}>{x ? <A/> : <B/>}</C>"),
+   ("i", "f" ++ gap ++ "<T"),
+   ("j", "<" ++ gap ++ "T")]
+
+private def angleCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "mts", "cts"] do
+    let some kind := FileKind.ofName ("angle." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for gap in ["", " ", "\n", "/*🍐*/"] do
+      for (label, input) in angleInputs gap do
+        let text := "const " ++ label ++ " = " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let fields ← match Initial.run grammar src (ranks.fuel src) .statement_list ctx 0 with
+          | .hit items stop tr => do
+            let [stmt] := items.values | throw (IO.userError s!"Expected one statement in {text}")
+            let .ok eof := Initial.scan src stop .normal ctx.mode | throw (IO.userError text)
+            unless eof.kind == .eof && eof.span.stop == src.length do
+              throw (IO.userError s!"Partial parse at {stop} in {text}")
+            let trace := (tr.tokens ++ [eof]).map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src stmt), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | .fail _ => throw (IO.userError s!"Unexpected angle result in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"angle{cases.size}.{ext}"),
+          ("label", .str label), ("text", .str text)] ++ fields))
+  return cases
+
 private def inferConstraints : List (String × Nat) :=
   [("\nextends A", 0), ("\nex\\u0074ends A", 1260), ("\nextends n\\u0075mber", 1260),
    ("\nextends typeof", 1003), ("\nextends B.", 1003), ("\nextends T[K", 1005),
@@ -2049,7 +2086,8 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("jsdocChecks", .arr (← jsdocCheckCases)), ("arrows", .arr (← arrowCases)),
-    ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)), ("jsx", .arr (← jsxCases)),
+    ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)),
+    ("jsx", .arr (← jsxCases)), ("angles", .arr (← angleCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
