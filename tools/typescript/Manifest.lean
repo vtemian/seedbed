@@ -48,6 +48,7 @@ private def scopeLabel : Scope → String
   | .conditionalArm => "conditionalArm"
   | .signatureReturn => "signatureReturn"
   | .typeProbe => "typeProbe"
+  | .jsdoc => "jsdoc"
   | .disallowIn => "disallowIn"
   | .allowIn => "allowIn"
   | .expression => "expression"

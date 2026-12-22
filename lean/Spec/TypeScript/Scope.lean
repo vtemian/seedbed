@@ -13,7 +13,7 @@ inductive Scope where
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
   | fieldInitializer | staticBlock
-  | type | conditionalBound | conditionalArm | signatureReturn | typeProbe
+  | type | conditionalBound | conditionalArm | signatureReturn | typeProbe | jsdoc
   | disallowIn | allowIn | expression | decorator | conditionalTrue
   | strict | ambient | withStatement
   deriving DecidableEq, Repr
@@ -41,6 +41,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .conditionalArm => { f with yieldContext := false, awaitContext := false, allowConditionalType := true }
   | .signatureReturn => { f with allowConditionalType := true }
   | .typeProbe => { f with typeProbe := true }
+  | .jsdoc => { f with inJSDoc := true }
   | .disallowIn => { f with allowIn := false }
   | .allowIn => { f with allowIn := true }
   | .expression => { f with decorator := false }
@@ -77,6 +78,10 @@ theorem Context.enter_inWithStatement (ctx : Context) (scope : Scope)
 
 theorem Context.enter_typeProbe (ctx : Context) (scope : Scope) :
     ((ctx.enter .typeProbe).enter scope).flags.typeProbe = true := by
+  cases scope <;> rfl
+
+theorem Context.enter_jsdoc (ctx : Context) (scope : Scope) :
+    ((ctx.enter .jsdoc).enter scope).flags.inJSDoc = true := by
   cases scope <;> rfl
 
 theorem Context.enter_signatureReturn (ctx : Context) :

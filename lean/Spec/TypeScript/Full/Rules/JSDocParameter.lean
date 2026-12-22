@@ -35,7 +35,8 @@ def jsdocNamepathType : Body .jsdoc_namepath_type Node :=
       (.seq jsdocModule (.tok .jsdocNamepath .jsdocNamepath)) jsdocPathBoundary))
 
 def jsdocParameterType : Body .jsdoc_parameter_type Node :=
-  .choice (.tag ⟨"namepath", by decide⟩ (.ref .jsdoc_namepath_type)) jsdocTypedParameter
+  .within .jsdoc
+    (.choice (.tag ⟨"namepath", by decide⟩ (.ref .jsdoc_namepath_type)) jsdocTypedParameter)
 
 def Node.jsdocParameter (ctx : Initial.Context) (name : Option Node) (ty : Node) : Node :=
   .inContext ctx ⟨(name.getD ty).span.start, ty.span.stop⟩ .parameter
@@ -61,9 +62,27 @@ def jsdocParameter : Body .jsdoc_parameter Node :=
   .choice (jsdocNamed ⟨"this", by decide⟩ .kwThis)
     (.choice (jsdocNamed ⟨"new", by decide⟩ .kwNew) unnamed)
 
+def Node.endsWithOptionalType : Node → Bool
+  | .mk _ .parameter (.optionalMany _ fs) _ =>
+    match fs with
+    | .optional _ (.optional _ (.optional _ (.optional ty _))) =>
+      ty.any (fun n => n.kind == .jSDocOptionalType)
+  | _ => false
+
+def jsdocListItem : Body .jsdoc_parameters Node :=
+  let prefetch : Body .jsdoc_parameters Token :=
+    .map Prod.fst (.seq Initial.leadingAsterisk (.look (.choice (tok .comma) (tok .rightParen))))
+  .map Prod.fst (.suffix (fun ctx (n : Node) => !ctx.flags.inJSDoc && !n.endsWithOptionalType)
+    (.ref .jsdoc_parameter) prefetch)
+
+def jsdocItems (items : Initial.Items Node) : Initial.Items Node :=
+  match items.trailingComma, items.values.getLast? with
+  | false, some last => { items with span := ⟨items.span.start, last.span.stop⟩ }
+  | _, _ => items
+
 def jsdocParameters : Body .jsdoc_parameters Delimited :=
-  .tag ⟨"list", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
-    (.delimited (tok .leftParen) (.within .type (.commaItems (.ref .jsdoc_parameter) true true))
+  .tag ⟨"list", by decide⟩ (.map (fun e => ⟨e.span, jsdocItems e.value⟩)
+    (.delimited (tok .leftParen) (.within .type (.commaItems jsdocListItem true true))
       (typeClose .rightParen (requiredRight .rightParen))))
 
 end Spec.TypeScript.Full

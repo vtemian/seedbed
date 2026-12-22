@@ -39,4 +39,28 @@ example : (match param "this T", params "(x:T)" with
     | .fail (.syntaxError 5), .fail (.syntaxError 2) => true
     | _, _ => false) = true := by decide +kernel
 
+example : (match params "(T\n* , U\n* )" with
+    | .hit args 12 tr =>
+      args.items.span == ⟨1, 8⟩ && args.items.values.map Node.span == [⟨1, 2⟩, ⟨7, 8⟩] &&
+      tr.tokens.map Token.kind == [.leftParen, .identifier, .star, .comma, .identifier, .star, .rightParen] &&
+      tr.marks.filter (·.rule == .jsdoc_parameter) ==
+        [⟨.jsdoc_parameter, "unnamed", 1, 2⟩, ⟨.jsdoc_parameter, "unnamed", 6, 8⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match params "(T\n* =, ...\n* U)" with
+    | .hit args 16 tr =>
+      args.items.values.all (fun n => n.endsWithOptionalType == (n.span.start == 1)) &&
+      tr.marks.contains ⟨.jsdoc_parameter_type, "optional", 2, 6⟩ &&
+      tr.marks.contains ⟨.jsdoc_parameter_type, "variadic", 7, 15⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match params "(function(\n* T=\n* , U))" with
+    | .hit args stop _ => stop == args.span.stop && args.items.values.length == 1
+    | _ => false) = true := by decide +kernel
+
+example : ["(T=\n* , U)", "(T\n* * , U)", "(\n* number)", "(function(T\n* * , U))"].all
+    (fun s => match params s with
+      | .fail (.syntaxError _) => true
+      | _ => false) := by decide +kernel
+
 end Spec.TypeScript.Full.JSDocParameterExamples

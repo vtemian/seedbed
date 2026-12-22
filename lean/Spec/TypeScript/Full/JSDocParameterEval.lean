@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.ParameterEval
+import Spec.TypeScript.Suffix
 
 namespace Spec.TypeScript.Full
 
@@ -69,6 +70,22 @@ theorem Node.jsdocParameter_fields (name : Option Node) (ty : Node) :
     (Node.jsdocParameter ctx name ty).parameterName? = name ∧
       (Node.jsdocParameter ctx name ty).children = name.toList ++ [ty] := by
   exact ⟨rfl, by simp [Node.jsdocParameter, Node.inContext, Node.children, Fields.children]⟩
+
+theorem Node.jsdocParameter_optional (name : Option Node) (ty : Node) :
+    (Node.jsdocParameter ctx name ty).endsWithOptionalType = (ty.kind == .jSDocOptionalType) := rfl
+
+theorem jsdocListItem_no_prefetch
+    (skip : ctx.flags.inJSDoc = true ∨ value.endsWithOptionalType = true)
+    (hit : call .jsdoc_parameter ctx pos = .hit value stop tr) :
+    eval src call ctx pos jsdocListItem = .hit value stop tr := by
+  apply eval_map_hit.mpr
+  refine ⟨(value, none), eval_suffix_none.mpr ⟨hit, .inl ?_⟩, rfl⟩
+  rcases skip with h | h <;> simp [h]
+
+theorem jsdocItems_end {items : Items Node} {last : Node}
+    (h : items.trailingComma = false) (hl : items.values.getLast? = some last) :
+    (jsdocItems items).span = ⟨items.span.start, last.span.stop⟩ := by
+  simp [jsdocItems, h, hl]
 
 theorem jsdocNamed_hit {label : Alternative .jsdoc_parameter} {kind : TokenKind}
     (hit : eval src call ctx pos (jsdocNamed label kind) = .hit value stop tr) :

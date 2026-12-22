@@ -17,6 +17,7 @@ structure ContextFlags where
   allowConditionalType : Bool := true
   inWithStatement : Bool := false
   typeProbe : Bool := false
+  inJSDoc : Bool := false
   deriving DecidableEq, Repr
 
 structure Context where
