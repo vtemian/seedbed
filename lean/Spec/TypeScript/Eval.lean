@@ -1,4 +1,4 @@
-import Spec.TypeScript.Form
+import Spec.TypeScript.JSDocRead
 import Spec.TypeScript.Lexical.Scan
 
 namespace Spec.TypeScript.Initial
@@ -156,12 +156,26 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
   | _, .through done a =>
     gatherThrough done (fun p => eval src call ctx p a) pos (src.length - pos + 1)
 
-def run {Out} (grammar : Grammar Out) (src : Source) : Nat → Call Out
-  | 0 => fun _ _ _ => .fail .exhausted
-  | depth + 1 => fun r ctx pos =>
+def jsdocEntry : Option Nat → Rule → Nat → Option Nat
+  | some start, _, _ => some start
+  | none, .jsdoc_parameter_type, pos => some pos
+  | none, _, _ => none
+
+def runFrom {Out} (grammar : Grammar Out) (src : Source) : Nat → Option Nat → Call Out
+  | 0, _ => fun _ _ _ => .fail .exhausted
+  | depth + 1, entry => fun r ctx pos =>
     match grammar r with
     | none => .fail (.pending r)
-    | some body => eval src (run grammar src depth) ctx pos body
+    | some body =>
+      let start := jsdocEntry entry r pos
+      eval src (runFrom grammar src depth start) ctx pos (body.inJSDoc start)
+
+@[simp] theorem runFrom_zero {Out} (grammar : Grammar Out) (src : Source) (entry : Option Nat)
+    (r : Rule) (ctx : Context) (p : Nat) :
+    runFrom grammar src 0 entry r ctx p = .fail .exhausted := rfl
+
+def run {Out} (grammar : Grammar Out) (src : Source) (depth : Nat) : Call Out :=
+  runFrom grammar src depth none
 
 def runFile {Out} (grammar : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) :
     Reply (Out .file × Token) :=

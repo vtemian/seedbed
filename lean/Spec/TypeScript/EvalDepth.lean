@@ -99,16 +99,22 @@ theorem eval_stable {Out owner α} (src : Source) {call call' : Call Out}
     · rw [he]; exact .inl rfl
     · rw [he]; exact .inr rfl
 
-theorem run_stable {Out} (grammar : Grammar Out) (src : Source) (depth extra : Nat)
-    (r : Rule) (ctx : Context) (pos : Nat) :
-    Stable (run grammar src depth r ctx pos) (run grammar src (depth + extra) r ctx pos) := by
-  induction depth generalizing r ctx pos with
+theorem runFrom_stable {Out} (grammar : Grammar Out) (src : Source) (depth extra : Nat)
+    (entry : Option Nat) (r : Rule) (ctx : Context) (pos : Nat) :
+    Stable (runFrom grammar src depth entry r ctx pos)
+      (runFrom grammar src (depth + extra) entry r ctx pos) := by
+  induction depth generalizing entry r ctx pos with
   | zero => exact .inl rfl
   | succ n ih =>
-    simp only [Nat.succ_add, run]
+    simp only [Nat.succ_add, runFrom]
     split
     · exact .inr rfl
-    · exact eval_stable src ih ctx pos _
+    · exact eval_stable src (ih _) ctx pos _
+
+theorem run_stable {Out} (grammar : Grammar Out) (src : Source) (depth extra : Nat)
+    (r : Rule) (ctx : Context) (pos : Nat) :
+    Stable (run grammar src depth r ctx pos) (run grammar src (depth + extra) r ctx pos) :=
+  runFrom_stable grammar src depth extra none r ctx pos
 
 theorem run_mono {Out} {grammar : Grammar Out} {src : Source} {depth more : Nat}
     {r : Rule} {ctx : Context} {pos : Nat} (hd : depth ≤ more)

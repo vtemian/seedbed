@@ -118,15 +118,20 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
   case many _ ih => exact gather_safe (ih c) _ _ hp a q trace h
   case through _ _ ih => exact (gatherThrough_hit_iff.mp h).2.segment (ih c) hp
 
-theorem run_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (r : Rule)
-    (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src c.mode p (run grammar src n r c p) := by
-  induction n generalizing r c p with
+theorem runFrom_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (entry : Option Nat)
+    (r : Rule) (c : Context) (p : Nat) (hp : p ≤ src.length) :
+    Safe src c.mode p (runFrom grammar src n entry r c p) := by
+  induction n generalizing entry r c p with
   | zero => intro a q trace h; cases h
   | succ n ih =>
-    simp only [run]
+    simp only [runFrom]
     split
     · intro a q trace h; cases h
-    · exact eval_safe ih _ c p hp
+    · exact eval_safe (ih _) _ c p hp
+
+theorem run_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (r : Rule)
+    (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src c.mode p (run grammar src n r c p) :=
+  runFrom_safe grammar src n none r c p hp
 
 theorem runFile_replay {Out} {grammar : Grammar Out} {src : Source} {ctx : Context} {depth : Nat}
     {value : Out .file × Token} {next : Nat} {trace : Derivation}

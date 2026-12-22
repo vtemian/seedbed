@@ -1,5 +1,4 @@
 import Spec.TypeScript.GatherRequests
-import Spec.TypeScript.JSDocRead
 
 namespace Spec.TypeScript.Initial.Cost
 
@@ -38,12 +37,18 @@ def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) 
     gatherThroughRequests done (fun q => eval src call ctx q a)
       (fun q => requests src call charge ctx q a) pos (src.length - pos + 1)
 
-def runRequests (g : Grammar Out) (src : Source) : Nat → Charge
-  | 0 => fun _ _ _ => 0
-  | depth + 1 => fun s ctx pos =>
+def requestsFrom (g : Grammar Out) (src : Source) : Nat → Option Nat → Charge
+  | 0, _ => fun _ _ _ => 0
+  | depth + 1, entry => fun s ctx pos =>
     match g s with
     | none => 0
-    | some body => requests src (run g src depth) (runRequests g src depth) ctx pos body
+    | some body =>
+      let start := jsdocEntry entry s pos
+      requests src (runFrom g src depth start) (requestsFrom g src depth start)
+        ctx pos (body.inJSDoc start)
+
+def runRequests (g : Grammar Out) (src : Source) (depth : Nat) : Charge :=
+  requestsFrom g src depth none
 
 def fileRequests (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) : Nat :=
   runRequests g src depth .file ctx 0 +
@@ -117,7 +122,7 @@ theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c 
 def ruleWidth (g : Grammar Out) (len : Nat) (s : Rule) : Nat :=
   match g s with
   | none => 0
-  | some body => width len body
+  | some body => width len body * 2
 
 def factor (g : Grammar Out) (len : Nat) : Nat :=
   (1 :: allRules.map (ruleWidth g len)).max (by simp)
@@ -125,24 +130,37 @@ def factor (g : Grammar Out) (len : Nat) : Nat :=
 theorem factor_pos (g : Grammar Out) (len : Nat) : 1 ≤ factor g len :=
   List.le_max_of_mem List.mem_cons_self
 
-theorem width_le_factor {g : Grammar Out} {body : Grammar.body Out r}
-    (len : Nat) (h : g r = some body) : width len body ≤ factor g len := by
+theorem inJSDoc_le_factor {g : Grammar Out} {body : Grammar.body Out r}
+    (len : Nat) (h : g r = some body) (entry : Option Nat) :
+    width len (body.inJSDoc entry) ≤ factor g len := by
+  apply Nat.le_trans (width_inJSDoc len entry body)
   apply List.le_max_of_mem
   apply List.mem_cons_of_mem
   exact List.mem_map.mpr ⟨r, rules_complete r, by rw [ruleWidth, h]⟩
 
-theorem runRequests_bound (g : Grammar Out) (src : Source) (depth : Nat) (s : Rule)
-    (ctx : Context) (pos : Nat) :
-    runRequests g src depth s ctx pos ≤ factor g src.length ^ depth := by
-  induction depth generalizing s ctx pos with
+theorem width_le_factor {g : Grammar Out} {body : Grammar.body Out r}
+    (len : Nat) (h : g r = some body) : width len body ≤ factor g len :=
+  inJSDoc_le_factor len h none
+
+theorem requestsFrom_bound (g : Grammar Out) (src : Source) (depth : Nat) (entry : Option Nat)
+    (s : Rule) (ctx : Context) (pos : Nat) :
+    requestsFrom g src depth entry s ctx pos ≤ factor g src.length ^ depth := by
+  induction depth generalizing entry s ctx pos with
   | zero => exact Nat.zero_le _
   | succ depth ih =>
-    simp only [runRequests, Nat.pow_succ']
+    simp only [requestsFrom, Nat.pow_succ']
     split
     · exact Nat.zero_le _
     next body h =>
+      let start := jsdocEntry entry s pos
       exact Nat.le_trans (requests_bound (Nat.one_le_pow depth _ (factor_pos g src.length))
-        ih src (run g src depth) ctx pos body) (Nat.mul_le_mul_right _ (width_le_factor _ h))
+        (ih start) src (runFrom g src depth start) ctx pos (body.inJSDoc start))
+        (Nat.mul_le_mul_right _ (inJSDoc_le_factor _ h start))
+
+theorem runRequests_bound (g : Grammar Out) (src : Source) (depth : Nat) (s : Rule)
+    (ctx : Context) (pos : Nat) :
+    runRequests g src depth s ctx pos ≤ factor g src.length ^ depth :=
+  requestsFrom_bound g src depth none s ctx pos
 
 theorem fileRequests_bound (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) :
     fileRequests g src ctx depth ≤ factor g src.length ^ depth + 1 := by
