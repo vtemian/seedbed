@@ -3005,9 +3005,12 @@ and the name derivation.
 
 [TypeExpressionDriver](specs/TypeExpressionDriver.antt) combines callable,
 union and conditional type evaluation. Each recursive call uses a smaller
-cost. The conditional theorem `settled` now requires an operand evaluator
-given the smaller type expressions, statements and member inputs. This
-includes errors in operands and in their postfix operators.
+cost. [OperandDriver](specs/OperandDriver.antt) descends under type
+operators, handles conditional `infer` rollback and iterates postfix
+operators with a strict cursor bound. Reversing the rollback condition in
+Rattle failed two proofs, including construction of the constraint rule.
+The conditional theorem `settled` still requires an evaluator for base
+types given smaller statement and member inputs.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

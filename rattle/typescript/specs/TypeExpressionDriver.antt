@@ -13,6 +13,7 @@ from Rattle.seedbed_typescript.specs.TerminalDriver use bind
 from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
 from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
 from Rattle.seedbed_typescript.specs.UnionDriver cap use Operands
+use Rattle.seedbed_typescript.specs.OperandDriver cap as operand
 from Rattle.seedbed_typescript.specs.ConditionalTypeDriver cap use Result
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, entries
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
@@ -99,7 +100,7 @@ total mode a cur inputs evaluate operands =
     ]
 
 abbrev pub Remaining : Type 0
-Remaining = (n : ℕ) → Inputs n → Expressions n → Operands n
+Remaining = (n : ℕ) → Inputs n → operand.Bases n
 
 pub types : (n : ℕ) → Statements n → Remaining → Expressions n
 types zero _ _ = λ _ _ _ lt. absurd (grind only (lt))
@@ -109,7 +110,7 @@ types (suc n) statements derive =
     let t = entries n evaluate in
     let c = chains n s t in
     let inputs : Inputs n = (s, methods n (s, t, c) (expressions n (s, t, c))) in
-    let operands = derive n inputs evaluate in
+    let operands = operand.operands n (derive n inputs) evaluate in
     λ mode a cur lt.
         let room = descend {p = a} cur (grind only (lt)) in
         let lower : cost cap 13 (enter a) < cost cap 0 a =
