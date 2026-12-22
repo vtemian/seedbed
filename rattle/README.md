@@ -1474,12 +1474,12 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 35 arms in eight dispatch groups to the
+`tools/native_rules.py` links 36 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 thirteen pattern rules, `pass_stmt`, `break_stmt`, `continue_stmt`,
 `global_stmt`, `nonlocal_stmt`, `augassign`,
-`func_type_comment`, `fstring_conversion`, `import_stmt`, `import_name`,
+`func_type_comment`, `fstring_conversion`, `string`, `import_stmt`, `import_name`,
 `import_from`, `import_from_targets`,
 `import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
 `dotted_as_names`, `lambda_param`, `lambda_param_no_default`,
@@ -1487,7 +1487,7 @@ thirteen pattern rules, `pass_stmt`, `break_stmt`, `continue_stmt`,
 and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 35 rules through the public
+`linked/PublicRule.antt` follows the same 36 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1649,6 +1649,13 @@ to `b` and `B`. A match selects `Bytes` and a miss selects `Str`.
 `unicode_marker` on arbitrary ranges. Only a lowercase `u` at the
 start yields a one-byte `Str` literal. The test ignores the end of
 the range and returns no marker if the start is past the last byte.
+
+`linked/StringNode.antt` links `parse_string` to the extracted parser.
+The rule checks the depth budget before testing the token kind. On a
+`String` token it uses the token's range for the literal kind and the
+optional marker. The proof compares the entire state after allocation
+and propagates an allocation error. On success the cursor advances
+by one token and the returned ID names the new constant.
 
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and

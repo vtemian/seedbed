@@ -239,7 +239,10 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 35)
+        self.assertEqual(count, 36)
+        self.assertIn("cover_string : Covered (model.Rule-String-con model.StringRule-String-con)", models)
+        self.assertIn("StringRule.String = Call (late.StringRule-parse model.StringRule-String-con)", models)
+        self.assertIn("way.parse_string.ensures.model way.from_node-in-String.ensures.model", proof)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -1001,6 +1004,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("unicodemarker.Marker source.now range result", source.read_text())
         self.assertIn("unicode_marker-returns-clause-model known = marker_model known.args.source.now known.args.range _",
                       self.lib.read_text())
+
+    def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        native_model.string_node(self.root)
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", source.read_text()).split())
+        self.assertIn("stringnode.Parse source.now state.old state.new pos budget result", source.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-descend", "-then-not-at", "-in_err-node", ""):
+            clause = f"parse_string-returns{suffix}-clause-model known = string_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            allocates = suffix in ("-in_err-node", "")
+            self.assertEqual("known.element-value.is" in body, allocates)
+            for name in ("string_kind-kind", "unicode_marker", "add_literal-node"):
+                self.assertEqual(f"known.{name}.result, known.{name}.ensures.model" in body, allocates)
 
     def test_float_mark_tracks_the_loop_from_the_original_start_on_both_returns(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()

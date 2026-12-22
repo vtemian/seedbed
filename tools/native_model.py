@@ -1604,6 +1604,20 @@ def name_actions(target):
           evidence={**skip, "-in_err-name": called, "": called})
 
 
+def string_node(target):
+    build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
+        grind only (known.element-value.is, known.deref.ensures.value),
+        known.string_kind-kind.result, known.string_kind-kind.ensures.model,
+        known.unicode_marker.result, known.unicode_marker.ensures.model,
+        known.add_literal-node.result, known.add_literal-node.ensures.model, grind default_tactic)))"""
+    paths(target, "parser/string", "parse_string", pattern_signature("parse_string"), "StringNode", "Parse",
+          "string_model", ("-in_err-descend", "-then-not-at", "-in_err-node"),
+          ("source.now", "state.old", "state.new", "pos", "budget"),
+          evidence={"-in_err-descend": "(grind default_tactic)",
+                    "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
+                    "-in_err-node": build, "": build})
+
+
 def pattern_signature(name):
     return f"""pub(super) fn {name}(
     source: &[u8],
@@ -2316,7 +2330,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "PrefixEnd", "PrefixHas", "UnicodeMarker",
+               "FloatMark", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -2395,6 +2409,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     prefix_end(target)
     prefix_has(target)
     unicode_marker(target)
+    string_node(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)

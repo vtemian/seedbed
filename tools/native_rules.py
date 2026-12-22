@@ -15,7 +15,7 @@ RULES = {
                    "parse-lambda-slash_no_default"),
     "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign", "parse_import_stmt",
                       "parse_global_stmt", "parse_nonlocal_stmt"),
-    "StringRule": ("parse-fstring-conversion",),
+    "StringRule": ("parse-fstring-conversion", "parse-string"),
     "TargetRule": ("parse_t_lookahead",),
 }
 
@@ -75,13 +75,18 @@ def evidence(owner, fn, adapter, field, model):
     parsed = f"way.{fn}.ensures.model"
     uses_source = (owner.startswith("Pattern") or (owner == "ImportRule" and part != "leaf")
                    or fn in {"parse_lambda_param_no_default", "parse_lambda_kwds", "parse_lambda_slash_no_default",
-                             "parse_import_stmt"})
+                             "parse_import_stmt", "parse_string"})
     if not uses_source:
         depth = "" if fn == "parse_augassign" else " depth"
         parsed = f"(λ src s p d _ same pos depth. {parsed} src s p d same pos{depth})"
     return f"""rule_call {CONVERSIONS[adapter]} {part}.{model}
           known.args.source.now known.args.state.old known.args.state.new known.args.pos known.args.budget
           way.{fn}.result way.{field}.result {parsed} way.{field}.ensures.model"""
+
+
+def constructor(owner, leaf):
+    tag = "String" if leaf == "string" else leaf
+    return f"model.{owner}-{tag}-con"
 
 
 def outer(target, paths, source):
@@ -112,7 +117,7 @@ pub resolve : (k : model.seedbed_python-parser-dispatch-Rule) → Covered k →
         tag = variant if variant == "String" else variant.lower()
         for name in RULES[owner]:
             leaf = name.replace("-", "_").removeprefix("parse_")
-            specs += f"  cover_{leaf} : Covered (model.Rule-{tag}-con model.{owner}-{leaf}-con)\n"
+            specs += f"  cover_{leaf} : Covered (model.Rule-{tag}-con {constructor(owner, leaf)})\n"
             proofs += f"resolve _ cover_{leaf} = refl\n"
     paths(target, "parser/dispatch", "parse", SIGNATURE, "RuleCalls", "Rule", "select_Rule", (),
           ("self", "source.now", "state.old", "state.new", "pos", "budget"), owner="Rule", recursive=True,
@@ -165,7 +170,7 @@ def attach(target, paths):
             if fn in table:
                 if variant != fn.removeprefix("parse_").title().replace("_", ""):
                     raise ValueError(f"{owner}.{variant} calls {fn}")
-                ctor = f"model.{owner}-{fn.removeprefix('parse_')}-con"
+                ctor = constructor(owner, fn.removeprefix("parse_"))
                 specs += f"{owner} {native}.{variant} = Call ({part}.{owner}-parse {ctor})\n"
                 proof = evidence(owner, fn, adapter, field, table.pop(fn))
             cases.append(f"(_, _, way.in-{variant}.is, way.value-is, {proof})")
