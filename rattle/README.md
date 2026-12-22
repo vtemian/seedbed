@@ -1288,16 +1288,16 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 24 arms in eight dispatch groups to the
+`tools/native_rules.py` links 25 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_from_as_name`,
-`import_from_as_names`, `dotted_name`, `dotted_as_name`, `lambda_param`,
-`lambda_param_no_default`, `lambda_kwds` and `t_lookahead`.
+`import_from_as_names`, `dotted_name`, `dotted_as_name`, `dotted_as_names`,
+`lambda_param`, `lambda_param_no_default`, `lambda_kwds` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 24 rules through the public
+`linked/PublicRule.antt` follows the same 25 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1329,8 +1329,9 @@ end position.
 recursive equation. A missing separator gives a miss with unchanged
 state in all twelve variants. When the separator is present, the
 child starts one token later with the original depth budget.
-The successful separator test currently has a child proof for
-`CommaImportFromAsName`, including a miss or error from that child.
+For `CommaImportFromAsName` and `CommaDottedAsName`, the proof follows
+the child through a hit, miss or error. The dotted name parser
+receives the original source bytes.
 
 `linked/RepeatStep.antt` proves one iteration of the extracted loop
 for all twelve variants. An error, a miss and a hit that does not
@@ -1341,18 +1342,18 @@ vector's length limit leaves room for that append.
 `linked/Repeat.antt` connects the native `repeat_separated` loop to
 that equation. The invariant relates the original call to the remaining
 computation at the current parser and sequence. For
-`CommaImportFromAsName` the loop returns the same sequence or error
+`CommaImportFromAsName` and `CommaDottedAsName` the loop returns the same sequence or error
 and the same parser state as the extracted function for any initial
 sequence. Its length can exceed its end position. The end must still
 increase on each iteration that continues. Other variants still need
 proofs of their children in `Separated.antt`.
 
-`linked/ImportNames.antt` proves `parse_import_from_as_names` for
-arbitrary input. The proof passes the first name to the loop in a
-singleton sequence and compares the whole list of node IDs and
-the final token position.
-It also covers depth exhaustion, a missing first name and errors
-from either the first name or a later item.
+`linked/ImportNames.antt` proves `parse_import_from_as_names` and
+`parse_dotted_as_names` for arbitrary input. The first item and each
+item after a comma use the same child rule. The proof compares the
+whole list of node IDs and the final token position. It also covers
+depth exhaustion, a missing first name and errors from either the
+first name or a later item.
 
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance

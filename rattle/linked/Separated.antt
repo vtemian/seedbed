@@ -9,6 +9,7 @@ use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Cases use Model-separator
 from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.FileTail use hit
@@ -29,8 +30,9 @@ Kind = rt.parser-Separated
 
 pub data Supported : model.Separated → Type 0 where
   imports : Supported model.Separated-comma_import_from_as_name-con
+  dotted : Supported model.Separated-comma_dotted_as_name-con
 
-abbrev next : model.Separated → Bytes → model.Parser → Count → Count → Run match_code
+abbrev pub next : model.Separated → Bytes → model.Parser → Count → Count → Run match_code
 next k src s d p = separator-match_1 (λ _. Run match_code) k
     (λ _. parse-star-expression src s p d) (λ _. parse-expression src s p d)
     (λ _. parse-conjunction src s p d) (λ _. parse-inversion src s p d)
@@ -39,21 +41,25 @@ next k src s d p = separator-match_1 (λ _. Run match_code) k
     (λ _. parse_import_from_as_name src s p d) (λ _. parse_with_item src s p d)
     (λ _. parse_type_param src s p d) (λ _. parse_closed_pattern src s p d)
 
-abbrev Chosen : Kind → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
-Chosen rt.parser-Separated.CommaImportFromAsName = ImportName
-Chosen _ = λ _ _ _ _ _. Unit {0}
+abbrev pub Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Chosen rt.parser-Separated.CommaImportFromAsName _ = ImportName
+Chosen rt.parser-Separated.CommaDottedAsName xs = Exact parse-dotted_as_name xs
+Chosen _ _ = λ _ _ _ _ _. Unit {0}
 
-child : (k : model.Separated) → Supported k → (src : Bytes) (s : model.Parser) (p depth : Count)
+pub child : (k : model.Separated) → Supported k → (xs : List ℕ) (src : Bytes) (s : model.Parser) (p depth : Count)
     (w : Kind) (old new : Parser) (i d : ℕ) (r : NativeStep) → w ≡ project.parser-Separated k →
-    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Chosen w old new i d r →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Chosen w xs old new i d r →
     Agrees match_code hit (next k src s depth p) r new
-child _ imports src s p depth w old new i d r kind same pos budget h =
-    let a = subst (λ u. Chosen u old new i d r) kind h in
+child _ imports xs src s p depth w old new i d r kind _ same pos budget h =
+    let a = subst (λ u. Chosen u xs old new i d r) kind h in
     a src s p depth same pos budget
+child _ dotted xs src s p depth w old new i d r kind bytes same pos budget h =
+    let a = subst (λ u. Chosen u xs old new i d r) kind h in
+    a src s p depth bytes same pos budget
 
-abbrev Selection : Kind → Parser → Parser → ℕ → ℕ → NativeStep → rt.token-TokenKind → Type 0
-Selection w old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1) ×
-    ((arm : Kind) × (v : NativeStep) × (w ≡ arm) × (r ≡ v) × Chosen arm old new j d v)
+abbrev Selection : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → rt.token-TokenKind → Type 0
+Selection w xs old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1) ×
+    ((arm : Kind) × (v : NativeStep) × (w ≡ arm) × (r ≡ v) × Chosen arm xs old new j d v)
 
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
 Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k →
@@ -62,15 +68,15 @@ Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separat
 
 pub item_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
     (t : rt.token-TokenKind) → Model-separator w t →
-    Cases old new i t r (Selection w old new i d r t) →
+    Cases old new i t r (Selection w xs old new i d r t) →
     Item xs old new i d w r
 item_model xs old new i d w r t checked cases k kind supported src s p depth bytes same pos budget =
     let token = checked k kind in
-    let a = scan old new i t r (Selection w old new i d r t)
+    let a = scan old new i t r (Selection w xs old new i d r t)
         cases s p token.0 (next k src s depth) same pos token.2
         (λ found j end.
           let b = found.3 in
-          let h = subst (λ P. P) (λ u. Chosen (sym b.2 u) old new (found.2 u) d (sym b.3 u)) b.4 in
-          child k (supported t checked found.0) src s j depth w old new (i + 1) d r kind same end budget h) in
+          let h = subst (λ P. P) (λ u. Chosen (sym b.2 u) xs old new (found.2 u) d (sym b.3 u)) b.4 in
+          child k (supported t checked found.0) xs src s j depth w old new (i + 1) d r kind bytes same end budget h) in
     (a.0, separated_item-eq_def src s p depth k ∙
         follow model.TokenKind-coded (state_code step_code) (separator k) token.0 _ _ token.1 a.1, a.2)

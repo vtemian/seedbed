@@ -523,11 +523,12 @@ def separated_item(target):
 ) -> Step<NodeId>"""
     block = (target / "src/parser.rt").read_text().split(signature, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"Separated::(\w+) =>", block)
-    if len(arms) != 12 or "CommaImportFromAsName" not in arms:
+    children = {"CommaImportFromAsName": "parse_import_from_as_name", "CommaDottedAsName": "parse_dotted_as_name"}
+    if len(arms) != 12 or not children.keys() <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     cases = []
     for arm in arms:
-        call = "way.parse_import_from_as_name.ensures.model" if arm == "CommaImportFromAsName" else "tt"
+        call = f"way.{children[arm]}.ensures.model" if arm in children else "tt"
         cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
     branches = native_rules.branches(cases, "which")
     paths(target, "parser", "separated_item", signature, "Separated", "Item", "item_model",
@@ -1370,15 +1371,16 @@ def dotted_alias(target):
 def import_names(target):
     loop = """(known.first_item-start.result, known.repeat_separated-sequence.result,
          known.first_item-start.ensures.model, known.repeat_separated-sequence.ensures.model, (grind default_tactic))"""
-    call = child_call("parse_import_from_as_name", dict.fromkeys(("-in_err-sequence", ""), loop))
-    evidence = {"-in_err-budget": "(grind default_tactic)"}
-    for suffix, term in call.items():
-        evidence[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
-    fn = "parse_import_from_as_names"
-    signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
-    paths(target, "parser/import", fn, signature, "ImportNames", "Names", "names_model",
-          tuple(k for k in evidence if k), ("source.now", "state.old", "state.new", "pos", "budget"),
-          recursive=True, evidence=evidence)
+    for first, model, proof in (("parse_import_from_as_name", "Names", "names_model"),
+                                ("parse_dotted_as_name", "Dotted", "dotted_names_model")):
+        call = child_call(first, dict.fromkeys(("-in_err-sequence", ""), loop))
+        evidence = {"-in_err-budget": "(grind default_tactic)"}
+        for suffix, term in call.items():
+            evidence[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
+        fn = first + "s"
+        signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
+        paths(target, "parser/import", fn, signature, "ImportNames", model, proof,
+              tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
 def lambda_param(target):

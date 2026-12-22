@@ -185,7 +185,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 24)
+        self.assertEqual(count, 25)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -212,6 +212,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_import_from_as_names.ensures.model way.from_nodes-in-ImportFromAsNames.ensures.model", proof)
         self.assertIn("way.parse_dotted_name.ensures.model way.from_node-in-DottedName.ensures.model", proof)
         self.assertIn("way.parse_dotted_as_name.ensures.model way.from_node-in-DottedAsName.ensures.model", proof)
+        self.assertIn("way.parse_dotted_as_names.ensures.model way.from_nodes-in-DottedAsNames.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)
 
@@ -255,10 +256,12 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)
         self.assertEqual(hit.count("way.value-is"), 12)
-        self.assertIn("way.in-CommaImportFromAsName.is, way.value-is, way.parse_import_from_as_name.ensures.model", hit)
-        source.write_text(original.replace("Separated::CommaImportFromAsName =>", "Separated::Other =>"))
-        with self.assertRaisesRegex(ValueError, "unexpected separated item"):
-            native_model.separated_item(self.root)
+        for arm, fn in (("CommaImportFromAsName", "parse_import_from_as_name"),
+                        ("CommaDottedAsName", "parse_dotted_as_name")):
+            self.assertIn(f"way.in-{arm}.is, way.value-is, way.{fn}.ensures.model", hit)
+            source.write_text(original.replace(f"Separated::{arm} =>", "Separated::Other =>"))
+            with self.assertRaisesRegex(ValueError, "unexpected separated item"):
+                native_model.separated_item(self.root)
 
     def test_repeat_separated_tracks_the_sequence_and_parser_through_every_exit(self):
         source = self.root / "src/parser.rt"
@@ -352,13 +355,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/import", original).split(),
                          port_runtime.erase("parser/import", source.read_text()).split())
         proof = self.lib.read_text()
-        for suffix in ("-in_err-budget", "-in_err-found", "-else-found", "-in_err-sequence", ""):
-            clause = f"parse_import_from_as_names-returns{suffix}-clause-model known = names_model"
-            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.parse_import_from_as_name-found.ensures.model" in body, suffix != "-in_err-budget")
-            self.assertNotIn(".ensures.progress", body)
-            for fact in ("first_item-start.ensures.model", "repeat_separated-sequence.ensures.model"):
-                self.assertEqual(f"known.{fact}" in body, suffix in ("-in_err-sequence", ""))
+        for first, lemma in (("parse_import_from_as_name", "names_model"), ("parse_dotted_as_name", "dotted_names_model")):
+            for suffix in ("-in_err-budget", "-in_err-found", "-else-found", "-in_err-sequence", ""):
+                clause = f"{first}s-returns{suffix}-clause-model known = {lemma}"
+                body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(f"known.{first}-found.ensures.model" in body, suffix != "-in_err-budget")
+                self.assertNotIn(".ensures.progress", body)
+                for fact in ("first_item-start.ensures.model", "repeat_separated-sequence.ensures.model"):
+                    self.assertEqual(f"known.{fact}" in body, suffix in ("-in_err-sequence", ""))
 
     def test_import_alias_uses_the_second_name_range_only_after_a_complete_as_clause(self):
         source = self.root / "src/parser/import.rt"
