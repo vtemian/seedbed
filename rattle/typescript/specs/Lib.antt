@@ -374,6 +374,7 @@ pub mod FrameDriver
 pub mod SimpleStatement
 pub mod BlockDriver
 pub mod StatementDriver
+pub mod PredictionDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
