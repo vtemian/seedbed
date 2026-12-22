@@ -1,0 +1,134 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-957d96e3a304 as dot, closed-42a00af5f58a as zero
+from ml.SeedbedPython.FunsPart023 use lex_number, lex_decimal, lex_prefixed, lex_fraction, prefix_radix, byte_at
+from ml.SeedbedPython.Types use Radix, Radix-coded
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Blanks use Native
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-prefix_radix
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.NumberBase use Prefixed, Decimal
+from Rattle.seedbed_python.specs.NumberFloat use Fraction
+from Rattle.seedbed_python.specs.NumberTail use Op, Lex
+from Rattle.seedbed_python.specs.NumberTry use c, Answer
+from Rattle.seedbed_python.specs.Numbers use base
+from Rattle.seedbed_python.specs.Projection use lexer-number-Radix as tag, optional
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, Option, Some, None, ◌⊎◌, inl, inr
+from native.List use get_elem?, get_or, get_or-eq_default
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Choice : Type 0
+Choice = Option rt.lexer-number-Radix
+
+abbrev code : Coded (Maybe Radix)
+code = Option-coded ⦃cα = Radix-coded⦄
+
+abbrev Prefix : List ℕ → ℕ → ℕ → Choice → Type 0
+Prefix xs i n v = ((n ≡ 48) × (b : ℕ) × ByteAt xs (i + 1) b × Exact-prefix_radix b v ×
+    (v ≡ base (get_or xs (i + 1) 0))) ⊎ (¬ (n ≡ 48) × (v ≡ None))
+
+abbrev Target : List ℕ → ℕ → Native → Choice → Type 0
+Target xs i r None = Decimal xs i r
+Target xs i r (Some t) = (i + 2 ≤ length xs) × Prefixed xs (i + 2) t r
+
+abbrev Body : List ℕ → ℕ → ℕ → Native → Type 0
+Body xs i n r = (v : Choice) × Prefix xs i n v ×
+    (((t : rt.lexer-number-Radix) × (v ≡ Some t) × Prefixed xs (i + 2) t r) ⊎ ((v ≡ None) × Decimal xs i r))
+
+target : (xs : List ℕ) (i n : ℕ) (r : Native) (h : Body xs i n r) → Target xs i r h.0
+target xs i n r h = elim h.2 [
+  | inl radix ↦
+      let room : i + 2 ≤ length xs = elim h.1 [
+        | inl mark ↦ grind only (mark.4, radix.1, get_or-eq_default xs 0)
+        | inr absent ↦ absurd (grind only (absent.1, radix.1))
+      ] in
+      subst (Target xs i r) (sym radix.1) (room, radix.2)
+  | inr plain ↦ subst (Target xs i r) (sym plain.0) plain.1
+]
+
+mod _ (src : Bytes) (p : Count) where
+  abbrev inc : Count → Run index_code
+  inc k = UScalar-add {ty = UScalarTy-Usize-con} p k
+
+  abbrev test : Count → Run code
+  test q = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src q) prefix_radix
+
+  abbrev prefix : Byte → Run code
+  prefix x = select code x (zero ∷ []) (bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (inc one) test)
+      (returned ⦃cα = code⦄ none)
+
+  abbrev route : Maybe Radix → Op
+  route v = elim v [
+    | none ↦ lex_decimal src p
+    | some w ↦ bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (inc two) (λ q. lex_prefixed src q w)
+  ]
+
+  abbrev first : Byte → Op
+  first x = select c x (dot ∷ []) (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (inc one) (lex_fraction src))
+      (bind ⦃cα = code⦄ ⦃cβ = c⦄ (prefix x) route)
+
+  identify : (xs : List ℕ) (i n : ℕ) (x : Byte) (v : Choice) → xs ≡ source src → i ≡ count p →
+      n ≡ byte x → i < length xs → Prefix xs i n v → Returns code (optional tag) (prefix x) v
+  unfolding ByteAt Linked
+  identify xs i n x v same pos val room h =
+      let op = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (inc one) test in
+      let path = select_eq code x (zero ∷ []) op (returned ⦃cα = code⦄ none) in
+      elim h [
+        | inr plain ↦ (none, path ∙ (grind only (val, plain.0)), plain.1)
+        | inl mark ↦
+            let eq : prefix x ≡ op = path ∙ (grind only (val, mark.0)) in
+            let a = add src p one (grind only (room, same, pos)) in
+            let b = mark.2 src a.0 same (ap (λ j. j + 1) pos ∙ a.2) in
+            let z = mark.3 b.0 b.2 in
+            (z.0, eq ∙ advance index_code code _ a.0 test a.1 ∙ advance byte_code code _ b.0 prefix_radix b.1 ∙ z.1, z.2)
+      ]
+
+  dispatch : (xs : List ℕ) (i : ℕ) (r : Native) (v : Maybe Radix) →
+      xs ≡ source src → i ≡ count p → Target xs i r (optional tag v) → Answer (route v) r
+  dispatch xs i r none same pos h = h src p same pos
+  dispatch xs i r (some w) same pos h =
+      let a = add src p two (grind only (h.0, same, pos)) in
+      let b = h.1 src a.0 w same (ap (λ j. j + 2) pos ∙ a.2) refl in
+      (b.0, advance index_code c _ a.0 (λ q. lex_prefixed src q w) a.1 ∙ b.1, b.2)
+
+abbrev pub Number : List ℕ → ℕ → Native → Type 0
+Number = Lex lex_number
+
+pub lex_number_model : (xs : List ℕ) (i : ℕ) (r : Native) →
+    (i < length xs) × (n : ℕ) × (get_elem? xs i ≡ Some n) ×
+    (((n ≡ 46) × Fraction xs (i + 1) r) ⊎ (¬ (n ≡ 46) × Body xs i n r)) → Number xs i r
+lex_number_model xs i r h src p same pos =
+    let ys = same ∙ raw src in
+    let a = item byte_code byte src p (grind only (h.0, ys, pos)) in
+    let val : h.1 ≡ byte a.0 = grind only (h.2, a.2, ys, pos) in
+    let yes_dot = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (inc src p one) (lex_fraction src) in
+    let no_dot = bind ⦃cα = code⦄ ⦃cβ = c⦄ (prefix src p a.0) (route src p) in
+    let path = advance byte_code c _ a.0 (first src p) a.1 ∙ select_eq c a.0 (dot ∷ []) yes_dot no_dot in
+    elim h.3 [
+      | inl point ↦
+          let eq : lex_number src p ≡ yes_dot = path ∙ (grind only (val, point.0)) in
+          let q = add src p one (grind only (h.0, same, pos)) in
+          let b = point.1 src q.0 same (ap (λ j. j + 1) pos ∙ q.2) in
+          (b.0, eq ∙ advance index_code c _ q.0 (lex_fraction src) q.1 ∙ b.1, b.2)
+      | inr other ↦
+          let eq : lex_number src p ≡ no_dot = path ∙ (grind only (val, other.0)) in
+          let z = other.1 in
+          let t = identify src p xs i h.1 a.0 z.0 same pos val h.0 z.1 in
+          let b = dispatch src p xs i r t.0 same pos (subst (Target xs i r) t.2 (target xs i h.1 r z)) in
+          (b.0, eq ∙ advance code c _ t.0 (route src p) t.1 ∙ b.1, b.2)
+    ]

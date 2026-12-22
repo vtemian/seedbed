@@ -950,6 +950,11 @@ digits before a float or imaginary suffix. The prefixed reader checks
 the first digit after an optional underscore, scans the remaining
 groups, and rejects an out-of-base decimal digit at its own offset.
 
+`linked/NumberStart.antt` connects `lex_number` to the extracted reader
+at every in-bounds start. A dot goes straight to the fraction reader.
+Only a leading zero triggers the radix lookup. A recognized prefix
+proves that the second byte exists before the cursor advances by two.
+
 `linked/ByteCases.antt` handles functions with a single byte input by
 checking the extracted computation directly. For each of the 256 byte
 values, `tools/native_bytes.py` supplies a candidate result. AnTT checks

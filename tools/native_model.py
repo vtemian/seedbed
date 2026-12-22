@@ -926,6 +926,28 @@ def number_base(target):
           "NumberBase", "Decimal", "lex_decimal_model", tuple(k for k in decimal if k), args, evidence=decimal)
 
 
+def number_start(target):
+    head = "known.requires, known.element-source.value, known.element-source.is"
+    prefix = """elim known.if-first-eq48.branch [
+        | inl mark ↦ inl (grind only mark.if-first-eq48.is, mark.byte_at.result, mark.byte_at.ensures.model,
+            grind only (mark.radix-is, mark.prefix_radix-radix.ensures.model),
+            grind only (mark.radix-is, mark.byte_at.ensures.value, mark.prefix_radix-radix.ensures.value))
+        | inr plain ↦ inr (grind only plain.if-first-eq48.is, grind only plain.radix-is)
+    ]"""
+    choose = """elim known.match-radix.branch [
+        | inl radix ↦ inl (radix.in-Some.field-0, radix.in-Some.is,
+            grind only (radix.value-is, radix.lex_prefixed.ensures.model))
+        | inr plain ↦ inr (plain.in-None.is, grind only (plain.value-is, plain.lex_decimal.ensures.model))
+    ]"""
+    paths(target, "lexer/number", "lex_number",
+          "pub(crate) fn lex_number(source: &[u8], start: usize) -> Result<usize, LexError>",
+          "NumberStart", "Number", "lex_number_model", ("-then-first-eq46",), ("source.now", "start"),
+          evidence={
+              "-then-first-eq46": f"({head}, inl (grind only known.if-first-eq46.is, known.lex_fraction.ensures.model))",
+              "": f"({head}, inr (grind only known.if-first-eq46.is, (known.if-first-eq48.radix, {prefix}, {choose})))",
+          })
+
+
 def xid_selection(target):
     for role in ("start", "continue"):
         function = f"xid_{role}"
@@ -2504,7 +2526,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
-               "NumberTail", "NumberTry", "NumberFloat", "NumberBase",
+               "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2625,6 +2647,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     number_tail(target)
     number_float(target)
     number_base(target)
+    number_start(target)
     native_bytes.attach(target, paths)
     native_bytes.operators(target, paths)
     utf8_bytes(target)

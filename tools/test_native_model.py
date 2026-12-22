@@ -472,6 +472,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/number", original).split(),
                          port_runtime.erase("lexer/number", linked).split())
 
+    def test_number_start_uses_the_second_byte_only_after_zero(self):
+        source = self.root / "src/lexer/number.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/number.rt").read_text()
+        source.write_text(original)
+        native_model.number_start(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        self.assertIn("ensures model { numberstart.Number source.now start result }", linked)
+        self.assertIn("lex_number-returns-then-first-eq46-clause-model known = lex_number_model", proof)
+        self.assertIn("lex_number-returns-clause-model known = lex_number_model", proof)
+        self.assertIn("elim known.if-first-eq48.branch", proof)
+        self.assertIn("elim known.match-radix.branch", proof)
+        for call in ("lex_fraction", "prefix_radix-radix", "byte_at", "lex_prefixed", "lex_decimal"):
+            self.assertIn(f"{call}.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/number", original).split(),
+                         port_runtime.erase("lexer/number", linked).split())
+
     def test_grouped_digits_cover_each_radix_and_the_failed_separator(self):
         source = self.root / "src/lexer/number.rt"
         source.parent.mkdir()
