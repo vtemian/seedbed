@@ -411,6 +411,7 @@ pub mod BindingDriver
 pub mod TypeDriver
 pub mod VariableDriver
 pub mod ReturnDriver
+pub mod ParameterDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
