@@ -197,6 +197,11 @@ private def postfixTypeErrors : List (String × Nat) :=
    ("f<(A[T)>(x)", 1005), ("f<A[(T]>(x)", 1005), ("f<A[T|]>(x)", 1110),
    ("f<A[T,B>(x)", 1005), ("f<A[,B>(x)", 1005)]
 
+private def groupedTypeInputs : List String :=
+  ["f<(+1)>(x)", "f<((+1))>(x)", "f<(-x)>(x)", "f<((-x))>(x)", "f<(-1)>+x",
+   "f<(-1)>(x)", "f<((-1n))>(x)", "f<(- /*🍐*/ .25)>(x)", "f<((await)),(yield)>(x)",
+   "f<((const)),(default),(export),(in),(#x)>(x)"]
+
 private def expressionCases : IO (Array Json) := do
   let mut cases := #[]
   let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
@@ -219,7 +224,7 @@ private def expressionCases : IO (Array Json) := do
            "new C[x in y](a in b, ...z in t)", "a?.[x in y]?.(b in c)[z in t]",
            "f?.x(a in b)`${x in y}`"]
         else
-          compositeTypeInputs ++ postfixTypeInputs ++
+          compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++
           ["x as A[]", "x satisfies A[K | L][]", "(x as A[])[i]", "f?.<A[T][]>(x)",
            "x as A | B", "(x as A) | B", "x satisfies A & B", "(x satisfies A) & B",
            "x as |A & B | C satisfies D & E", "x as A || B", "x satisfies A && B", "f?.<A | B>(x)",
@@ -336,7 +341,10 @@ private def expressionCases : IO (Array Json) := do
 
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
-  let typed := [("x as A[", 1005), ("x as A[T /*🍐*/", 1005), ("x as A[-x]", 1005),
+  let typed := [("x as T<((if))>", 1005), ("x as T<(+1)>", 1005),
+                ("f?.<(+1)>(x)", 1003), ("f?.<((-x))>(x)", 1003),
+                ("f<(-0x )>(x)", 1125), ("f<((-1__0))>(x)", 6189),
+                ("x as A[", 1005), ("x as A[T /*🍐*/", 1005), ("x as A[-x]", 1005),
                 ("x satisfies A[if]", 1005), ("f?.<A[>(x)", 1005), ("f<A[T>+x", 1005),
                 ("x as A |", 1110), ("x satisfies B & /*🍐*/;", 1110), ("f?.<A |>(x)", 1110),
                 ("f<A|>+x", 1109), ("x as", 1110), ("x satisfies +y", 1110), ("x a\\u0073 T", 1260),
@@ -544,9 +552,18 @@ private def typeCases : IO (Array Json) := do
   let postfixes := ["A[]", "A[ ][]", "A[T]", "A[][K]", "A[K][]", "A[ B[C[D]] ][ K | L & M ][]",
                     "A[-1n]", "A[|if]", "(A | B)[K][] & C[D]", "F<A[B], C[]>['p']",
                     "A /*🍐*/ [ /*π*/ ] [ /*🍐*/ 𐐀 ]", "A[\nT]", "A[\n]", "A[(-1n)]"]
+  let groups := ["T<(-1)>", "T<((-1n))>", "T<(- /*🍐*/ .25)>", "T[(-1n)]", "T[(const)]",
+                 "T<((const)),(default),(export),(in),(#x)>", "T[((private))]", "T<((T | U))>",
+                 "T<(-1n), ((number)),>", "(if)"]
   let brackets := ["A[", "A[T", "A[ /*🍐*/ ", "A[T /*🍐*/ ", "A[,B]", "A[T,U]", "A[-x]",
-                   "A[if]", "A[class]", "A[#x]", "T[(+1)]", "A[(T]"].map (·, 1005)
+                   "A[if]", "A[class]", "A[#x]", "A[(T]", "T[(+1)]", "T<(+1)>",
+                   "T[((+1))]", "T<((+1))>", "T[(-x)]", "T<(-x)>", "T<((-x))>",
+                   "T[((if))]", "T<((if))>", "T<((class))>", "T<( /*🍐*/ - #)>", "T<(-'x')>"].map (·, 1005)
   let errors := [("n\\u0075mber", 1260), ("\\u{61}ny", 1260), ("+1", 1110),
+                 ("T<(-0x )>", 1125), ("T[(-0x )]", 1125),
+                 ("T<((-1__0))>", 6189), ("T[((-1__0))]", 6189),
+                 ("T<((1__0))>", 6189), ("T[(0x )]", 1125),
+                 ("T<((£))>", 1005), ("T[(£)]", 1005),
                  ("A[T|]", 1110),
                  ("F.(", 1003), ("F. ", 1003), ("F.#x", 1003), ("F.\n#y", 1003),
                  ("F.\nx is", 1003), ("F.<<T>", 1003), ("F<...>", 1110), ("F<if>", 1005),
@@ -559,7 +576,7 @@ private def typeCases : IO (Array Json) := do
     let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
-        [("let x:", ";", root, (plain ++ dotted ++ refs ++ composites ++ postfixes).map (·, 0) ++
+        [("let x:", ";", root, (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups).map (·, 0) ++
            errors ++ missing ++ brackets),
          ("let x:", "\n[T];", root, [("A", 0)]),
          ("let x:", " /*🍐\n*/ [T];", root, [("A[]", 0)]),
@@ -569,7 +586,8 @@ private def typeCases : IO (Array Json) := do
           [("(string)", 0), ("| A & B | C", 0), ("A[][T | U]", 0)]),
          ("async function* f(){let x:", ";}", root.enter (.functionBody .asyncGenerator),
           [("((-1n))", 0), ("Box<await,yield>", 0), ("await | yield & await", 0),
-           ("F<|yield, &await>", 0), ("await[yield][]", 0), ("A[await | yield]", 0)])] do
+           ("F<|yield, &await>", 0), ("await[yield][]", 0), ("A[await | yield]", 0),
+           ("T<((await)),(yield)>", 0), ("T[(yield)][((await))]", 0)])] do
       for (input, code) in tests do
         let name := s!"type{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>
@@ -593,7 +611,7 @@ private def expressionTypeCases : IO (Array Json) := do
                  ("f<(1,T>(x)", 1005)]
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
-    let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++
+    let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++
       ["f<A[T>+x", "f<>()", "f<T,>()", "f<F<T>>(x)", "f<F<T>>x", "f<+1>(x)", "f<n\\u0075mber>+x",
        "f<\\u{61}ny>-x", "f<F<n\\u0075mber>>+x", "f<T.#x>+x", "f<T,,U>+x", "f<T U>(x)",
        "f<if>(x)", "f<T,+U>(x)", "f< foo \n bar > (x)", "f<(T>+x", "f<T, if>(x)", "f<,>+x", "f<A|>+x",
@@ -612,6 +630,13 @@ private def expressionTypeCases : IO (Array Json) := do
           ("code", toJson code), ("start", toJson p)])
         continue
       let .hit result stop tr := reply | throw (IO.userError text)
+      if groupedTypeInputs.contains text then
+        let active := root.enter (.functionBody .asyncGenerator)
+        let .hit other endPos otherTrace :=
+            Initial.eval src (Initial.run grammar src (ranks.fuel src)) active 1 probe
+          | throw (IO.userError text)
+        unless other.isSome == result.isSome && endPos == stop && otherTrace == tr do
+          throw (IO.userError s!"Async generator changed grouped type arguments in {text}")
       let args ← match result with
         | none => pure Json.null
         | some a => do

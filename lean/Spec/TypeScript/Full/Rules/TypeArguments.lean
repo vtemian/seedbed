@@ -6,17 +6,35 @@ open Initial (tok)
 
 def typeArgumentLead (ctx : Initial.Context) : TokenKind → Bool
   | .kwVoid | .kwNull | .kwThis | .kwTypeof | .kwNew | .kwTrue | .kwFalse
-  | .kwImport | .kwFunction | .leftBrace | .leftBracket | .leftParen | .less
+  | .kwImport | .kwFunction | .leftBrace | .leftBracket | .less
   | .bar | .ampersand | .stringLiteral | .numericLiteral | .bigIntLiteral
   | .star | .question | .bang | .ellipsis | .noSubstitutionTemplateLiteral
   | .templateHead => true
   | k => Initial.NameRole.ordinary.accepts k && ctx.permitsReference k
 
+def parenthesizedTypeLead (ctx : Initial.Context) : TokenKind → Bool
+  | .kwYield | .kwAwait | .rightParen | .privateIdentifier | .at
+  | .kwConst | .kwDefault | .kwExport | .kwIn => true
+  | k => typeArgumentLead ctx k
+
+def signedTypeStart {r} : Body r Unit :=
+  .look (.seq (tok .minus) .numberAhead)
+
+def groupedTypeStart {r} : Body r Unit :=
+  let inner : Body r Unit := .choice
+    (.map (fun _ => ()) (.guard (fun ctx t => parenthesizedTypeLead ctx t.kind) (.peek .normal)))
+    signedTypeStart
+  .look (.seq (tok .leftParen)
+    (.seq (.many (.attempt (tok .leftParen))) (.choice .numberAhead inner)))
+
+def typeStart {r} (first : Body r Token) : Body r Unit :=
+  .choice groupedTypeStart
+    (.choice (.map (fun _ => ()) (.guard (fun ctx t => typeArgumentLead ctx t.kind) first))
+      signedTypeStart)
+
 def typeArgumentStart : Body .type_argument Unit :=
-  let first : Body .type_argument Token := .validate (fun _ t =>
-    if t.kind == .comma then some t.span.start else none) (.peek .normal)
-  .choice (.map (fun _ => ()) (.guard (fun ctx t => typeArgumentLead ctx t.kind) first))
-    (.look (.seq (tok .minus) .numberAhead))
+  typeStart (.validate (fun _ t =>
+    if t.kind == .comma then some t.span.start else none) (.peek .normal))
 
 def typeArgument : Body .type_argument Node :=
   .tag ⟨"type", by decide⟩ (.map Prod.snd (.seq typeArgumentStart (.ref .type)))

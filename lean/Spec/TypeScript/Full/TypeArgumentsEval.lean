@@ -7,30 +7,50 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {t : Token} {tr : Derivation}
 
+theorem groupedTypeStart_hit {r : Rule}
+    (hit : eval src call ctx pos (groupedTypeStart (r := r)) = .hit () stop tr) :
+    stop = pos ∧ tr = {} := by
+  rw [groupedTypeStart, eval] at hit
+  split at hit <;> grind
+
 theorem typeArgumentStart_result :
     eval src call ctx pos typeArgumentStart =
       match scan src pos .normal ctx.mode with
       | .error d => .fail (.lexical d)
       | .ok first =>
-        if first.kind = .comma then .fail (.syntaxError first.span.start)
+        if first.kind = .leftParen then eval src call ctx pos (groupedTypeStart (r := .type_argument))
+        else if first.kind = .comma then .fail (.syntaxError first.span.start)
         else if typeArgumentLead ctx first.kind ||
             (first.kind == .minus && numberAhead src first.span.stop) then .hit () pos {}
         else .fail .miss := by
+  rw [typeArgumentStart, typeStart, eval_choice]
   cases hs : scan src pos .normal ctx.mode with
-  | error => simp [typeArgumentStart, eval, hs]
+  | error => simp [groupedTypeStart, tok, eval, hs, Failure.speculate, choiceReply]
   | ok first =>
+    by_cases hp : first.kind = .leftParen
+    · have hlead : typeArgumentLead ctx .leftParen = false := by
+        simp [typeArgumentLead, show NameRole.ordinary.accepts .leftParen = false by decide +kernel]
+      simp [hp, eval, hs, hlead, signedTypeStart, tok, Failure.speculate]
+      cases eval src call ctx pos (groupedTypeStart (r := .type_argument)) with
+      | fail reason => cases reason <;> rfl
+      | hit => rfl
+    have hg : eval src call ctx pos (groupedTypeStart (r := .type_argument)) = .fail .miss := by
+      simp [groupedTypeStart, eval, tok, hs, hp, Failure.speculate]
+    simp only [hg, choiceReply, ite_eq_right hp]
     by_cases hc : first.kind = .comma
-    · simp [typeArgumentStart, eval, hs, hc]
+    · simp [eval, hs, hc]
     by_cases hm : first.kind = .minus
     · cases hn : numberAhead src first.span.stop <;> cases hl : typeArgumentLead ctx .minus <;>
-        simp [typeArgumentStart, eval, tok, hs, hm, hn, hl] <;> rfl
+        simp [signedTypeStart, eval, tok, hs, hm, hn, hl] <;> rfl
     cases hl : typeArgumentLead ctx first.kind <;>
-      simp [typeArgumentStart, eval, tok, hs, hc, hm, hl] <;> rfl
+      simp [signedTypeStart, eval, tok, hs, hc, hm, hl] <;> rfl
 
 theorem typeArgument_hit {n : Node}
     (hit : eval src call ctx pos typeArgument = .hit n stop tr) :
     ∃ first inner, scan src pos .normal ctx.mode = .ok first ∧ first.kind ≠ .comma ∧
-      (typeArgumentLead ctx first.kind = true ∨
+      (if first.kind = .leftParen then
+        eval src call ctx pos (groupedTypeStart (r := .type_argument)) = .hit () pos {}
+      else typeArgumentLead ctx first.kind = true ∨
         first.kind = .minus ∧ numberAhead src first.span.stop = true) ∧
       call .type ctx pos = .hit n stop inner ∧
       tr = { inner with marks := ⟨.type_argument, "type", pos, stop⟩ :: inner.marks } := by
@@ -42,11 +62,16 @@ theorem typeArgument_hit {n : Node}
   · contradiction
   next first hs =>
     split at ha
-    · contradiction
-    next hne =>
+    next hp =>
+      obtain ⟨rfl, rfl⟩ := groupedTypeStart_hit ha
+      exact ⟨first, inner, hs, by simp [hp], by rw [ite_eq_left hp]; exact ha, hc, rfl⟩
+    next hp =>
       split at ha
-      next hl => cases ha; exact ⟨first, inner, hs, hne, by simpa using hl, hc, rfl⟩
       · contradiction
+      next hne =>
+        split at ha
+        next hl => cases ha; exact ⟨first, inner, hs, hne, by simpa [hp] using hl, hc, rfl⟩
+        · contradiction
 
 theorem missingTypeArgument_result {r : Rule} :
     eval src call ctx pos (missingTypeArgument (r := r)) =

@@ -31,6 +31,18 @@ private def declined (text : String) : Bool :=
 example : ["a<T>\n+x", "a<T>[x]", "a<if>(x)", "a<T"].all declined := by
   decide +kernel
 
+private def startsInGenerator (text : String) : Bool :=
+  let src := Initial.ascii text
+  let ctx := (Initial.Context.root .tsx).enter (.functionBody .asyncGenerator)
+  match Initial.eval src (Initial.run grammar src 1) ctx 0 typeArgumentStart with
+  | .hit () 0 tr => tr == {}
+  | _ => false
+
+example : ["(await)", "((yield))", "(((const)))", "( - /*a*/ 1n)", "(-0x )", "((1__0))"].all
+    startsInGenerator := by decide +kernel
+example : ["await", "yield", "((if))", "(+1)", "((-x))"].all
+    (fun s => !startsInGenerator s) := by decide +kernel
+
 private def replay (text : String) (stop : Nat) (kinds : List TokenKind) : Bool :=
   declined text &&
     match (Initial.run grammar (Initial.ascii text) 64 .expression (.root .ts) 0 :

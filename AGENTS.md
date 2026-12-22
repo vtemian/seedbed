@@ -919,6 +919,14 @@ the trace ends with the name when the next token starts on a new line.
 `typeArguments_hit` locates both delimiters and the inner range, which
 ends before any trivia on the closing angle.
 
+`Full.typeStart` uses the same lookahead for a type argument and an
+index. Inside one or more opening parentheses the next token can also
+start a parameter. This admits `(await)` and `(yield)` in an async
+generator even when the bare names would fail the argument guard.
+In `f<(-1)>(x)` the minus starts a literal type. In `f<(+1)>(x)` and
+`f<((-x))>(x)` the parser falls back to comparisons. Ordinary type
+grouping outside these lists still accepts `(if)`.
+
 `Full.typeArgumentsInExpression` tentatively reads an argument list. Only
 the outer closing angle uses the ordinary scanner. A shift or comparison
 token there makes the probe miss. The following token can commit the

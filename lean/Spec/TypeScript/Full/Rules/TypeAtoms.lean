@@ -64,18 +64,8 @@ def TypeBracket.build (ctx : Initial.Context) (head : Node) (b : TypeBracket) : 
   | none => Node.inContext ctx span .arrayType (.child head .nil)
   | some i => Node.inContext ctx span .indexedAccessType (.child head (.child i .nil))
 
-def parenthesizedTypeLead (ctx : Initial.Context) : TokenKind → Bool
-  | .rightParen | .privateIdentifier | .at | .kwConst | .kwDefault | .kwExport | .kwIn => true
-  | k => typeArgumentLead ctx k
-
 def indexTypeStart : Body .postfix_type Unit :=
-  let signed : Body .postfix_type Unit := .look (.seq (tok .minus) .numberAhead)
-  let inner : Body .postfix_type Unit := .choice
-    (.map (fun _ => ()) (.guard (fun ctx t => parenthesizedTypeLead ctx t.kind) (.peek .normal))) signed
-  let group : Body .postfix_type Unit :=
-    .look (.seq (tok .leftParen) (.seq (.many (tok .leftParen)) inner))
-  .choice group (.choice (.map (fun _ => ()) (.guard (fun ctx t =>
-    t.kind != .leftParen && typeArgumentLead ctx t.kind) (.peek .normal))) signed)
+  typeStart (.peek .normal)
 
 def typeBracketClose : Body .postfix_type Token :=
   typeClose .rightBracket .rightParen

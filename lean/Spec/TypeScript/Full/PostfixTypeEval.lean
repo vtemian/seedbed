@@ -34,7 +34,8 @@ theorem postfixTypeTail_lineBreak (hs : scan src pos .normal ctx.mode = .ok t)
 
 theorem indexTypeStart_hit (hit : eval src call ctx pos indexTypeStart = .hit () stop tr) :
     stop = pos ∧ tr = {} := by
-  rw [indexTypeStart, eval] at hit
+  unfold indexTypeStart typeStart groupedTypeStart signedTypeStart at hit
+  rw [eval] at hit
   split at hit
   · rw [eval] at hit
     split at hit
