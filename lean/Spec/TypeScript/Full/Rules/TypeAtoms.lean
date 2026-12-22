@@ -1,5 +1,5 @@
-import Spec.TypeScript.Full.Rules.Call
 import Spec.TypeScript.Full.Rules.LiteralType
+import Spec.TypeScript.Full.Rules.TypeArguments
 
 namespace Spec.TypeScript.Full
 
@@ -57,11 +57,51 @@ def postfixType : Body .postfix_type Node :=
 def typeOperator : Body .type_operator Node :=
   .tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type))
 
+inductive TypeSeries where
+  | union | intersection
+
+def TypeSeries.token : TypeSeries → TokenKind
+  | .union => .bar
+  | .intersection => .ampersand
+
+def TypeSeries.build (s : TypeSeries) (ctx : Initial.Context) (pos : Nat)
+    (lead : Option Token) (head : Node) (rest : List Node) (stop : Nat) : Node :=
+  if lead.isNone && rest.isEmpty then head
+  else
+    let span : Span := ⟨(lead.map (·.span.start)).getD head.span.start, stop⟩
+    let types : Initial.Items Node := ⟨⟨pos, stop⟩, head :: rest, false⟩
+    match s with
+    | .union => Node.inContext ctx span .unionType (.many types .nil)
+    | .intersection => Node.inContext ctx span .intersectionType (.many types .nil)
+
+def missingConstituent {r} (s : TypeSeries) : Body r Node :=
+  missingTypeAt (.guard (fun _ t =>
+    t.kind == .greater || t.kind == .comma || t.kind == .rightParen ||
+      t.kind == .bar || t.kind == s.token) (.peek .typeDelimiter))
+
+def TypeSeries.next {r} (s : TypeSeries) (member : Body r Node) : Body r (Token × Node) :=
+  .seq (tok s.token) (.cut (.choice (missingConstituent s) member))
+
+def TypeSeries.start {r} (s : TypeSeries) (first leading : Alternative r)
+    (member : Body r Node) : Body r (Option Token × Node) :=
+  .choice (.tag leading (.map (fun (t, n) => (some t, n)) (s.next member)))
+    (.tag first (.map (fun n => (none, n)) member))
+
+def TypeSeries.tail {r} (s : TypeSeries) (more : Alternative r) (member : Body r Node) : Body r Node :=
+  .tag more (.map Prod.snd (s.next member))
+
+def typeSeries {r} (s : TypeSeries) (first leading more : Alternative r)
+    (member : Body r Node) : Body r Node :=
+  .mapWithContext (fun ctx (pos, (lead, head), rest, stop) => s.build ctx pos lead head rest stop)
+    (.seq .here (.seq (s.start first leading member) (.seq (.many (s.tail more member)) .here)))
+
 def intersectionType : Body .intersection_type Node :=
-  .tag ⟨"first", by decide⟩ (.ref .type_operator)
+  typeSeries .intersection ⟨"first", by decide⟩ ⟨"leading", by decide⟩
+    ⟨"more", by decide⟩ (.ref .type_operator)
 
 def unionType : Body .union_type Node :=
-  .tag ⟨"first", by decide⟩ (.ref .intersection_type)
+  typeSeries .union ⟨"first", by decide⟩ ⟨"leading", by decide⟩
+    ⟨"more", by decide⟩ (.ref .intersection_type)
 
 def conditionalType : Body .conditional_type Node :=
   .tag ⟨"union", by decide⟩ (.ref .union_type)

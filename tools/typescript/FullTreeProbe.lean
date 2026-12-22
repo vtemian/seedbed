@@ -180,6 +180,14 @@ private def binaryPairs (assign : Bool) : IO (Array Json) := do
           ("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tails.map markJson))])
   return cases
 
+private def compositeTypeInputs : List String :=
+  ["f<|A>(x)", "f<&A>(x)", "f<A|&B>(x)", "f<A | if>(x)", "f<| &A | B, F<C & D>,>(x)",
+   "f<A | B>`x`", "f<A || B>(x)", "f<A && B>(x)", "f<A | +B>(x)", "f<A|B>+x"]
+
+private def compositeTypeErrors : List (String × Nat) :=
+  ["f<A|>(x)", "f<F<A|>>(x)", "f<A & & B>(x)", "f<A&|B>(x)", "f<A | (B |)>(x)",
+   "f<A|, B>(x)", "f<A | /*🍐*/ >(x)", "f<|>(x)", "f<&>(x)", "f<A | | B>(x)"].map (·, 1110)
+
 private def expressionCases : IO (Array Json) := do
   let mut cases := #[]
   let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
@@ -191,7 +199,8 @@ private def expressionCases : IO (Array Json) := do
     for loop in [false, true] do
       let pairs := if loop || ext == "d.ts" then [] else typedPairs
       let texts := if loop then
-          ["x as T", "x satisfies F<T>", "x as T ? y in xs : z", "{a:x as T in xs}",
+          ["x as A | B", "f<A & B>(x in xs)",
+           "x as T", "x satisfies F<T>", "x as T ? y in xs : z", "{a:x as T in xs}",
            "(x satisfies T in xs)", "a ? b in c : (d in e)", "(a in b), x ? y : z",
            "a ? b ? c in d : e in f : g",
            "a = b ? c in d : e", "[x, , ...y]", "[(x in y), ... (a in b)]",
@@ -201,7 +210,10 @@ private def expressionCases : IO (Array Json) := do
            "new C[x in y](a in b, ...z in t)", "a?.[x in y]?.(b in c)[z in t]",
            "f?.x(a in b)`${x in y}`"]
         else
-          ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
+          compositeTypeInputs ++
+          ["x as A | B", "(x as A) | B", "x satisfies A & B", "(x satisfies A) & B",
+           "x as |A & B | C satisfies D & E", "x as A || B", "x satisfies A && B", "f?.<A | B>(x)",
+           "(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "x as const", "x as T as U", "x as T satisfies U", "x satisfies T as U",
            "x satisfies T satisfies U", "x as T ** y ** z", "x + y as T * z",
            "x as T + y * z << a", "x as T >> y ** z + w", "x as T ** -y", "x as T in xs",
@@ -314,7 +326,8 @@ private def expressionCases : IO (Array Json) := do
 
 private def expressionErrors : IO (Array Json) := do
   let mut cases := #[]
-  let typed := [("x as", 1110), ("x satisfies +y", 1110), ("x a\\u0073 T", 1260),
+  let typed := [("x as A |", 1110), ("x satisfies B & /*🍐*/;", 1110), ("f?.<A |>(x)", 1110),
+                ("f<A|>+x", 1109), ("x as", 1110), ("x satisfies +y", 1110), ("x a\\u0073 T", 1260),
                 ("x sat\\u0069sfies U", 1260), ("x as F<,>", 1110), ("x satisfies F<T", 1005),
                 ("x as T.#x", 1003), ("x as n\\u0075mber", 1260), ("x as T **", 1109),
                 ("x satisfies number +", 1109), ("x as 0 + /*🍐*/ ;", 1109),
@@ -362,7 +375,8 @@ private def expressionErrors : IO (Array Json) := do
          ("<>x", 1110), ("<F<,>>x", 1110), ("<T", 1005), ("<T /*🍐*/ x", 1005), ("<(T>x", 1005),
          ("<n\\u0075mber>x", 1260), ("<T.#x>x", 1003), ("<T>/x", 1161), ("<0x >x", 1125), ("<T>'x", 1002)]
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
-        members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed do
+        members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed ++
+        compositeTypeErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
@@ -510,6 +524,11 @@ private def typeCases : IO (Array Json) := do
                "A /*🍐*/ . /*π*/ 𐐀.B", "T.<U>", "A.B. /*π*/ <C.D,>", "F.\nA.B<X. /*π*/ <U>,V,>",
                "F\n.<U>", "F<>", "F<  >", "F<T,>", "F<T /*π*/, -1, -2n,>", "A<B<C<D>>>",
                "Box<type,as,number.X<T>>", "(F< (this), (string), null >)", "T\u0085<U>"]
+  let composites := ["|A", "&A", "|&A", "| & A & B | & C", "A | if", "A & B | C & D",
+                     "A | B | C", "A & B & C", "(A | B) & (C | D)", "A /*🍐*/\n | /*π*/ & 𐐀 \n& B",
+                     "F<|A & B, C | &D,>", "(A & B) | -1n | true"]
+  let missing := ["|", "&", "A |", "A & /*🍐*/ ", "&|A", "A | | B", "A & & B", "A & | B",
+                  "(A |)", "F<A |,B>", "F<A &>"].map (·, 1110)
   let errors := [("n\\u0075mber", 1260), ("\\u{61}ny", 1260), ("+1", 1110),
                  ("F.(", 1003), ("F. ", 1003), ("F.#x", 1003), ("F.\n#y", 1003),
                  ("F.\nx is", 1003), ("F.<<T>", 1003), ("F<...>", 1110), ("F<if>", 1005),
@@ -522,12 +541,13 @@ private def typeCases : IO (Array Json) := do
     let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
-        [("let x:", ";", root, (plain ++ dotted ++ refs).map (·, 0) ++ errors),
+        [("let x:", ";", root, (plain ++ dotted ++ refs ++ composites).map (·, 0) ++ errors ++ missing),
          ("let x:", if ext == "tsx" then "\n<U/>;" else "\n<U>x;", root, [("F", 0), ("F.", 0)]),
          ("let x:", "=v;", root, [("F<A<B<C>>>", 0)]),
-         ("for(let x:", ";;);", root.enter .disallowIn, [("(string)", 0)]),
+         ("for(let x:", ";;);", root.enter .disallowIn, [("(string)", 0), ("| A & B | C", 0)]),
          ("async function* f(){let x:", ";}", root.enter (.functionBody .asyncGenerator),
-          [("((-1n))", 0), ("Box<await,yield>", 0)])] do
+          [("((-1n))", 0), ("Box<await,yield>", 0), ("await | yield & await", 0),
+           ("F<|yield, &await>", 0)])] do
       for (input, code) in tests do
         let name := s!"type{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>
@@ -551,14 +571,14 @@ private def expressionTypeCases : IO (Array Json) := do
                  ("f<(1,T>(x)", 1005)]
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
-    let inputs := tails.map ("f<T>" ++ ·) ++
+    let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++
       ["f<>()", "f<T,>()", "f<F<T>>(x)", "f<F<T>>x", "f<+1>(x)", "f<n\\u0075mber>+x",
        "f<\\u{61}ny>-x", "f<F<n\\u0075mber>>+x", "f<T.#x>+x", "f<T,,U>+x", "f<T U>(x)",
-       "f<if>(x)", "f<T,+U>(x)", "f< foo \n bar > (x)", "f<(T>+x", "f<T, if>(x)", "f<,>+x",
+       "f<if>(x)", "f<T,+U>(x)", "f< foo \n bar > (x)", "f<(T>+x", "f<T, if>(x)", "f<,>+x", "f<A|>+x",
        "f<n\\u0075mber.X>(x)", "f<F.n\\u0075mber>(x)", "f<\\u{61}ny.X>(x)",
        "f /*🍐*/ < /*π*/ T, A.B<(-1n)>,   > (x)", "f\n<T> (x)", "for (f<T> in y);",
        if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
-    for (text, code) in inputs.map (·, 0) ++ errors do
+    for (text, code) in inputs.map (·, 0) ++ errors ++ compositeTypeErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"

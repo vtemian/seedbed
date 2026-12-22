@@ -150,13 +150,13 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 256 alternatives.
+`Spec.TypeScript.Full.grammar` defines 260 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments, angle assertions, `as`, `satisfies`
+qualified references, nested type arguments, intersections, unions, angle assertions, `as`, `satisfies`
 and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -859,9 +859,8 @@ in the tagged fragments. An untagged template inside a substitution
 still reports its own escape errors. A tag can follow a line break,
 another template, a call or a type argument list.
 
-`Full.typeRule` clears the enclosing await and yield flags. The precedence
-rules currently pass a single primary type through each level. The
-eleven primitive keywords produce leaves. Ten of them defer to a
+`Full.typeRule` clears the enclosing await and yield flags. The eleven
+primitive keywords produce leaves. Ten of them defer to a
 qualified name when a dot follows, even across trivia. That decision
 precedes TS1260 for escaped syntax keywords. `void` always stays a
 keyword. `this` produces a `ThisType` leaf. Each literal type contains
@@ -877,6 +876,22 @@ and at most one following scan. Outside diagnostic lookahead,
 identifies the signed literal's two tokens and exact child, or the
 miss or lexical error after the minus. `parenthesizedType_hit` gives
 both directions of the grouping rule, including the inner trace.
+
+`Full.typeSeries` groups intersections more tightly than unions.
+Each level produces one flat list. A leading separator creates a
+list even for one member. `TypeSeries.build_singleton` proves that
+the result equals its first member exactly when no separator occurred.
+The list starts before leading trivia. The node starts at the first
+separator or the first member. The `leading` mark includes the first
+member in place of a `first` mark. Each `more` mark starts before the
+next separator's trivia and includes the following member.
+
+In `f<A |>(x)` the type argument probe can insert a missing member
+at the closing angle. The strict replay reports TS1110 there.
+`missingConstituent_strict` excludes this insertion outside the probe.
+In `f<A | B>+x` the plus vetoes the type arguments. The ordinary
+expression keeps the bitwise operator. A doubled `||` or `&&` stays
+one token in either context.
 
 `Full.entityName` folds each dotted name into a `QualifiedName` with
 the preceding name on the left. A terminal dot before `<` has its own
@@ -1116,7 +1131,7 @@ of `**` still recurses through exponentiation.
 The comparison tests both orders with all 25 expression operators
 in both dialects. A literal type keeps `<` and `<<` available after
 the type. Parenthesize the assertion before `&` and `|` to keep
-those operators outside the type. The ungrouped forms need the
+those operators outside the type. The ungrouped forms use the
 intersection and union rules.
 
 `Full.expression` clears decorator context and folds commas to the left.

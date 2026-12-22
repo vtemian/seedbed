@@ -59,14 +59,15 @@ theorem missingTypeArgument_result {r : Rule} :
             .hit (Node.reference ctx name none pos) pos {}
           else .fail .miss
       else .fail .miss := by
+  unfold missingTypeArgument missingTypeAt
   cases hp : ctx.flags.typeProbe with
-  | false => simp [missingTypeArgument, eval, hp]
+  | false => simp [eval, hp]
   | true =>
     cases hs : scan src pos .normal ctx.mode with
-    | error => simp [missingTypeArgument, nextKind, eval, hp, hs]
+    | error => simp [nextKind, eval, hp, hs]
     | ok first =>
       by_cases hk : first.kind = .comma <;>
-        simp [missingTypeArgument, nextKind, eval, hp, hs, hk, Derivation.append]
+        simp [nextKind, eval, hp, hs, hk, Derivation.append]
 
 theorem typeListItem_strict {r : Rule} (noProbe : ctx.flags.typeProbe = false) :
     eval src call ctx pos (typeListItem (r := r)) = call .type_argument ctx pos := by

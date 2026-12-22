@@ -21,12 +21,15 @@ def typeArgumentStart : Body .type_argument Unit :=
 def typeArgument : Body .type_argument Node :=
   .tag ⟨"type", by decide⟩ (.map Prod.snd (.seq typeArgumentStart (.ref .type)))
 
-def missingTypeArgument {r : Rule} : Body r Node :=
+def missingTypeAt {r : Rule} (boundary : Body r Token) : Body r Node :=
   let probe : Body r Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
   .map (fun (ctx, pos, _) =>
     let name := Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)
     Node.reference ctx name none pos)
-    (.seq probe (.seq .here (nextKind .comma)))
+    (.seq probe (.seq .here boundary))
+
+def missingTypeArgument {r : Rule} : Body r Node :=
+  missingTypeAt (nextKind .comma)
 
 def typeListItem {r : Rule} : Body r Node :=
   .choice missingTypeArgument (.ref .type_argument)

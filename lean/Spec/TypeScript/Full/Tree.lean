@@ -47,6 +47,7 @@ inductive Kind where
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType
   | typeReference | qualifiedName
+  | unionType | intersectionType
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
@@ -111,6 +112,7 @@ def Kind.layout : Kind → List Slot
   | .literalType => [.child "literal"]
   | .parenthesizedType => [.child "type"]
   | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
+  | .unionType | .intersectionType => [.many "types"]
   | .qualifiedName => [.child "left", .child "right"]
   | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]

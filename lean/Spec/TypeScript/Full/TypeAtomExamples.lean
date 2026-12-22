@@ -33,6 +33,20 @@ example : (match parse "-1n" with
       tr.marks.contains ⟨.literal_type, "negative_bigint", 0, 3⟩
     | _ => false) = true := by decide +kernel
 
+example : (match parse " | A & B | C" with
+    | .hit (.mk span .unionType (.many types .nil) _) 12 tr =>
+      span == ⟨1, 12⟩ && types.span == ⟨0, 12⟩ && !types.trailingComma &&
+      types.values.map Node.kind == [.intersectionType, .typeReference] &&
+      tr.marks.contains ⟨.union_type, "leading", 0, 8⟩ &&
+      tr.marks.contains ⟨.intersection_type, "more", 4, 8⟩ &&
+      tr.marks.contains ⟨.union_type, "more", 8, 12⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "|&A" with
+    | .hit n 3 _ => n.preorder.map Node.kind ==
+      [.unionType, .intersectionType, .typeReference, .identifier]
+    | _ => false) = true := by decide +kernel
+
 private def errorAt (text : String) (pos : Nat) : Bool :=
   match parse text with
   | .fail (.syntaxError p) => p == pos
@@ -40,5 +54,7 @@ private def errorAt (text : String) (pos : Nat) : Bool :=
 
 example : errorAt "  n\\u0075mber" 2 := by decide +kernel
 example : errorAt "+1" 0 := by decide +kernel
+example : errorAt "A & | B" 4 := by decide +kernel
+example : errorAt "A | B | " 7 := by decide +kernel
 
 end Spec.TypeScript.Full.TypeAtomExamples

@@ -157,8 +157,8 @@ infer_type.constraint	ts,tsx	46	pending	-
 infer_type.parameter	ts,tsx	46	pending	-
 initializer.equal	ts,tsx	24	full	normal.equal,cut:assignment_expression
 intersection_type.first	ts,tsx	46	full	type_operator
-intersection_type.leading	ts,tsx	46	pending	-
-intersection_type.more	ts,tsx	46	pending	-
+intersection_type.leading	ts,tsx	46	full	normal.ampersand,cut:guard:typeDelimiter.peek,cut:type_operator
+intersection_type.more	ts,tsx	46	full	many:normal.ampersand,many:cut:guard:typeDelimiter.peek,many:cut:type_operator
 jsx_attribute.expression	tsx	62	initial	jsxTag.propertyName,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
 jsx_attribute_string.double	tsx	14	lexical	-
 jsx_attribute_string.single	tsx	14	lexical	-
@@ -552,8 +552,8 @@ unary_expression.void	ts,tsx	29	full	normal.kwVoid,cut:unary_expression
 unicode_escape.braced	ts,tsx	8	lexical	-
 unicode_escape.fixed	ts,tsx	8	lexical	-
 union_type.first	ts,tsx	46	full	intersection_type
-union_type.leading	ts,tsx	46	pending	-
-union_type.more	ts,tsx	46	pending	-
+union_type.leading	ts,tsx	46	full	normal.bar,cut:guard:typeDelimiter.peek,cut:intersection_type
+union_type.more	ts,tsx	46	full	many:normal.bar,many:cut:guard:typeDelimiter.peek,many:cut:intersection_type
 update_expression.operand	ts,tsx	29	full	left_hand_side
 update_expression.post_decrement	ts,tsx	29	full	guard:normal.decrement
 update_expression.post_increment	ts,tsx	29	full	guard:normal.increment

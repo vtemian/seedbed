@@ -608,8 +608,6 @@ for (const { name, text, context, tree, trace, marks } of yieldChains) {
 }
 assert.equal(missingChains.size, 0, `Missing yield chains for ${[...missingChains].join(', ')}`)
 
-const typeSteps = ['type.conditional', 'conditional_type.union', 'union_type.first',
-  'intersection_type.first', 'type_operator.postfix', 'postfix_type.primary']
 const typeKeywords = ['any', 'unknown', 'string', 'number', 'bigint', 'symbol', 'boolean',
   'undefined', 'never', 'object', 'void']
 const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 'regex')
@@ -620,6 +618,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
+  'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start, error } of types) {
@@ -676,7 +675,28 @@ function typeMarks(file, view, node, cover = () => {}) {
       if (!hash) range('property_identifier.name', n.pos, n.end)
     }
   }
+  function members(n, kind, rule, visitMember) {
+    const parts = n.kind === kind ? n.types : [n]
+    if (n.kind === kind) {
+      assert.deepEqual([parts.pos, parts.end, parts.hasTrailingComma], [n.pos, n.end, false], text)
+      assert.ok(parts.length > 1 || (parts.length === 1 && parts[0].pos > n.pos), text)
+    }
+    let start = n.pos
+    for (const [i, part] of parts.entries()) {
+      const label = i ? '.more' : part.pos === start ? '.first' : '.leading'
+      range(rule + label, start, part.end)
+      visitMember(part)
+      start = part.end
+    }
+    assert.equal(start, n.end, text)
+  }
   function visit(n) {
+    range('type.conditional', n.pos, n.end)
+    range('conditional_type.union', n.pos, n.end)
+    members(n, k.UnionType, 'union_type', part =>
+      members(part, k.IntersectionType, 'intersection_type', visitOperator))
+  }
+  function visitOperator(n) {
     function mark(id) {
       range(id, n.pos, n.end)
     }
@@ -685,7 +705,8 @@ function typeMarks(file, view, node, cover = () => {}) {
       mark(rule + '.' + label)
       cover(label)
     }
-    typeSteps.forEach(mark)
+    mark('type_operator.postfix')
+    mark('postfix_type.primary')
     if (ts.isTypeReferenceNode(n)) {
       mark('primary_type.reference')
       const dot = n.getChildren(file).find(child => child.kind === k.DotToken)
@@ -728,7 +749,7 @@ const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
   ['f<T,,U>+x', [[1109, 4]]], ['f<T U>(x)', [[1005, 4]]], ['f<(T>+x', [[1005, 7]]],
   ['f<if>(x)', [[1109, 2], [1005, 4], [1005, 8]]], ['f<T, if>(x)', [[1109, 5], [1005, 7], [1005, 11]]],
-  ['f<,>+x', [[1109, 2], [1109, 3]]],
+  ['f<,>+x', [[1109, 2], [1109, 3]]], ['f<A|>+x', [[1109, 4]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)
