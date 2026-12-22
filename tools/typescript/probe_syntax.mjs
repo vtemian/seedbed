@@ -32,10 +32,12 @@ import { predicateCases } from './cases_predicate.mjs'
 import { indexCases } from './cases_index.mjs'
 import { typeOperatorCases } from './cases_typeOperator.mjs'
 import { placementCases } from './cases_placement.mjs'
+import { ambientCases } from './cases_ambient.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...ambientCases,
   ...placementCases,
   ...typeOperatorCases,
   ...indexCases,

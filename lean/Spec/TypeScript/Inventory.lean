@@ -467,9 +467,8 @@ def Rule.alts : Rule → List Entry
   | .import_argument => group 70 .both ["module", "type", "call_type", "arity", "spread"]
   | .attribute_check => group 70 .both
     ["string", "count", "key", "mode", "type_only", "value_only", "obsolete"]
-  | .ambient_check => group 70 .both
-    ["declare", "implementation", "statement", "initializer", "constant", "redundant",
-     "assignment"]
+  | .ambient_check => group 70 .ts ["declare"] ++
+    group 70 .both ["implementation", "statement", "initializer", "constant", "redundant", "assignment"]
   | .ambient_module_check => group 70 .both
     ["quoted", "global", "augmentation", "relative", "nested", "exported", "pattern",
      "relative_reference", "augmentation_import", "augmentation_export"]

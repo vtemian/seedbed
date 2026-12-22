@@ -1,7 +1,14 @@
 const jsx = ['tsx']
-const restricted = ['mts', 'cts', 'd.mts', 'd.cts']
+const restricted = ['mts', 'cts']
+const declared = ['d.mts', 'd.cts']
 
 export const dialectCases = [
+  ['angle_check.assertion', 7059, 'type X = { [<number>1]: T };', '<number>1',
+    'type X = { [1 as number]: T };', declared],
+  ['angle_check.arrow', 7060, 'type X = { [<T>(x: T) => x]: Y };', [13, 14],
+    'type X = { [<T,>(x: T) => x]: Y };', declared],
+  ['angle_check.arrow', 7060, 'type X = { [<T = number>(x: T) => x]: Y };', 'T = number',
+    'type X = { [<T extends number = number>(x: T) => x]: Y };', declared],
   ['angle_check.assertion', 7059, 'const x = <number>1;', '<number>1',
     'const x = 1 as number;', restricted],
   ['angle_check.arrow', 7060, 'const f = <T>(x: T) => x;', [11, 12],
