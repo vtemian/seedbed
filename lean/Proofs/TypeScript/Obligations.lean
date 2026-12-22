@@ -415,6 +415,8 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.terminal⟩,
    ⟨none, `seedbed_typescript.parser.dispatch.parse_rule_spec, `Proofs.TypeScript.Parser.Dispatch,
     `seedbed_typescript.coverage.parse_rule⟩,
+   ⟨none, `seedbed_typescript.parser.dispatch.parse_negative_spec, `Proofs.TypeScript.Parser.StageNegative,
+    `seedbed_typescript.coverage.parse_negative⟩,
    ⟨none, `seedbed_typescript.parser.Parser.parser_empty_spec, `Proofs.TypeScript.Parser.State,
     `seedbed_typescript.coverage.parser_empty⟩,
    ⟨none, `seedbed_typescript.parser.Parser.parser_node_spec, `Proofs.TypeScript.Parser.State,
