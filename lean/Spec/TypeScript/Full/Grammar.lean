@@ -15,6 +15,7 @@ import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.ExportAssignment
 import Spec.TypeScript.Full.Rules.ExportDeclaration
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.FunctionBody
 import Spec.TypeScript.Full.Rules.ImportAttributes
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.Rules.ImportDeclaration
@@ -120,6 +121,7 @@ def grammar : Grammar Value
   | .statement_list_item => some statementListItem
   | .statement_list => some statementList
   | .block => some block
+  | .function_body => some functionBody
   | .module_block => some moduleBlock
   | .module_declaration => some moduleDeclaration
   | .namespace_body => some namespaceBody
@@ -313,6 +315,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .function_body => 1
     | .arrow_function => 2
     | .concise_body => 18
     | .single_parameter | .parenthesized_head | .generic_arrow_head | .return_annotation => 1
