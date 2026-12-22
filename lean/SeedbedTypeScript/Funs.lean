@@ -639,7 +639,7 @@ def trace.Trace.empty : Result trace.Trace := do
   ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 108:4-114:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 111:4-117:5
     Visibility: public -/
 def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
   let t ← trace.Trace.empty
@@ -896,7 +896,7 @@ def tree.Arena.push
     ok (core.result.Result.Err error.ParseError.TooLarge, self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 116:4-119:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 119:4-122:5
     Visibility: public -/
 def parser.Parser.node
   (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
@@ -6435,7 +6435,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::parser::terminal]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 41:0-62:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 44:0-65:1
     Visibility: public -/
 def parser.terminal
   (src : Slice Std.U8) (log : trace.Trace) (pos : Std.Usize)
@@ -6470,7 +6470,7 @@ def parser.terminal
     ok (core.result.Result.Err (error.ParseError.Lexical e), log)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::take]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 121:4-129:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 124:4-132:5 -/
 def parser.Parser.take
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (goal : token.Goal) (kind : token.TokenKind) :
@@ -6982,7 +6982,7 @@ def name_role.NameRole.accepts
   | name_role.NameRole.GenericType => name_role.generic_type kind
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident_as]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 131:4-142:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 134:4-145:5 -/
 def parser.Parser.ident_as
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (role : name_role.NameRole) :
@@ -7010,7 +7010,7 @@ def parser.Parser.ident_as
     ok (core.result.Result.Err (error.ParseError.Lexical e), self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 144:4-146:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 147:4-149:5
     Visibility: public -/
 def parser.Parser.ident
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize) :
@@ -7019,7 +7019,7 @@ def parser.Parser.ident
   parser.Parser.ident_as self src pos name_role.NameRole.Ordinary
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 80:4-97:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 83:4-100:5 -/
 def parser.Delimited.single
   (left : text.Span) (right : text.Span) (stop : Std.Usize)
   (item : tree.NodeId) (trailing_comma : Bool) :
@@ -7048,7 +7048,7 @@ def trace.Trace.rewind
   else ok self
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::finish]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 148:4-153:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 151:4-156:5 -/
 def parser.Parser.finish
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -7074,7 +7074,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::parser::look_same_line]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 31:0-39:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 34:0-42:1
     Visibility: public -/
 def parser.look_same_line
   (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode)
@@ -7557,7 +7557,7 @@ def parser.postfix.property
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::attempt]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 155:4-161:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 158:4-164:5 -/
 def parser.Parser.attempt
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -9302,6 +9302,1102 @@ def parser.binary.Level.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.binary.Level.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::parser::dispatch::node_result]:
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 18:0-23:1 -/
+def parser.dispatch.node_result
+  (result : core.result.Result parser.full.Parsed error.ParseError) :
+  Result (core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+  := do
+  match result with
+  | core.result.Result.Ok node =>
+    ok (core.result.Result.Ok (parser.dispatch.Value.Node node))
+  | core.result.Result.Err error =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse error))
+
+/-- [seedbed_typescript::parser::dispatch::unavailable]:
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 25:0-31:1 -/
+def parser.dispatch.unavailable
+  (rule : parser.rule.Rule) (depth : Std.Usize) :
+  Result (core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+  := do
+  if depth = 0#usize
+  then
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      error.ParseError.Exhausted))
+  else ok (core.result.Result.Err (parser.dispatch.StageError.Pending rule))
+
+/-- [seedbed_typescript::parser::primary::permits_reference]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 7:0-10:1 -/
+def parser.primary.permits_reference
+  (ctx : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
+  let b ←
+    if ctx.await_context
+    then
+      do
+      let b1 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+          token.TokenKind.KwAwait
+      if b1
+      then ok true
+      else
+        if ctx.yield_context
+        then
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+            token.TokenKind.KwYield
+        else ok false
+    else
+      if ctx.yield_context
+      then
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+          token.TokenKind.KwYield
+      else ok false
+  ok (¬ b)
+
+/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 87:4-98:5
+    Visibility: public -/
+def parser.full.Parser.push
+  (self : parser.full.Parser) (node : parser.full.Node) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  let index := alloc.vec.Vec.len self.nodes
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from index
+  match r with
+  | core.result.Result.Ok _ =>
+    let v ← alloc.vec.Vec.push self.nodes node
+    ok (core.result.Result.Ok { id := index, span := node.span },
+      { self with nodes := v })
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err error.ParseError.TooLarge, self)
+
+/-- [seedbed_typescript::parser::primary::name]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 12:0-39:1 -/
+def parser.primary.name
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (role : name_role.NameRole)
+  (reference : Bool) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let r ← scanner.scan src request.pos token.Goal.Normal state.mode
+    match r with
+    | core.result.Result.Ok item =>
+      let b ← name_role.NameRole.accepts role item.kind
+      if b
+      then
+        if reference
+        then
+          let b1 ← parser.primary.permits_reference request.context item.kind
+          if b1
+          then
+            let (r1, t) ← trace.Trace.push state.log item
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue _ =>
+              parser.full.Parser.push { state with log := t }
+                {
+                  span := item.span,
+                  context := request.context,
+                  kind := parser.full.Kind.Identifier
+                }
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r2 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  parser.full.Parsed (core.convert.FromSame error.ParseError)
+                  residual
+              ok (r2, { state with log := t })
+          else ok (core.result.Result.Err error.ParseError.Miss, state)
+        else
+          let (r1, t) ← trace.Trace.push state.log item
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            parser.full.Parser.push { state with log := t }
+              {
+                span := item.span,
+                context := request.context,
+                kind := parser.full.Kind.Identifier
+              }
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r2 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                parser.full.Parsed (core.convert.FromSame error.ParseError)
+                residual
+            ok (r2, { state with log := t })
+      else ok (core.result.Result.Err error.ParseError.Miss, state)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::primary::parse_label_identifier]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 65:0-71:1
+    Visibility: public -/
+def parser.primary.parse_label_identifier
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.name src state request name_role.NameRole.Ordinary true
+
+/-- [seedbed_typescript::parser::primary::parse_identifier_reference]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 57:0-63:1
+    Visibility: public -/
+def parser.primary.parse_identifier_reference
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.name src state request name_role.NameRole.Ordinary true
+
+/-- [seedbed_typescript::parser::primary::parse_property_identifier]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 49:0-55:1
+    Visibility: public -/
+def parser.primary.parse_property_identifier
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.name src state request name_role.NameRole.Property false
+
+/-- [seedbed_typescript::parser::primary::parse_binding_identifier]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 41:0-47:1
+    Visibility: public -/
+def parser.primary.parse_binding_identifier
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.name src state request name_role.NameRole.Ordinary false
+
+/-- [seedbed_typescript::parser::dispatch::parse_rule]:
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 33:0-59:1
+    Visibility: public -/
+def parser.dispatch.parse_rule
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (rule : parser.rule.Rule) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  match rule with
+  | parser.rule.Rule.Node nr =>
+    match nr with
+    | parser.rule.NodeRule.AccessorSignature =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Additive =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AmbientModule =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Annotation =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Argument =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ArrayBindingPattern =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ArrayElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ArrayLiteral =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ArrowFunction =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AssertClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AssertsPredicate =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AssignmentExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AssignmentOperator =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AsyncArrowHead =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AttributeEntry =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AutoAccessor =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AwaitExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.AwaitUsingDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BindingElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BindingIdentifier =>
+      let (r, state1) ←
+        parser.primary.parse_binding_identifier src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
+    | parser.rule.NodeRule.BindingName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BindingProperty =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BitwiseAnd =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BitwiseOr =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BitwiseXor =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Block =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.BreakStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.CallSignature =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.CaseBlock =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.CaseClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.CatchClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ClassDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ClassElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ClassExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ComputedName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ConciseBody =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ConditionalExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ConditionalType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ConstructorDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ConstructorType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ContinueStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.DebuggerStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Declaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.DeclarationList =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Decorator =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.DecoratorExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.DefaultClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.DefiniteAssignment =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.DoStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ElementAccess =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.EmptyStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.EntityName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.EnumDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.EnumMember =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Equality =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExponentiationExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExportAssignment =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExportClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExportDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExportDefault =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExportSpecifier =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExportedDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Expression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExpressionStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ExternalModuleReference =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.FinallyClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ForBinding =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ForInit =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ForStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.FunctionBody =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.FunctionDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.FunctionExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.FunctionType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.GetAccessor =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.GlobalAugmentation =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.HeritageClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.HeritageElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.IdentifierOrKeyword =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.IdentifierReference =>
+      let (r, state1) ←
+        parser.primary.parse_identifier_reference src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
+    | parser.rule.NodeRule.IfStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportAttributes =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportClause =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportEqualsDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportHead =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportSpecifier =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportTypeAttributes =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ImportTypeBody =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.IndexSignature =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.InferType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Initializer =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.InterfaceDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.IntersectionType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.IterationStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocAllType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocFunctionType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocNamepathType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocNonNullableType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocParameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocParameterType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsdocQuestionType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxAttribute =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxAttributeName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxAttributeValue =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxAttributes =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxChild =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxClosingElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxClosingFragment =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxFragment =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxMemberName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxNamespacedName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxOpeningElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxOpeningFragment =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxSelfClosingElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxSpreadAttribute =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxSpreadChild =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.JsxTagName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.KeywordType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.LabelIdentifier =>
+      let (r, state1) ←
+        parser.primary.parse_label_identifier src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
+    | parser.rule.NodeRule.LabelledStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.LeftHandSide =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Literal =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.LiteralType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.LogicalAnd =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.LogicalOr =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.MappedType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.MappedTypeParameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.MemberExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.MetaProperty =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.MethodDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Modifier =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ModuleAttributes =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ModuleBlock =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ModuleDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ModuleExportName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ModuleReference =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ModuleSpecifier =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Multiplicative =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamedBindings =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamedExports =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamedImports =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamedSignature =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamedTupleMember =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamespaceBody =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamespaceExport =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamespaceExportDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamespaceImport =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NamespaceSegment =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.NewExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ObjectBindingPattern =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ObjectLiteral =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.OptionalModifier =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.OptionalType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Parameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ParenthesizedType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PostfixType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PrimaryExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PrimaryType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PrivateName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Property =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PropertyAccess =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PropertyDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.PropertyIdentifier =>
+      let (r, state1) ←
+        parser.primary.parse_property_identifier src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
+    | parser.rule.NodeRule.PropertyName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.QualifiedName =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ReadonlyModifier =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Relational =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Remap =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.RestBinding =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.RestParameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.RestType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ReturnAnnotation =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ReturnStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SemicolonElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SetAccessor =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Shift =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SignatureReturn =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SingleParameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SpreadElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Statement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.StatementListItem =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.StaticBlock =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SuperExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SuperKeyword =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.SwitchStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TaggedTemplate =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TaggedTemplateSpan =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TemplateExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TemplateLiteralType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TemplateSpan =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TemplateTypeSpan =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ThisExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ThisParameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ThisType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.ThrowStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TryStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TupleElement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TupleElementType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TupleType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.Type =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeAliasBody =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeAliasDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeArgument =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeAssertion =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeLiteral =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeMember =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeOperator =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeOrPredicate =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeParameter =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypePredicate =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeQuery =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.TypeReference =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.UnaryExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.UnionType =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.UpdateExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.UsingDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.VariableDeclaration =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.VariableStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.WhileStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.WithStatement =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+    | parser.rule.NodeRule.YieldExpression =>
+      let r ← parser.dispatch.unavailable rule request.depth
+      ok (r, state)
+  | parser.rule.Rule.Items _ =>
+    let r ← parser.dispatch.unavailable rule request.depth
+    ok (r, state)
+  | parser.rule.Rule.Delimited _ =>
+    let r ← parser.dispatch.unavailable rule request.depth
+    ok (r, state)
+  | parser.rule.Rule.Terminator _ =>
+    let r ← parser.dispatch.unavailable rule request.depth
+    ok (r, state)
+  | parser.rule.Rule.Access _ =>
+    let r ← parser.dispatch.unavailable rule request.depth
+    ok (r, state)
+  | parser.rule.Rule.Chain _ =>
+    let r ← parser.dispatch.unavailable rule request.depth
+    ok (r, state)
+
+/-- [seedbed_typescript::parser::dispatch::parse_optional]:
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 61:0-72:1
+    Visibility: public -/
+def parser.dispatch.parse_optional
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (rule : parser.rule.Rule) :
+  Result ((core.result.Result (Option parser.dispatch.Value)
+    parser.dispatch.StageError) × parser.full.Parser)
+  := do
+  let (r, state1) ← parser.dispatch.parse_rule src state request rule
+  match r with
+  | core.result.Result.Ok value =>
+    ok (core.result.Result.Ok (some value), state1)
+  | core.result.Result.Err se =>
+    match se with
+    | parser.dispatch.StageError.Parse pe =>
+      match pe with
+      | error.ParseError.Miss => ok (core.result.Result.Ok none, state1)
+      | error.ParseError.Lexical _ => ok (core.result.Result.Err se, state1)
+      | error.ParseError.SyntaxError _ =>
+        ok (core.result.Result.Err se, state1)
+      | error.ParseError.Exhausted => ok (core.result.Result.Err se, state1)
+      | error.ParseError.TooLarge => ok (core.result.Result.Err se, state1)
+    | parser.dispatch.StageError.Pending _ =>
+      ok (core.result.Result.Err se, state1)
+
+/-- [seedbed_typescript::parser::dispatch::parse_choice]:
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 74:0-85:1
+    Visibility: public -/
+def parser.dispatch.parse_choice
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (first : parser.rule.Rule)
+  (second : parser.rule.Rule) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  let (r, state1) ← parser.dispatch.parse_optional src state request first
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => parser.dispatch.parse_rule src state1 request second
+    | some value => ok (core.result.Result.Ok value, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.dispatch.Value (core.convert.FromSame
+        parser.dispatch.StageError) residual
+    ok (r1, state1)
+
+/-- [seedbed_typescript::parser::dispatch::parse_negative]:
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 87:0-103:1
+    Visibility: public -/
+def parser.dispatch.parse_negative
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (rule : parser.rule.Rule) :
+  Result ((core.result.Result Unit parser.dispatch.StageError) ×
+    parser.full.Parser)
+  := do
+  let saved ← trace.Trace.checkpoint state.log
+  let (result, state1) ← parser.dispatch.parse_rule src state request rule
+  let t ← trace.Trace.rewind state1.log saved
+  match result with
+  | core.result.Result.Ok _ =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      error.ParseError.Miss), { state1 with log := t })
+  | core.result.Result.Err se =>
+    match se with
+    | parser.dispatch.StageError.Parse pe =>
+      match pe with
+      | error.ParseError.Miss =>
+        ok (core.result.Result.Ok (), { state1 with log := t })
+      | error.ParseError.Lexical _ =>
+        ok (core.result.Result.Ok (), { state1 with log := t })
+      | error.ParseError.SyntaxError _ =>
+        ok (core.result.Result.Ok (), { state1 with log := t })
+      | error.ParseError.Exhausted =>
+        ok (core.result.Result.Err se, { state1 with log := t })
+      | error.ParseError.TooLarge =>
+        ok (core.result.Result.Err se, { state1 with log := t })
+    | parser.dispatch.StageError.Pending _ =>
+      ok (core.result.Result.Err se, { state1 with log := t })
+
+/-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 15:9-15:14
+    Visibility: public -/
+def parser.full.Context.Insts.CoreCloneClone.clone
+  (self : parser.full.Context) : Result parser.full.Context := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 15:9-15:14 -/
+@[reducible]
+def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.Context := {
+  clone := parser.full.Context.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 15:16-15:20 -/
+@[reducible]
+def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.Context := {
+  cloneInst := parser.full.Context.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 32:4-42:5
+    Visibility: public -/
+def parser.full.Context.root : Result parser.full.Context := do
+  ok
+    {
+      ambient := false,
+      allow_in := true,
+      yield_context := false,
+      await_context := false,
+      decorator := false,
+      allow_conditional_type := true,
+      in_with_statement := false
+    }
+
+/-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 45:9-45:14
+    Visibility: public -/
+def parser.full.Request.Insts.CoreCloneClone.clone
+  (self : parser.full.Request) : Result parser.full.Request := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 45:9-45:14 -/
+@[reducible]
+def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.Request := {
+  clone := parser.full.Request.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 45:16-45:20 -/
+@[reducible]
+def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.Request := {
+  cloneInst := parser.full.Request.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:9-52:14
+    Visibility: public -/
+def parser.full.NodeId.Insts.CoreCloneClone.clone
+  (self : parser.full.NodeId) : Result parser.full.NodeId := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:9-52:14 -/
+@[reducible]
+def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.NodeId := {
+  clone := parser.full.NodeId.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:16-52:20 -/
+@[reducible]
+def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.NodeId := {
+  cloneInst := parser.full.NodeId.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:9-65:14
+    Visibility: public -/
+def parser.full.Parsed.Insts.CoreCloneClone.clone
+  (self : parser.full.Parsed) : Result parser.full.Parsed := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:9-65:14 -/
+@[reducible]
+def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.Parsed := {
+  clone := parser.full.Parsed.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:16-65:20 -/
+@[reducible]
+def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.Parsed := {
+  cloneInst := parser.full.Parsed.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 79:4-85:5
+    Visibility: public -/
+def parser.full.Parser.empty
+  (mode : token.Mode) : Result parser.full.Parser := do
+  let t ← trace.Trace.empty
+  ok { mode, log := t, nodes := (alloc.vec.Vec.new parser.full.Node) }
+
+/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 101:4-107:5
+    Visibility: public -/
+def parser.full.Parser.node
+  (self : parser.full.Parser) (id : parser.full.NodeId) :
+  Result (Option parser.full.Node)
+  := do
+  let i := alloc.vec.Vec.len self.nodes
+  if id < i
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.Node) self.nodes id
+    ok (some n)
+  else ok none
+
 /-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::Rule}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 1:9-1:14
     Visibility: public -/
@@ -9464,14 +10560,14 @@ def parser.rule.ChainRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:9-24:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 27:9-27:14
     Visibility: public -/
 def parser.Terminal.Insts.CoreCloneClone.clone
   (self : parser.Terminal) : Result parser.Terminal := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:9-24:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 27:9-27:14 -/
 @[reducible]
 def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
   := {
@@ -9479,7 +10575,7 @@ def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:16-24:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 27:16-27:20 -/
 @[reducible]
 def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
   := {
@@ -9487,21 +10583,21 @@ def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
 }
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:9-64:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:9-67:14
     Visibility: public -/
 def parser.Parsed.Insts.CoreCloneClone.clone
   (self : parser.Parsed) : Result parser.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:9-64:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:9-67:14 -/
 @[reducible]
 def parser.Parsed.Insts.CoreCloneClone : core.clone.Clone parser.Parsed := {
   clone := parser.Parsed.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:16-64:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:16-67:20 -/
 @[reducible]
 def parser.Parsed.Insts.CoreMarkerCopy : core.marker.Copy parser.Parsed := {
   cloneInst := parser.Parsed.Insts.CoreCloneClone

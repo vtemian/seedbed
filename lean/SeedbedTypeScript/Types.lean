@@ -456,7 +456,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 100:0-104:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 103:0-107:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -464,7 +464,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 65:0-68:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 68:0-71:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -747,7 +747,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 25:0-28:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 28:0-31:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -763,7 +763,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 70:0-73:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 73:0-76:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
@@ -1087,6 +1087,77 @@ inductive parser.rule.Rule where
 | Terminator : parser.rule.TerminatorRule → parser.rule.Rule
 | Access : parser.rule.AccessRule → parser.rule.Rule
 | Chain : parser.rule.ChainRule → parser.rule.Rule
+
+/-- [seedbed_typescript::parser::dispatch::StageError]
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 9:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.StageError where
+| Parse : error.ParseError → parser.dispatch.StageError
+| Pending : parser.rule.Rule → parser.dispatch.StageError
+
+/-- [seedbed_typescript::parser::full::NodeId]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 53:0-53:25
+    Visibility: public -/
+@[reducible]
+def parser.full.NodeId := Std.Usize
+
+/-- [seedbed_typescript::parser::full::Parsed]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 66:0-69:1
+    Visibility: public -/
+structure parser.full.Parsed where
+  id : parser.full.NodeId
+  span : text.Span
+
+/-- [seedbed_typescript::parser::dispatch::Value]
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 14:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.Value where
+| Node : parser.full.Parsed → parser.dispatch.Value
+
+/-- [seedbed_typescript::parser::full::Context]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 20:0-28:1
+    Visibility: public -/
+structure parser.full.Context where
+  ambient : Bool
+  allow_in : Bool
+  yield_context : Bool
+  await_context : Bool
+  decorator : Bool
+  allow_conditional_type : Bool
+  in_with_statement : Bool
+
+/-- [seedbed_typescript::parser::full::Kind]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:0-57:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.Kind where
+| Identifier : parser.full.Kind
+
+/-- [seedbed_typescript::parser::full::Node]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 59:0-63:1
+    Visibility: public -/
+structure parser.full.Node where
+  span : text.Span
+  context : parser.full.Context
+  kind : parser.full.Kind
+
+/-- [seedbed_typescript::parser::full::Parser]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 71:0-75:1
+    Visibility: public -/
+structure parser.full.Parser where
+  mode : token.Mode
+  log : trace.Trace
+  nodes : alloc.vec.Vec parser.full.Node
+
+/-- [seedbed_typescript::parser::full::Request]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 46:0-50:1
+    Visibility: public -/
+structure parser.full.Request where
+  pos : Std.Usize
+  depth : Std.Usize
+  context : parser.full.Context
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1

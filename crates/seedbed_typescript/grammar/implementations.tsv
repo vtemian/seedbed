@@ -8,6 +8,7 @@ bigint.decimal	seedbed_typescript.scanner.number.scan_bigint
 bigint.hex	seedbed_typescript.scanner.number.scan_bigint
 bigint.octal	seedbed_typescript.scanner.number.scan_bigint
 binary_integer.prefix	seedbed_typescript.scanner.number.scan_binary_integer
+binding_identifier.name	seedbed_typescript.parser.primary.parse_binding_identifier
 concise_body.expression	seedbed_typescript.parser.expression.parse_concise_body
 conditional_expression.binary	seedbed_typescript.parser.expression.parse_conditional_expression
 conflict_marker.base	seedbed_typescript.scanner.conflict.scan_conflict_marker
@@ -78,6 +79,7 @@ hex_integer.prefix	seedbed_typescript.scanner.number.scan_hex_integer
 identifier_name.sequence	seedbed_typescript.scanner.name.scan_identifier_name
 identifier_part.escaped	seedbed_typescript.scanner.identifier.scan_identifier_part
 identifier_part.raw	seedbed_typescript.scanner.identifier.scan_identifier_part
+identifier_reference.name	seedbed_typescript.parser.primary.parse_identifier_reference
 identifier_start.escaped	seedbed_typescript.scanner.identifier.scan_identifier_start
 identifier_start.raw	seedbed_typescript.scanner.identifier.scan_identifier_start
 jsx_attribute.expression	seedbed_typescript.parser.jsx.parse_jsx_attribute
@@ -136,6 +138,7 @@ keyword.void	seedbed_typescript.scanner.keyword.scan_keyword
 keyword.while	seedbed_typescript.scanner.keyword.scan_keyword
 keyword.with	seedbed_typescript.scanner.keyword.scan_keyword
 keyword.yield	seedbed_typescript.scanner.keyword.scan_keyword
+label_identifier.name	seedbed_typescript.parser.primary.parse_label_identifier
 left_hand_side.call	seedbed_typescript.parser.postfix.parse_left_hand_side
 left_hand_side.primary	seedbed_typescript.parser.postfix.parse_left_hand_side
 left_hand_side.property	seedbed_typescript.parser.postfix.parse_left_hand_side
@@ -179,6 +182,7 @@ primary_expression.name	seedbed_typescript.parser.postfix.parse_primary_expressi
 primary_expression.regex	seedbed_typescript.parser.postfix.parse_primary_expression
 primary_expression.string	seedbed_typescript.parser.postfix.parse_primary_expression
 private_identifier.hash	seedbed_typescript.scanner.name.scan_private_identifier
+property_identifier.name	seedbed_typescript.parser.primary.parse_property_identifier
 punctuator.ampersand	seedbed_typescript.scanner.punctuator.scan_punctuator
 punctuator.ampersand_assign	seedbed_typescript.scanner.punctuator.scan_punctuator
 punctuator.arrow	seedbed_typescript.scanner.punctuator.scan_punctuator
