@@ -2817,9 +2817,23 @@ A statement at rank zero pays one depth unit before calling a declaration
 at rank 13. The cost decreases because each depth unit counts for 14.
 Starting the import after its modifiers or using rank 14 failed verification.
 
+[BindingElementDriver](specs/BindingElementDriver.antt) constructs
+shorthand, renamed, omitted and initialized entries.
+[BindingDriver](specs/BindingDriver.antt) derives nested binding targets
+by induction on the call cost. It handles entries within a pattern by
+a separate induction on the remaining input. Moving an omitted entry
+to the comma or exchanging the pattern roots failed verification.
+
+[TypeDriver](specs/TypeDriver.antt) turns smaller type expressions into
+scoped type entries, annotations and alias values.
+[VariableDriver](specs/VariableDriver.antt) constructs a declaration from
+a target, optional definite assignment marker, annotation and initializer.
+AnTT rejected resetting the generator flag on return from a type and
+using a question mark in place of an exclamation mark.
+
 The conditional theorem `settled` now covers all statement branches.
-Its hypotheses are evaluators for smaller assignment expressions, variable
-bindings, expression chains, functions, classes and type declarations.
+Its hypotheses are evaluators for smaller assignment expressions, type
+expressions, expression chains, functions, classes and type declarations.
 These have to cover errors as well as successes. The statement and
 required-body calls below the current induction bound are available
 when constructing them. These six inputs can require additional rules,

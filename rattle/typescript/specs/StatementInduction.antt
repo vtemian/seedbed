@@ -9,6 +9,8 @@ from Rattle.seedbed_typescript.specs.DispatchAt cap use
 from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, narrow
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
 from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, entries
+from Rattle.seedbed_typescript.specs.VariableDriver cap use variables
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, Bodies, Inputs, require
 from Rattle.seedbed_typescript.specs.BodyDriver cap use bodies
 use Rattle.seedbed_typescript.specs.BodyDriver cap as dispatch
@@ -22,7 +24,10 @@ abbrev pub Children : ℕ → Type 0
 Children n = Statements n × Bodies n
 
 abbrev pub Other : ℕ → Type 0
-Other n = Below n × Variables n × Additional n
+Other n = Below n × Expressions n × Additional n
+
+bindings : {n : ℕ} → Other n → Variables n
+bindings {n} other = variables n other.0 (entries n other.1)
 
 inputs : (n m : ℕ) → m ≤ n → Children n → Other n → Inputs m
 inputs n m le children other =
@@ -36,20 +41,20 @@ supply n p le children other evaluated _ _ = inputs n (cost cap 2 p) (grind only
 supply n p le children other jump _ _ = (inputs n (cost cap 2 p) (grind only (le)) children other).0
 supply n p le children other iteration _ _ =
     (inputs n (cost cap 5 p) (grind only (le)) children other,
-     λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
+     λ allow q ready lower. bindings other allow q ready (grind only (le, lower)))
 supply _ p le children other selection _ _ =
     (λ q ready lower. other.0 q ready (grind only (le, lower)),
      λ q ready lower. children.0 q ready (grind only (le, lower)))
 supply _ p le children other handler _ _ =
     (λ q ready lower. children.0 q ready (grind only (le, lower)),
-     λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
+     λ allow q ready lower. bindings other allow q ready (grind only (le, lower)))
 supply n p le children other declared _ _ =
     (λ q ready lower. other.0 q ready (grind only (le, lower)),
-     λ allow q ready lower. other.1 allow q ready (grind only (le, lower)),
+     λ allow q ready lower. bindings other allow q ready (grind only (le, lower)),
      λ q ready lower. children.0 q ready (grind only (le, lower)),
      narrow n (cost cap 13 p) le other.2)
 supply _ p le _ other imported _ _ = λ q ready lower. other.0 q ready (grind only (le, lower))
-supply _ p le _ other introduced _ _ = λ allow q ready lower. other.1 allow q ready (grind only (le, lower))
+supply _ p le _ other introduced _ _ = λ allow q ready lower. bindings other allow q ready (grind only (le, lower))
 
 pub statement : (n : ℕ) (file : Bool) (a : Parser) → Ready cap 7 a → cost cap 0 a ≤ n →
     Children n → Other n → Answer cap file a
