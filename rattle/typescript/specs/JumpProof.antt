@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.specs.BlockProof use Cursor, Attempt, Verified, p
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found
 use Rattle.seedbed_typescript.specs.LookProof as look
 use Rattle.seedbed_typescript.specs.Statements as forms
+from Rattle.seedbed_typescript.specs.JumpRules 256 use allow-in
 from Prim.Native.Nat use suc
 from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr
 
@@ -43,18 +44,18 @@ jump : {s : List ℕ} {f i j : ℕ} {xs : List Node} {t : Token} {m : Mark} {a b
     forms.Jump m a b r → r ≡ Ok tt × Cursor s f j (xs ++ [ node (root t.kind) t.start j xs ]) b
 jump {f} {xs} {a} cur x k term _ (forms.operand-error {q} skip d) =
     let same = (look.unique cur.5 x.1).0 in
-    let after = advance {a = a} {b = q} cur x (grind only (k)) skip in
+    let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
     let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
     absurd (grind only (hit.0))
 jump {f} {xs} {a} cur x k term _ (forms.separator-error {q} {u} {b} {e} skip d fail) =
     let same = (look.unique cur.5 x.1).0 in
-    let after = advance {a = a} {b = q} cur x (grind only (k)) skip in
+    let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
     let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
     let bad = separator {f = f} {xs = xs} {a = u} {b = b} {r = Err e} (rw hit.1 after) term fail in
     absurd (grind only (bad.0))
 jump {f} {xs} {a} cur x k term start (forms.jumped {q} {u} {v} skip d semi eq) =
     let same = (look.unique cur.5 x.1).0 in
-    let after = advance {a = a} {b = q} cur x (grind only (k)) skip in
+    let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
     let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
     let last = separator {f = f} {xs = xs} {a = u} {b = v} {r = Ok tt} (rw hit.1 after) term semi in
     (grind, grind only (last.1, same, start, eq, k, cur.4))

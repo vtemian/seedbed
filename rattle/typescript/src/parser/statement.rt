@@ -618,6 +618,8 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
         THROW_KW => THROW_STATEMENT,
         _ => DEBUGGER_STATEMENT,
     };
+    let outer = p.no_in;
+    p.no_in = false;
     p.bump();
     if kind == THROW_STATEMENT && p.line {
         let empty = Mark {
@@ -635,6 +637,7 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
         }
     }
     p.semi()?;
+    p.no_in = outer;
     p.finish(mark, kind);
     Ok(())
 }

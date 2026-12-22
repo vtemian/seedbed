@@ -3,7 +3,7 @@ mod FunctionalAt (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, close
 from Rattle.seedbed_typescript.specs.JumpRules cap use
-    Jump, Payload, HasOperand, JumpTail, operand-error, separator-error, jumped
+    Jump, allow-in, resume, Payload, HasOperand, JumpTail, operand-error, separator-error, jumped
 use Rattle.seedbed_typescript.specs.JumpRules cap as forms
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Run, node, seq, jump, JumpChild
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
@@ -26,17 +26,17 @@ pub fold : (P : Goal → Type 0) →
     {g : Goal} → Run g → P g
 fold P step (node {g} d children) = step g d (λ child h. fold P step (children child h))
 
-abbrev Finish : Mark → ℕ → Parser → Step → Parser → Step → Type 0
-Finish m k u t b r =
+abbrev Finish : Mark → ℕ → Parser → Parser → Step → Parser → Step → Type 0
+Finish m k a u t b r =
     elim t [
       | Err e ↦ b ≡ u × r ≡ Err e
-      | Ok _ ↦ (v : Parser) × Semicolon u v r × b ≡ elim r [ | Ok _ ↦ close m k v | Err _ ↦ v ]
+      | Ok _ ↦ (v : Parser) × Semicolon u v r × b ≡ elim r [ | Ok _ ↦ close m k (resume a v) | Err _ ↦ v ]
     ]
 
 abbrev Plan : Property → Mark → Parser → Parser → Step → Type 0
 Plan child m a b r =
     let k = forms.jump a.token.kind in
-    (q u : Parser) × (t : Step) × Skip a q × Payload k q u t × (HasOperand k q → child q u t) × Finish m k u t b r
+    (q u : Parser) × (t : Step) × Skip (allow-in a) q × Payload k q u t × (HasOperand k q → child q u t) × Finish m k a u t b r
 
 abbrev Children : Property → {m : Mark} {a b : Parser} {r : Step} → Jump m a b r → Type 0
 Children child d = (p x : Parser) (t : Step) → JumpChild d (seq true p x t) → child p x t
@@ -63,8 +63,8 @@ no-expression {k} {a} {b} {c} {r} {s} no-expr x y =
       | inr h ↦ grind only (x.2, y.2, x.3 no-expr h, y.3 no-expr h)
     ]
 
-finish : {m : Mark} {k : ℕ} {u b c : Parser} {t r s : Step} →
-    Finish m k u t b r → Finish m k u t c s → b ≡ c × r ≡ s
+finish : {m : Mark} {k : ℕ} {a u b c : Parser} {t r s : Step} →
+    Finish m k a u t b r → Finish m k a u t c s → b ≡ c × r ≡ s
 finish {t = Err _} x y = grind only (x, y)
 finish {u = u} {t = Ok _} {r} {s} x y = grind only (terminal.semi u x.0 y.0 r s x.1 y.1, x.2, y.2)
 
@@ -76,13 +76,13 @@ fixed-jump : {m : Mark} {a b : Parser} {r : Step} →
 fixed-jump {m} {a} {b} {r} x c s other =
     let y = linked other in
     let k = forms.jump a.token.kind in
-    let same = move.skip {a = a} x.3 y.3 in
+    let same = move.skip {a = allow-in a} x.3 y.3 in
     let inner : x.1 ≡ y.1 × x.2 ≡ y.2 =
         elim (decide k x.0) [
           | inl h ↦ x.5 h y.1 y.2 (rw same (y.5 (rw (← same) h)))
           | inr h ↦ no-expression {k = k} {a = x.0} {b = x.1} {c = y.1} {r = x.2} {s = y.2} h x.4 (rw same y.4)
         ] in
-    finish {m = m} {k = k} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s} x.6 (rw (inner.0, inner.1) y.6)
+    finish {m = m} {k = k} {a = a} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s} x.6 (rw (inner.0, inner.1) y.6)
 
 pub jump-step : {m : Mark} {a b : Parser} {r : Step} → (d : Jump m a b r) →
     Children (Fixed (seq true)) d → Fixed (jump m) a b r
@@ -91,8 +91,8 @@ jump-step d children = fixed-jump (plan (Fixed (seq true)) d children)
 abbrev pub JumpAgreement : Mark → Property
 JumpAgreement m a b r =
     let k = forms.jump a.token.kind in
-    (q u : Parser) × (t : Step) × Skip a q × Payload k q u t ×
-    (HasOperand k q → Linked (seq true) q u t) × Finish m k u t b r ×
+    (q u : Parser) × (t : Step) × Skip (allow-in a) q × Payload k q u t ×
+    (HasOperand k q → Linked (seq true) q u t) × Finish m k a u t b r ×
     ((HasOperand k q → Fixed (seq true) q u t) → Fixed (jump m) a b r) ×
     (¬ (HasOperand k q) → Fixed (jump m) a b r)
 
@@ -108,20 +108,20 @@ abbrev pub Conflict : Rule → Parser → Type 0
 Conflict f a = (b c : Parser) × (r s : Step) × Linked f a b r × Linked f a c s × ¬ (b ≡ c × r ≡ s)
 
 abbrev pub OperandConflict : Parser → Type 0
-OperandConflict a = (q : Parser) × Skip a q × HasOperand (forms.jump a.token.kind) q × Conflict (seq true) q
+OperandConflict a = (q : Parser) × Skip (allow-in a) q × HasOperand (forms.jump a.token.kind) q × Conflict (seq true) q
 
 pub jump-conflict : {m : Mark} {a b c : Parser} {r s : Step} →
     Linked (jump m) a b r → Linked (jump m) a c s → ¬ (b ≡ c × r ≡ s) → OperandConflict a
 jump-conflict {m} {a} {b} {c} {r} {s} left right diff =
     let x = jump-agrees left in
     let y = jump-agrees right in
-    let same = move.skip {a = a} x.3 y.3 in
+    let same = move.skip {a = allow-in a} x.3 y.3 in
     let k = forms.jump a.token.kind in
     let must : HasOperand k x.0 = elim (decide k x.0) [
       | inl h ↦ h
       | inr absent ↦ absurd (diff (x.8 absent c s right))
     ] in
     let conflict : ¬ (x.1 ≡ y.1 × x.2 ≡ y.2) = λ eq.
-        diff (finish {m = m} {k = k} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s}
+        diff (finish {m = m} {k = k} {a = a} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s}
             x.6 (rw (eq.0, eq.1) y.6)) in
     (x.0, x.3, must, (x.1, y.1, x.2, y.2, x.5 must, rw same (y.5 (rw (← same) must)), conflict))

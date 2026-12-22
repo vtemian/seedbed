@@ -2028,6 +2028,23 @@ function generatedFixtures(test, recovery = false) {
     example('assertion-name', 'declare function f(): asserts is T;', 0)
     example('assertion-private', 'type A = asserts #x;', 1)
     example('assertion-empty', 'declare function f(): asserts this is;', 1)
+    const jumpBodies = ['return key in obj;', 'throw key in obj;', 'return x + y in obj;',
+      'throw a in b in c;', 'return x, y in z;', 'throw x && y in z;', 'return\nx in y;',
+      'return;', 'return (key in obj);', 'if (a) return b in c; throw d in e;']
+    const jumpSites = [
+      ['for (const f = function(){ ', ' };;) {}'],
+      ['for (a = function f(){ ', ' };;);'],
+      ['for (a = class C { m(){ ', ' } };;);'],
+      ['for (a = () => { ', ' };;);'],
+      ['function f(){ ', ' }'],
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      for (const [j, [begin, end]] of jumpSites.entries()) {
+        jumpBodies.forEach((v, i) => example('jump-in-' + j + '-' + i, begin + v + end, 0, ext))
+        example('jump-in-error-' + j, begin + 'return key in ;' + end, 1, ext)
+      }
+      example('jump-in-outer', 'for (var a = function() { return x in y; } in items) {}', 0, ext)
+    }
     for (const jump of ['break', 'continue']) {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'

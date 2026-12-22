@@ -31,13 +31,19 @@ Payload k a b r =
     (missing → r ≡ Ok tt × b ≡ close record { start = a.end; first = length a.nodes } 80 a) ×
     (¬ expr → ¬ label → ¬ missing → r ≡ Ok tt × b ≡ a)
 
+abbrev pub allow-in : Parser → Parser
+allow-in p = record p { no_in = false }
+
+abbrev pub resume : Parser → Parser → Parser
+resume a p = record p { no_in = a.no_in }
+
 pub data Jump (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    operand-error : {q b : Parser} {e : Diagnostic} → Skip a q →
+    operand-error : {q b : Parser} {e : Diagnostic} → Skip (allow-in a) q →
         Payload (jump a.token.kind) q b (Err e) → Jump m a b (Err e)
-    separator-error : {q u b : Parser} {e : Diagnostic} → Skip a q →
+    separator-error : {q u b : Parser} {e : Diagnostic} → Skip (allow-in a) q →
         Payload (jump a.token.kind) q u (Ok tt) → Semicolon u b (Err e) → Jump m a b (Err e)
-    jumped : {q u v b : Parser} → Skip a q → Payload (jump a.token.kind) q u (Ok tt) →
-        Semicolon u v (Ok tt) → b ≡ close m (jump a.token.kind) v → Jump m a b (Ok tt)
+    jumped : {q u v b : Parser} → Skip (allow-in a) q → Payload (jump a.token.kind) q u (Ok tt) →
+        Semicolon u v (Ok tt) → b ≡ close m (jump a.token.kind) (resume a v) → Jump m a b (Ok tt)
 
 abbrev pub child : Parser → Step → Parser
 child b result = elim result [ | Ok _ ↦ enter b | Err _ ↦ b ]
