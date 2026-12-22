@@ -1,0 +1,153 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod StatementRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, issue, mark, Expect, close, Reject, Skip, Semicolon, enter
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
+from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError, Form, statement,
+    choice, required, expression, prefix, block, flow, protected, handled, handler, iteration, selection, cases, clause
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use Specialized, Ordinary
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More, Condition, Flow, Header, Otherwise, OptionalSemi,
+    Finish, Catch, CaseError, InClause, Clause, Discriminant, Evaluated
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Outcome, Misplaced, Restricted, BodyError, control
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+use Rattle.seedbed_typescript.specs.LoopRules cap as loops
+
+pub data Derive : Form → Parser → Parser → Step → Type 0 where
+    dispatch : {a b : Parser} {r : Step} →
+        Outcome false a b r →
+        (a.token.kind ≡ 19 → a.depth < cap → Derive block (enter a) (child b r) r) →
+        (Flow a.token.kind → a.depth < cap → Derive (flow (mark a)) (enter a) (child b r) r) →
+        (a.token.kind ≡ 113 → a.depth < cap → Derive (handler (mark a)) (enter a) (child b r) r) →
+        (a.token.kind ≡ 99 → a.depth < cap → Derive (iteration (mark a)) (enter a) (child b r) r) →
+        (a.token.kind ≡ 109 → a.depth < cap → Derive (selection (mark a)) (enter a) (child b r) r) →
+        (a.depth < cap → Derive choice (enter a) (child b r) r) →
+        Derive statement a b r
+    specialized : {a b : Parser} {r : Step} → Specialized false a b r → Derive choice a b r
+    ordinary : {a b : Parser} {r : Step} → Ordinary a → Derive expression a b r → Derive choice a b r
+    opening : {a b : Parser} → Expect 19 a b (Ok tt) → Derive prefix a b (Ok tt)
+    append : {a b c : Parser} → Derive prefix a b (Ok tt) → More b →
+        Derive statement b c (Ok tt) → b.token.start < c.token.start → Derive prefix a c (Ok tt)
+    closing : {a b c d : Parser} → Derive prefix a b (Ok tt) → b.token.kind ≡ 20 →
+        Expect 20 b c (Ok tt) → d ≡ close (mark a) 242 c → Derive block a d (Ok tt)
+    missing-open : {a b : Parser} {e : Diagnostic} →
+        Expect 19 a b (Err e) → Derive block a b (Err e)
+    missing-close : {a b c : Parser} {e : Diagnostic} → Derive prefix a b (Ok tt) →
+        b.token.kind ≡ 1 → Expect 20 b c (Err e) → Derive block a c (Err e)
+    rejected : {a b c : Parser} {e : Diagnostic} → Derive prefix a b (Ok tt) → More b →
+        Derive statement b c (Err e) → Derive block a c (Err e)
+    stalled : {a b c : Parser} {e : Diagnostic} → Derive prefix a b (Ok tt) → More b →
+        Derive statement b c (Ok tt) → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
+        Derive block a c (Err e)
+
+    restricted-depth : {a b : Parser} {e : Diagnostic} → Misplaced a true → Restricted a.token.kind →
+        cap ≤ a.depth → Exhausted a b e → Derive required a b (Err e)
+    restricted-body : {a b : Parser} {r : Step} → Misplaced a true → Restricted a.token.kind →
+        a.depth < cap → Derive expression (enter a) (child b r) r → Derive required a b r
+    missing-body : {a b : Parser} {e : Diagnostic} → Misplaced a true → ¬ (Restricted a.token.kind) →
+        Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
+    body : {a b : Parser} {r : Step} → Misplaced a false → Derive statement a b r → Derive required a b r
+
+    expression-error : {a b : Parser} {e : Diagnostic} →
+        Sequence true record a { no_in = false } b (Err e) → Derive expression a b (Err e)
+    labeled : {a p q x b : Parser} {r : Step} → Evaluated a p → LabelHead p → Skip p q →
+        Derive required q x r → Finish (mark a) 257 x b r → Derive expression a b r
+    standalone-declare : {a p b : Parser} → Evaluated a p → UnterminatedName p →
+        a.token.kind ≡ 138 → b ≡ close (mark a) 245 p → Derive expression a b (Ok tt)
+    bad-name : {a b : Parser} {e : Diagnostic} → Evaluated a b → UnterminatedName b →
+        ¬ (a.token.kind ≡ 138) → e ≡ nameError a.token.kind a.token.start b → Derive expression a b (Err e)
+    bare : {a p x b : Parser} {r : Step} → Evaluated a p → ¬ (LabelHead p) → ¬ (UnterminatedName p) →
+        Semicolon p x r → Finish (mark a) 245 x b r → Derive expression a b r
+
+    header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
+        Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err e)
+    body-error : {m : Mark} {a q u b : Parser} {e : Diagnostic} →
+        Header a q u → Derive required u b (Err e) → Derive (flow m) a b (Err e)
+    plain : {m : Mark} {a q u x b : Parser} →
+        Header a q u → Derive required u x (Ok tt) → ¬ (a.token.kind ≡ 92) →
+        ¬ (Otherwise a x) → b ≡ close m (control a.token.kind) x → Derive (flow m) a b (Ok tt)
+    alternative : {m : Mark} {a q u x y z b : Parser} {r : Step} →
+        Header a q u → Derive required u x (Ok tt) → Otherwise a x → Skip x y →
+        Derive required y z r → Finish m 246 z b r → Derive (flow m) a b r
+    while-error : {m : Mark} {a q x b : Parser} {e : Diagnostic} →
+        a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
+        Expect 117 x b (Err e) → Derive (flow m) a b (Err e)
+    condition-error : {m : Mark} {a q x y b : Parser} {e : Diagnostic} →
+        a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
+        Expect 117 x y (Ok tt) → Condition y b (Err e) → Derive (flow m) a b (Err e)
+    post-test : {m : Mark} {a q x y z u b : Parser} →
+        a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
+        Expect 117 x y (Ok tt) → Condition y z (Ok tt) → OptionalSemi z u →
+        b ≡ close m 247 u → Derive (flow m) a b (Ok tt)
+
+    try-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
+        Skip a q → Derive block q b (Err e) → Derive (handler m) a b (Err e)
+    protected-body : {a q b : Parser} →
+        Skip a q → Derive block q b (Ok tt) → Derive protected a b (Ok tt)
+    missing-handler : {m : Mark} {a b : Parser} {e : Diagnostic} →
+        Derive protected a b (Ok tt) → ¬ (b.token.kind ≡ 85) → ¬ (b.token.kind ≡ 98) →
+        e ≡ issue b.token 1472 → Derive (handler m) a b (Err e)
+    catch-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
+        Derive protected a q (Ok tt) → Catch q b (Err e) → Derive (handler m) a b (Err e)
+    handler-error : {m : Mark} {a q x b : Parser} {e : Diagnostic} →
+        Derive protected a q (Ok tt) → Catch q x (Ok tt) → Derive block x b (Err e) →
+        Derive (handler m) a b (Err e)
+    caught : {a q x y b : Parser} →
+        Derive protected a q (Ok tt) → Catch q x (Ok tt) → Derive block x y (Ok tt) →
+        b ≡ close (mark q) 300 y → Derive handled a b (Ok tt)
+    uncaught : {a b : Parser} → Derive protected a b (Ok tt) → b.token.kind ≡ 98 →
+        Derive handled a b (Ok tt)
+    no-finally : {m : Mark} {a q b : Parser} → Derive handled a q (Ok tt) →
+        ¬ (q.token.kind ≡ 98) → b ≡ close m 259 q → Derive (handler m) a b (Ok tt)
+    finalized : {m : Mark} {a q x y b : Parser} {r : Step} → Derive handled a q (Ok tt) →
+        Expect 98 q x (Ok tt) → Derive block x y r → Finish m 259 y b r → Derive (handler m) a b r
+
+    for-error : {m : Mark} {a b : Parser} {e : Diagnostic} →
+        loops.Error a b e → Derive (iteration m) a b (Err e)
+    for-close : {m : Mark} {k : ℕ} {a x b : Parser} {e : Diagnostic} →
+        loops.Header a x k → loops.Close a x b (Err e) → Derive (iteration m) a b (Err e)
+    for-body : {m : Mark} {k : ℕ} {a x y z b : Parser} {r : Step} →
+        loops.Header a x k → loops.Close a x y (Ok tt) → Derive required y z r →
+        Finish m k z b r → Derive (iteration m) a b r
+
+    discriminant-error : {m : Mark} {a x b : Parser} {e : Diagnostic} →
+        Skip a x → Condition x b (Err e) → Derive (selection m) a b (Err e)
+    case-open-error : {m : Mark} {a x b : Parser} {e : Diagnostic} →
+        Discriminant a x → Expect 19 x b (Err e) → Derive (selection m) a b (Err e)
+    case-open : {g : Mark} {a x b : Parser} → Discriminant a x → g ≡ mark x →
+        Expect 19 x b (Ok tt) → Derive (cases g) a b (Ok tt)
+    case-invalid : {g m : Mark} {a b : Parser} {e : Diagnostic} →
+        Derive (cases g) a b (Ok tt) → InClause b → e ≡ issue b.token 1130 → Derive (selection m) a b (Err e)
+    clause-error : {g m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (cases g) a p (Ok tt) → Clause p b k (Err e) → Derive (selection m) a b (Err e)
+    clause-start : {g c : Mark} {a p b : Parser} {k : ℕ} →
+        Derive (cases g) a p (Ok tt) → c ≡ mark p → Clause p b k (Ok tt) → Derive (clause g c k) a b (Ok tt)
+    invalid-in-clause : {g c m : Mark} {a b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a b (Ok tt) → InClause b → Misplaced b true →
+        e ≡ issue b.token (CaseError b.token.kind) → Derive (selection m) a b (Err e)
+    statement-error : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a p (Ok tt) → InClause p → Misplaced p false →
+        Derive statement p b (Err e) → Derive (selection m) a b (Err e)
+    clause-advance : {g c : Mark} {a p b : Parser} {k : ℕ} →
+        Derive (clause g c k) a p (Ok tt) → InClause p → Misplaced p false →
+        Derive statement p b (Ok tt) → p.token.start < b.token.start → Derive (clause g c k) a b (Ok tt)
+    statement-stalled : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a p (Ok tt) → InClause p → Misplaced p false →
+        Derive statement p b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Derive (selection m) a b (Err e)
+    case-advance : {g c : Mark} {a p b : Parser} {k : ℕ} →
+        Derive (clause g c k) a p (Ok tt) → ¬ (InClause p) → b ≡ close c k p →
+        c.start < b.token.start → Derive (cases g) a b (Ok tt)
+    clause-stalled : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a p (Ok tt) → ¬ (InClause p) → b ≡ close c k p →
+        b.token.start ≤ c.start → e ≡ issue b.token 1128 → Derive (selection m) a b (Err e)
+    case-close : {g m : Mark} {a p x b : Parser} {r : Step} →
+        Derive (cases g) a p (Ok tt) → ¬ (More p) → Expect 20 p x r →
+        Finish m 256 (elim r [ | Ok _ ↦ close g 270 x | Err _ ↦ x ]) b r → Derive (selection m) a b r
+
+abbrev pub Nested : Parser → Parser → Step → Type 0
+Nested a b r =
+    (a.token.kind ≡ 19 → a.depth < cap → Derive block (enter a) (child b r) r) ×
+    (Flow a.token.kind → a.depth < cap → Derive (flow (mark a)) (enter a) (child b r) r) ×
+    (a.token.kind ≡ 113 → a.depth < cap → Derive (handler (mark a)) (enter a) (child b r) r) ×
+    (a.token.kind ≡ 99 → a.depth < cap → Derive (iteration (mark a)) (enter a) (child b r) r) ×
+    (a.token.kind ≡ 109 → a.depth < cap → Derive (selection (mark a)) (enter a) (child b r) r)

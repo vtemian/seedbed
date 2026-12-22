@@ -716,6 +716,11 @@ case split keeps each child goal, including the distinction between static
 imports and expressions. [StatementForms](specs/StatementForms.antt) fixes the
 same fourteen statement forms for all budgets.
 
+[DerivationReplay.derive](specs/DerivationReplay.antt) transports all 51 constructors
+of the recursive statement relation, including expressions, blocks and switch
+clauses. The dispatch case uses the original depth bound for all six guarded
+branches. Replacing it with the larger bound broke the block branch.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
