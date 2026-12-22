@@ -1074,7 +1074,8 @@ checks the different goals at the closing angle. It also checks that
 `Full.enumMembers` clears the yield and await contexts while reading
 the list between braces. The enum name retains its outer context.
 `enumMember_hit` proves that an initializer permits `in`. A trailing
-comma belongs to the member list. A private name cannot start a member.
+comma belongs to the member list. The parser preserves private names.
+The compiler reports TS18024 on the name in a later pass.
 
 `namespacePart_chain` describes each nested declaration in `namespace A.B.C {}`.
 The nested declarations start at `B` and `C` and end at the same closing

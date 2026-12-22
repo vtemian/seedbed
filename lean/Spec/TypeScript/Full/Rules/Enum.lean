@@ -5,11 +5,9 @@ namespace Spec.TypeScript.Full
 open Initial (Items opt tok)
 
 def enumMember : Body .enum_member Node :=
-  let key : Body .enum_member Node := .map Prod.snd
-    (.seq (.negative (tok .privateIdentifier)) (.ref .property_name))
   .tag ⟨"named", by decide⟩ (.mapWithContext (fun ctx (name, value, stop) =>
     Node.inContext ctx ⟨name.span.start, stop⟩ .enumMember (.child name (.optional value .nil)))
-    (.seq key (.seq (opt (.within .allowIn (.ref .initializer))) .here)))
+    (.seq (.ref .property_name) (.seq (opt (.within .allowIn (.ref .initializer))) .here)))
 
 def enumMembers : Body .enum_declaration (Items Node) :=
   .within .type (.commaItems (.ref .enum_member) true true)

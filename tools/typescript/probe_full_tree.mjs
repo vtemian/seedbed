@@ -927,7 +927,8 @@ const missingDeclarations = new Set([
   'ambient_module.quoted', 'global_augmentation.global', 'module_block.braces', 'block.braces',
   'statement_list.items', 'statement_list_item.statement', 'statement.empty', 'statement.block',
   'statement.declaration', 'statement.expression', 'empty_statement.semicolon', 'expression_statement.value',
-  'modifier.const', 'initializer.equal', 'property_name.computed', 1132, 1003, 1109, 1128,
+  'modifier.const', 'initializer.equal', 'property_name.computed', 'property_name.private',
+  1132, 1003, 1109, 1128, 1357, 18024,
   'left_hand_side.instantiation', 'type_arguments.list', 'automatic_semicolon.eof', 'automatic_semicolon.close_brace',
   'automatic_semicolon.line_break', 'terminator.explicit', 'declare', 'miss', 'nested', 1110, 1005, 1142, 1260, 1176,
 ].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
@@ -958,6 +959,16 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of decla
   compareTrace(file, trace, n)
   assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
   assert.deepEqual(marks, typeMarks(file, sourceView(file), n, cover), text)
+  if (ts.isEnumDeclaration(n)) {
+    const names = n.members.map(m => m.name).filter(ts.isPrivateIdentifier)
+    if (names.length) {
+      const { syntactic, later } = diagnostics(file)
+      assert.deepEqual(syntactic, [], text)
+      assert.deepEqual(later.filter(d => d.code === 18024).map(d => [d.start, d.start + d.length]),
+        names.map(name => [name.getStart(file), name.end]), text)
+      cover(18024)
+    }
+  }
   if (text.endsWith('interface I implements A {}')) {
     const { syntactic, later } = diagnostics(file)
     assert.deepEqual(syntactic, [], text)

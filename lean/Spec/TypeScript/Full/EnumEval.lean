@@ -9,7 +9,6 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat} {tr
 
 theorem enumMember_hit {value : Node}
     (hit : eval src call ctx pos enumMember = .hit value stop tr) :
-    eval (owner := .enum_member) src call ctx pos (.look (tok .privateIdentifier)) = .fail .miss ∧
     ∃ name init p first last,
       call .property_name ctx pos = .hit name p first ∧
       optReply p (call .initializer (ctx.enter .allowIn) p) = .hit init stop last ∧
@@ -20,19 +19,12 @@ theorem enumMember_hit {value : Node}
         ⟨.enum_member, "named", pos, stop⟩ :: (first.marks ++ last.marks)⟩ := by
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨⟨name, init, _⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
-  obtain ⟨p, _, _, hk, ht, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨⟨⟨⟩, _⟩, hn, rfl⟩ := eval_map_hit.mp hk
-  obtain ⟨q, guardTrace, first, hg, key, rfl⟩ := eval_seq_hit.mp hn
-  have bounds : q = pos ∧ guardTrace = {} := by
-    rw [eval_negative] at hg
-    simp only [negativeReply] at hg
-    split at hg <;> grind
-  obtain ⟨rfl, rfl⟩ := bounds
+  obtain ⟨p, first, _, key, ht, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨_, last, _, hi, he, rfl⟩ := eval_seq_hit.mp ht
   rw [eval_here] at he
   cases he
   rw [eval_opt, eval_within, eval_ref] at hi
-  exact ⟨(negative_iff _ _ _ _ _).mp hg, _, init, p, first, last, key, hi, rfl, rfl, rfl,
+  exact ⟨name, init, p, first, last, key, hi, rfl, rfl, rfl,
     by simp [Node.inContext, Node.children, Fields.children], by simp [Derivation.append]⟩
 
 theorem enumMembers_context {items : Items Node}

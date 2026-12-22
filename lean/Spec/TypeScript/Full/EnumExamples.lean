@@ -44,11 +44,17 @@ example : (match parse "enum E{x=a in b}" (active.enter .disallowIn) with
       tr.marks.contains ⟨.initializer, "equal", 8, 15⟩ && tr.marks.contains ⟨.relational, "in", 10, 15⟩
     | _ => false) = true := by decide +kernel
 
-example : (match parse "type E", Initial.run grammar (Initial.ascii "#x") 70 .enum_member (.root .ts) 0 with
+example : (match parse "type E", Initial.run grammar (Initial.ascii ",") 70 .enum_member (.root .ts) 0 with
     | .fail .miss, .fail .miss => true
     | _, _ => false) = true := by decide +kernel
 
-example : (match parse "enum E{#x}", parse "enum E{a b}", parse "enum E{a=}" with
+example : (match parse "enum E{#x=22}" with
+    | .hit n 13 tr =>
+      n.preorder.map Node.kind == [.enumDeclaration, .identifier, .enumMember,
+        .privateIdentifier, .numericLiteral] && tr.marks.contains ⟨.property_name, "private", 7, 9⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match parse "enum E{,}", parse "enum E{a b}", parse "enum E{a=}" with
     | .fail (.syntaxError 7), .fail (.syntaxError 9), .fail (.syntaxError 9) => true
     | _, _, _ => false) = true := by decide +kernel
 
