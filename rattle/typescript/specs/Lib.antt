@@ -369,6 +369,7 @@ pub mod RawDriver
 pub mod MovementDriver
 pub mod DepthRoom
 pub mod SettledDriver
+pub mod CheckDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

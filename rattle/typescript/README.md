@@ -2675,6 +2675,19 @@ progress with a nondecreasing position failed verification. The local
 lemmas also separate pending scanner errors from depth exhaustion.
 Applying these lemmas to all recursive calls remains open.
 
+[SettledDriver](specs/SettledDriver.antt) constructs a stable raw file
+answer at that budget or higher, given an ordinary statement evaluator
+for inputs satisfying the depth and scanner invariants. It uses statement
+determinism to recover these invariants after every file prefix and
+accounts for pending scanner errors when reporting the result.
+
+[CheckDriver](specs/CheckDriver.antt) decides the nested span and
+binary-child specification by structural recursion over the tree.
+Every raw derivation therefore gives a checked answer. With the same
+statement premise, the checked answer is ordinary and unique across
+all sufficient budgets. Assigning byte zero instead of the source length
+to structural failure broke the proof.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
