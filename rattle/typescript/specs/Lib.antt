@@ -435,6 +435,7 @@ pub mod JsxIdentifierDriver
 pub mod JsxNameDriver
 pub mod JsxExpressionDriver
 pub mod JsxAttributeDriver
+pub mod JsxTextDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
