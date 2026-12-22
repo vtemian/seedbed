@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr
+from RattleGenerated.Prelude use List, ℕ, Bool, length, false, ◌↔◌, ◌⊎◌, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Tokens use Previous
+from Rattle.seedbed_typescript.specs.Tokens use Previous, Significant
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit, advance, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
 use Rattle.seedbed_typescript.specs.LookProof as look
 
@@ -72,7 +72,54 @@ pub Selected : Parser → Parser → Type 0
 Selected a b = (t : Token) × look.Restart a.source.now a.token.end t b.line ×
     Adjust a.source.now a.token t b.token
 
-pub selected : {a b : Parser} → Skip a b → Selected a b
+picked : {a b : Parser} → Next a b → Selected a b
 unfolding Selected
-selected {b = b} ((_, scanned d absent), _) = (b.token, look.restart d, (λ _. refl, λ k h. absurd (absent (k, h))))
-selected ((_, octal {t = t} d k h prev eq), _) = (t, look.restart d, (λ n. absurd (n (k, h)), λ _ _. (prev, eq)))
+picked {b = b} (_, scanned d absent) = (b.token, look.restart d, (λ _. refl, λ k h. absurd (absent (k, h))))
+picked (_, octal {t = t} d k h prev eq) = (t, look.restart d, (λ n. absurd (n (k, h)), λ _ _. (prev, eq)))
+
+pub selected : {a b : Parser} → Skip a b → Selected a b
+selected d = picked d.0
+
+adjusted : {s : List ℕ} {p t u : Token} {line : Bool} →
+    Look s p.end t line → Adjust s p t u → Significant (length s) p.end u × Following s p u line
+adjusted {p = p} {t} d h =
+    let cases : (p.kind ≡ 41 × t.code ≡ 1121) ⊎ ¬ (p.kind ≡ 41 × t.code ≡ 1121) = grind in
+    elim cases [
+      | inl pair ↦
+          let fix = h.1 pair.0 pair.1 in
+          (grind only (look.significant d, fix.1), octal d pair.0 pair.1 fix.0 fix.1)
+      | inr absent ↦ rw (h.0 absent) (look.significant d, scanned d absent)
+    ]
+
+recover : {a b : Parser} → Selected a b → Next a b
+unfolding Selected
+recover {a} (_, scan, change) = adjusted {p = a.token} (look.inspected.1 scan.0) change
+
+pub restart : {a b : Parser} {i : ℕ} → Reset a i b ↔
+    (look.Inspected a.source.now i false b.token b.line ×
+        b ≡ record a { token = b.token; line = b.line; end = i })
+restart = (λ d. (look.inspected.0 d.0, d.1), λ d. (look.inspected.1 d.0, d.1))
+
+pub skip-exact : {a b : Parser} → Skip a b ↔ (Selected a b × b ≡ advance a b.token b.line)
+skip-exact = (λ d. (selected d, d.1), λ d. (recover d.0, d.1))
+
+pub emit-exact : {a b : Parser} {k : ℕ} →
+    Emit k a b ↔ (Selected a b × b ≡ close (mark a) k (advance a b.token b.line))
+emit-exact = (λ d. (picked d.0, d.1), λ d. (recover d.0, d.1))
+
+pub data Distance (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
+    zero : Distance s first 0 first
+    one : {n : ℕ} {a b : Token} {line : Bool} →
+        Distance s first n a → look.Inspected s a.end false b line → Distance s first (n + 1) b
+
+distance : {s : List ℕ} {p : Token} {n : ℕ} {t : Token} → Steps s p n t → Distance s p n t
+distance here = zero
+distance (next pre d) = one (distance pre) (look.inspected.0 d)
+
+follow : {s : List ℕ} {p : Token} {n : ℕ} {t : Token} → Distance s p n t → Steps s p n t
+follow zero = here
+follow (one pre d) = next (follow pre) (look.inspected.1 d)
+
+pub nth-exact : {p : Parser} {n k : ℕ} →
+    Nth p n k ↔ ((t : Token) × Distance p.source.now p.token n t × t.kind ≡ k)
+nth-exact = (λ d. (d.0, distance d.1, d.2), λ d. (d.0, follow d.1, d.2))

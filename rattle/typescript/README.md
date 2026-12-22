@@ -1679,6 +1679,15 @@ position. The `nth` contract requires a unique kind at every distance.
 At distance one this kind matches the next parser token even with the
 offset adjustment. Changing the prediction distance to two broke the proof.
 
+The same proof module gives both directions for each transition. `restart`
+reconstructs the reset state from the inspected raw tokens. `skip-exact`
+and `emit-exact` use that selection, the minus adjustment and the specified
+state update. Weakening agreement on the adjusted token to agreement on its
+kind broke the converse. `nth-exact` replaces each ordinary lookahead in a
+prediction with a fresh raw walk from the preceding token’s end.
+These statements concern the ordinary scan at any byte. The grammar still
+specifies where a regex, template or JSX rescan ends.
+
 [PredictionProof](specs/PredictionProof.antt) shows that the actual
 `starts_variables` result is the only one admitted by the prediction
 rules for that input and loop context. The proof follows both advances
