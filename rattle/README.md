@@ -937,6 +937,13 @@ trailing equals sign. The proof compares both token kind and width.
 The other first bytes return no match. The lexer handles brackets,
 colons and exclamation marks separately.
 
+`linked/OperatorScan.antt` follows the ordinary branch of `lex_operator`.
+The two lookahead reads return zero beyond the source. When the extracted
+call returns, the native state and result agree. A match emits the
+selected token and advances by its width. A miss leaves the lexer
+unchanged and reports `UnexpectedByte` at the original position. Neither
+case changes the interpolation stack.
+
 `linked/PrefixScan.antt` proves that `scan_prefix` returns the same
 stopping offset and bit mask as the extracted loop. It compares each
 letter, the test for an already seen bit and the update of the mask.

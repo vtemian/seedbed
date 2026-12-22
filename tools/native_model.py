@@ -2245,6 +2245,27 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_operator(target):
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.DispatchTable use operator_dispatch\n" + lib.read_text())
+    special = (40, 91, 123, 41, 93, 125, 58, 33)
+    cases = [f"absurd (grind only (plain, way.in_{n}.is))" for n in special]
+    cases.append("""(way.byte_at-second.result, way.byte_at-third.result,
+          way.byte_at-second.ensures.model, way.byte_at-third.ensures.model,
+          way.operator.result, way.operator.ensures.model,
+          elim way.match-operator.branch [
+            | inl yes_hit ↦ (Some yes_hit.in-Some.field-0, yes_hit.in-Some.is,
+                (grind only (way.operator.ensures.size _ yes_hit.in-Some.is), yes_hit.emit.ensures.model,
+                 grind only (way.value-is, yes_hit.value-is)), grind only yes_hit.emit.ensures.value)
+            | inr absent ↦ (None, grind default_tactic, grind default_tactic, grind default_tactic)
+          ])""")
+    signature = "fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>"
+    paths(target, "lexer", "lex_operator", signature, "OperatorScan", "Checked", "operator_scan", (),
+          ("source.now", "state.old", "state.new"), witnesses=("element-source.value", "requires", "element-source.is"),
+          evidence=f"""(grind only (known.requires, known.ranges.source-length, known.wide_words.address_space))
+    (operator_dispatch, λ plain. {native_rules.branches(cases, "source")})""")
+
+
 def lex_token(target):
     evidence = dict.fromkeys(("-then-not-starts_number", "-in_err-end", "-in_34", "-then-is_quote",
                               "-in_err-end-2", "-else-starts_name"), "(inr (inr (grind default_tactic)))")
@@ -2353,7 +2374,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "OperatorTail", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -2498,6 +2519,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     emission(target)
     comments(target)
     newlines(target)
+    lex_operator(target)
     lex_token(target)
     lex_code(target)
     lex_step(target)

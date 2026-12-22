@@ -116,12 +116,17 @@ from ml.SeedbedPython.FunsPart023 use lex_token
 from ml.SeedbedPython.Types use Lexer, closed-ea8581e486c2 as code
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Dispatch use route, convert
+from Rattle.seedbed_python.specs.OperatorScan use Selection, select
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from std.Path use refl, ◌≡◌
 
 pub dispatch : (src : Bytes) (s : Lexer) → lex_token src s ≡
     bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)
 dispatch src s = convert _ (route src s) _
+    {cases}
+
+pub operator_dispatch : (src : Bytes) (s : Lexer) → Selection src s
+operator_dispatch src s = select src s _ refl
     {cases}
 """
 

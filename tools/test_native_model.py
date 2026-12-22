@@ -1391,7 +1391,10 @@ class ImplementationLinks(unittest.TestCase):
         dispatch = (self.root / "specs/DispatchTable.antt").read_text()
         self.assertIn("lex_token src s ≡", dispatch)
         self.assertIn("(Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)", dispatch)
-        self.assertEqual(dispatch.count("λ _. refl"), 256)
+        token, operator = dispatch.split("pub operator_dispatch", 1)
+        self.assertEqual(token.count("λ _. refl"), 256)
+        self.assertEqual(operator.count("λ _. refl"), 256)
+        self.assertIn("select src s _ refl", operator)
         lib = self.lib.read_text()
         for name in names:
             body = tables.split(f"table-{name} =\n")[1].split("\n\npub exact-")[0]
@@ -1425,6 +1428,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("model.TokenKind-eq_equal-con", table)
         self.assertIn("impl.minus b", table)
         self.assertIn("impl.seedbed_python-lexer-dot b c", table)
+
+    def test_lex_operator_connects_lookahead_and_emission_only_on_the_ordinary_path(self):
+        source = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        source.write_text(original)
+        native_model.lex_operator(self.root)
+        self.assertEqual(port_runtime.erase("lexer", original).split(),
+                         port_runtime.erase("lexer", source.read_text()).split())
+        self.assertIn("operatorscan.Checked source.now state.old state.new result", source.read_text())
+        proof = self.lib.read_text().split("known = operator_scan", 1)[1]
+        self.assertIn("operator_dispatch, λ plain.", proof)
+        self.assertEqual(proof.count("absurd"), 8)
+        for n in b"([{)]}:!":
+            self.assertIn(f"way.in_{n}.is", proof)
+        for name in ("byte_at-second", "byte_at-third", "operator"):
+            self.assertIn(f"way.{name}.ensures.model", proof)
+        self.assertIn("yes_hit.emit.ensures.model", proof)
+        self.assertIn("way.operator.ensures.size", proof)
+        self.assertIn("inr absent ↦ (None,", proof)
 
     def test_unicode_byte_proofs_keep_both_inputs_and_payload_bound(self):
         (self.root / "src/lexer").mkdir()

@@ -42,7 +42,7 @@ written op s old new r state ok need compare z eq =
     let t = compare (grind only (state, need a.0 a.1)) a.0 a.1 in
     (λ i. (ok i, t i)) ∙ ap view (unique code (success Unit-unit, a.0) z a.2)
 
-room : (s : model.Lexer) (k : model.TokenKind) (j : Count) → Needs s (emit s k j)
+pub room : (s : model.Lexer) (k : model.TokenKind) (j : Count) → Needs s (emit s k j)
 room s k j v eq =
     let p = split model.Lexer-coded model.Lexer-coded _ _ v eq in
     token_room s k s.pos j p.0 p.1
