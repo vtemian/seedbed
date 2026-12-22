@@ -7,6 +7,8 @@ additive.minus	ts,tsx	30	full	many:normal.minus,many:cut:multiplicative
 additive.operand	ts,tsx	30	full	multiplicative
 additive.plus	ts,tsx	30	full	many:normal.plus,many:cut:multiplicative
 ambient_module.quoted	ts,tsx	54	full	validate:normal.kwModule,normal.stringLiteral,module_block,validate:normal.peek,validate:terminator
+amd_directive.dependency	ts,tsx	59	file	-
+amd_directive.module	ts,tsx	59	file	-
 annotation.colon	ts,tsx	43	shared	normal.colon,type|normal.colon,cut:guard:typeDelimiter.peek,cut:type
 argument.assignment	ts,tsx	26	full	scope(allowIn):scope(expression):assignment_expression
 argument.spread	ts,tsx	26	full	scope(allowIn):scope(expression):spread_element
@@ -213,6 +215,9 @@ exported_declaration.named	ts,tsx	56	full	guard:decorator_list,guard:modifier_li
 expression.assignment	ts,tsx	31	shared	assignment_expression|scope(expression):assignment_expression
 expression.comma	ts,tsx	31	full	scope(expression):many:normal.comma,scope(expression):many:cut:assignment_expression
 expression_statement.value	ts,tsx	34	full	guard:normal.peek,guard:normal.peek,look:normal.kwImport,look:guard:normal.peek,guard:look:guard:normal.ordinaryName,guard:look:normal.colon,scope(allowIn):expression,validate:normal.peek,validate:terminator
+external_module_indicator.explicit	ts,tsx	59	file	-
+external_module_indicator.import_meta	ts,tsx	59	file	-
+external_module_indicator.script	ts,tsx	59	file	-
 external_module_reference.require	ts,tsx	57	full	look:normal.kwRequire,look:normal.leftParen,validate:normal.kwRequire,cut:normal.leftParen,cut:cut:module_specifier,cut:cut:validate:normal.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightParen
 file.elements	ts,tsx	18	initial	many:statement
 finally_clause.finally	ts,tsx	38	full	validate:normal.kwFinally,validate:normal.peek,cut:block
@@ -571,6 +576,9 @@ postfix_type.indexed	ts,tsx	45	full	many:guard:normal.leftBracket,many:look:norm
 postfix_type.non_nullable	ts,tsx	52	full	many:guard:normal.bang
 postfix_type.nullable	ts,tsx	52	full	many:guard:normal.question,many:guard:look:attempt:look:normal.leftParen,many:guard:look:attempt:look:many:attempt:normal.leftParen,many:guard:look:attempt:look:attempt:guard:normal.peek,many:guard:look:attempt:look:attempt:look:normal.minus,many:guard:look:attempt:look:attempt:look:normal.numberAhead,many:guard:look:attempt:look:normal.malformedToken,many:guard:look:attempt:guard:normal.peek,many:guard:look:attempt:look:normal.minus,many:guard:look:attempt:look:normal.numberAhead,many:guard:look:guard:normal.malformedToken
 postfix_type.primary	ts,tsx	45	full	primary_type
+pragma.amd_dependency	ts,tsx	59	file	-
+pragma.amd_module	ts,tsx	59	file	-
+pragma.reference	ts,tsx	59	file	-
 primary_expression.array	ts,tsx	23	full	array_literal
 primary_expression.bigint	ts,tsx	22	initial	normal.bigIntLiteral
 primary_expression.class	ts,tsx	41	full	guard:normal.peek,class_expression
@@ -689,6 +697,11 @@ qualified_name.dot	ts,tsx	43	full	normal.dot,guard:normal.peek,validate:guard:no
 readonly_modifier.minus	ts,tsx	50	full	normal.minus,cut:validate:normal.peek,cut:validate:normal.kwReadonly
 readonly_modifier.plus	ts,tsx	50	full	normal.plus,cut:validate:normal.peek,cut:validate:normal.kwReadonly
 readonly_modifier.readonly	ts,tsx	50	full	validate:normal.kwReadonly
+reference_directive.invalid	ts,tsx	59	file	-
+reference_directive.lib	ts,tsx	59	file	-
+reference_directive.no_default_lib	ts,tsx	59	file	-
+reference_directive.path	ts,tsx	59	file	-
+reference_directive.types	ts,tsx	59	file	-
 regexp_body.sequence	ts,tsx	12	lexical	-
 regexp_class.brackets	ts,tsx	12	lexical	-
 regexp_escape.character	ts,tsx	12	lexical	-
@@ -714,6 +727,8 @@ relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	full	many:validate:guard:normal.kwSatisfies,many:cut:type
 remap.as	ts,tsx	50	full	validate:normal.kwAs,cut:type
+reparse_module.replace	ts,tsx	59	pending	-
+reparse_module.retain	ts,tsx	59	pending	-
 rest_binding.dots	ts,tsx	24	full	normal.ellipsis
 rest_parameter.dots	ts,tsx	39	full	normal.ellipsis
 rest_type.dots	ts,tsx	47	full	normal.ellipsis,cut:guard:normal.peek,cut:type
@@ -730,6 +745,8 @@ signature_return.colon	ts,tsx	48	full	normal.colon,cut:scope(signatureReturn):ty
 single_line_comment.slashes	ts,tsx	7	lexical	-
 single_parameter.identifier	ts,tsx	33	full	identifier_reference
 source_character.scalar	ts,tsx	7	lexical	-
+source_file.reparsed	ts,tsx	59	pending	-
+source_file.single	ts,tsx	59	pending	-
 source_start.bom	ts,tsx	7	lexical	-
 source_start.hashbang	ts,tsx	7	lexical	-
 spread_element.dots	ts,tsx	23	full	normal.ellipsis,cut:scope(freshAssignment):assignment_expression

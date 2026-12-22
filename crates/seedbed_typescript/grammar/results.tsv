@@ -2,6 +2,7 @@ rule	result
 accessor_signature	node
 additive	node
 ambient_module	node
+amd_directive	file
 annotation	node
 argument	node
 arguments	delimited
@@ -80,6 +81,7 @@ export_specifier	node
 exported_declaration	node
 expression	node
 expression_statement	node
+external_module_indicator	file
 external_module_reference	node
 file	items
 finally_clause	node
@@ -208,6 +210,7 @@ parameter_list	delimited
 parenthesized_head	delimited
 parenthesized_type	node
 postfix_type	node
+pragma	file
 primary_expression	node
 primary_type	node
 private_identifier	lexical
@@ -221,6 +224,7 @@ property_name	node
 punctuator	lexical
 qualified_name	node
 readonly_modifier	node
+reference_directive	file
 regexp_body	lexical
 regexp_class	lexical
 regexp_escape	lexical
@@ -228,6 +232,7 @@ regexp_flags	lexical
 regexp_literal	lexical
 relational	node
 remap	node
+reparse_module	file
 rest_binding	node
 rest_parameter	node
 rest_type	node
@@ -240,6 +245,7 @@ signature_return	node
 single_line_comment	lexical
 single_parameter	node
 source_character	lexical
+source_file	file
 source_start	lexical
 spread_element	node
 statement	node
