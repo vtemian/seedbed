@@ -50,11 +50,3 @@ namespace_check.local_export
 namespace_check.nested
 namespace_check.reexport
 namespace_check.script
-type_operator_check.binding
-type_operator_check.class_property
-type_operator_check.constant
-type_operator_check.placement
-type_operator_check.property
-type_operator_check.readonly
-type_operator_check.symbol
-type_operator_check.variable
