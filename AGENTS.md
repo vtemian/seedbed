@@ -140,7 +140,9 @@ The unfiltered run also checks that compiler diagnostic suppression leaves our a
 The unfiltered `make ts-checks` also runs `tools/typescript/probe_syntax.mjs` on
 the full Lean grammar. Each check needs a failing example and a passing near miss
 in every listed mode. Both must parse. Compare the later diagnostic code and the
-exact UTF-8 byte range, including zero-length ranges. Suppression examples are
+exact UTF-8 byte range, including zero-length ranges. If a violation marks both
+declarations, list both ranges in source order. The probe checks every range in
+Lean and the compiler and checks which issue Lean selects first. Suppression examples are
 separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
@@ -185,8 +187,8 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 1008 alternatives across 333 rules, including lexical and file operations
-and 92 later syntax checks.
+tracks 1109 alternatives across 351 rules, including lexical and file operations
+and 193 later syntax checks.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -234,6 +236,25 @@ whether any discarded digit was nonzero. Even halfway points between
 subnormals need at most 1075 fractional digits. The domain theorem relates
 the reader to `replayNumber`. The conversion itself is tested against the
 compiler scanner and parsed property names by `probe_number_keys.mjs`.
+
+Use `Full.Node.itemsAt` when the distinction between absent and empty lists,
+inner byte ranges or trailing commas matters. In a parameter list, a question
+mark starts optional ordering. A default alone does not. In ambient signatures
+a final rest parameter may have a trailing comma. A nested function ends the
+search for an enclosing parameter initializer when checking `await` or `yield`.
+
+The class checks compare decoded private names within each class. Static and
+instance declarations share the private name space. A getter and a setter may
+share a private name on the same side. Check overloads among siblings with the
+same known spelling and staticness. Compare the signatures with the implementation
+when present, otherwise with the first signature. Tests cover gaps, changed names,
+multiple bodies, conflicting modifiers and missing implementations. Resolving
+computed names from types and checking signature compatibility require semantic data.
+
+The decorator checks use standard decorators. Parameter decorators from legacy
+mode fail. Decorators may precede `export` or follow `export default`. Placing
+them on both sides fails. Parentheses allow a decorator expression such as
+`@(make().member)`. Decorator signatures and override resolution require types.
 
 The full JSX rules read an opening tag once. The head ends at the end of the attributes.
 The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
