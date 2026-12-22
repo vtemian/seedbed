@@ -805,6 +805,47 @@ private def markedCase (name before input after : String) (code : Nat)
       pure [("code", toJson code), ("start", toJson start), ("error", .str error)]
   return Json.mkObj (("name", .str name) :: ("text", .str text) :: fields)
 
+private def arrowCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["x => x", "async => async", "async x => await x", "x\n=> x", "(x)\n=> x",
+    "async /*🍐*/ x /*π*/ => x", "async (x: T) => x", "async () => await f(x)",
+    "async <T,>(x: T): Promise<T> => x", "x => async y => x + y", "a = b = x => x",
+    "() => 0", "(x) => x", "(x, y,) => y", "(x = 1) => x", "(x?: T): U => x!",
+    "(...xs: T[]) => xs", "(x: T): x is U => x", "(x: T): asserts x => {}",
+    "([x,,y]) => y", "({x}) => x", "({x: y = 1}, ...rest) => y",
+    "(x = y => y) => x", "x => {}", "x => ({})", "x => {x;}", "x => {return x;}",
+    "async x => {\nreturn await x;\n}", "x => y => {return y;}",
+    "<T,>(x: T) => x", "<T = U>(x) => x", "<T extends {}>(x) => x", "<const T,>(x) => x",
+    "<T extends A<B>, U = T>(x: U): T => x", "cond ? (x) : y => y", "cond ? (x): T => x : y",
+    "cond ? (a) => (x) : y => y", "cond ? f((x): T => x) : y", "cond ? a = (x) : y => y",
+    "f(x => x)", "((x) => x)(1)"]
+  let ordinary := ["async(x)", "async /*🍐\n*/ (x)", "(x)", "(x = 1)", "(x, y)", "(x ? y : z)", "({})"]
+  let errors := [("x =>", 1109), ("(x) =>", 1109), ("(x: T)", 1005), ("(x?: T): U", 1005)]
+  let nested := ["x => x", "(x) => x", "async x => await x", "async (x) => x",
+    "<T,>(x: T): T => x", "async <T,>(x: T) => {return x;}"]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("arrow." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let extra := if ext == "tsx" then [] else ["<T>(x) => x", "async <T>(x) => x"]
+    for (before, after, ctx, tests) in
+        [("let g =", ";", root, (plain ++ ordinary ++ extra).map (·, 0) ++ errors),
+         ("async function* f(){let g =", ";}", root.enter (.functionBody .asyncGenerator), nested.map (·, 0))] do
+      for (input, code) in tests do
+        let name := s!"arrow{cases.size}.{ext}"
+        cases := cases.push (← markedCase name before input after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .assignment_expression ctx)
+    let jsx := if ext == "tsx" then ["<T>x</T>", "<T extends/>", "<T extends={x}/>", "<T>(x)=>x"] else []
+    for input in ordinary ++ ["async\nx => x", "async x\n=> x", "async\n(x) => x"] ++ jsx do
+      let name := s!"arrow{cases.size}.{ext}"
+      let text := "let g = /*🍐*/ " ++ input ++ ";"
+      let src := Spec.Lexical.utf8_text text
+      let .hit none 7 tr := Initial.eval src (Initial.run grammar src (ranks.fuel src)) root 7
+          (Initial.opt (r := .assignment_expression) (.ref .arrow_function))
+        | throw (IO.userError s!"Expected arrow rollback in {text}")
+      unless tr == {} do throw (IO.userError s!"Unexpected arrow trace in {text}")
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("miss", .bool true)])
+  return cases
+
 private def inferConstraints : List (String × Nat) :=
   [("\nextends A", 0), ("\nex\\u0074ends A", 1260), ("\nextends n\\u0075mber", 1260),
    ("\nextends typeof", 1003), ("\nextends B.", 1003), ("\nextends T[K", 1005),
@@ -1871,7 +1912,7 @@ def main : IO Unit := do
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
-    ("jsdocChecks", .arr (← jsdocCheckCases)),
+    ("jsdocChecks", .arr (← jsdocCheckCases)), ("arrows", .arr (← arrowCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),

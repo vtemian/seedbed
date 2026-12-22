@@ -23,7 +23,7 @@ assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  jsdocChecks, declarations, modules,
+  jsdocChecks, declarations, modules, arrows,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -1024,6 +1024,45 @@ for (const { name, text, tree, trace, marks, code, start, error, miss, privateEn
 }
 assert.equal(missingDeclarations.size, 0, `Missing declarations for ${[...missingDeclarations].join(', ')}`)
 
+const missingArrows = new Set([
+  'assignment_expression.arrow', 'arrow_function.simple', 'arrow_function.async_simple',
+  'arrow_function.parenthesized', 'arrow_function.async_parenthesized', 'arrow_function.generic',
+  'arrow_function.async_generic', 'async_arrow_head.async', 'single_parameter.identifier',
+  'generic_arrow_head.parameters', 'parenthesized_head.parameters', 'return_annotation.colon',
+  'concise_body.expression', 'concise_body.block', 'type_predicate.name', 'rollback', 'nested', 1109, 1005,
+].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
+missingArrows.add('jsx.tsx')
+for (const { name, text, tree, trace, marks, code, start, error, miss } of arrows) {
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.'))
+  const cover = id => missingArrows.delete(id + ext)
+  if (code) {
+    checkFirstError(file, code, start, error)
+    cover(code)
+    continue
+  }
+  const [outer] = file.statements
+  const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
+  const n = stmt.declarationList.declarations[0].initializer
+  if (miss) {
+    assert.ok(n && !ts.isArrowFunction(n), text)
+    if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) cover('jsx')
+    cover('rollback')
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  assert.equal(file.statements.length, 1, text)
+  if (stmt !== outer) cover('nested')
+  const view = sourceView(file)
+  assert.deepEqual(projectFull(file, layouts, n), tree, text)
+  compareTrace(file, trace, n)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
+  const expected = typeMarks(file, view, n, cover, 'assignment')
+  assert.deepEqual(marks, expected, text)
+  for (const [id] of expected) cover(id)
+}
+assert.equal(missingArrows.size, 0, `Missing arrows for ${[...missingArrows].join(', ')}`)
+
 function typeGoals(file, root, mark = () => {}) {
   const goals = []
   function visit(n, index, children) {
@@ -1046,7 +1085,7 @@ function typeGoals(file, root, mark = () => {}) {
     else if (n.kind === k.TemplateHead) goals.push('templateStart')
     else if (ts.isTemplateMiddleOrTemplateTail(n)) goals.push('templateContinuation')
     else if (ts.isToken(n)) {
-      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) &&
+      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) && !ts.isArrowFunction(n.parent) &&
         !signatureMember(n.parent) && !ts.isTypeAliasDeclaration(n.parent) && !ts.isInterfaceDeclaration(n.parent)
       const close = n.kind === k.GreaterThanToken && !heritageInstantiation(file, n.parent)
       goals.push((open || close) && !ts.isBinaryExpression(n.parent) ? 'typeDelimiter' : 'normal')
@@ -1289,26 +1328,32 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   function signatureTail(n, start, rule) {
     const member = signatureMember(n)
     const jsdoc = ts.isJSDocFunctionType(n)
+    const isArrow = ts.isArrowFunction(n)
+    const flags = isArrow && n.modifiers ? AwaitContext : 0
     const children = n.getChildren(file)
     const [open, , close, delimiter] = children.slice(children.findIndex(t => t.kind === k.OpenParenToken))
     assert.deepEqual([open.kind, close.kind], [k.OpenParenToken, k.CloseParenToken], text)
     if (n.typeParameters) {
       cover(rule + (n.typeParameters.length ? 'Generic' : 'Empty'))
+      if (isArrow) range('generic_arrow_head.parameters', start, open.pos)
       expected.push(...typeParameterMarks(file, view, n, start, open.pos, cover))
     } else assert.equal(start, open.pos, text)
     assert.deepEqual([n.parameters.pos, n.parameters.end], [open.end, close.pos], text)
+    if (isArrow) range('parenthesized_head.parameters', open.pos, close.end)
     range(jsdoc ? 'jsdoc_parameters.list' : 'parameter_list.parameters', open.pos, close.end)
     for (const p of n.parameters) {
       if (jsdoc) jsdocParameter(p)
-      else expected.push(...parameterMarks(file, view, p, 0, false, cover))
+      else expected.push(...parameterMarks(file, view, p, flags, false, cover))
     }
     if (n.type) {
-      const colon = member || jsdoc
+      const colon = member || jsdoc || isArrow
       assert.deepEqual([delimiter.kind, delimiter.pos, delimiter.end],
         [colon ? k.ColonToken : k.EqualsGreaterThanToken, close.end, n.type.pos], text)
+      if (isArrow) range('return_annotation.colon', delimiter.pos, n.type.end)
       range(colon ? 'signature_return.colon' : 'signature_return.arrow', delimiter.pos, n.type.end)
       typeOrPredicate(n.type)
     }
+    if (isArrow) return assert.equal((n.type ?? close).end, n.equalsGreaterThanToken.pos, text)
     if (jsdoc) return assert.equal((n.type ?? close).end, n.end, text)
     if (!member) return assert.equal(n.type.end, n.end, text)
     memberTerminator(n, (n.type ?? close).end)
@@ -1411,7 +1456,34 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
   }
   function expression(n, assignmentOnly = false) {
-    expected.push(...parameterExpression(view, n, assignmentOnly || 'expression'))
+    parameterExpression(view, n, assignmentOnly || 'expression', arrow, expected)
+  }
+  function arrow(n) {
+    const { modifiers, parameters, body, equalsGreaterThanToken: marker } = n
+    const parens = n.getChildren(file).some(child => child.kind === k.OpenParenToken)
+    const label = n.typeParameters ? 'generic' : parens ? 'parenthesized' : 'simple'
+    range('assignment_expression.arrow', n.pos, n.end)
+    range('arrow_function.' + (modifiers ? 'async_' : '') + label, n.pos, n.end)
+    if (modifiers) {
+      assert.deepEqual(modifiers.map(m => m.kind), [k.AsyncKeyword], text)
+      range('async_arrow_head.async', n.pos, modifiers.end)
+    }
+    const start = modifiers?.end ?? n.pos
+    if (parens) signatureTail(n, start, 'arrow')
+    else {
+      const [p] = parameters
+      assert.equal(parameters.length, 1, text)
+      assert.ok(ts.isIdentifier(p.name), text)
+      assert.deepEqual([p.pos, p.end, p.flags], [start, marker.pos, n.flags], text)
+      range('single_parameter.identifier', p.pos, p.end)
+      range('identifier_reference.name', p.name.pos, p.name.end)
+    }
+    assert.deepEqual([marker.kind, marker.end, marker.flags, body.end],
+      [k.EqualsGreaterThanToken, body.pos, n.flags, n.end], text)
+    assert.equal(body.flags & (YieldContext | AwaitContext), modifiers ? AwaitContext : 0, text)
+    range(ts.isBlock(body) ? 'concise_body.block' : 'concise_body.expression', body.pos, body.end)
+    if (ts.isBlock(body)) block(body)
+    else expression(body, true)
   }
   function binding(n) {
     expected.push(...bindingMarks(file, view, n.name, true))
@@ -1797,7 +1869,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     range('type_or_predicate.type', node.pos, node.end)
     visit(node)
   }
-  if (returnType) {
+  if (returnType === 'assignment') expression(node, true)
+  else if (returnType) {
     assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent) ||
       signatureMember(node.parent), text)
     typeOrPredicate(node)
@@ -1925,8 +1998,7 @@ for (const sample of expressionTypes) {
 }
 assert.equal(missingFollows.size, 0, `Missing type argument decisions for ${[...missingFollows].join(', ')}`)
 
-function parameterExpression(view, root, assignmentRoot = false) {
-  const expected = []
+function parameterExpression(view, root, assignmentRoot = false, arrow, expected = []) {
   function mark(n, ...ids) {
     for (const id of ids) expected.push([id, view.offset(n.pos), view.offset(n.end)])
   }
@@ -1952,6 +2024,11 @@ function parameterExpression(view, root, assignmentRoot = false) {
     leftHandSide(update ? n.operand : n)
   }
   function leftHandSide(base) {
+    if (ts.isNonNullExpression(base)) {
+      leftHandSide(base.expression)
+      expected.push(['left_hand_side.non_null', view.offset(base.expression.end), view.offset(base.end)])
+      return
+    }
     if (ts.isElementAccessExpression(base)) {
       leftHandSide(base.expression)
       const span = [view.offset(base.expression.end), view.offset(base.end)]
@@ -2007,6 +2084,7 @@ function parameterExpression(view, root, assignmentRoot = false) {
     binary(n.right, power ? index : index + 1)
   }
   function assignment(n) {
+    if (ts.isArrowFunction(n)) return arrow(n)
     if (ts.isBinaryExpression(n) && ts.isAssignmentOperator(n.operatorToken.kind)) {
       assignment(n.left)
       expected.push(...assignmentMarks(view, n))
@@ -2362,7 +2440,7 @@ function parameterMarks(file, view, p, flags, direct, cover) {
   if (isThis) mark('this_parameter.this', p)
   else {
     if (p.dotDotDotToken) mark('rest_parameter.dots', p.dotDotDotToken)
-    expected.push(...bindingMarks(file, view, p.name))
+    expected.push(...bindingMarks(file, view, p.name, ts.isArrowFunction(p.parent)))
     if (p.questionToken) mark('parameter.optional', p.questionToken)
   }
   if (p.type) {
@@ -2382,6 +2460,7 @@ function parameterMarks(file, view, p, flags, direct, cover) {
     const from = (p.type ?? p.questionToken ?? p.name).end
     mark('parameter.default', init, from)
     mark('initializer.equal', init, from)
+    if (ts.isArrowFunction(p.parent)) expected.push(...typeMarks(file, view, init, cover, 'assignment'))
     if (ts.isRegularExpressionLiteral(init)) cover('regex')
     for (const [word, bit, kind] of [['await', AwaitContext, k.AwaitExpression], ['yield', YieldContext, k.YieldExpression]]) {
       if (!view.raw(init).startsWith(word + ' +')) continue
@@ -2441,7 +2520,7 @@ function bindingMarks(file, view, node, complete = false) {
       mark('binding_element.elision', comma.end)
     } else if (ts.isBindingElement(n.parent)) {
       if (complete && n === n.parent.initializer) {
-        expected.push(...parameterExpression(view, n, true))
+        expected.push(...typeMarks(file, view, n, undefined, 'assignment'))
         return
       }
       if (complete && n === n.parent.propertyName) {
@@ -2753,7 +2832,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
   `${expressionTypes.length} expression type lists, ${declarations.length} declarations, ` +
-  `${modules.length} module indicators, ` +
+  `${modules.length} module indicators, ${arrows.length} arrow cases, ` +
   `${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
