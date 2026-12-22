@@ -25,6 +25,7 @@ const samples = [
   ['templateTail', '}z`', 'taggedTemplateContinuation', '`x`'],
   ['jsxText', '🍐&amp;', 'jsxChild', '</*'],
   ['jsxTextAllWhiteSpaces', '\r\n ', 'jsxChild', '{a}'],
+  ['jsdocNamepath', 'module:pkg.T', 'jsdocNamepath', ',next'],
   ['eof', '', 'normal'],
 ]
 const prefixes = new Map([['hash', 'unexpectedByte'], ['backtick', 'unterminatedTemplate']])
@@ -59,6 +60,20 @@ for (const mode of ['ts', 'tsx']) {
   for (const { text } of words) {
     probe(mode, text + 'x', 0, 'normal', `identifier@0:${text.length + 1}`)
   }
+  for (const [path, rest] of [
+    ['module', ' /*🍐*/ }'], ['module', '\n* ,next'], ['module', ' /*x*/'],
+    ['module\n* :pkg.T', ',next'], ['module\n**', ' :pkg'], ['module\n*=', '\tfoo'],
+    ['module:pkg-', ''], ['module:pkg/**/x', '}'], ['module:pkg-a#Foo`T`🍐)', ','],
+    ['module:\r\n\u0085\u00A0\u2028\u2029\uFFFD', ' '],
+    ['m\\u006fdule:\\u{61}', '\vnext'], ['m\\u{6f}dule:x\\u0030', '\fnext'],
+    ['module:\\u{30', '}'], ['module:x\\u{30}', ','],
+  ]) {
+    probe(mode, path + rest, 0, 'jsdocNamepath', 'jsdocNamepath@0:' + Buffer.byteLength(path))
+  }
+  for (const [text, error] of [
+    ['module #1', 'unexpectedByte@7'], ['module/*', 'unterminatedComment@8'],
+    ['module:\\u{61', 'unexpectedEndOfText@12'], ['module:x\\u{30,', 'unterminatedUnicodeEscape@13'],
+  ]) probe(mode, text, 0, 'jsdocNamepath', 'error:' + error)
   for (const [short, long] of collisions) {
     const text = textByKind.get(long)
     const cut = textByKind.get(short).length

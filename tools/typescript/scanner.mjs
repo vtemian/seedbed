@@ -8,7 +8,7 @@ const k = ts.SyntaxKind
 export const scannerGoals = Object.freeze([
   'normal', 'regex', 'typeDelimiter', 'jsxTag',
   'templateStart', 'templateContinuation', 'taggedTemplateContinuation',
-  'jsxChild', 'jsxAttribute',
+  'jsxChild', 'jsxAttribute', 'jsdocNamepath',
 ])
 
 const tokens = {
@@ -105,8 +105,8 @@ export const scannerDiagnostics = {
   1185: 'conflictMarker', 18026: 'misplacedHashbang',
 }
 
-function scanner(file, skipTrivia) {
-  const s = ts.createScanner(ts.ScriptTarget.ESNext, skipTrivia, file.languageVariant, file.text)
+function scanner(file, skipTrivia, text = file.text) {
+  const s = ts.createScanner(ts.ScriptTarget.ESNext, skipTrivia, file.languageVariant, text)
   s.setScriptKind(file.scriptKind)
   s.setJSDocParsingMode(ts.JSDocParsingMode.ParseNone)
   return s
@@ -146,7 +146,7 @@ function scanGoal(s, goal) {
   if (goal === 'jsxChild') return s.scanJsxToken()
   if (goal === 'jsxAttribute') return s.scanJsxAttributeValue()
   const kind = s.scan()
-  if (goal === 'normal') return s.reScanGreaterToken()
+  if (goal === 'normal' || goal === 'jsdocNamepath') return s.reScanGreaterToken()
   if (goal === 'regex') return s.reScanSlashToken()
   if (goal === 'jsxTag') return s.scanJsxIdentifier()
   if (goal === 'templateStart') {
@@ -168,6 +168,26 @@ function scanGoal(s, goal) {
   return kind
 }
 
+function jsdocNamepathEnd(file, s, report) {
+  const stops = [k.CommaToken, k.CloseBraceToken, k.WhitespaceTrivia, k.EndOfFileToken]
+  s.setSkipJsDocLeadingAsterisks(true)
+  try {
+    if (stops.includes(s.scan())) return s.getTokenFullStart()
+  } finally {
+    s.setSkipJsDocLeadingAsterisks(false)
+  }
+  let tail = s
+  if (file.text.endsWith('-')) {
+    tail = scanner(file, true, file.text + ',')
+    tail.setTextPos(s.getTokenEnd())
+    tail.setOnError(report(tail))
+  }
+  while (!stops.includes(tail.scanJsDocToken())) {
+    assert.ok(tail.getTokenEnd() > tail.getTokenFullStart())
+  }
+  return tail.getTokenFullStart()
+}
+
 export function scannerOracle(file, view) {
   const { offset, utf16 } = view
   const s = scanner(file, true)
@@ -176,19 +196,23 @@ export function scannerOracle(file, view) {
     const pos = utf16(byte)
     s.setTextPos(pos)
     let error
-    s.setOnError(({ code }) => {
+    const report = current => ({ code }) => {
       if (error) return
       assert.ok(scannerDiagnostics[code], `Unexpected scanner diagnostic TS${code}`)
-      error = `error\t${scannerDiagnostics[code]}\t${offset(s.getTextPos())}`
-    })
+      error = `error\t${scannerDiagnostics[code]}\t${offset(current.getTextPos())}`
+    }
+    s.setOnError(report(s))
     const kind = scanGoal(s, goal)
     if (error) return error
     assert.ok(tokens[kind], `Unsupported scanner token ${kind}`)
     const start = s.getTokenStart()
     const line = Number(s.hasPrecedingLineBreak())
-    const row = [tokens[kind], offset(start), offset(s.getTokenEnd()), line,
-      leading(raw, offset, pos, start)]
     const flags = s.getTokenFlags()
+    const path = goal === 'jsdocNamepath' && kind === k.ModuleKeyword
+    const end = path ? jsdocNamepathEnd(file, s, report) : s.getTokenEnd()
+    if (error) return error
+    const row = [path ? 'jsdocNamepath' : tokens[kind], offset(start), offset(end), line,
+      leading(raw, offset, pos, start)]
     const fixed = (flags & ts.TokenFlags.UnicodeEscape) !== 0
     const braced = (flags & ts.TokenFlags.ExtendedUnicodeEscape) !== 0
     if (fixed || braced) row.push(Number(fixed), Number(braced))
@@ -261,6 +285,12 @@ export function compareTrace(file, trace, root = file) {
   }
 
   function visit(node) {
+    if (node.kind === k.JSDocNamepathType) {
+      assert.equal(node.type, undefined)
+      assert.equal(sourceChildren(file, node).length, 0)
+      const start = ts.skipTrivia(file.text, node.pos)
+      return consume(node.pos, 'jsdocNamepath', [view.offset(start), view.offset(node.end)], 'jsdocNamepath')
+    }
     if (ts.isToken(node)) {
       const leaf = ts.isIdentifier(node) || ts.isPrivateIdentifier(node)
         ? identifierToken(node, view.raw(node)) : node.kind

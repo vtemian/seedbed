@@ -55,7 +55,7 @@ for (const name of ['template.ts', 'template.tsx']) {
   continuation('}\\8${', invalid, token('templateMiddle', 16))
   continuation('}\\8', invalid, 'error\tunterminatedTemplate\t14')
   continuation('}\\u{12', 'error\tunexpectedEndOfText\t17', 'error\tunterminatedTemplate\t17')
-  goals('>>', token('greater', 12), { normal: token('rightShift', 13) })
+  goals('>>', token('greater', 12), { normal: token('rightShift', 13), jsdocNamepath: token('rightShift', 13) })
 
   function check(text, ...expected) {
     const file = parse(name, prefix + text)
