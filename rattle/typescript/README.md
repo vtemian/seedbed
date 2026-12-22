@@ -2856,6 +2856,17 @@ entries to evaluate the list including split `<<`, trailing commas
 and failures. Changing error 1139 to 1005 or dropping negative bigint
 literals from the prediction failed verification.
 
+[ConstraintDriver](specs/ConstraintDriver.antt) constructs the value
+of an expression constraint from smaller unary and binary runs.
+[DefaultDriver](specs/DefaultDriver.antt) restores the destination tree,
+parses the optional default, and relocates the saved value using
+`CopyDriver`. It also handles ordinary type constraints.
+[GenericDriver](specs/GenericDriver.antt) combines these results for a
+whole list in either conditional type mode. It proves that an absent
+opening angle leaves the parser unchanged. Lowering the exponentiation
+threshold or emitting a type reference for a type parameter failed
+verification.
+
 The conditional theorem `settled` now covers all statement branches.
 Its hypotheses are evaluators for smaller assignment expressions, type
 expressions, expression chains, functions, classes and type declarations.

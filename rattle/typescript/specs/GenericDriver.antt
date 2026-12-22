@@ -1,0 +1,109 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod GenericDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.GenericRules cap use
+    Generics, TypeParameterHead, TypeParameter, GenericListPrefix, GenericPrefixCalls,
+    open-list, next-parameter, no-angles, head-error, tail-error, stalled-list, closed-list, last-parameter
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, type-parameters
+from Rattle.seedbed_typescript.specs.GenericHeadDriver cap use total as head
+from Rattle.seedbed_typescript.specs.DefaultDriver cap use Tail, Inputs, parameter, narrow
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev pub ListRule : Bool → Parser → Parser → Step → Type 0
+ListRule mode a b r = Run (type-parameters mode a b r) × (¬ (a.token.kind ≡ 30) → b ≡ a × r ≡ Ok tt)
+
+pub summary : {a b : Parser} {r : Step} → ListRule true a b r → Done cap a b r → Generics a b r
+summary d done = (project d.0, done.0, λ ok. grind only ((done.3 ok).0), d.1)
+
+abbrev Open : Bool → Parser → Parser → Type 0
+Open mode a p = (pre : GenericListPrefix mode a p) × ((g : Goal) → Need (GenericPrefixCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p × a.token.kind ≡ 30
+
+abbrev Next : Bool → Parser → Parser → Type 0
+Next mode a p = Answer cap (ListRule mode) a ⊎ ((q : Parser) × Open mode a q × p.token.start < q.token.start)
+
+consume : (mode : Bool) (a p q : Parser) → Open mode a p → ¬ (p.token.kind ≡ 32) →
+    TypeParameterHead p q (Ok tt) → Done cap p q (Ok tt) → Answer cap (Tail mode) q → Next mode a p
+consume mode a p q pre more name mid (b, Err e, bad, done) =
+    inl (b, Err e, (node (tail-error pre.0 more name bad.0)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ]), λ miss. absurd (miss pre.4)),
+        frame.compose a q b (frame.compose a p q pre.2 mid) done)
+consume mode a p q pre more name mid (y, Ok _, child, done) =
+    let x = close (mark p) 169 y in
+    let d : TypeParameter mode p x = (q, y, more, name, child.0, refl) in
+    let step = frame.wrap cap 169 p y (mark p) (frame.compose p q y mid done) in
+    let before = frame.compose a p x pre.2 step in
+    let ready : Ready cap 6 x = frame.after p x pre.3 step (grind only (pre.3.1)) in
+    let cases : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind only (ready.1) in
+    elim cases [
+      | inr last ↦
+          let end = token.expect cap 32 x ready.0 in
+          inl (end.0, end.1, (node (last-parameter pre.0 d last end.2)
+              (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child.1 g r ]), λ miss. absurd (miss pre.4)),
+              frame.compose a x end.0 before end.3)
+      | inl comma ↦
+          let b = skip x in
+          let sep = frame.skip cap x b.0 ready.0 b.1 in
+          let full = frame.compose a x b.0 before sep in
+          let now : Ready cap 6 b.0 = frame.after x b.0 ready sep (grind only (comma)) in
+          let progress : (p.token.start < b.0.token.start) ⊎ (b.0.token.start ≤ p.token.start) =
+              grind only (comma) in
+          elim progress [
+            | inl lt ↦
+                let prefix : GenericListPrefix mode a b.0 = next-parameter pre.0 d (comma, b.1) lt in
+                inr (b.0, (prefix, λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child.1 g r ],
+                    full, now, pre.4), lt)
+            | inr stuck ↦
+                let bad = token.fail cap 1128 b.0 now.0 (grind only (stuck)) in
+                inl (b.0, Err (issue b.0.token 1128), (node (stalled-list pre.0 d (comma, b.1) stuck refl)
+                    (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child.1 g r ]), λ miss. absurd (miss pre.4)),
+                    frame.compose a b.0 b.0 full bad)
+          ]
+    ]
+
+items : (n : ℕ) (mode : Bool) (a p : Parser) → Open mode a p → Inputs (cost cap 4 a) →
+    length p.source.now < p.token.start + n → Answer cap (ListRule mode) a
+items zero _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) mode a p pre inputs bound =
+    let cases : (p.token.kind ≡ 32) ⊎ ¬ (p.token.kind ≡ 32) = grind only (bound) in
+    elim cases [
+      | inl end ↦
+          let d = token.expect cap 32 p pre.3.0 in
+          (d.0, d.1, (node (closed-list pre.0 end d.2) pre.1, λ miss. absurd (miss pre.4)),
+              frame.compose a p d.0 pre.2 d.3)
+      | inr more ↦
+          bind p TypeParameterHead (head p pre.3.0)
+              (λ b e bad done.
+                  (b, Err e, (node (head-error pre.0 more bad) pre.1, λ miss. absurd (miss pre.4)),
+                      frame.compose a p b pre.2 done))
+              (λ q name mid.
+                  let below = narrow (cost cap 4 a) (cost cap 3 q)
+                      (grind only ((pre.2.3 refl).0, (mid.3 refl).0)) inputs in
+                  let tail = parameter mode q (frame.after p q pre.3 mid (grind only (bound))) below in
+                  elim (consume mode a p q pre more name mid tail) [
+                    | inl result ↦ result
+                    | inr next ↦ items n mode a next.0 next.1 inputs
+                        (grind only (bound, next.2, pre.2.0.0, next.1.2.0.0))
+                  ])
+    ]
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 0 a → Inputs (cost cap 4 a) → Answer cap (ListRule mode) a
+total mode a cur inputs =
+    let cases : (a.token.kind ≡ 30) ⊎ ¬ (a.token.kind ≡ 30) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ (a, Ok tt, (node (no-angles miss refl) (λ _ h. absurd h), λ _. (refl, refl)),
+          frame.unchanged cap a cur.0)
+      | inl left ↦
+          let p = advance a cur (grind only (left)) in
+          items (suc (length p.0.source.now)) mode a p.0
+              (open-list (left, p.1), λ _ h. absurd h, p.2, p.3, left) inputs (grind only (left))
+    ]
