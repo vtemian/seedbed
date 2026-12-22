@@ -157,13 +157,13 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies are defined only in
-the full specification. `Spec.TypeScript.Full.grammar` defines 566 alternatives.
+the full specification. `Spec.TypeScript.Full.grammar` defines 586 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, arrow functions, function declarations
-and expressions, object methods and accessors, type atoms,
+and expressions, object methods and accessors, classes and their members, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 template literal types, import types and their attribute lists,
 array and indexed access types, named and unnamed tuples, JSDoc-style function types,
@@ -177,14 +177,28 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Twenty-four alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 850 alternatives across 279 rules, including the lexical rules,
+tracks 870 alternatives across 288 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-An empty `pending_spec.txt` only covers the current inventory. Class and full JSX
+An empty `pending_spec.txt` only covers the current inventory. Full JSX
 productions still need to be added. The Rust and proof lists track their own remaining work.
+
+Class declarations and expressions share the rules for names, type parameters, heritage
+and members. In `class implements {}`, the name is `implements`. In `class implements I {}`,
+the class is anonymous. An export enables await in the heritage clauses and body after
+the type parameters. `classModifiers_span` proves that the range starts at the first
+decorator or modifier when one is present.
+
+The class element rule reads modifiers once. It leaves `static` for a following block,
+even across a line break. The body of that block enables await and clears yield and return.
+A quoted constructor requires the decoded spelling `constructor` and a following opening
+parenthesis. A quoted name followed by type parameters belongs to a method.
+`run_property_name_word` distinguishes private names from ordinary names in both the
+syntax tree and the derivation. `make ts-tree-probes` compares classes in TS, TSX and
+declaration files, including inside async generators.
 
 Function declarations, expressions and methods share four kinds determined by `async`
 and `*`. A declaration keeps the enclosing context on its name. An expression name
