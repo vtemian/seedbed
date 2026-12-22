@@ -44,6 +44,7 @@ pub mod NamespaceRules
 pub mod Statements
 pub mod FileRules
 pub mod File
+pub mod FileAgreement
 pub mod FileProof
 pub mod VerdictProof
 pub mod TokenizedFile

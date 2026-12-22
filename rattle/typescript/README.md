@@ -15,7 +15,7 @@ Every ordinary result is also derivable at every larger cap. A depth
 error rules out an ordinary result at any smaller or equal cap.
 
 Rust/Lean parity remains open. This result leaves the language coverage of
-the grammar, uniqueness above 256, contextual scanner correspondence
+the grammar, contextual scanner correspondence
 and per-production tree semantics to check separately. Known
 compiler differences appear below. Use trusted inputs only.
 
@@ -554,7 +554,7 @@ calls, pairs and calls that depend on a premise. [TemplateReplay](specs/Template
 applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
 the earlier calls on that path broke the proof. The [replay inventory](CONTRACTS.md#replay-at-larger-depth-budgets)
-tracks all 54 local steps separately from fixed-cap agreement.
+tracks all 54 local steps separately from agreement at the same cap.
 
 [Derivations](specs/Derivations.antt) defines the whole recursive grammar at a parameterized
 depth cap. [Links](specs/Links.antt) uses that same relation at 256 for the parser.
@@ -838,8 +838,8 @@ A settled result is a derivation whose output is a tree or a diagnostic other th
 Every ordinary parser result is settled at every cap of at least 256. At every cap up to
 256 each settled result equals the parser result. In particular a returned 2321 excludes
 any settled result at 128, the half-budget test, and at every other cap through 256.
-Lowering the first threshold to 128 broke the proof. This does not yet rule out a second,
-different derivation above 256.
+Lowering the first threshold to 128 broke the proof. File agreement separately excludes
+a different result at any cap where this replay succeeds.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
@@ -1424,6 +1424,11 @@ rejected and stalled steps as well as a normal stop. It supplies the last of the
 The inventory counts constructors of the linked grammar. It does not measure how
 much of Microsoft's TypeScript language the grammar covers. Removing the chain step
 and reusing the premise failed AnTT.
+
+[FileAgreement](specs/FileAgreement.antt) proves that at any one depth limit, two file
+derivations agree on the output. This holds for raw and checked parsing, including at zero
+where a statement can fail before dispatch. Forcing the induction to use 256 broke both
+the comparison of failed statements and the proof for successful prefixes.
 
 [FileProof.Exact](specs/FileProof.antt) is the `exact` postcondition of
 [parse](src/parser.rt) with `File.Parse` and [parse_checked](src/check.rt)
