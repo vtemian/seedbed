@@ -36,6 +36,9 @@ goals/file__1.tsx	tsx	57	regex	regexp_literal.bare	error:unterminatedRegex@58
 goals/file__1.tsx	tsx	59	normal	identifier_name.sequence	identifier@60:61
 goals/file__1.tsx	tsx	61	normal	punctuator.semicolon	semicolon@61:62
 goals/file__1.tsx	tsx	62	normal	file.elements	eof@63:63
+goals/jsdoc_namepath_type__1.tsx	tsx	18	normal	contextual_word.module	kwModule@18:24
+goals/jsdoc_namepath_type__1.tsx	tsx	18	jsdocNamepath	jsdoc_namepath_type.module	jsdocNamepath@18:30
+goals/jsdoc_namepath_type__1.tsx	tsx	30	normal	punctuator.comma	comma@30:31
 jsx/jsx_attribute_string__1.tsx	tsx	5	jsxAttribute	jsx_attribute_string.double	stringLiteral@5:19
 jsx/jsx_attribute_string__1.tsx	tsx	5	normal	string_literal.double	stringLiteral@5:19
 jsx/jsx_attribute_string__1.tsx	tsx	22	jsxAttribute	jsx_attribute_string.single	stringLiteral@22:36

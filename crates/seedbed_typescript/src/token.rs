@@ -34,6 +34,7 @@ pub enum Goal {
     TaggedTemplateContinuation,
     JsxChild,
     JsxAttribute,
+    JsdocNamepath,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

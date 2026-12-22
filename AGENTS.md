@@ -240,10 +240,10 @@ See the [first slice measurements and proof templates](plans/2026-12-20-typescri
 for the exact scope, stack measurements and cost of speculative parsing.
 
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
-and all nine lexical goals. This covers leading trivia, Unicode names and escapes,
+and all ten lexical goals. This covers leading trivia, Unicode names and escapes,
 all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
 template fragments, regular expression boundaries, punctuation, JSX text and raw
-attribute values. The number scanner takes
+attribute values, plus JSDoc module namepaths. The number scanner takes
 a leading dot only when the next byte is an ASCII digit. `numberLead_iff` proves
 that this dispatch test and the numeric grammar agree.
 The parser accepts `NumericLiteral` tokens
@@ -252,15 +252,16 @@ alternative produces a separate `BigIntLiteral` leaf and preserves the raw spell
 
 `make ts-goals` checks the compiler comparison's goal list against Lean's
 `goalNames` and requires a sample for every kind in `tokenKinds`. The current
-nine goals return 156 kinds including EOF. The two remaining spellings,
+ten goals return 157 kinds including EOF. The two remaining spellings,
 `#` and backtick, are tested as incomplete private names and templates.
 The comparison requests each sample at EOF, after trivia and next to a
 competing token. It also checks keyword extensions and every punctuation
 prefix pair. For JSX children it tests the same bytes from the start of
 the trivia and from the first byte after it.
 
-`make ts-scan ONLY=goals` follows a TSX file through all nine goals and retries
-selected offsets under another goal. At byte 19 ordinary scanning skips a line
+`make ts-scan ONLY=goals` exercises all ten goals in two TSX files and retries
+selected offsets under another goal. In the namepath file, scanning at byte 18
+returns either `module` or `module:pkg.T`. In the first file, at byte 19 ordinary scanning skips a line
 comment through EOF. The JSX child goal keeps the two slashes as text and
 stops at the expression brace. The requesting production selects each goal.
 The scanner carries no mode changes from the previous token. A lookahead

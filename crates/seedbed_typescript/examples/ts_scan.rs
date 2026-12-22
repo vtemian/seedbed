@@ -719,6 +719,7 @@ fn parse_goal(name: &str) -> io::Result<Goal> {
         "taggedTemplateContinuation" => Ok(Goal::TaggedTemplateContinuation),
         "jsxChild" => Ok(Goal::JsxChild),
         "jsxAttribute" => Ok(Goal::JsxAttribute),
+        "jsdocNamepath" => Ok(Goal::JsdocNamepath),
         _ => Err(io::ErrorKind::InvalidData.into()),
     }
 }

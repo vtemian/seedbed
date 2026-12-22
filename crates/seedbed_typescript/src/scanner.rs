@@ -3,6 +3,7 @@ pub(crate) mod decimal;
 pub(crate) mod digits;
 pub(crate) mod escape;
 pub(crate) mod identifier;
+mod jsdoc;
 pub(crate) mod jsx;
 pub(crate) mod keyword;
 pub(crate) mod name;
@@ -262,6 +263,9 @@ fn goal_lexeme(bytes: &[u8], pos: usize, start: usize, goal: Goal, mode: Mode) -
     if matches!(goal, Goal::JsxChild) {
         return jsx_child_lexeme(bytes, start);
     }
+    if matches!(goal, Goal::JsdocNamepath) {
+        return jsdoc::namepath_lexeme(bytes, start, mode);
+    }
     if matches!(goal, Goal::JsxAttribute)
         && pos == start
         && let Some(span) = jsx::scan_jsx_attribute_string(bytes, start)?
@@ -356,6 +360,31 @@ mod tests {
         assert_eq!((token.span.start, token.span.stop), (pos, stop));
         assert!(token.leading.is_empty());
         assert!(!token.flags.fixed && !token.flags.braced);
+    }
+
+    #[test]
+    fn module_namepaths_rescan_only_the_tail_of_a_module_keyword() {
+        let goal = Goal::JsdocNamepath;
+        let path = TokenKind::JsdocNamepath;
+        for mode in [Ts, Tsx] {
+            check(b"module:pkg.T,U", 0, Normal, mode, (TokenKind::KwModule, 6));
+            check(b"module:pkg.T,U", 0, goal, mode, (path, 12));
+            check(b"module /*x*/ ,U", 0, goal, mode, (path, 6));
+            check(b"module 'a,b}'#foo,", 0, goal, mode, (path, 17));
+            check(b"module\n* :pkg.T,", 0, goal, mode, (path, 15));
+            check(b"module\n** :pkg.T,", 0, goal, mode, (path, 9));
+            check(b"moduleX", 0, goal, mode, (TokenKind::Identifier, 7));
+            check(b">>", 0, goal, mode, (TokenKind::RightShift, 2));
+            let Ok(t) = scan(br" /*x*/ m\u006fdule:x\u{30},", 0, goal, mode) else {
+                panic!("expected an escaped module path");
+            };
+            assert!(t.kind == path && t.flags.fixed && !t.flags.braced);
+            assert_eq!((t.span.start, t.span.stop, t.leading.len()), (7, 26, 3));
+            assert!(matches!(
+                scan(br"module:x\u{30,", 0, goal, mode),
+                Err(LexError::UnterminatedUnicodeEscape { offset: 13 })
+            ));
+        }
     }
 
     #[test]

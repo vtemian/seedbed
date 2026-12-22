@@ -374,6 +374,7 @@ fn append_trace(row: &mut String, log: &Trace) -> io::Result<()> {
             Goal::TaggedTemplateContinuation => "taggedTemplateContinuation",
             Goal::JsxChild => "jsxChild",
             Goal::JsxAttribute => "jsxAttribute",
+            Goal::JsdocNamepath => "jsdocNamepath",
         };
         row.push('\u{1f}');
         row.push_str(goal);
