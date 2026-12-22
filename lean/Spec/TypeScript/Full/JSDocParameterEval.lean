@@ -32,6 +32,7 @@ theorem jsdocTypedParameter_hit
           stop = t.span.stop ∧
           tr = first.append ⟨[t], [⟨.jsdoc_parameter_type, "optional", q, stop⟩]⟩
         else value = ty ∧ stop = q ∧ tr = first := by
+  simp only [jsdocTypedParameter] at hit
   obtain ⟨⟨ty, eq⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hit
   obtain ⟨q, first, _, hh, ho, rfl⟩ := eval_seq_hit.mp hp
   refine ⟨ty, q, first, ?_, ?_⟩
@@ -52,13 +53,13 @@ theorem jsdocTypedParameter_hit
     | none =>
       obtain ⟨miss, rfl, rfl⟩ := eval_opt_none.mp ho
       rw [eval_tag, ite_eq_left (by rfl)] at miss
-      cases hs : scan src q .normal ctx.mode with
+      cases hs : scan src stop .normal ctx.mode with
       | error => simp [eval, tok, hs, markReply] at miss
       | ok t =>
         have hk : t.kind ≠ .equal := by
           intro he
           simp [eval, tok, hs, he, markReply] at miss
-        exact ⟨t, hs, by simp [hk, Node.jsdocOptional, Derivation.append]⟩
+        exact ⟨t, rfl, by simp [hk, Node.jsdocOptional, Derivation.append]⟩
     | some t =>
       obtain ⟨_, _, ht, rfl⟩ := eval_tag_hit.mp (eval_opt_some.mp ho)
       obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
