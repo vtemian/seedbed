@@ -20,8 +20,22 @@ def jsdocTypedParameter : Body .jsdoc_parameter_type Node :=
   .mapWithContext (fun ctx (ty, eq) => Node.jsdocOptional ctx ty eq)
     (.seq ty (opt (.tag ⟨"optional", by decide⟩ (tok .equal))))
 
+def jsdocModule : Body .jsdoc_namepath_type Token :=
+  .validate (fun ctx t =>
+    if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then some t.span.start else none)
+    (.guard (fun _ t => t.kind == .kwModule) (.peek .normal))
+
+def jsdocPathBoundary : Body .jsdoc_namepath_type Unit :=
+  .cut (.look (.guard (fun _ t => t.leading.isEmpty) (.peek .normal)))
+
+def jsdocNamepathType : Body .jsdoc_namepath_type Node :=
+  .tag ⟨"module", by decide⟩ (.mapWithContext (fun ctx ((_, t), _) =>
+    Node.inContext ctx t.span .jSDocNamepathType (.derived .nil))
+    (.suffix (fun _ (kw, t) => kw.span.stop < t.span.stop)
+      (.seq jsdocModule (.tok .jsdocNamepath .jsdocNamepath)) jsdocPathBoundary))
+
 def jsdocParameterType : Body .jsdoc_parameter_type Node :=
-  jsdocTypedParameter
+  .choice (.tag ⟨"namepath", by decide⟩ (.ref .jsdoc_namepath_type)) jsdocTypedParameter
 
 def Node.jsdocParameter (ctx : Initial.Context) (name : Option Node) (ty : Node) : Node :=
   .inContext ctx ⟨(name.getD ty).span.start, ty.span.stop⟩ .parameter

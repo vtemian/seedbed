@@ -153,7 +153,7 @@ export function projectFull(file, schema, root = file) {
     const span = view.span(node)
     if (ts.isJSDocNullableType(node) || ts.isJSDocNonNullableType(node) ||
         ts.isJSDocAllType(node) || ts.isJSDocUnknownType(node) || ts.isJSDocFunctionType(node) ||
-        ts.isJSDocOptionalType(node) || ts.isJSDocVariadicType(node)) {
+        ts.isJSDocOptionalType(node) || ts.isJSDocVariadicType(node) || ts.isJSDocNamepathType(node)) {
       span[0] = view.offset(ts.skipTrivia(file.text, node.pos))
       if (node.postfix || ts.isJSDocOptionalType(node)) {
         assert.equal(span[0], fields[0][1].span[0], `${kind} operand start`)

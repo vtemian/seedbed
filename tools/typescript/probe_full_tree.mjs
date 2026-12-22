@@ -672,6 +672,7 @@ for (const kind of ['RestType', 'OptionalType', 'JSDocOptionalType', 'JSDocVaria
 assert.deepEqual(layouts.get('JSDocFunctionType'), [
   ['parameters', 'type', 'typeArguments'], [['parameters', 'many'], ['type', 'optional'], ['typeArguments', 'absent']],
 ])
+assert.deepEqual(layouts.get('JSDocNamepathType'), [['type'], [['type', 'absent']]])
 assert.deepEqual(layouts.get('IndexedAccessType'), [
   ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
 ])
@@ -721,6 +722,7 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'primary_type.jsdoc_function', 'jsdoc_function_type.reference', 'jsdoc_function_type.signature',
   'jsdoc_parameters.list', 'jsdoc_parameter.unnamed', 'jsdoc_parameter.this', 'jsdoc_parameter.new',
   'jsdoc_parameter_type.type', 'jsdoc_parameter_type.variadic', 'jsdoc_parameter_type.optional',
+  'jsdoc_parameter_type.namepath', 'jsdoc_namepath_type.module', 'namepathSpace', 1199, 1126,
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 function inferPrefix(name, text) {
@@ -755,6 +757,10 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
   }
   if (code) {
     const first = checkFirstError(file, code, start, error)
+    if (code === 1005 && text.includes('function(module:x ,')) {
+      assert.equal(first.start, text.indexOf(' ,'), text)
+      cover('namepathSpace')
+    }
     if (code === 1260 && ts.isConstructorTypeNode(ts.getTokenAtPosition(file, first.start).parent)) {
       cover('constructorEscape')
     }
@@ -884,7 +890,8 @@ function typeGoals(file, root, mark = () => {}) {
       mark('left_hand_side.property', n.parent.expression.end, n.end)
       mark('property_access.name', n.pos, n.end)
     }
-    if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
+    if (ts.isJSDocNamepathType(n)) goals.push('jsdocNamepath')
+    else if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
     else if (ts.isJSDocNullableType(n) && n.postfix === false) {
       goals.push('typeDelimiter')
       visit(n.type)
@@ -1109,6 +1116,10 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     assert.deepEqual([(name ?? type).pos, type.end], [p.pos, p.end], text)
     range('jsdoc_parameter.' + (name?.text ?? 'unnamed'), p.pos, p.end)
+    if (ts.isJSDocNamepathType(type)) {
+      range('jsdoc_parameter_type.namepath', type.pos, type.end)
+      return range('jsdoc_namepath_type.module', type.pos, type.end)
+    }
     const inner = ts.isJSDocOptionalType(type) ? type.type : type
     const variadic = ts.isJSDocVariadicType(inner)
     range(variadic ? 'jsdoc_parameter_type.variadic' : 'jsdoc_parameter_type.type', inner.pos, inner.end)

@@ -56,7 +56,7 @@ inductive Kind where
   | conditionalType | inferType | typeParameter | functionType | constructorType
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
-  | jSDocOptionalType | jSDocVariadicType | jSDocFunctionType
+  | jSDocOptionalType | jSDocVariadicType | jSDocFunctionType | jSDocNamepathType
   | functionDeclaration | parameter | decorator | callSignature | constructSignature
   | propertySignature | methodSignature | indexSignature
   | getAccessor | setAccessor | typeLiteral | mappedType
@@ -164,6 +164,7 @@ def Kind.layout : Kind → List Slot
   | .indexedAccessType => [.child "objectType", .child "indexType"]
   | .jSDocNullableType | .jSDocNonNullableType => [.child "type", .flag "postfix"]
   | .jSDocOptionalType | .jSDocVariadicType => [.child "type"]
+  | .jSDocNamepathType => [.derived "type" .absent]
   | .jSDocFunctionType =>
     [.many "parameters", .optional "type", .derived "typeArguments" .absent]
   | .typeOperator => [.token "operator" [.kwKeyof, .kwUnique, .kwReadonly], .child "type"]

@@ -254,7 +254,7 @@ private def importTypeInputs : List String :=
   ["f<import(\"m\").X<T>>(x)", "f<typeof import(\"m\", {with:{type:\"json\"}})>(x)"]
 
 private def jsdocFunctionInputs : List String :=
-  ["f<function(number):void>(x)"]
+  ["f<function(number):void>(x)", "f<function(module:pkg.T, U):T>(x)"]
 
 private def functionTypeInputs : List String :=
   ["f<<T>(x:T)=>T>(g)", "f<() => T>(g)", "f<(x)=>T>(g)", "f<(...args:T[])=>T>(g)",
@@ -1086,11 +1086,18 @@ private def typeCases : IO (Array Json) := do
      "function(this:T, new:U, ...V=, T=,)", "function(th\\u0069s:T, n\\u{65}w:U)",
      "function( /*🍐*/ ... /*π*/ T /*π*/ =, U): V", "function(x is T): x is T",
      "function(asserts x is T): asserts x", "function(function(T):U):function()",
-     "function(T extends U ? X : Y): V", "A extends function(T): T extends U ? X : Y ? B : C"]
+     "function(T extends U ? X : Y): V", "A extends function(T): T extends U ? X : Y ? B : C",
+     "function(module, T)", "function(module /*🍐*/ , T)", "function( /*🍐*/ module:pkg-a#Foo`T`🍐, T)",
+     "function(this:module:pkg.T, new:module:pkg.U, T)", "function(module:pkg.T), T)",
+     "function(module /*π*/ :pkg.T, T)", "function(module\n* :pkg.T, T)", "function(module:pkg/**/x, T)",
+     "function(module:\\u{61}, module:x\\u{30}, module:\\u0061, T)", "function(module:\\u00zz, T)"]
   let badJsdocFunctions :=
     [("function(x: number): void", 1005), ("function(this)", 1005), ("function(new /*🍐*/ T)", 1005),
      ("function(this:)", 1110), ("function(...)", 1110), ("function(number):", 1110),
-     ("f\\u0075nction()", 1260), ("function(n\\u0075mber)", 1260)]
+     ("f\\u0075nction()", 1260), ("function(n\\u0075mber)", 1260),
+     ("function(m\\u006fdule:pkg, T)", 1260), ("function(module:x , T)", 1005),
+     ("function(module:\\u{30}, T)", 1005), ("function(module:\\u{61, T)", 1199),
+     ("function(module:pkg.T)", 1005)]
   let functionTypes :=
     ["| (() => T)", "& (abstract new () => T)", "A | B | (<T>(x:T)=>T)", "A & B & (new() =>T)",
      "(public readonly x: T)=>U", "(static\nx)=>U", "(static static)=>T", "(readonly x)", "(readonly x)=>T",
@@ -1221,6 +1228,7 @@ private def typeCases : IO (Array Json) := do
          ("type Key<T extends string> =", ";", root, [("`on${Capitalize<T>}${\"\" | \"Once\"}`", 0)]),
          ("type Parts<S> =", ";", root, [("S extends `${infer H}/${infer R}` ? [H, ...Parts<R>] : [S]", 0)]),
          ("let x:", ";", root, jsdocFunctions.map (·, 0) ++ badJsdocFunctions),
+         ("let x:", "", root, [("function(module:\\u{61", 1126)]),
          ("let x:", ";", root, functionTypes.map (·, 0) ++ badFunctions ++ bareCallables),
          ("type F =", ";", root, [("<T>(x:T)=>T", 0), ("() => T", 0), ("(public readonly x:T)=>T", 0)]),
          ("let x:", ";", root, constructors.map (·, 0) ++ badConstructors),
@@ -1264,7 +1272,7 @@ private def typeCases : IO (Array Json) := do
 private def jsdocCheckCases : IO (Array Json) := do
   let mut cases := #[]
   let before := "let x:"
-  let inputs := ["*", "(?)", "function(number):void", "function(...number):void",
+  let inputs := ["*", "(?)", "function(number):void", "function(...number):void", "function(module:pkg.T, T)",
                  "?number", "number?", "!number", "number!", "Array.<number>", "F /*🍐*/ .<T>",
                  "[number?]", "F<T>", "function", "number"]
   for ext in ["ts", "tsx"] do

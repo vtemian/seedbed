@@ -97,6 +97,7 @@ def grammar : Grammar Value
   | .jsdoc_question_type => some jsdocQuestionType
   | .jsdoc_non_nullable_type => some jsdocNonNullableType
   | .jsdoc_function_type => some jsdocFunctionType
+  | .jsdoc_namepath_type => some jsdocNamepathType
   | .jsdoc_parameter_type => some jsdocParameterType
   | .jsdoc_parameter => some jsdocParameter
   | .jsdoc_parameters => some jsdocParameters
