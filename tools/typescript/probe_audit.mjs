@@ -61,6 +61,7 @@ for (const [anchor, expected, id] of [
   ['scanner.ts#codePointUnchecked', 'lexical', 'source_character.scalar'],
   ['parser.ts#parseSourceFileWorker', 'initial', 'file.elements'],
   ['checker.ts#checkGrammarJsxElement', 'check', checkId],
+  ['binder.ts#checkStrictModeWithStatement', 'check', 'strict_names.with_statement'],
 ]) {
   const source = row.replace('parser.ts#parseSourceFileWorker', anchor).replace('file.elements', id)
   for (const phase of ['pending', 'lexical', 'initial', 'check', 'file']) {

@@ -36,6 +36,7 @@ export function compilerAnchors(inspectParser) {
   collect(anchors, 'sys.ts', section(bundle, 'sys.ts', 'path.ts'))
   collect(anchors, 'parser.ts', section(bundle, 'parser.ts', 'commandLineParser.ts'), inspectParser)
   collect(anchors, 'scanner.ts', section(bundle, 'scanner.ts', 'utilitiesPublic.ts'))
+  collect(anchors, 'binder.ts', section(bundle, 'binder.ts', 'symbolWalker.ts'))
   collect(anchors, 'checker.ts', section(bundle, 'checker.ts', 'visitorPublic.ts'))
   return anchors
 }

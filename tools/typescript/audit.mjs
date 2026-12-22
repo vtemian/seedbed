@@ -6,7 +6,8 @@ import { scannerGoals } from './scanner.mjs'
 import { auditTypeCallers } from './type_callers.mjs'
 
 const compilerPhases = new Map([
-  ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'parser'], ['checker.ts', 'check'],
+  ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'parser'],
+  ['binder.ts', 'check'], ['checker.ts', 'check'],
 ])
 const parserBodies = new Map([
   ['initial', ['initial']], ['full', ['full']], ['shared', ['initial', 'full']],
