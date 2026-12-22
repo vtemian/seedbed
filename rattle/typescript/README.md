@@ -11,9 +11,11 @@ output, the implemented parser returns that output if and only if the
 [operational grammar](specs/File.antt) derives it. The comparison includes all
 node rows or the first diagnostic. The grammar uses the parser's 256-level
 depth limit. Its recursive agreement proof covers all 54 linked goals.
+Every ordinary result is also derivable at every larger cap. A depth
+error rules out an ordinary result at any smaller or equal cap.
 
 Rust/Lean parity remains open. This result leaves the language coverage of
-the grammar, stability under more depth, contextual scanner correspondence
+the grammar, uniqueness above 256, contextual scanner correspondence
 and per-production tree semantics to check separately. Known
 compiler differences appear below. Use trusted inputs only.
 
@@ -517,8 +519,7 @@ Reversing the offset test broke the file proofs. Other failures still
 yield to the pending error. Error 2321 propagates out of speculative type
 arguments, ambiguous arrow signatures and function-type binding lookahead.
 The binding probe also restores the checkpoint on this exit. This proves
-how the three probes handle an incoming depth error. Stability under a
-larger depth budget remains open.
+how the three probes handle an incoming depth error.
 
 [Budget.Frame](specs/Budget.antt) bounds every strict increase in depth
 by a parameter `cap`. Calls starting above the cap cannot increase depth
@@ -831,6 +832,14 @@ call signatures and conditional types. Removing the failed false branch broke th
 after a successful prefix, a stalled statement, a pending lexical diagnostic and rejection by the tree
 check. An ordinary output implies the underlying parse did not exhaust its budget. Changing the code
 protected from pending lexical errors from 2321 to 1005 broke that implication.
+
+[FileBudget.Stable](specs/FileBudget.antt) is a postcondition on both public entry points.
+A settled result is a derivation whose output is a tree or a diagnostic other than 2321.
+Every ordinary parser result is settled at every cap of at least 256. At every cap up to
+256 each settled result equals the parser result. In particular a returned 2321 excludes
+any settled result at 128, the half-budget test, and at every other cap through 256.
+Lowering the first threshold to 128 broke the proof. This does not yet rule out a second,
+different derivation above 256.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte

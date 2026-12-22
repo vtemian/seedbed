@@ -9,6 +9,7 @@ use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns
 use Rattle.seedbed_typescript.specs.StatementProof as statements
 use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
+use Rattle.seedbed_typescript.specs.FileBudget as limits
 use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
@@ -240,6 +241,31 @@ pub check-parse_checked-returns-in_err-nodes-clause-exact :
     needs.check-parse_checked-returns-in_err-nodes-clause-exact-goal
 check-parse_checked-returns-in_err-nodes-clause-exact known =
     agreement.checked-exact {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
+
+pub parser-parse-returns-in-Some-clause-stable :
+    needs.parser-parse-returns-in-Some-clause-stable-goal
+parser-parse-returns-in-Some-clause-stable known =
+    limits.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-in_err-result-clause-stable :
+    needs.parser-parse-returns-in_err-result-clause-stable-goal
+parser-parse-returns-in_err-result-clause-stable known =
+    limits.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-stable :
+    needs.parser-parse-returns-clause-stable-goal
+parser-parse-returns-clause-stable known =
+    limits.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-stable :
+    needs.check-parse_checked-returns-clause-stable-goal
+check-parse_checked-returns-clause-stable known =
+    limits.after-check {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-stable :
+    needs.check-parse_checked-returns-in_err-nodes-clause-stable-goal
+check-parse_checked-returns-in_err-nodes-clause-stable known =
+    limits.after-check {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
 
 pub check-parse_checked-returns-clause-correct :
     needs.check-parse_checked-returns-clause-correct-goal

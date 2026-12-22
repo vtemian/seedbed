@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Err, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileRules use Parse, Checked
+from Rattle.seedbed_typescript.specs.FileProof use Exact, exact, checked-exact
+from Rattle.seedbed_typescript.specs.FileReplay use parse, checked
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+
+abbrev pub Grammar : Type 1
+Grammar = ℕ → List ℕ → Bool → Output → Type 0
+
+abbrev pub Settled : Grammar → ℕ → List ℕ → Bool → Output → Type 0
+Settled spec cap s tsx out = Clear out × spec cap s tsx out
+
+abbrev pub Stable : Grammar → List ℕ → Bool → Output → Type 0
+Stable spec s tsx out =
+    (Clear out → (hi : ℕ) → 256 ≤ hi → Settled spec hi s tsx out) ×
+    ((lo : ℕ) → lo ≤ 256 → (other : Output) → Settled spec lo s tsx other → out ≡ other) ×
+    ((e : Diagnostic) → out ≡ Err e → e.code ≡ 2321 →
+        (lo : ℕ) → lo ≤ 256 → (other : Output) → ¬ (Settled spec lo s tsx other))
+
+establish : {spec : Grammar} {s : List ℕ} {tsx : Bool} {out : Output} →
+    ((lo hi : ℕ) (r : Output) → lo ≤ hi → Clear r → spec lo s tsx r → spec hi s tsx r) →
+    spec 256 s tsx out → Exact (spec 256) s tsx out → Stable spec s tsx out
+establish move d answer =
+    ((λ clear hi h. (clear, move 256 hi _ h clear d)),
+        (λ lo h other x. (answer other).1 (move lo 256 other h x.0 x.1)),
+        λ e err limit lo h other x.
+            let eq = (answer other).1 (move lo 256 other h x.0 x.1) in
+            refusal {e = e} x.0 (grind only (eq, err)) limit)
+
+abbrev pub Raw : List ℕ → Bool → Output → Type 0
+Raw = Stable Parse
+
+abbrev pub AfterCheck : List ℕ → Bool → Output → Type 0
+AfterCheck = Stable Checked
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Parse 256 s tsx out → Raw s tsx out
+raw d = establish {spec = Parse} (λ _ _ _ h ok x. parse h ok x) d (exact d)
+
+pub after-check : {s : List ℕ} {tsx : Bool} {out : Output} → Checked 256 s tsx out → AfterCheck s tsx out
+after-check d = establish {spec = Checked} (λ _ _ _ h ok x. checked h ok x) d (checked-exact d)
