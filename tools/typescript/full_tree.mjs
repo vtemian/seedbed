@@ -120,10 +120,26 @@ export function projectFull(file, schema, root = file) {
         return { span, values: Array.from(value, child), trailingComma: value.hasTrailingComma }
       }
       if (role === 'flag') {
+        if (ts.isExportAssignment(node) && name === 'isExportEquals') {
+          assert.ok(value === true || value === undefined, 'Invalid export assignment flag')
+          return value ?? null
+        }
         assert.equal(typeof value, 'boolean', `${kind}.${name} flag`)
         return value
       }
       if (role === 'token') return tokenName(value)
+      if (role === 'optionalToken') {
+        assert.ok(ts.isImportClause(node) && name === 'phaseModifier')
+        assert.ok([undefined, ts.SyntaxKind.TypeKeyword, ts.SyntaxKind.DeferKeyword].includes(value))
+        assert.equal(node.isTypeOnly, value === ts.SyntaxKind.TypeKeyword)
+        return value === undefined ? null : tokenName(value)
+      }
+      if (role === 'attributesAlias') {
+        assert.ok(ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+        assert.equal(name, 'assertClause')
+        assert.equal(value, node.attributes, 'Expected one attributes child')
+        return 'attributes'
+      }
       if (role === 'absent') {
         assert.equal(value, undefined, `${kind}.${name} must be absent`)
         return null

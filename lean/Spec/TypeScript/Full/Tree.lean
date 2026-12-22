@@ -7,6 +7,7 @@ open Initial (Items)
 inductive Derived where
   | identifier | spelling | number | numericFlags | bigint | string | absent
   | templateText | templateRaw | templateFlags | templateExtended
+  | attributesAlias
   deriving DecidableEq, Repr
 
 inductive Slot where
@@ -15,6 +16,7 @@ inductive Slot where
   | many (name : String)
   | optionalMany (name : String)
   | token (name : String) (choices : List TokenKind)
+  | optionalToken (name : String) (choices : List TokenKind)
   | flag (name : String)
   | derived (name : String) (value : Derived)
   deriving DecidableEq, Repr
@@ -28,12 +30,17 @@ inductive Fields (α : Type) : List Slot → Type where
       Fields α (.optionalMany name :: tail)
   | token {name choices tail} (v : TokenKind) (h : v ∈ choices) (rest : Fields α tail) :
       Fields α (.token name choices :: tail)
+  | optionalToken {name choices tail} (v : Option TokenKind) (h : ∀ t ∈ v, t ∈ choices)
+      (rest : Fields α tail) : Fields α (.optionalToken name choices :: tail)
   | flag {name tail} (v : Bool) (rest : Fields α tail) : Fields α (.flag name :: tail)
   | derived {name value tail} (rest : Fields α tail) : Fields α (.derived name value :: tail)
 
 inductive Kind where
   | sourceFile | endOfFileToken | expressionStatement
   | block | emptyStatement | moduleBlock | moduleDeclaration | enumDeclaration | enumMember
+  | importSpecifier | exportSpecifier | namedImports | namedExports | namespaceImport | namespaceExport
+  | importClause | importDeclaration | importEqualsDeclaration | externalModuleReference
+  | exportDeclaration | namespaceExportDeclaration | exportAssignment
   | identifier | privateIdentifier
   | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
   | abstractKeyword | accessorKeyword | asyncKeyword | constKeyword | defaultKeyword | exportKeyword
@@ -94,6 +101,24 @@ def Kind.layout : Kind → List Slot
   | .moduleDeclaration => [.optionalMany "modifiers", .child "name", .optional "body"]
   | .enumDeclaration => [.optionalMany "modifiers", .child "name", .many "members"]
   | .enumMember => [.child "name", .optional "initializer"]
+  | .importSpecifier | .exportSpecifier =>
+    [.flag "isTypeOnly", .optional "propertyName", .child "name"]
+  | .namedImports | .namedExports => [.many "elements"]
+  | .namespaceImport | .namespaceExport => [.child "name"]
+  | .importClause =>
+    [.flag "isTypeOnly", .optionalToken "phaseModifier" [.kwType, .kwDefer],
+     .optional "name", .optional "namedBindings"]
+  | .importDeclaration =>
+    [.optionalMany "modifiers", .optional "importClause", .child "moduleSpecifier",
+     .derived "assertClause" .attributesAlias, .optional "attributes"]
+  | .importEqualsDeclaration =>
+    [.optionalMany "modifiers", .child "name", .flag "isTypeOnly", .child "moduleReference"]
+  | .externalModuleReference => [.child "expression"]
+  | .exportDeclaration =>
+    [.optionalMany "modifiers", .flag "isTypeOnly", .optional "exportClause", .optional "moduleSpecifier",
+     .derived "assertClause" .attributesAlias, .optional "attributes"]
+  | .namespaceExportDeclaration => [.optionalMany "modifiers", .child "name"]
+  | .exportAssignment => [.optionalMany "modifiers", .flag "isExportEquals", .child "expression"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression | .spreadElement
   | .computedPropertyName | .spreadAssignment | .decorator
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
@@ -289,12 +314,14 @@ def Node.flags : Node → Flags
   | .mk _ _ _ f => f
 
 def Slot.name : Slot → String
-  | .child n | .optional n | .many n | .optionalMany n | .token n _ | .flag n | .derived n _ => n
+  | .child n | .optional n | .many n | .optionalMany n | .token n _ | .optionalToken n _
+  | .flag n | .derived n _ => n
 
 theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
   cases k <;> decide +kernel
 
 def Kind.fieldKeys : Kind → List String
+  | .namespaceExportDeclaration => ["name", "modifiers"]
   | .yieldExpression => ["expression", "asteriskToken"]
   | .typeAssertionExpression => ["expression", "type"]
   | .taggedTemplateExpression => ["tag", "typeArguments", "template", "questionDotToken"]

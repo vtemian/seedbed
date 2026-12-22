@@ -15,6 +15,8 @@ private def role : Slot → String
   | .many _ => "many"
   | .optionalMany _ => "optionalMany"
   | .token .. => "token"
+  | .optionalToken .. => "optionalToken"
+  | .derived _ .attributesAlias => "attributesAlias"
   | .flag _ => "flag"
   | .derived _ .identifier => "identifier"
   | .derived _ .spelling => "spelling"
@@ -59,6 +61,7 @@ private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json
     return t
   match value with
   | .absent => return .null
+  | .attributesAlias => return .str "attributes"
   | .spelling | .number => return .str (← spelling src span)
   | .numericFlags =>
     let some n := replayNumber src span | throw (IO.userError "Invalid numeric literal span")
@@ -114,8 +117,11 @@ private def fieldsJson (src : Source) (span : Span) :
     return (name, v) :: tail
   | .token name _ :: _, .token k _ rest, visit => do
     return (name, .str k.name) :: (← fieldsJson src span rest visit)
+  | .optionalToken name _ :: _, .optionalToken k _ rest, visit => do
+    return (name, toJson (k.map TokenKind.name)) :: (← fieldsJson src span rest visit)
   | .flag name :: _, .flag b rest, visit => do
-    return (name, .bool b) :: (← fieldsJson src span rest visit)
+    let value : Json := if name == "isExportEquals" && !b then .null else .bool b
+    return (name, value) :: (← fieldsJson src span rest visit)
   | .derived name value :: _, .derived rest, visit => do
     return (name, ← derivedJson src span value) :: (← fieldsJson src span rest visit)
 

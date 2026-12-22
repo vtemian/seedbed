@@ -2472,6 +2472,22 @@ for (const { name, text, flags } of contexts) {
 }
 
 let mutations = 0
+for (const [text, change] of [
+  ['import type A from "m"', n => { n.importClause.phaseModifier = undefined }],
+  ['import defer * as ns from "m"', n => { n.importClause.phaseModifier = k.ImportKeyword }],
+  ['import { X } from "m"', n => { n.importClause.isTypeOnly = true }],
+  ['import "m" with {}', n => { n.assertClause = undefined }],
+  ['export * from "m" assert {}', n => { n.attributes = { ...n.assertClause } }],
+  ['export default expr', n => { n.isExportEquals = false }],
+]) {
+  const file = parse('clause.ts', text)
+  const [node] = file.statements
+  projectFull(file, layouts, node)
+  change(node)
+  assert.throws(() => projectFull(file, layouts, node), assert.AssertionError, text)
+  mutations++
+}
+
 const delegated = yields.find(s => s.marks[0]?.[0] === 'yield_expression.delegate')
 const delegatedRoot = returnOperand(delegated.name, delegated.text, delegated.context)
 const [keys, fields] = layouts.get('YieldExpression')
