@@ -16,12 +16,6 @@ property.method
 property.setter
 relational.as
 relational.satisfies
-type_arguments_in_expression.binary
-type_arguments_in_expression.boundary
-type_arguments_in_expression.call
-type_arguments_in_expression.line_break
-type_arguments_in_expression.list
-type_arguments_in_expression.template
 type_assertion.angle
 type_operator.infer
 type_operator.keyof

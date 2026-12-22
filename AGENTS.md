@@ -149,13 +149,13 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 233 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 239 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references and nested type arguments.
+qualified references, nested type arguments and expression type argument lookahead.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
@@ -164,7 +164,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors
-and type arguments in expressions, including optional calls and tags.
+and attaching type arguments to expressions, including optional calls and tags.
 The type inventory separates the initial `type.number` and `type.reference`
 from the full grammar's `type.conditional` entry. It tracks the eleven
 primitive keywords, signed and unsigned literal types, qualified names,
@@ -882,6 +882,15 @@ the trace ends with the name when the next token starts on a new line.
 `Node.reference_eq_iff` distinguishes a missing list from an empty one.
 `typeArguments_hit` locates both delimiters and the inner range, which
 ends before any trivia on the closing angle.
+
+`Full.typeArgumentsInExpression` tentatively reads an argument list. Only
+the outer closing angle uses the ordinary scanner. A shift or comparison
+token there makes the probe miss. The following token can commit the
+list as a call, a template, a line break, a binary operator or a boundary
+where an expression cannot start. A single `<`, any token starting with
+`>`, and single `+` and `-` tokens veto the list even across a line break.
+The direct probes compare the list and the zero-width decision mark in
+both dialects. A miss restores the cursor and leaves no marks or tokens.
 
 `Form.numberAhead` skips ordinary trivia and tests the numeric prefix
 without committing a token. It costs one scanner request and leaves

@@ -4,15 +4,18 @@ namespace Spec.TypeScript.Full
 
 open Initial (tok)
 
+def binaryLead (ctx : Initial.Context) : TokenKind → Bool
+  | .kwIn => ctx.flags.allowIn
+  | .kwAs | .kwSatisfies => true
+  | k => (BinaryOp.all.takeWhile (· != .comma)).any (fun op => op.token == k)
+
 def expressionLead (ctx : Initial.Context) : TokenKind → Bool
   | .kwThis | .kwSuper | .kwNull | .kwTrue | .kwFalse | .numericLiteral | .bigIntLiteral
   | .stringLiteral | .templateHead | .noSubstitutionTemplateLiteral | .backtick
   | .leftParen | .leftBracket | .leftBrace | .kwFunction | .kwClass | .kwNew | .slashAssign
   | .tilde | .bang | .kwDelete | .kwTypeof | .kwVoid | .increment | .decrement
   | .privateIdentifier | .at | .rightShiftAssign | .unsignedRightShiftAssign => true
-  | .kwIn => ctx.flags.allowIn
-  | k => Initial.NameRole.ordinary.accepts k ||
-      (BinaryOp.all.takeWhile (· != .comma)).any (fun op => op.token == k)
+  | k => Initial.NameRole.ordinary.accepts k || binaryLead ctx k
 
 def expressionStart {r : Rule} : Body r Unit :=
   .choice (.map (fun _ => ()) (.guard (fun ctx t => expressionLead ctx t.kind) (.peek .normal)))

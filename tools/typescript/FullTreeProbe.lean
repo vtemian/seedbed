@@ -475,6 +475,37 @@ private def typeCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .type ctx)
   return cases
 
+private def expressionTypeCases : IO (Array Json) := do
+  let mut cases := #[]
+  let tails := ["", ";", "(x)", "\n(x)", "`a`", "\n`a${x}`", "\nx", "\n++x", " /*🍐\n*/ [x]",
+                "\n * x", " * x", "/x/g", "/=x/g", " as X", " satisfies X", " in x", " instanceof X",
+                " = x", " ? x:y", ", x", "<<x", "<=x", " x", "\u0085x", "[x]", "!x", "++x", "#x",
+                " import('x')", " import.meta", " import<T>('x')", "+x", "-x", "\n+x", "\n-x",
+                ">x", ">>x", "=x", ">=x", ">>=x", " >=x", "\n>x"]
+  let probe : Body .left_hand_side (Option Delimited) := Initial.opt (.ref .type_arguments_in_expression)
+  for ext in ["ts", "tsx"] do
+    let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
+    let inputs := tails.map ("f<T>" ++ ·) ++
+      ["f<>()", "f<T,>()", "f<F<T>>(x)", "f<F<T>>x", "f<+1>(x)", "f<n\\u0075mber>+x",
+       "f /*🍐*/ < /*π*/ T, A.B<(-1n)>,   > (x)", "f\n<T> (x)", "for (f<T> in y);",
+       if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
+    for text in inputs do
+      let name := s!"typeList{cases.size}.{ext}"
+      let src := Spec.Lexical.utf8_text text
+      let loop := text.startsWith "for"
+      let ctx := if loop then root.enter .disallowIn else root
+      let .hit result stop tr := Initial.eval src (Initial.run grammar src (ranks.fuel src)) ctx
+          (if loop then 6 else 1) probe | throw (IO.userError text)
+      let args ← match result with
+        | none => pure Json.null
+        | some a => do
+          let items ← itemsJson a.items fun n _ => treeJson src n
+          pure (Json.mkObj [("span", rangeJson a.span), ("items", items)])
+      let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("args", args),
+        ("stop", toJson stop), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))])
+  return cases
+
 private def bindingCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["x", "[]", "{}", "{a: [b=1,,...r], [k]:x}", "{a, b=1,...c,}",
@@ -613,5 +644,6 @@ def main : IO Unit := do
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
+    ("expressionTypes", .arr (← expressionTypeCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

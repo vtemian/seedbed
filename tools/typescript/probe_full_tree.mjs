@@ -12,7 +12,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains, bindings, types,
+  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -544,10 +544,20 @@ for (const { name, text, tree, trace, marks, code, start, error } of types) {
   if (loop || stmt !== outer) cover(loop ? 'loop' : 'async')
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
+  checkTypeGoals(trace, text)
+  assert.deepEqual(marks, typeMarks(file, view, node, cover), text)
+}
+assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
+
+function checkTypeGoals(trace, text) {
   for (const [goal, row] of trace) {
     const angle = row.startsWith('less\t') || row.startsWith('greater\t')
     assert.equal(goal, angle ? 'typeDelimiter' : 'normal', text)
   }
+}
+
+function typeMarks(file, view, node, cover = () => {}) {
+  const { text } = file
   const expected = []
   function range(id, start, end) {
     expected.push([id, view.offset(start), view.offset(end)])
@@ -612,9 +622,61 @@ for (const { name, text, tree, trace, marks, code, start, error } of types) {
     }
   }
   visit(node)
-  assert.deepEqual(marks, expected, text)
+  return expected
 }
-assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
+
+const missingFollows = new Set(['call', 'template', 'line_break', 'binary', 'boundary', 'miss']
+  .flatMap(label => [label + '.ts', label + '.tsx']))
+const fallbackDiagnostics = new Map([
+  ['f<T>>=x', [1005, 3]], ['f<T>>>=x', [1005, 3]], ['f<T> >=x', [1109, 5]], ['f<T>\n>x', [1109, 5]],
+])
+for (const { name, text, args, stop, trace, marks } of expressionTypes) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const ext = name.slice(name.lastIndexOf('.'))
+  const loop = ts.isForInStatement(file.statements[0])
+  const pos = loop ? 6 : 1
+  function find(n) {
+    if (n.typeArguments && (n.expression ?? n.tag)?.text === 'f') return n
+    return ts.forEachChild(n, find)
+  }
+  const owner = find(file)
+  if (!owner) {
+    const first = fallbackDiagnostics.get(text)
+    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.offset(d.start)]), first ? [first] : [], text)
+    assert.deepEqual([args, stop, trace, marks], [null, pos, [], []], text)
+    missingFollows.delete('miss' + ext)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [, open, list, close] = owner.getChildren(file)
+  assert.deepEqual([open.kind, list.kind, close.kind], [k.LessThanToken, k.SyntaxList, k.GreaterThanToken], text)
+  const values = owner.typeArguments
+  const span = [view.offset(values.pos), view.offset(values.end)]
+  assert.deepEqual(args, { span: [view.span(open)[0], view.offset(close.end)], items: { span,
+    trailingComma: values.hasTrailingComma, values: values.map(n => projectFull(file, layouts, n)) } }, text)
+  assert.equal(stop, view.offset(close.end), text)
+  assert.equal(view.offset(open.pos), pos, text)
+  compareTrace(file, trace.slice(0, 1), open)
+  compareTrace(file, trace.slice(1, -1), list)
+  compareTrace(file, trace.slice(-1), close)
+  checkTypeGoals(trace.slice(0, -1), text)
+  assert.equal(trace.at(-1)[0], 'normal', text)
+  const s = ts.createScanner(file.languageVersion, true, file.languageVariant, text)
+  s.setTextPos(close.end)
+  const kind = s.scan()
+  const binary = ts.getBinaryOperatorPrecedence(kind) > 0 && !(loop && kind === k.InKeyword)
+  const label = ts.isCallExpression(owner) ? 'call' : ts.isTaggedTemplateExpression(owner) ? 'template'
+    : s.hasPrecedingLineBreak() ? 'line_break' : binary ? 'binary' : 'boundary'
+  const expected = [['type_arguments_in_expression.list', pos, stop]]
+  for (const arg of values) {
+    expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)], ...typeMarks(file, view, arg))
+  }
+  expected.push(['type_arguments_in_expression.' + label, stop, stop])
+  assert.deepEqual(marks, expected, text)
+  missingFollows.delete(label + ext)
+}
+assert.equal(missingFollows.size, 0, `Missing type argument decisions for ${[...missingFollows].join(', ')}`)
 
 const bindingIds = new Set([
   'binding_name.identifier', 'binding_name.array', 'binding_name.object',
@@ -880,6 +942,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
-  `${types.length} type cases, ${bindings.length} bindings and ${contexts.length} contexts, ` +
+  `${types.length} type cases, ${expressionTypes.length} expression type lists, ` +
+  `${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)
