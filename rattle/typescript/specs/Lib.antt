@@ -457,6 +457,7 @@ pub mod ItemsDriver
 pub mod ProbeDriver
 pub mod TailDriver
 pub mod SuffixDriver
+pub mod ClassExpressionDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
