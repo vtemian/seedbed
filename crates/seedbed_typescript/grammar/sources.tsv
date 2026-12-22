@@ -612,6 +612,14 @@ ts_identifier_or_keyword_name	parser.ts#parseIdentifierName	ts,tsx	22	identifier
 ts_identifier_or_keyword_hash	parser.ts#parseIdentifierName	ts,tsx	22	identifier_or_keyword.hash
 ts_meta_property_new	parser.ts#parseNewExpressionOrNewDotTarget	ts,tsx	26	meta_property.new
 ts_meta_property_import	parser.ts#parseLeftHandSideExpressionOrHigher	ts,tsx	26	meta_property.import
+tsx_jsx_tag_name_identifier	parser.ts#parseJsxElementName	tsx	60	jsx_tag_name.identifier
+tsx_jsx_tag_name_this	parser.ts#parseJsxElementName	tsx	60	jsx_tag_name.this
+tsx_jsx_tag_name_namespace	parser.ts#parseJsxElementName	tsx	60	jsx_tag_name.namespace
+tsx_jsx_tag_name_member	parser.ts#parseJsxElementName	tsx	60	jsx_tag_name.member
+tsx_jsx_member_name_dot	parser.ts#parseJsxElementName	tsx	60	jsx_member_name.dot
+tsx_jsx_namespaced_name_colon	parser.ts#parseJsxTagName	tsx	60	jsx_namespaced_name.colon
+tsx_jsx_attribute_name_identifier	parser.ts#parseJsxAttributeName	tsx	60	jsx_attribute_name.identifier
+tsx_jsx_attribute_name_namespace	parser.ts#parseJsxAttributeName	tsx	60	jsx_attribute_name.namespace
 tsx_self_closing_tag	parser.ts#parseJsxOpeningOrSelfClosingElementOrOpeningFragment	tsx	61	jsx_self_closing_element.tag
 tsx_attribute_expression	parser.ts#parseJsxAttributeValue	tsx	62	jsx_attribute.expression
 ts_angle_assertion	parser.ts#parseTypeAssertion	ts	29	type_assertion.angle

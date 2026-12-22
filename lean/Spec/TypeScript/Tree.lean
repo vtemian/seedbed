@@ -155,6 +155,7 @@ abbrev resultKind : Rule → ResultKind
   | .get_accessor | .set_accessor
   | .class_declaration | .class_expression | .class_element | .constructor_declaration
   | .property_declaration | .auto_accessor | .static_block | .semicolon_element
+  | .jsx_tag_name | .jsx_member_name | .jsx_namespaced_name | .jsx_attribute_name
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

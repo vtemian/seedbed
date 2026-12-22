@@ -81,6 +81,7 @@ inductive Rule where
   | get_accessor | set_accessor
   | class_declaration | class_expression | class_body | class_element | constructor_declaration
   | property_declaration | auto_accessor | static_block | semicolon_element
+  | jsx_tag_name | jsx_member_name | jsx_namespaced_name | jsx_attribute_name
   deriving DecidableEq
 
 inductive Modes where
@@ -381,6 +382,10 @@ def Rule.alts : Rule → List Entry
   | .identifier_or_keyword => group 22 .both ["name", "hash"]
   | .meta_property => group 26 .both ["new", "import"]
   | .jsx_self_closing_element => group 61 .tsx ["tag"]
+  | .jsx_tag_name => group 60 .tsx ["identifier", "this", "namespace", "member"]
+  | .jsx_member_name => group 60 .tsx ["dot"]
+  | .jsx_namespaced_name => group 60 .tsx ["colon"]
+  | .jsx_attribute_name => group 60 .tsx ["identifier", "namespace"]
   | .jsx_attribute => group 62 .tsx ["expression"]
   | .type_assertion => group 29 .ts ["angle"]
   | .type_parameter => group 44 .both ["plain", "constrained", "modifiers", "expression", "default"]

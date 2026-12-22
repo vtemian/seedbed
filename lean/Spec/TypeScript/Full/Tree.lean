@@ -78,6 +78,7 @@ inductive Kind where
   | propertySignature | methodSignature | indexSignature
   | getAccessor | setAccessor | typeLiteral | mappedType
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
+  | jsxNamespacedName
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
   | asExpression | satisfiesExpression
@@ -309,6 +310,7 @@ def Kind.layout : Kind → List Slot
   | .jsxSelfClosingElement | .jsxOpeningElement =>
     [.child "tagName", .optionalMany "typeArguments", .child "attributes"]
   | .jsxClosingElement => [.child "tagName"]
+  | .jsxNamespacedName => [.child "namespace", .child "name"]
   | .jsxAttributes => [.many "properties"]
   | .jsxText => [.derived "text" .spelling, .flag "containsOnlyTriviaWhiteSpaces"]
 
