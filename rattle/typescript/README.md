@@ -2743,9 +2743,14 @@ steps at once failed verification.
 `finally` using smaller calls for statements and a variable binding.
 Changing the missing-handler code from 1472 to 1005 failed verification.
 
+[VariableListDriver](specs/VariableListDriver.antt) constructs lists in
+ordinary statements and loop headers. It decides when a binding is omitted
+before `of` and restores the outer context on success. Allowing `in`
+while reading a loop binding failed verification.
+
 The conditional theorem `settled` now needs individual assignments,
 variable bindings and the cases listed in `Pending`. These are `for`,
-`switch`, declarations, imports and variable lists. The statement and required-body calls below
+`switch`, declarations and imports. The statement and required-body calls below
 the current induction bound are available when proving those cases.
 This is a list of obligations at statement dispatch. Each one may require
 further proofs about expressions, declarations and types.

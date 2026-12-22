@@ -31,7 +31,7 @@ Pending selection = ⊤
 Pending handler = ⊥
 Pending declared = ⊤
 Pending imported = ⊤
-Pending introduced = ⊤
+Pending introduced = ⊥
 
 abbrev pub Other : ℕ → Type 0
 Other n = Below n × Variables n ×
@@ -54,7 +54,7 @@ supply _ p le children other handler _ _ =
      λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
 supply _ p le _ other declared k cur = other.2 p declared tt k cur le
 supply _ p le _ other imported k cur = other.2 p imported tt k cur le
-supply _ p le _ other introduced k cur = other.2 p introduced tt k cur le
+supply _ p le _ other introduced _ _ = λ allow q ready lower. other.1 allow q ready (grind only (le, lower))
 
 pub statement : (n : ℕ) (file : Bool) (a : Parser) → Ready cap 7 a → cost cap 0 a ≤ n →
     Children n → Other n → Answer cap file a
