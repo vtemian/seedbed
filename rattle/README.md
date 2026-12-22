@@ -1733,6 +1733,13 @@ success and failure. `linked/FileTail.antt` applies it to the two
 call results and an end marker, the combined result agrees with
 `Proofs.Parser.ListFile.file_tail` for any body vector.
 
+`linked/RepeatName.antt` verifies the name sequence loop shared by
+`global` and `nonlocal`. Each comma followed by a name adds the name's
+range to the vector and advances the cursor by two tokens. Any other
+pair leaves the cursor untouched, including a comma at the end of the
+input. The proof compares the full vector, including any initial items,
+and the final cursor with the extracted loop.
+
 `linked/Stopped.antt` follows the first iteration of the recursive
 statement loop. On a dedent or end marker with at least 65 units of
 budget, `repeat_statement` returns the input sequence and leaves the

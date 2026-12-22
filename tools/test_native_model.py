@@ -603,6 +603,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.level_of.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_name_sequence_loop_replays_the_range_append_and_both_stop_tests(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        invariants = self.lib.with_name("Invariants.antt")
+        invariants.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.repeat_name(self.root)
+        linked = source.read_text()
+        self.assertIn("ensures model { repeatname.Repeat state.now sequence result }", linked)
+        self.assertIn("TrackNames now.args.state.now now.args.sequence now.sequence", invariants.read_text())
+        proof = self.lib.read_text()
+        for key, lemma in (("loop-state-init", "begin_names"), ("loop-state-preserved", "keep_names"),
+                           ("returns-then-not-at-clause-model", "end_names")):
+            self.assertIn(f"parser-statement-repeat_name-{key} known = {lemma}", proof)
+        self.assertIn("known.node_range-range.ensures.model", proof)
+        self.assertIn("known.borrow-push.new", proof)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
     def test_skip_dots_tracks_position_and_level_through_checked_add(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

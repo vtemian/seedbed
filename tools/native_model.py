@@ -1790,6 +1790,42 @@ def import_targets(target):
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def repeat_name(target):
+    module = "Rattle.seedbed_python.specs.RepeatName"
+    signature = "fn repeat_name(state: &Parser, sequence: NameSequence) -> NameSequence"
+    ensure_model(target, "parser/statement", signature, "RepeatName", "Repeat", ("state.now", "sequence"))
+    file = target / "proofs/Invariants.antt"
+    old = """parser-statement-repeat_name = record {
+  loop-state = λ _. Unit {0};"""
+    new = """parser-statement-repeat_name = record {
+  loop-state = λ now. TrackNames now.args.state.now now.args.sequence now.sequence;"""
+    file.write_text(f"from {module} use Track as TrackNames\n" + link.replace_once(file.read_text(), old, new))
+    inputs = "known.args.state.now known.args.sequence"
+    track = f"""{inputs}
+    (record {{ items = known.loop-state.sequence-items; end = known.loop-state.sequence-end }})
+    known.loop-state.invariant"""
+    proofs = {
+        "loop-state-init": f"begin_names {inputs}",
+        "loop-state-preserved": f"""keep_names {track}
+    (grind default_tactic) (grind default_tactic) known.node_range-range.result
+    known.node_range-range.ensures.model
+    known.borrow-push.new _ (grind default_tactic) (grind default_tactic)
+    (grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space))""",
+        "returns-then-not-at-clause-model": f"end_names {track} (grind default_tactic)",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_names, keep_names, end_names\n{needs}")
+    for ending, proof in proofs.items():
+        goal = f"parser-statement-repeat_name-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def skip_dots(target):
     signature = "fn skip_dots(state: &Parser, pos: usize, count: usize) -> Result<(usize, usize), ParseError>"
     ensure_model(target, "parser/import", signature, "SkipDots", "Skip", ("state.now", "pos", "count"))
@@ -2122,7 +2158,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
+               "RepeatStep", "Repeat", "RepeatName", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
@@ -2209,6 +2245,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_targets(target)
     import_level(target)
     skip_dots(target)
+    repeat_name(target)
     named_import(target)
     relative_import(target)
     native_choices.attach(target, paths, pattern_signature, choice_evidence)
