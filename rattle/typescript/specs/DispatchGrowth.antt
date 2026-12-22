@@ -1,16 +1,17 @@
 from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, inl, inr, refl
+mod DispatchGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use enter, mark, Step
 from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, control, handler, iteration, jump, selection,
     import-statement, declaration, variable-statement, expression
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Growth, Grows, identity
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Growth, Grows, identity
 from Rattle.seedbed_typescript.specs.ChoiceRules use Branch, Call
 from Rattle.seedbed_typescript.specs.OutcomeReplay use room
 
 branch : (cap : ℕ) (file : Bool) (a b : Parser) → (d : Branch cap file a b (Ok tt)) →
-    ((g : Goal) → Call cap {file = file} {a = a} {b = b} {r = Ok tt} d g → Growth g) → Grows a.nodes b.nodes
+    ((g : Goal) → Call cap {file = file} {a = a} {b = b} {r = Ok tt} d g → Growth g) → Grows a b
 branch _ _ _ _ (inl (inl (inl d))) _ = absurd (grind only (d.2))
 branch _ _ a b (inl (inl (inr d))) next =
     elim d.1 [

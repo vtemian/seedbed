@@ -35,7 +35,7 @@ from Rattle.seedbed_typescript.specs.ClassGrowth use declaration as grow-class
 from Rattle.seedbed_typescript.specs.ClassGrowth use decorated as grow-decorated-class
 from Rattle.seedbed_typescript.specs.BindingGrowth use binding as grow-destructure
 from Rattle.seedbed_typescript.specs.VariableGrowth use variable as grow-binding-variable
-from Rattle.seedbed_typescript.specs.JumpGrowth use declaration as grow-variable-statement
+from Rattle.seedbed_typescript.specs.JumpGrowth false use declaration as grow-variable-statement
 from Rattle.seedbed_typescript.specs.VariableGrowth use list as grow-variables
 from Rattle.seedbed_typescript.specs.PropertyGrowth use initializer as grow-initialize
 from Rattle.seedbed_typescript.specs.PropertyGrowth use name as grow-property-name
@@ -47,15 +47,15 @@ from Rattle.seedbed_typescript.specs.PropertyGrowth use item as grow-property
 from Rattle.seedbed_typescript.specs.AssignmentGrowth false use assignment as grow-operand
 from Rattle.seedbed_typescript.specs.StatementGrowth use evaluate as grow-expression
 from Rattle.seedbed_typescript.specs.StatementGrowth use test as grow-condition
-from Rattle.seedbed_typescript.specs.LoopGrowth use loop as grow-iteration
-from Rattle.seedbed_typescript.specs.JumpGrowth use transfer as grow-jump
+from Rattle.seedbed_typescript.specs.LoopGrowth false use loop as grow-iteration
+from Rattle.seedbed_typescript.specs.JumpGrowth false use transfer as grow-jump
 from Rattle.seedbed_typescript.specs.SwitchGrowth use switch as grow-selection
 from Rattle.seedbed_typescript.specs.SwitchGrowth use list as grow-cases
 from Rattle.seedbed_typescript.specs.SwitchGrowth use branch as grow-clause
-from Rattle.seedbed_typescript.specs.FlowGrowth use exception as grow-handler
-from Rattle.seedbed_typescript.specs.FlowGrowth use flow as grow-control
+from Rattle.seedbed_typescript.specs.FlowGrowth false use exception as grow-handler
+from Rattle.seedbed_typescript.specs.FlowGrowth false use flow as grow-control
 from Rattle.seedbed_typescript.specs.StatementGrowth use nested as grow-required
-from Rattle.seedbed_typescript.specs.DispatchGrowth use dispatch as grow-statement
+from Rattle.seedbed_typescript.specs.DispatchGrowth false use dispatch as grow-statement
 from Rattle.seedbed_typescript.specs.StatementGrowth use statements as grow-prefix
 from Rattle.seedbed_typescript.specs.StatementGrowth use braces as grow-block
 

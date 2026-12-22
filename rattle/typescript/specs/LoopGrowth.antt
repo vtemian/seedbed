@@ -1,15 +1,16 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod LoopGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, take, finish
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use seq, variables, operand, iteration, required, unless, one
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, All, Grows, compose, identity
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take, finish
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
 from Rattle.seedbed_typescript.specs.StatementRules use for-body
 from Rattle.seedbed_typescript.specs.LoopRules use Initial, InitialCalls, Prefix, LoopPrefixCalls, Tested, TestedCalls,
     Increment, Header, HeaderCalls, of-loop, in-loop, classic
 
 pub initial : (cap : ℕ) (p x : Parser) → (d : Initial cap p x (Ok tt)) →
-    All (InitialCalls cap p x (Ok tt) d) → Grows p.nodes x.nodes
+    All (InitialCalls cap p x (Ok tt) d) → Grows p x
 initial _ p x (inl _) next = next (variables true (record p { no_in = true }) x (Ok tt)) refl
 initial _ p x (inr d) next =
     let cases : (p.token.kind ≡ 27) ⊎ ¬ (p.token.kind ≡ 27) = grind in
@@ -19,7 +20,7 @@ initial _ p x (inr d) next =
     ]
 
 pub prefix : (cap : ℕ) (a : Parser) (awaited : Bool) (p : Parser) → (d : Prefix cap a awaited p) →
-    All (LoopPrefixCalls cap {a = a} {awaited = awaited} {p = p} d) → Grows a.nodes p.nodes
+    All (LoopPrefixCalls cap {a = a} {awaited = awaited} {p = p} d) → Grows a p
 prefix cap a _ p d next =
     let h = d.2 in
     let token = compose (skip a h.0 h.2) (take 135 h.0 h.1 h.3) in
@@ -27,7 +28,7 @@ prefix cap a _ p d next =
     rw d.4 (compose lead (initial cap d.0 d.1 d.3 next))
 
 pub test : (cap : ℕ) (awaited : Bool) (p q : Parser) → (d : Tested cap awaited p q) →
-    All (TestedCalls cap {awaited = awaited} {p = p} {q = q} d) → Grows d.0.nodes q.nodes
+    All (TestedCalls cap {awaited = awaited} {p = p} {q = q} d) → Grows d.0 q
 test _ _ _ q d next =
     let k = d.0.token.kind in
     let absent = (k ≡ 27) ⊎ (k ≡ 22) in
@@ -38,7 +39,7 @@ test _ _ _ q d next =
     ]
 
 pub increment : (cap : ℕ) (x b : Parser) → Increment cap x b (Ok tt) →
-    All (unless x.token.kind 22 (one (seq true x b (Ok tt)))) → Grows x.nodes b.nodes
+    All (unless x.token.kind 22 (one (seq true x b (Ok tt)))) → Grows x b
 increment _ x b d next =
     let cases : (x.token.kind ≡ 22) ⊎ ¬ (x.token.kind ≡ 22) = grind in
     elim cases [
@@ -47,7 +48,7 @@ increment _ x b d next =
     ]
 
 header : {cap : ℕ} {a b : Parser} {k : ℕ} → (d : Header cap a b k) →
-    All (HeaderCalls cap d) → Grows a.nodes b.nodes
+    All (HeaderCalls cap d) → Grows a b
 header {cap} {a} {b} (of-loop {awaited} {p} {x} pre token _ _) next =
     let lead = prefix cap a awaited p pre (λ g h. next g (inl h)) in
     compose (compose lead (skip p x token.1)) (next (operand x b (Ok tt)) (inr refl))
