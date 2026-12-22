@@ -1,0 +1,96 @@
+import Spec.TypeScript.Full.CallEval
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
+  {value : Node} {tr : Derivation}
+
+theorem qualifiedName_hit (hit : eval src call ctx pos qualifiedName = .hit value stop tr) :
+    value.kind ≠ .privateIdentifier ∧ ∃ dot t inner,
+      scan src pos .normal ctx.mode = .ok dot ∧ dot.kind = .dot ∧
+      scan src dot.span.stop .normal ctx.mode = .ok t ∧ t.kind ≠ .less ∧
+      call .property_access ctx dot.span.stop = .hit value stop inner ∧
+      tr = ⟨dot :: inner.tokens, ⟨.qualified_name, "dot", pos, stop⟩ :: inner.marks⟩ := by
+  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨⟨dot, t, n⟩, h, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨_, _, _, hd, htail, rfl⟩ := eval_seq_hit.mp h
+  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hd
+  obtain ⟨_, _, _, hg, hv, rfl⟩ := eval_seq_hit.mp htail
+  obtain ⟨hr, hn⟩ := eval_validate_hit.mp hv
+  obtain ⟨⟨_, _⟩, ha, rfl⟩ := eval_map_hit.mp hr
+  obtain ⟨_, _, inner, hp, hc, rfl⟩ := eval_seq_hit.mp ha
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hp).1
+  cases ht : scan src dot.span.stop .normal ctx.mode with
+  | error => simp [eval, ht] at hg
+  | ok u =>
+    rw [peek_guard _ ht] at hg
+    by_cases hu : u.kind = .less
+    · simp [hu] at hg
+    simp [hu] at hg
+    obtain ⟨rfl, rfl, rfl⟩ := hg
+    exact ⟨by simpa using hn, dot, u, inner, hs, hk, ht, hu,
+      eval_cut_hit.mp hc, by simp [Derivation.append]⟩
+
+def EntityEnd (src : Source) (ctx : Context) (p stop : Nat) (tr : Derivation) : Prop :=
+  ∃ t, scan src p .normal ctx.mode = .ok t ∧
+    ((t.kind ≠ .dot ∧ stop = p ∧ tr = {}) ∨
+      (t.kind = .dot ∧ ∃ next, scan src t.span.stop .normal ctx.mode = .ok next ∧
+        next.kind = .less ∧ stop = t.span.stop ∧
+        tr = ⟨[t], [⟨.entity_name, "type_dot", p, stop⟩]⟩))
+
+private theorem afterDot {dot : Token}
+    (miss : eval src call ctx pos qualifiedName = .fail .miss)
+    (hs : scan src pos .normal ctx.mode = .ok dot) (hk : dot.kind = .dot) :
+    ∃ t, scan src dot.span.stop .normal ctx.mode = .ok t ∧ t.kind = .less := by
+  rw [qualifiedName, eval_tag, ite_eq_left (by rfl)] at miss
+  cases ht : scan src dot.span.stop .normal ctx.mode with
+  | error => simp [eval, tok, hs, hk, ht, markReply] at miss
+  | ok t =>
+    refine ⟨t, rfl, ?_⟩
+    by_cases h : t.kind = .less
+    · exact h
+    simp [eval, tok, hs, hk, ht, h, requiredProperty, markReply] at miss
+    by_cases hw : propertyWord t = true ∨ t.kind = .eof
+    · simp [hw] at miss
+      cases hc : call .property_access ctx dot.span.stop with
+      | fail reason => cases reason <;> simp [hc] at miss
+      | hit name => by_cases hp : name.kind = .privateIdentifier <;> simp [hc, hp] at miss
+    · simp [hw] at miss
+
+theorem entityName_hit (hit : run grammar src (d + 2) .entity_name ctx pos = .hit value stop tr) :
+    ∃ head q first rest p middle last,
+      run grammar src (d + 1) .identifier_or_keyword ctx pos = .hit head q first ∧
+      Repeated (fun i => markReply .entity_name "qualified" i
+        (run grammar src (d + 1) .qualified_name ctx i)) q rest p middle ∧
+      EntityEnd src ctx p stop last ∧ value = rest.foldl (Node.qualify ctx) head ∧
+      tr = ({ first with marks := ⟨.entity_name, "head", pos, q⟩ :: first.marks } : Derivation).append
+        (middle.append last) := by
+  change eval src (run grammar src (d + 1)) ctx pos entityName = _ at hit
+  dsimp only [entityName] at hit
+  obtain ⟨⟨head, rest, dot⟩, h, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨q, _, _, hh, ht, rfl⟩ := eval_seq_hit.mp h
+  obtain ⟨_, first, hhead, rfl⟩ := eval_tag_hit.mp hh
+  obtain ⟨p, middle, last, hm, hd, rfl⟩ := eval_seq_hit.mp ht
+  have steps := (eval_many_hit.mp hm).2
+  simp only [eval_tag, ite_eq_left (show enabled .entity_name ⟨"qualified", by decide⟩ ctx = true
+    from rfl), eval_ref] at steps
+  refine ⟨head, q, first, rest, p, middle, last, hhead, steps, ?_, rfl, rfl⟩
+  rw [eval_opt, eval_tag, ite_eq_left (by rfl)] at hd
+  cases hs : scan src p .normal ctx.mode with
+  | error => simp [tok, eval, hs, markReply, optReply] at hd
+  | ok t =>
+    refine ⟨t, hs, ?_⟩
+    by_cases hk : t.kind = .dot
+    · have miss := steps.last_miss
+      have hm : run grammar src (d + 1) .qualified_name ctx p = .fail .miss := by
+        cases hq : run grammar src (d + 1) .qualified_name ctx p <;> simp [markReply, hq] at miss
+        rw [miss]
+      obtain ⟨next, ht, hu⟩ := afterDot (call := run grammar src d) hm hs hk
+      simp [tok, nextKind, eval, hs, hk, ht, hu, markReply, optReply, Derivation.append] at hd
+      exact .inr ⟨hk, next, ht, hu, hd.2.1.symm, by rw [← hd.2.1]; exact hd.2.2.symm⟩
+    · simp [tok, eval, hs, hk, markReply, optReply] at hd
+      exact .inl ⟨hk, hd.2.1.symm, hd.2.2.symm⟩
+
+end Spec.TypeScript.Full

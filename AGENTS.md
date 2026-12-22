@@ -876,6 +876,12 @@ can attach arguments only on the same line. The list in `F< >` is
 present and empty. The inner list in `F<A<B,>>` keeps the trailing
 comma. Every opening and closing angle uses the type delimiter goal.
 The argument guard runs before the nested type clears await and yield.
+`entityName_hit` accounts for the complete fold, including the final
+dot when the next token is `<`. `typeReference_lineBreak` proves that
+the trace ends with the name when the next token starts on a new line.
+`Node.reference_eq_iff` distinguishes a missing list from an empty one.
+`typeArguments_hit` locates both delimiters and the inner range, which
+ends before any trivia on the closing angle.
 
 `Form.numberAhead` skips ordinary trivia and tests the numeric prefix
 without committing a token. It costs one scanner request and leaves
