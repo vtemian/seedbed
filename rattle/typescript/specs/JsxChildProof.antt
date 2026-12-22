@@ -1,15 +1,16 @@
-from RattleGenerated.Prelude use Bool, true, false, ℕ, length, Ok, Err, inl, inr, refl,
-    ◌+◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌
+mod JsxChildProof (cap : ℕ) where
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Jsx use End, ChildError, TextAt, Closing, Child, Forest, Children, unclosed
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, jsx-element, ChildCalls, ForestCalls, ChildrenCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.JsxTokens use End, ChildError, TextAt, Closing, unclosed
+from Rattle.seedbed_typescript.specs.JsxRules cap use Child, Forest, Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, jsx-element, ChildCalls, ForestCalls, ChildrenCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
 from Rattle.seedbed_typescript.specs.LoopProof use LoopBy, Action, Same
-use Rattle.seedbed_typescript.specs.Jsx as jsx
-use Rattle.seedbed_typescript.specs.JsxExpressionProof as expr
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.JsxExpressionProof cap as expr
 use Rattle.seedbed_typescript.specs.JsxTextProof as text
 use Rattle.seedbed_typescript.specs.LoopProof as loops
 

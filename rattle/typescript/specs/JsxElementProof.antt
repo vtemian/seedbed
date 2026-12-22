@@ -1,20 +1,21 @@
 from RattleGenerated.Prelude use Bool, cond, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod JsxElementProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, enter, depth-limit, mark, close
-from Rattle.seedbed_typescript.specs.Jsx use
-    ArgumentError, Head, Named, Element, TagName, Finish, leave, unclosed
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.JsxTokens use ArgumentError, TagName, Finish, leave, unclosed
+from Rattle.seedbed_typescript.specs.JsxRules cap use Head, Named, Element
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, type-arguments, TagArguments, HeadCalls, JsxElementCalls, node
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
-use Rattle.seedbed_typescript.specs.Jsx as jsx
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
 use Rattle.seedbed_typescript.specs.JsxTagProof as tags
-use Rattle.seedbed_typescript.specs.JsxAttributeProof as attrs
-use Rattle.seedbed_typescript.specs.JsxChildProof as kids
-use Rattle.seedbed_typescript.specs.JsxEndProof as end
+use Rattle.seedbed_typescript.specs.JsxAttributeProof cap as attrs
+use Rattle.seedbed_typescript.specs.JsxChildProof cap as kids
+use Rattle.seedbed_typescript.specs.JsxEndProof cap as end
 
 abbrev Content : Parser → Bool → ℕ → ℕ → ℕ → Clause
 Content a f i j loc mode x b r =
@@ -94,8 +95,8 @@ opening a p b c r s (inr l) (inr u) =
 
 abbrev Plan : Clause
 Plan mode a b r =
-    (256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
-    (a.depth < 256 × Then (Token 30) (Opening a) mode (enter a) b r)
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × Then (Token 30) (Opening a) mode (enter a) b r)
 
 agree : Agrees Plan
 agree _ _ _ _ _ (inl l) (inl u) = grind only (l, u)

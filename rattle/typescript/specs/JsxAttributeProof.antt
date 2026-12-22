@@ -1,16 +1,18 @@
 from RattleGenerated.Prelude use Bool, true, false, ℕ, Ok, Err, inl, inr, refl, ◌+◌, ◌≡◌, ◌⊎◌
+mod JsxAttributeProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Expect
-from Rattle.seedbed_typescript.specs.Jsx use
-    AttributeString, Value, Attribute, Prefix, Attributes, Stop, list-mark, TagName, Priority
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.JsxTokens use AttributeString, Stop, list-mark, TagName, Priority
+from Rattle.seedbed_typescript.specs.JsxRules cap use Value, Attribute, Prefix, Attributes
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, jsx-element, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind
 from Rattle.seedbed_typescript.specs.LoopProof use Loop, Action, Same
 from Rattle.seedbed_typescript.specs.TerminalProof use Unique, quote-end
-use Rattle.seedbed_typescript.specs.Jsx as jsx
+use Rattle.seedbed_typescript.specs.JsxTokens as jsx
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsxRules
 use Rattle.seedbed_typescript.specs.JsxTagProof as tags
-use Rattle.seedbed_typescript.specs.JsxExpressionProof as expr
+use Rattle.seedbed_typescript.specs.JsxExpressionProof cap as expr
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.LoopProof as loops
 
@@ -67,10 +69,10 @@ value _ _ _ _ _ (inr (inr (inr l))) (inr (inr (inl u))) = absurd (l.2 u.0)
 
 value-plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Value a b r) →
     ((g : Goal) → Need (ValueCalls d) g → Evidence mode g) → ValuePlan mode a b r
-value-plan mode (jsx.braces k d) sub = inl (k, expr.plan true false mode d sub)
-value-plan _ (jsx.element k _ _) sub = inr (inl (k, sub _ refl))
-value-plan _ (jsx.text k d) _ = inr (inr (inl (k, d)))
-value-plan _ (jsx.bad-value {e = e} n h k d eq) _ = inr (inr (inr (n, h, k, e, d, eq, refl)))
+value-plan mode (jsxRules.braces k d) sub = inl (k, expr.plan true false mode d sub)
+value-plan _ (jsxRules.element k _ _) sub = inr (inl (k, sub _ refl))
+value-plan _ (jsxRules.text k d) _ = inr (inr (inl (k, d)))
+value-plan _ (jsxRules.bad-value {e = e} n h k d eq) _ = inr (inr (inr (n, h, k, e, d, eq, refl)))
 
 abbrev Init : Mark → Clause
 Init m mode p b r = (¬ (p.token.kind ≡ 64) × b ≡ close m 292 p × r ≡ Ok tt) ⊎
@@ -101,10 +103,10 @@ item a b c r s (inr l) (inr u) =
 
 attribute : (mode : Bool) {a b : Parser} {r : Step} → (d : Attribute a b r) →
     ((g : Goal) → Need (JsxItemCalls d) g → Evidence mode g) → Item mode a b r
-attribute mode (jsx.spread k d) sub = inl (k, expr.plan true true mode d sub)
-attribute _ (jsx.bad-key n d) _ = inr (n, stop d)
-attribute _ (jsx.bare n d k eq) _ = inr (n, next d (inl (k, eq, refl)))
-attribute mode (jsx.initialized {q = q} {x} n d h v eq) sub =
+attribute mode (jsxRules.spread k d) sub = inl (k, expr.plan true true mode d sub)
+attribute _ (jsxRules.bad-key n d) _ = inr (n, stop d)
+attribute _ (jsxRules.bare n d k eq) _ = inr (n, next d (inl (k, eq, refl)))
+attribute mode (jsxRules.initialized {q = q} {x} n d h v eq) sub =
     inr (n, next d (inr (q, x, h, value-plan mode v sub, eq)))
 
 abbrev Part : Mark → Action
@@ -127,17 +129,17 @@ agree a = loops.agree {action = Part (list-mark a)} (same (list-mark a)) a
 prefix : (mode : Bool) {a p b : Parser} {r : Step} → (d : Prefix a p) →
     ((g : Goal) → Need (JsxPrefixCalls d) g → Evidence mode g) →
     Loop (Part (list-mark a)) mode p b r → Plan mode a b r
-prefix _ jsx.empty _ tail = tail
-prefix mode (jsx.append pre n d lt) sub tail =
+prefix _ jsxRules.empty _ tail = tail
+prefix mode (jsxRules.append pre n d lt) sub tail =
     prefix mode pre (λ g k. sub g (inl k))
         (loops.next (inr (n, Ok tt, attribute mode d (λ g k. sub g (inr k)), refl)) lt tail)
 
 pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Attributes a b r) →
     ((g : Goal) → Need (JsxListCalls d) g → Evidence mode g) → Plan mode a b r
-plan mode (jsx.failed {e = e} pre n d) sub =
+plan mode (jsxRules.failed {e = e} pre n d) sub =
     prefix mode pre (λ g k. sub g (inl k))
         (loops.fail (inr (n, Err e, attribute mode d (λ g k. sub g (inr k)), refl)))
-plan mode (jsx.blocked pre n d le e) sub =
+plan mode (jsxRules.blocked pre n d le e) sub =
     prefix mode pre (λ g k. sub g (inl k))
         (loops.stuck (inr (n, Ok tt, attribute mode d (λ g k. sub g (inr k)), refl)) le e)
-plan mode (jsx.done pre k eq) sub = prefix mode pre sub (loops.done (inl (k, eq, refl)))
+plan mode (jsxRules.done pre k eq) sub = prefix mode pre sub (loops.done (inl (k, eq, refl)))
