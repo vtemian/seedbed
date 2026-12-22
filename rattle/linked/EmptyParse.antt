@@ -42,17 +42,17 @@ rejected xs out r e start failed eq marker src ts same =
     let path = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
     (failure x.0, forward_parse src ts x.0 path, eq ∙ ap Err x.2)
 
-abbrev Outcome : rt.parser-Parser → NativeStep → Native → Type 0
+abbrev pub Outcome : rt.parser-Parser → NativeStep → Native → Type 0
 Outcome state found out =
     ((h : rt.parser-Hit rt.tree-NodeId) → found ≡ Ok (Some h) → out ≡ Ok (record state.arena { root = h.value })) ×
     ((e : rt.error-ParseError) → found ≡ Err e → out ≡ Err e)
 
-abbrev Present : rt.parser-Parser → NativeStep → Native → Type 0
+abbrev pub Present : rt.parser-Parser → NativeStep → Native → Type 0
 Present state found out = ¬ (found ≡ Ok None) × Outcome state found out
 
 mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
     (start : start_parser ts ≡ returned ⦃cα = code model.Parser-coded⦄ (success s)) where
-  finish : (q : Step) →
+  pub finish : (q : Step) →
       parse-file src s first max_depth ≡ returned ⦃cα = state_code step_code⦄ (q, t) →
       Present (project.parser-Parser t) (step q) out → Exact src ts out
   finish (success Option-none-con) file h = absurd (h.0 refl)

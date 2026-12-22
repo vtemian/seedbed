@@ -1779,6 +1779,14 @@ token streams with an initial end marker and later tokens. The separate
 startup rejection proof in `linked/Early.antt` also applies when the
 first token is absent or has a different kind.
 
+`linked/PassParse.antt` proves that public `parse` succeeds when filtering
+the tokens leaves exactly `KwPass`, `Newline` and `EndOfFile`. The proof
+gets a fresh memo slot and empty arena from `start_parser`. It follows
+the file result through the root assignment and compares the entire
+tree with the extracted parser on the same source bytes and tokens.
+This statement permits arbitrary token ranges and does not assume the
+token stream came from the lexer.
+
 `linked/Quiet.antt` proves native checker success for arbitrary source
 bytes when the token stream has no string tokens (including parts of
 f-strings and t-strings), numbers or exclamation marks, and the arena

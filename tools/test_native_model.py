@@ -2209,6 +2209,22 @@ class ImplementationLinks(unittest.TestCase):
             actual = port_runtime.erase(module, (self.root / path).read_text())
             self.assertEqual(initial.split(), actual.split())
 
+    def test_pass_parse_links_startup_the_file_match_and_the_assigned_root(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_file.pass_parse(self.root, native_model.paths)
+        self.assertIn("ensures line { passparse.Parse source.now tokens.now result }", source.read_text())
+        proof = self.lib.read_text()
+        for path in ("-in_err-state", "-in_err-found", "-in_err-refusal", ""):
+            self.assertIn(f"parser-parse-returns{path}-clause-line known = parse_pass", proof)
+        self.assertEqual(proof.count("known.start_parser-state.ensures.model"), 4)
+        self.assertEqual(proof.count("known.parse_file-found.ensures.line"), 3)
+        self.assertEqual(proof.count("known.parse_file-found.ensures.tree"), 3)
+        self.assertIn("way.value-is", proof)
+        self.assertEqual(port_runtime.erase("parser", original).split(),
+                         port_runtime.erase("parser", source.read_text()).split())
+
     def test_checked_empty_module_requires_a_successful_parse_and_check(self):
         modules = ("parser", "check", "parser/statement", "parser/action")
         for module in modules:

@@ -72,7 +72,7 @@ pub no_error : (xs : Stream) (out r : Native) (e : rt.error-ParseError) →
 unfolding Checked
 no_error xs out r e formed eq h = absurd ((subst (Formed xs) eq formed) h)
 
-recover : (r : Returned Tree model.ParseError) (a : rt.tree-Tree) →
+pub recover : (r : Returned Tree model.ParseError) (a : rt.tree-Tree) →
     Ok a ≡ result project.tree-Tree project.error-ParseError r →
     (t : Tree) × (r ≡ success t) × (a ≡ project.tree-Tree t)
 recover (success t) a eq = (t, refl, grind only eq)

@@ -147,6 +147,31 @@ def pass_tree(target, paths, signature, args):
     lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", built"))
 
 
+def outcomes(run, rejected):
+    return {
+        "-in_err-state": rejected,
+        "-in_err-found": run + " (grind only known.in_err-found.is)",
+        "-in_err-refusal": run + " (grind only (known.in_ok-found.is, known.in-None.is))",
+        "": run + """
+    (elim known.match-found.branch [
+      | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is)
+      | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is)
+    ])""",
+    }
+
+
+def pass_parse(target, paths):
+    start = "known.start_parser-state.result known.start_parser-state.ensures.model"
+    run = """known.in_ok-state.field-0, known.borrow-parse_file.new, known.parse_file-found.result,
+    known.in_ok-state.is, grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is),
+    known.parse_file-found.ensures.line, known.parse_file-found.ensures.tree,"""
+    rejected = "absurd (grind only (ready, known.start_parser-state.ensures.unnamed-2, known.in_err-state.is))"
+    evidence = {key: f"{start} (λ ready. ({value}))" for key, value in outcomes(run, rejected).items()}
+    paths(target, "parser", "parse", "pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
+          "PassParse", "Parse", "parse_pass", tuple(key for key in evidence if key), ("source.now", "tokens.now"),
+          label="line", evidence=evidence)
+
+
 def public(target):
     source = target / "src/parser/statement.rt"
     clause = "    ensures model { file.File state.old state.new pos budget result }"
@@ -169,16 +194,7 @@ def public(target):
     {start} known.in_ok-state.is
     known.parse_file-found.ensures.model known.parse_file-found.ensures.present
     (grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is))"""
-    proofs = {
-        "-in_err-state": f"rejected {args} known.in_err-state.field-0 {start} known.in_err-state.is refl",
-        "-in_err-found": run + " (grind only known.in_err-found.is)",
-        "-in_err-refusal": run + " (grind only (known.in_ok-found.is, known.in-None.is))",
-        "": run + """
-    (elim known.match-found.branch [
-      | inl way ↦ grind only (known.in_ok-found.is, way.in-Some.is, way.value-is)
-      | inr way ↦ grind only (known.in_ok-found.is, way.in-None.is)
-    ])""",
-    }
+    proofs = outcomes(run, f"rejected {args} known.in_err-state.field-0 {start} known.in_err-state.is refl")
     for branch, proof in proofs.items():
         goal = f"parser-parse-returns{branch}-clause-empty"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
