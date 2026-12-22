@@ -1576,6 +1576,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_string_character_and_escape_paths_keep_kind_and_opening_offset(self):
+        source = self.root / "src/lexer/string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/string.rt").read_text()
+        source.write_text(original)
+        native_model.string_characters(self.root)
+        self.assertIn("stringcharacter.End source.now pos kind result", source.read_text())
+        self.assertIn("stringcharacter.Skip source.now pos quote_at kind result", source.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("", "-then-byte_at-eq10", "-then-byte-lt128"):
+            self.assertIn(f"character_end-returns{suffix}-clause-model known = character_model", proof)
+        for suffix in ("", "-then-source-ne92", "-then-next-len"):
+            self.assertIn(f"skip_character-returns{suffix}-clause-model known = skip_character_model", proof)
+        for number in ("", "-2"):
+            self.assertIn(f"known.character_end{number}.ensures.model.0", proof)
+        self.assertEqual(port_runtime.erase("lexer/string", original).split(),
+                         port_runtime.erase("lexer/string", source.read_text()).split())
+
     def test_only_a_brace_can_end_a_replacement_field(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()

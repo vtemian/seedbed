@@ -2408,6 +2408,27 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def string_characters(target):
+    file = "lexer/string"
+    signature = "pub(crate) fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<usize, LexError>"
+    paths(target, file, "character_end", signature, "StringCharacter", "End", "character_model",
+          ("-then-byte_at-eq10", "-then-byte-lt128"), ("source.now", "pos", "kind"), recursive=True)
+    skip = """fn skip_character(
+    source: &[u8],
+    pos: usize,
+    quote_at: usize,
+    kind: Literal,
+) -> Result<usize, LexError>"""
+    paths(target, file, "skip_character", skip, "StringCharacter", "Skip", "skip_character_model",
+          ("-then-source-ne92", "-then-next-len"), ("source.now", "pos", "quote_at", "kind"), witnesses=("requires",),
+          evidence={
+              "-then-source-ne92": "(inl (grind default_tactic, known.character_end.ensures.model.0))",
+              "-then-next-len": "(inr (grind default_tactic, inl (grind default_tactic, grind default_tactic)))",
+              "": """(inr (grind default_tactic, inr (grind default_tactic,
+        grind only (known.next.is, known.character_end-2.ensures.model.0))))""",
+          })
+
+
 def closing(target):
     file = "lexer/interpolated_string"
     ordinary = """| inr plain ↦ (None, plain.in-None.is, grind only (plain.value-is, plain.close.ensures.model))"""
@@ -2676,7 +2697,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "StringCharacter", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2837,6 +2858,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     brackets(target)
     field_changes(target)
     closing(target)
+    string_characters(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

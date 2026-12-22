@@ -987,6 +987,12 @@ The AND and OR proofs compare individual bits at every index. An
 unrecognized letter or a repeated flag stops the scan without consuming
 that byte. Starting at or beyond EOF returns the start and a zero mask.
 
+`linked/StringCharacter.antt` connects `character_end` and
+`skip_character` to the translated string scanner. CRLF consumes two
+bytes. Text literals decode a non-ASCII scalar while bytes literals
+reject it. An invalid character points to its own byte, including
+after a backslash. A final backslash points to the opening quote.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

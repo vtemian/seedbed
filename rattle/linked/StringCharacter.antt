@@ -1,0 +1,185 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, Andᵖ, ≡ᵖ_elim, ≡ᵖ_intro, ∧ᵖ_left, ∧ᵖ_right, ∧ᵖ_intro
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use Nat-add_native
+from ml.Base.Prop use Ω
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use List-length, Decidable, ite, decide-eq_true, of_decide-eq_true, inst_decidable_and,
+    inst_decidable_eq_nat, inst_decidable_eq_bool, Nat-dec_lt, Nat-Ltᵖ, Nat-dec_le, Nat-Leᵖ,
+    Except-ok-con as ok, Except-error-con as bad, Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Lexical.Bridge use spec_end
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.StringRes use Proofs-Lexical-Strings-cend as cend, Proofs-Lexical-Strings-skip as skip
+from ml.Proofs.Lexical.StringScan use character_end-eq, skip_character_eq, bytes_of
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use character_end, skip_character
+from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal, Literal-text-con as text, Literal-bytes-con as bytes
+from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code,
+    Spec-LexError-unexpected_byte-con as unexpected
+from ml.Spec.Lexical.SourceCharacter use Spec-decode
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Spelling as spelling
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Blanks use Native, view, observe, agree
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes as project, byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Projection use lexer-string-Literal as literal
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.Strings use Character
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, Ok, Err, None, Some, length, ◌⊎◌, inl, inr
+from native.List use get_or
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = rt.lexer-string-Literal
+
+choose : (p : Ω) (d : Decidable p) (x y : Status) (r : Native) →
+    (El p → r ≡ observe x) → (¬ (El p) → r ≡ observe y) → r ≡ observe (ite p ⦃h = d⦄ x y)
+choose p d x y r hit miss =
+    let a = ite p ⦃h = d⦄ x y in
+    elim d.decide as (λ b. d.decide ≡ b → r ≡ observe a) [
+      | true ↦ λ eq.
+          let h = of_decide-eq_true p d eq in
+          hit h ∙ ap observe (sym (ite-eq_left p d h Status status_code x y))
+      | false ↦ λ eq.
+          let h : ¬ (El p) = λ z. absurd (grind only (eq, decide-eq_true p d z)) in
+          miss h ∙ ap observe (sym (ite-eq_right p d h Status status_code x y))
+    ] refl
+
+plus : (i n : ℕ) → i + n ≡ Nat-add i n
+plus i n = grind only (Nat-add_native i n)
+
+abbrev value : ℕ → Maybe (ℕ × ℕ) → Status
+value i v = elim v [ none ↦ bad (unexpected i) | some x ↦ ok (Nat-add i x.1) ]
+
+abbrev high : spelling.Bytes → ℕ → Bool → Status
+high xs i b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (bad (unexpected i)) (value i (Spec-decode (spelling.suffix xs i)))
+
+wide : (xs : spelling.Bytes) (i : ℕ) (k : Literal) (r : Native) →
+    128 ≤ get_or (project xs) i 0 → Character (project xs) i (literal k) r →
+    r ≡ observe (high xs i (bytes_of k))
+wide xs i bytes r large h = h.1 large
+wide xs i text r large h =
+    elim (h.1 large) [
+      | inl miss ↦ miss.1 ∙ sym (ap (λ v. observe (value i v)) (spelling.decoded xs i None large miss.0))
+      | inr hit ↦
+          let eq = spelling.decoded xs i (Some hit.0) large hit.1 in
+          hit.2 ∙ ap Ok (plus i hit.0.1) ∙ sym (ap (λ v. observe (value i v)) eq)
+    ]
+
+abbrev at : spelling.Bytes → ℕ → ℕ
+at xs i = List-get_d ⦃cα = ℕ_coded⦄ xs i 0
+
+character : (xs : spelling.Bytes) (i : ℕ) (k : Literal) (r : Native) →
+    Character (project xs) i (literal k) r → r ≡ observe (cend (bytes_of k) xs i)
+character xs i k r h =
+    let a = at xs i in
+    let b = at xs (Nat-add i 1) in
+    let left = read xs i in
+    let right = read xs (i + 1) ∙ ap (at xs) (plus i 1) in
+    let cr = Eqᵖ ℕ a 13 in
+    let lf = Eqᵖ ℕ b 10 in
+    let pair = inst_decidable_and ⦃dp = inst_decidable_eq_nat a 13⦄ ⦃dq = inst_decidable_eq_nat b 10⦄ in
+    let other = high xs i (bytes_of k) in
+    let plain = ok (Nat-add i 1) in
+    let lower = ite (Nat-Ltᵖ a 128) ⦃h = Nat-dec_lt a 128⦄ plain other in
+    choose (Andᵖ cr lf) pair (ok (Nat-add i 2)) lower r
+        (λ both.
+            let x = ≡ᵖ_elim ℕ ℕ_coded a 13 (∧ᵖ_left cr lf both) in
+            let y = ≡ᵖ_elim ℕ ℕ_coded b 10 (∧ᵖ_right cr lf both) in
+            let one = h.0 (grind only (x, left)) in
+            grind only (x, y, left, right, one, Nat-add_native i 2))
+        (λ no_pair. choose (Nat-Ltᵖ a 128) (Nat-dec_lt a 128) plain other r
+            (λ low.
+                let one = h.0 (grind only (left, from_lt a 128 low)) in
+                let miss : ¬ ((a ≡ 13) × (b ≡ 10)) = λ t. no_pair
+                    (∧ᵖ_intro cr lf (≡ᵖ_intro ℕ a 13 t.0) (≡ᵖ_intro ℕ b 10 t.1)) in
+                grind only (left, right, miss, one, Nat-add_native i 1))
+            (λ big.
+                let ge : ¬ a < 128 = λ p. big (to_lt a 128 p) in
+                wide xs i k r (grind only (left, ge)) h))
+
+abbrev pub End : List ℕ → ℕ → Kind → Native → Type 0
+End xs i t r = Character xs i t r × (i < length xs → (src : Bytes) (p : Count) (k : Literal) →
+    xs ≡ source src → i ≡ count p → t ≡ literal k → Returns (code index_code) view (character_end src p k) r)
+
+pub character_model : (xs : List ℕ) (i : ℕ) (t : Kind) (r : Native) → Character xs i t r → End xs i t r
+character_model xs i t r h =
+    (h, λ inside src p k same pos kind.
+      let s = spec_src src in
+      let n = count p in
+      let len = ap length same ∙ size (λ (x : ℕ). x) s in
+      let lt = to_lt n (Slice-length ⦃cα = byte_code⦄ src) (grind only (len, inside, pos, spec_src-length src)) in
+      let u = cend (bytes_of k) s n in
+      let a = complete (code index_code) (character_end src p k)
+          (λ v. Eqᵖ Status (spec_end v) u) (character_end-eq src p k (record { out = lt })) in
+      let out = ≡ᵖ_elim Status status_code (spec_end a.0) u a.2 in
+      let eq = character s n k r (subst (λ P. P) (λ j. Character (same j) (pos j) (kind j) r) h) in
+      (a.0, a.1, eq ∙ sym (ap observe out) ∙ agree a.0))
+
+abbrev Cases : List ℕ → ℕ → ℕ → Kind → Native → Type 0
+Cases xs i q t r = (¬ (get_or xs i 0 ≡ 92) × Character xs i t r) ⊎
+    ((get_or xs i 0 ≡ 92) × (((length xs ≤ i + 1) × (r ≡ Err (rt.UnexpectedByte q))) ⊎
+        ((i + 1 < length xs) × Character xs (i + 1) t r)))
+
+escaped : (xs : spelling.Bytes) (i q : ℕ) (k : Literal) (r : Native) →
+    Cases (project xs) i q (literal k) r → r ≡ observe (skip (bytes_of k) xs i q)
+escaped xs i q k r h =
+    let a = at xs i in
+    let j = Nat-add i 1 in
+    let n = List-length xs in
+    let len = size (λ (x : ℕ). x) xs in
+    let p = Eqᵖ ℕ a 92 in
+    let d = inst_decidable_eq_nat a 92 in
+    let stop = bad (unexpected q) in
+    let more = cend (bytes_of k) xs j in
+    let pass = ite (Nat-Leᵖ n j) ⦃h = Nat-dec_le n j⦄ stop more in
+    let plain = cend (bytes_of k) xs i in
+    elim h [
+      | inl other ↦
+          let eq = ite-eq_right p d (λ hit. other.0 (read xs i ∙ ≡ᵖ_elim ℕ ℕ_coded a 92 hit))
+              Status status_code pass plain in
+          character xs i k r other.1 ∙ sym (ap observe eq)
+      | inr slash ↦
+          let start = ite-eq_left p d (≡ᵖ_intro ℕ a 92 (sym (read xs i) ∙ slash.0)) Status status_code pass plain in
+          elim slash.1 [
+            | inl end ↦
+                let eq = ite-eq_left (Nat-Leᵖ n j) (Nat-dec_le n j)
+                    ((le n j).2.1 (grind only (len, plus i 1, end.0))) Status status_code stop more in
+                end.1 ∙ sym (ap observe (start ∙ eq))
+            | inr live ↦
+                let eq = ite-eq_right (Nat-Leᵖ n j) (Nat-dec_le n j)
+                    (λ e. absurd (grind only (len, plus i 1, live.0, (le n j).2.0 e))) Status status_code stop more in
+                character xs j k r (subst (λ z. Character (project xs) z (literal k) r) (plus i 1) live.1) ∙
+                    sym (ap observe (start ∙ eq))
+          ]
+    ]
+
+abbrev pub Skip : List ℕ → ℕ → ℕ → Kind → Native → Type 0
+Skip xs i q t r = (src : Bytes) (p start : Count) (k : Literal) →
+    xs ≡ source src → i ≡ count p → q ≡ count start → t ≡ literal k →
+    Returns (code index_code) view (skip_character src p start k) r
+
+pub skip_character_model : (xs : List ℕ) (i q : ℕ) (t : Kind) (r : Native) →
+    i < length xs → Cases xs i q t r → Skip xs i q t r
+skip_character_model xs i q t r inside h src p start k same pos quote kind =
+    let s = spec_src src in
+    let n = count p in
+    let len = ap length same ∙ size (λ (x : ℕ). x) s in
+    let lt = to_lt n (Slice-length ⦃cα = byte_code⦄ src) (grind only (len, inside, pos, spec_src-length src)) in
+    let u = skip (bytes_of k) s n (count start) in
+    let a = complete (code index_code) (skip_character src p start k)
+        (λ v. Eqᵖ Status (spec_end v) u) (skip_character_eq src p start k (record { out = lt })) in
+    let out = ≡ᵖ_elim Status status_code (spec_end a.0) u a.2 in
+    let eq = escaped s n (count start) k r (subst (λ P. P) (λ j. Cases (same j) (pos j) (quote j) (kind j) r) h) in
+    (a.0, a.1, eq ∙ sym (ap observe out) ∙ agree a.0)
