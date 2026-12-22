@@ -44,10 +44,10 @@ parseMethodDeclaration 40 parseTypeParameters() parseReturnType()
 parsePropertyDeclaration 42 parseTypeAnnotation()
 parseAccessorDeclaration accessor_signature.getter parseTypeParameters() parseReturnType()
 parseClassDeclarationOrExpression 41 parseTypeParameters()
-parseExpressionWithTypeArguments 53 tryParseTypeArguments()
+parseExpressionWithTypeArguments heritage_element.base tryParseTypeArguments()
 tryParseTypeArguments type_arguments.list parseType
-parseInterfaceDeclaration 53 parseTypeParameters()
-parseTypeAliasDeclaration 53 parseTypeParameters() parseType()
+parseInterfaceDeclaration interface_declaration.interface parseTypeParameters()
+parseTypeAliasDeclaration type_alias_declaration.alias parseTypeParameters() parseType()
 parseExpressionWithTypeArgumentsForAugments jsdoc-comment tryParseTypeArguments()
 `.trim().split('\n').map(line => line.split(' '))
 

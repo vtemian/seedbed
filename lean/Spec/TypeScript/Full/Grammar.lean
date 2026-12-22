@@ -6,6 +6,7 @@ import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
+import Spec.TypeScript.Full.Rules.Declaration
 import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.ImportAttributes
@@ -73,6 +74,12 @@ def grammar : Grammar Value
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
   | .type_member_terminator => some typeMemberTerminator
+  | .declaration => some declaration
+  | .type_alias_declaration => some typeAliasDeclaration
+  | .type_alias_body => some typeAliasBody
+  | .interface_declaration => some interfaceDeclaration
+  | .heritage_clause => some heritageClause
+  | .heritage_element => some heritageElement
   | .type => some typeRule
   | .function_type => some functionType
   | .constructor_type => some constructorType
@@ -220,6 +227,9 @@ def ranks : Ranks where
     | .conditional_type => 9
     | .type => 10
     | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
+    | .type_alias_body => 11
+    | .declaration => 2
+    | .heritage_element => 3
     | .tuple_element_type | .jsdoc_parameter_type => 12
     | .tuple_element | .jsdoc_parameter => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
