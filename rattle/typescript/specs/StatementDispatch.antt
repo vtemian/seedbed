@@ -6,8 +6,7 @@ from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, 
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Lead
-from Rattle.seedbed_typescript.specs.ConditionRules cap use Flow
-from Rattle.seedbed_typescript.specs.StatementRules cap use labeled, standalone-declare, bare
+from Rattle.seedbed_typescript.specs.BodyOrigin cap use simple
 from Rattle.seedbed_typescript.specs.Fields use closed, agree, kind
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
@@ -26,12 +25,6 @@ abbrev Calls : Parser → Parser → Type 0
 Calls a b =
     ((last b).kind ≡ 242 → Run (block a b (Ok tt))) ×
     (Conditional (last b).kind → Run (control (mark a) a b (Ok tt)))
-
-simple : (a b : Parser) → Run (expression a b (Ok tt)) →
-    (last b).kind ≡ 245 ⊎ (last b).kind ≡ 257
-simple a b (node (labeled {x = x} _ _ _ _ end) _) = inr (closed a x b 257 end).1
-simple a b (node (standalone-declare {p = p} _ _ _ end) _) = inl (closed a p b 245 end).1
-simple a b (node (bare {x = x} _ _ _ _ end) _) = inl (closed a x b 245 end).1
 
 branch : (file : Bool) (a b : Parser) → (d : Branch file a b (Ok tt)) →
     ((g : Goal) → Call {file = file} {a = a} {b = b} {r = Ok tt} d g → Run g) →
