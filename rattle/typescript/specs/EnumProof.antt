@@ -1,14 +1,15 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod EnumProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, mark, close, issue
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
-from Rattle.seedbed_typescript.specs.Atoms use Continue
-from Rattle.seedbed_typescript.specs.Declarations use
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.EnumRules cap use
     Enum, EnumPrefix, EnumSeparator, EnumStop, EnumStart, enumBody, restoreEnum
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, EnumPrefixCalls, EnumCalls, property-name, initialize
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, EnumPrefixCalls, EnumCalls, property-name, initialize
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
-use Rattle.seedbed_typescript.specs.Declarations as forms
+use Rattle.seedbed_typescript.specs.EnumRules cap as forms
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.LoopProof as loops

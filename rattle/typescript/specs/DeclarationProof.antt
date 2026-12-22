@@ -10,8 +10,8 @@ from Rattle.seedbed_typescript.specs.Obligations use Advance
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TypeDeclarationProof as types
-use Rattle.seedbed_typescript.specs.EnumProof as enums
-use Rattle.seedbed_typescript.specs.AliasProof as aliases
+use Rattle.seedbed_typescript.specs.EnumProof 256 as enums
+use Rattle.seedbed_typescript.specs.AliasProof 256 as aliases
 
 abbrev Missing : Parser → Flags → Parser → Diagnostic
 Missing a f x = cond f.exported record { code = 1128; offset = a.token.start } (issue x.token 1437)
