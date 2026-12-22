@@ -34,12 +34,14 @@ def parenthesizedType : Body .parenthesized_type Node :=
 
 def primaryType : Body .primary_type Node :=
   let lead : Body .primary_type Token := .validate (fun _ t =>
-    if Initial.NameRole.property.accepts t.kind || t.kind == .eof then none else some t.span.start)
+    if Initial.NameRole.genericType.accepts t.kind || t.kind == .privateIdentifier ||
+        dottedKeywords.any (fun x => x.token == t.kind) || t.kind == .eof then none else some t.span.start)
     (.peek .normal)
   .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
     (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
-        (.tag ⟨"this", by decide⟩ (.map Prod.snd (.seq lead (.cut (.ref .this_type)))))))
+        (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
+          (.tag ⟨"reference", by decide⟩ (.map Prod.snd (.seq lead (.cut (.ref .type_reference))))))))
 
 def postfixType : Body .postfix_type Node :=
   .tag ⟨"primary", by decide⟩ (.ref .primary_type)

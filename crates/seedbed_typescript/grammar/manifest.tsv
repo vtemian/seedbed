@@ -116,9 +116,9 @@ do_while_terminator.ordinary	ts,tsx	19	full	terminator
 do_while_terminator.same_line	ts,tsx	19	full	guard:normal.peek
 duplicate_jsx_attribute.repeated_name	tsx	70	check	-
 element_access.brackets	ts,tsx	26	full	normal.leftBracket,cut:scope(allowIn):expression,cut:validate:normal.peek,cut:normal.rightBracket
-entity_name.head	ts,tsx	43	pending	-
-entity_name.qualified	ts,tsx	43	pending	-
-entity_name.type_dot	ts,tsx	43	pending	-
+entity_name.head	ts,tsx	43	full	identifier_or_keyword
+entity_name.qualified	ts,tsx	43	full	many:qualified_name
+entity_name.type_dot	ts,tsx	43	full	normal.dot,guard:normal.peek
 equality.equal	ts,tsx	30	full	many:normal.equalEqual,many:cut:relational
 equality.not_equal	ts,tsx	30	full	many:normal.notEqual,many:cut:relational
 equality.operand	ts,tsx	30	full	relational
@@ -341,8 +341,8 @@ primary_type.group	ts,tsx	43	full	parenthesized_type
 primary_type.keyword	ts,tsx	43	full	keyword_type
 primary_type.literal	ts,tsx	43	full	literal_type
 primary_type.query	ts,tsx	45	pending	-
-primary_type.reference	ts,tsx	43	pending	-
-primary_type.this	ts,tsx	43	full	validate:normal.peek,cut:this_type
+primary_type.reference	ts,tsx	43	full	validate:normal.peek,cut:type_reference
+primary_type.this	ts,tsx	43	full	this_type
 private_identifier.hash	ts,tsx	8	lexical	-
 private_name.hash	ts,tsx	22	full	normal.privateIdentifier
 property.assignment	ts,tsx	23	full	property_name,normal.question,normal.bang,cut:normal.colon,cut:scope(allowIn):assignment_expression
@@ -421,7 +421,7 @@ punctuator.strict_not_equal	ts,tsx	11	lexical	-
 punctuator.tilde	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift_assign	ts,tsx	11	lexical	-
-qualified_name.dot	ts,tsx	43	pending	-
+qualified_name.dot	ts,tsx	43	full	normal.dot,guard:normal.peek,validate:validate:normal.peek,validate:cut:property_access
 regexp_body.sequence	ts,tsx	12	lexical	-
 regexp_class.brackets	ts,tsx	12	lexical	-
 regexp_escape.character	ts,tsx	12	lexical	-
@@ -494,8 +494,8 @@ trivia.white_space	ts,tsx	7	lexical	-
 type.conditional	ts,tsx	43	full	scope(type):conditional_type
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
-type_argument.type	ts,tsx	44	pending	-
-type_arguments.list	ts,tsx	44	initial	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater
+type_argument.type	ts,tsx	44	full	guard:validate:normal.peek,look:normal.minus,look:guard:normal.peek,type
+type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:type_argument,cut:many:normal.comma,cut:many:type_argument,cut:normal.comma,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
 type_arguments_in_expression.binary	ts,tsx	28	pending	-
 type_arguments_in_expression.boundary	ts,tsx	28	pending	-
 type_arguments_in_expression.call	ts,tsx	28	pending	-
@@ -528,8 +528,8 @@ type_prefix.star	ts,tsx	11	lexical	-
 type_prefix.star_assign	ts,tsx	11	lexical	-
 type_query.arguments	ts,tsx	45	pending	-
 type_query.name	ts,tsx	45	pending	-
-type_reference.arguments	ts,tsx	43	pending	-
-type_reference.entity	ts,tsx	43	pending	-
+type_reference.arguments	ts,tsx	43	full	guard:normal.peek,type_arguments
+type_reference.entity	ts,tsx	43	full	entity_name
 unary_expression.assertion	ts	29	pending	-
 unary_expression.await	ts,tsx	29	full	await_expression
 unary_expression.delete	ts,tsx	29	full	normal.kwDelete,cut:unary_expression

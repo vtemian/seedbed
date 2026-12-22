@@ -442,14 +442,26 @@ private def typeCases : IO (Array Json) := do
   let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
                 "never", "object", "void", "this", "true", "false", "null", ".25", "0xF_F", "0b1_0n",
                 "-1", "- /*π*/ 0x10n", "'\\uD800'", "`a\\u{61}\\8`", "( this )", "(( /*π*/ -1n ))"]
-  let errors := [("n\\u0075mber", 1260), ("\\u{61}ny", 1260), ("+1", 1110)]
+  let dotted := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
+                 "never", "object"].map (· ++ ".class")
+  let refs := ["T", "if<T>", "n\\u0075mber.X", "\\u{61}ny.X", "A.\\u0069f.\\u{61}", "#lead.A<T>",
+               "A /*🍐*/ . /*π*/ 𐐀.B", "T.<U>", "A.B. /*π*/ <C.D,>", "F.\nA.B<X. /*π*/ <U>,V,>",
+               "F\n.<U>", "F<>", "F<  >", "F<T,>", "F<T /*π*/, -1, -2n,>", "A<B<C<D>>>",
+               "Box<type,as,number.X<T>>", "(F< (this), (string), null >)", "T\u0085<U>"]
+  let errors := [("n\\u0075mber", 1260), ("\\u{61}ny", 1260), ("+1", 1110),
+                 ("F.(", 1003), ("F. ", 1003), ("F.#x", 1003), ("F.\n#y", 1003),
+                 ("F.\nx is", 1003), ("F.<<T>", 1003), ("F<...>", 1110), ("F<if>", 1005),
+                 ("F<T,,U>", 1110), ("F<T,.xx>", 1005), ("F<T, class>", 1005), ("F<T   ", 1005)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
-        [("let x:", ";", root, plain.map (·, 0) ++ errors),
+        [("let x:", ";", root, (plain ++ dotted ++ refs).map (·, 0) ++ errors),
+         ("let x:", if ext == "tsx" then "\n<U/>;" else "\n<U>x;", root, [("F", 0), ("F.", 0)]),
+         ("let x:", "=v;", root, [("F<A<B<C>>>", 0)]),
          ("for(let x:", ";;);", root.enter .disallowIn, [("(string)", 0)]),
-         ("async function* f(){let x:", ";}", root.enter (.functionBody .asyncGenerator), [("((-1n))", 0)])] do
+         ("async function* f(){let x:", ";}", root.enter (.functionBody .asyncGenerator),
+          [("((-1n))", 0), ("Box<await,yield>", 0)])] do
       for (input, code) in tests do
         let name := s!"type{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input after code fun src =>

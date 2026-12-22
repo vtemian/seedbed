@@ -149,13 +149,14 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 224 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 233 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
-grouping, comma expressions, assignments, conditionals, yield and the first type atoms.
-Twelve alternatives have both initial and full bodies.
+grouping, comma expressions, assignments, conditionals, yield, type atoms,
+qualified references and nested type arguments.
+Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -867,6 +868,16 @@ spelling, and `keywordType_dotted` proves that every token except
 identifies the signed literal's two tokens and exact child, or the
 miss or lexical error after the minus. `parenthesizedType_hit` gives
 both directions of the grouping rule, including the inner trace.
+
+`Full.entityName` folds each dotted name into a `QualifiedName` with
+the preceding name on the left. A terminal dot before `<` has its own
+mark. In `F.\n<T>x` the type ends after the dot. `Full.typeReference`
+can attach arguments only on the same line. The list in `F< >` is
+present and empty. The inner list in `F<A<B,>>` keeps the trailing
+comma. Every opening and closing angle uses the type delimiter goal.
+The argument guard runs before the nested type clears await and yield.
+Signed numeric lookahead still suppresses malformed numbers in cases
+such as `T<-0x >`. The compiler reports TS1125 after the x.
 
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.

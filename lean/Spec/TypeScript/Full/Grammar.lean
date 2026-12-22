@@ -6,7 +6,9 @@ import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Template
+import Spec.TypeScript.Full.Rules.TypeArguments
 import Spec.TypeScript.Full.Rules.TypeAtoms
+import Spec.TypeScript.Full.Rules.TypeReference
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
 
@@ -53,6 +55,11 @@ def grammar : Grammar Value
   | .this_type => some thisType
   | .literal_type => some literalType
   | .parenthesized_type => some parenthesizedType
+  | .type_reference => some typeReference
+  | .entity_name => some entityName
+  | .qualified_name => some qualifiedName
+  | .type_arguments => some typeArguments
+  | .type_argument => some typeArgument
   | .literal => some literal
   | .identifier_reference => some identifierReference
   | .binding_identifier => some bindingIdentifier
@@ -118,13 +125,16 @@ def grammar : Grammar Value
 
 def ranks : Ranks where
   rank := fun
-    | .primary_type => 1
-    | .postfix_type => 2
-    | .type_operator => 3
-    | .intersection_type => 4
-    | .union_type => 5
-    | .conditional_type => 6
-    | .type => 7
+    | .entity_name => 2
+    | .type_reference => 3
+    | .primary_type => 4
+    | .postfix_type => 5
+    | .type_operator => 6
+    | .intersection_type => 7
+    | .union_type => 8
+    | .conditional_type => 9
+    | .type => 10
+    | .type_argument => 11
     | .terminator | .super_expression | .identifier_or_keyword => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2

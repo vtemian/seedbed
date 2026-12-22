@@ -78,6 +78,7 @@ full/primary_expression.group
 full/primary_expression.name
 full/shift.operand
 full/shift.right
+full/type_arguments.list
 identifier_or_keyword.hash
 identifier_or_keyword.name
 identifier_reference.name

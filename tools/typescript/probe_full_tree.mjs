@@ -513,8 +513,13 @@ const typeKeywords = ['any', 'unknown', 'string', 'number', 'bigint', 'symbol', 
 const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 'regex')
   .map(([label, kind]) => [kind, label]))
 typeLiterals.set(k.NoSubstitutionTemplateLiteral, 'template')
+const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity_name.head',
+  'entity_name.qualified', 'entity_name.type_dot', 'qualified_name.dot', 'identifier_or_keyword.hash',
+  'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
+  ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
-  'this', 'group', 'loop', 'async', 1260, 1110].flatMap(label => [label + '.ts', label + '.tsx']))
+  'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, ...referenceIds]
+  .flatMap(label => [label + '.ts', label + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start } of types) {
   const file = parse(name, text)
   const view = sourceView(file)
@@ -536,11 +541,34 @@ for (const { name, text, tree, trace, marks, code, start } of types) {
   if (loop || stmt !== outer) cover(loop ? 'loop' : 'async')
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
-  for (const [goal] of trace) assert.equal(goal, 'normal', text)
+  for (const [goal, row] of trace) {
+    const angle = row.startsWith('less\t') || row.startsWith('greater\t')
+    assert.equal(goal, angle ? 'typeDelimiter' : 'normal', text)
+  }
   const expected = []
+  function range(id, start, end) {
+    expected.push([id, view.offset(start), view.offset(end)])
+    cover(id)
+  }
+  function entity(n) {
+    if (ts.isQualifiedName(n)) {
+      entity(n.left)
+      if (ts.isIdentifier(n.left)) cover('dot.' + n.left.text)
+      range('entity_name.qualified', n.left.end, n.end)
+      range('qualified_name.dot', n.left.end, n.end)
+      range('property_access.name', n.right.pos, n.right.end)
+      range('property_identifier.name', n.right.pos, n.right.end)
+    } else {
+      assert.ok(ts.isIdentifier(n), text)
+      range('entity_name.head', n.pos, n.end)
+      const hash = view.raw(n).startsWith('#')
+      range(hash ? 'identifier_or_keyword.hash' : 'identifier_or_keyword.name', n.pos, n.end)
+      if (!hash) range('property_identifier.name', n.pos, n.end)
+    }
+  }
   function visit(n) {
     function mark(id) {
-      expected.push([id, view.offset(n.pos), view.offset(n.end)])
+      range(id, n.pos, n.end)
     }
     function atom(kind, rule, label) {
       mark('primary_type.' + kind)
@@ -548,7 +576,22 @@ for (const { name, text, tree, trace, marks, code, start } of types) {
       cover(label)
     }
     typeSteps.forEach(mark)
-    if (ts.isParenthesizedTypeNode(n)) {
+    if (ts.isTypeReferenceNode(n)) {
+      mark('primary_type.reference')
+      const dot = n.getChildren(file).find(child => child.kind === k.DotToken)
+      const end = dot?.end ?? n.typeName.end
+      range('type_reference.entity', n.pos, end)
+      entity(n.typeName)
+      if (dot) range('entity_name.type_dot', n.typeName.end, dot.end)
+      if (n.typeArguments) {
+        range('type_reference.arguments', end, n.end)
+        range('type_arguments.list', end, n.end)
+        for (const arg of n.typeArguments) {
+          range('type_argument.type', arg.pos, arg.end)
+          visit(arg)
+        }
+      }
+    } else if (ts.isParenthesizedTypeNode(n)) {
       atom('group', 'parenthesized_type', 'group')
       visit(n.type)
     } else if (ts.isThisTypeNode(n)) {

@@ -46,6 +46,7 @@ inductive Kind where
   | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType
+  | typeReference | qualifiedName
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
@@ -106,6 +107,8 @@ def Kind.layout : Kind → List Slot
   | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []
   | .literalType => [.child "literal"]
   | .parenthesizedType => [.child "type"]
+  | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
+  | .qualifiedName => [.child "left", .child "right"]
   | .metaProperty => [.token "keywordToken" [.kwNew, .kwImport], .child "name"]
   | .numericLiteral => [.derived "text" .number, .derived "numericLiteralFlags" .numericFlags]
   | .bigIntLiteral => [.derived "text" .bigint]
@@ -224,17 +227,22 @@ theorem Kind.fieldKeys_perm (k : Kind) : k.fieldKeys.Perm (k.layout.map Slot.nam
   cases k <;> first | exact .refl _ | decide +kernel
 
 open Lean in
-private def names : List String := by
+private def names : Nat × List String := by
   run_tac
     let info ← getConstInfoInduct ``Kind
-    Elab.Tactic.closeMainGoal `names (toExpr (info.ctors.map (·.getString!.capitalize)))
+    Elab.Tactic.closeMainGoal `names (toExpr (info.ctors.length, info.ctors.map (·.getString!.capitalize)))
 
-def Kind.name (k : Kind) : String := names[k.ctorIdx]'(by cases k <;> decide)
+private theorem names_length : names.2.length = names.1 := by decide +kernel
 
-def kinds : List Kind := (List.range names.length).map Kind.ofNat
+private theorem Kind.index_lt (k : Kind) : k.ctorIdx < names.1 := by cases k <;> decide
+
+def Kind.name (k : Kind) : String :=
+  names.2[k.ctorIdx]'(by rw [names_length]; exact k.index_lt)
+
+def kinds : List Kind := (List.range names.1).map Kind.ofNat
 
 theorem kinds_complete (k : Kind) : k ∈ kinds :=
-  List.mem_map.mpr ⟨k.ctorIdx, List.mem_range.mpr (by cases k <;> decide), Kind.ofNat_ctorIdx k⟩
+  List.mem_map.mpr ⟨k.ctorIdx, List.mem_range.mpr k.index_lt, Kind.ofNat_ctorIdx k⟩
 
 theorem kinds_distinct : (kinds.map Kind.name).Nodup := by decide +kernel
 
