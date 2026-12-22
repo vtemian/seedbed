@@ -300,6 +300,7 @@ pub mod SwitchGrowth
 pub mod LoopGrowth
 pub mod JumpGrowth
 pub mod DispatchGrowth
+pub mod JsxGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure
