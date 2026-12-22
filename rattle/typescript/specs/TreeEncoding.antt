@@ -72,3 +72,9 @@ pub file : (v : View) (start size : ℕ) →
             [ record { kind = 308; first = 0; start = start; end = size } ]
 unfolding encode
 file _ _ _ = refl
+
+pub branch : (k start stop : ℕ) (kids : View) (xs : List Node) →
+    encode (add nil k start stop kids) xs ≡
+        encode kids xs ++ [ record { kind = k; first = length xs; start = start; end = stop } ]
+unfolding encode
+branch _ _ _ _ _ = refl
