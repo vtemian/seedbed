@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 299 alternatives.
+`Spec.TypeScript.Full.grammar` defines 302 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -158,7 +158,7 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
-intersections, unions, conditional types, `infer`, `this is` and `asserts` predicates,
+intersections, unions, conditional types, `infer`, type predicates,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -1003,6 +1003,14 @@ The optional `is T` can start on the next line, even in `asserts this\nis T`.
 `assertsAhead_hit` characterizes the two-token lookahead and its empty trace.
 The type grammar records these predicates wherever they parse. A later check
 can restrict their placement.
+
+`Full.typeOrPredicate` tests an identifier followed by a same-line `is`
+before parsing a general type. In a return annotation, `asserts is T` has
+the parameter name `asserts` and no assertion modifier. A nested function
+inside an async generator retains the outer yield and await flags on the
+named predicate and its parameter. Its target type clears both flags.
+`typeOrPredicate_result` proves that a failed guard parses a general type
+at the original byte, while a matched guard commits to the predicate.
 
 The diagnostic probe for a generic call can insert missing separators
 and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,

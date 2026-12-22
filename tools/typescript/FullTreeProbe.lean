@@ -690,6 +690,31 @@ private def inferRollbacks : IO (Array Json) := do
         Initial.run grammar src (ranks.fuel src) .type root)
   return cases
 
+private def returnCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["string", "T | U", "T extends U ? A : B", "x is T", "asserts is T", "this is T",
+                "asserts x", "asserts this", "asserts x is T", "asserts this is T", "asserts x\nis T",
+                "x is\nT", "𐐀 /*🍐*/ is /*π*/ T", "x is A | B", "x is T extends U ? X : Y",
+                "number is T", "infer is T", "is is T", "await is yield", "yield is await",
+                "\\u0061 is T", "n\\u0075mber is T", "ass\\u0065rts is T"]
+  let errors := [("x is", 1110), ("asserts is", 1110), ("asserts x is", 1110), ("asserts #x", 18016),
+                 ("x i\\u0073 T", 1260), ("x is n\\u0075mber", 1260), ("th\\u0069s is T", 1260)]
+  let active := ["x is T", "asserts is T", "asserts await is yield", "this is yield", "await", "yield"]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("return." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (before, after, ctx, tests) in
+        [("function f():", ";", root, plain.map (·, 0) ++ errors),
+         ("function f():", "\nis;", root, [("x", 0)]),
+         ("function f():", " /*🍐\n*/ is;", root, [("x", 0)]),
+         ("async function* outer(){ function f():", "; }", root.enter (.functionBody .asyncGenerator),
+          active.map (·, 0))] do
+      for (input, code) in tests do
+        let name := s!"return{cases.size}.{ext}"
+        cases := cases.push (← markedCase name before input after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .type_or_predicate ctx)
+  return cases
+
 private def typeCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
@@ -1092,6 +1117,6 @@ def main : IO Unit := do
     ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
-    ("expressionTypes", .arr (← expressionTypeCases)),
+    ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

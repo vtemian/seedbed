@@ -15,10 +15,28 @@ def predicateIs {r} : Body r Token :=
 def predicateTarget {r} : Body r Node :=
   .choice (missingTypeAt typeOperandEnd) (.ref .type)
 
-def typePredicate : Body .type_predicate Node :=
-  .tag ⟨"this", by decide⟩ (.mapWithContext (fun ctx (n, _, target) =>
+def predicatePart (label : Alternative .type_predicate) (subject : Body .type_predicate Node) :
+    Body .type_predicate Node :=
+  .tag label (.mapWithContext (fun ctx (n, _, target) =>
     Node.predicate ctx none n (some target))
-    (.seq (.ref .this_type) (.seq predicateIs (.cut predicateTarget))))
+    (.seq subject (.seq predicateIs (.cut predicateTarget))))
+
+def thisPredicate : Body .type_predicate Node :=
+  predicatePart ⟨"this", by decide⟩ (.ref .this_type)
+
+def namedPredicate : Body .type_predicate Node :=
+  predicatePart ⟨"name", by decide⟩ (.ref .identifier_reference)
+
+def typePredicate : Body .type_predicate Node :=
+  .choice thisPredicate namedPredicate
+
+def predicateAhead : Body .type_or_predicate Unit :=
+  .look (.seq referenceToken (.guard (fun _ t => !t.precedingLineBreak) (tok .kwIs)))
+
+def typeOrPredicate : Body .type_or_predicate Node :=
+  .choice (.tag ⟨"predicate", by decide⟩ (.map Prod.snd
+      (.seq predicateAhead (.cut (.ref .type_predicate)))))
+    (.tag ⟨"type", by decide⟩ (.ref .type))
 
 def assertsAhead {r} : Body r Unit :=
   .look (.seq (tok .kwAsserts) (.guard (fun _ t =>

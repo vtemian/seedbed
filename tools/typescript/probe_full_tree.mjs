@@ -13,7 +13,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
+  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks, returns,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -651,6 +651,8 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'primary_type.this_predicate', 'type_predicate.this', 'primary_type.asserts',
+  'type_or_predicate.type', 'type_or_predicate.predicate', 'type_predicate.name', 'nestedPredicate',
+  'return1110', 'return1260', 'return18016',
   'asserts_predicate.name', 'asserts_predicate.this', 'asserts_predicate.is', 'assertsOnly',
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
@@ -687,29 +689,31 @@ function inferPrefix(name, text) {
   return prefix
 }
 
-const typeCases = types.concat(inferRollbacks.map(sample => ({ ...sample, rollback: true })))
-for (const { name, text, tree, trace, marks, code, start, error, rollback } of typeCases) {
+const typeCases = types.concat(inferRollbacks.map(sample => ({ ...sample, rollback: true })),
+  returns.map(sample => ({ ...sample, returnType: true })))
+for (const { name, text, tree, trace, marks, code, start, error, rollback, returnType } of typeCases) {
   const file = rollback ? inferPrefix(name, text) : parse(name, text)
   function cover(label) {
     if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
   }
   if (code) {
     checkFirstError(file, code, start, error)
-    cover(code)
+    if (returnType) assert.equal(file.parseDiagnostics.length, 1, text)
+    cover(returnType ? 'return' + code : code)
     continue
   }
   const view = sourceView(file)
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [outer] = file.statements
-  const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
+  const stmt = ts.isFunctionDeclaration(outer) && outer.body ? outer.body.statements[0] : outer
   const loop = ts.isForStatement(stmt)
-  const node = (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
+  const node = returnType ? stmt.type : (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
   if (rollback) cover('inferRollback')
-  if (loop || stmt !== outer) cover(loop ? 'loop' : 'async')
+  if (!returnType && (loop || stmt !== outer)) cover(loop ? 'loop' : 'async')
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
   assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
-  assert.deepEqual(marks, typeMarks(file, view, node, cover), text)
+  assert.deepEqual(marks, typeMarks(file, view, node, cover, returnType), text)
 }
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
@@ -729,7 +733,7 @@ function typeGoals(file, root, mark = () => {}) {
   return goals
 }
 
-function typeMarks(file, view, node, cover = () => {}) {
+function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   const { text } = file
   const expected = []
   function range(id, start, end) {
@@ -978,6 +982,27 @@ function typeMarks(file, view, node, cover = () => {}) {
       assert.ok(typeKeywords.includes(label), text)
       atom('keyword', 'keyword_type', label)
     }
+  }
+  if (returnType) {
+    assert.ok(ts.isFunctionDeclaration(node.parent), text)
+    const mask = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
+    const named = ts.isTypePredicateNode(node) && !node.assertsModifier && ts.isIdentifier(node.parameterName)
+    const active = named ? node.parent.flags & mask : 0
+    assert.equal(node.flags & mask, active, text)
+    if (named) {
+      const { parameterName: name, type } = node
+      const [, is] = node.getChildren(file)
+      assert.deepEqual([is.kind, is.pos, is.end, name.pos, type.end],
+        [k.IsKeyword, name.end, type.pos, node.pos, node.end], text)
+      assert.deepEqual([name.flags & mask, type.flags & mask], [active, 0], text)
+      if (active === mask) cover('nestedPredicate')
+      range('type_or_predicate.predicate', node.pos, node.end)
+      range('type_predicate.name', node.pos, node.end)
+      range('identifier_reference.name', name.pos, name.end)
+      visit(type)
+      return expected
+    }
+    range('type_or_predicate.type', node.pos, node.end)
   }
   visit(node)
   return expected

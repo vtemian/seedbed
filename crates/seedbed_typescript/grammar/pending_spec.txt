@@ -22,10 +22,7 @@ signature_return.arrow
 signature_return.colon
 type.constructor
 type.function
-type_or_predicate.predicate
-type_or_predicate.type
 type_parameter.constrained
 type_parameter.default
 type_parameter.expression
 type_parameter.modifiers
-type_predicate.name

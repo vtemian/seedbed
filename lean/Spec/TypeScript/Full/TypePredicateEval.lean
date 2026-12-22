@@ -45,25 +45,42 @@ theorem assertionType_result (strict : ctx.flags.typeProbe = false)
   simp [eval, typeKeyword, tok, hs, hk, plain, TokenFlags.plain, predicateTarget_strict strict,
     parsed, markReply, Derivation.append]
 
-theorem typePredicate_miss (head : call .this_type ctx pos = .hit value stop tr)
+variable {label : Alternative .type_predicate} {parser : Body .type_predicate Node}
+
+theorem predicatePart_miss (head : eval src call ctx pos parser = .hit value stop tr)
     (hs : scan src stop .normal ctx.mode = .ok t)
     (skip : t.precedingLineBreak = true ∨ t.kind ≠ .kwIs) :
-    eval src call ctx pos typePredicate = .fail .miss := by
-  rw [typePredicate, eval_tag, ite_eq_left (by rfl), eval_mapWithContext]
+    eval src call ctx pos (predicatePart label parser) = .fail .miss := by
+  rw [predicatePart, eval_tag]
+  split
+  case isFalse => rfl
+  rw [eval_mapWithContext, eval, head]
   rcases skip with hb | hk
-  · simp [eval, head, predicateIs, hs, hb, markReply]
+  · simp [eval, predicateIs, hs, hb, markReply]
   · cases hb : t.precedingLineBreak <;>
-      simp [eval, head, predicateIs, hs, hb, typeKeyword, tok, hk, markReply]
+      simp [eval, predicateIs, hs, hb, typeKeyword, tok, hk, markReply]
 
-theorem typePredicate_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos typePredicate = .hit value stop tr) :
-    ∃ subject q first keyword target body, call .this_type ctx pos = .hit subject q first ∧
+theorem thisPredicate_miss (head : call .this_type ctx pos = .hit value stop tr)
+    (hs : scan src stop .normal ctx.mode = .ok t)
+    (skip : t.precedingLineBreak = true ∨ t.kind ≠ .kwIs) :
+    eval src call ctx pos thisPredicate = .fail .miss :=
+  predicatePart_miss (parser := .ref .this_type) head hs skip
+
+theorem namedPredicate_miss (head : call .identifier_reference ctx pos = .hit value stop tr)
+    (hs : scan src stop .normal ctx.mode = .ok t)
+    (skip : t.precedingLineBreak = true ∨ t.kind ≠ .kwIs) :
+    eval src call ctx pos namedPredicate = .fail .miss :=
+  predicatePart_miss (parser := .ref .identifier_reference) head hs skip
+
+theorem predicatePart_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos (predicatePart label parser) = .hit value stop tr) :
+    ∃ subject q first keyword target body, eval src call ctx pos parser = .hit subject q first ∧
       scan src q .normal ctx.mode = .ok keyword ∧ keyword.kind = .kwIs ∧
       keyword.precedingLineBreak = false ∧ keyword.flags = .plain ∧
       call .type ctx keyword.span.stop = .hit target stop body ∧
       value = Node.predicate ctx none subject (some target) ∧
       tr = ⟨first.tokens ++ keyword :: body.tokens,
-        ⟨.type_predicate, "this", pos, stop⟩ :: (first.marks ++ body.marks)⟩ := by
+        ⟨.type_predicate, label.val, pos, stop⟩ :: (first.marks ++ body.marks)⟩ := by
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨⟨subject, keyword, target⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
   obtain ⟨q, first, _, hh, ht, rfl⟩ := eval_seq_hit.mp hp
@@ -83,5 +100,25 @@ theorem typePredicate_hit (strict : ctx.flags.typeProbe = false)
       cases hn
       exact ⟨subject, q, first, keyword, target, body, hh, hs, hu, by simpa using ok, he, hc, rfl, rfl⟩
     · contradiction
+
+theorem typePredicate_hit (strict : ctx.flags.typeProbe = false)
+    (hit : eval src call ctx pos typePredicate = .hit value stop tr) :
+    ∃ tag subject q first keyword target body,
+      ((tag = "this" ∧ call .this_type ctx pos = .hit subject q first) ∨
+        (tag = "name" ∧ eval src call ctx pos thisPredicate = .fail .miss ∧
+          call .identifier_reference ctx pos = .hit subject q first)) ∧
+      scan src q .normal ctx.mode = .ok keyword ∧ keyword.kind = .kwIs ∧
+      keyword.precedingLineBreak = false ∧ keyword.flags = .plain ∧
+      call .type ctx keyword.span.stop = .hit target stop body ∧
+      value = Node.predicate ctx none subject (some target) ∧
+      tr = ⟨first.tokens ++ keyword :: body.tokens,
+        ⟨.type_predicate, tag, pos, stop⟩ :: (first.marks ++ body.marks)⟩ := by
+  rw [typePredicate, eval] at hit
+  split at hit
+  next miss =>
+    obtain ⟨s, q, first, k, v, body, hh, rest⟩ := predicatePart_hit strict hit
+    exact ⟨"name", s, q, first, k, v, body, .inr ⟨rfl, miss, hh⟩, rest⟩
+  · obtain ⟨s, q, first, k, v, body, hh, rest⟩ := predicatePart_hit strict hit
+    exact ⟨"this", s, q, first, k, v, body, .inl ⟨rfl, hh⟩, rest⟩
 
 end Spec.TypeScript.Full

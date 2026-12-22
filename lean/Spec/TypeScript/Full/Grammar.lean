@@ -59,6 +59,7 @@ def grammar : Grammar Value
   | .infer_type => some inferType
   | .postfix_type => some postfixType
   | .primary_type => some primaryType
+  | .type_or_predicate => some typeOrPredicate
   | .type_predicate => some typePredicate
   | .asserts_predicate => some assertsPredicate
   | .tuple_type => some tupleType
@@ -156,7 +157,7 @@ def ranks : Ranks where
     | .union_type => 8
     | .conditional_type => 9
     | .type => 10
-    | .type_argument | .optional_type => 11
+    | .type_argument | .optional_type | .type_or_predicate => 11
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
