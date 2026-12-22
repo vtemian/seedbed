@@ -13,6 +13,12 @@ private def qualified (text : String) : Bool :=
   | _ => false
 
 example : qualified "number.X" && qualified "n\\u0075mber.\\u0069f" := by decide +kernel
+example : (match parse "keyof new", parse "new" with
+    | .hit n 9 tr, .fail (.syntaxError 3) =>
+      n.preorder.map Node.kind == [.typeOperator, .typeReference, .identifier] &&
+      tr.marks.contains ⟨.primary_type, "reference", 5, 9⟩ &&
+      tr.tokens.map Token.kind == [.kwKeyof, .kwNew]
+    | _, _ => false) = true := by decide +kernel
 example : (match parse "number" with
     | .hit n 6 _ => n.kind == .numberKeyword
     | _ => false) = true := by decide +kernel

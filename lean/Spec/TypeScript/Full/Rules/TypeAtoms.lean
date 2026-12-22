@@ -47,7 +47,7 @@ def missingTypeName : Body .primary_type Node :=
 
 def primaryType : Body .primary_type Node :=
   let lead : Body .primary_type Token := .validate (fun _ t =>
-    if Initial.NameRole.genericType.accepts t.kind || t.kind == .privateIdentifier ||
+    if Initial.NameRole.genericType.accepts t.kind || t.kind == .privateIdentifier || t.kind == .kwNew ||
         dottedKeywords.any (fun x => x.token == t.kind) || t.kind == .eof then none else some t.span.start)
     (.peek .normal)
   let reference : Body .primary_type Node :=

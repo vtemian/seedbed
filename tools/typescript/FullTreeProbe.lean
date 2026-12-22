@@ -1005,6 +1005,8 @@ private def typeCases : IO (Array Json) := do
                  "T<((const)),(default),(export),(in),(#x)>", "T[((private))]", "T<((T | U))>",
                  "T<(-1n), ((number)),>", "(if)"]
   let operators := ["keyof A", "unique symbol", "readonly A[]", "keyof readonly T[K][]",
+                    "keyof new", "readonly new<T>[]", "unique new.X", "keyof n\\u0065w",
+                    "keyof readonly new", "keyof new | X", "T<keyof new>",
                     "(keyof T)[K]", "keyof (T | U)[]", "keyof T & unique symbol | readonly U[]",
                     "readonly unique keyof A", "keyof readonly unique symbol[]", "keyof\nA.B<C<D>>",
                     "readonly /*🍐*/\n /*π*/ T[]", "keyof if", "keyof #x", "A.keyof.unique.readonly",
