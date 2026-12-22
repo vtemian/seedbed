@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use Start, Stop, Forbidden, Named, ParameterRun, modifier-error
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use modified-this, this-error, this-parameter, forbidden
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use target-error, annotation-error, default-error, named, Parameter
 pub from Rattle.seedbed_typescript.specs.BindingRules 256 use BindingName, ElementStart, hole, ElementHead, arrayMode, closer
 pub from Rattle.seedbed_typescript.specs.BindingRules 256 use More, EndPattern, Spread, Key, Rename, Destination, Binding
 pub from Rattle.seedbed_typescript.specs.BindingRules 256 use simple, depth-error, opened, another, stopped, last-item
@@ -31,46 +34,6 @@ context async gen a = record a { in_async = async; generator = gen }
 
 abbrev pub restore : Parser → Parser → Parser
 restore a b = context a.in_async a.generator b
-
-abbrev pub Start : ℕ → Type 0
-Start k =
-    (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎
-    (k ≡ 30) ⊎ (k ≡ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 60) ⊎
-    (80 ≤ k × k ≤ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 97) ⊎
-    (102 ≤ k × k ≤ 103) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎
-    (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
-
-abbrev pub Stop : ℕ → Type 0
-Stop k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
-
-abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
-Forbidden p b e = let k = p.token.kind in
-    (k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e)
-
-abbrev pub Named : Parser → Parser → Type 0
-Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
-
-pub data ParameterRun (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
-    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false a b (Err e) → ParameterRun conditional a b (Err e)
-    modified-this : {b : Parser} {e : Diagnostic} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
-        e ≡ record { code = 1433; offset = a.end } → ParameterRun conditional a b (Err e)
-    this-error : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
-        Emit 80 q x → AnnotationMode conditional false x b (Err e) → ParameterRun conditional a b (Err e)
-    this-parameter : {q x y b : Parser} → Receiver a q → length a.nodes ≡ length q.nodes →
-        Emit 80 q x → AnnotationMode conditional false x y (Ok tt) →
-        b ≡ close (mark a) 170 y → ParameterRun conditional a b (Ok tt)
-    forbidden : {p b : Parser} {e : Diagnostic} → Rest a p → Forbidden p b e → ParameterRun conditional a b (Err e)
-    target-error : {p b : Parser} {e : Diagnostic} → Rest a p → Target p b (Err e) → ParameterRun conditional a b (Err e)
-    annotation-error : {y b : Parser} {e : Diagnostic} → Named a y →
-        AnnotationMode conditional false y b (Err e) → ParameterRun conditional a b (Err e)
-    default-error : {y z b : Parser} {e : Diagnostic} → Named a y →
-        AnnotationMode conditional false y z (Ok tt) → Initializer z b (Err e) → ParameterRun conditional a b (Err e)
-    named : {y z u b : Parser} → Named a y → AnnotationMode conditional false y z (Ok tt) →
-        Initializer z u (Ok tt) → b ≡ close (mark a) 170 u → ParameterRun conditional a b (Ok tt)
-
-abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
-Parameter conditional a b r =
-    Start a.token.kind × ParameterRun conditional a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
 
 pub data Prefix (bracket conditional : Bool) (a : Parser) : Parser → Type 0 where
     left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket conditional a b

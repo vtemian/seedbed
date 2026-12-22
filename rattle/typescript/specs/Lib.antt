@@ -69,6 +69,7 @@ pub mod Binary
 pub mod ModifierRules
 pub mod PropertyRules
 pub mod BindingRules
+pub mod ParameterRules
 pub mod Signatures
 pub mod Declarations
 pub mod Methods
@@ -200,4 +201,5 @@ pub mod BinaryReplay
 pub mod ModifierReplay
 pub mod PropertyReplay
 pub mod BindingReplay
+pub mod ParameterReplay
 pub mod Induction

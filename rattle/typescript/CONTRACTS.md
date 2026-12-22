@@ -74,10 +74,11 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `initialize` | [PropertyReplay.init](specs/PropertyReplay.antt) |
 | `property-name` | [PropertyReplay.name](specs/PropertyReplay.antt) |
 | `destructure` | [BindingReplay.lift](specs/BindingReplay.antt) |
+| `parameter` | [ParameterReplay.lift](specs/ParameterReplay.antt) |
 
-**Declared** 17 of 54
+**Declared** 18 of 54
 
-**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `binding-variable`, `variable-statement`, `variables`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `arrow-signature`, `arrow-probe`, `type-parameters`, `parameters`, `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `binding-variable`, `variable-statement`, `variables`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

@@ -652,6 +652,11 @@ call unconditional broke replay.
 and parsing its default. On an object binding a nested target can fail
 after a successful key. Losing that key call broke replay.
 
+[ParameterReplay](specs/ParameterReplay.antt) covers `parameter`.
+It preserves modifier rejection on `this`, binding selection for
+named parameters, the annotation mode and the default. Forgetting
+the annotation call before a failed default broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
