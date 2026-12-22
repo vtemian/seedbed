@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, Some, None, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod JsxNameDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use issue, mark, close
+from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
+from Rattle.seedbed_typescript.specs.JsxTokens use
+    Identifier, Path, Property, TagName, simple, dotted, first-error, attribute, namespace,
+    right-error, right-escape, stalled, tag-end
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+from Rattle.seedbed_typescript.specs.JsxIdentifierDriver use total as identifier, issue as check, AnswerAt
+from Rattle.seedbed_typescript.specs.EntityDriver cap use right
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Path a p × Done cap a p (Ok tt) × State p
+
+abbrev Next : Parser → Parser → Type 0
+Next a p = Answer cap (TagName true) a ⊎ ((q : Parser) × Open a q × p.token.start < q.token.start)
+
+extend : (a p q x : Parser) → Open a p → Dot p q → EntityRight false q x (Ok tt) → Done cap a x (Ok tt) →
+    State x → AnswerAt q q.token.end → Next a p
+extend a p q x pre dot d done cur (Some e, bad, safe) =
+    inl (x, Err e, right-escape refl pre.0 dot d bad,
+        (done.0, done.1, safe e refl, λ ok. absurd (grind only (ok))))
+extend a p q x pre dot d done cur (None, clean, _) =
+    let b = close (mark a) 212 x in
+    let item : Property a p q x b = (dot, d, clean, refl) in
+    let full = frame.wrap cap 212 a x (mark a) done in
+    let cases : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (cur.0.2) in
+    elim cases [
+      | inl lt ↦ inr (b, (dotted pre.0 item lt, full, cur), lt)
+      | inr stuck ↦
+          inl (b, Err (issue b.token 1128), stalled refl pre.0 item stuck refl,
+              frame.compose a b b full (fail cap 1128 b cur (grind only (stuck))))
+    ]
+
+step : (a p : Parser) → Open a p → Next a p
+step a p pre =
+    let cases : (p.token.kind ≡ 25) ⊎ ¬ (p.token.kind ≡ 25) = grind only (pre.2.0.2) in
+    elim cases [
+      | inr stop ↦ inl (p, Ok tt, tag-end refl pre.0 stop, pre.1)
+      | inl dot ↦
+          let q = skip p in
+          let mid = frame.skip cap p q.0 pre.2 q.1 in
+          let cur = frame.state p q.0 pre.2 mid in
+          let before = frame.compose a p q.0 pre.1 mid in
+          bind q.0 (EntityRight false) (right false q.0 cur)
+              (λ b e bad done. inl (b, Err e, right-error refl pre.0 (dot, q.1) bad,
+                  frame.compose a q.0 b before done))
+              (λ x d done. extend a p q.0 x pre (dot, q.1) d (frame.compose a q.0 x before done)
+                  (frame.state q.0 x cur done) (check q.0 q.0.token.end))
+    ]
+
+path : (n : ℕ) (a p : Parser) → Open a p → length p.source.now < p.token.start + n → Answer cap (TagName true) a
+path zero _ _ pre bound = absurd (grind only (pre.2.0.1, pre.2.0.2, bound))
+path (suc n) a p pre bound =
+    elim (step a p pre) [
+      | inl result ↦ result
+      | inr next ↦ path n a next.0 next.1 (grind only (bound, next.2, pre.1.0.0, next.1.1.0.0))
+    ]
+
+pub total : (tag : Bool) (a : Parser) → State a → Answer cap (TagName tag) a
+total tag a cur =
+    bind a (Identifier tag) (identifier cap tag a cur)
+        (λ b e bad done. (b, Err e, first-error bad, done))
+        (λ p first pre.
+            let now = frame.state a p cur pre in
+            let cases : (p.token.kind ≡ 59) ⊎ ¬ (p.token.kind ≡ 59) = grind only (now.0.2) in
+            elim cases [
+              | inl colon ↦
+                  let q = skip p in
+                  let mid = frame.skip cap p q.0 now q.1 in
+                  let before = frame.compose a p q.0 pre mid in
+                  bind q.0 (Identifier false) (identifier cap false q.0 (frame.state p q.0 now mid))
+                      (λ b e bad done. (b, Err e, namespace first (colon, q.1) bad refl,
+                          frame.compose a q.0 b before done))
+                      (λ x d done. (close (mark a) 296 x, Ok tt, namespace first (colon, q.1) d refl,
+                          frame.wrap cap 296 a x (mark a) (frame.compose a q.0 x before done)))
+              | inr other ↦
+                  let mode : (tag ≡ false) ⊎ (tag ≡ true) = grind only (other) in
+                  elim mode [
+                    | inl attr ↦ (p, Ok tt, attribute attr (rw attr at first) other, pre)
+                    | inr named ↦ rw named (path (suc (length p.source.now)) a p
+                        (simple (rw named at first) other, pre, now) (grind only (other)))
+                  ]
+            ])

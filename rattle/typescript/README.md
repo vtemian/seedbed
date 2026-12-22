@@ -2907,6 +2907,15 @@ assignment result including `yield` and `yield*`. Treating the arrow body
 as a generator, suppressing `in` in the true branch or wrapping a yield as
 an await broke verification.
 
+[JsxStringDriver](specs/JsxStringDriver.antt) constructs attribute
+strings and proves that replacing a scanned token preserves the cursor
+invariants after emission. [JsxIdentifierDriver](specs/JsxIdentifierDriver.antt)
+handles extended spellings, escapes and `this`.
+[JsxNameDriver](specs/JsxNameDriver.antt) uses those results for simple,
+namespaced and dotted names. Excluding the closing quote, using a start
+character test for a continuation or replacing a namespaced name with a
+property access broke verification.
+
 The conditional theorem `settled` derives both assignment and function
 evaluation. Its five remaining inputs cover type expressions, chains,
 JSX elements, classes and type declarations. These must cover errors

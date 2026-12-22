@@ -431,6 +431,8 @@ pub mod ArrowBodyDriver
 pub mod AssignmentTailDriver
 pub mod ExpressionDriver
 pub mod JsxStringDriver
+pub mod JsxIdentifierDriver
+pub mod JsxNameDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
