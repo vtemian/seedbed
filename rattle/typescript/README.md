@@ -109,6 +109,16 @@ contains its optional variable declaration before its body.
 [HandlerPath](specs/HandlerPath.antt) follows any of the three blocks to
 its statement list. The paths do not yet descend through functions or classes.
 
+[JumpFields](specs/JumpFields.antt) connects the keyword and next
+significant token in the source to the children of `break`, `continue`,
+`return`, `throw` and `debugger`. The two labeled jumps contain one
+identifier when a label follows on the same line. A return value and
+a thrown value each occupy a single expression subtree. A newline after
+`throw` produces a zero-width identifier at the end of the keyword.
+For both expressions the [grammar](specs/JumpRules.antt) allows `in`
+even in a function inside a `for` initializer and restores the surrounding
+context on success.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.

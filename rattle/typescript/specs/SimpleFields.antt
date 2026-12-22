@@ -46,7 +46,7 @@ read a p d actual rows =
     (root.1.1, rw d.3 shape.1, rw (kind a p root.1.0 root.1.1 built) built,
         compose {xs = []} {ys = a.nodes} {zs = p.nodes} rows move, rw d.3 (source d.1))
 
-ends : (p x : Parser) → Semicolon p x (Ok tt) → x.nodes ≡ p.nodes
+pub ends : (p x : Parser) → Semicolon p x (Ok tt) → x.nodes ≡ p.nodes
 ends _ _ (inl d) = grind only (d.1.1)
 ends _ _ (inr d) = grind only (d.2)
 
