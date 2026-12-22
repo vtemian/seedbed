@@ -1351,6 +1351,21 @@ def import_alias(target):
           })
 
 
+def dotted_alias(target):
+    signature = "pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange"
+    paths(target, "parser/action", "node_text_range", signature, "NodeText", "Range", "node_text_model",
+          ("-then-index-len",), ("state.now", "id"), witnesses=("widen-index.result", "widen-index.ensures.model"),
+          evidence="(grind with_elements)")
+    name = """(known.node_text_range-range.result, known.node_text_range-range.ensures.model,
+         known.alias_after.ensures.model)"""
+    evidence = {"-in_err-budget": "(grind default_tactic)"}
+    for suffix, term in child_call("parse_dotted_name", name).items():
+        evidence[suffix] = f"(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"
+    fn = "parse_dotted_as_name"
+    paths(target, "parser/import", fn, pattern_signature(fn), "DottedAlias", "Parse", "dotted_alias_model",
+          tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def import_names(target):
     loop = """let pr = known.parse_import_from_as_name-found.ensures.progress known.in-Some.field-0
             (grind default_tactic) in
@@ -1550,7 +1565,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted")
+               "Dotted", "NodeText", "DottedAlias")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1608,6 +1623,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     signed_numbers(target)
     complex_numbers(target)
     import_alias(target)
+    dotted_alias(target)
     singletons(target)
     separated_item(target)
     repeat_separated(target)

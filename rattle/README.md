@@ -1288,16 +1288,16 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 23 arms in eight dispatch groups to the
+`tools/native_rules.py` links 24 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
 ten pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_from_as_name`,
-`import_from_as_names`, `dotted_name`, `lambda_param`, `lambda_param_no_default`,
-`lambda_kwds` and `t_lookahead`.
+`import_from_as_names`, `dotted_name`, `dotted_as_name`, `lambda_param`,
+`lambda_param_no_default`, `lambda_kwds` and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 23 rules through the public
+`linked/PublicRule.antt` follows the same 24 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1311,6 +1311,13 @@ builds the same alias as the extracted parser. In `x as y`, the name
 and alias have separate ranges and the node spans all three tokens.
 If either the `as` or the second name is missing, `alias_after`
 finishes at the original name and leaves the remaining tokens alone.
+
+`linked/DottedAlias.antt` checks `parse_dotted_as_name` against its
+extracted equation. After a successful dotted name, the parser reads
+the name's range from the updated arena and passes it to `alias_after`.
+`linked/NodeText.antt` proves that this read returns the stored range
+for an existing node and the empty range at byte zero for an ID past
+the end of the arena, including an ID from a cached match.
 
 `linked/Singletons.antt` proves that pushing one value into a new
 vector produces the same one-element list for node IDs, text ranges

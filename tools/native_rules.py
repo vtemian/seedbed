@@ -8,7 +8,8 @@ RULES = {
                      "parse-pattern_capture_target"),
     "PatternRule2": ("parse_wildcard_pattern", "parse-star-pattern", "parse_double_star-pattern"),
     "DefinitionRule": ("parse_func_type_comment",),
-    "ImportRule": ("parse_import_from_as_name", "parse_import_from_as_names", "parse-dotted-name"),
+    "ImportRule": ("parse_import_from_as_name", "parse_import_from_as_names", "parse-dotted-name",
+                   "parse-dotted_as_name"),
     "LambdaRule": ("parse-lambda-param", "parse-lambda-param_no_default", "parse-lambda-kwds"),
     "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign"),
     "StringRule": ("parse-fstring-conversion",),
@@ -65,10 +66,11 @@ def branches(arms, match="self"):
 
 def evidence(owner, fn, adapter, field, model):
     part = {"parse_func_type_comment": "definition", "parse_import_from_as_names": "late",
-            "parse_dotted_name": "early"}.get(fn, "leaf")
+            "parse_dotted_name": "early", "parse_dotted_as_name": "late"}.get(fn, "leaf")
     parsed = f"way.{fn}.ensures.model"
     uses_source = owner.startswith("Pattern") or fn in {
-        "parse_import_from_as_names", "parse_dotted_name", "parse_lambda_param_no_default", "parse_lambda_kwds",
+        "parse_import_from_as_names", "parse_dotted_name", "parse_dotted_as_name",
+        "parse_lambda_param_no_default", "parse_lambda_kwds",
     }
     if not uses_source:
         depth = "" if fn == "parse_augassign" else " depth"

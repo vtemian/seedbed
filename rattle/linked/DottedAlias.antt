@@ -1,0 +1,46 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Proofs.Parser.TotalB use parse-dotted_as_name-eq_def
+from ml.SeedbedPython.FunsPart001 use alias_after, node-text-range
+from ml.SeedbedPython.FunsPart023 use parse-dotted-name
+from ml.SeedbedPython.FunsPart024 use parse-dotted_as_name
+from ml.SeedbedPython.Types use TextRange-coded
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Call, Act, Post, Good, Depth, down, wrap, apply_call
+from Rattle.seedbed_python.specs.ImportAlias use After
+from Rattle.seedbed_python.specs.NodeText use Range
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev alias : Count → Act
+alias p s h = bind ⦃cα = TextRange-coded⦄ ⦃cβ = state_code step_code⦄
+    (node-text-range s h.value) (λ name. alias_after s name p h.end)
+
+abbrev Tail : Parser → ℕ → NativeStep → Post
+Tail new i r mid h = (name : rt.text-TextRange) × Range mid h.value name × After mid new name i h.end r
+
+build : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p → Good (alias p) (Tail new i r) new r
+build new i r p pos mid s h same facts =
+    let name = facts.1 s h.value same refl in
+    let a = facts.2 s name.0 p h.end same name.2 pos refl in
+    (a.0, follow TextRange-coded (state_code step_code) _ name.0 _ a.0 name.1 a.1, a.2)
+
+abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse = Exact parse-dotted_as_name
+
+pub dotted_alias_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Call parse-dotted-name xs old new i n r (Tail new i r)) → Parse xs old new i d r
+dotted_alias_model xs old new i d r h src s p depth bytes same pos budget =
+    let f = parse-dotted-name in
+    let body : Rule = λ b t q n. wrap f (alias q) b t q n in
+    let P = Tail new i r in
+    let a = down body xs old new i d r (λ n. Call f xs old new i n r P) h
+        (λ n child b t q k text st at size.
+          apply_call f (alias q) P xs old new i n r child (build new i r q at) b t q k text st at size)
+        src s p depth bytes same pos budget in
+    (a.0, parse-dotted_as_name-eq_def src s p depth ∙ a.1, a.2)

@@ -1,0 +1,76 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use node-text-range, closed-4008483fc0ee as origin
+from ml.SeedbedPython.Types use Parser, TextRange, TextRange-coded as code, seedbed_python-tree-Node-coded as node_code
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.Results use Word, Widen, Returns
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Some
+from native.Decide use dec_le
+from native.List use get_elem?, length
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev Read : List rt.tree-Node → ℕ → Span → Type 0
+Read nodes i out =
+    (length nodes ≤ i → out ≡ record { start = 0; end = 0 }) ×
+    ((x : rt.tree-Node) → i < length nodes → get_elem? nodes i ≡ Some x → out ≡ x.range)
+
+abbrev pub Range : rt.parser-Parser → rt.tree-NodeId → Span → Type 0
+Range old id out = (s : Parser) (x : Word) → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x →
+    Returns code project.text-TextRange (node-text-range s x) out
+
+abbrev missing : TextRange
+missing = record { start = origin; end = origin }
+
+mod _ (s : Parser) where
+  abbrev present : Count → Run code
+  present i = bind ⦃cα = node_code⦄ ⦃cβ = code⦄ (access node_code s.arena.nodes i) (λ n. returned ⦃cα = code⦄ n.range)
+
+  abbrev lookup : Count → Run code
+  lookup i =
+      let n = count (Vec-len ⦃cα = node_code⦄ s.arena.nodes) in
+      ite (Nat-Leᵖ n (count i)) ⦃h = Nat-dec_le n (count i)⦄ (returned ⦃cα = code⦄ missing) (present i)
+
+  exact : (i : Count) (out : Span) → Read (project.parser-Parser s).arena.nodes (count i) out →
+      Returns code project.text-TextRange (lookup i) out
+  exact i out h =
+      let nodes = s.arena.nodes in
+      let n = count (Vec-len ⦃cα = node_code⦄ nodes) in
+      let j = count i in
+      let len = vector_size node_code project.tree-Node nodes in
+      let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+      let empty = returned ⦃cα = code⦄ missing in
+      elim (dec_le n j) [
+        | yes past ↦
+            let branch = ite-eq_left (Nat-Leᵖ n j) (Nat-dec_le n j)
+                (Nat-le_of_ble-eq_true n j (ble_of_le past)).out (Run code) c empty (present i) in
+            (missing, branch, h.0 (grind only (len, past)))
+        | no within ↦
+            let branch = ite-eq_right (Nat-Leᵖ n j) (Nat-dec_le n j)
+                (λ v. within (le_of_ble n j (Nat-ble-eq_true_of_le n j (record { out = v }))))
+                (Run code) c empty (present i) in
+            let ok : j < length (project.parser-Parser s).arena.nodes = grind only (len, within) in
+            let x = vector_item node_code project.tree-Node nodes i ok in
+            (x.0.range, branch ∙ advance node_code code _ x.0 (λ a. returned ⦃cα = code⦄ a.range) x.1,
+                h.1 (project.tree-Node x.0) ok x.2)
+      ]
+
+pub node_text_model : (old : rt.parser-Parser) (id : rt.tree-NodeId) (out : Span) (i : ℕ) →
+    Widen id.field-0 i → Read old.arena.nodes i out → Range old id out
+node_text_model old id out i wide h s x same key =
+    let j = wide x (λ k. (key k).field-0) in
+    let a = exact s j.0 out (subst (λ P. P) (λ k. Read (same k).arena.nodes (j.2 k) out) h) in
+    (a.0, follow index_code code _ j.0 (lookup s) a.0 j.1 a.1, a.2)
