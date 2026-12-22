@@ -1939,7 +1939,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "LookaheadRules", "Augassign",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
@@ -1954,7 +1954,7 @@ def prepare(folder, result, target, *, keyword_table=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "OrderedCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")

@@ -113,9 +113,74 @@ link-{name} state pos which b h s p w same index kind =
 """
 
 
+EXPRESSION_STARTS = (
+    "Name", "KwTrue", "KwFalse", "KwNone", "String", "FstringStart", "TstringStart", "Number",
+    "Lpar", "Lsqb", "Lbrace", "Ellipsis", "KwLambda", "KwNot", "KwAwait", "Plus", "Minus", "Tilde", "Star",
+)
+
+
+def expression_table(labels):
+    missing = set(EXPRESSION_STARTS) - labels.keys()
+    if missing:
+        raise ValueError(f"unknown expression starts {sorted(missing)}")
+    lines = ["""from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use Bool-beq, Bool-not
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from std.Path use ◌≡◌
+
+abbrev pub blocked : rt.token-TokenKind → Bool"""]
+    lines.extend(f"blocked rt.token-TokenKind.{name} = false" for name in EXPRESSION_STARTS)
+    lines.append("""blocked _ = true
+
+abbrev negate : Bool → Run
+negate b = done (Bool-not (Bool-beq b true))
+
+abbrev pub classify : model.Token → Run
+classify t = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (elim t.kind as (λ _. Run) [""")
+    for name, tag in labels.items():
+        value = "true" if name in EXPRESSION_STARTS else "false"
+        lines.append(f"    | model.{tag} ↦ done {value}")
+    lines.append("""  ]) negate
+
+pub decision : (k : model.TokenKind) (r : model.TextRange) →
+    classify (record { kind = k; range = r }) ≡ done (blocked (project.token-TokenKind k))""")
+    for name, tag in labels.items():
+        value = "true" if name in EXPRESSION_STARTS else "false"
+        lines.append(f"decision model.{tag} r = bind_tc_ok Bool Bool-coded Bool Bool-coded {value} negate")
+    return "\n".join(lines) + "\n"
+
+
+def expression(target, labels, paths):
+    (target / "specs/ExpressionTable.antt").write_text(expression_table(labels))
+    signature = "fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool"
+    other = None
+    for index in reversed(range(len(labels) - len(EXPRESSION_STARTS))):
+        current = "rest" if index else "miss.matches!in_default.is"
+        if other is None:
+            other = f"grind only ({current}.is, miss.value-is)"
+            continue
+        other = f"""elim {current} [
+      | inl way ↦ grind only (way.is, miss.value-is)
+      | inr rest ↦ {other} ]"""
+    if other is None:
+        raise ValueError("no non-expression token kinds")
+    read = f"""(inr (known.element-value.value, grind default_tactic,
+    elim known.matches!match-kind.branch [
+      | inl hit ↦ grind only (hit.matches!in-Name.is, hit.value-is)
+      | inr miss ↦ {other} ]))"""
+    paths(target, "parser", "cannot_start_expression", signature, "ExpressionStart", "Checked", "expression_model",
+          ("-then-pos-len",), ("state.now", "pos", "budget"),
+          evidence={"-then-pos-len": "(inl (grind default_tactic))", "": read})
+
+
 def attach(target, lean, records, definitions, paths):
     types = native_cases.enums(lean, records)
     (_, _, labels), = types["TokenKind"]
+    expression(target, labels, paths)
     ops = {row["lean"]: f"{prefix}.{row['name']}" for prefix, rows in definitions.items()
            for row in rows if row["kind"] == "def"}
     blocks = [HEADER]

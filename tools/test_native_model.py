@@ -1789,6 +1789,30 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("gated 65 (count d)", proof)
         self.assertIn("(later.stop s p d)", proof)
 
+    def test_expression_start_table_covers_both_answers_and_the_early_exit(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        specs = self.root / "specs"
+        specs.mkdir()
+        labels = {name: name.lower() for name in (*native_guards.EXPRESSION_STARTS, "KwPass", "EndOfFile")}
+        native_guards.expression(self.root, labels, native_model.paths)
+        table = (specs / "ExpressionTable.antt").read_text()
+        self.assertIn("blocked rt.token-TokenKind.Star = false", table)
+        self.assertIn("model.kwpass ↦ done false", table)
+        self.assertIn("model.kwnone ↦ done true", table)
+        self.assertEqual(table.count("decision model."), len(labels))
+        proof = self.lib.read_text()
+        self.assertIn("expressionstart.Checked state.now pos budget result", source.read_text())
+        self.assertEqual(proof.count("known = expression_model "), 2)
+        self.assertIn("elim miss.matches!in_default.is", proof)
+        self.assertIn("grind only (rest.is, miss.value-is)", proof)
+        self.assertEqual(port_runtime.erase("parser", original).split(),
+                         port_runtime.erase("parser", source.read_text()).split())
+        del labels["Star"]
+        with self.assertRaisesRegex(ValueError, "unknown expression starts.*Star"):
+            native_guards.expression_table(labels)
+
     def test_selects_qualified_follow_enums(self):
         types = {"Follow": [
             ("parser-lambda-Follow", "LF", {"Comma": "lc", "Colon": "colon"}),

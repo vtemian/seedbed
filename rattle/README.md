@@ -1320,6 +1320,14 @@ parser state returned by the previous call. Its token list still
 matches the original one. The first hit or error ends the search.
 The source and token list need not agree.
 
+`linked/ExpressionStart.antt` compares `cannot_start_expression`
+on every parser state, token index and depth. The expression shortcut
+is disabled at depth 32 or below and at or beyond the end of the token
+list. Otherwise the proof identifies the token read by both programs.
+`tools/native_guards.py` generates the cases for all 99 kinds.
+The 19 possible expression starts keep the ordinary parser path.
+The other 80 allow the parser to skip the expression alternatives.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or
