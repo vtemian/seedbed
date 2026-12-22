@@ -40,15 +40,49 @@ theorem missingConstituent_strict (strict : ctx.flags.typeProbe = false) :
     eval src call ctx pos (missingConstituent (r := r) s) = .fail .miss := by
   simp [missingConstituent, missingTypeAt, eval, strict]
 
+theorem ungroupedCallable_result :
+    eval src call ctx pos (ungroupedCallable (r := r)) =
+      match choiceReply (call .function_type ctx pos) (call .constructor_type ctx pos) with
+      | .fail reason => .fail reason
+      | .hit n q inner => if ctx.flags.typeProbe then .hit n q inner else .fail (.syntaxError pos) := by
+  rw [ungroupedCallable, eval, eval, eval, eval_here]
+  simp only [eval_choice, eval_ref]
+  cases choiceReply (call .function_type ctx pos) (call .constructor_type ctx pos) <;>
+    cases ctx.flags.typeProbe <;> rfl
+
+theorem TypeSeries.next_ungrouped (hs : scan src pos .normal ctx.mode = .ok t)
+    (hk : t.kind = s.token) (hit : choiceReply (call .function_type ctx t.span.stop)
+      (call .constructor_type ctx t.span.stop) = .hit value stop tr) :
+    eval src call ctx pos (s.next member) =
+      if ctx.flags.typeProbe then .hit (t, value) stop { tr with tokens := t :: tr.tokens }
+      else .fail (.syntaxError t.span.stop) := by
+  have ht : eval src call ctx pos (tok (r := r) s.token) =
+      .hit t t.span.stop { tokens := [t] } := by
+    cases s <;> simp [tok, eval, hs, hk, TypeSeries.token]
+  rw [TypeSeries.next, eval, ht]
+  simp only [eval_cut, eval_choice, ungroupedCallable_result, hit]
+  cases ctx.flags.typeProbe <;> rfl
+
 theorem TypeSeries.next_hit (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos (s.next member) = .hit (t, value) stop tr) :
     scan src pos .normal ctx.mode = .ok t ∧ t.kind = s.token ∧
+      call .function_type ctx t.span.stop = .fail .miss ∧
+      call .constructor_type ctx t.span.stop = .fail .miss ∧
       ∃ inner, eval src call ctx t.span.stop member = .hit value stop inner ∧
         tr = { inner with tokens := t :: inner.tokens } := by
   obtain ⟨_, _, inner, ht, hm, rfl⟩ := eval_seq_hit.mp hit
   obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
-  rw [eval_cut_hit, eval_choice, missingConstituent_strict strict] at hm
-  exact ⟨hs, hk, inner, hm, rfl⟩
+  rw [eval_cut_hit, eval_choice, ungroupedCallable_result, eval_choice,
+    missingConstituent_strict strict] at hm
+  cases hf : call .function_type ctx t.span.stop with
+  | hit => simp [hf, choiceReply, strict] at hm
+  | fail why =>
+    cases why <;> simp [hf, choiceReply] at hm
+    cases hc : call .constructor_type ctx t.span.stop with
+    | hit => simp [hc, strict] at hm
+    | fail why =>
+      cases why <;> simp [hc] at hm
+      exact ⟨hs, hk, rfl, rfl, inner, hm, rfl⟩
 
 theorem TypeSeries.start_hit
     (hit : eval src call ctx pos (s.start first leading member) = .hit (lead, head) stop tr) :

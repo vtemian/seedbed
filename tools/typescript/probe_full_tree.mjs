@@ -417,11 +417,29 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
 assert.equal(missingTypedPairs.size, 0, `Missing assertion pairs for ${[...missingTypedPairs].join(', ')}`)
 
+const callableErrors = new Map([
+  [1385, [k.UnionType, k.FunctionType]], [1386, [k.UnionType, k.ConstructorType]],
+  [1387, [k.IntersectionType, k.FunctionType]], [1388, [k.IntersectionType, k.ConstructorType]],
+])
+function checkCallableRange(file, root, diagnostic) {
+  const kinds = callableErrors.get(diagnostic.code)
+  if (!kinds) return
+  const node = ts.forEachChild(root, function find(n) {
+    if (ts.isFunctionOrConstructorTypeNode(n) && n.pos === diagnostic.start) return n
+    return ts.forEachChild(n, find)
+  })
+  assert.ok(node, file.text)
+  assert.deepEqual([node.parent.kind, node.kind], kinds, file.text)
+  const view = sourceView(file)
+  assert.deepEqual(view.diagnostic(diagnostic), [view.offset(node.pos), view.offset(node.end)], file.text)
+}
+
 function checkFirstError(file, code, start, error) {
   const [first] = file.parseDiagnostics
   assert.equal(first?.code, code, file.text)
   assert.equal(sourceView(file).offset(first.start), start, file.text)
   assert.equal(error, scannerDiagnostics[code] ?? 'syntaxError', file.text)
+  for (const diagnostic of file.parseDiagnostics) checkCallableRange(file, file, diagnostic)
   return first
 }
 
@@ -658,7 +676,8 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   'entity_name.qualified', 'entity_name.type_dot', 'qualified_name.dot', 'identifier_or_keyword.hash',
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
-const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
+const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...callableErrors.keys(),
+  'negative_number', 'negative_bigint',
   'type.constructor', 'constructor_type.new', 'constructor_type.abstract', 'constructorGeneric',
   'constructorEmpty', 'constructorEscape', 'constructorAlias',
   'type.function', 'function_type.generic', 'function_type.parenthesized', 'functionAlias', 'splitTypeOpen',
@@ -1092,7 +1111,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   return expected
 }
 
-const missingFollows = new Set([...followLabels, 'miss', genericFunctionCall, 1260, 1110, 1003, 1005]
+const missingFollows = new Set([...followLabels, 'miss', genericFunctionCall, ...callableErrors.keys(),
+  1260, 1110, 1003, 1005]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
@@ -1110,6 +1130,7 @@ const fallbackDiagnostics = new Map([
   ['f<infer U\nextends V ? X : Y>(x)', [[1005, 8], [1128, 10]]],
   ['f<[x:T]>+z', [[1005, 4]]], ['f<[if:T]>(z)', [[1137, 3], [1005, 5], [1434, 6], [1128, 7], [1109, 8]]],
   ['f<asserts if>(x)', [[1005, 10], [1005, 12], [1005, 16]]], ['f<this\nis X>(x)', [[1228, 7]]],
+  ['f<A & () => T>+x', [[1109, 7], [1005, 9]]], ['f<A | new() => T>+x', [[1109, 10], [1005, 12]]],
 ])
 function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   const { text } = file
@@ -1166,6 +1187,7 @@ for (const sample of expressionTypes) {
   if (code) {
     assert.ok(owner, text)
     assert.deepEqual(diagnostics, [[code, start]], text)
+    checkCallableRange(file, owner, file.parseDiagnostics[0])
     missingFollows.delete(code + ext)
     continue
   }

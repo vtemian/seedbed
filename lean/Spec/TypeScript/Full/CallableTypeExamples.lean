@@ -48,4 +48,13 @@ example : (match parsed "([T?])", parsed "([x]) => T" with
         [⟨.array_binding_pattern, "brackets", 1, 4⟩]
     | _, _ => false) = true := by decide +kernel
 
+example : (match parsed "A | /* */ () => T", parsed " &new()=>C", parsed "A | (()=>T)" with
+    | .fail (.syntaxError 3), .fail (.syntaxError 2), .hit n 11 _ =>
+      n.children.map Node.kind == [.typeReference, .parenthesizedType]
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match parsed "A | () => ;", parsed "A & /* */ n\\u0065w()=>C", parsed "| (x:T) => T & () => T" with
+    | .fail (.syntaxError 10), .fail (.syntaxError 10), .fail (.syntaxError 14) => true
+    | _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.CallableTypeExamples

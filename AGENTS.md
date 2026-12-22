@@ -987,6 +987,15 @@ separator or the first member. The `leading` mark includes the first
 member in place of a `first` mark. Each `more` mark starts before the
 next separator's trivia and includes the following member.
 
+After a leading or repeated separator, `Full.ungroupedCallable`
+parses a function or constructor type before reporting TS1385–1388.
+Errors inside the signature take precedence. In `A | /* */ () => T`
+the error starts at byte 3, before the comment. In `A | () => ;`
+the missing result is the first error, at the semicolon.
+Parentheses around the entire signature allow `A | (() => T)`.
+Diagnostic lookahead keeps the bare signature long enough to decide
+whether to commit to type arguments in an expression.
+
 In `f<A |>(x)` the type argument probe can insert a missing member
 at the closing angle. The strict replay reports TS1110 there.
 `missingConstituent_strict` excludes this insertion outside the probe.

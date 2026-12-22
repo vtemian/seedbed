@@ -171,8 +171,12 @@ def typeOperator : Body .type_operator Node :=
         (.choice (.tag ⟨"infer", by decide⟩ (.ref .infer_type))
           (.tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type))))))
 
+def ungroupedCallable {r} : Body r Node :=
+  .map Prod.snd (.validate (fun ctx (pos, _) => if ctx.flags.typeProbe then none else some pos)
+    (.seq .here (.choice (.ref .function_type) (.ref .constructor_type))))
+
 def TypeSeries.next {r} (s : TypeSeries) (member : Body r Node) : Body r (Token × Node) :=
-  .seq (tok s.token) (.cut (.choice (missingConstituent s) member))
+  .seq (tok s.token) (.cut (.choice ungroupedCallable (.choice (missingConstituent s) member)))
 
 def TypeSeries.start {r} (s : TypeSeries) (first leading : Alternative r)
     (member : Body r Node) : Body r (Option Token × Node) :=
