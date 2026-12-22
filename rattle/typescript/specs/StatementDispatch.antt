@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, Ok, inl, inr, refl, ◌≤◌,
 mod StatementDispatch (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last
-from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler, jump
+from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler, jump, declaration
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Lead
@@ -24,6 +24,8 @@ use Rattle.seedbed_typescript.specs.SimpleFields cap as simple-fields
 use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
 use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
 use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
+use Rattle.seedbed_typescript.specs.FunctionPath cap as functions
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use classify
 from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, jump as jump-kind
 
 abbrev pub Conditional : ℕ → Type 0
@@ -35,7 +37,8 @@ Calls a b =
     (Conditional (last b).kind → Run (control (mark a) a b (Ok tt))) ×
     ((last b).kind ≡ 256 → Run (selection (mark a) a b (Ok tt))) ×
     ((last b).kind ≡ 259 → Run (handler (mark a) a b (Ok tt))) ×
-    (jumps.JumpNode (last b).kind → JumpKind a.token.kind × Run (jump (mark a) a b (Ok tt)))
+    (jumps.JumpNode (last b).kind → JumpKind a.token.kind × Run (jump (mark a) a b (Ok tt))) ×
+    (263 ≤ (last b).kind × (last b).kind ≤ 268 → Run (declaration a b (Ok tt)))
 
 branch : (file : Bool) (a b : Parser) → (d : Branch file a b (Ok tt)) →
     ((g : Goal) → Call {file = file} {a = a} {b = b} {r = Ok tt} d g → Run g) →
@@ -48,9 +51,13 @@ branch _ a b (inl (inl (inr d))) child lead =
      λ k. child (handler (mark a) a b (Ok tt)) (inr (inr (inl (grind only (lead, k, d.1), refl)))),
      λ k.
         let kw : JumpKind a.token.kind = grind only (lead, k, d.1) in
-        (kw, child (jump (mark a) a b (Ok tt)) (inr (inr (inr (inr (inl (kw, refl))))))))
+        (kw, child (jump (mark a) a b (Ok tt)) (inr (inr (inr (inr (inl (kw, refl))))))),
+     grind only (lead, d.1))
 branch _ _ _ (inl (inr (inl d))) _ _ = grind only ((d.3 refl).1)
-branch _ _ _ (inl (inr (inr (inl d)))) _ _ = grind only ((d.2 refl).1)
+branch _ a b (inl (inr (inr (inl d)))) child _ =
+    let kind = (d.2 refl).1 in
+    (grind only (kind), grind only (kind), grind only (kind), grind only (kind), grind only (kind),
+     λ _. child (declaration a b (Ok tt)) refl)
 branch _ a b (inl (inr (inr (inr d)))) _ _ = grind only ((closed a d.1.1 b 244 d.1.4).1)
 branch _ a b (inr _) child _ = grind only (simple a b (child (expression a b (Ok tt)) refl))
 
@@ -67,7 +74,8 @@ Fields s i k start stop kids =
     (origin.Simple k → simple-fields.Shape s start stop k kids) ×
     (k ≡ 256 → switches.Shape s stop kids) ×
     (k ≡ 259 → handlers.Shape s kids) ×
-    (jumps.JumpNode k → jumps.Shape s i start k kids)
+    (jumps.JumpNode k → jumps.Shape s i start k kids) ×
+    (k ≡ 263 → functions.Shape s stop kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -107,4 +115,10 @@ resolve file a b k kids actual cur output =
         let v = jumps.derive (enter a) (enter b) d.0 d.1 cur in
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil (jump-kind a.token.kind) a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = functions.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 263 a.token.start b.end v.0} output v.2 in
         grind only (eq, v.1))

@@ -13,6 +13,7 @@ from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
 use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
 use Rattle.seedbed_typescript.specs.SwitchPath as switch
 use Rattle.seedbed_typescript.specs.HandlerPath as handlers
+use Rattle.seedbed_typescript.specs.FunctionPath as functions
 use Rattle.seedbed_typescript.specs.Fields as fields
 
 pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
@@ -77,6 +78,9 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
         Reach v 259 a b fields → handlers.Route (add nil 242 i j rows) fields →
         Select k first stop kids rows → Reach v k first stop kids
 
+    function : {a b i j : ℕ} {fields rows : View} →
+        Reach v 263 a b fields → Direct (add nil 242 i j rows) fields → Reach v 242 i j rows
+
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
     Fields cap s i k first stop kids
@@ -122,6 +126,12 @@ follow rows (handler parent path item) =
     let d = follow rows parent in
     let body = handlers.locate {cap = d.1} (d.4.5 refl) path in
     project (lookup item body.2)
+
+follow rows (function parent hit) =
+    let d = follow rows parent in
+    let body = (functions.locate d.1 (d.4.7 refl) hit).0 in
+    (body.0, d.1, grind, grind,
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind))
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

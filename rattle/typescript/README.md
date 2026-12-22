@@ -107,7 +107,7 @@ descending to a statement in a clause. Changing the case block kind to
 and either a catch clause, a finally block or both. A catch clause
 contains its optional variable declaration before its body.
 [HandlerPath](specs/HandlerPath.antt) follows any of the three blocks to
-its statement list. The paths do not yet descend through functions or classes.
+its statement list.
 
 [JumpFields](specs/JumpFields.antt) connects the keyword and next
 significant token in the source to the children of `break`, `continue`,
@@ -153,6 +153,16 @@ The generator marker and name, when present, are leaves before the
 signature. An omitted name requires an expression or a default declaration.
 Reversing the default condition broke the proof.
 
+[DeclarationKinds](specs/DeclarationKinds.antt) recovers the successful
+declaration branch from the returned root kind and preserves the run of
+the modifier scanner. [FunctionPath](specs/FunctionPath.antt) combines
+these results. A direct block child of a function declaration must be
+its body, including when empty. [StatementPath](specs/StatementPath.antt)
+can enter that block and continue through its statements using just the
+returned tree. Specifying a class root for the function branch or
+following a decorator in place of the block failed verification.
+
+The paths do not yet descend through classes or function expressions.
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
