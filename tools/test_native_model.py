@@ -1576,6 +1576,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_interpolated_opening_preserves_the_saved_context_and_emit(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.lex_string_start(self.root)
+        self.assertIn("quotestart.Start source.now state.old state.new quote_at interpolation raw result",
+                      source.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("", "-then-context_levels-ge149"):
+            self.assertIn(f"lex_string_start-returns{suffix}-clause-model known = quote_start_model", proof)
+        for witness in ("save_context.ensures.model", "start_kind.ensures.value", "emit.ensures.model"):
+            self.assertIn(f"known.{witness}", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_literal_dispatch_preserves_prefix_errors_and_both_widths(self):
         source = self.root / "src/lexer/string.rt"
         source.parent.mkdir()

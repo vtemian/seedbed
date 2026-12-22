@@ -2408,6 +2408,26 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_string_start(target):
+    signature = """pub(crate) fn lex_string_start(
+    source: &[u8],
+    state: &mut Lexer,
+    quote_at: usize,
+    interpolation: Interpolation,
+    raw: bool,
+) -> Result<(), LexError>"""
+    paths(target, "lexer/interpolated_string", "lex_string_start", signature,
+          "QuoteStart", "Start", "quote_start_model", ("-then-context_levels-ge149",),
+          ("source.now", "state.old", "state.new", "quote_at", "interpolation", "raw"), recursive=True, evidence={
+              "-then-context_levels-ge149": "(inl (grind default_tactic, grind default_tactic, refl))",
+              "": """(inr (grind default_tactic, (refl, grind default_tactic),
+        known.element-source.value, (grind default_tactic, known.element-source.is),
+        known.after-if-byte_at-quote.triple, grind default_tactic,
+        known.borrow-save_context.new, known.save_context.ensures.model,
+        grind only (known.emit.ensures.model, known.start_kind.ensures.value, known.if-triple.branch)))""",
+          })
+
+
 def lex_string(target):
     signature = """pub(crate) fn lex_string(
     source: &[u8],
@@ -2770,7 +2790,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
-               "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead",
+               "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -2936,6 +2956,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     scan_single(target)
     scan_triple(target)
     lex_string(target)
+    lex_string_start(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

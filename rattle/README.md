@@ -1012,6 +1012,13 @@ lookahead bytes select the width. The result retains the exact end
 offset or the scanner's error, including the opening quote offset
 for an unterminated body.
 
+`linked/QuoteStart.antt` follows `lex_string_start` through the
+nesting limit, quote lookahead, context save and token emission.
+At 149 live contexts it reports the token start without changing
+the lexer. Otherwise it records the quote, width, raw flag, opening
+offset and bracket depth, then emits the corresponding f-string or
+t-string start token.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256
