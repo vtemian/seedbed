@@ -91,11 +91,11 @@ abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
 abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
-  | .file | .array_elements | .property_list | .modifier_list | .decorator_list => .items
+  | .file | .array_elements | .property_list | .modifier_list | .decorator_list | .type_member_list => .items
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator
   | .type_member_terminator => .terminator
   | .type_arguments | .type_parameters | .parameter_list | .arguments
-  | .type_arguments_in_expression | .jsdoc_parameters => .delimited
+  | .type_arguments_in_expression | .jsdoc_parameters | .index_parameters => .delimited
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute => .check
@@ -116,6 +116,8 @@ abbrev resultKind : Rule → ResultKind
   | .jsx_text | .jsx_attribute_string | .jsx_delimiter => .lexical
   | .type | .annotation | .type_parameter | .type_assertion
   | .parameter | .this_parameter | .rest_parameter | .call_signature
+  | .type_literal | .type_member | .named_signature | .index_signature | .accessor_signature
+  | .mapped_type | .mapped_type_parameter | .readonly_modifier | .optional_modifier | .remap
   | .modifier | .decorator | .decorator_expression
   | .primary_type | .keyword_type | .this_type | .literal_type | .type_reference
   | .entity_name | .qualified_name | .parenthesized_type | .type_argument

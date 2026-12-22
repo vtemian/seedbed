@@ -1,3 +1,7 @@
+accessor_signature.getter
+accessor_signature.getter_body
+accessor_signature.setter
+accessor_signature.setter_body
 additive.minus
 additive.operand
 additive.plus
@@ -100,6 +104,8 @@ identifier_or_keyword.name
 identifier_reference.name
 import_head.angle
 import_head.arguments
+index_parameters.brackets
+index_signature.brackets
 infer_type.constraint
 infer_type.parameter
 initializer.equal
@@ -162,6 +168,8 @@ logical_and.operand
 logical_or.nullish
 logical_or.operand
 logical_or.or
+mapped_type.braces
+mapped_type_parameter.in
 member_expression.element
 member_expression.instantiation
 member_expression.non_null
@@ -188,6 +196,10 @@ modifier.static
 modifier_list.keywords
 multiplicative.multiply
 multiplicative.remainder
+named_signature.method
+named_signature.name
+named_signature.optional
+named_signature.property
 named_tuple_member.name
 named_tuple_member.optional
 named_tuple_member.rest
@@ -201,6 +213,9 @@ optional_chain.non_null
 optional_chain.property
 optional_chain.start
 optional_chain.tagged
+optional_modifier.minus
+optional_modifier.plus
+optional_modifier.question
 optional_suffix.call
 optional_suffix.element
 optional_suffix.generic_call
@@ -237,6 +252,8 @@ primary_type.group
 primary_type.jsdoc_function
 primary_type.keyword
 primary_type.literal
+primary_type.mapped
+primary_type.object
 primary_type.query
 primary_type.question
 primary_type.reference
@@ -262,6 +279,9 @@ property_name.number
 property_name.private
 property_name.string
 qualified_name.dot
+readonly_modifier.minus
+readonly_modifier.plus
+readonly_modifier.readonly
 relational.after_divide
 relational.after_left_shift
 relational.after_minus
@@ -280,6 +300,7 @@ relational.less
 relational.less_equal
 relational.operand
 relational.satisfies
+remap.as
 rest_binding.dots
 rest_parameter.dots
 rest_type.dots
@@ -323,6 +344,13 @@ type_arguments_in_expression.line_break
 type_arguments_in_expression.list
 type_arguments_in_expression.template
 type_assertion.angle
+type_literal.braces
+type_member.accessor
+type_member.index
+type_member.modifiers
+type_member.named
+type_member.signature
+type_member_list.list
 type_member_terminator.comma
 type_member_terminator.semicolon
 type_operator.infer

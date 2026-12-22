@@ -53,6 +53,9 @@ inductive Rule where
   | parameter | this_parameter | rest_parameter | call_signature
   | modifier | modifier_list | decorator_list | decorator | decorator_expression
   | type_member_terminator
+  | type_literal | type_member_list | type_member | named_signature
+  | index_signature | index_parameters | accessor_signature
+  | mapped_type | mapped_type_parameter | readonly_modifier | optional_modifier | remap
   deriving DecidableEq
 
 inductive Modes where
@@ -140,6 +143,7 @@ def Rule.alts : Rule → List Entry
   | .primary_type =>
       group 43 .both ["keyword", "this", "literal", "reference", "group"] ++ group 45 .both ["query"] ++
       group 47 .both ["tuple"] ++ group 48 .both ["this_predicate", "asserts"] ++
+      group 49 .both ["object"] ++ group 50 .both ["mapped"] ++
       group 52 .both ["all", "question", "bang", "jsdoc_function"]
   | .keyword_type => group 43 .both
       ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined", "never", "object", "void"]
@@ -275,6 +279,19 @@ def Rule.alts : Rule → List Entry
   | .decorator => group 41 .both ["at"]
   | .decorator_expression => group 41 .both ["operand"]
   | .type_member_terminator => group 49 .both ["comma", "semicolon"]
+  | .type_literal => group 49 .both ["braces"]
+  | .type_member_list => group 49 .both ["list"]
+  | .type_member => group 49 .both ["signature", "modifiers", "accessor", "index", "named"]
+  | .named_signature => group 49 .both ["name", "optional", "property", "method"]
+  | .index_signature => group 49 .both ["brackets"]
+  | .index_parameters => group 49 .both ["brackets"]
+  | .accessor_signature =>
+      group 49 .both ["getter", "setter"] ++ group 40 .both ["getter_body", "setter_body"]
+  | .mapped_type => group 50 .both ["braces"]
+  | .mapped_type_parameter => group 50 .both ["in"]
+  | .readonly_modifier => group 50 .both ["readonly", "plus", "minus"]
+  | .optional_modifier => group 50 .both ["question", "plus", "minus"]
+  | .remap => group 50 .both ["as"]
   | .concise_body => group 33 .both ["expression", "block"]
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
 
