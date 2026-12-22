@@ -172,12 +172,13 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `variables` | [VariableGrowth.list](specs/VariableGrowth.antt) |
 | `parameter` | [ParameterGrowth.single](specs/ParameterGrowth.antt) |
 | `parameters` | [ParameterGrowth.list](specs/ParameterGrowth.antt) |
+| `type-parameters` | [GenericGrowth.list](specs/GenericGrowth.antt) |
 
-**Declared** 48 of 53
+**Declared** 49 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `type-parameters`, `typed`, `constraint-body`, `declaration`, `namespace-body`
+**Pending** `typed`, `constraint-body`, `declaration`, `namespace-body`
 
 ## [src/ascii.rt](src/ascii.rt)
 

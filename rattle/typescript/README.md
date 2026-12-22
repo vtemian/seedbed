@@ -2294,6 +2294,10 @@ elements and bindings with defaults. Starting an element at the initializer
 excluded its target and failed verification. [ParameterGrowth](specs/ParameterGrowth.antt)
 and [VariableGrowth](specs/VariableGrowth.antt) use these same targets.
 
+[GenericGrowth](specs/GenericGrowth.antt) constructs type parameters with
+ordinary bounds or temporary expression trees. The fallback uses the copying
+theorem after parsing the default. Omitting the copied forest broke verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

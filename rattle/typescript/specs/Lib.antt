@@ -319,6 +319,7 @@ pub mod ClassGrowth
 pub mod BindingGrowth
 pub mod VariableGrowth
 pub mod ParameterGrowth
+pub mod GenericGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure
