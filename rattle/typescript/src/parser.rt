@@ -25,6 +25,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.CopyProof as copies };
+ghost { use Rattle.seedbed_typescript.specs.CopyView as copied };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
@@ -88,6 +89,7 @@ struct Parser<'a> {
 
 #[total]
 fn append_nodes(out: &mut Vec<Node>, src: &[Node]) -> bool
+    ensures view { copied.Exact out.old src.now out.new result }
     ensures copy { tree.Appended out.old src.now out.new result }
     ensures agreement { copies.Result out.old src.now out.new result }
     ensures prefix { tree.Preserves out.old out.new }

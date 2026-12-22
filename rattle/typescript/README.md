@@ -1035,6 +1035,14 @@ a copied node to refer one position forward broke the proof of the
 first failure. Showing that all parsed constraints obey the index
 bound is a separate obligation.
 
+[CopyView.reindex](specs/CopyView.antt) transports the interpretation of
+any interval inside the copied prefix. Both ends of the interval move
+by the original destination length. Omitting the interval's lower offset
+broke the proof even for an empty child list. The `view` postcondition
+of `append_nodes` proves that every complete source forest copies
+successfully and that the appended rows have exactly the original view.
+An arbitrary destination is allowed.
+
 [ConstraintProof](specs/ConstraintProof.antt) proves agreement for generic constraints and defaults
 given agreement for their recursive children. The lookahead distinguishes a type bound from the
 expression fallback. The latter saves a separate expression tree, resumes the outer parser for
