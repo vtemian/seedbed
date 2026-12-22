@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, ◌≤◌, inl, inr
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same
+from Rattle.seedbed_typescript.specs.Prediction use FunctionAt, FunctionTestCalls, angle, direct, binding, named
+from Rattle.seedbed_typescript.specs.PredictionReplay use probe
+from Rattle.seedbed_typescript.specs.BindingReplay use lift
+from Rattle.seedbed_typescript.specs.CallableRules use ProbeBinding, FunctionProbe, CallableHead, CallableGenerics,
+    CallableParameters, Callable, missing-new, callable-generics, callable-parameters, missing-arrow, callable-return,
+    callable-type, CallableHeadCalls, CallableGenericCalls, CallableParamCalls, CallableCalls
+from Rattle.seedbed_typescript.specs.GenericReplay use list as type-list
+from Rattle.seedbed_typescript.specs.ParameterListReplay use list as param-list
+from Rattle.seedbed_typescript.specs.AnnotationReplay use returns
+
+checked : {lo hi : ℕ} {a : Parser} {answer : Bool} →
+    (h : lo ≤ hi) (d : FunctionAt lo a answer) → ProbeBinding lo d → ProbeBinding hi (probe h d).0
+unfolding probe
+checked _ (angle _ _) _ = tt
+checked _ (direct _ _) _ = tt
+checked _ (named _ _ _) _ = tt
+checked h (binding {r = Ok _} _ _ _ _) d = (lift h d tt).0
+checked h (binding {r = Err _} _ _ _ after) d = (lift h d after.0).0
+
+pub test : {lo hi : ℕ} {a : Parser} {answer : Bool} →
+    lo ≤ hi → (d : FunctionProbe lo a answer) →
+    (u : FunctionProbe hi a answer) × Carries (FunctionTestCalls d.0) (FunctionTestCalls u.0)
+test h d = (((probe h d.0).0, checked h d.0 d.1), (probe h d.0).1)
+
+head : {lo hi : ℕ} {ctor : Bool} {a p : Parser} → lo ≤ hi → (d : CallableHead lo ctor a p) →
+    (u : CallableHead hi ctor a p) × Carries (CallableHeadCalls lo d) (CallableHeadCalls hi u)
+head _ (inl ctor) = (inl ctor, none)
+head h (inr d) =
+    let moved = test h d.2 in
+    (inr (d.0, d.1, moved.0, d.3), moved.1)
+
+generics : {lo hi : ℕ} {mode ctor : Bool} {a q : Parser} → lo ≤ hi → (d : CallableGenerics lo mode ctor a q) →
+    (u : CallableGenerics hi mode ctor a q) × Carries (CallableGenericCalls lo d) (CallableGenericCalls hi u)
+generics h d =
+    let moved = head h d.1 in
+    ((d.0, moved.0, (type-list h tt d.2).0), join moved.1 (same tt))
+
+params : {lo hi : ℕ} {mode ctor : Bool} {a x : Parser} → lo ≤ hi → (d : CallableParameters lo mode ctor a x) →
+    (u : CallableParameters hi mode ctor a x) × Carries (CallableParamCalls lo d) (CallableParamCalls hi u)
+params h d =
+    let moved = generics h d.1 in
+    ((d.0, moved.0, (param-list h tt d.2).0), join moved.1 (same tt))
+
+pub callable : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Callable lo mode a b r) →
+    (u : Callable hi mode a b r) × Carries (CallableCalls lo d) (CallableCalls hi u)
+callable _ _ (missing-new test take err) = (missing-new test take err, none)
+callable h clear (callable-generics d err) =
+    let moved = head h d in (callable-generics moved.0 (type-list h clear err).0, join moved.1 (same clear))
+callable h clear (callable-parameters d err) =
+    let moved = generics h d in (callable-parameters moved.0 (param-list h clear err).0, join moved.1 (same clear))
+callable h _ (missing-arrow d err) =
+    let moved = params h d in (missing-arrow moved.0 err, moved.1)
+callable h clear (callable-return d arrow err) =
+    let moved = params h d in
+    let x = returns h clear err in
+    (callable-return moved.0 arrow x.0, join moved.1 x.1)
+callable h _ (callable-type d arrow ret depth end) =
+    let moved = params h d in
+    let x = returns h tt ret in
+    (callable-type moved.0 arrow x.0 depth end, join moved.1 x.1)

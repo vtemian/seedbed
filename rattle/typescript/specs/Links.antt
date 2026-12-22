@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use FailedTestCalls, CallableHeadCalls, CallableGenericCalls
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use CallableParamCalls, CallableCalls
 pub from Rattle.seedbed_typescript.specs.GenericRules 256 use GenericPrefixCalls, GenericListCalls
 pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use ConstraintValueCalls, AfterCalls, ExpressionConstraintCalls
 pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use BoundCalls, GenericTailCalls
@@ -938,9 +940,6 @@ OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
 OperandTypeCalls (modules.suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
 OperandTypeCalls (modules.suffix-end pre _) = PostfixTypeCalls pre
 
-abbrev pub FailedTestCalls : {a : Parser} {e : Diagnostic} → sigs.FailedBinding a e → Calls
-FailedTestCalls {e = e} d = one (destructure sigs.target d.0.0 d.0.1 (Err e))
-
 abbrev pub ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
     joins.Constituent BaseSyntax mode union inter a b r → Calls
 ConstituentCalls {a = a} (joins.probe-error {e = e} _ d _) = FailedTestCalls {a = a} {e = e} d
@@ -967,28 +966,6 @@ SeparatedCalls collect (joins.done pre item _ _) = both (TypePrefixCalls collect
 abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls
 UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
-
-abbrev pub CallableHeadCalls : {ctor : Bool} {a p : Parser} → sigs.CallableHead ctor a p → Calls
-CallableHeadCalls (inl _) = empty
-CallableHeadCalls (inr h) = FunctionTestCalls h.2.0
-
-abbrev pub CallableGenericCalls : {mode ctor : Bool} {a q : Parser} → sigs.CallableGenerics mode ctor a q → Calls
-CallableGenericCalls {mode} {q = q} h =
-    both (CallableHeadCalls h.1) (one (type-parameters mode h.0 q (Ok tt)))
-
-abbrev pub CallableParamCalls : {mode ctor : Bool} {a x : Parser} → sigs.CallableParameters mode ctor a x → Calls
-CallableParamCalls {mode} {x = x} h =
-    both (CallableGenericCalls h.1) (one (parameters false mode h.0 x (Ok tt)))
-
-abbrev pub CallableCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.Callable mode a b r → Calls
-CallableCalls (sigs.missing-new _ _ _) = empty
-CallableCalls {mode} (sigs.callable-generics {p = p} {b} {e} h _) =
-    both (CallableHeadCalls h) (one (type-parameters mode p b (Err e)))
-CallableCalls {mode} (sigs.callable-parameters {q} {b} {e} h _) =
-    both (CallableGenericCalls h) (one (parameters false mode q b (Err e)))
-CallableCalls (sigs.missing-arrow h _) = CallableParamCalls h
-CallableCalls (sigs.callable-return h _ d) = both (CallableParamCalls h) (ReturnCalls d)
-CallableCalls (sigs.callable-type h _ d _ _) = both (CallableParamCalls h) (ReturnCalls d)
 
 abbrev pub TypeHeadCalls : {mode : Bool} {a p : Parser} → joins.Head BaseSyntax mode a p → Calls
 TypeHeadCalls h = both (FunctionTestCalls h.0.2.0) (UnionCalls h.1)

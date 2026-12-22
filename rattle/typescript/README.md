@@ -673,6 +673,12 @@ It preserves modifier lookahead, names, constraints, defaults and the
 first error. Replacing the list's calls with its completed prefix on
 a constraint or default error broke replay.
 
+[CallableReplay](specs/CallableReplay.antt) transports function and
+constructor types, including a failed arrow or return type. It keeps
+the destructuring derivation inside the function probe. In the case
+where lookahead rejects a binding, removing the evidence that the
+failure was ordinary broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -1,3 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use ProbeBinding, FunctionProbe, FailedBinding, CallableHead
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use CallableGenerics, CallableParameters, Callable, missing-new
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use callable-generics, callable-parameters, missing-arrow
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use callable-return, callable-type
 pub from Rattle.seedbed_typescript.specs.GenericRules 256 use GenericStart, GenericStop, GenericStep, GenericPrefix
 pub from Rattle.seedbed_typescript.specs.GenericRules 256 use start-generic, add-modifier, TypeParameterHead, invalid-generic
 pub from Rattle.seedbed_typescript.specs.GenericRules 256 use stalled-generic, generic-name, TypeParameter, GenericListPrefix
@@ -52,43 +56,3 @@ abbrev pub Header : Bool → Bool → Bool → Parser → Parser → Step → Ty
 Header async gen exported a x r = (q p : Parser) × Generics a q (Ok tt) ×
     Parameters false (context async gen q) p (Ok tt) ×
     Annotation true (context (a.in_async || exported) a.generator p) x r
-
-abbrev pub ProbeBinding : {a : Parser} {answer : Bool} → Function a answer → Type 0
-ProbeBinding (predict.angle _ _) = ⊤
-ProbeBinding (predict.direct _ _) = ⊤
-ProbeBinding (predict.binding {p} {x} {r} _ _ _ _) = Binding target p x r
-ProbeBinding (predict.named _ _ _) = ⊤
-
-abbrev pub FunctionProbe : Parser → Bool → Type 0
-FunctionProbe a answer = (d : Function a answer) × ProbeBinding d
-
-abbrev pub FailedBinding : Parser → Diagnostic → Type 0
-FailedBinding a e = (d : predict.BindingDepth a e) × Binding target d.0 d.1 (Err e)
-
-abbrev pub CallableHead : Bool → Parser → Parser → Type 0
-CallableHead ctor a p =
-    (ctor ≡ true × Constructor a true × (z : Parser) × Take 128 a z × Expect 105 z p (Ok tt)) ⊎
-    (ctor ≡ false × Constructor a false × FunctionProbe a true × p ≡ a)
-
-abbrev pub CallableGenerics : Bool → Bool → Parser → Parser → Type 0
-CallableGenerics mode ctor a q =
-    (p : Parser) × CallableHead ctor a p × GenericList mode p q (Ok tt)
-
-abbrev pub CallableParameters : Bool → Bool → Parser → Parser → Type 0
-CallableParameters mode ctor a x =
-    (q : Parser) × CallableGenerics mode ctor a q × ParametersIn false mode q x (Ok tt)
-
-pub data Callable (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
-    missing-new : {z b : Parser} {e : Diagnostic} → Constructor a true → Take 128 a z →
-        Expect 105 z b (Err e) → Callable mode a b (Err e)
-    callable-generics : {ctor : Bool} {p b : Parser} {e : Diagnostic} → CallableHead ctor a p →
-        GenericList mode p b (Err e) → Callable mode a b (Err e)
-    callable-parameters : {ctor : Bool} {q b : Parser} {e : Diagnostic} → CallableGenerics mode ctor a q →
-        ParametersIn false mode q b (Err e) → Callable mode a b (Err e)
-    missing-arrow : {ctor : Bool} {x b : Parser} {e : Diagnostic} → CallableParameters mode ctor a x →
-        Expect 39 x b (Err e) → Callable mode a b (Err e)
-    callable-return : {ctor : Bool} {x y b : Parser} {e : Diagnostic} → CallableParameters mode ctor a x →
-        Expect 39 x y (Ok tt) → Return y b (Err e) → Callable mode a b (Err e)
-    callable-type : {ctor : Bool} {x y z b : Parser} → CallableParameters mode ctor a x →
-        Expect 39 x y (Ok tt) → Return y z (Ok tt) → z.depth ≡ a.depth →
-        b ≡ record (close (mark a) (cond ctor 186 185) z) { depth = a.depth - 1 } → Callable mode a b (Ok tt)
