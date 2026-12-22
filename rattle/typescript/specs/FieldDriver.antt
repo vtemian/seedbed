@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, eqb, inl, inr, refl, ◌||◌, ◌≡◌, ◌⊎◌
+mod FieldDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close
+from Rattle.seedbed_typescript.specs.ClassElements cap use
+    FieldMark, FieldEnd, fieldContext, afterValue, field-type-error, field-value-error, field-result
+from Rattle.seedbed_typescript.specs.Prediction use Name
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, field
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take, fail, semi
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries, Annotated, annotate
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use Initial, initializer
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+mark : (opt : Bool) (a : Parser) → State a → (p : Parser) × FieldMark opt a p × Done cap a p (Ok tt)
+mark opt a cur =
+    let allow = opt ≡ false × a.line ≡ false in
+    let cases : allow ⊎ ¬ allow = grind in
+    elim cases [
+      | inr miss ↦ (a, (λ bad. absurd (miss bad), λ _. refl), frame.unchanged cap a cur)
+      | inl hit ↦
+          let d = take cap 54 a cur in
+          (d.0, (λ _. d.1, λ bad. absurd (bad hit)), d.2)
+    ]
+
+ending : (name start : ℕ) (typed value : Bool) (a : Parser) → State a →
+    Answer cap (FieldEnd name start typed value) a
+ending name start typed value a cur =
+    let k = a.token.kind in
+    let deco = k ≡ 60 × a.line ≡ false in
+    let cases : deco ⊎ (k ≡ 21) ⊎ (¬ deco × ¬ (k ≡ 21)) = grind in
+    elim cases [
+      | inl hit ↦ (a, Err (issue a.token 1436),
+          (λ _. (refl, refl), grind only (hit), λ bad. absurd (bad hit)), fail cap 1436 a cur (grind only (hit)))
+      | inr (inl call) ↦ (a, Err (issue a.token 1441),
+          (grind only (call), λ _. (refl, refl), λ _ bad. absurd (bad call)), fail cap 1441 a cur (grind only (call)))
+      | inr (inr rest) ↦
+          let term = (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+          let absent = value ≡ false × ¬ term in
+          let choice : (absent × typed ≡ true) ⊎ (absent × typed ≡ false × Name name) ⊎
+              ¬ (absent × ((typed ≡ true) ⊎ Name name)) = grind only (rest) in
+          elim choice [
+            | inl bad ↦ (a, Err (issue a.token 1442), (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h),
+                λ _ _. (λ _ _. (refl, refl), λ _ h. absurd (grind only (h, bad.1)),
+                    λ h. absurd (h (bad.0, inl bad.1)))), fail cap 1442 a cur (grind only (bad.1)))
+            | inr (inl invalid) ↦
+                let variable = eqb name 87 || eqb name 121 || eqb name 115 in
+                let e : Diagnostic = record { code = cond variable 1440 (cond (eqb name 142) 1228 1434); offset = start } in
+                (a, Err e, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
+                    (λ _ h. absurd (grind only (h, invalid.1)), λ _ _ _. (refl, refl),
+                     λ h. absurd (h (invalid.0, inr invalid.2)))),
+                    (frame.same cap a, cur.1, grind only (invalid.1), λ ok. absurd (grind only (ok))))
+            | inr (inr normal) ↦
+                let d = semi cap a cur in
+                (d.0, d.1, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
+                    (λ missing hit. absurd (normal (missing, inl hit)),
+                     λ missing _ hit. absurd (normal (missing, inr hit)), λ _. d.2)), d.3)
+          ]
+    ]
+
+abbrev pub Rule : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Type 0
+Rule m k start opt a b r = Run (field m k start opt a b r)
+
+pub total : (m : Mark) (k start : ℕ) (opt : Bool) (a : Parser) → Ready cap 0 a →
+    Entries (cost cap 3 a) → Below (cost cap 3 a) → Answer cap (Rule m k start opt) a
+total m k start opt a cur entries assignments =
+    let pre = mark opt a cur.0 in
+    let p = pre.0 in
+    let ready : Ready cap 0 p = frame.after a p cur pre.2 (grind only (cur.1)) in
+    let ty = annotate true p ready (λ mode q r lt. entries mode q r (grind only (lt, (pre.2.3 refl).0))) in
+    bind p (Annotated true false) ty
+        (λ b e bad tail. (b, Err e, node (field-type-error pre.1 (project bad.0)) (λ _ h. rw h bad.0),
+            frame.compose a p b pre.2 tail))
+        (λ x d step.
+            let prefix = frame.compose a p x pre.2 step in
+            let scope = fieldContext x in
+            let in-field : Ready cap 0 scope = frame.after p x ready step (grind only (cur.1)) in
+            let init = initializer scope in-field (λ q r lt. assignments q r (grind only (lt, (prefix.3 refl).0))) in
+            bind scope Initial init
+                (λ b e bad tail. (b, Err e, node (field-value-error pre.1 (project d.0) (project bad))
+                    (λ _ h. elim h [ | inl l ↦ rw l d.0 | inr r ↦ rw r bad ]), frame.compose a x b prefix tail))
+                (λ y v mid.
+                    let z = afterValue x y in
+                    let full = frame.compose a x z prefix mid in
+                    let typed = eqb p.token.kind 59 in
+                    let value = eqb x.token.kind 64 in
+                    let end = ending k start typed value z (frame.state a z cur.0 full) in
+                    bind z (FieldEnd k start typed value) end
+                        (λ b e bad tail. (b, Err e,
+                            node (field-result pre.1 (project d.0) (project v) bad refl)
+                                (λ _ h. elim h [ | inl l ↦ rw l d.0 | inr r ↦ rw r v ]),
+                            frame.compose a z b full tail))
+                        (λ w hit tail. (close m 173 w, Ok tt,
+                            node (field-result pre.1 (project d.0) (project v) hit refl)
+                                (λ _ h. elim h [ | inl l ↦ rw l d.0 | inr r ↦ rw r v ]),
+                            frame.wrap cap 173 a w m (frame.compose a z w full tail)))))
