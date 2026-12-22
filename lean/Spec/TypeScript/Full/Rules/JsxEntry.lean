@@ -19,12 +19,17 @@ theorem eval_jsxStartAt (goal : Goal) (kind : TokenKind) :
     eval (owner := r) src call ctx pos (jsxStartAt goal kind) =
       if ctx.flags.jsxEntry.goal == goal then eval (owner := r) src call ctx pos (.tok goal kind)
       else .fail .miss := by
-  rw [jsxStartAt, eval_map, eval_seq, eval, eval]
-  cases h : ctx.flags.jsxEntry.goal == goal
-  · simp [h, bindReply]
-  · simp only [h, ↓reduceIte, bindReply_pure]
-    cases eval (owner := r) src call ctx pos (.tok goal kind) <;>
-      simp [bindReply, Derivation.append]
+  simp only [jsxStartAt, eval]
+  by_cases hg : (ctx.flags.jsxEntry.goal == goal) = true
+  · simp only [hg, ↓reduceIte]
+    cases scan src pos goal ctx.mode with
+    | error => rfl
+    | ok t =>
+      by_cases h : t.kind = kind ∧ t.kind ≠ .eof
+      · simp only [ite_eq_left h]
+        rfl
+      · simp only [ite_eq_right h]
+  · rw [ite_eq_right hg, ite_eq_right hg]
 
 private theorem choice_miss (x : Reply Token) : choiceReply x (.fail .miss) = x := by
   cases x with

@@ -17,7 +17,7 @@ theorem eval_validateSource :
     eval src call ctx pos (.validateSource issue body) =
       eval src call ctx pos (.validate (issue src) body) := by
   unfold Form.validateSource
-  rw [eval_map, eval, eval_seq, eval_source, eval]
+  rw [eval_map, eval, eval_seq, eval_source, bindReply_pure, eval]
   cases eval src call ctx pos body with
   | fail => rfl
   | hit v q trace =>

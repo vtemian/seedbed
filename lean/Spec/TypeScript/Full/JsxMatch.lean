@@ -64,15 +64,6 @@ theorem jsxNamesMatch_namespace (src : Source) (s t : Span) (f g : Flags) (a b x
       a.bytes src = x.bytes src ∧ b.bytes src = y.bytes src := by
   simp [jsxNamesMatch_iff, Node.jsxSegments_namespace, Node.jsxSegments_identifier]
 
-private theorem snoc_eq {α : Type} (a b : List α) (x y : α) :
-    a ++ [x] = b ++ [y] ↔ a = b ∧ x = y := by
-  constructor
-  · intro h
-    have hr : x = y ∧ a.reverse = b.reverse := by simpa using congrArg List.reverse h
-    exact ⟨by simpa using congrArg List.reverse hr.2, hr.1⟩
-  · rintro ⟨rfl, rfl⟩
-    rfl
-
 theorem jsxNamesMatch_member (src : Source) (s t : Span) (f g : Flags) (a b : Node) (x y : Span) :
     jsxNamesMatch src
       (.mk s .propertyAccessExpression (.child a (.optional none
@@ -80,7 +71,7 @@ theorem jsxNamesMatch_member (src : Source) (s t : Span) (f g : Flags) (a b : No
       (.mk t .propertyAccessExpression (.child b (.optional none
         (.child (.mk y .identifier (.derived .nil) g) .nil))) g) = true ↔
       jsxNamesMatch src a b = true ∧ x.bytes src = y.bytes src := by
-  simp [jsxNamesMatch_iff, Node.jsxSegments_member, Node.jsxSegments_identifier, snoc_eq]
+  simp [jsxNamesMatch_iff, Node.jsxSegments_member, Node.jsxSegments_identifier]
 
 private def uiMember (p q : Nat) : Node :=
   .mk ⟨p, q + 1⟩ .propertyAccessExpression
@@ -93,7 +84,7 @@ example : jsxNamesMatch ("UI.A UI . A".toList.map Char.toNat) (uiMember 0 3) (ui
   decide +kernel
 
 example : jsxNamesMatch ("UI.A UI.a".toList.map Char.toNat) (uiMember 0 3) (uiMember 5 8) = false := by
-  apply Bool.eq_false_iff.mpr
+  rw [Bool.eq_false_iff, ne_eq]
   unfold uiMember
   rw [jsxNamesMatch_member, jsxNamesMatch_identifier]
   decide +kernel
