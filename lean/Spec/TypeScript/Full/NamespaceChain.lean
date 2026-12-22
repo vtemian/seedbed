@@ -35,7 +35,7 @@ def NamespaceChain (ctx : Context) (ns : Bool) (block : Node) : List Node → No
     n.flags = { Flags.ofContext ctx with namespaceKeyword := ns, nestedNamespace := true } ∧
     ∃ inner, n.children = [name, inner] ∧ NamespaceChain ctx ns block more inner
 
-theorem NamespaceChain.stop {ns : Bool} {block n : Node} {names : List Node}
+theorem NamespaceChain.same_stop {ns : Bool} {block n : Node} {names : List Node}
     (chain : NamespaceChain ctx ns block names n) : n.span.stop = block.span.stop := by
   cases names with
   | nil => rw [NamespaceChain] at chain; rw [chain]
@@ -48,7 +48,7 @@ theorem namespaceChain_fold (ctx : Context) (ns : Bool) (names : List Node) (blo
   | cons name more ih =>
     rw [List.foldr_cons, NamespaceChain]
     refine ⟨rfl, ?_, rfl, _, rfl, ih⟩
-    exact congrArg (Span.mk name.span.start) ih.stop
+    exact congrArg (Span.mk name.span.start) ih.same_stop
 
 theorem namespacePart_chain {label : Alternative .namespace_body} {keyword : TokenKind}
     (hit : eval src call ctx pos (namespacePart label keyword) = .hit value stop tr) :

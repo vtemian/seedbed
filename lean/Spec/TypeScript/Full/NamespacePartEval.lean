@@ -37,7 +37,7 @@ theorem namespacePart_hit {src : Source} {call : Call Value} {ctx : Context} {po
     rw [peek_guard _ hscan] at guardHit
     split at guardHit
     · cases guardHit
-      exact ⟨q, p, head, segments, last,
+      exact ⟨q, _, head, segments, last,
         eval_cut_hit.mp nameHit, steps, eval_cut_hit.mp blockHit⟩
     · contradiction
 
