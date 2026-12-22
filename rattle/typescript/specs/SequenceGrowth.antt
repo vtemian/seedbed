@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ℕ, Bool, length, false, Ok, inl, inr, refl, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close
+from Rattle.seedbed_typescript.specs.Goals use seq, operand
+from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, compose, wrap, identity
+from Rattle.seedbed_typescript.specs.ExpressionRules use first, pair, done, missing, rejected, stalled
+
+pub emit : {a b : Parser} {k : ℕ} → Emit k a b → Grows a.nodes b.nodes
+emit {a} {b} {k} d =
+    rw d.1 (wrap {n = record { kind = k; first = length a.nodes; start = a.token.start; end = a.token.end }} identity refl)
+
+pub root : {a b c : Parser} {k : ℕ} →
+    Grows a.nodes b.nodes → c ≡ close (mark a) k b → Grows a.nodes c.nodes
+root {a} {b} {k = k} d eq =
+    rw eq (wrap {n = record { kind = k; first = length a.nodes; start = a.token.start; end = b.end }} d refl)
+
+pub sequence : {cap : ℕ} {full : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (seq full a b r)
+sequence (first {a} {b} _) next = next (operand a b (Ok tt)) refl
+sequence (pair {a} {b} {rhs} {stop} _ comma _ eq _) next =
+    let pre = next (seq false a b (Ok tt)) (inl refl) in
+    let token = emit {a = b} {b = rhs} {k = 28} comma.1 in
+    let right = next (operand rhs stop (Ok tt)) (inr refl) in
+    root {a = a} {b = stop} {k = 227} (compose (compose pre token) right) eq
+sequence (done {a} {b} _ _) next = next (seq false a b (Ok tt)) refl
+sequence (missing _) _ = tt
+sequence (rejected _ _ _) _ = tt
+sequence (stalled _ _ _ _ _ _) _ = tt

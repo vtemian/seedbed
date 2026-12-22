@@ -2211,6 +2211,15 @@ apply this to every production of the two smaller source grammars.
 `completed` appends EOF and the file root and obtains the layout of all rows.
 Starting that root at the end of the body broke the proof.
 
+[Growth](specs/Growth.antt) states a separate obligation for the raw parser.
+Every successful goal should append a forest, or finish a forest that began
+at an inherited mark. A switch may have both a case block and a clause open.
+Failed goals have no tree obligation. These statements still need a structural
+induction over the runs. [SequenceGrowth](specs/SequenceGrowth.antt) proves
+the local step for comma sequences. The left expression, comma leaf and right
+expression form a forest before the binary root closes it. Omitting the comma
+broke composition.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
