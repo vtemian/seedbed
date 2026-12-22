@@ -54,12 +54,16 @@ function spellingIndex(entries, [field, ...rest] = [-1, 0, 1, 3]) {
     `cond (eqb (${input}) ${value}) (${index}) (\n    ${tail})`, fallback)
 }
 
+function keywordBytes(text) {
+  return Array.from(text, (c, i) => `get_or word ${i} 0 ≡ ${c.charCodeAt(0)}`)
+}
+
 output('specs/Keywords.antt', [
   'from native.List use get_or',
-  'from RattleGenerated.Prelude use List, ℕ, length, cond, eqb, ◌≡◌', '',
+  'from RattleGenerated.Prelude use List, ℕ, length, cond, eqb, inl, inr, ◌≡◌, ◌≤◌, ◌⊎◌', '',
   'pub data Spelling (word : List ℕ) : ℕ → Type 0 where',
   ...keywords.flatMap(([text, kind]) => {
-    const bytes = Array.from(text, (c, i) => `get_or word ${i} 0 ≡ ${c.charCodeAt(0)}`)
+    const bytes = keywordBytes(text)
     return [`    kw-${text} : (length word ≡ ${text.length} ×`,
       `        ${bytes.join(' × ')}) → Spelling word ${kind}`]
   }),
@@ -79,7 +83,28 @@ output('specs/Keywords.antt', [
   'unique (hit a) (hit b) = grind only (identified a, identified b)',
   'unique (hit {k} a) (miss b) = absurd (b k a)',
   'unique (miss a) (hit {k} b) = absurd (a k b)',
-  'unique (miss _) (miss _) = grind'
+  'unique (miss _) (miss _) = grind',
+  '',
+  'abbrev Result : List ℕ → Type 0',
+  'Result word = (k : ℕ) × Classify word k × 80 ≤ k × k ≤ 166',
+  ...keywords.flatMap(([text, kind]) => {
+    const bytes = keywordBytes(text)
+    return ['', `abbrev spells-${text} : List ℕ → Type 0`,
+      `spells-${text} word = length word ≡ ${text.length} ×`, `    ${bytes.join(' × ')}`, '',
+      `try-${text} : (word : List ℕ) → (¬ (spells-${text} word) → Result word) → Result word`,
+      `try-${text} word next =`,
+      `    let cases : spells-${text} word ⊎ ¬ (spells-${text} word) = grind in`,
+      '    elim cases [',
+      `      | inl h ↦ (${kind}, hit (kw-${text} h), grind, grind)`,
+      '      | inr h ↦ next h', '    ]']
+  }),
+  '',
+  'pub total : (word : List ℕ) → Result word',
+  'total word =',
+  ...keywords.map(([text]) => `    try-${text} word (λ no-${text}.`),
+  '    (80, miss (λ k h. elim h as (λ k _. ⊥) [',
+  ...keywords.map(([text]) => `      | kw-${text} x ↦ no-${text} x`),
+  '    ]), grind, grind)' + ')'.repeat(keywords.length)
 ])
 
 const keywordProof = [
