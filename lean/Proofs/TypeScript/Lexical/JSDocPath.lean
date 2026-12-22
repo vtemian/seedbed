@@ -36,7 +36,9 @@ theorem path_stop_spec (value : U32) :
     path_stop value ⦃ r => r = jsdocPathStop value.val ⦄ := by
   unfold path_stop
   split <;> try (simp only [WP.spec_ok]; decide +kernel)
-  simp_all [space.u32_eq_iff, jsdocPathStop] <;> grind
+  simp_all [space.u32_eq_iff, jsdocPathStop]
+  repeat' apply And.intro
+  all_goals assumption
 
 @[step]
 theorem path_step_spec (src : Slice U8) (pos : Usize) (state : PathName) :
@@ -50,18 +52,15 @@ theorem path_step_spec (src : Slice U8) (pos : Usize) (state : PathName) :
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
   · step as ⟨ch, hc⟩
     rw [← hc]
-    rcases ch with (_ | s) | err <;>
-      simp [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        specLex, utf8.specCharacter]
+    rcases ch with (_ | s) | err <;> simp [utf8.specCharacter]
     step as ⟨stop, hs⟩
     rw [← hs]
     cases stop
     · by_cases hy : s.value.val = 45 <;> cases state <;>
-        simp [specLex, specPathStep, specPathName, space.u32_eq_iff, hy]
-    · simp [specLex]
+        simp [specPathStep, specPathName, space.u32_eq_iff, hy]
+    · simp
   · step as ⟨next, hn⟩
-    simp [specLex, specPathStep, hn, identifier.specUnit]
+    simp [specPathStep, hn, identifier.specUnit]
 
 private theorem path_run_loop_spec (src : Slice U8) (pos : Usize) (state : PathName) :
     path_run_loop src pos state ⦃ r => specLex (fun q => q.val) r =
