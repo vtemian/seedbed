@@ -81,10 +81,12 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `arrow-probe` | [ArrowReplay.look](specs/ArrowReplay.antt) |
 | `binding-variable` | [VariableReplay.single](specs/VariableReplay.antt) |
 | `variables` | [VariableReplay.lift](specs/VariableReplay.antt) |
+| `jump` | [JumpReplay.transfer](specs/JumpReplay.antt) |
+| `variable-statement` | [JumpReplay.declaration](specs/JumpReplay.antt) |
 
-**Declared** 24 of 54
+**Declared** 26 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `variable-statement`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

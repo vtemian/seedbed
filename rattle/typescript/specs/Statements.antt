@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use jump, JumpKind, JumpTail, HasOperand, Payload, Jump, operand-error
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use separator-error, jumped, child, Jumps, VariableStatement
 from Prim.Native.Nat use ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Exhausted, Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon, IdentifierName
@@ -5,17 +7,13 @@ from Rattle.seedbed_typescript.specs.Expressions use Sequence, Group
 from Rattle.seedbed_typescript.specs.Types use SameLine
 use Rattle.seedbed_typescript.specs.Loops as loops
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, Variables as Predicted, Declaration as PredictDecl
-from Rattle.seedbed_typescript.specs.Declarations use Head, Variable, Variables as VariableList
+from Rattle.seedbed_typescript.specs.Declarations use Head, Variable
 from RattleGenerated.Prelude use
     ℕ, Bool, true, false, Ok, Err, inl, inr, length, cond, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 pub from Rattle.seedbed_typescript.specs.Grammar use last, Span, Root, enter
 
 abbrev pub control : ℕ → ℕ
 control k = cond (eqb k 101) 246 (cond (eqb k 92) 247 (cond (eqb k 117) 248 255))
-
-abbrev pub jump : ℕ → ℕ
-jump k = cond (eqb k 83) 253 (cond (eqb k 88) 252
-  (cond (eqb k 107) 254 (cond (eqb k 111) 258 260)))
 
 abbrev pub Import : ℕ → Type 0
 Import k = (k ≡ 272) ⊎ (k ≡ 273)
@@ -69,9 +67,6 @@ Start file a b r =
         (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a)) ×
     (a.depth < 256 → ¬ (r ≡ Ok tt) → a.depth < b.depth)
 
-abbrev pub JumpKind : ℕ → Type 0
-JumpKind k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111)
-
 abbrev pub Lead : ℕ → ℕ → Type 0
 Lead k root =
     (k ≡ 19 → root ≡ 242) × (k ≡ 27 → root ≡ 243) ×
@@ -82,47 +77,6 @@ Lead k root =
 
 abbrev pub Produces : Parser → Parser → Type 0
 Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind
-
-abbrev pub JumpTail : Parser → Type 0
-JumpTail a = a.line ≡ false × ¬ (a.token.kind ≡ 27) × ¬ (a.token.kind ≡ 20) × ¬ (a.token.kind ≡ 1)
-
-abbrev pub HasOperand : ℕ → Parser → Type 0
-HasOperand k a = (k ≡ 258 × a.line ≡ false) ⊎ (k ≡ 254 × JumpTail a)
-
-abbrev pub Payload : ℕ → Parser → Parser → Step → Type 0
-Payload k a b r =
-    let expr = HasOperand k a in
-    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × JumpTail a in
-    let missing = k ≡ 258 × a.line ≡ true in
-    (expr → Sequence true a b r) ×
-    (label → ContextIdentifier a b r) ×
-    (missing → r ≡ Ok tt × b ≡ close record { start = a.end; first = length a.nodes } 80 a) ×
-    (¬ expr → ¬ label → ¬ missing → r ≡ Ok tt × b ≡ a)
-
-pub data Jump (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    operand-error : {q b : Parser} {e : Diagnostic} → Skip a q →
-        Payload (jump a.token.kind) q b (Err e) → Jump m a b (Err e)
-    separator-error : {q u b : Parser} {e : Diagnostic} → Skip a q →
-        Payload (jump a.token.kind) q u (Ok tt) → Semicolon u b (Err e) → Jump m a b (Err e)
-    jumped : {q u v b : Parser} → Skip a q → Payload (jump a.token.kind) q u (Ok tt) →
-        Semicolon u v (Ok tt) → b ≡ close m (jump a.token.kind) v → Jump m a b (Ok tt)
-
-abbrev pub child : Parser → Step → Parser
-child b result = elim result [ | Ok _ ↦ enter b | Err _ ↦ b ]
-
-abbrev pub Jumps : Parser → Parser → Step → Type 0
-Jumps a b r =
-    let k = a.token.kind in
-    JumpKind k →
-    a.depth < 256 → Jump (mark a) (enter a) (child b r) r
-
-abbrev pub VariableStatement : Parser → Parser → Step → Type 0
-VariableStatement a b r =
-    elim r [
-      | Ok _ ↦ (x y : Parser) × VariableList false a x (Ok tt) × Semicolon x y (Ok tt) ×
-          b ≡ close (mark a) 244 y
-      | Err e ↦ VariableList false a b (Err e) ⊎ ((x : Parser) × VariableList false a x (Ok tt) × Semicolon x b (Err e))
-    ]
 
 abbrev pub NonEnum : Parser → Type 0
 NonEnum a = a.token.kind ≡ 87 → (k : ℕ) × Nth a 1 k × ¬ (k ≡ 94)

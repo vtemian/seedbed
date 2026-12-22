@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use PayloadChild, JumpChild, VariableList
 pub from Rattle.seedbed_typescript.specs.LoopRules 256 use InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls
 pub from Rattle.seedbed_typescript.specs.LoopRules 256 use LoopErrorCalls
 pub from Rattle.seedbed_typescript.specs.VariableRules 256 use VariableCalls, VariableSteps, ListVariables
@@ -233,11 +234,6 @@ Required (forms.restricted-body {a} {b} {r} _ _ _ _) g = g ≡ expression (enter
 Required (forms.missing-body _ _ _) _ = ⊥
 Required (forms.body {a} {b} {r} _ _) g = g ≡ statement false a b r
 
-abbrev pub VariableList : {a b : Parser} → (r : Step) → forms.VariableStatement a b r → Goal
-VariableList {a} (Ok _) d = variables false a d.0 (Ok tt)
-VariableList {a} {b} (Err e) (inl _) = variables false a b (Err e)
-VariableList {a} (Err e) (inr d) = variables false a d.0 (Ok tt)
-
 abbrev pub Call : {file : Bool} {a b : Parser} {r : Step} → Branch file a b r → Goal → Type 0
 Call {file} {a} {b} {r} (inl (inl _)) g =
     (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
@@ -399,14 +395,6 @@ IterationCalls (forms.for-error d) = LoopErrorCalls d
 IterationCalls (forms.for-close h _) = HeaderCalls h
 IterationCalls (forms.for-body {m} {k} {a} {x} {y} {z} {b} {r} h _ _ _) =
     both (HeaderCalls h) (one (required y z r))
-
-abbrev pub PayloadChild : ℕ → Parser → Parser → Step → Goal → Type 0
-PayloadChild k a b r g = forms.HasOperand k a × g ≡ seq true a b r
-
-abbrev pub JumpChild : {m : Mark} {a b : Parser} {r : Step} → forms.Jump m a b r → Goal → Type 0
-JumpChild {a = a} (forms.operand-error {q} {b} {e} _ _) = PayloadChild (forms.jump a.token.kind) q b (Err e)
-JumpChild {a = a} (forms.separator-error {q} {u} _ _ _) = PayloadChild (forms.jump a.token.kind) q u (Ok tt)
-JumpChild {a = a} (forms.jumped {q} {u} _ _ _ _) = PayloadChild (forms.jump a.token.kind) q u (Ok tt)
 
 abbrev pub SelectionCalls : {m : Mark} {a b : Parser} {r : Step} →
     forms.Derive (forms.selection m) a b r → Calls
