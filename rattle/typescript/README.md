@@ -804,6 +804,10 @@ the protected child code to 1005 broke both the diagnostic and replay proofs.
 It retains the option list, type arguments and each lookahead guard for qualified primitives,
 assertion signatures and JSDoc functions. Omitting successful type arguments broke replay.
 
+[AtomicReplay](specs/AtomicReplay.antt) transports the guarded alternatives for a type atom.
+Template substitutions keep every type call including the last one on an error. Each leading
+`!` keeps its nested type derivation. Dropping that continuation broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

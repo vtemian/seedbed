@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use TypeClause, Core, Bang, bang-depth, bang-child, ObjectLayer
+pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use ObjectSyntax, Atomic, ObjectCalls, TypeSpanCalls, TypeTemplateCalls
+pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use Question, AtomicCalls, BangCalls
 pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ParameterCall, ImportTypeCalls, ReferenceSourceCalls
 pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ReferenceCalls, NamedCalls
 pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ContainerCalls, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
@@ -94,38 +97,6 @@ use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
-abbrev pub TypeClause : Type 1
-TypeClause = Parser → Parser → Step → Type 0
-
-abbrev pub Core : modules.NamedRule → (Mark → TypeClause) → (Mark → TypeClause) → (Mark → TypeClause) →
-    (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
-Core refs obj tuple group scan tmpl a b r =
-    let m = mark a in
-    Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
-    ty.Asserts m a b r × modules.NamedBase refs m a b r × obj m a b r ×
-    (a.token.kind ≡ 23 → tuple m a b r) × group m a b r × ty.Literals m a b r × scan m a b r ×
-    ty.InvalidBase a b r × (a.token.kind ≡ 16 → tmpl m a b r)
-
-pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
-    bang-depth : {m : Mark} {a p b : Parser} {e : Diagnostic} → Skip a p → 256 ≤ p.depth →
-        b ≡ p → e ≡ depth-limit p → Bang base m a b (Err e)
-    bang-child : {m : Mark} {a p x b : Parser} {r : Step} → Skip a p → p.depth < 256 →
-        base (enter p) x r → (p.token.kind ≡ 54 → Bang base (mark (enter p)) (enter p) x r) →
-        b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
-        Bang base m a b r
-
-abbrev pub ObjectLayer : (Mark → TypeClause) → TypeClause → Mark → TypeClause
-ObjectLayer mapped body m a b r =
-    (predict.Mapped a true × mapped m a b r) ⊎
-    (predict.Mapped a false × (x : Parser) × body a x r ×
-        b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ])
-
-abbrev pub ObjectSyntax : Mark → TypeClause
-ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer methods.Mapped methods.TypeBody m a b r
-
-abbrev pub Atomic : TypeClause
-Atomic = Core modules.NamedSyntax ObjectSyntax ty.Tuple ty.Grouping ty.Rescanned (Template ty.Entry 205 false 204)
-
 abbrev pub BaseSyntax : modules.Rule
 BaseSyntax (modules.function-test answer) a _ r =
     elim r [ | Ok _ ↦ sigs.FunctionProbe a answer | Err e ↦ sigs.FailedBinding a e ]
@@ -190,40 +161,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
-    ObjectLayer methods.Mapped methods.TypeBody m a b r → Calls
-ObjectCalls (inl d) = MappedCalls d.1
-ObjectCalls (inr d) = TypeBodyCalls d.2
-
-abbrev pub TypeSpanCalls : {a p : Parser} → gram.TemplatePrefix ty.Entry 205 false a p → Calls
-TypeSpanCalls (gram.template-head _ _) = empty
-TypeSpanCalls (gram.template-more {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
-
-abbrev pub TypeTemplateCalls : {m : Mark} {a b : Parser} {r : Step} →
-    Template ty.Entry 205 false 204 m a b r → Calls
-TypeTemplateCalls (gram.template-simple _ _ _) = empty
-TypeTemplateCalls (gram.template-error {p} {b} {e} pre _) = both (TypeSpanCalls pre) (one (typed true p b (Err e)))
-TypeTemplateCalls (gram.template-brace {p} {b} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p b (Ok tt)))
-TypeTemplateCalls (gram.template-stalled {p} {x} pre _ _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
-TypeTemplateCalls (gram.template-tail {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
-
-abbrev pub Question : Parser → Type 0
-Question a = (a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61)
-
-abbrev pub AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
-AtomicCalls {a} {b} {r} d =
-    both (both (NamedCalls d.3) (both (guarded a.token.kind 16 (λ h. TypeTemplateCalls (d.10 h)))
-            (provided (Question a) (λ h. NullableCalls (d.8.1 h)))))
-        (both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
-            (both (guarded a.token.kind 23 (λ h. TupleCalls (d.5 h)))
-                (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
-                    (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h))))))
-
-abbrev pub BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
-BangCalls (bang-depth _ _ _ _) = empty
-BangCalls (bang-child {m} {a} {p} _ _ d more _) =
-    both (AtomicCalls d) (guarded p.token.kind 54 (λ h. BangCalls (more h)))
 
 abbrev pub BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
 BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))

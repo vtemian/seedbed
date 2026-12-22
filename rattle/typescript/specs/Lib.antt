@@ -104,6 +104,7 @@ pub mod AssignmentForms
 pub mod AssignmentRules
 pub mod Assignments
 pub mod DispatchRules
+pub mod AtomicRules
 pub mod Links
 pub mod AtomStart
 pub mod ItemRules
@@ -266,4 +267,5 @@ pub mod TypeDeclarationReplay
 pub mod DispatchReplay
 pub mod JsxReplay
 pub mod ReferenceReplay
+pub mod AtomicReplay
 pub mod Induction
