@@ -54,7 +54,7 @@ Gate n levels = ((n ≡ 58) ⊎ (n ≡ 125)) → levels ≡ 0
 abbrev sum : Count → Count → (Count → Op) → Op
 sum i j k = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} i j) k
 
-plus : (i j : Count) → count i + count j ≤ 18446744073709551615 →
+pub plus : (i j : Count) → count i + count j ≤ 18446744073709551615 →
     Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} i j) (count i + count j)
 plus i j small =
     let n = Nat-add (count i) (count j) in

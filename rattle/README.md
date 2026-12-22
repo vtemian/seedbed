@@ -993,6 +993,12 @@ bytes. Text literals decode a non-ASCII scalar while bytes literals
 reject it. An invalid character points to its own byte, including
 after a backslash. A final backslash points to the opening quote.
 
+`linked/StringLoop.antt` tracks the opening byte and the cursor of
+the translated loop at each native iteration. `linked/SingleQuote.antt`
+uses that invariant for `scan_single`. Only the matching quote ends
+the token. An unescaped line break or EOF reports the opening byte,
+and character errors retain the exact error returned by the reader.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

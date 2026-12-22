@@ -65,6 +65,23 @@ check k v = bind ⦃cα = flow index_code⦄ ⦃cβ = c⦄
 abbrev pub attempt : Op → (Count → Op) → Op
 attempt op k = bind ⦃cα = c⦄ ⦃cβ = c⦄ op (check k)
 
+abbrev pub Forward : Op → (Count → Op) → Native → Type 0
+Forward op k (Ok i) = (p : Count) × (i ≡ count p) × (op ≡ k p)
+Forward op k (Err e) = Answer op (Err e)
+
+forward : (k : Count → Op) (v : Raw) → Forward (check k v) k (view v)
+forward k (success x) =
+    (x, refl, bind_tc_ok (ControlFlow Residual Count) (flow index_code) Raw c (next x) (resume k))
+forward k (failure e) =
+    (failure e, bind_tc_ok (ControlFlow Residual Count) (flow index_code) Raw c (stop (failure e)) (resume k) ∙
+        bind_tc_ok model.LexError model.LexError-coded Raw c e (λ x. returned ⦃cα = c⦄ (failure x)), refl)
+
+pub advance_try : (start op : Op) (k : Count → Op) (r : Native) →
+    start ≡ attempt op k → Answer op r → Forward start k r
+advance_try start op k r p h =
+    let eq = p ∙ advance c c op h.0 (check k) h.1 in
+    subst (λ P. P) (λ i. Forward (sym eq i) k (sym h.2 i)) (forward k h.0)
+
 abbrev pub Groups : List ℕ → ℕ → rt.lexer-number-Radix → Native → (ℕ → Type 0) → Type 0
 Groups xs i t r P = (v : Native) × Scan xs i t v ×
     (((e : rt.error-LexError) × (v ≡ Err e) × (r ≡ Err e)) ⊎ ((j : ℕ) × (v ≡ Ok j) × P j))

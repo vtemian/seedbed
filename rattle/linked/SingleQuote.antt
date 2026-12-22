@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Base.Data use Bool, true, false
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use scan-single-loop as loop, is_line-end, skip_character
+from ml.SeedbedPython.FunsPart024 use scan-single-loop-eq_def
+use Rattle.seedbed_python.types as rt
+from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal
+from Rattle.seedbed_python.specs.Blanks use Native
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, LineEnd, Matches, source
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.NumberTail use Op
+from Rattle.seedbed_python.specs.NumberTry use c, fail, failed, Forward, advance_try
+from Rattle.seedbed_python.specs.StringCharacter use Skip
+from Rattle.seedbed_python.specs.Projection use lexer-string-Literal as literal
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.StringLoop use Kind, Inspect, Body, Input, Track, Scan, entry, begin, past, inside, close, closed, skip
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from RattleGenerated.Prelude use List, Ok, Err, length, [], ◌∷◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev inspect : Inspect
+inspect src p k a j x = select c x (a ∷ []) (close j one)
+    (decide c (is_line-end x) (fail p) (skip loop src p k a j))
+
+body : Body loop inspect
+body = scan-single-loop-eq_def
+
+abbrev pub Walk : List ℕ → ℕ → Kind → ℕ → ℕ → Type 0
+Walk = Track loop one
+
+abbrev pub Single : List ℕ → ℕ → Kind → Native → Type 0
+Single = Scan loop one
+
+pub begin_single : (xs : List ℕ) (q : ℕ) (t : Kind) (n i : ℕ) → Input xs q n → i ≡ q + 1 →
+    i ≤ 18446744073709551615 → Walk xs q t n i
+begin_single = begin loop one
+
+line : (x : Byte) (hit miss : Op) (b : ℕ) (v : Bool) → b ≡ byte x → LineEnd b v →
+    decide c (is_line-end x) hit miss ≡ (elim v [ true ↦ hit | false ↦ miss ])
+unfolding Matches
+line x hit miss b true same h =
+    let a = h x same in
+    resolve c (is_line-end x) hit miss {P = true ≡ true} (true, a.1 ∙ ap done (sym a.2), grind) true (grind)
+line x hit miss b false same h =
+    let a = h x same in
+    resolve c (is_line-end x) hit miss {P = false ≡ true} (false, a.1 ∙ ap done (sym a.2), grind) false (grind)
+
+abbrev Step : List ℕ → ℕ → Kind → ℕ → ℕ → Native → Type 0
+Step xs q t n i r = (b : ℕ) × Input xs i b × ¬ (b ≡ n) × LineEnd b false × Skip xs i q t r
+
+consume : (xs : List ℕ) (q : ℕ) (t : Kind) (n i : ℕ) (r : Native) →
+    Walk xs q t n i → Step xs q t n i r → (src : Bytes) (p : Count) (k : Literal) →
+    xs ≡ source src → q ≡ count p → t ≡ literal k →
+    (a : Byte) × (n ≡ byte a) × Forward (entry loop one src p k) (loop src p k a) r
+consume xs q t n i r h step src p k same pos kind =
+    let a = h src p k same pos kind in
+    let x = inside loop inspect body src p k a.0 a.1 xs i step.0 same a.3 step.1 in
+    let op = skip loop src p k a.0 a.1 in
+    let rest = decide c (is_line-end x.0) (fail p) op in
+    let test = select_eq c x.0 (a.0 ∷ []) (close a.1 one) rest in
+    let eq : inspect src p k a.0 a.1 x.0 ≡ rest = test ∙ (grind only (a.2, x.1, step.2)) in
+    let pass = line x.0 (fail p) op step.0 false x.1 step.3 in
+    (a.0, a.2, advance_try (entry loop one src p k) (skip_character src a.1 p k) (loop src p k a.0) r
+        (a.4 ∙ x.2 ∙ eq ∙ pass) (step.4 src a.1 p k same a.3 pos kind))
+
+pub more_single : (xs : List ℕ) (q : ℕ) (t : Kind) (n i j : ℕ) →
+    Walk xs q t n i → Step xs q t n i (Ok j) → Walk xs q t n j
+more_single xs q t n i j h step src p k same pos kind =
+    let a = consume xs q t n i (Ok j) h step src p k same pos kind in
+    (a.0, a.2.0, a.1, a.2.1, a.2.2)
+
+abbrev End : List ℕ → ℕ → Kind → ℕ → ℕ → Native → Type 0
+End xs q t n i r = ((length xs ≤ i) × (r ≡ Err (rt.UnexpectedByte q))) ⊎
+    ((Input xs i n × (i + 1 ≤ 18446744073709551615) × (r ≡ Ok (i + 1))) ⊎
+    (((b : ℕ) × Input xs i b × ¬ (b ≡ n) × LineEnd b true × (r ≡ Err (rt.UnexpectedByte q))) ⊎
+        ((e : rt.error-LexError) × (r ≡ Err e) × Step xs q t n i (Err e))))
+
+pub end_single : (xs : List ℕ) (q : ℕ) (t : Kind) (r : Native) (n i : ℕ) →
+    Walk xs q t n i → End xs q t n i r → Single xs q t r
+end_single xs q t r n i h (inl end) src p k same pos kind =
+    past loop one inspect body xs q t n i r h end.0 end.1 src p k same pos kind
+end_single xs q t r n i h (inr (inl hit)) src p k same pos kind =
+    let a = h src p k same pos kind in
+    let x = inside loop inspect body src p k a.0 a.1 xs i n same a.3 hit.0 in
+    let rest = decide c (is_line-end x.0) (fail p) (skip loop src p k a.0 a.1) in
+    let test = select_eq c x.0 (a.0 ∷ []) (close a.1 one) rest in
+    let eq : inspect src p k a.0 a.1 x.0 ≡ close a.1 one = test ∙ (grind only (a.2, x.1)) in
+    let z = closed a.1 one r (grind only (a.3, hit.1)) (grind only (a.3, hit.2)) in
+    (z.0, a.4 ∙ x.2 ∙ eq ∙ z.1, z.2)
+end_single xs q t r n i h (inr (inr (inl hit))) src p k same pos kind =
+    let a = h src p k same pos kind in
+    let x = inside loop inspect body src p k a.0 a.1 xs i hit.0 same a.3 hit.1 in
+    let op = skip loop src p k a.0 a.1 in
+    let rest = decide c (is_line-end x.0) (fail p) op in
+    let test = select_eq c x.0 (a.0 ∷ []) (close a.1 one) rest in
+    let eq : inspect src p k a.0 a.1 x.0 ≡ rest = test ∙ (grind only (a.2, x.1, hit.2)) in
+    let z = failed p r (grind only (pos, hit.4)) in
+    (z.0, a.4 ∙ x.2 ∙ eq ∙ line x.0 (fail p) op hit.0 true x.1 hit.3 ∙ z.1, z.2)
+end_single xs q t r n i h (inr (inr (inr err))) src p k same pos kind =
+    let z = (consume xs q t n i (Err err.0) h err.2 src p k same pos kind).2 in
+    (z.0, z.1, err.1 ∙ z.2)

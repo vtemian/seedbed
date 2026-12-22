@@ -2408,6 +2408,46 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def scan_single(target):
+    module = "Rattle.seedbed_python.specs.SingleQuote"
+    invariant = target / "proofs/Invariants.antt"
+    old = "loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos;"
+    new = old[:-1] + " ×\n      WalkSingle now.source.now now.quote_at now.kind now.quote now.pos;"
+    invariant.write_text(f"from {module} use Walk as WalkSingle\n" + link.replace_once(invariant.read_text(), old, new))
+    args = ("source.now", "quote_at", "kind")
+    inputs = "known.args.source.now known.args.quote_at known.args.kind known.element-source.value"
+    step = """known.element-source-2.value, (grind default_tactic, known.element-source-2.is),
+        grind only known.if-byte-quote.is, grind only (known.if-is_line_end.is, known.is_line_end.ensures.model)"""
+    signature = "fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>"
+    paths(target, "lexer/string", "scan_single", signature, "SingleQuote", "Single", "end_single",
+          ("-then-byte-quote", "-then-is_line_end", "-in_err-pos"), args,
+          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.invariant.1"),
+          evidence={
+              "-then-byte-quote": """(inr (inl ((grind default_tactic, grind default_tactic),
+        grind default_tactic, refl)))""",
+              "-then-is_line_end": f"""(inr (inr (inl ({step}, grind default_tactic))))""",
+              "-in_err-pos": f"""(inr (inr (inr (known.in_err-pos.field-0, refl, ({step},
+        grind only (known.in_err-pos.is, known.skip_character-pos.ensures.model))))))""",
+              "": "(inl (grind default_tactic, grind default_tactic))",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_single, more_single\n{needs}")
+    for ending, proof in (
+        ("init", f"""begin_single {inputs} known.pos.result
+        (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""),
+        ("preserved", f"""more_single {inputs} known.loop-pos.pos known.in_ok-pos.field-0
+        known.loop-pos.invariant.1 ({step}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""),
+    ):
+        goal = f"lexer-string-scan_single-loop-pos-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = (grind default_tactic, {proof})
+"""
+    lib.write_text(text)
+
+
 def string_characters(target):
     file = "lexer/string"
     signature = "pub(crate) fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<usize, LexError>"
@@ -2697,7 +2737,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
-               "StringCharacter", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "StringCharacter", "StringLoop", "SingleQuote", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2859,6 +2899,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     field_changes(target)
     closing(target)
     string_characters(target)
+    scan_single(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)
