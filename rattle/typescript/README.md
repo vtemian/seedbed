@@ -371,10 +371,19 @@ The binary at `a7aeb265` disagreed on 75.
 The 180 field cases combine declarations and initializers with five
 enclosing contexts, including a class expression inside a `for` initializer.
 The binary at `b6c32246` disagreed on 82.
-The 105 constructor and static block cases cover generic parameters,
+The original 105 constructor and static block cases cover generic parameters,
 malformed constructors, generator methods and the scope of `await`
 and `yield` inside and after static blocks. The binary at `2f21cf5d`
 disagreed on 56.
+The expanded constructor group tests 47 forms in three class contexts
+in both TS and TSX. Run `node oracle.mjs tree constructors ../bazel-bin/typescript/tree`
+to compare all 282 separately. On the verified binaries at `1ff86084`
+all token comparisons and all 204 trees and 78 first diagnostics matched.
+[ConstructorName](specs/ConstructorName.antt) requires a quoted name to
+[spell](specs/ConstructorText.antt) `constructor` after escapes and line
+continuations, with `(` as the next significant token. The cases include
+computed names, accessors, generic methods and fields. Changing the spelling
+or accepting a brace in place of the parenthesis broke verification.
 The 340 class header cases include every keyword as a possible name,
 the ambiguous `implements` prefix, anonymous generics, and computed
 names and decorators inside exported classes. The binary at `905c987f`

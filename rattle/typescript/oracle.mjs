@@ -121,6 +121,33 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'constructors') {
+      const constructorForms = [
+        'constructor() {}', 'constructor<T>() {}', 'constructor<T>(v: T);', 'constructor() : T {}',
+        '*constructor() {}', 'constructor(public x: T) {}', 'async constructor() {await;}',
+        'async constructor(x = await()) {}', 'constructor<T extends X>(x: T) {}',
+        'async constructor<T>() {await(x)}', 'constructor\n<T>() {}', 'private constructor<T>() {}',
+        'static constructor() {}', 'get constructor() {}', 'set constructor(x) {}', '[constructor]() {}',
+        '"constructor"() {}', "'constructor' /* gap */\n() {}", 'static "constructor"() {}',
+        '"con\\u0073tructor"() {}', '"con\\u{0073}tructor"() {}', '"c\\x6Fnstructor"() {}',
+        '"\\c\\on\\structor"() {}', '"c\\\r\nonstructor"() {}', '"constructor\\\u2029"() {}',
+        '"co\\nstructor"() {}', '"constructo\\r"() {}', '"construc\\tor"() {}',
+        '"constructor"?() {}', '*"constructor"() {}', '["constructor"]() {}',
+        '"constructor"<T>() {}', '"constructor" = 1;', 'get "constructor"() {}'
+      ]
+      const malformedConstructors = [
+        'constructor;', 'constructor', 'constructor: T;', 'constructor = 1;', 'constructor!;',
+        'constructor?() {}', 'constructor<T>;', 'constructor?;', 'private constructor: T;',
+        'constructor() x;', 'constructor<T>(', '"constructor"() x;', '"c\\x6Fnstructor"('
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        for (const [i, head] of ['class C { ', 'x = class { ', 'class C { x; '].entries()) {
+          constructorForms.forEach((v, j) => example('constructor-ok-' + i + '-' + j, head + v + ' }', 0, ext))
+          malformedConstructors.forEach((v, j) => example('constructor-bad-' + i + '-' + j, head + v + ' }', 1, ext))
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'jsx-generic-recovery') {
       const lists = ['', '<>', '<T>', '<T,>', '<T, U>', '<K<X>>', '<{y:T}>', '< (X) => Y >']
       const incomplete = ['<T U>', '<T, U V>', '<T +>', '<,>', '<+>', '<T', '<T,', '<X Y']
@@ -403,28 +430,6 @@ function generatedFixtures(test, recovery = false) {
       fields.forEach((v, j) => example('field-' + i + '-' + j, head + v + tail, 0))
       badFields.forEach((v, j) => example('field-error-' + i + '-' + j, head + v + tail, 1))
     })
-    const constructorForms = [
-      'constructor() {}', 'constructor<T>() {}', 'constructor<T>(v: T);', 'constructor() : T {}',
-      '*constructor() {}', 'constructor(public x: T) {}', 'async constructor() {await;}',
-      'async constructor(x = await()) {}', 'constructor<T extends X>(x: T) {}',
-      'async constructor<T>() {await(x)}', 'constructor\n<T>() {}', 'private constructor<T>() {}',
-      'static constructor() {}', 'get constructor() {}', 'set constructor(x) {}', '[constructor]() {}',
-      '"constructor"() {}', "'constructor' /* gap */\n() {}", 'static "constructor"() {}',
-      '"con\\u0073tructor"() {}', '"con\\u{0073}tructor"() {}', '"c\\x6Fnstructor"() {}',
-      '"\\c\\on\\structor"() {}', '"c\\\r\nonstructor"() {}', '"constructor\\\u2029"() {}',
-      '"co\\nstructor"() {}', '"constructo\\r"() {}', '"construc\\tor"() {}',
-      '"constructor"?() {}', '*"constructor"() {}', '["constructor"]() {}',
-      '"constructor"<T>() {}', '"constructor" = 1;', 'get "constructor"() {}'
-    ]
-    const malformedConstructors = [
-      'constructor;', 'constructor', 'constructor: T;', 'constructor = 1;', 'constructor!;',
-      'constructor?() {}', 'constructor<T>;', 'constructor?;', 'private constructor: T;',
-      'constructor() x;', 'constructor<T>(', '"constructor"() x;', '"c\\x6Fnstructor"('
-    ]
-    for (const [i, head] of ['class C { ', 'x = class { ', 'class C { x; '].entries()) {
-      constructorForms.forEach((v, j) => example('constructor-ok-' + i + '-' + j, head + v + ' }', 0))
-      malformedConstructors.forEach((v, j) => example('constructor-bad-' + i + '-' + j, head + v + ' }', 1))
-    }
     for (const [i, head] of ['function', 'async function', 'function*', 'async function*'].entries()) {
       const prefix = head + ' f(){ class C { static { '
       const after = ' [await(x)](){} [yield(x)](){} } }'
@@ -2010,7 +2015,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
