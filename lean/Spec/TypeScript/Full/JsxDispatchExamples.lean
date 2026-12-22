@@ -22,4 +22,9 @@ example : (match parse " <A/><B/>" with
     | .fail (.syntaxError 1) => true
     | _ => false) = true := by decide +kernel
 
+example : commits "<A>=</A>" .jsxElement .jsx_child "text" := by decide +kernel
+example : commits "<><B/>=</>" .jsxFragment .jsx_child "text" := by decide +kernel
+example : commits "<A/>===x" .binaryExpression .jsx_element "tag" := by decide +kernel
+example : commits "<>=</>===x" .binaryExpression .jsx_fragment "fragment" := by decide +kernel
+
 end Spec.TypeScript.Full.JsxDispatchExamples

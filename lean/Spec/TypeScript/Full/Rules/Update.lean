@@ -32,7 +32,7 @@ def jsxRoot {r} : Body r Node :=
   .within (.jsx .expression) (.choice (.ref .jsx_fragment) (.ref .jsx_element))
 
 def jsxAhead : Body .update_expression Unit :=
-  .look (.seq (tok .less) (.choice (.name .normal .property) (tok .greater)))
+  .look (.seq (tok .less) (.choice (.name .normal .property) (.tok .jsxTag .greater)))
 
 def jsxUpdate : Body .update_expression Node :=
   .tag ⟨"jsx", by decide⟩ (.map (fun (_, root, _) => root)

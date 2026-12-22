@@ -40,12 +40,28 @@ theorem jsxOpeningHead_hit {l : Token} {name attrs : Node} {types : Option Delim
       split at look <;> grind
     exact parsed
 
+theorem jsxGreater_hit {r : Rule} {t : Token}
+    (hit : eval (owner := r) src call ctx pos (.tok .jsxTag .greater) = .hit t stop tr) :
+    scan src pos .jsxTag ctx.mode = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
+      tr = { tokens := [t] } := by
+  rw [eval] at hit
+  split at hit <;> grind
+
+theorem jsxRight_hit {r : Rule} {t : Token}
+    (hit : eval (owner := r) src call ctx pos jsxRight = .hit t stop tr) :
+    scan src pos .jsxTag ctx.mode = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
+      tr = { tokens := [t] } := by
+  obtain ⟨⟨_, _⟩, h, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨_, _, _, hv, ht, rfl⟩ := eval_seq_hit.mp h
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
+  exact jsxGreater_hit ht
+
 theorem jsxOpeningEnd_hit {selfClosing : Bool} {r : Token}
     (hit : eval src call ctx pos jsxOpeningEnd = .hit (selfClosing, r) stop tr) :
     stop = r.span.stop ∧ r.kind = .greater ∧
       if selfClosing then ∃ slash, scan src pos .normal ctx.mode = .ok slash ∧ slash.kind = .slash ∧
-        scan src slash.span.stop .normal ctx.mode = .ok r ∧ tr.tokens = [slash, r]
-      else scan src pos .normal ctx.mode = .ok r ∧ tr.tokens = [r] := by
+        scan src slash.span.stop .jsxTag ctx.mode = .ok r ∧ tr.tokens = [slash, r]
+      else scan src pos .jsxTag ctx.mode = .ok r ∧ tr.tokens = [r] := by
   rw [jsxOpeningEnd, eval] at hit
   split at hit
   · obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
@@ -53,12 +69,12 @@ theorem jsxOpeningEnd_hit {selfClosing : Bool} {r : Token}
     cases eq
     obtain ⟨_, _, _, hs, hr, rfl⟩ := eval_seq_hit.mp hp
     obtain ⟨first, hk, rfl, rfl⟩ := requiredRight_hit hs
-    obtain ⟨second, hg, rfl, rfl⟩ := requiredRight_hit hr
+    obtain ⟨second, hg, rfl, rfl⟩ := jsxRight_hit hr
     exact ⟨rfl, hg, slash, first, hk, second, rfl⟩
   · obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
     obtain ⟨_, hr, eq⟩ := eval_map_hit.mp hm
     cases eq
-    obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hr
+    obtain ⟨hs, hk, rfl, rfl⟩ := jsxGreater_hit hr
     exact ⟨rfl, hk, hs, rfl⟩
 
 theorem jsxOpeningElement_hit {n : Node}
