@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl,
+    eqb, cond, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.HexDriver use run, spill
+from Rattle.seedbed_typescript.specs.Escapes use fixed, Exact, exact
+from Rattle.seedbed_typescript.specs.Identifier use EscapeEnd, EscapeDigits, Escape, other, overflow, digits
+
+abbrev Result : List ℕ → ℕ → Type 0
+Result s i = (c w issue : ℕ) × Escape s i c w issue × i + w ≤ length s × ¬ (issue ≡ 2321)
+
+finish : (s : List ℕ) (i : ℕ) (mode : Bool) (j v : ℕ) → EscapeDigits s i mode j v →
+    (c w code : ℕ) × EscapeEnd s i mode j v c w code × i + w ≤ length s × ¬ (code ≡ 2321)
+finish s i false j v pre =
+    let cases : (j < i + 6) ⊎ (j ≡ i + 6) = grind only (pre.4) in
+    elim cases [
+      | inl short ↦ (0, 0, 0, grind only (short), grind only (pre.2, pre.3), grind)
+      | inr full ↦ (v, 6, 0, grind only (full), grind only (full, pre.3), grind)
+    ]
+finish s i true j v pre =
+    let cases : (j ≡ i + 3) ⊎ (i + 3 < j) = grind only (pre.2) in
+    elim cases [
+      | inl empty ↦ (0, 0, 0, grind only (empty), grind only (empty, pre.3), grind)
+      | inr more ↦
+          let close = eqb (get_or s j 0) 125 in
+          (v, cond close (j + 1) j - i, cond (eqb j (length s)) 1126 (cond close 0 1199),
+              grind only (more, with_elements), grind only (more, pre.3, with_elements), grind)
+    ]
+
+read : (s : List ℕ) (i : ℕ) → i ≤ length s → Result s i
+read s i lo =
+    let cases : (get_or s (i + 1) 0 ≡ 117) ⊎ ¬ (get_or s (i + 1) 0 ≡ 117) = grind in
+    elim cases [
+      | inr miss ↦ (0, 0, 0, other miss, grind only (lo), grind)
+      | inl unicode ↦
+          let braces = eqb (get_or s (i + 2) 0) 123 in
+          let start = cond braces (i + 3) (i + 2) in
+          let cap = cond braces (length s) (i + 6) in
+          let room : start ≤ length s = grind only (unicode, with_elements) in
+          let d = run s start cap room (grind only (room)) in
+          let range : (d.1 ≤ 1114111) ⊎ (1114111 < d.1) = grind in
+          elim range [
+            | inl low ↦
+                let pre : EscapeDigits s i braces d.0 d.1 =
+                    (unicode, refl, d.3, d.4, grind only (d.5), low, d.2) in
+                let r = finish s i braces d.0 d.1 pre in
+                (r.0, r.1, r.2, digits pre (λ lt more. d.6 (grind only (lt, more))) r.3, r.4, r.5)
+            | inr high ↦
+                let p = spill d.2 high in
+                let pre : EscapeDigits s i braces p.0 p.1 =
+                    (unicode, refl, (fixed p.3).0, grind only (p.6), grind only (p.5, d.5), p.4, p.3) in
+                (0, 0, 0, overflow pre (grind only (p.5, d.5)) p.6 p.7 p.8 p.9, grind only (lo), grind)
+          ]
+    ]
+
+pub total : (s : List ℕ) (i : ℕ) → i ≤ length s →
+    (c w code : ℕ) × Exact s i c w code × i + w ≤ length s × ¬ (code ≡ 2321)
+total s i room =
+    let r = read s i room in
+    (r.0, r.1, r.2, exact r.3, r.4, r.5)
