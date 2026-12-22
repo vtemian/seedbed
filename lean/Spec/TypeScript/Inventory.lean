@@ -24,6 +24,9 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | assignment_target | update_target | loop_target | operator_check | meta_check
+  | private_check | super_check | rest_pattern | spread_pattern | object_check
+  | variable_context
   | directives | strict_names | control_flow | labels | loop_head | switch | throw
   | variable_list | variable_binding | jsx_check | angle_check
   | terminator | automatic_semicolon | do_while_terminator | for_separator
@@ -449,6 +452,22 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .assignment_target => group 68 .both ["invalid", "optional"]
+  | .update_target => group 68 .both ["invalid", "optional"]
+  | .loop_target => group 68 .both ["invalid", "optional"]
+  | .operator_check => group 68 .both
+    ["coalescing", "optional_tag", "delete_operand", "delete_private"]
+  | .meta_check => group 68 .both ["wrong_name", "defer_call", "new_target"]
+  | .private_check => group 68 .both ["constructor", "outside_class", "position"]
+  | .super_check => group 68 .both ["computed", "call", "member", "base"]
+  | .rest_pattern => group 68 .both ["last", "comma", "renamed", "initializer"]
+  | .spread_pattern => group 68 .both
+    ["last_array", "last_object", "initializer", "nested", "target", "optional"]
+  | .object_check => group 68 .both
+    ["cover_default", "duplicate_data", "duplicate_method", "duplicate_accessor", "conflict",
+     "optional", "definite", "private_name", "bigint_name", "computed_comma"]
+  | .variable_context => group 68 .both
+    ["unblocked", "resource_modifiers", "await_using", "static_resource"]
   | .directives => group 67 .both ["non_simple_parameter", "directive_statement"]
   | .strict_names => group 67 .both
     ["reserved", "contextual", "restricted", "with_statement", "delete_identifier",

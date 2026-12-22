@@ -101,6 +101,9 @@ abbrev resultKind : Rule → ResultKind
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check
+  | .assignment_target | .update_target | .loop_target | .operator_check | .meta_check
+  | .private_check | .super_check | .rest_pattern | .spread_pattern | .object_check
+  | .variable_context
   | .directives | .strict_names | .control_flow | .labels | .loop_head | .switch | .throw
   | .variable_list | .variable_binding | .jsx_check | .angle_check => .check
   | .pragma | .reference_directive | .amd_directive
