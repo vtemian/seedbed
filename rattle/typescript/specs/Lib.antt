@@ -452,6 +452,7 @@ pub mod RegexDriver
 pub mod TemplateTokenDriver
 pub mod TemplateLoopDriver
 pub mod TemplateDriver
+pub mod ObjectDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
