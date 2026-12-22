@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use ℕ, ⊤, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌
+mod BlocksAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, Expect, issue
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More, Finish
+from Rattle.seedbed_typescript.specs.StatementRules cap use opening, append, closing, missing-open, missing-close, rejected, stalled
+from Rattle.seedbed_typescript.specs.Derivations cap use node, Run, prefix, block, statement
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Property, Linked, Fixed
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+pub data Tail (k : ℕ) (item : Property) (a : Parser) : Parser → Step → Parser → Type 0 where
+    stop : {p q b : Parser} {r : Step} → ¬ (More p) → Expect 20 p q r → Finish (mark a) k q b r → Tail k item a b r p
+    fail : {p b : Parser} {e : Diagnostic} → More p → item p b (Err e) → Tail k item a b (Err e) p
+    stuck : {p b : Parser} {e : Diagnostic} → More p → item p b (Ok tt) → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Tail k item a b (Err e) p
+    next : {p u b : Parser} {r : Step} → More p → item p u (Ok tt) → p.token.start < u.token.start →
+        Tail k item a b r u → Tail k item a b r p
+
+pub data Plan (k : ℕ) (item : Property) (a : Parser) : Parser → Step → Type 0 where
+    error : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Plan k item a b (Err e)
+    begin : {p b : Parser} {r : Step} → Expect 19 a p (Ok tt) → Tail k item a b r p → Plan k item a b r
+
+abbrev pub Prefix : Property → Parser → Parser → Type 0
+Prefix item a p = (k : ℕ) (b : Parser) (r : Step) → Tail k item a b r p → Plan k item a b r
+
+abbrev Item : Property
+Item = Linked (statement false)
+
+abbrev Agreed : Property
+Agreed = Fixed (statement false)
+
+pub rewind : {a p : Parser} → Run (prefix a p) → Prefix Item a p
+rewind (node (opening d) _) _ _ _ tail = begin d tail
+rewind (node (append _ more _ lt) children) k b r tail =
+    rewind (children _ (inl refl)) k b r (next more (children _ (inr refl)) lt tail)
+
+pub plan : {a b : Parser} {r : Step} → Linked block a b r → Plan 242 Item a b r
+plan (node (closing _ k d root) children) = rewind (children _ refl) 242 _ _ (stop (λ h. h.0 k) d root)
+plan (node (missing-open d) _) = error d
+plan (node (missing-close _ k d) children) = rewind (children _ refl) 242 _ _ (stop (λ h. h.1 k) d refl)
+plan (node (rejected _ more _) children) = rewind (children _ (inl refl)) 242 _ _ (fail more (children _ (inr refl)))
+plan (node (stalled _ more _ le e) children) =
+    rewind (children _ (inl refl)) 242 _ _ (stuck more (children _ (inr refl)) le e)
+
+finish : {k : ℕ} {a b c : Parser} {r s : Step} {p : Parser} →
+    Tail k Agreed a b r p → Tail k Item a c s p → b ≡ c × r ≡ s
+finish {r = r} {s = s} {p} (stop {q = q} _ x root) (stop {q = t} _ y target) =
+    grind only (terminal.expect 20 p q t r s x y, root, target)
+finish (stop end _ _) (fail more _) = absurd (end more)
+finish (stop end _ _) (stuck more _ _ _) = absurd (end more)
+finish (stop end _ _) (next more _ _ _) = absurd (end more)
+finish (fail more _) (stop end _ _) = absurd (end more)
+finish (stuck more _ _ _) (stop end _ _) = absurd (end more)
+finish (next more _ _ _) (stop end _ _) = absurd (end more)
+finish {c = c} {s = s} (fail _ x) (fail _ y) = x c s y
+finish {c = c} (fail _ x) (stuck _ y _ _) = absurd (grind only (x c (Ok tt) y))
+finish (fail _ x) (next {u = v} _ y _ _) = absurd (grind only (x v (Ok tt) y))
+finish {c = c} {s = s} (stuck _ x _ _) (fail _ y) = absurd (grind only (x c s y))
+finish {c = c} {s = s} (next _ x _ _) (fail _ y) = absurd (grind only (x c s y))
+finish {c = c} (stuck _ x _ e) (stuck _ y _ d) = grind only (x c (Ok tt) y, e, d)
+finish (stuck _ x le _) (next {u = v} _ y gt _) = absurd (grind only (x v (Ok tt) y, le, gt))
+finish {c = c} (next _ x gt _) (stuck _ y le _) = absurd (grind only (x c (Ok tt) y, le, gt))
+finish {c = c} {s = s} (next _ x _ xs) (next {u = v} _ y _ ys) =
+    finish {c = c} {s = s} xs (rw (x v (Ok tt) y).0 ys)
+
+pub compare : {k : ℕ} {a b c : Parser} {r s : Step} → Plan k Agreed a b r → Plan k Item a c s → b ≡ c × r ≡ s
+compare {a = a} {b} {c} {r} {s} (error x) (error y) = terminal.expect 19 a b c r s x y
+compare (error x) (begin y _) = absurd (x.0 y.0)
+compare (begin x _) (error y) = absurd (y.0 x.0)
+compare {a = a} {c = c} {s = s} (begin {p} x xs) (begin {p = q} y ys) =
+    finish {c = c} {s = s} xs (rw (terminal.expect 19 a p q (Ok tt) (Ok tt) x y).0 ys)
+
+pub determined : {a b : Parser} {r : Step} → Plan 242 Agreed a b r → Fixed block a b r
+determined h _ _ run = compare h (plan run)
+
+abbrev pub Statements : {a b : Parser} {r : Step} {p : Parser} → Tail 242 Item a b r p → Type 0
+Statements (stop _ _ _) = ⊤
+Statements (fail {p} {b} {e} _ _) = Agreed p b (Err e)
+Statements (stuck {p} {b} _ _ _ _) = Agreed p b (Ok tt)
+Statements (next {p} {u} _ _ _ rest) = Agreed p u (Ok tt) × Statements rest
+
+ready : {a b : Parser} {r : Step} {p : Parser} → (d : Tail 242 Item a b r p) → Statements d → Tail 242 Agreed a b r p
+ready (stop end d eq) _ = stop end d eq
+ready (fail more _) h = fail more h
+ready (stuck more _ le e) h = stuck more h le e
+ready (next more _ lt rest) h = next more h.0 lt (ready rest h.1)
+
+abbrev pub Required : {a b : Parser} {r : Step} → Plan 242 Item a b r → Type 0
+Required (error _) = ⊤
+Required (begin _ rest) = Statements rest
+
+pub resolve : {a b : Parser} {r : Step} → (d : Plan 242 Item a b r) → Required d → Fixed block a b r
+resolve (error e) _ = determined (error e)
+resolve (begin start rest) h = determined (begin start (ready rest h))
+
+abbrev pub Agreement : Property
+Agreement a b r = (d : Plan 242 Item a b r) × (Required d → Fixed block a b r)
+
+pub agrees : {a b : Parser} {r : Step} → Linked block a b r → Agreement a b r
+agrees run = (plan run, resolve (plan run))

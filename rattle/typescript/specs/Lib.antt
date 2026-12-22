@@ -128,10 +128,13 @@ pub mod SeparatedTypes
 pub mod UnionRules
 pub mod Unions
 pub mod TerminalProof
+pub mod FunctionalAt
 pub mod Functional
+pub mod SequenceAt
 pub mod SequenceProof
 pub mod PredictionProof
 pub mod DispatchProof
+pub mod BlocksAt
 pub mod BlockAgreement
 pub mod CommaProof
 pub mod PatternProof

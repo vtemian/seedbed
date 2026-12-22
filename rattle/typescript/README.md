@@ -861,6 +861,12 @@ shows that the check pass cannot change this result. The boundary test
 also accepts 256 balanced blocks.
 The proof of rejection allows arbitrary trailing bytes.
 
+[FunctionalAt](specs/FunctionalAt.antt) defines agreement with every run at a given cap.
+[SequenceAt](specs/SequenceAt.antt) and [BlocksAt](specs/BlocksAt.antt) reduce a disagreement to one
+between operands or statements at that same cap. Mixing arbitrary block runs with statement runs
+at 256 broke the block proof. Selecting the comma constructors through the fixed import still
+typechecked, so that import alone cannot test the budget of the operand relation.
+
 [Induction.agreement](specs/Induction.antt) combines local agreement
 proofs by structural induction on the runs in [Links](specs/Links.antt).
 `Visit` follows a required child of that exact derivation. In
