@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod PropertyRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Property, close, mark
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group, Assignment
+from Rattle.seedbed_typescript.specs.ItemRules cap use GroupCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, guarded, empty, operand
+
+abbrev pub Initializer : Parser → Parser → Step → Type 0
+Initializer a b r =
+    let equals = a.token.kind ≡ 64 in
+    (¬ equals → b ≡ a × r ≡ Ok tt) ×
+    (equals → (q : Parser) × Skip a q × Assignment q b r)
+
+pub data PropertyName (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} {r : Step} →
+        ¬ (a.token.kind ≡ 23) → Property a b r → PropertyName a b r
+    computed-error : {q b : Parser} {e : Diagnostic} →
+        Expect 23 a q (Ok tt) → Group 24 q b (Err e) → PropertyName a b (Err e)
+    computed : {q x b : Parser} →
+        Expect 23 a q (Ok tt) → Group 24 q x (Ok tt) →
+        b ≡ close (mark a) 168 x → PropertyName a b (Ok tt)
+
+abbrev pub InitCalls : {a b : Parser} {r : Step} → Initializer a b r → Calls
+InitCalls {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (operand (d.1 h).0 b r))
+
+abbrev pub NameCalls : {a b : Parser} {r : Step} → PropertyName a b r → Calls
+NameCalls (literal _ _) = empty
+NameCalls (computed-error _ group) = GroupCalls group
+NameCalls (computed _ group _) = GroupCalls group

@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, initialize, property-name
+from Rattle.seedbed_typescript.specs.Replay use Lift
+from Rattle.seedbed_typescript.specs.CallReplay use read, none, same, guard
+from Rattle.seedbed_typescript.specs.ExpressionReplay use assignment
+from Rattle.seedbed_typescript.specs.ItemReplay use group
+from Rattle.seedbed_typescript.specs.PropertyRules use Initializer, PropertyName, literal, computed-error, computed,
+    InitCalls, NameCalls
+
+pub init : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (initialize a b r)
+        (λ (d : Initializer lo a b r). Need (InitCalls lo {a = a} {b = b} {r = r} d))
+        (λ (d : Initializer hi a b r). Need (InitCalls hi {a = a} {b = b} {r = r} d))
+init {b = b} h d clear =
+    ((d.0, λ k. let x = d.1 k in (x.0, x.1, assignment {a = x.0} {b = b} h x.2)),
+        read (guard (λ _. same clear)))
+
+pub name : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (property-name a b r)
+        (λ (d : PropertyName lo a b r). Need (NameCalls lo d))
+        (λ (d : PropertyName hi a b r). Need (NameCalls hi d))
+name _ (literal test d) _ = (literal test d, read none)
+name h (computed-error start d) clear =
+    let moved = group h clear d in (computed-error start moved.0, read moved.1)
+name h (computed start d end) _ =
+    let moved = group h tt d in (computed start moved.0 end, read moved.1)

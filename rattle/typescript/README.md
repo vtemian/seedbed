@@ -642,6 +642,11 @@ the prefix on failure lost the rejected operand and broke replay.
 the flags and the recursive decorator calls. An empty call list for
 a successful modifier summary broke the proof.
 
+[PropertyReplay](specs/PropertyReplay.antt) covers `initialize` and
+`property-name`, including a computed name whose expression fails.
+An initializer only invokes the operand parser after `=`. Making this
+call unconditional broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

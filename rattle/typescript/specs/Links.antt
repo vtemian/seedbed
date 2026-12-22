@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use InitCalls, NameCalls
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use DecoratorCalls, DecoratorStep, ModifierPrefixCalls, ModifierCalls
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use SummaryCalls, ModifiedCalls
 pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use InfixCalls, FailureCalls
@@ -536,14 +537,6 @@ ListVariables {loop} (decl.item-error {p} {b} {e} pre _) =
     both (VariableSteps pre) (one (binding-variable (cond loop false true) p b (Err e)))
 ListVariables {loop} (decl.stalled {p} {x} pre _ _ _ _) =
     both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
-
-abbrev pub InitCalls : {a b : Parser} {r : Step} → sigs.Initializer a b r → Calls
-InitCalls {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (operand (d.1 h).0 b r))
-
-abbrev pub NameCalls : {a b : Parser} {r : Step} → sigs.PropertyName a b r → Calls
-NameCalls (sigs.literal _ _) = empty
-NameCalls (sigs.computed-error _ group) = GroupCalls group
-NameCalls (sigs.computed _ group _) = GroupCalls group
 
 abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
     methods.ClassField m k start opt a b r → Calls

@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use Initializer, PropertyName, literal, computed-error, computed
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use At, Decorator, decorator-depth, operand-error, decorated
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierWithConst, InMode, ModifierStep, flags, Noted
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierPrefix, begin, applied, EndModifiers, Modifiers
@@ -36,12 +37,6 @@ Start k =
 abbrev pub Stop : ℕ → Type 0
 Stop k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
 
-abbrev pub Initializer : Parser → Parser → Step → Type 0
-Initializer a b r =
-    let equals = a.token.kind ≡ 64 in
-    (¬ equals → b ≡ a × r ≡ Ok tt) ×
-    (equals → (q : Parser) × Skip a q × Assignment q b r)
-
 abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
 Forbidden p b e = let k = p.token.kind in
     (k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e)
@@ -70,15 +65,6 @@ ElementHead array a b r =
     (¬ (ElementStart array a.token.kind) → b ≡ a × r ≡ Err (issue a.token (cond array 1181 1180))) ×
     (omitted → b ≡ hole a × r ≡ Ok tt) ×
     (¬ omitted → r ≡ Ok tt → Root (mark a) 209 b)
-
-pub data PropertyName (a : Parser) : Parser → Step → Type 0 where
-    literal : {b : Parser} {r : Step} →
-        ¬ (a.token.kind ≡ 23) → Property a b r → PropertyName a b r
-    computed-error : {q b : Parser} {e : Diagnostic} →
-        Expect 23 a q (Ok tt) → Group 24 q b (Err e) → PropertyName a b (Err e)
-    computed : {q x b : Parser} →
-        Expect 23 a q (Ok tt) → Group 24 q x (Ok tt) →
-        b ≡ close (mark a) 168 x → PropertyName a b (Ok tt)
 
 abbrev pub arrayMode : Parser → Bool
 arrayMode a = eqb a.token.kind 23
