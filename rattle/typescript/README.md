@@ -30,6 +30,12 @@ of seven plus eight times its byte length. It proves stability for the raw
 and checked grammars at every greater budget. This is a sufficient bound
 in the specification. The executable still uses 256.
 
+[FileResult](specs/FileResult.antt) connects both public parser functions
+to that construction. Each result equals the corresponding ordinary
+answer exactly when the parser returns a tree or a diagnostic other than 2321.
+Equality holds unconditionally if the sufficient budget fits in 256.
+In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
+
 The nested view distinguishes
 ordered children, binary operand roles and the fields of top-level
 `for` statements. Other field roles remain open. Language coverage

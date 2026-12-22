@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_typescript.specs.Forest as forest };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
 ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
+ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
 ghost { use Rattle.seedbed_typescript.specs.VerdictProof as verdict };
 ghost { use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
@@ -110,6 +111,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures alternatives { agreement.Agreement program.Checked source.now tsx result }
     ensures exact { agreement.Exact program.Checked source.now tsx result }
     ensures stable { limits.AfterCheck source.now tsx result }
+    ensures settled { computed.AfterCheck source.now tsx result }
     ensures verdict { program.Verdict source.now tsx result }
     ensures correct { verdict.Correct source.now tsx result }
     ensures pipeline { pipeline.ForTokens source.now tsx result }

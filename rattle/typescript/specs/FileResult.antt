@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Err, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileRules use Parse, Checked
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileBudget use Grammar, Finite, Stable
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.StatementInduction use settled
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+
+abbrev pub Evaluation : Grammar → List ℕ → Bool → Type 0
+Evaluation spec s tsx = (out : Output) × (Clear out × Exact (Finite spec) s tsx out ×
+    ((hi : ℕ) → budget s ≤ hi → Exact (spec hi) s tsx out))
+
+pub parse : (s : List ℕ) (tsx : Bool) → Evaluation Parse s tsx
+parse s tsx = (settled (budget s) s tsx (grind)).0
+
+pub check : (s : List ℕ) (tsx : Bool) → Evaluation Checked s tsx
+check s tsx = (settled (budget s) s tsx (grind)).1
+
+abbrev pub Agrees : List ℕ → Output → Output → Type 0
+Agrees s result answer =
+    ((Clear result) ↔ (result ≡ answer)) ×
+    (budget s ≤ 256 → result ≡ answer) ×
+    ((e : Diagnostic) → result ≡ Err e → e.code ≡ 2321 → 256 < budget s)
+
+pub agrees : {spec : Grammar} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Stable spec s tsx out → (d : Evaluation spec s tsx) → Agrees s out d.0
+agrees {s = s} {out = out} h d =
+    let fits : budget s ≤ 256 → out ≡ d.0 = λ le. h.2 (budget s) le d.0 (d.1.0, (d.1.2 (budget s) (grind) d.0).0 refl) in
+    ((λ clear. (h.0 clear d.0).1 ((d.1.1 d.0).0 refl), λ eq. rw eq d.1.0),
+     fits, λ e err limit.
+        let cases : (256 < budget s) ⊎ (budget s ≤ 256) = grind only (limit) in
+        elim cases [
+          | inl larger ↦ larger
+          | inr le ↦ absurd (refusal {e = e} d.1.0 (grind only (err, fits le)) limit)
+        ])
+
+abbrev pub Raw : List ℕ → Bool → Output → Type 0
+Raw s tsx out = Agrees s out (parse s tsx).0
+
+abbrev pub AfterCheck : List ℕ → Bool → Output → Type 0
+AfterCheck s tsx out = Agrees s out (check s tsx).0
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Stable Parse s tsx out → Raw s tsx out
+raw {s} {tsx} h = agrees {spec = Parse} h (parse s tsx)
+
+pub after-check : {s : List ℕ} {tsx : Bool} {out : Output} → Stable Checked s tsx out → AfterCheck s tsx out
+after-check {s} {tsx} h = agrees {spec = Checked} h (check s tsx)
