@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { discover, requirements } from './witnesses.mjs'
+import { collect, discover, requirements } from './witnesses.mjs'
 
 const owners = new Map(readFileSync(new URL('../../crates/seedbed_typescript/grammar/manifest.tsv',
   import.meta.url), 'utf8').trimEnd().split('\n').slice(1).map(row => {
@@ -27,7 +27,7 @@ function group(id) {
 function candidates(inputs, needed) {
   const rows = []
   for (const { ext, text, marks } of inputs) {
-    if (!marks || /[ \t]$/m.test(text) || /\n\s*\n$/.test(text)) continue
+    if (!marks || /^[ \t]* \t|[ \t]$/m.test(text) || /\n\s*\n$/.test(text)) continue
     const mode = ext === 'tsx' ? 'tsx' : 'ts'
     const hits = new Map()
     for (const mark of marks) {
@@ -85,7 +85,8 @@ function writeSuite(directory, files) {
 if (import.meta.main) {
   const [, , directory, pool] = process.argv
   const inputs = pool ? JSON.parse(readFileSync(pool, 'utf8')) : discover()
-  const { files, missing } = select(inputs)
+  const whitespace = collect([['tsx', '<A>\n\t <B/>\n</A>;']])
+  const { files, missing } = select([...inputs, ...whitespace])
   console.log(JSON.stringify({ files: files.length, missing }))
   if (directory) {
     assert.deepEqual(missing, [], 'Missing committed alternatives')
