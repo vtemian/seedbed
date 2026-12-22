@@ -78,7 +78,11 @@ theorem importTypeAttributes_hit (strict : ctx.flags.typeProbe = false)
   obtain ⟨hf, valid⟩ := eval_validate_hit.mp hv
   obtain ⟨hkw, rfl, rfl⟩ := peek_hit_iff.mp hf
   obtain ⟨p, first, last, hargs, hcomma, rfl⟩ := eval_seq_hit.mp ht
+  have keyword : kw.kind = .kwWith ∨ kw.kind = .kwAssert := by
+    by_cases h : kw.kind = .kwWith
+    · exact .inl h
+    · exact .inr (by simpa [h] using valid)
   exact ⟨comma, left, kw, p, trailing, q, right, first, last, hs, hk, hls, hlk, hkw,
-    by simpa using valid, hargs, hcomma, hrs, hrk, rfl, by simp [Derivation.append]⟩
+    keyword, hargs, hcomma, hrs, hrk, rfl, by simp [Derivation.append]⟩
 
 end Spec.TypeScript.Full
