@@ -103,3 +103,32 @@ def spans(target, paths):
     paths(target, "parser/expression", "finish_compare", compare, "SpanActions", "Compare", "finish_compare_model",
           tuple(k for k in facts if k), ("state.old", "state.new", "left", "ops.now", "comparators.now", "span"),
           evidence=facts)
+
+
+def arguments(target, paths):
+    pair = "pub(super) fn name_default_pair(arg: NodeId, value: Option<NodeId>) -> NameDefaultPair"
+    slash = """pub(super) fn slash_with_default(
+    plain_names: Vec<NodeId>,
+    names_with_defaults: Vec<NameDefaultPair>,
+) -> SlashWithDefault"""
+    star = """pub(super) fn star_etc(
+    vararg: Option<NodeId>,
+    kwonlyargs: Vec<NameDefaultPair>,
+    kwarg: Option<NodeId>,
+) -> StarEtc"""
+    parts = "pub(super) fn empty_parts() -> ArgumentParts"
+    empty = "fn empty_pairs() -> (Vec<Option<NodeId>>, Vec<NodeId>)"
+    pattern = "fn no_arguments() -> ClassArguments"
+    definition = "fn class_arguments_of(arguments: (Vec<NodeId>, Vec<NodeId>)) -> ClassArguments"
+    for module, name, signature, model, args in (
+        ("action", "name_default_pair", pair, "Pair", ("arg", "value")),
+        ("action", "slash_with_default", slash, "Slash", ("plain_names", "names_with_defaults")),
+        ("action", "star_etc", star, "Star", ("vararg", "kwonlyargs", "kwarg")),
+        ("action", "empty_parts", parts, "Parts", ()),
+        ("pattern", "empty_pairs", empty, "Empty", ()),
+        ("pattern", "no_arguments", pattern, "Pattern", ()),
+        ("definition", "class_arguments_of", definition, "Class", ("arguments",)),
+    ):
+        witness = ("empty_pairs.result", "empty_pairs.ensures.model") if name == "no_arguments" else ()
+        paths(target, f"parser/{module}", name, signature, "ArgumentValues", model, name + "_model", (), args,
+              witnesses=witness)

@@ -2790,6 +2790,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertEqual(proof.count("known.finish_solid.ensures.model"), 1)
 
+    def test_argument_records_keep_vectors_optionals_and_both_class_types(self):
+        names = ("parser/action", "parser/pattern", "parser/definition")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_actions.arguments(self.root, native_model.paths)
+        for name in names:
+            path = f"src/{name}.rt"
+            self.assertEqual(port_runtime.erase(name, (native_model.link.RATTLE / path).read_text()).split(),
+                             port_runtime.erase(name, (self.root / path).read_text()).split())
+        actions = self.source.read_text()
+        self.assertIn("argumentvalues.Pair arg value result", actions)
+        self.assertIn("argumentvalues.Slash plain_names names_with_defaults result", actions)
+        self.assertIn("argumentvalues.Star vararg kwonlyargs kwarg result", actions)
+        self.assertIn("argumentvalues.Parts result", actions)
+        patterns = (self.root / "src/parser/pattern.rt").read_text()
+        self.assertIn("argumentvalues.Pattern result", patterns)
+        self.assertIn("argumentvalues.Empty result", patterns)
+        self.assertIn("known.empty_pairs.result known.empty_pairs.ensures.model", self.lib.read_text())
+        self.assertIn("argumentvalues.Class arguments result", (self.root / "src/parser/definition.rt").read_text())
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()

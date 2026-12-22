@@ -2033,6 +2033,13 @@ body, decorators and type parameters before computing the solid range.
 buffers in the arena and uses the ordinary range. Both comparisons preserve the
 entire parser state on success and on allocation failure.
 
+`linked/ArgumentValues.antt` compares the parameter records built by
+`name_default_pair`, `slash_with_default`, `star_etc` and `empty_parts`.
+It also checks both forms of `ClassArguments`. A class declaration
+keeps the incoming vectors of bases and keywords. The empty class
+pattern calls `empty_pairs` for its two keyword vectors and creates
+a separate empty vector for its positional patterns.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other
