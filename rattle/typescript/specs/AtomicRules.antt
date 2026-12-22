@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from RattleGenerated.Prelude use inl, inr
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, Template, enter, depth-limit, last
 use Rattle.seedbed_typescript.specs.Grammar as gram
+from Rattle.seedbed_typescript.specs.TemplateChildren use Components, spans, calls
 from Rattle.seedbed_typescript.specs.Budget cap use Frame
 from Rattle.seedbed_typescript.specs.Roots use Builds
 use Rattle.seedbed_typescript.specs.Prediction as predict
@@ -54,17 +55,15 @@ abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
 ObjectCalls (inl d) = MappedCalls d.1
 ObjectCalls (inr d) = TypeBodyCalls d.2
 
+abbrev pub types : Components Entry
+types a b r _ = one (typed true a b r)
+
 abbrev pub TypeSpanCalls : {a p : Parser} → gram.TemplatePrefix Entry 205 false a p → Calls
-TypeSpanCalls (gram.template-head _ _) = empty
-TypeSpanCalls (gram.template-more {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
+TypeSpanCalls d = spans types d
 
 abbrev pub TypeTemplateCalls : {m : Mark} {a b : Parser} {r : Step} →
     Template Entry 205 false 204 m a b r → Calls
-TypeTemplateCalls (gram.template-simple _ _ _) = empty
-TypeTemplateCalls (gram.template-error {p} {b} {e} pre _) = both (TypeSpanCalls pre) (one (typed true p b (Err e)))
-TypeTemplateCalls (gram.template-brace {p} {b} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p b (Ok tt)))
-TypeTemplateCalls (gram.template-stalled {p} {x} pre _ _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
-TypeTemplateCalls (gram.template-tail {p} {x} pre _ _ _) = both (TypeSpanCalls pre) (one (typed true p x (Ok tt)))
+TypeTemplateCalls d = calls types d
 
 abbrev pub Question : Parser → Type 0
 Question a = (a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61)

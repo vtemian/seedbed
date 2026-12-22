@@ -1,0 +1,24 @@
+from RattleGenerated.Prelude use ℕ, Bool
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, TemplatePrefix, Template, template-head, template-more,
+    template-simple, template-error, template-brace, template-stalled, template-tail
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty
+
+abbrev pub Child : Type 1
+Child = Parser → Parser → Step → Type 0
+
+abbrev pub Components : Child → Type 1
+Components child = (a b : Parser) (r : Step) → child a b r → Calls
+
+abbrev pub spans : {child : Child} {kind : ℕ} {tagged : Bool} {a p : Parser} →
+    Components child → TemplatePrefix child kind tagged a p → Calls
+spans collect (template-head _ _) = empty
+spans collect (template-more pre d _ _) = both (spans collect pre) (collect _ _ _ d)
+
+abbrev pub calls : {child : Child} {kind : ℕ} {tagged : Bool} {root : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    Components child → Template child kind tagged root m a b r → Calls
+calls _ (template-simple _ _ _) = empty
+calls collect (template-error pre d) = both (spans collect pre) (collect _ _ _ d)
+calls collect (template-brace pre d _ _) = both (spans collect pre) (collect _ _ _ d)
+calls collect (template-stalled pre d _ _ _) = both (spans collect pre) (collect _ _ _ d)
+calls collect (template-tail pre d _ _) = both (spans collect pre) (collect _ _ _ d)

@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌
 mod TemplateRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Template, mark
-from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, seq
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, seq
+from Rattle.seedbed_typescript.specs.TemplateChildren use Components, spans, calls
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
 
@@ -13,19 +14,12 @@ Substituted a b r =
 abbrev pub SubstitutionCalls : {a b : Parser} {r : Step} → Substituted a b r → Calls
 SubstitutionCalls {a} {b} {r} d = one (seq true (record a { no_in = false }) d.0 r)
 
+abbrev pub values : Components Substituted
+values a b r d = SubstitutionCalls {a = a} {b = b} {r = r} d
+
 abbrev pub SpanCalls : {tagged : Bool} {a p : Parser} → gram.TemplatePrefix Substituted 240 tagged a p → Calls
-SpanCalls (gram.template-head _ _) = empty
-SpanCalls (gram.template-more {p} {x} pre d _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
+SpanCalls d = spans values d
 
 abbrev pub TemplateCalls : {tagged : Bool} {a b : Parser} {r : Step} →
     Template Substituted 240 tagged 229 (mark a) a b r → Calls
-TemplateCalls (gram.template-simple _ _ _) = empty
-TemplateCalls (gram.template-error {p} {b} {e} pre d) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = b} {r = Err e} d)
-TemplateCalls (gram.template-brace {p} {b} pre d _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = b} {r = Ok tt} d)
-TemplateCalls (gram.template-stalled {p} {x} pre d _ _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
-TemplateCalls (gram.template-tail {p} {x} pre d _ _) =
-    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
+TemplateCalls d = calls values d

@@ -67,6 +67,7 @@ pub mod CallReplay
 pub mod PredictionReplay
 pub mod ExpressionRules
 pub mod ExpressionReplay
+pub mod TemplateChildren
 pub mod TemplateRules
 pub mod TemplateReplay
 pub mod Expressions
