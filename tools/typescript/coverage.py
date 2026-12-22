@@ -27,7 +27,7 @@ PARSER_STAGES = {
     "full": frozenset({"full"}),
     "shared": frozenset({"initial", "full"}),
 }
-MODULES = {"lexical": "scanner", "check": "check", **dict.fromkeys(PARSER_STAGES, "parser")}
+MODULES = {"lexical": "scanner", "check": "check", "file": "parser", **dict.fromkeys(PARSER_STAGES, "parser")}
 
 
 @dataclass

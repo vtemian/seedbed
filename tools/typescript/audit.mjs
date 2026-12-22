@@ -36,7 +36,7 @@ export function readResultKinds(text) {
     assert.match(rule, /^[a-z][a-z0-9_]*$/)
     assert.ok(rule > previous, `Unsorted result at ${rule}`)
     previous = rule
-    assert.ok(parserResults.has(kind) || kind === 'lexical' || kind === 'check',
+    assert.ok(parserResults.has(kind) || ['lexical', 'check', 'file'].includes(kind),
       `Unknown result kind ${kind} for ${rule}`)
     results.set(rule, kind)
   }
@@ -106,7 +106,7 @@ export function audit(manifest, sources, anchors) {
         calls.push({ id, modes, edges: lists[i], grammar })
       }
     } else {
-      assert.ok(['pending', 'lexical', 'check'].includes(body), `Invalid body for ${id}`)
+      assert.ok(['pending', 'lexical', 'check', 'file'].includes(body), `Invalid body for ${id}`)
       assert.equal(edges, '-', `Unexpected edges for ${id}`)
     }
     if (phase !== 'pending') {
@@ -126,7 +126,8 @@ export function audit(manifest, sources, anchors) {
     assert.equal(modes, entry.modes, source)
     assert.equal(owner, entry.owner, source)
     if (entry.phase !== 'pending') {
-      assert.equal(compilerPhases.get(anchor.split('#')[0]), entry.phase, `Wrong phase for ${source}`)
+      const phase = entry.phase === 'file' ? 'parser' : entry.phase
+      assert.equal(compilerPhases.get(anchor.split('#')[0]), phase, `Wrong phase for ${source}`)
     }
     missing.delete(id)
   }

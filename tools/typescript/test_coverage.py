@@ -254,11 +254,36 @@ class ManifestTests(unittest.TestCase):
         current.pending["proofs"].remove(key)
         self.assertEqual(check(current, completed(current, ledger, functions | {self.line})), [])
 
+    def test_file_body_uses_unqualified_parser_obligations(self) -> None:
+        key = "reference_directive.path"
+        function = "seedbed_typescript.parser.directives.parse_reference_directive"
+        current = snapshot({
+            **self.files, "manifest.tsv": self.files["manifest.tsv"] + f"{key}\tts,tsx\t59\tfile\t-\n",
+        })
+        self.assertEqual(current.specified[key], "parser")
+        self.assertNotIn(key, current.parser_stages)
+        done = completed(current, self.ledger, {self.line})
+        for stage in ("functions", "proofs"):
+            current.pending[stage].append(key)
+        self.assertEqual(check(current, done), [])
+        for stage in ("functions", "proofs"):
+            current.pending[stage].append(f"full/{key}")
+            self.assertEqual(check(current, done), [f"Unknown or completed {stage} entry full/{key}"])
+            current.pending[stage].pop()
+        for stage in ("functions", "proofs"):
+            current.pending[stage].remove(key)
+        registry = f"id\tfunction\n{key}\t{function}\n"
+        functions = implemented(registry, {function}, specified=current.specified)
+        proof = f"reference_directive\t{function}_spec\tProofs.TypeScript.Parser.Directives\t"
+        ledger = self.ledger + proof + "seedbed_typescript.coverage.parse_reference_directive\n"
+        self.assertEqual(check(current, completed(current, ledger, functions | {self.line})), [])
+
     def test_wrong_phase_cannot_claim_implementation_or_proof(self) -> None:
         for body, module, prefix in [
             ("check", "parser", "parse"), ("check", "scanner", "scan"),
             ("initial", "check", "check"), ("lexical", "check", "check"),
             ("full", "scanner", "scan"), ("shared", "check", "check"),
+            ("file", "scanner", "scan"), ("file", "check", "check"),
         ]:
             manifest = f"id\tmodes\towner\tbody\tedges\nlabels.name\ttsx\t70\t{body}\t-\n"
             files = {"manifest.tsv": manifest, "sources.tsv": "source\tid\n"}

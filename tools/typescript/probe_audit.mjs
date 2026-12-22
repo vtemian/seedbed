@@ -40,6 +40,16 @@ assert.throws(() => check(manifest.replace('-', 'normal.identifier'), row), /Une
 assert.throws(() => check(lexical.replace('-', 'normal.identifier'), lineSource), /Unexpected edges/)
 
 const initial = edges => manifest.replace('pending\t-', `initial\t${edges}`)
+const directive = manifest.replace('file.elements', 'pragma.reference').replace('pending', 'file')
+const directiveSource = row.replace('file.elements', 'pragma.reference')
+  .replace('parseSourceFileWorker', 'extractPragmas')
+assert.deepEqual(check(directive, directiveSource), { rules: 1, alternatives: 1 })
+assert.throws(() => check(directive.replace('-', 'normal.identifier'), directiveSource), /Unexpected edges/)
+assert.throws(() => check(initial('pragma') + directive.split('\n')[1] + '\n', row + directiveSource),
+  /Missing ts body/)
+assert.throws(() => check(initial('normal.identifier') + 'file.pragma\tts,tsx\t59\tfile\t-\n', row),
+  /Mixed phases/)
+
 const checkId = 'duplicate_jsx_attribute.repeated_name'
 const checkRow = `${checkId}\ttsx\t70\tcheck\t-\n`
 const checked = manifest.split('\n')[0] + '\n' + checkRow
@@ -53,11 +63,12 @@ for (const [anchor, expected, id] of [
   ['checker.ts#checkGrammarJsxElement', 'check', checkId],
 ]) {
   const source = row.replace('parser.ts#parseSourceFileWorker', anchor).replace('file.elements', id)
-  for (const phase of ['pending', 'lexical', 'initial', 'check']) {
+  for (const phase of ['pending', 'lexical', 'initial', 'check', 'file']) {
     const body = phase === 'initial' ? initial('normal.identifier') : manifest.replace('pending', phase)
     const run = () => check(body.replace('file.elements', id), source)
-    if (phase === 'pending' || phase === expected) assert.deepEqual(run(), { rules: 1, alternatives: 1 })
-    else assert.throws(run, /Wrong phase/)
+    if (phase === 'pending' || phase === expected || (phase === 'file' && expected === 'initial')) {
+      assert.deepEqual(run(), { rules: 1, alternatives: 1 })
+    } else assert.throws(run, /Wrong phase/)
   }
 }
 assert.throws(() => check(checked + initial('duplicate_jsx_attribute').split('\n')[1] + '\n', row + checker),
@@ -71,16 +82,17 @@ const resultManifest = checked +
   'file.other\tts,tsx\t18\tpending\t-\n' +
   'file2.elements\tts,tsx\t18\tpending\t-\n' +
   'file_tail.elements\tts,tsx\t18\tpending\t-\n' +
-  'line_terminator_sequence.lf\tts,tsx\t7\tlexical\t-\n'
+  'line_terminator_sequence.lf\tts,tsx\t7\tlexical\t-\n' + directive.split('\n')[1] + '\n'
 const results = resultHeader + 'duplicate_jsx_attribute\tcheck\nfile\tnode\n' +
-  'file2\titems\nfile_tail\tdelimited\nline_terminator_sequence\tlexical\n'
+  'file2\titems\nfile_tail\tdelimited\nline_terminator_sequence\tlexical\npragma\tfile\n'
 const verify = text => auditResults(resultManifest, text)
 verify(results)
 const parserKinds = ['node', 'items', 'delimited', 'terminator', 'access', 'chain']
-for (const kind of ['lexical', 'check', ...parserKinds]) {
+for (const kind of ['lexical', 'check', 'file', ...parserKinds]) {
   const parser = parserKinds.includes(kind)
   for (const [current, valid] of [
     ['node', parser], ['items', true], ['lexical', kind === 'lexical'], ['check', kind === 'check'],
+    ['file', kind === 'file'],
   ]) {
     const run = () => verify(results.replace('\t' + current + '\n', '\t' + kind + '\n'))
     if (valid) run()
@@ -130,7 +142,7 @@ for (const body of [full('normal.identifier'), shared('normal.identifier|normal.
   for (const kind of parserKinds) {
     auditResults(body, resultHeader + `file\t${kind}\n`)
   }
-  for (const kind of ['lexical', 'check']) {
+  for (const kind of ['lexical', 'check', 'file']) {
     assert.throws(() => auditResults(body, resultHeader + `file\t${kind}\n`), /Wrong result kind/)
   }
 }
