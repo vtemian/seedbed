@@ -2719,7 +2719,7 @@ class ImplementationLinks(unittest.TestCase):
         self.source.write_text(original)
         native_model.actions(self.root)
         linked = self.source.read_text()
-        for action in ("Add", "Finish"):
+        for action in ("Add", "Finish", "FinishSolid"):
             self.assertIn(f"actions.{action} state.old state.new kind start end result", linked)
         self.assertIn("actions.Ranged state.old state.new kind range result", linked)
         self.assertIn("actions.Literal state.old state.new literal unicode result", linked)
@@ -2731,6 +2731,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.node_range-range.ensures.model known.push.ensures.model", proof)
         self.assertEqual(proof.count("known.add_node-node.result known.add_node-node.ensures.model"), 2)
         self.assertIn("parser-action-finish-returns-in_err-node-clause-model-goal", proof)
+        self.assertIn("parser-action-finish_solid-returns-in_err-node-clause-model-goal", proof)
+        self.assertEqual(proof.count("known.start_offset.result known.last_solid_end.result known.borrow-push.new "
+                                     "known.push-node.result known.start_offset.ensures.model "
+                                     "known.last_solid_end.ensures.model known.push-node.ensures.model "
+                                     "known.end-state"), 2)
         self.assertEqual(port_runtime.erase("parser/action", original).split(),
                          port_runtime.erase("parser/action", linked).split())
 

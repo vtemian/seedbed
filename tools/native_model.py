@@ -580,6 +580,17 @@ def actions(target):
     finish = "pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId>"
     paths(target, "parser/action", "finish", finish, "Actions", "Finish", "finish_model", ("-in_err-node",), args,
           witnesses=("add_node-node.result", "add_node-node.ensures.model"))
+    solid = """pub(super) fn finish_solid(
+    state: &mut Parser,
+    kind: NodeKind,
+    start: usize,
+    end: usize,
+) -> Step<NodeId>"""
+    paths(target, "parser/action", "finish_solid", solid, "Actions", "FinishSolid", "finish_solid_model",
+          ("-in_err-node",), args,
+          witnesses=("start_offset.result", "last_solid_end.result", "borrow-push.new", "push-node.result",
+                     "start_offset.ensures.model", "last_solid_end.ensures.model", "push-node.ensures.model",
+                     "end-state"))
 
 
 def singletons(target):

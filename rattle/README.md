@@ -1995,6 +1995,11 @@ returned ID or error and the entire parser state. The proof of
 `finish` follows that result through `?`. A match has the new ID and
 the requested end position. An error keeps its original value.
 
+`finish_solid` builds the range directly from `start_offset` and
+`last_solid_end`. The latter skips trailing layout tokens for the node
+range. The returned hit still carries the original end position. The
+proof follows the arena update on both the match and the error path.
+
 The same insertion proof checks `add_with_range` for a caller-supplied
 range. `add_literal` uses the range of the literal itself. Its
 `Constant` node carries the literal and the optional Unicode marker
