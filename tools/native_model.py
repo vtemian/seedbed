@@ -2408,6 +2408,35 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_text(target):
+    signature = "pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Result<(), LexError>"
+    gates = (("closes", "lex_string_end"), ("opens_field", "open_field"), ("closes_spec", "close_field"))
+    evidence = {}
+    missed = []
+
+    def path(term):
+        for gate in reversed(missed):
+            term = f"inr ({gate},\n        {term})"
+        return f"({term})"
+
+    for test, call in gates:
+        gate = f"grind only (known.if-{test}.is, known.{test}.ensures.value)"
+        evidence[f"-then-{test}"] = path(f"inl ({gate}, known.{call}.ensures.model)")
+        missed.append(gate)
+    for suffix, result, after in (
+        ("-in_err-end", "err", "(known.end-state, refl)"),
+        ("-then-end-pos", "ok", "inl (grind default_tactic, known.end-state, refl)"),
+        ("", "ok", """inr (grind default_tactic,
+            grind only (known.emit.ensures.model, known.middle_kind.ensures.value), refl)"""),
+    ):
+        match = f"known.in_{result}-end"
+        evidence[suffix] = path(f"""(known.scan_text-end.result, known.scan_text-end.ensures.model,
+         {result.title()} {match}.field-0, {match}.is, {after})""")
+    paths(target, "lexer/interpolated_string", "lex_text", signature, "LexText", "Lex", "lex_text_model",
+          tuple(k for k in evidence if k), ("source.now", "state.old", "state.new", "context"),
+          recursive=True, evidence=evidence)
+
+
 def scan_text(target):
     module = "Rattle.seedbed_python.specs.TextScan"
     invariant = target / "proofs/Invariants.antt"
@@ -2930,6 +2959,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
+               "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -3102,6 +3132,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     skip_escape(target)
     text_characters(target)
     scan_text(target)
+    lex_text(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

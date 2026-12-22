@@ -1064,6 +1064,12 @@ next iteration. Stopping returns the current byte position. EOF
 reports the opening offset, and a failed character step propagates
 its own error.
 
+`linked/LexText.antt` proves that `lex_text` tests for the end of the
+string, a new field and the end of a format specification in that
+order. Otherwise it scans text, preserving the lexer on error or
+zero progress. A successful scan emits the f-string or t-string
+middle token up to the exact stop.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

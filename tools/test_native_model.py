@@ -1576,6 +1576,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_lex_text_checks_delimiters_in_order_before_scanning_a_middle_token(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.lex_text(self.root)
+        self.assertIn("lextext.Lex source.now state.old state.new context result", source.read_text())
+        proof = self.lib.read_text()
+        for path in ("-then-closes", "-then-opens_field", "-then-closes_spec", "-in_err-end", "-then-end-pos", ""):
+            self.assertIn(f"lex_text-returns{path}-clause-model known = lex_text_model", proof)
+        for child, count in (("closes", 6), ("opens_field", 5), ("closes_spec", 4), ("middle_kind", 1)):
+            self.assertEqual(proof.count(f"known.{child}.ensures.value"), count)
+        self.assertEqual(proof.count("known.scan_text-end.ensures.model"), 3)
+        for child in ("lex_string_end", "open_field", "close_field", "emit"):
+            self.assertIn(f"known.{child}.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_text_loop_tracks_both_components_and_preserves_every_exit(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()
