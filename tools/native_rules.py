@@ -12,7 +12,8 @@ RULES = {
     "ImportRule": ("parse_import_name", "parse_import_from", "parse_import_from_targets", "parse_import_from_as_name",
                    "parse_import_from_as_names", "parse-dotted-name", "parse-dotted_as_name", "parse-dotted_as_names"),
     "LambdaRule": ("parse-lambda-param", "parse-lambda-param_no_default", "parse-lambda-kwds"),
-    "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign", "parse_import_stmt"),
+    "StatementRule": ("parse-pass_stmt", "parse_break_stmt", "parse_continue_stmt", "parse-augassign", "parse_import_stmt",
+                      "parse_global_stmt", "parse_nonlocal_stmt"),
     "StringRule": ("parse-fstring-conversion",),
     "TargetRule": ("parse_t_lookahead",),
 }

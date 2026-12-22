@@ -1790,6 +1790,24 @@ def import_targets(target):
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def declarations(target):
+    child = """(grind default_tactic, λ _. inl (grind default_tactic,
+      (known.borrow-gathered_names.new, known.gathered_names.result,
+       known.gathered_names.ensures.model, {})))"""
+    evidence = {
+        "-in_err-descend": "(grind default_tactic)",
+        "-then-not-at": "(grind default_tactic, λ _. inr (grind default_tactic))",
+        "-in_err-gathered_names": child.format("grind only (known.in_err-gathered_names.is, known.end-state)"),
+        "-else-gathered_names": child.format("grind default_tactic"),
+        "": child.format("grind only (known.in_ok-gathered_names.is, known.in-Some.is, known.finish.ensures.model)"),
+    }
+    for kind in ("Global", "Nonlocal"):
+        function = f"parse_{kind.lower()}_stmt"
+        signature = pattern_signature(function).replace("source:", "_source:")
+        paths(target, "parser/statement", function, signature, "Declarations", kind, f"{kind.lower()}_model",
+              tuple(key for key in evidence if key), ("state.old", "state.new", "pos", "budget"), evidence=evidence)
+
+
 def gathered_names(target):
     child = """(λ _. (known.node_range-first.result, known.singleton_range.result,
     known.repeat_name-sequence.result, known.node_range-first.ensures.model,
@@ -2174,7 +2192,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "RepeatName", "GatherNames", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
+               "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
+               "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
@@ -2263,6 +2282,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     skip_dots(target)
     repeat_name(target)
     gathered_names(target)
+    declarations(target)
     named_import(target)
     relative_import(target)
     native_choices.attach(target, paths, pattern_signature, choice_evidence)

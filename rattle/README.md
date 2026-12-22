@@ -1463,10 +1463,11 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 32 arms in eight dispatch groups to the
+`tools/native_rules.py` links 34 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
-thirteen pattern rules, the three keyword statements, `augassign`,
+thirteen pattern rules, `pass_stmt`, `break_stmt`, `continue_stmt`,
+`global_stmt`, `nonlocal_stmt`, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_stmt`, `import_name`,
 `import_from`, `import_from_targets`,
 `import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
@@ -1474,7 +1475,7 @@ thirteen pattern rules, the three keyword statements, `augassign`,
 and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 32 rules through the public
+`linked/PublicRule.antt` follows the same 34 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes
@@ -1745,6 +1746,13 @@ through the loop and the identifier list insertion. A missing first
 name leaves the parser unchanged. A match returns the stored list and
 the loop's final cursor. If insertion fails, the proof compares both
 the error and the updated arena with the extracted result.
+
+`linked/Declarations.antt` checks `parse_global_stmt` and
+`parse_nonlocal_stmt` with the same proof. Each rule spends one unit
+of depth before looking for its keyword. A name list starts one token
+later. A successful list supplies the statement constructor's field
+and end position. The proof follows misses, allocation failures and
+the final node write through public `parse_rule`.
 
 `linked/Stopped.antt` follows the first iteration of the recursive
 statement loop. On a dedent or end marker with at least 65 units of

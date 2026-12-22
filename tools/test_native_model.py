@@ -239,7 +239,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 32)
+        self.assertEqual(count, 34)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -635,6 +635,24 @@ class ImplementationLinks(unittest.TestCase):
         for call in ("node_range-first", "singleton_range", "repeat_name-sequence", "push_identifiers-list"):
             self.assertEqual(proof.count(f"known.{call}.ensures.model"), 2)
         self.assertIn("known.in_err-list.is", proof)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
+    def test_global_and_nonlocal_handle_depth_miss_and_both_gathered_name_results(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.declarations(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for kind in ("Global", "Nonlocal"):
+            self.assertIn(f"ensures model {{ declarations.{kind} state.old state.new pos budget result }}", linked)
+            fn = f"parse_{kind.lower()}_stmt"
+            self.assertIn(fn, native_rules.RULES["StatementRule"])
+            for path in ("-in_err-descend", "-then-not-at", "-in_err-gathered_names", "-else-gathered_names", ""):
+                self.assertIn(f"{fn}-returns{path}-clause-model known = {kind.lower()}_model", proof)
+        self.assertEqual(proof.count("known.gathered_names.ensures.model"), 6)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
