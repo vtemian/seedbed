@@ -2330,6 +2330,14 @@ with the same separator proof. It handles callable types, inference with
 rollback and both arms of a conditional type. Reusing the true arm after
 the colon failed verification.
 
+[Cursor](specs/Cursor.antt) bounds the preceding end and current token and
+places EOF at the source length. A move preserves these bounds and the
+source length and never decreases the preceding end. The local lemmas
+cover ordinary transitions, bounded resets, splitting a shift and rescanning
+a greater-than operator. Extending an equals suffix by two bytes instead
+of one broke the rescan bound. These lemmas still need to be propagated
+through the recursive grammar.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
