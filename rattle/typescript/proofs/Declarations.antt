@@ -7,6 +7,7 @@ use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DeclarationKinds 256 as origins
 use Rattle.seedbed_typescript.specs.MemberFields 256 as members
+use Rattle.seedbed_typescript.specs.ClassFields 256 as class-fields
 from Rattle.seedbed_typescript.specs.Grammar use mark
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -308,6 +309,11 @@ pub parser-declaration-parse_class-returns-clause-derivation :
 parser-declaration-parse_class-returns-clause-derivation known =
     links.checked-class (classes.end-class {q = known.borrow-expect-3.new} known.loop-p.invariant.2.0 (grind) (grind) (grind))
         known.loop-p.invariant.2.1
+
+pub parser-declaration-parse_class-returns-clause-fields :
+    needs.parser-declaration-parse_class-returns-clause-fields-goal
+parser-declaration-parse_class-returns-clause-fields known =
+    class-fields.derive (parser-declaration-parse_class-returns-clause-derivation known).1
 
 pub parser-declaration-parse_class-loop-p-init :
     needs.parser-declaration-parse_class-loop-p-init-goal

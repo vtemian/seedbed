@@ -185,6 +185,15 @@ has parameter children followed by an optional annotation. Substituting
 type parameters for parameters or a colon for the equals sign failed
 verification.
 
+[MemberFields](specs/MemberFields.antt) covers every class member,
+including empty members and static blocks. [ClassFields](specs/ClassFields.antt)
+proves that class declarations and expressions emit the incoming modifiers,
+optional name, type parameters, heritage clauses and members in order.
+Each member begins at the next significant token after the opening brace
+or previous member. The closing brace ends the class span. Substituting
+a closing parenthesis or giving a static block a different kind broke
+verification.
+
 The paths do not yet descend through classes or function expressions.
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

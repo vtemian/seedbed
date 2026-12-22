@@ -47,7 +47,7 @@ heritage {b = b} (h.next-clause {m} {p = p} pre d _) next =
     compose prior.2 (finish m 299 p b prior.1 prior.3 d.2)
 heritage (h.end-clauses pre _) next = heritage pre next
 
-head : (cap : ℕ) (a q : Parser) → c.ClassHead cap a q → Grows a q
+pub head : (cap : ℕ) (a q : Parser) → c.ClassHead cap a q → Grows a q
 head _ a q d =
     let lead = skip a d.0 d.1.1 in
     elim d.2 [

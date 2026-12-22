@@ -536,6 +536,7 @@ pub mod MemberHead
 pub mod InitialFields
 pub mod PropertyFields
 pub mod MemberFields
+pub mod ClassFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
