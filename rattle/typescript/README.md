@@ -2231,6 +2231,12 @@ the local step for comma sequences. The left expression, comma leaf and right
 expression form a forest before the binary root closes it. Omitting the comma
 broke composition.
 
+[BinaryGrowth](specs/BinaryGrowth.antt) composes both operands across a
+rescanned operator. Removing its leaf broke the proof at the start of the
+right operand. [AssignmentGrowth](specs/AssignmentGrowth.antt) also covers
+both branches of a conditional, delegated yields and arrows. An arrow closes
+over the forest that starts before its signature.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

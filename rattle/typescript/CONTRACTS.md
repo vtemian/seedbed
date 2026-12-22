@@ -125,12 +125,15 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | Local step | Proof |
 | --- | --- |
 | `seq` | [SequenceGrowth.sequence](specs/SequenceGrowth.antt) |
+| `precedence` | [BinaryGrowth.binary](specs/BinaryGrowth.antt) |
+| `arrow` | [AssignmentGrowth.tail](specs/AssignmentGrowth.antt) |
+| `operand` | [AssignmentGrowth.assignment](specs/AssignmentGrowth.antt) |
 
-**Declared** 1 of 53
+**Declared** 4 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `precedence`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

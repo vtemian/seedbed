@@ -164,7 +164,7 @@ export function growth(names, load = read) {
     const body = load('specs/' + module + '.antt')
     for (const [, fn, signature] of body.matchAll(/^pub ([\w-]+) : ([^\n]+(?:\n +[^\n]+)*)/gm)) {
       if (!/\bGoalStep\b/.test(signature)) continue
-      const [, name, args] = /^\{cap : ℕ\}(?: \{[\w -]+ : [\w -]+\})* →\s+GoalStep cap \(([\w-]+) ([\w -]+)\)$/.exec(signature) || []
+      const [, name, args] = /^\{cap : ℕ\}(?: \{[\w -]+ : [\wℕ -]+\})* →\s+GoalStep cap \(([\w-]+) ([\w -]+)\)$/.exec(signature) || []
       if (!names.includes(name) || trivial.includes(name)) throw Error('Review growth step ' + module + '.' + fn)
       const vars = args.split(' ')
       const bound = [...signature.matchAll(/\{([\w -]+) : /g)].flatMap(([, group]) => group.split(' ')).slice(1)
