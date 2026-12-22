@@ -410,6 +410,7 @@ pub mod BindingElementDriver
 pub mod BindingDriver
 pub mod TypeDriver
 pub mod VariableDriver
+pub mod ReturnDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
