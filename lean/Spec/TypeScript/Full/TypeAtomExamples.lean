@@ -75,6 +75,23 @@ example : (match parse "keyof A[B][] & C" with
         [.intersectionType, .typeOperator, .arrayType, .indexedAccessType]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "typeof A.B<>" with
+    | .hit (.mk span .typeQuery (.child name (.optionalMany (some args) .nil)) _) 12 tr =>
+      span == ⟨0, 12⟩ && name.kind == .qualifiedName && name.span == ⟨7, 10⟩ &&
+      args.span == ⟨11, 11⟩ && args.values.isEmpty &&
+      tr.marks.filter (fun m => m.rule == .type_query) ==
+        [⟨.type_query, "name", 0, 10⟩, ⟨.type_query, "arguments", 10, 12⟩]
+    | _ => false) = true := by decide +kernel
+
+example : ["typeof A\n<T>", "typeof A << y"].all (fun text =>
+    match parse text with
+    | .hit (.mk _ .typeQuery (.child _ (.optionalMany none .nil)) _) 8 tr =>
+      tr.tokens.map Token.kind == [.kwTypeof, .identifier]
+    | _ => false) := by decide +kernel
+
+example : (match Initial.run grammar (Initial.ascii "typeof import('x')") 8 .type_query
+    (.root .ts) 0 with | .fail .miss => true | _ => false) = true := by decide +kernel
+
 private def errorAt (text : String) (pos : Nat) : Bool :=
   match parse text with
   | .fail (.syntaxError p) => p == pos
@@ -88,5 +105,6 @@ example : errorAt "A[(+1)]" 2 := by decide +kernel
 example : errorAt "A[T  " 5 := by decide +kernel
 example : errorAt "readonly u\\u006Eique symbol" 9 := by decide +kernel
 example : errorAt "keyof /*a*/ .X" 12 := by decide +kernel
+example : errorAt "typeof /*x*/ .X" 13 := by decide +kernel
 
 end Spec.TypeScript.Full.TypeAtomExamples

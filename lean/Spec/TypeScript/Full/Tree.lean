@@ -46,7 +46,7 @@ inductive Kind where
   | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType
-  | typeReference | qualifiedName
+  | typeReference | qualifiedName | typeQuery
   | unionType | intersectionType
   | arrayType | indexedAccessType | typeOperator
   | functionDeclaration | parameter
@@ -113,6 +113,7 @@ def Kind.layout : Kind → List Slot
   | .literalType => [.child "literal"]
   | .parenthesizedType => [.child "type"]
   | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
+  | .typeQuery => [.child "exprName", .optionalMany "typeArguments"]
   | .unionType | .intersectionType => [.many "types"]
   | .arrayType => [.child "elementType"]
   | .indexedAccessType => [.child "objectType", .child "indexType"]

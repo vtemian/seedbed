@@ -63,7 +63,8 @@ def primaryType : Body .primary_type Node :=
     (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
         (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
-          (.tag ⟨"reference", by decide⟩ reference))))
+          (.choice (.tag ⟨"query", by decide⟩ (.ref .type_query))
+            (.tag ⟨"reference", by decide⟩ reference)))))
 
 structure TypeBracket where
   index : Option Node

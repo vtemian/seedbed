@@ -2,7 +2,6 @@ concise_body.block
 conditional_type.extends
 infer_type.constraint
 infer_type.parameter
-primary_type.query
 property.getter
 property.method
 property.setter
@@ -11,5 +10,3 @@ type_parameter.constrained
 type_parameter.default
 type_parameter.expression
 type_parameter.modifiers
-type_query.arguments
-type_query.name

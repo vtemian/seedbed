@@ -618,6 +618,9 @@ assert.deepEqual(typeOperators.map(tokenName), ['kwKeyof', 'kwUnique', 'kwReadon
 assert.deepEqual(layouts.get('TypeOperator'), [
   ['operator', 'type'], [['operator', 'token'], ['type', 'child']],
 ])
+assert.deepEqual(layouts.get('TypeQuery'), [
+  ['exprName', 'typeArguments'], [['exprName', 'child'], ['typeArguments', 'optionalMany']],
+])
 assert.deepEqual(layouts.get('ArrayType'), [['elementType'], [['elementType', 'child']]])
 assert.deepEqual(layouts.get('IndexedAccessType'), [
   ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
@@ -629,6 +632,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
+  'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
   'postfix_type.array', 'postfix_type.indexed', 'mixedPostfix',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
@@ -738,15 +742,24 @@ function typeMarks(file, view, node, cover = () => {}) {
       cover(label)
     }
     mark('postfix_type.primary')
-    if (ts.isTypeReferenceNode(n)) {
-      mark('primary_type.reference')
-      const dot = n.getChildren(file).find(child => child.kind === k.DotToken)
-      const end = dot?.end ?? n.typeName.end
-      range('type_reference.entity', n.pos, end)
-      entity(n.typeName)
-      if (dot) range('entity_name.type_dot', n.typeName.end, dot.end)
+    if (ts.isTypeReferenceNode(n) || ts.isTypeQueryNode(n)) {
+      const query = ts.isTypeQueryNode(n)
+      const name = query ? n.exprName : n.typeName
+      const children = n.getChildren(file)
+      if (query) {
+        assert.deepEqual([children[0].kind, children[0].end], [k.TypeOfKeyword, name.pos], text)
+        if (!n.typeArguments) cover('queryAbsent')
+        else if (!n.typeArguments.length) cover('queryEmpty')
+        else if (n.typeArguments.some(arg => arg.typeArguments?.length)) cover('queryNested')
+      }
+      mark(query ? 'primary_type.query' : 'primary_type.reference')
+      const dot = children.find(child => child.kind === k.DotToken)
+      const end = dot?.end ?? name.end
+      range(query ? 'type_query.name' : 'type_reference.entity', n.pos, end)
+      entity(name)
+      if (dot) range('entity_name.type_dot', name.end, dot.end)
       if (n.typeArguments) {
-        range('type_reference.arguments', end, n.end)
+        range(query ? 'type_query.arguments' : 'type_reference.arguments', end, n.end)
         range('type_arguments.list', end, n.end)
         for (const arg of n.typeArguments) {
           range('type_argument.type', arg.pos, arg.end)

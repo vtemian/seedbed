@@ -9,6 +9,7 @@ import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.TypeArguments
 import Spec.TypeScript.Full.Rules.TypeAtoms
 import Spec.TypeScript.Full.Rules.TypeProbe
+import Spec.TypeScript.Full.Rules.TypeQuery
 import Spec.TypeScript.Full.Rules.TypeReference
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
@@ -57,6 +58,7 @@ def grammar : Grammar Value
   | .literal_type => some literalType
   | .parenthesized_type => some parenthesizedType
   | .type_reference => some typeReference
+  | .type_query => some typeQuery
   | .entity_name => some entityName
   | .qualified_name => some qualifiedName
   | .type_arguments => some typeArguments

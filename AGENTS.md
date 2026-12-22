@@ -150,13 +150,14 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions are defined only in the full specification. Constrained type parameters
 and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 265 alternatives.
+`Spec.TypeScript.Full.grammar` defines 268 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments, prefix type operators, array and indexed access types,
+qualified references, nested type arguments, prefix type operators, type queries,
+array and indexed access types,
 intersections, unions, angle assertions, `as`, `satisfies` and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
@@ -929,6 +930,15 @@ the trace ends with the name when the next token starts on a new line.
 `Node.reference_eq_iff` distinguishes a missing list from an empty one.
 `typeArguments_hit` locates both delimiters and the inner range, which
 ends before any trivia on the closing angle.
+
+`Full.typeQuery` reads `typeof` and an entity name. It attaches arguments
+only when an ordinary scan sees a single `<` on the same line. In
+`x as typeof A << y` the shift belongs to the expression. In `typeof A.B<>`
+the empty list belongs to the query. A terminal dot in `typeof A.<T>`
+belongs to the name mark and leaves the name node unchanged. A query
+stops before a line break followed by `<`. `typeQueryArguments_miss`
+proves both the shift and line break cases. The query guard leaves
+`typeof import(...)` for the pending import type production.
 
 `Full.typeStart` uses the same lookahead for a type argument and an
 index. Inside one or more opening parentheses the next token can also
