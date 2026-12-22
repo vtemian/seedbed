@@ -26,7 +26,7 @@ Pending braced = ⊥
 Pending flow = ⊥
 Pending jump = ⊥
 Pending evaluated = ⊥
-Pending iteration = ⊤
+Pending iteration = ⊥
 Pending selection = ⊤
 Pending handler = ⊥
 Pending declared = ⊤
@@ -47,7 +47,9 @@ supply _ _ _ _ _ braced k _ = absurd k
 supply n p le children other flow _ _ = inputs n (cost cap 4 p) (grind only (le)) children other
 supply n p le children other evaluated _ _ = inputs n (cost cap 2 p) (grind only (le)) children other
 supply n p le children other jump _ _ = (inputs n (cost cap 2 p) (grind only (le)) children other).0
-supply _ p le _ other iteration k cur = other.2 p iteration tt k cur le
+supply n p le children other iteration _ _ =
+    (inputs n (cost cap 5 p) le children other,
+     λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
 supply _ p le _ other selection k cur = other.2 p selection tt k cur le
 supply _ p le children other handler _ _ =
     (λ q ready lower. children.0 q ready (grind only (le, lower)),

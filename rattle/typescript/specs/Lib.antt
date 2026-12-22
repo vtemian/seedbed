@@ -388,6 +388,7 @@ pub mod StatementInduction
 pub mod HandlerDriver
 pub mod VariableListDriver
 pub mod LoopBoundary
+pub mod LoopDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

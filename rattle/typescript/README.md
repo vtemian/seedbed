@@ -2748,8 +2748,14 @@ ordinary statements and loop headers. It decides when a binding is omitted
 before `of` and restores the outer context on success. Allowing `in`
 while reading a loop binding failed verification.
 
+[LoopBoundary](specs/LoopBoundary.antt) constructs the initializer and
+handles the closing parenthesis and body. [LoopDriver](specs/LoopDriver.antt)
+constructs the classic header, `for in`, `for of` and `for await of`.
+Retaining the outer context in the initializer or using the `for of`
+root for `for in` broke verification.
+
 The conditional theorem `settled` now needs individual assignments,
-variable bindings and the cases listed in `Pending`. These are `for`,
+variable bindings and the cases listed in `Pending`. These are
 `switch`, declarations and imports. The statement and required-body calls below
 the current induction bound are available when proving those cases.
 This is a list of obligations at statement dispatch. Each one may require
