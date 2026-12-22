@@ -692,6 +692,8 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'return1110', 'return1260', 'return18016',
   'asserts_predicate.name', 'asserts_predicate.this', 'asserts_predicate.is', 'assertsOnly',
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
+  'primary_type.object', 'type_literal.braces', 'type_member_list.list', 'emptyObjectType',
+  'type_member.signature', 'type_member.modifiers', 'type_member.accessor', 'type_member.index', 'type_member.named',
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
   'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
   'tuple_element.named', 'named_tuple_member.rest', 'named_tuple_member.optional', 'named_tuple_member.name',
@@ -837,6 +839,14 @@ function typeGoals(file, root, mark = () => {}) {
   function visit(n, index, children) {
     if (splitTypeOpen(n, index, children)) goals.push('typeDelimiter')
     if (ts.isQualifiedName(n.parent) && n === n.parent.right) mark('property_access.name', n.pos, n.end)
+    if (ts.isComputedPropertyName(n)) {
+      mark('property_name.computed', n.pos, n.end)
+      mark('computed_name.brackets', n.pos, n.end)
+    }
+    if (ts.isPropertyAccessExpression(n.parent) && n === n.parent.name) {
+      mark('left_hand_side.property', n.parent.expression.end, n.end)
+      mark('property_access.name', n.pos, n.end)
+    }
     if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
     else if (ts.isJSDocNullableType(n) && n.postfix === false) {
       goals.push('typeDelimiter')
@@ -944,11 +954,36 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     memberTerminator(n, (initializer ?? type)?.end ?? start)
   }
+  function typeMembers(list, start, stop) {
+    assert.deepEqual([list.pos, list.end, list.hasTrailingComma], [start, stop, false], text)
+    range('type_member_list.list', start, stop)
+    for (const n of list) {
+      assert.equal(n.pos, start, text)
+      const mods = n.modifiers
+      if (mods) {
+        assert.deepEqual([mods.pos, mods.end, mods.hasTrailingComma], [start, mods.at(-1).end, false], text)
+        range('type_member.modifiers', start, mods.end)
+        range('modifier_list.keywords', start, mods.end)
+        for (const mod of mods) {
+          assert.ok(ts.isModifierKind(mod.kind), text)
+          assert.deepEqual([mod.pos, mod.flags], [start, n.flags], text)
+          range('modifier.' + ts.tokenToString(mod.kind), start, mod.end)
+          start = mod.end
+        }
+      }
+      const branch = ts.isAccessor(n) ? 'accessor' : ts.isIndexSignatureDeclaration(n) ? 'index' :
+        ts.isMethodSignature(n) || ts.isPropertySignature(n) ? 'named' : 'signature'
+      range('type_member.' + branch, start, n.end)
+      visit(n)
+      start = n.end
+    }
+    assert.equal(start, stop, text)
+  }
   function indexSignature(n) {
-    const [open, , close, delimiter] = n.getChildren(file)
+    const [open, , close, delimiter] = n.getChildren(file).slice(n.modifiers ? 1 : 0)
     assert.deepEqual([open.kind, close.kind], [k.OpenBracketToken, k.CloseBracketToken], text)
     assert.deepEqual([n.parameters.pos, n.parameters.end], [open.end, close.pos], text)
-    range('index_signature.brackets', n.pos, n.end)
+    range('index_signature.brackets', open.pos, n.end)
     range('index_parameters.brackets', open.pos, close.end)
     if (!n.parameters.length) cover('emptyIndex')
     if (n.parameters.some(p => p.questionToken)) cover('optionalIndex')
@@ -995,9 +1030,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   function visit(n) {
     if (ts.isAccessor(n)) {
       const getter = ts.isGetAccessorDeclaration(n)
-      const [keyword] = n.getChildren(file)
+      const keyword = n.getChildren(file)[n.modifiers ? 1 : 0]
       assert.deepEqual([keyword.kind, keyword.end], [getter ? k.GetKeyword : k.SetKeyword, n.name.pos], text)
-      range(getter ? 'accessor_signature.getter' : 'accessor_signature.setter', n.pos, n.end)
+      range(getter ? 'accessor_signature.getter' : 'accessor_signature.setter', keyword.pos, n.end)
       propertyName(n.name)
       return signatureTail(n, n.name.end, 'accessor')
     }
@@ -1149,6 +1184,12 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
         assert.equal(name.end, n.end, text)
         cover('assertsOnly')
       }
+    } else if (ts.isTypeLiteralNode(n)) {
+      atom('object', 'type_literal', 'braces')
+      const [open, , close] = n.getChildren(file)
+      assert.deepEqual([open.kind, close.kind], [k.OpenBraceToken, k.CloseBraceToken], text)
+      if (!n.members.length) cover('emptyObjectType')
+      typeMembers(n.members, open.end, close.pos)
     } else if (ts.isTupleTypeNode(n)) {
       atom('tuple', 'tuple_type', 'brackets')
       const [open, , close] = n.getChildren(file)
@@ -1379,7 +1420,15 @@ function parameterExpression(view, root, assignmentRoot = false) {
     }
     const update = ts.isPrefixUnaryExpression(n) && updateMarks.get(n.operator)
     mark(n, 'unary_expression.update', update ? update[0] : 'update_expression.operand')
-    const base = update ? n.operand : n
+    leftHandSide(update ? n.operand : n)
+  }
+  function leftHandSide(base) {
+    if (ts.isPropertyAccessExpression(base)) {
+      leftHandSide(base.expression)
+      expected.push(['left_hand_side.property', view.offset(base.expression.end), view.offset(base.end)])
+      mark(base.name, 'property_access.name', 'property_identifier.name')
+      return
+    }
     mark(base, 'left_hand_side.primary')
     if (ts.isIdentifier(base)) mark(base, 'primary_expression.name', 'identifier_reference.name')
     else if (ts.isParenthesizedExpression(base)) {

@@ -117,6 +117,7 @@ def grammar : Grammar Value
   | .accessor_signature => some accessorSignature
   | .type_member => some typeMember
   | .type_member_list => some typeMemberList
+  | .type_literal => some typeLiteral
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal

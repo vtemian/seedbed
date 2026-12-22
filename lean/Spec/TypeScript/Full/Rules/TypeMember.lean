@@ -4,7 +4,7 @@ import Spec.TypeScript.Full.Rules.NamedSignature
 
 namespace Spec.TypeScript.Full
 
-open Initial (Items opt)
+open Initial (Items opt tok)
 
 def modifiedSpan (mods : Items Node) (span : Span) : Span :=
   ⟨(mods.values.head?.map (·.span.start)).getD span.start, span.stop⟩
@@ -54,5 +54,11 @@ def typeMemberStep : Body .type_member_list Node :=
 def typeMemberList : Body .type_member_list (Items Node) :=
   .tag ⟨"list", by decide⟩ (.map (fun (start, members, stop) => ⟨⟨start, stop⟩, members, false⟩)
     (.seq .here (.seq (.many typeMemberStep) .here)))
+
+def typeLiteral : Body .type_literal Node :=
+  .tag ⟨"braces", by decide⟩ (.mapWithContext (fun ctx e =>
+    Node.inContext ctx e.span .typeLiteral (.many e.value .nil))
+    (.delimited (tok .leftBrace) (.ref .type_member_list)
+      (typeClose .rightBrace (requiredRight .rightBrace))))
 
 end Spec.TypeScript.Full
