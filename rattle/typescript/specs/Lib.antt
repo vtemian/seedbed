@@ -122,6 +122,7 @@ pub mod TailRules
 pub mod ChainRules
 pub mod HeritageRules
 pub mod Atoms
+pub mod ConstructorLetter
 pub mod MemberRules
 pub mod ClassRules
 pub mod Classes

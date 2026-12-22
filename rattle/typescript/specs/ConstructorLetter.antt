@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌+◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ◌*◌
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Quoted use Hex, Valid
+from Rattle.seedbed_typescript.specs.Tokens use line
+from Rattle.seedbed_typescript.specs.Identifier use Escape
+from Rattle.seedbed_typescript.specs.Escapes use unique as agrees
+from Rattle.seedbed_typescript.specs.EscapeDriver use total as unicode
+from Rattle.seedbed_typescript.specs.HexDriver use digit
+
+abbrev pub Join : ℕ
+Join = 1114112
+
+abbrev pub Identity : ℕ → Type 0
+Identity b = (b ≡ 99) ⊎ (b ≡ 111) ⊎ (b ≡ 115)
+
+abbrev pub Unicode : List ℕ → ℕ → ℕ → ℕ → Type 0
+Unicode s i c w = (v n code : ℕ) × Escape s i v n code ×
+    ((0 < n × code ≡ 0) → c ≡ v × w ≡ n) × (¬ (0 < n × code ≡ 0) → c ≡ 0 × w ≡ 1)
+
+abbrev pub Byte : List ℕ → ℕ → ℕ → ℕ → Type 0
+Byte s i c w = (h l : ℕ) × Hex (get_or s (i + 2) 0) h × Hex (get_or s (i + 3) 0) l ×
+    ((h < 16 × l < 16) → c ≡ h * 16 + l × w ≡ 4) ×
+    (¬ (h < 16 × l < 16) → c ≡ 0 × w ≡ 1)
+
+abbrev pub Letter : List ℕ → ℕ → ℕ → ℕ → Type 0
+Letter s i c w =
+    let b = get_or s i 0 in
+    let x = get_or s (i + 1) 0 in
+    let eol = line s (i + 1) in
+    (¬ (b ≡ 92) → c ≡ b × w ≡ 1) ×
+    (b ≡ 92 → 0 < eol → c ≡ Join × w ≡ 1 + eol) ×
+    (b ≡ 92 → eol ≡ 0 → x ≡ 117 → Unicode s i c w) ×
+    (b ≡ 92 → eol ≡ 0 → x ≡ 120 → Byte s i c w) ×
+    (b ≡ 92 → eol ≡ 0 → ¬ (x ≡ 117) → ¬ (x ≡ 120) →
+        w ≡ 2 × (Identity x → c ≡ x) × (¬ (Identity x) → c ≡ 0))
+
+pub unique : {s : List ℕ} {i c w v n : ℕ} →
+    Letter s i c w → Letter s i v n → c ≡ v × w ≡ n
+unique {s} {i} {c} {w} {v} {n} a b =
+    let slash = get_or s i 0 ≡ 92 in
+    let x = get_or s (i + 1) 0 in
+    let none = line s (i + 1) ≡ 0 in
+    let u : slash → none → x ≡ 117 → c ≡ v × w ≡ n = λ h j k.
+        let l = a.2 h j k in
+        let r = b.2 h j k in
+        grind only (agrees l.3 r.3, l.4, l.5, r.4, r.5) in
+    let hex : slash → none → x ≡ 120 → c ≡ v × w ≡ n = λ h j k.
+        let l = a.3 h j k in
+        let r = b.3 h j k in
+        grind only (l.2, l.3, r.2, r.3, l.4, l.5, r.4, r.5) in
+    grind only (a.0, b.0, a.1, b.1, u, hex, a.4, b.4)
+
+hex : (b : ℕ) → (d : ℕ) × Hex b d
+hex b =
+    let cases : Valid b ⊎ ¬ (Valid b) = grind in
+    elim cases [
+      | inl ok ↦ let x = digit b ok in (x.0, x.1)
+      | inr bad ↦ (16, grind only (bad))
+    ]
+
+pub total : (s : List ℕ) (i : ℕ) → i < length s →
+    (c w : ℕ) × Letter s i c w × 0 < w
+total s i room =
+    let b = get_or s i 0 in
+    let x = get_or s (i + 1) 0 in
+    let n = line s (i + 1) in
+    let cases : (x ≡ 117) ⊎ (x ≡ 120) ⊎ Identity x ⊎
+        (¬ (x ≡ 117) × ¬ (x ≡ 120) × ¬ (Identity x)) = grind in
+    let slash : b ≡ 92 ⊎ ¬ (b ≡ 92) = grind in
+    let more : n ≡ 0 ⊎ 0 < n = grind in
+    elim slash [
+      | inr raw ↦ (b, 1, grind only (raw), grind)
+      | inl hit ↦ elim more [
+          | inr join ↦ (Join, 1 + n, grind only (hit, join), grind)
+          | inl same ↦ elim cases [
+              | inl u ↦
+                  let d = unicode s i (grind only (room)) in
+                  let ok = 0 < d.1 × d.2 ≡ 0 in
+                  let test : ok ⊎ ¬ ok = grind in
+                  let make : (c w : ℕ) → Unicode s i c w → Letter s i c w = λ c w e. grind only (e, hit, same, u) in
+                  elim test [
+                    | inl good ↦ (d.0, d.1, make d.0 d.1 (d.0, d.1, d.2, d.3.0, grind, grind only (good)), good.0)
+                    | inr bad ↦ (0, 1, make 0 1 (d.0, d.1, d.2, d.3.0, grind only (bad), grind), grind)
+                  ]
+              | inr (inl byte) ↦
+                  let h = hex (get_or s (i + 2) 0) in
+                  let l = hex (get_or s (i + 3) 0) in
+                  let ok = h.0 < 16 × l.0 < 16 in
+                  let test : ok ⊎ ¬ ok = grind in
+                  let make : (c w : ℕ) → Byte s i c w → Letter s i c w = λ c w e. grind only (e, hit, same, byte) in
+                  let v = h.0 * 16 + l.0 in
+                  elim test [
+                    | inl good ↦ (v, 4, make v 4 (h.0, l.0, h.1, l.1, grind, grind only (good)), grind)
+                    | inr bad ↦ (0, 1, make 0 1 (h.0, l.0, h.1, l.1, grind only (bad), grind), grind)
+                  ]
+              | inr (inr (inl id)) ↦ (x, 2, grind only (id, same, hit), grind)
+              | inr (inr (inr bad)) ↦ (0, 2, grind only (bad, same, hit), grind)
+            ]
+        ]
+    ]

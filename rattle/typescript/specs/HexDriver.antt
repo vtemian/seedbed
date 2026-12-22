@@ -5,7 +5,7 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Hex, Valid, Decimal, zero as empty, append
 from Rattle.seedbed_typescript.specs.Escapes use fixed
 
-digit : (b : ℕ) → Valid b → (d : ℕ) × Hex b d × d < 16
+pub digit : (b : ℕ) → Valid b → (d : ℕ) × Hex b d × d < 16
 digit b (inl dec) = (b - 48, grind only (dec), grind only (dec))
 digit b (inr (inl upper)) = (b - 55, grind only (upper), grind only (upper))
 digit b (inr (inr lower)) = (b - 87, grind only (lower), grind only (lower))
