@@ -79,14 +79,174 @@ pub fn parse_label_identifier(
     name(src, state, request, NameRole::Ordinary, true)
 }
 
+pub(super) fn fixed_leaf(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    token: TokenKind,
+    kind: Kind,
+) -> Result<Parsed, ParseError> {
+    if request.depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    let item = match scan(src, request.pos, Goal::Normal, state.mode) {
+        Ok(item) => item,
+        Err(e) => return Err(ParseError::Lexical(e)),
+    };
+    if item.kind == token {
+        record(state, request.context, item, kind)
+    } else {
+        Err(ParseError::Miss)
+    }
+}
+
+pub fn parse_this_expression(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    fixed_leaf(src, state, request, TokenKind::KwThis, Kind::ThisKeyword)
+}
+
+pub fn parse_super_keyword(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    fixed_leaf(src, state, request, TokenKind::KwSuper, Kind::SuperKeyword)
+}
+
+pub fn parse_private_name(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    fixed_leaf(
+        src,
+        state,
+        request,
+        TokenKind::PrivateIdentifier,
+        Kind::PrivateIdentifier,
+    )
+}
+
+fn ordinary_literal(k: TokenKind, braced: bool) -> Option<Kind> {
+    if k == TokenKind::KwNull {
+        Some(Kind::NullKeyword)
+    } else if k == TokenKind::KwTrue {
+        Some(Kind::TrueKeyword)
+    } else if k == TokenKind::KwFalse {
+        Some(Kind::FalseKeyword)
+    } else if k == TokenKind::NumericLiteral {
+        Some(Kind::NumericLiteral)
+    } else if k == TokenKind::BigIntLiteral {
+        Some(Kind::BigIntLiteral)
+    } else if k == TokenKind::StringLiteral {
+        Some(Kind::StringLiteral {
+            extended_unicode_escape: braced,
+        })
+    } else {
+        None
+    }
+}
+
+pub fn parse_literal(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    if request.depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    let item = match scan(src, request.pos, Goal::Normal, state.mode) {
+        Ok(item) => item,
+        Err(e) => return Err(ParseError::Lexical(e)),
+    };
+    if let Some(kind) = ordinary_literal(item.kind, item.flags.braced) {
+        return record(state, request.context, item, kind);
+    }
+    if !(item.kind == TokenKind::Slash || item.kind == TokenKind::SlashAssign) {
+        return Err(ParseError::Miss);
+    }
+    let regex = match scan(src, request.pos, Goal::Regex, state.mode) {
+        Ok(regex) => regex,
+        Err(e) => return Err(ParseError::Lexical(e)),
+    };
+    if regex.kind == TokenKind::Regex {
+        record(
+            state,
+            request.context,
+            regex,
+            Kind::RegularExpressionLiteral,
+        )
+    } else {
+        Err(ParseError::Miss)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         parse_binding_identifier, parse_identifier_reference, parse_label_identifier,
-        parse_property_identifier,
+        parse_literal, parse_private_name, parse_property_identifier,
     };
-    use crate::full::{Context, Parser, Request};
-    use crate::{LexError, Mode, ParseError, TokenKind};
+    use crate::full::{Context, Kind, Parser, Request};
+    use crate::{Goal, LexError, Mode, ParseError, TokenKind};
+
+    #[test]
+    fn only_a_successful_rescan_commits_a_regex() {
+        let req = Request {
+            pos: 0,
+            depth: 1,
+            context: Context::root(),
+        };
+        let mut state = Parser::empty(Mode::Tsx);
+        assert!(matches!(
+            parse_literal(b" /* t */ /=x", &mut state, req),
+            Err(ParseError::Lexical(LexError::UnterminatedRegex {
+                offset: 9
+            }))
+        ));
+        assert!(matches!(
+            parse_literal(b" identifier", &mut state, req),
+            Err(ParseError::Miss)
+        ));
+        let Ok(parsed) = parse_literal(b" /* t */ /=x/g", &mut state, req) else {
+            panic!("expected a regex")
+        };
+        assert_eq!((parsed.span.start, parsed.span.stop), (9, 14));
+        assert_eq!(state.log.checkpoint(), 1);
+        let token = state.log.token(0).unwrap();
+        assert!(matches!(token.goal, Goal::Regex));
+        assert_eq!(token.leading.len(), 3);
+    }
+
+    #[test]
+    fn leaf_context_and_escape_flags_survive_the_commit() {
+        let mut req = Request {
+            pos: 0,
+            depth: 1,
+            context: Context::root(),
+        };
+        req.context.ambient = true;
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            parse_private_name(b"'\\u{41}'", &mut state, req),
+            Err(ParseError::Miss)
+        ));
+        let Ok(parsed) = parse_literal(b"'\\u{41}'", &mut state, req) else {
+            panic!("expected a string")
+        };
+        let node = state.node(parsed.id).unwrap();
+        assert!(node.context.ambient);
+        assert!(matches!(
+            node.kind,
+            Kind::StringLiteral {
+                extended_unicode_escape: true
+            }
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+    }
 
     #[test]
     fn context_restrictions_leave_the_live_prefix_intact() {
