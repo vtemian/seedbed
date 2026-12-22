@@ -56,6 +56,10 @@ def evidence(children, choice):
         result = {key + suffix: term for key, term in cases.items()} | {
             key: choice(child, term)[""] for key, term in result.items()
         }
+    return descending(result)
+
+
+def descending(result):
     return {"-in_err-budget": "(grind default_tactic)"} | {
         key: f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0,
         grind default_tactic, {term}))""" for key, term in result.items()

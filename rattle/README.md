@@ -848,6 +848,11 @@ the parser state left by the miss. A dot followed by a name extends
 the base expression. The new attribute records the base node ID,
 the exact range of that name token and the load context.
 
+`parse_value_pattern` wraps an attribute in a `MatchValue` node
+unless the next token is a dot, opening parenthesis or equals
+sign. The proof shares this three-token test with capture targets.
+A miss keeps the state returned by the attribute parser.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the
@@ -1295,10 +1300,10 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 31 arms in eight dispatch groups to the
+`tools/native_rules.py` links 32 arms in eight dispatch groups to the
 extracted group methods. The proof composes the child's parser state
 and result with the conversion actually used in that arm. It covers
-twelve pattern rules, the three keyword statements, `augassign`,
+thirteen pattern rules, the three keyword statements, `augassign`,
 `func_type_comment`, `fstring_conversion`, `import_stmt`, `import_name`,
 `import_from`, `import_from_targets`,
 `import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
@@ -1306,7 +1311,7 @@ twelve pattern rules, the three keyword statements, `augassign`,
 and `t_lookahead`.
 The contracts impose no agreement condition on other arms.
 
-`linked/PublicRule.antt` follows the same 31 rules through the public
+`linked/PublicRule.antt` follows the same 32 rules through the public
 `parse_rule` entry point. The generated `RuleCalls.Covered` type lists
 one constructor per rule. For each of them, every source and token
 slice gives the same answer as the extracted `parse-rule`. This includes

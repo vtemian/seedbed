@@ -5,17 +5,18 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Iter use Coded
 from ml.Proofs.Parser.KvBase use or_else_g
 from ml.Proofs.Parser.LiteralPatternTotal use attr-raw-eq_def
-from ml.Proofs.Parser.TotalB use parse-attr-eq_def, parse-name_or_attr-eq_def
+from ml.Proofs.Parser.TotalB use parse-attr-eq_def, parse-name_or_attr-eq_def, parse-value-pattern-eq_def
 from ml.SeedbedPython.FunsPart001 use add-name, seedbed_python-parser-action-finish as finish,
-    closed-07836c1086ad as one, closed-2b3e25d67008 as two
-from ml.SeedbedPython.FunsPart024 use left_recursive, attr-raw, parse-attr, parse-name_or_attr
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two, followed_by_pattern-stop
+from ml.SeedbedPython.FunsPart024 use left_recursive, attr-raw, parse-attr, parse-name_or_attr, parse-value-pattern
 from ml.SeedbedPython.Types use Memoized-attr-con as attr_rule, ExprContext-load-con as load
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep, Finish, Step
 from Rattle.seedbed_python.specs.Arena use Native, word_code
-from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Call, Post, Found, on_hit
+from Rattle.seedbed_python.specs.Capture use Stop, pattern_stop
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Call, Post, Found, on_hit, Act, Good, wrap, apply_call
 from Rattle.seedbed_python.specs.Choices use Choice, choose as alternative
 from Rattle.seedbed_python.specs.Constants use offset, done, accept, accepted
 from Rattle.seedbed_python.specs.Dotted use Left, more
@@ -28,7 +29,7 @@ from Rattle.seedbed_python.specs.NameActions use Add
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick, decide, tested
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use List, length, Some
 from native.List use get_elem?, get_elem?-eq-none
@@ -143,3 +144,35 @@ attr_raw_model xs old new i d r h src s p depth bytes st pos budget =
                 (child.0, follow index_code c _ j.0 test _ j.1 child.1, child.2))
               (λ bad. stop (λ ok. bad ok.0))) in
     (a.0, attr-raw-eq_def src s p depth ∙ a.1, a.2)
+
+abbrev value : Count → Act
+value p s h = decide c (followed_by_pattern-stop s h.end) (miss s)
+    (finish s (model.NodeKind-Pattern-con (model.Pattern-match_value-con h.value)) p h.end)
+
+abbrev Match : Parser → ℕ → NativeStep → Post
+Match new i r mid h = (Stop mid h.end → Miss mid new r) ×
+    (¬ Stop mid h.end → Finish mid new (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchValue h.value)) i h.end r)
+
+checked : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p → Good (value p) (Match new i r) new r
+unfolding Finish
+checked new i r p pos mid s h same facts =
+    let a = subst (λ u. Match new i r u (project.parser-Hit project.tree-NodeId h)) same facts in
+    let kind = model.NodeKind-Pattern-con (model.Pattern-match_value-con h.value) in
+    tested c (followed_by_pattern-stop s h.end) (miss s) (finish s kind p h.end) (update step) (r, new)
+        (Stop (project.parser-Parser s) (count h.end)) (pattern_stop s h.end)
+        (λ stop. absent s new r (a.0 stop))
+        (λ ok. a.1 ok s kind p h.end refl refl pos refl)
+
+abbrev pub Value : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Value = Exact parse-value-pattern
+
+pub value_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Call parse-attr xs old new i n r (Match new i r)) → Value xs old new i d r
+value_model xs old new i d r h src s p depth bytes st pos budget =
+    let body : Rule = λ b t q n. wrap parse-attr (value q) b t q n in
+    let P = Match new i r in
+    let a = down body xs old new i d r (λ n. Call parse-attr xs old new i n r P) h
+        (λ n child b t q k text same at size.
+          apply_call parse-attr (value q) P xs old new i n r child (checked new i r q at) b t q k text same at size)
+        src s p depth bytes st pos budget in
+    (a.0, parse-value-pattern-eq_def src s p depth ∙ a.1, a.2)

@@ -17,7 +17,7 @@ from Rattle.seedbed_python.specs.Conditions use either
 from Rattle.seedbed_python.specs.Constants use done, matched_at, matched_model
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.KeywordRules use gate, miss, with_depth
-from Rattle.seedbed_python.specs.Lookahead use consume, probe
+from Rattle.seedbed_python.specs.Lookahead use consume, probe, Test as Probe
 from Rattle.seedbed_python.specs.NameActions use Store
 from Rattle.seedbed_python.specs.ParserInput use Has, begin
 from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
@@ -33,8 +33,14 @@ from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
-abbrev Stop : Parser → ℕ → Type 0
+abbrev pub Stop : Parser → ℕ → Type 0
 Stop old i = Has old.tokens i rt.Dot ⊎ Has old.tokens i rt.Lpar ⊎ Has old.tokens i rt.Equal
+
+pub pattern_stop : (s : model.Parser) (p : Count) →
+    Probe (followed_by_pattern-stop s p) (Stop (project.parser-Parser s) (count p))
+pattern_stop s p =
+    let at = probe s p in
+    either (at model.TokenKind-dot-con) (either (at model.TokenKind-lpar-con) (at model.TokenKind-equal-con))
 
 abbrev Test : Parser → ℕ → Bool → Type 0
 Test old i b = (¬ (b ≡ true)) × Has old.tokens i rt.Name × ¬ Stop old (i + 1)
@@ -83,11 +89,8 @@ capture_target xs old new i d r h src s p depth bytes same pos budget =
                 pick c s p k next (miss s) (update step) (r, new)
                   (λ seen.
                     let j = consume s p k seen in
-                    let probe_at = probe s j.0 in
-                    let stop = either (probe_at model.TokenKind-dot-con)
-                        (either (probe_at model.TokenKind-lpar-con) (probe_at model.TokenKind-equal-con)) in
                     let z = tested c (followed_by_pattern-stop s j.0) (miss s) (store s p j.0) (update step) (r, new)
-                        (Stop (project.parser-Parser s) (count j.0)) stop
+                        (Stop (project.parser-Parser s) (count j.0)) (pattern_stop s j.0)
                         (λ yes. absent s new r (calls.3 (λ ok. ok.2 (grind only (yes, j.2)))))
                         (λ no.
                           let build = calls.2 (plain, seen, grind only (no, j.2)) in

@@ -6,7 +6,7 @@ RULES = {
     "PatternRule1": ("parse-complex_number", "parse_signed_number", "parse_signed_real_number",
                      "parse_real_number", "parse_imaginary_number", "parse_capture_pattern",
                      "parse-pattern_capture_target"),
-    "PatternRule2": ("parse_wildcard_pattern", "parse-attr", "parse-name_or_attr", "parse-star-pattern",
+    "PatternRule2": ("parse_wildcard_pattern", "parse-value-pattern", "parse-attr", "parse-name_or_attr", "parse-star-pattern",
                      "parse_double_star-pattern"),
     "DefinitionRule": ("parse_func_type_comment",),
     "ImportRule": ("parse_import_name", "parse_import_from", "parse_import_from_targets", "parse_import_from_as_name",
@@ -66,7 +66,7 @@ def branches(arms, match="self"):
 
 
 def evidence(owner, fn, adapter, field, model):
-    if owner == "ImportRule" or fn in {"parse_import_stmt", "parse_attr", "parse_name_or_attr"}:
+    if owner == "ImportRule" or fn in {"parse_import_stmt", "parse_attr", "parse_name_or_attr", "parse_value_pattern"}:
         part = {"parse_import_from_as_name": "leaf", "parse_dotted_name": "early"}.get(fn, "late")
     else:
         part = "definition" if fn == "parse_func_type_comment" else "leaf"

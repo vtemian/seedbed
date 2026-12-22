@@ -423,9 +423,10 @@ def attributes(target):
     calls = choice_evidence("parse_attr", "")
     for key, value in retries.items():
         calls[key] = choice_evidence("parse_attr", value)[""]
-    base = {"-in_err-budget": "(grind default_tactic)"}
-    for key, term in calls.items():
-        base[key] = f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"""
+    match = child_call("parse_attr", {
+        "-then-followed_by_pattern_stop": "(grind default_tactic)",
+        "": "(grind default_tactic, λ _. known.finish.ensures.model)",
+    })
     raw = child_call("parse_name_or_attr", {
         "-then-not-at": "(grind default_tactic)",
         "": """((λ _. (known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
@@ -434,7 +435,8 @@ def attributes(target):
     for fn, model, proof, evidence in (
         ("parse_attr", "Parse", "attr_model", depth_evidence("left_recursive")),
         ("attr_raw", "Raw", "attr_raw_model", raw),
-        ("parse_name_or_attr", "Base", "base_model", base),
+        ("parse_name_or_attr", "Base", "base_model", native_choices.descending(calls)),
+        ("parse_value_pattern", "Value", "value_model", native_choices.descending(match)),
     ):
         paths(target, "parser/pattern", fn, pattern_signature(fn), "Attribute", model, proof,
               tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)

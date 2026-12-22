@@ -170,6 +170,17 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.borrow-parse_attr.new", body)
             self.assertEqual("known.add_name-name.ensures.model" in body, suffix in ("-in_err-name", ""))
 
+    def test_value_pattern_stops_before_a_dot_parenthesis_or_equals(self):
+        source = self.root / "src/parser/pattern.rt"
+        source.write_text((native_model.link.RATTLE / "src/parser/pattern.rt").read_text())
+        native_model.attributes(self.root)
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-budget", "-in_err-found", "-else-found", "-then-followed_by_pattern_stop", ""):
+            clause = f"parse_value_pattern-returns{suffix}-clause-model known = value_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_attr-found.ensures.model" in body, suffix != "-in_err-budget")
+            self.assertEqual("known.finish.ensures.model" in body, not suffix)
+
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
@@ -207,7 +218,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 31)
+        self.assertEqual(count, 32)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -231,6 +242,7 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"resolve _ cover_{leaf} = refl", models)
         self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
         self.assertIn("way.parse_attr.ensures.model way.from_node-in-Attr.ensures.model", proof)
+        self.assertIn("way.parse_value_pattern.ensures.model way.from_node-in-ValuePattern.ensures.model", proof)
         self.assertIn("way.parse_name_or_attr.ensures.model way.from_node-in-NameOrAttr.ensures.model", proof)
         self.assertIn("way.from_node-in-LambdaParam.ensures.model", proof)
         self.assertIn("way.parse_import_from_as_names.ensures.model way.from_nodes-in-ImportFromAsNames.ensures.model", proof)
