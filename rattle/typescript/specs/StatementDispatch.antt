@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, Ok, inl, inr, refl, ◌≤◌,
 mod StatementDispatch (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last
-from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection
+from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Lead
@@ -22,6 +22,7 @@ use Rattle.seedbed_typescript.specs.LoopPath cap as loops
 use Rattle.seedbed_typescript.specs.BodyOrigin cap as origin
 use Rattle.seedbed_typescript.specs.SimpleFields cap as simple-fields
 use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
+use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
 
 abbrev pub Conditional : ℕ → Type 0
 Conditional k = (246 ≤ k × k ≤ 248) ⊎ (k ≡ 255)
@@ -30,7 +31,8 @@ abbrev Calls : Parser → Parser → Type 0
 Calls a b =
     ((last b).kind ≡ 242 → Run (block a b (Ok tt))) ×
     (Conditional (last b).kind → Run (control (mark a) a b (Ok tt))) ×
-    ((last b).kind ≡ 256 → Run (selection (mark a) a b (Ok tt)))
+    ((last b).kind ≡ 256 → Run (selection (mark a) a b (Ok tt))) ×
+    ((last b).kind ≡ 259 → Run (handler (mark a) a b (Ok tt)))
 
 branch : (file : Bool) (a b : Parser) → (d : Branch file a b (Ok tt)) →
     ((g : Goal) → Call {file = file} {a = a} {b = b} {r = Ok tt} d g → Run g) →
@@ -39,7 +41,8 @@ branch _ _ _ (inl (inl (inl d))) _ _ = absurd (grind only (d.2))
 branch _ a b (inl (inl (inr d))) child lead =
     (λ k. child (block a b (Ok tt)) (inl (grind only (lead, k, d.1), refl)),
      λ k. child (control (mark a) a b (Ok tt)) (inr (inl (grind only (lead, k, d.1), refl))),
-     λ k. child (selection (mark a) a b (Ok tt)) (inr (inr (inr (inr (inr (grind only (lead, k, d.1), refl)))))))
+     λ k. child (selection (mark a) a b (Ok tt)) (inr (inr (inr (inr (inr (grind only (lead, k, d.1), refl)))))),
+     λ k. child (handler (mark a) a b (Ok tt)) (inr (inr (inl (grind only (lead, k, d.1), refl)))))
 branch _ _ _ (inl (inr (inl d))) _ _ = grind only ((d.3 refl).1)
 branch _ _ _ (inl (inr (inr (inl d)))) _ _ = grind only ((d.2 refl).1)
 branch _ a b (inl (inr (inr (inr d)))) _ _ = grind only ((closed a d.1.1 b 244 d.1.4).1)
@@ -56,7 +59,8 @@ Fields s i k start stop kids =
     (Conditional k → flows.Shape s k kids) ×
     (Loop k → loops.Last s kids) ×
     (origin.Simple k → simple-fields.Shape s start stop k kids) ×
-    (k ≡ 256 → switches.Shape s stop kids)
+    (k ≡ 256 → switches.Shape s stop kids) ×
+    (k ≡ 259 → handlers.Shape s kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -85,4 +89,9 @@ resolve file a b k kids actual cur output =
         let v = switches.derive (enter a) (enter b) (calls.2 (grind only (same, h))) cur in
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil 256 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let v = handlers.derive (enter a) (enter b) (calls.3 (grind only (same, h))) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 259 a.token.start b.end v.0} output v.2 in
         grind only (eq, v.1))

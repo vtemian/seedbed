@@ -102,8 +102,12 @@ case block, preserving each clause's ordered list of statements. A case
 has a leading expression. A default clause has none.
 [SwitchPath](specs/SwitchPath.antt) excludes the leading expression when
 descending to a statement in a clause. Changing the case block kind to
-269 or treating a default as a case broke the derivation. The paths do
-not yet descend through a function, class or try statement.
+269 or treating a default as a case broke the derivation.
+[HandlerFields](specs/HandlerFields.antt) requires the protected block
+and either a catch clause, a finally block or both. A catch clause
+contains its optional variable declaration before its body.
+[HandlerPath](specs/HandlerPath.antt) follows any of the three blocks to
+its statement list. The paths do not yet descend through functions or classes.
 
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
