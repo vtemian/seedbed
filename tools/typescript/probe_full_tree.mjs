@@ -18,6 +18,7 @@ import { controlMarks } from './statement_marks.mjs'
 import { syntaxKeys } from './tree.mjs'
 
 const selection = process.argv.slice(2)
+if (!selection.length) await import('./probe_file_operations.mjs')
 const output = spawn('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean', ...selection,

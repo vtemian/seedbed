@@ -179,7 +179,7 @@ ts-projection: tools
 ts-tree-probes: ts-projection
 	node tools/typescript/probe_tree.mjs
 	node tools/typescript/compare_terminators.mjs
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Full.TreeExamples Spec.TypeScript.Full.ModuleIndicator Spec.TypeScript.Full.SourceFile Spec.TypeScript.Full.Checks \
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Full.TreeExamples Spec.TypeScript.Full.ModuleIndicator Spec.TypeScript.Full.SourceFile Spec.TypeScript.Full.FileBodies Spec.TypeScript.Full.Checks \
 		Spec.TypeScript.Lexical.LiteralProjection Spec.TypeScript.Lexical.TemplateProjection
 	node tools/typescript/probe_full_tree.mjs
 
