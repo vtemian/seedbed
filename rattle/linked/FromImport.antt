@@ -1,12 +1,14 @@
 from Prim.Native.Nat use ℕ, ◌+◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
-from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
-from ml.Aeneas.Std.Scalar.Core use Usize-of_nat
-from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
-from ml.Proofs.Parser.ImportFromDefs use from_finish, from_mod_fn-proof_2, import_from_module-eq
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use Usize-of_nat, UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite
+from ml.Proofs.Parser.ImportFromDefs use from_finish, from_mod_fn-proof_2, import_from_module-eq, import_from_dots_eq
 from ml.SeedbedPython.FunsPart001 use add-list, node-text-range, skip_dots
 from ml.SeedbedPython.FunsPart023 use parse-dotted-name
-from ml.SeedbedPython.FunsPart024 use import_from_module, parse_import_from_targets
+from ml.SeedbedPython.FunsPart024 use import_from_module, import_from_dots, parse_import_from_targets
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -29,10 +31,11 @@ from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
 from Rattle.seedbed_python.specs.SkipDots use Skip, pair, view as counts
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, branch, resume
 from Rattle.seedbed_python.specs.Stopped use match_code as lists, Bytes
-from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
-from RattleGenerated.Prelude use List, Result, Option, Some, None
-from std.Path use refl, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use List, Result, Option, Some, None, ◌⊎◌, inl, inr
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
@@ -169,3 +172,36 @@ mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
                   src u p depth z.end v.1 (some z.value) bytes eq pos budget refl refl refl)
                 src t v.0 depth bytes st refl budget) in
       (a.0, (λ k. import_from_module-eq k src s p depth) ∙ a.1, a.2)
+
+abbrev relative : Bytes → Count → Count → Continuation
+relative src p d j v s = ite (Eqᵖ Count v.0 j) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con v.0 j⦄
+    (miss s) (tail none src s p d v.0 v.1)
+
+abbrev pub Relative : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Relative = Exact import_from_dots
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev Required : ℕ × ℕ → Type 0
+  Required v = ((v.0 ≡ i + 1) × Miss old new r) ⊎ ((v.0 ≢ i + 1) × Tail xs old new i d v.0 v.1 r None)
+
+  pub relative_model : Begin old new i r Required → Relative xs old new i d r
+  relative_model h src s p depth bytes same pos budget =
+      let a = begin old new i r Required h s p same pos (relative src p depth)
+          (λ j first v t st test.
+            let q = Eqᵖ Count v.0 j in
+            let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con v.0 j in
+            let c = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+            let right = tail none src t p depth v.0 v.1 in
+            elim test [
+              | inl empty ↦
+                  let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con v.0 j (empty.0 ∙ first) in
+                  let b = absent t new r (empty.1.0, empty.1.1 ∙ st) in
+                  (b.0, ite-eq_left q dec (≡ᵖ_intro Count v.0 j eq) (Run match_code) c (miss t) right ∙ b.1, b.2)
+              | inr nonempty ↦
+                  let b = run_tail xs old new i d (count v.0) (count v.1) r None nonempty.1
+                      src t p depth v.0 v.1 none bytes st pos budget refl refl refl in
+                  (b.0, ite-eq_right q dec
+                      (λ eq. nonempty.0 (grind only (first, ap count (≡ᵖ_elim Count index_code v.0 j eq))))
+                      (Run match_code) c (miss t) right ∙ b.1, b.2)
+            ]) in
+      (a.0, (λ k. import_from_dots_eq k src s p depth) ∙ a.1, a.2)

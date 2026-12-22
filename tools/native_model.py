@@ -1505,8 +1505,9 @@ def relative_targets(named):
         if tag == "Ok":
             level = "Err known.in_err-level_of.field-0" if suffix else "Ok known.in_ok-level_of.field-0"
             end = after if suffix else "known.finish.ensures.model"
-            after = f"""({level},
-              grind only (known.level_of.ensures.model, known.{'in_err' if suffix else 'in_ok'}-level_of.is), {end})"""
+            result = "in_err-level_of" if suffix else "in_ok-level_of"
+            after = f"""({level}, subst (ReadLevel known.in_ok-after_dots.field-0.1)
+              known.{result}.is known.level_of.ensures.model, {end})"""
             if named:
                 after = f"(known.node_text_range.result, known.node_text_range.ensures.model, {after})"
         store[suffix] = f"""(known.borrow-add_list.new, {value},
@@ -1543,9 +1544,25 @@ def named_import(target):
           "named_model", tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def relative_import(target):
+    cases = {"-then-not-at-2": """(elim known.after-if-after_dots-add-2.branch [
+        | inl empty ↦ inl (empty.if-after_dots-add.is, grind default_tactic)
+        | inr other ↦ inr (other.if-after_dots-add.is, inr (grind default_tactic))
+    ])"""}
+    for suffix, term in relative_targets(False).items():
+        cases[suffix] = f"inr (known.if-after_dots-add.is, {term})"
+    evidence = relative_prefix(cases)
+    signature = "fn import_from_dots(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    paths(target, "parser/import", "import_from_dots", signature, "FromImport", "Relative", "relative_model",
+          tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def import_level(target):
     paths(target, "parser/import", "level_of", "fn level_of(count: usize) -> Result<u32, ParseError>",
           "ImportLevel", "Read", "level_model", ("-else-try_from",), ("count",))
+    lib = target / "proofs/Lib.antt"
+    use = "from Rattle.seedbed_python.specs.ImportLevel use level_model"
+    lib.write_text(link.replace_once(lib.read_text(), use, use + ", Read as ReadLevel"))
 
 
 def lambda_param(target):
@@ -1800,6 +1817,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_level(target)
     skip_dots(target)
     named_import(target)
+    relative_import(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)

@@ -347,6 +347,24 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.in-Some-found.field-0.value known.add_list-names.result", body)
             self.assertEqual("known.level_of.ensures.model" in body, suffix != "-in_err-names")
 
+    def test_dots_only_import_requires_progress_and_omits_the_module(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.relative_import(self.root)
+        self.assertEqual(port_runtime.erase("parser/import", original).split(),
+                         port_runtime.erase("parser/import", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("empty.if-after_dots-add.is", proof)
+        self.assertIn("other.if-after_dots-add.is", proof)
+        self.assertNotIn("node_text_range", proof)
+        self.assertNotIn("parse_dotted_name", proof)
+        self.assertEqual(proof.count("known.if-after_dots-add.is"), 5)
+        self.assertEqual(proof.count("known.parse_import_from_targets-found.ensures.model"), 5)
+        self.assertEqual(proof.count("subst (ReadLevel known.in_ok-after_dots.field-0.1)"), 2)
+        self.assertEqual(proof.count("known.level_of.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+
     def test_skip_dots_tracks_position_and_level_through_checked_add(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
@@ -373,6 +391,7 @@ class ImplementationLinks(unittest.TestCase):
         linked = source.read_text()
         self.assertEqual(port_runtime.erase("parser/import", original).split(), port_runtime.erase("parser/import", linked).split())
         self.assertIn("ensures model { importlevel.Read count result }", linked)
+        self.assertIn("use level_model, Read as ReadLevel", self.lib.read_text())
         for suffix in ("-else-try_from", ""):
             clause = f"parser-import-level_of-returns{suffix}-clause-model known = level_model known.args.count _"
             self.assertIn(clause, self.lib.read_text())

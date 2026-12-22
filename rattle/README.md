@@ -1396,6 +1396,12 @@ list write preserves the state returned by that write. On success
 the module range comes from the updated arena and the statement
 ends after the last target or closing parenthesis.
 
+The same proof module checks `import_from_dots`. If the scan
+consumes no token, this alternative misses without testing the
+next keyword. Otherwise it requires `import` and uses the same
+target parser and list write. The resulting statement has no
+module name and retains the full relative level.
+
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an
