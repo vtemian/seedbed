@@ -58,14 +58,6 @@ modifier_check.parameter
 modifier_check.private_modifier
 modifier_check.private_visibility
 modifier_check.visibility
-parameter_check.binding_optional
-parameter_check.bodyless_default
-parameter_check.optional_initializer
-parameter_check.required_after_optional
-parameter_check.rest_comma
-parameter_check.rest_initializer
-parameter_check.rest_last
-parameter_check.rest_optional
 parameter_default.await
 parameter_default.yield
 parameter_property.name

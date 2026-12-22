@@ -22,6 +22,27 @@ def Node.atRole (n : Node) (role : String) : Option Node :=
 def Node.childrenAt (n : Node) (role : String) : List Node :=
   n.childRoles.filterMap fun p => if p.1 == role then some p.2 else none
 
+def Fields.itemsAt {α : Type} (role : String) : {layout : List Slot} →
+    Fields α layout → Option (Initial.Items α)
+  | _, .nil => none
+  | .many key :: _, .many xs rest => if key == role then some xs else rest.itemsAt role
+  | .optionalMany key :: _, .optionalMany xs rest => if key == role then xs else rest.itemsAt role
+  | _, .child _ rest | _, .optional _ rest | _, .token _ _ rest | _, .optionalToken _ _ rest
+  | _, .flag _ rest | _, .derived rest => rest.itemsAt role
+
+def Node.itemsAt (role : String) : Node → Option (Initial.Items Node)
+  | .mk _ _ fs _ => fs.itemsAt role
+
+def Node.hasRole (n : Node) (role : String) : Bool :=
+  (n.atRole role).isSome
+
+def SyntaxCheck.fromChoice {r : Rule} (choose : CheckEnv → Visit → Option (Alternative r × Span))
+    (h : Initial.resultKind r = .check) (key : Alternative r) : SyntaxCheck :=
+  ⟨r, key, h, fun env v => do
+    let (found, span) ← choose env v
+    guard (found == key)
+    return span⟩
+
 def Kind.callable : Kind → Bool
   | .functionDeclaration | .functionExpression | .arrowFunction | .«constructor»
   | .methodDeclaration | .getAccessor | .setAccessor => true

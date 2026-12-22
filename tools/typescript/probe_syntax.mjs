@@ -11,10 +11,12 @@ import { metaCases } from './cases_meta.mjs'
 import { patternCases } from './cases_pattern.mjs'
 import { objectCases } from './cases_object.mjs'
 import { resourceCases } from './cases_resource.mjs'
+import { parameterCases } from './cases_parameter.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...parameterCases,
   ...resourceCases,
   ...objectCases,
   ...patternCases,
