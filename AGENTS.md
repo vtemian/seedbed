@@ -175,8 +175,8 @@ enums, namespaces, ambient modules, blocks and statement lists,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Eighteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 726 alternatives across 219 rules, including the lexical rules,
-the duplicate JSX attribute check and JSDoc type restrictions.
+tracks 727 alternatives across 220 rules, including the lexical rules,
+the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -1076,6 +1076,8 @@ the list between braces. The enum name retains its outer context.
 `enumMember_hit` proves that an initializer permits `in`. A trailing
 comma belongs to the member list. The parser preserves private names.
 The compiler reports TS18024 on the name in a later pass.
+`Full.Node.privateEnumNames` collects those name spans in preorder,
+including members of enums inside nested module blocks.
 
 `namespacePart_chain` describes each nested declaration in `namespace A.B.C {}`.
 The nested declarations start at `B` and `C` and end at the same closing

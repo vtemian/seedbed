@@ -764,7 +764,7 @@ private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Js
   return cases
 
 private def markedCase (name before input after : String) (code : Nat)
-    (parse : Source → Nat → Initial.Reply Node) : IO Json := do
+    (parse : Source → Nat → Initial.Reply Node) (checkEnums := false) : IO Json := do
   let head := before ++ " /*🍐*/ " ++ input
   let text := head ++ after
   let src := Spec.Lexical.utf8_text text
@@ -772,7 +772,8 @@ private def markedCase (name before input after : String) (code : Nat)
     | .hit n stop tr => do
       unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
       let trace := tr.tokens.map fun t => (t.goal.name, t.row)
-      pure [("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+      let checks := if checkEnums then [("privateEnumNames", toJson (n.privateEnumNames.map rangeJson))] else []
+      pure ([("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))] ++ checks)
     | .fail reason => do
       if code == 0 then throw (IO.userError text)
       let (start, error) ← match reason with
@@ -1006,6 +1007,7 @@ private def declarationCases : IO (Array Json) := do
     "export declare const enum E { A = 1 << 2, B = A | 1, C = A + 2 * 3, D = 2 ** 3 ** 4 }",
     "enum E { [a + b] = x in y, X = 1 + 2 + 3 }",
     "enum E { A, /*🍐*/ #p }", "declare enum E { #x = 22 }",
+    "declare namespace N { enum E { #𝒙, '#ok', #y = 3 } enum F { #z } }",
     "namespace N {}", "module M {}", "export namespace A.B.C { export enum E { X } }",
     "declare namespace 𐐀 /*🍐*/ . /*π*/ B. default { interface I {} }",
     "module A. /*🍐*/ B.def\\u0061ult { type T = number }",
@@ -1043,7 +1045,7 @@ private def declarationCases : IO (Array Json) := do
           nested.map (·, 0) ++ [("type X<T extends await> = yield", 1109)])] do
       for (input, code) in tests do
         let name := s!"declaration{cases.size}.{ext}"
-        cases := cases.push (← markedCase name before input after code fun src =>
+        cases := cases.push (← markedCase (checkEnums := true) name before input after code fun src =>
           Initial.run grammar src (ranks.fuel src) .declaration ctx)
     for input in ["type(x);", "interface.x;", "type\nT = Y;", "type /*🍐\n*/ T = Y;", "interface\nI;",
         "module(x);", "namespace.x;", "module\n'm';", "namespace /*🍐\n*/ N;", "global();"] do

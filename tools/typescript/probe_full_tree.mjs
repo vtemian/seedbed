@@ -932,7 +932,7 @@ const missingDeclarations = new Set([
   'left_hand_side.instantiation', 'type_arguments.list', 'automatic_semicolon.eof', 'automatic_semicolon.close_brace',
   'automatic_semicolon.line_break', 'terminator.explicit', 'declare', 'miss', 'nested', 1110, 1005, 1142, 1260, 1176,
 ].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
-for (const { name, text, tree, trace, marks, code, start, error, miss } of declarations) {
+for (const { name, text, tree, trace, marks, code, start, error, miss, privateEnumNames } of declarations) {
   const file = parse(name, text)
   const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
   const cover = id => missingDeclarations.delete(id + '.' + ext)
@@ -959,15 +959,20 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of decla
   compareTrace(file, trace, n)
   assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
   assert.deepEqual(marks, typeMarks(file, sourceView(file), n, cover), text)
-  if (ts.isEnumDeclaration(n)) {
-    const names = n.members.map(m => m.name).filter(ts.isPrivateIdentifier)
-    if (names.length) {
-      const { syntactic, later } = diagnostics(file)
-      assert.deepEqual(syntactic, [], text)
-      assert.deepEqual(later.filter(d => d.code === 18024).map(d => [d.start, d.start + d.length]),
-        names.map(name => [name.getStart(file), name.end]), text)
-      cover(18024)
-    }
+  const view = sourceView(file)
+  const names = []
+  function collect(node) {
+    if (ts.isEnumMember(node) && ts.isPrivateIdentifier(node.name)) names.push(view.span(node.name))
+    ts.forEachChild(node, collect)
+  }
+  collect(n)
+  assert.deepEqual(names, privateEnumNames, text)
+  if (names.length) {
+    const { syntactic, later } = diagnostics(file)
+    assert.deepEqual(syntactic, [], text)
+    assert.deepEqual(later.filter(d => d.code === 18024).map(d =>
+      [view.offset(d.start), view.offset(d.start + d.length)]), privateEnumNames, text)
+    cover(18024)
   }
   if (text.endsWith('interface I implements A {}')) {
     const { syntactic, later } = diagnostics(file)
