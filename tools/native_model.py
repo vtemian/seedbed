@@ -2445,10 +2445,12 @@ def lex_exclamation(target):
 def lex_operator(target):
     lib = target / "proofs/Lib.antt"
     lib.write_text("from Rattle.seedbed_python.specs.DispatchTable use operator_dispatch\n" + lib.read_text())
-    special = (40, 91, 123, 41, 93, 125, 58)
+    special = (40, 91, 123, 41, 93, 125)
     cases = [f"absurd (grind only (plain, way.in_{n}.is))" for n in special]
-    cases.append("inl (grind only way.in_33.is, grind only (way.value-is, way.lex_exclamation.ensures.model))")
-    cases.append("""inr (grind only way.in_default.is, (way.byte_at-second.result, way.byte_at-third.result,
+    cases.append("inl (grind only way.in_58.is, way.lex_colon.ensures.model, grind only way.value-is)")
+    cases.append("inr (inl (grind only way.in_33.is, grind only (way.value-is, way.lex_exclamation.ensures.model)))")
+    cases.append("""inr (inr (grind only way.in_default.is, grind only way.in_default.is,
+          (way.byte_at-second.result, way.byte_at-third.result,
           way.byte_at-second.ensures.model, way.byte_at-third.ensures.model,
           way.operator.result, way.operator.ensures.model,
           elim way.match-operator.branch [
@@ -2456,7 +2458,7 @@ def lex_operator(target):
                 (grind only (way.operator.ensures.size _ yes_hit.in-Some.is), yes_hit.emit.ensures.model,
                  grind only (way.value-is, yes_hit.value-is)), grind only yes_hit.emit.ensures.value)
             | inr absent ↦ (None, grind default_tactic, grind default_tactic, grind default_tactic)
-          ]))""")
+          ])))""")
     signature = "fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>"
     paths(target, "lexer", "lex_operator", signature, "OperatorScan", "Checked", "operator_scan", (),
           ("source.now", "state.old", "state.new"), witnesses=("element-source.value", "requires", "element-source.is"),

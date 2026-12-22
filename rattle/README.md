@@ -1095,18 +1095,19 @@ The public contract compares the whole result on every such return.
 
 `linked/NameSource.antt` gives a byte test for a family of covered
 sources. It permits every byte except single and double
-quotes, parentheses, square and curly brackets, and `:`. The same
+quotes, parentheses and square and curly brackets. The same
 test applies inside comments. A successful blank scan inside the file
 cannot stop on whitespace or a backslash. No string prefix can lead
-to a quote. Each covered step that
-continues the loop preserves code mode, so the byte test suffices at
-every subsequent position.
+to a quote. Each covered step that continues the loop preserves the
+live context count and the entire context array. Induction from the
+empty stack rules out a format specification at every colon, even
+after indentation and blank scanning.
 
 For these sources, when twice the byte count plus two fits in
 `usize`, the native tokenizer returns exactly the specification's
 tokens or error. This includes failed line joins and malformed UTF-8.
 `linked/Whole.antt` specializes this result to the complete token
-streams of `.5` and `1if` and the error offsets of `1_`, `1e+`,
+streams of `.5`, `1if`, `:` and `:=` and the error offsets of `1_`, `1e+`,
 `00_1`, `0x_` and `1andx`.
 `Whole.pass_example` specializes the public contract to `pass\n`.
 It proves the keyword covers bytes 0 through 3, the newline covers

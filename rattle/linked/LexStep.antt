@@ -16,6 +16,7 @@ from Rattle.seedbed_python.specs.Indent use view
 from Rattle.seedbed_python.specs.Restore use Fits
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.TextContext use Text, mode
+from Rattle.seedbed_python.specs.TokenWrite use Stable
 from Rattle.seedbed_python.specs.Trace use split, OnReturn
 from RattleGenerated.Prelude use List, None, Some, Ok, ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
@@ -41,7 +42,7 @@ Match xs old new r = Fits old → Covered xs old → (src : Bytes) (s : model.Le
 
 abbrev pub Step : List ℕ → State → State → checked.Native → Type 0
 Step xs old new r = Chosen xs old × Match xs old new r × (mode old ≡ None → ordinary.Direct xs old new r) ×
-    (Covered xs old → r ≡ Ok tt → mode new ≡ None)
+    (Covered xs old → r ≡ Ok tt → Stable old new)
 
 abbrev Cases : List ℕ → State → State → checked.Native → contexts.Native → Type 0
 Cases xs old new r v = ((c : rt.lexer-interpolated_string-Context) × (v ≡ Some c)) ⊎
@@ -69,5 +70,5 @@ lex_step_model xs old new r v text h =
           | inr run ↦ run.1.1
         ]), λ ready ok. elim h [
           | inl other ↦ absurd (grind only (other.1, text.0, ready.0))
-          | inr run ↦ grind only (ready.0, run.1.2 ready.1 ok)
+          | inr run ↦ run.1.2 ready.1 ok
         ])

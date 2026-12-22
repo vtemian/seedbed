@@ -54,12 +54,12 @@ abbrev Prefix : List ℕ → State → State → Type 0
 Prefix xs old mid =
     ((active old ≡ true) × start.Checked xs old mid (Ok tt) × Stable old mid) ⊎ ((active old ≡ false) × (mid ≡ old))
 
-abbrev Ready : List ℕ → ℕ → Type 0
-Ready xs i = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
-    (x : ℕ) × (get_elem? xs j ≡ Some x) × trivia.Allowed xs j x
+abbrev Ready : List ℕ → ℕ → ℕ → Type 0
+Ready xs i levels = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
+    (x : ℕ) × (get_elem? xs j ≡ Some x) × trivia.Allowed xs j x levels
 
 abbrev pub Covered : List ℕ → State → Type 0
-Covered xs old = (mid : State) → Prefix xs old mid → Ready xs mid.pos
+Covered xs old = (mid : State) → Prefix xs old mid → Ready xs mid.pos mid.context_levels
 
 abbrev pub Special : List ℕ → ℕ → Type 0
 Special = trivia.Special
@@ -105,7 +105,8 @@ abbrev Output : List ℕ → State → State → checked.Native → blanks.Nativ
 Output xs old new r v = ReadsBlanks xs old.pos v × Ending xs old new r v
 
 ending : (xs : List ℕ) (old new : State) (r : checked.Native) (src : Bytes) (s : model.Lexer)
-    (v : Returned Count model.LexError) → xs ≡ source src → old ≡ project.lexer-Lexer s → Ready xs old.pos →
+    (v : Returned Count model.LexError) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    Ready xs old.pos old.context_levels →
     Output xs old new r (blanks.view v) → answer (check index_code s (tail src s) v) new r
 unfolding trivia.Token
 ending xs old new r src s (failure e) same state ready h =
@@ -136,7 +137,8 @@ abbrev Remainder : List ℕ → State → State → checked.Native → Type 0
 Remainder xs old new r = (v : blanks.Native) × blanks.Scan xs old.pos v × Output xs old new r v
 
 resume : (xs : List ℕ) (old new : State) (r : checked.Native) (src : Bytes) (s : model.Lexer) →
-    xs ≡ source src → old ≡ project.lexer-Lexer s → Ready xs old.pos → Remainder xs old new r → answer (rest src s) new r
+    xs ≡ source src → old ≡ project.lexer-Lexer s → Ready xs old.pos old.context_levels →
+    Remainder xs old new r → answer (rest src s) new r
 unfolding blanks.Scan
 resume xs old new r src s same state ready h =
     let a = h.1 src s.pos same (ap (λ (w : State). w.pos) state) in
@@ -231,7 +233,7 @@ direct xs old new r (inr good) inside special =
     ]
 
 unchanged : (xs : List ℕ) (mid new : State) (r : checked.Native) (v : blanks.Native) →
-    Ready xs mid.pos → Output xs mid new r v → Stable mid new
+    Ready xs mid.pos mid.context_levels → Output xs mid new r v → Stable mid new
 unchanged xs mid new r (Err e) ready h = grind only h.1.0
 unchanged xs mid new r (Ok j) ready h =
     elim h.1 [

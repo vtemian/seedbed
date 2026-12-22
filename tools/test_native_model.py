@@ -1591,7 +1591,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
-    def test_lex_operator_connects_lookahead_and_exclamation(self):
+    def test_lex_operator_connects_lookahead_colon_and_exclamation(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         source.write_text(original)
@@ -1601,7 +1601,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("operatorscan.Checked source.now state.old state.new result", source.read_text())
         proof = self.lib.read_text().split("known = operator_scan", 1)[1]
         self.assertIn("operator_dispatch, λ plain.", proof)
-        self.assertEqual(proof.count("absurd"), 7)
+        self.assertEqual(proof.count("absurd"), 6)
+        self.assertIn("way.lex_colon.ensures.model", proof)
         self.assertIn("way.lex_exclamation.ensures.model", proof)
         for n in b"([{)]}:!":
             self.assertIn(f"way.in_{n}.is", proof)
