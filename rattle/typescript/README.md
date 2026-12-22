@@ -758,6 +758,10 @@ substituting an earlier diagnostic cannot mask a modifier depth error. Adding
 static blocks, index signatures, constructors, accessors, methods and fields.
 Keeping only the modifier call for a static block failed verification.
 
+[ClassReplay](specs/ClassReplay.antt) connects type parameters, heritage
+clauses and member sequences for class expressions and declarations. Losing
+the calls from a rejected heritage clause failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

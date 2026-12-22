@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassPrefixCalls, ClassCalls
 pub from Rattle.seedbed_typescript.specs.MemberRules 256 use MemberCalls
 pub from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldCalls, DecoratedCalls
 pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use PropertyStartCalls, KeyCalls, PropertyCalls
@@ -282,26 +283,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub ClassPrefixCalls : {exported : Bool} {a b : Parser} → classes.Prefix exported a b → Calls
-ClassPrefixCalls (classes.open-class {x} parents _) =
-    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
-ClassPrefixCalls (classes.another {p} {b} pre _ _ _) =
-    both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
-
-abbrev pub ClassCalls : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
-    classes.Class m expr exported a b r → Calls
-ClassCalls (classes.class-error _) = empty
-ClassCalls (classes.parameters-error {q} {b} {e} _ _) = one (type-parameters true q b (Err e))
-ClassCalls (classes.bases-error {x} parents) =
-    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
-ClassCalls (classes.open-error {x} parents _) =
-    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
-ClassCalls (classes.member-error {p} {b} {e} pre _ _) =
-    both (ClassPrefixCalls pre) (one (class-member p b (Err e)))
-ClassCalls (classes.stalled {p} {b} pre _ _ _ _) =
-    both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
-ClassCalls (classes.end-class pre _ _ _) = ClassPrefixCalls pre
 
 abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
 SignatureCalls {a} (methods.signature-generic {b} {e} _) = one (type-parameters true a b (Err e))

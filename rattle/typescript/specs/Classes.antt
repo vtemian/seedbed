@@ -1,49 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassName, ClassHead, Parameters, Parents, More, Prefix, open-class
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use another, Class, class-error, parameters-error, bases-error
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use open-error, member-error, stalled, end-class
 pub from Rattle.seedbed_typescript.specs.MemberRules 256 use Nonempty, Head, Static, Missing, Ready, Named, Ordinary, Key
 pub from Rattle.seedbed_typescript.specs.MemberRules 256 use Callable, Member, invalid, semicolon, modifier-error, static-block
 pub from Rattle.seedbed_typescript.specs.MemberRules 256 use missing, index, accessor-error, accessor, constructor, name-error
 pub from Rattle.seedbed_typescript.specs.MemberRules 256 use method, field
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, eqb, cond, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark, Expect, Ident, issue
-from Rattle.seedbed_typescript.specs.Signatures use Generics
-use Rattle.seedbed_typescript.specs.Prediction as predict
-use Rattle.seedbed_typescript.specs.Atoms as atoms
-
-abbrev pub ClassName : Parser → Bool → Type 0
-ClassName p answer =
-    (p.token.kind ≡ 119 → (n : ℕ) × predict.Nth p 1 n × ((answer ≡ true) ↔ n < 80)) ×
-    (¬ (p.token.kind ≡ 119) → ((answer ≡ true) ↔ predict.Bindable p.token.kind))
-
-abbrev pub ClassHead : Parser → Parser → Type 0
-ClassHead a q = (p : Parser) × Expect 86 a p (Ok tt) ×
-    ((ClassName p false × q ≡ p) ⊎ (ClassName p true × Ident p q (Ok tt)))
-
-abbrev pub Parameters : Parser → Parser → Type 0
-Parameters a x = (q : Parser) × ClassHead a q × Generics q x (Ok tt)
-
-abbrev pub Parents : Bool → Parser → Parser → Parser → Step → Type 0
-Parents exported a x p r = Parameters a x ×
-    atoms.Heritage (record x { in_async = a.in_async || exported }) atoms.complete p r
-
-abbrev pub More : Parser → Type 0
-More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
-
-pub data Prefix (exported : Bool) (a : Parser) : Parser → Type 0 where
-    open-class : {x p b : Parser} → Parents exported a x p (Ok tt) → Expect 19 p b (Ok tt) → Prefix exported a b
-    another : {p b : Parser} → Prefix exported a p → More p → Member p b (Ok tt) →
-        p.token.start < b.token.start → Prefix exported a b
-
-pub data Class (m : Mark) (expr exported : Bool) (a : Parser) : Parser → Step → Type 0 where
-    class-error : {b : Parser} {e : Diagnostic} → Expect 86 a b (Err e) → Class m expr exported a b (Err e)
-    parameters-error : {q b : Parser} {e : Diagnostic} → ClassHead a q → Generics q b (Err e) →
-        Class m expr exported a b (Err e)
-    bases-error : {x b : Parser} {e : Diagnostic} → Parents exported a x b (Err e) → Class m expr exported a b (Err e)
-    open-error : {x p b : Parser} {e : Diagnostic} → Parents exported a x p (Ok tt) →
-        Expect 19 p b (Err e) → Class m expr exported a b (Err e)
-    member-error : {p b : Parser} {e : Diagnostic} → Prefix exported a p → More p →
-        Member p b (Err e) → Class m expr exported a b (Err e)
-    stalled : {p b : Parser} {e : Diagnostic} → Prefix exported a p → More p → Member p b (Ok tt) →
-        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Class m expr exported a b (Err e)
-    end-class : {p q b : Parser} {r : Step} → Prefix exported a p → ¬ (More p) → Expect 20 p q r →
-        b ≡ elim r [ | Ok _ ↦ close m (cond expr 232 264) (record q { in_async = a.in_async }) | Err _ ↦ q ] →
-        Class m expr exported a b r
