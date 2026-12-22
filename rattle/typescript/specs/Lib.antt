@@ -336,6 +336,7 @@ pub mod Fields
 pub mod ItemActions
 pub mod Slots
 pub mod LoopSlots
+pub mod LoopAction
 pub mod StatementAction
 pub mod RunReplay
 pub mod FileReplay

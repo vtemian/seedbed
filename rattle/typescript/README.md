@@ -2450,6 +2450,22 @@ children, `unique` identifies the field, the end of the delimiter and
 the remaining children. It does not require distinct node kinds for
 consecutive fields.
 
+[LoopSlots.Classic](specs/LoopSlots.antt) specifies the four fields of a
+classic `for` statement using the source, restart offset and tree spans.
+The opening parenthesis, two semicolons and closing parenthesis delimit
+the optional initializer, condition and incrementor. The required body
+starts at the next significant token. The projected rows alone cannot
+disambiguate `for (x;;);` and `for(;x; );`.
+
+[LoopAction.parse](specs/LoopAction.antt) relates these fields to the
+exact rows appended by a successful classic iteration at any budget.
+The [parse_for](src/parser/statement.rt) postcondition specializes the
+proof to 256. It assumes a valid cursor and forest prefix, a mark at
+the entry point and the `for` keyword. It applies when the result kind
+is 249. Reversing the initializer and condition in the encoding or
+confusing the condition and incrementor in the uniqueness theorem
+failed verification.
+
 [StatementAction](specs/StatementAction.antt) gives each statement its
 own recursive result, with a root kind allowed by the first token. The
 parser must append exactly that result's encoding to the preceding rows.

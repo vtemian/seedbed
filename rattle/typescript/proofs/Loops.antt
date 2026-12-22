@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Loops {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.LoopAction as action
 use Rattle.seedbed_typescript.specs.Loops as loop
 use Rattle.seedbed_typescript.specs.Statements as rules
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -157,6 +158,11 @@ pub parser-statement-parse_for-returns-clause-run :
 parser-statement-parse_for-returns-clause-run known =
     links.checked-iteration (rules.for-body {y = known.borrow-expect-2.new} {z = known.borrow-required_statement.new}
         known.prove-3.0 (grind) (grind) (grind)) (known.prove-3.1, grind)
+
+pub parser-statement-parse_for-returns-clause-fields :
+    needs.parser-statement-parse_for-returns-clause-fields-goal
+parser-statement-parse_for-returns-clause-fields known =
+    action.result (parser-statement-parse_for-returns-clause-run known)
 
 pub parser-statement-parse_for-returns-clause-derivation :
     needs.parser-statement-parse_for-returns-clause-derivation-goal
