@@ -442,6 +442,7 @@ pub mod JsxHeadDriver
 pub mod JsxElementDriver
 pub mod HeritageBaseDriver
 pub mod HeritageDriver
+pub mod MemberPrediction
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
