@@ -536,7 +536,7 @@ requires the original declaration. [ExpressionReplay](specs/ExpressionReplay.ant
 preserves the input, output and result at every larger cap. It covers
 every local alternative including a failed operand, a stalled iteration
 and a failed closing delimiter. Reversing the budget comparison broke
-the proof. Recursive operand calls still need their own replay proof.
+the proof.
 
 [Replay.Lift](specs/Replay.antt) specifies one step of the larger-budget
 proof. A result is ordinary if it does not signal depth exhaustion.
@@ -553,7 +553,7 @@ calls, pairs and calls that depend on a premise. [TemplateReplay](specs/Template
 applies it to `template`. The induction retains every earlier substitution
 and its sequence call, even if the last substitution fails. Omitting
 the earlier calls on that path broke the proof. The [replay inventory](CONTRACTS.md#replay-at-larger-depth-budgets)
-tracks the remaining steps separately from fixed-cap agreement.
+tracks all 54 local steps separately from fixed-cap agreement.
 Composition over recursive runs remains open.
 
 [PredictionReplay](specs/PredictionReplay.antt) transports a function-type
@@ -815,6 +815,10 @@ Dropping the successful call to the constraint body on that path broke replay.
 [SeparatedReplay](specs/SeparatedReplay.antt) lifts a member proof to the whole separated list,
 including a leading separator, a failed last member and a stalled separator. It allows the old
 and new member relations to have different call lists. Removing the rejected member broke the proof.
+
+[UnionReplay](specs/UnionReplay.antt) applies the separated list proof twice, first to intersections
+and then to unions. It transports both type entry and constraint bodies through function probes,
+call signatures and conditional types. Removing the failed false branch broke the conditional proof.
 
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte

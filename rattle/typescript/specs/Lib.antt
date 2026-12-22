@@ -123,6 +123,7 @@ pub mod ReferenceRules
 pub mod OperandRules
 pub mod Modules
 pub mod SeparatedTypes
+pub mod UnionRules
 pub mod Unions
 pub mod TerminalProof
 pub mod Functional
@@ -272,4 +273,5 @@ pub mod ReferenceReplay
 pub mod AtomicReplay
 pub mod OperandReplay
 pub mod SeparatedReplay
+pub mod UnionReplay
 pub mod Induction

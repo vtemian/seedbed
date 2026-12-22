@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use ConstituentCalls, UnionCalls, TypeHeadCalls, TypeCalls
 pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Components, TypePrefixCalls, SeparatedCalls
 pub from Rattle.seedbed_typescript.specs.OperandRules 256 use BaseSyntax, BasicCalls, PostfixTypeCalls, ConstraintCalls
 pub from Rattle.seedbed_typescript.specs.OperandRules 256 use InferCalls, OperandTypeCalls
@@ -156,38 +157,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
-    joins.Constituent BaseSyntax mode union inter a b r → Calls
-ConstituentCalls {a = a} (joins.probe-error {e = e} _ d _) = FailedTestCalls {a = a} {e = e} d
-ConstituentCalls (joins.function _ d _ _) = FunctionTestCalls d.0
-ConstituentCalls (joins.constructor _ d _ _ _) = FunctionTestCalls d.0
-ConstituentCalls {union = union} {inter = inter} (joins.operand head d) =
-    both (provided (joins.Guard union inter) (λ g. FunctionTestCalls (head g).0.0)) (OperandTypeCalls d)
-
-abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
-    joins.Union BaseSyntax mode a b r → Calls
-UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
-
-abbrev pub TypeHeadCalls : {mode : Bool} {a p : Parser} → joins.Head BaseSyntax mode a p → Calls
-TypeHeadCalls h = both (FunctionTestCalls h.0.2.0) (UnionCalls h.1)
-
-abbrev pub TypeCalls : {phase : joins.Phase} {a b : Parser} {r : Step} →
-    joins.Derive BaseSyntax phase a b r → Calls
-TypeCalls (joins.scoped d _) = TypeCalls d
-TypeCalls (joins.exhausted _ _ _) = empty
-TypeCalls (joins.binding-error {a} {e = e} _ _ d _) = FailedTestCalls {a = enter a} {e = e} d
-TypeCalls (joins.signature _ d) = CallableCalls d
-TypeCalls (joins.invalid-union h d) = both (FunctionTestCalls h.2.0) (UnionCalls d)
-TypeCalls (joins.plain head _ _) = TypeHeadCalls head
-TypeCalls (joins.invalid-bound h d) = both (TypeHeadCalls h.1) (TypeCalls d)
-TypeCalls (joins.question h d _) = both (TypeHeadCalls h.1) (TypeCalls d)
-TypeCalls (joins.then-type h d _ t) = both (TypeHeadCalls h.1) (both (TypeCalls d) (TypeCalls t))
-TypeCalls (joins.colon h d _ t _) = both (TypeHeadCalls h.1) (both (TypeCalls d) (TypeCalls t))
-TypeCalls (joins.else-type h d _ t _ f) =
-    both (TypeHeadCalls h.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
-TypeCalls (joins.conditional h d _ t _ f _) =
-    both (TypeHeadCalls h.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
