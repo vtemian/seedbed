@@ -12,6 +12,7 @@ import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Parameter
+import Spec.TypeScript.Full.Rules.Signature
 import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Tuple
 import Spec.TypeScript.Full.Rules.TypeArguments
@@ -105,6 +106,7 @@ def grammar : Grammar Value
   | .rest_parameter => some restParameter
   | .parameter => some parameter
   | .parameter_list => some parameterList
+  | .call_signature => some callSignature
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal
@@ -186,7 +188,7 @@ def ranks : Ranks where
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
-    | .type_predicate | .modifier_list | .function_type | .decorator_list => 1
+    | .type_predicate | .modifier_list | .function_type | .decorator_list | .call_signature => 1
     | .type_parameter | .parameter | .type_member_terminator => 2
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2

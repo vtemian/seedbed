@@ -14,7 +14,8 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, typeParameters, modifiers, decorators, decoratorLists, thisParameters, parameters, parameterLists,
+  returns, signatureReturns, callSignatures, typeParameters, modifiers, decorators, decoratorLists,
+  thisParameters, parameters, parameterLists,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -784,6 +785,39 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
 }
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
+function signatureMember(n) {
+  return ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n)
+}
+
+const missingSignatures = new Set(['call_signature.call', 'call_signature.construct', 'signature_return.colon',
+  'type_member_terminator.comma', 'terminator.explicit', 'automatic_semicolon.line_break',
+  'automatic_semicolon.close_brace', 'type_predicate.name', 'empty', 'generic', 1005, 1260]
+  .flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
+for (const { name, text, tree, trace, marks, code, start, error } of callSignatures) {
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.'))
+  const cover = id => missingSignatures.delete(id + ext)
+  if (code) {
+    assert.equal(file.parseDiagnostics.length, 1, text)
+    const first = checkFirstError(file, code, start, error)
+    if (code === 1005) assert.equal(first.messageText, text.includes('=>') ? "':' expected." : "';' expected.", text)
+    cover(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  const [n] = (stmt.type ?? stmt).members
+  assert.ok(signatureMember(n), text)
+  assert.equal(n.typeArguments, undefined, text)
+  if (n.typeParameters) cover(n.typeParameters.length ? 'generic' : 'empty')
+  const view = sourceView(file)
+  assert.deepEqual(projectFull(file, layouts, n), tree, text)
+  compareTrace(file, trace, n)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
+  assert.deepEqual(marks, typeMarks(file, view, n, cover), text)
+}
+assert.equal(missingSignatures.size, 0, `Missing signatures for ${[...missingSignatures].join(', ')}`)
+
 function typeGoals(file, root, mark = () => {}) {
   const goals = []
   function visit(n, index, children) {
@@ -795,7 +829,7 @@ function typeGoals(file, root, mark = () => {}) {
       visit(n.type)
     } else if (ts.isRegularExpressionLiteral(n)) goals.push('regex')
     else if (ts.isToken(n)) {
-      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent)
+      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) && !signatureMember(n.parent)
       goals.push(open || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
   }
@@ -842,12 +876,16 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     assert.equal(start, n.end, text)
   }
   function callableType(n) {
-    const constructor = ts.isConstructorTypeNode(n)
+    const member = signatureMember(n)
+    const constructor = ts.isConstructorTypeNode(n) || ts.isConstructSignatureDeclaration(n)
     const rule = constructor ? 'constructor' : 'function'
-    const label = constructor ? (n.modifiers ? 'abstract' : 'new') : (n.typeParameters ? 'generic' : 'parenthesized')
-    range('type.' + rule, n.pos, n.end)
-    range(rule + '_type.' + label, n.pos, n.end)
-    if (ts.isTypeAliasDeclaration(n.parent)) cover(rule + 'Alias')
+    if (member) range(constructor ? 'call_signature.construct' : 'call_signature.call', n.pos, n.end)
+    else {
+      const label = constructor ? (n.modifiers ? 'abstract' : 'new') : (n.typeParameters ? 'generic' : 'parenthesized')
+      range('type.' + rule, n.pos, n.end)
+      range(rule + '_type.' + label, n.pos, n.end)
+      if (ts.isTypeAliasDeclaration(n.parent)) cover(rule + 'Alias')
+    }
     const children = n.getChildren(file)
     let start = n.pos
     if (constructor) {
@@ -859,9 +897,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       }
       start = keyword.end
     }
-    const [open, , close, arrow] = children.slice(-5)
-    assert.deepEqual([open.kind, close.kind, arrow.kind],
-      [k.OpenParenToken, k.CloseParenToken, k.EqualsGreaterThanToken], text)
+    const [open, , close, delimiter] = children.slice(children.findIndex(t => t.kind === k.OpenParenToken))
+    assert.deepEqual([open.kind, close.kind], [k.OpenParenToken, k.CloseParenToken], text)
     if (n.typeParameters) {
       cover(rule + (n.typeParameters.length ? 'Generic' : 'Empty'))
       expected.push(...typeParameterMarks(file, view, n, start, open.pos, cover))
@@ -869,12 +906,25 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     assert.deepEqual([n.parameters.pos, n.parameters.end], [open.end, close.pos], text)
     range('parameter_list.parameters', open.pos, close.end)
     for (const p of n.parameters) expected.push(...parameterMarks(file, view, p, 0, false, cover))
-    assert.deepEqual([arrow.pos, arrow.end, n.type.end], [close.end, n.type.pos, n.end], text)
-    range('signature_return.arrow', arrow.pos, n.end)
-    expected.push(...typeMarks(file, view, n.type, cover, true))
+    if (n.type) {
+      assert.deepEqual([delimiter.kind, delimiter.pos, delimiter.end],
+        [member ? k.ColonToken : k.EqualsGreaterThanToken, close.end, n.type.pos], text)
+      range(member ? 'signature_return.colon' : 'signature_return.arrow', delimiter.pos, n.type.end)
+      expected.push(...typeMarks(file, view, n.type, cover, true))
+    }
+    if (!member) return assert.equal(n.type.end, n.end, text)
+    const from = (n.type ?? close).end
+    const token = children.at(-1)
+    if (token.kind === k.CommaToken) return range('type_member_terminator.comma', from, n.end)
+    range('type_member_terminator.semicolon', from, n.end)
+    if (token.kind === k.SemicolonToken) return range('terminator.explicit', from, n.end)
+    assert.equal(from, n.end, text)
+    range('terminator.automatic', from, n.end)
+    const next = text[ts.skipTrivia(text, from)]
+    range(next === '}' ? 'automatic_semicolon.close_brace' : 'automatic_semicolon.line_break', from, n.end)
   }
   function visit(n) {
-    if (ts.isFunctionOrConstructorTypeNode(n)) return callableType(n)
+    if (ts.isFunctionOrConstructorTypeNode(n) || signatureMember(n)) return callableType(n)
     range('type.conditional', n.pos, n.end)
     const check = ts.isConditionalTypeNode(n) ? n.checkType : n
     range('conditional_type.union', check.pos, check.end)
@@ -1088,7 +1138,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
   }
   if (returnType) {
-    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent), text)
+    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent) ||
+      signatureMember(node.parent), text)
     const mask = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
     const named = ts.isTypePredicateNode(node) && !node.assertsModifier && ts.isIdentifier(node.parameterName)
     const active = named ? node.parent.flags & mask : 0
@@ -1951,7 +2002,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
-  `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ` +
+  `${expressionTypes.length} expression type lists, ${callSignatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +

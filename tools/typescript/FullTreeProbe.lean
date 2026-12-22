@@ -822,6 +822,25 @@ private def signatureReturnCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .signature_return ctx)
   return cases
 
+private def callSignatureCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["()", "();", "(),", "new()", "new\n<T>()", "<>()", "new<>(): T;",
+                "<T,>(x:T,):T,", "new /*π*/ <T extends U>(...x:T[]): F<T>;",
+                "(x:T):x is U;", "(x:T): asserts x is T", "()\n: T,", "() /*🍐\n*/ ,", "new()\n;"]
+  let errors := [("() new()", 1005), ("():T /*🍐*/ (x):T", 1005), ("() => T", 1005),
+                 ("()\n=> T", 1005), ("new() => X", 1005), ("n\\u0065w():T", 1260)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("signature." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for before in ["type F = {", "interface F {"] do
+      for (after, tests) in [(" /*🍐*/ }", plain.map (·, 0) ++ errors),
+          (" /*🍐\n*/ new() }", [("()", 0)]), ("\nm():U }", [("new():T", 0)])] do
+        for (input, code) in tests do
+          let name := s!"callSignature{cases.size}.{ext}"
+          cases := cases.push (← markedCase name before input after code fun src =>
+            Initial.run grammar src (ranks.fuel src) .call_signature ctx)
+  return cases
+
 private def modifierCases : IO (Array Json) := do
   let mut tests : Array (String × String × Nat) := #[
     ("export", " default interface", 0), ("export", " type extends T", 0),
@@ -1492,6 +1511,7 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
+    ("callSignatures", .arr (← callSignatureCases)),
     ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
     ("decorators", .arr (← decoratorCases false)), ("decoratorLists", .arr (← decoratorCases true)),
     ("parameters", .arr (← parameterCases)), ("parameterLists", .arr (← parameterListCases)),

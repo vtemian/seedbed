@@ -54,7 +54,7 @@ inductive Kind where
   | conditionalType | inferType | typeParameter | functionType | constructorType
   | arrayType | indexedAccessType | typeOperator
   | jSDocNullableType | jSDocNonNullableType | jSDocAllType | jSDocUnknownType
-  | functionDeclaration | parameter | decorator
+  | functionDeclaration | parameter | decorator | callSignature | constructSignature
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
@@ -135,6 +135,8 @@ def Kind.layout : Kind → List Slot
   | .constructorType =>
     [.optionalMany "modifiers", .optionalMany "typeParameters", .many "parameters",
      .child "type", .derived "typeArguments" .absent]
+  | .callSignature | .constructSignature =>
+    [.optionalMany "typeParameters", .many "parameters", .optional "type", .derived "typeArguments" .absent]
   | .arrayType => [.child "elementType"]
   | .indexedAccessType => [.child "objectType", .child "indexType"]
   | .jSDocNullableType | .jSDocNonNullableType => [.child "type", .flag "postfix"]

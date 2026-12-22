@@ -1314,6 +1314,15 @@ is a type operator. In `(readonly T)=>U` it modifies the parameter.
 An escaped modifier reports TS1260 only if the parser commits to the
 function type. The name test runs in the original context.
 
+`Full.callSignature` recognizes members beginning with `(` or `<`.
+It treats `new` as a construct signature only before either opener,
+even across a line break. This leaves `new: T` and `new?(): T` for the
+property and method rules. An optional return annotation uses a colon.
+An arrow in that position reports TS1005 even on the next line.
+The signature spans its written terminator. Only the parameter list
+enters ordinary function parameter context. The return predicate
+sees the surrounding context again.
+
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
 literal type and reports TS1005 at the comma. Only a preceding `new`
