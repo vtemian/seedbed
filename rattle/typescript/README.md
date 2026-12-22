@@ -3009,6 +3009,14 @@ cost. [OperandDriver](specs/OperandDriver.antt) descends under type
 operators, handles conditional `infer` rollback and iterates postfix
 operators with a strict cursor bound. Reversing the rollback condition in
 Rattle failed two proofs, including construction of the constraint rule.
+For [tuples](specs/TupleDriver.antt), changing an optional element to
+a rest element in the Rattle update broke the derivation even though
+both are tuple nodes. [Mapped types](specs/MappedDriver.antt) cover
+key remapping and modifier errors. [JSDoc functions](specs/DocFunctionDriver.antt)
+cover receiver parameters, module paths and optional or variadic values.
+The tuple and parameter loops each recurse on the remaining source
+length after a strict increase in the token start.
+
 The conditional theorem `settled` still requires an evaluator for base
 types given smaller statement and member inputs.
 
