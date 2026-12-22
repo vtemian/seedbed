@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, length, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Root, Emit, mark, close, TemplateToken, TemplateSpan
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.QuoteDriver use total as quote
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Fresh
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Leaf : Bool → Parser → Type 0
+Leaf tagged a = (x b : Parser) × TemplateToken tagged a b × Emit a.token.kind x b × Fresh x ×
+    x ≡ record a { token = x.token } × x.token.kind ≡ a.token.kind × x.token.start ≡ a.token.start ×
+    x.token.end ≡ a.token.end
+
+leaf : (tagged : Bool) (a : Parser) → Fresh a → Leaf tagged a
+leaf tagged a fresh =
+    let retry = tagged ≡ true × ¬ (a.token.code ≡ 0) in
+    let cases : retry ⊎ ¬ retry = grind only (fresh.0) in
+    elim cases [
+      | inr direct ↦
+          let d = emit a.token.kind a in
+          (a, d.0, (λ _. d.1, λ bad. absurd (direct bad)), d.1, fresh, refl, refl, refl, refl)
+      | inl bad ↦
+          let t = quote a.source.now a.token.start true in
+          let x = record a { token = record a.token { code = t.0.code; offset = t.0.offset } } in
+          let d = emit a.token.kind x in
+          (x, d.0, (λ miss. absurd (miss bad), λ _. (t.0, t.1.0, d.1)),
+              d.1, (t.2.0, fresh.1), refl, refl, refl, refl)
+    ]
+
+pub token : (cap : ℕ) (tagged : Bool) (a : Parser) → State a →
+    (b : Parser) × TemplateToken tagged a b × Done cap a b (Ok tt) ×
+    Root (mark a) a.token.kind b × length a.nodes < length b.nodes × b.end ≡ a.token.end
+token cap tagged a cur =
+    let d = leaf tagged a cur.1 in
+    let x = record a { token = record a.token { code = d.0.token.code; offset = d.0.token.offset } } in
+    let eq : d.0 ≡ x = grind only (d.5, d.6, d.7, d.8) in
+    let move : Emit a.token.kind x d.1 = rw eq at d.3 in
+    let observed : State x = (cur.0, (grind only (d.4.0), cur.1.1)) in
+    let row = frame.emit cap a.token.kind x d.1 observed move in
+    (d.1, d.2, row.0, row.1, row.2, grind only (move.1))
+
+pub span : (cap kind : ℕ) (tagged : Bool) (p x : Parser) → State x → x.token.kind ≡ 20 →
+    (tail : Bool) × (b : Parser) × TemplateSpan kind tagged p x tail b × Done cap x b (Ok tt)
+span cap kind tagged p x cur right =
+    let t = quote x.source.now x.token.start false in
+    let hi = cur.0.4 (grind only (right)) in
+    let inside : x.token.start < length x.source.now = grind only (hi, cur.0.2) in
+    let y = record x { token = t.0 } in
+    let d = leaf tagged y (t.2.0, cur.1.1) in
+    let range = (t.2.1 inside).0 in
+    let bounds : x.end ≤ d.0.token.end × d.0.token.end ≤ length x.source.now =
+        grind only (cur.0.0, range, d.8, t.4 (grind only (inside))) in
+    let fresh : Fresh (record x { token = d.0.token }) = (d.4.0, cur.1.1) in
+    let move : Emit y.token.kind (record x { token = d.0.token }) d.1 = rw d.5 at d.3 in
+    let done = frame.revised cap y.token.kind x d.1 d.0.token fresh move bounds in
+    (eqb y.token.kind 18, close (mark p) kind d.1, (y, d.1, right, (t.1.0, refl), refl, d.2, refl),
+        frame.wrap cap kind x d.1 (mark p) done)
