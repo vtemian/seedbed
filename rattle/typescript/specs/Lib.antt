@@ -302,6 +302,9 @@ pub mod JumpGrowth
 pub mod DispatchGrowth
 pub mod JsxGrowth
 pub mod ProbeGrowth
+pub mod PrimaryGrowth
+pub mod ChainGrowth
+pub mod UnaryGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

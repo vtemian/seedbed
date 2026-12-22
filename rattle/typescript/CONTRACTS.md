@@ -147,12 +147,14 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `probe` | [ProbeGrowth.angles](specs/ProbeGrowth.antt) |
 | `arrow-signature` | [ProbeGrowth.signature](specs/ProbeGrowth.antt) |
 | `arrow-probe` | [ProbeGrowth.arrow](specs/ProbeGrowth.antt) |
+| `chain` | [ChainGrowth.member](specs/ChainGrowth.antt) |
+| `unary-expression` | [UnaryGrowth.unary](specs/UnaryGrowth.antt) |
 
-**Declared** 23 of 53
+**Declared** 25 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
+**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `template`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
 
 ## [src/ascii.rt](src/ascii.rt)
 

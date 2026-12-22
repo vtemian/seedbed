@@ -2257,6 +2257,12 @@ broke the proof.
 signatures only on commitment. A declined probe uses the saved parser state.
 Removing the rollback equality broke the proof for type arguments.
 
+[PrimaryGrowth](specs/PrimaryGrowth.antt) covers lists, literal leaves,
+constructor calls and regex rescans. [ChainGrowth](specs/ChainGrowth.antt)
+extends the same forest across call and member suffixes before
+[UnaryGrowth](specs/UnaryGrowth.antt) handles prefix and postfix operators.
+Omitting the optional chaining token broke the suffix proof.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
