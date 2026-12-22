@@ -18,6 +18,7 @@ import Spec.TypeScript.Full.Rules.ImportDeclaration
 import Spec.TypeScript.Full.Rules.ImportType
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
+import Spec.TypeScript.Full.Rules.Iteration
 import Spec.TypeScript.Full.Rules.JSDocFunction
 import Spec.TypeScript.Full.Rules.JSDocParameter
 import Spec.TypeScript.Full.Rules.JSDocType
@@ -99,6 +100,12 @@ def grammar : Grammar Value
   | .throw_statement => some throwStatement
   | .with_statement => some withStatement
   | .debugger_statement => some debuggerStatement
+  | .iteration_statement => some iterationStatement
+  | .while_statement => some whileStatement
+  | .do_statement => some doStatement
+  | .for_statement => some forStatement
+  | .for_init => some forInit
+  | .for_binding => some forBinding
   | .statement => some statement
   | .statement_list_item => some statementListItem
   | .statement_list => some statementList
@@ -289,6 +296,9 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .for_binding => 2
+    | .for_init => 19
+    | .iteration_statement => 1
     | .labelled_statement => 1
     | .variable_declaration | .variable_statement => 2
     | .declaration_list => 1

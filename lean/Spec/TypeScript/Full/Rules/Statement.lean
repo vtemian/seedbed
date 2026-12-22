@@ -33,7 +33,8 @@ def statement : Body .statement Node :=
      .tag ⟨"return", by decide⟩ (.ref .return_statement),
      .tag ⟨"throw", by decide⟩ (.ref .throw_statement),
      .tag ⟨"with", by decide⟩ (.ref .with_statement),
-     .tag ⟨"debugger", by decide⟩ (.ref .debugger_statement)]
+     .tag ⟨"debugger", by decide⟩ (.ref .debugger_statement),
+     .tag ⟨"iteration", by decide⟩ (.ref .iteration_statement)]
   choices.foldr (fun part rest => .choice part rest)
     (.tag ⟨"expression", by decide⟩ (.ref .expression_statement))
 
