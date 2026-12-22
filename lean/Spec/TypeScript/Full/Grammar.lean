@@ -144,6 +144,8 @@ def grammar : Grammar Value
   | .template_span => some templateSpan
   | .tagged_template => some taggedTemplate
   | .tagged_template_span => some taggedTemplateSpan
+  | .template_literal_type => some templateLiteralType
+  | .template_type_span => some templateTypeSpan
   | .array_literal => some arrayLiteral
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
@@ -202,7 +204,7 @@ def ranks : Ranks where
     | .union_type => 8
     | .conditional_type => 9
     | .type => 10
-    | .type_argument | .optional_type | .type_or_predicate => 11
+    | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
     | .tuple_element_type => 12
     | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1

@@ -43,6 +43,7 @@ inductive Kind where
   | numericLiteral | bigIntLiteral | stringLiteral | regularExpressionLiteral
   | noSubstitutionTemplateLiteral | templateHead | templateMiddle | templateTail
   | templateExpression | templateSpan | taggedTemplateExpression
+  | templateLiteralType | templateLiteralTypeSpan
   | elementAccessExpression | callExpression | newExpression | expressionWithTypeArguments
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember | optionalType | restType
@@ -168,8 +169,9 @@ def Kind.layout : Kind → List Slot
   | .noSubstitutionTemplateLiteral | .templateHead | .templateMiddle | .templateTail =>
     [.derived "text" .templateText, .derived "rawText" .templateRaw,
      .derived "templateFlags" .templateFlags, .derived "hasExtendedUnicodeEscape" .templateExtended]
-  | .templateExpression => [.child "head", .many "templateSpans"]
+  | .templateExpression | .templateLiteralType => [.child "head", .many "templateSpans"]
   | .templateSpan => [.child "expression", .child "literal"]
+  | .templateLiteralTypeSpan => [.child "type", .child "literal"]
   | .taggedTemplateExpression =>
     [.child "tag", .optional "questionDotToken", .optionalMany "typeArguments", .child "template"]
   | .propertyAccessExpression => [.child "expression", .optional "questionDotToken", .child "name"]
