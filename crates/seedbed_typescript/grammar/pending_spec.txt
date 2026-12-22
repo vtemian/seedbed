@@ -8,16 +8,6 @@ object_check.duplicate_data
 object_check.duplicate_method
 object_check.optional
 object_check.private_name
-rest_pattern.comma
-rest_pattern.initializer
-rest_pattern.last
-rest_pattern.renamed
-spread_pattern.initializer
-spread_pattern.last_array
-spread_pattern.last_object
-spread_pattern.nested
-spread_pattern.optional
-spread_pattern.target
 variable_context.await_using
 variable_context.resource_modifiers
 variable_context.static_resource

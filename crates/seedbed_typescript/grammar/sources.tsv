@@ -942,6 +942,8 @@ ts_super_check_member	checker.ts#checkSuperExpression	ts,tsx	68	super_check.memb
 ts_super_check_base	checker.ts#checkSuperExpression	ts,tsx	68	super_check.base
 ts_rest_pattern_last	checker.ts#checkGrammarBindingElement	ts,tsx	68	rest_pattern.last
 ts_rest_pattern_comma	checker.ts#checkGrammarBindingElement	ts,tsx	68	rest_pattern.comma
+ts_rest_pattern_comma_array	checker.ts#checkArrayLiteralDestructuringElementAssignment	ts,tsx	68	rest_pattern.comma
+ts_rest_pattern_comma_object	checker.ts#checkObjectLiteralDestructuringPropertyAssignment	ts,tsx	68	rest_pattern.comma
 ts_rest_pattern_renamed	checker.ts#checkGrammarBindingElement	ts,tsx	68	rest_pattern.renamed
 ts_rest_pattern_initializer	checker.ts#checkGrammarBindingElement	ts,tsx	68	rest_pattern.initializer
 ts_spread_pattern_last_array	checker.ts#checkArrayLiteralDestructuringElementAssignment	ts,tsx	68	spread_pattern.last_array
