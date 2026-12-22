@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.Links use
 from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
 use Rattle.seedbed_typescript.specs.Modules as forms
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.SourceProof as source
+use Rattle.seedbed_typescript.specs.SourceProof 256 as source
 use Rattle.seedbed_typescript.specs.EntityProof as entity
 
 optional : (k : ℕ) (a : Parser) {x y : Parser} {s t : Bool} →

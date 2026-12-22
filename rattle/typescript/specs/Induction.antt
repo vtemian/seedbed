@@ -37,7 +37,7 @@ use Rattle.seedbed_typescript.specs.TemplateProof as templates
 use Rattle.seedbed_typescript.specs.NamespaceProof 256 as namespaces
 use Rattle.seedbed_typescript.specs.ClassProof as classes
 use Rattle.seedbed_typescript.specs.ImportProof as imports
-use Rattle.seedbed_typescript.specs.ExportProof as exports
+use Rattle.seedbed_typescript.specs.ExportProof 256 as exports
 use Rattle.seedbed_typescript.specs.DeclarationProof as declarations
 use Rattle.seedbed_typescript.specs.TypeProof as types
 use Rattle.seedbed_typescript.specs.JsxElementProof 256 as elements

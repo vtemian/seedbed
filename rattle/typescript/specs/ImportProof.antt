@@ -13,7 +13,7 @@ use Rattle.seedbed_typescript.specs.Modules as forms
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.ImportClauseProof as clauses
 use Rattle.seedbed_typescript.specs.AliasProof as aliases
-use Rattle.seedbed_typescript.specs.SourceProof as source
+use Rattle.seedbed_typescript.specs.SourceProof 256 as source
 
 abbrev Test : (ℕ → Type 0) → (ℕ → Type 0) → Parser → Bool → Type 0
 Test direct after p answer =
