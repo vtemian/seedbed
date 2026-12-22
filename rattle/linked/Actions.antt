@@ -102,7 +102,7 @@ NativeStep = Result (Option (rt.parser-Hit rt.tree-NodeId)) rt.error-ParseError
 abbrev pub step : Step → NativeStep
 step = result (project.optional (project.parser-Hit project.tree-NodeId)) project.error-ParseError
 
-abbrev wrap : ℕ → Native → NativeStep
+abbrev pub wrap : ℕ → Native → NativeStep
 wrap end (Ok id) = Ok (Some record { value = id; end = end })
 wrap end (Err err) = Err err
 
@@ -148,18 +148,24 @@ Finish old new kind start end r =
     old ≡ project.parser-Parser s → kind ≡ project.tree-NodeKind k → start ≡ count p → end ≡ count e →
     Returns (state_code step_code) (update step) (finish s k p e) (r, new)
 
+pub finish_from_id : (op : Computation (IdResult × model.Parser) ⦃cα = state_code id_code⦄)
+    (new : rt.parser-Parser) (end : ℕ) (e : Count) (id : Native) (r : NativeStep) →
+    Returns (state_code id_code) (update output) op (id, new) → r ≡ wrap end id → end ≡ count e →
+    Returns (state_code step_code) (update step)
+        (bind ⦃cα = state_code id_code⦄ ⦃cβ = state_code step_code⦄ op (resume e)) (r, new)
+finish_from_id op new end e id r a eq j =
+    let res = a.0.0 in
+    let state = a.0.1 in
+    let path = advance (state_code id_code) (state_code step_code) op a.0 (resume e) a.1 ∙
+        finish_eq e state res in
+    let hit = eq ∙ (λ t. wrap (j t) (a.2 t).0) ∙ wrap_eq e res in
+    ((promote e res, state), path, λ t. (hit t, (a.2 t).1))
+
 pub finish_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (start end : ℕ) (r : NativeStep)
     (id : Native) → Add old new kind start end id → r ≡ wrap end id → Finish old new kind start end r
 unfolding Add Finish
 finish_model old new kind start end r id add eq s k p e same tag i j =
-    let a = add s k p e same tag i j in
-    let res = a.0.0 in
-    let state = a.0.1 in
-    let path : finish s k p e ≡ done state (promote e res) =
-        advance (state_code id_code) (state_code step_code) (add-node s k p e) a.0 (resume e) a.1 ∙
-        finish_eq e state res in
-    let hit = eq ∙ (λ t. wrap (j t) (a.2 t).0) ∙ wrap_eq e res in
-    ((promote e res, state), path, λ t. (hit t, (a.2 t).1))
+    finish_from_id (add-node s k p e) new end e id r (add s k p e same tag i j) eq j
 
 unfoldable pub FinishSolid : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → ℕ → ℕ → NativeStep → Type 0
 FinishSolid old new kind start end r =

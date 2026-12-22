@@ -3115,6 +3115,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_collect.extend(target, paths)
     native_collect.split_slash(target, paths)
     native_actions.make_arguments(target, paths)
+    native_actions.finish_parameters(target, paths)
     native_file.pass_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.public(target)
     if not keyword_table:

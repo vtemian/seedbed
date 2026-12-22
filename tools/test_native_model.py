@@ -2938,6 +2938,25 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("known.add_node.ensures.model" in body, not label)
             self.assertEqual("known.end-state" in body, bool(label))
 
+    def test_each_parameter_grammar_finishes_its_own_node_or_returns_the_error(self):
+        names = {"lambda": "Lambda", "parameter": "Parameters"}
+        for module in names:
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_actions.finish_parameters(self.root, native_model.paths)
+        proof = self.lib.read_text()
+        for module, name in names.items():
+            path = f"src/parser/{module}.rt"
+            before = (native_model.link.RATTLE / path).read_text()
+            after = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(f"parser/{module}", before).split(),
+                             port_runtime.erase(f"parser/{module}", after).split())
+            self.assertIn(f"buildarguments.{name} state.old state.new parts start end result", after)
+            for suffix in ("-in_err-node", ""):
+                goal = f"parser-{module}-finish_parameters-returns{suffix}-clause-model"
+                self.assertIn(f"{goal} known = finish_{name.lower()}_model", proof)
+        self.assertEqual(proof.count("known.make_arguments-node.result known.make_arguments-node.ensures.model"), 4)
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()

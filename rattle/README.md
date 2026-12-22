@@ -2067,6 +2067,10 @@ list allocations and the final argument node. Each failed write returns
 the error and the parser at that write. Keyword-only defaults keep a
 slot for every keyword-only name. The proof of `empty_arguments` uses
 the same construction with empty parts and equal start and end.
+Both `finish_parameters` functions pass the allocated ID and the
+original end position to `matched`, or propagate the allocation
+error. Their extracted bodies reduce to the same computation.
+They share `Actions.finish_from_id` with ordinary node construction.
 
 `linked/NodeText.antt` uses the same bounds and element proof for a
 node's complete range and for its start alone. The string parser's

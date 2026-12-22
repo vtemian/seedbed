@@ -94,6 +94,19 @@ def make_arguments(target, paths):
           evidence="known.make_arguments.ensures.model")
 
 
+def finish_parameters(target, paths):
+    signature = """fn finish_parameters(
+    state: &mut Parser,
+    parts: ArgumentParts,
+    start: usize,
+    end: usize,
+) -> Step<NodeId>"""
+    for module, name in (("lambda", "Lambda"), ("parameter", "Parameters")):
+        paths(target, f"parser/{module}", "finish_parameters", signature, "BuildArguments", name,
+              f"finish_{name.lower()}_model", ("-in_err-node",), ("state.old", "state.new", "parts", "start", "end"),
+              witnesses=("make_arguments-node.result", "make_arguments-node.ensures.model"))
+
+
 def attach(target, paths):
     for name in ("if", "while"):
         signature = f"""fn finish_{name}(
