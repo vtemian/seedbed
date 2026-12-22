@@ -15,6 +15,11 @@ function syntax(file, identifiers = new Map()) {
   return [file.flags, visit(file.statements), visit(file.endOfFileToken)]
 }
 
+function inlineTrivia(text) {
+  const spaces = ['', ' ', '\u00a0', '\u2000', '\u00a0\u00a0']
+  return text.replace(/./gsu, ch => spaces[Buffer.byteLength(ch)])
+}
+
 export function jsdocTrace(file, root, trace) {
   const { text } = file
   assert.deepEqual(file.parseDiagnostics, [], text)
@@ -48,13 +53,19 @@ export function jsdocTrace(file, root, trace) {
         intervals.some(([from, to]) => from < pos && pos <= to)) {
       const full = view.utf16(pos)
       enabled.setTextPos(full)
-      enabled.scan()
+      const next = enabled.scan()
       assert.equal(enabled.getTokenFullStart(), full, text)
       assert.ok(enabled.hasPrecedingJSDocLeadingAsterisks() && enabled.hasPrecedingLineBreak(), text)
       assert.ok(i + 1 < trace.length, text)
       assert.equal(view.offset(enabled.getTokenStart()), Number(trace[i + 1][1].split('\t')[1]), text)
       assert.equal(bytes.subarray(Number(start), Number(end)).toString(), '*', text)
-      bytes[Number(start)] = 32
+      if (next === ts.SyntaxKind.AsteriskToken) {
+        const trivia = text.slice(full, enabled.getTokenStart())
+        const inline = inlineTrivia(trivia)
+        assert.equal(inline.length, trivia.length)
+        assert.equal(Buffer.byteLength(inline), Buffer.byteLength(trivia))
+        bytes.write(inline, pos)
+      } else bytes[Number(start)] = 32
       stars.set(i, pos)
       identifiers.set(full, enabled.getTokenStart())
     }

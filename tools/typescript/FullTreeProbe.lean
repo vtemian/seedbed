@@ -1092,6 +1092,7 @@ private def typeCases : IO (Array Json) := do
      "function(module /*π*/ :pkg.T, T)", "function(module\n* :pkg.T, T)", "function(module:pkg/**/x, T)",
      "function(\n*)", "function(number\n* | string)", "function(number/*🍐\n*/ * | string)",
      "function(T |\n* U)", "function(T |\n* number)", "function(T |\n* *)",
+     "function(T | // 🍐π\n* /*梨*/ *)", "function(T |\n*\n* )",
      "function(...\n* U)", "function(T\n* , U\n* )", "function(T\n* =, U)",
      "function(U\r\n* ,)", "function(this:T\n* & V, U)",
      "function(T |\n* F<\n* U>)", "function(T |\n* 𐐀)", "function(T |\n* -1)",

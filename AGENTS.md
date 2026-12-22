@@ -314,7 +314,10 @@ has already been scanned, so the star falls outside the parameter and list spans
 trivia for line-break decisions. The original trace must replay on the
 original source. For tree comparison, `tools/typescript/jsdoc_trace.mjs`
 checks each skipped star with the compiler scanner, replaces it with one
-space and checks the compiler trees for matching ranges. An identifier
+space and checks the compiler trees for matching ranges. If the next token
+is another standalone star, the comparison replaces the verified trivia
+before that token with same-width horizontal spaces so the second parse
+keeps the star. An identifier
 after a skipped star can have its full start moved to the token itself.
 
 The path reader distinguishes literal identifier parts from the parts after
