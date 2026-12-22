@@ -1019,6 +1019,12 @@ the lexer. Otherwise it records the quote, width, raw flag, opening
 offset and bracket depth, then emits the corresponding f-string or
 t-string start token.
 
+`linked/Quoted.antt` follows the prefix classification in `lex_quoted`
+for every byte. An interpolation passes the mode and raw flag to
+`lex_string_start`. Ordinary literals and numbers share the same
+proof that a successful scan emits one token of the chosen kind and
+a failed scan preserves the state and error.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

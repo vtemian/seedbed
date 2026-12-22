@@ -41,33 +41,33 @@ select xs i n src s x inside same pos value h = elim h [
       eq ∙ advance Bool-coded code _ true take (numeric xs i src s inside same pos ∙ ap done point.1)
 ]
 
-abbrev After : rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → blanks.Native → Type 0
-After old new r (Err e) = (new ≡ old) × (r ≡ Err e)
-After old new r (Ok j) = Emit old new rt.Number j × (r ≡ Ok tt) × Stable old new
+abbrev pub After : model.TokenKind → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → blanks.Native → Type 0
+After k old new r (Err e) = (new ≡ old) × (r ≡ Err e)
+After k old new r (Ok j) = Emit old new (project.token-TokenKind k) j × (r ≡ Ok tt) × Stable old new
 
 abbrev pub Call : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Call xs old new r n = Numeric xs old.pos n → (v : blanks.Native) × Number xs old.pos v ×
-    (w : blanks.Native) × (v ≡ w) × After old new r w
+    (w : blanks.Native) × (v ≡ w) × After model.TokenKind-number-con old new r w
 
-pub stable : (old new : rt.lexer-Lexer) (r : checked.Native) (w : blanks.Native) → After old new r w → Stable old new
+pub stable : (old new : rt.lexer-Lexer) (r : checked.Native) (w : blanks.Native) →
+    After model.TokenKind-number-con old new r w → Stable old new
 stable old new r (Err e) h = grind only h.0
 stable old new r (Ok j) h = h.2
 
-abbrev save : model.Lexer → Count → Run code
-save s j = write (emit s model.TokenKind-number-con j)
+abbrev pub save : model.TokenKind → model.Lexer → Count → Run code
+save k s j = write (emit s k j)
 
-finish : (old new : rt.lexer-Lexer) (r : checked.Native) (s : model.Lexer) (v : Returned Count model.LexError) →
-    old ≡ project.lexer-Lexer s → After old new r (blanks.view v) →
-    OnReturn code view (check index_code s (save s) v) (r, new)
+pub finish : (k : model.TokenKind) (old new : rt.lexer-Lexer) (r : checked.Native) (s : model.Lexer)
+    (v : Returned Count model.LexError) → old ≡ project.lexer-Lexer s → After k old new r (blanks.view v) →
+    OnReturn code view (check index_code s (save k s) v) (r, new)
 unfolding Emit
-finish old new r s (failure e) state h =
-    exact code view _ (r, new) ((failure e, s), reject index_code s (save s) e, λ j. (h.1 j, (h.0 ∙ state) j))
-finish old new r s (success j) state h = λ z path.
-    let k = model.TokenKind-number-con in
+finish k old new r s (failure e) state h =
+    exact code view _ (r, new) ((failure e, s), reject index_code s (save k s) e, λ j. (h.1 j, (h.0 ∙ state) j))
+finish k old new r s (success j) state h = λ z path.
     let op = emit s k j in
     written op s old new r state h.1 (room s k j)
         (λ can. exact model.Lexer-coded project.lexer-Lexer op new (h.0 can s k j state refl refl))
-        z (sym (proceed index_code s (save s) j) ∙ path)
+        z (sym (proceed index_code s (save k s) j) ∙ path)
 
 pub run : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ)
     (src : Bytes) (s : model.Lexer) (x : Byte) → old.pos < length xs → xs ≡ source src →
@@ -77,6 +77,7 @@ run xs old new r n src s x inside same state value first call z path =
     let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
     let h = call first in
     let a = h.1 src s.pos same pos in
+    let k = model.TokenKind-number-con in
     let eq = select xs old.pos n src s x inside same pos value first ∙
-        advance (result_code index_code) code (lex_number src s.pos) a.0 (check index_code s (save s)) a.1 in
-    finish old new r s a.0 state (subst (After old new r) (sym h.3 ∙ a.2) h.4) z (sym eq ∙ path)
+        advance (result_code index_code) code (lex_number src s.pos) a.0 (check index_code s (save k s)) a.1 in
+    finish k old new r s a.0 state (subst (After k old new r) (sym h.3 ∙ a.2) h.4) z (sym eq ∙ path)

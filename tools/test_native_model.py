@@ -1576,6 +1576,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_quoted_dispatch_preserves_error_and_token_states(self):
+        lexer = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(original)
+        native_model.lex_quoted(self.root)
+        self.assertIn("quoted.Lex source.now state.old state.new quote_at prefix result", lexer.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("", "-else-interpolation", "-in_err-end"):
+            self.assertIn(f"lex_quoted-returns{suffix}-clause-model known = quoted_model", proof)
+        self.assertEqual(proof.count("known.interpolation-kind.ensures.model"), 3)
+        self.assertEqual(proof.count("known.lex_string-end.ensures.model"), 2)
+        self.assertIn("known.lex_string_start.ensures.model", proof)
+        self.assertIn("known.in_err-end.is, (known.end-state, refl)", proof)
+        self.assertIn("known.emit.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", lexer.read_text()).split())
+
     def test_interpolated_opening_preserves_the_saved_context_and_emit(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()
