@@ -727,6 +727,11 @@ goals. Every requested child of the replayed branch has an ordinary derivation
 obligation in the original branch. The proof failed when given only the
 larger limit's evidence for that obligation.
 
+[FlowReplay](specs/FlowReplay.antt) connects control flow, iteration, handlers,
+switches, cases and individual clauses to their child goals. These proofs use
+the same transported statement derivation. Dropping the final block from the
+`finally` path failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

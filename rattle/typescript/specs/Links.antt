@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ControlCalls, ProtectedCalls, HandledCalls, HandlerCalls, CasesCalls
+pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ClauseCalls, IterationCalls, SelectionCalls
 pub from Rattle.seedbed_typescript.specs.StatementSteps 256 use Evaluation, Required, Prefix, Block
 pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Branch, Call
 pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use TestCalls, CatchCalls, LabelCalls
@@ -291,70 +293,6 @@ PropertyCalls {a} (methods.shorthand {p} {x} {r} item _ init _ _) =
     both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (init h).0 x r)))
 PropertyCalls {a} (methods.missing-colon item _) = KeyCalls {a = a} item.1
 PropertyCalls {a} (methods.value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand q x r))
-
-abbrev pub ControlCalls : {m : Mark} {a b : Parser} {r : Step} → forms.Derive (forms.flow m) a b r → Calls
-ControlCalls (forms.header-error {m} {a} {q} {b} {e} _ _ _) = one (condition q b (Err e))
-ControlCalls (forms.body-error {m} {a} {q} {u} {b} {e} _ _) =
-    both (unless a.token.kind 92 (one (condition q u (Ok tt)))) (one (required u b (Err e)))
-ControlCalls (forms.plain {m} {a} {q} {u} {x} _ _ _ _ _) =
-    both (one (condition q u (Ok tt))) (one (required u x (Ok tt)))
-ControlCalls (forms.alternative {m} {a} {q} {u} {x} {y} {z} {b} {r} _ _ _ _ _ _) =
-    both (one (condition q u (Ok tt))) (both (one (required u x (Ok tt))) (one (required y z r)))
-ControlCalls (forms.while-error {m} {a} {q} {x} _ _ _ _) = one (required q x (Ok tt))
-ControlCalls (forms.condition-error {m} {a} {q} {x} {y} {b} {e} _ _ _ _ _) =
-    both (one (required q x (Ok tt))) (one (condition y b (Err e)))
-ControlCalls (forms.post-test {m} {a} {q} {x} {y} {z} _ _ _ _ _ _ _) =
-    both (one (required q x (Ok tt))) (one (condition y z (Ok tt)))
-
-abbrev pub ProtectedCalls : {a b : Parser} → forms.Derive forms.protected a b (Ok tt) → Calls
-ProtectedCalls (forms.protected-body {a} {q} {b} _ _) = one (block q b (Ok tt))
-
-abbrev pub HandledCalls : {a b : Parser} → forms.Derive forms.handled a b (Ok tt) → Calls
-HandledCalls (forms.caught {a} {q} {x} {y} d h _ _) =
-    both (ProtectedCalls d) (both (CatchCalls h) (one (block x y (Ok tt))))
-HandledCalls (forms.uncaught d _) = ProtectedCalls d
-
-abbrev pub HandlerCalls : {m : Mark} {a b : Parser} {r : Step} → forms.Derive (forms.handler m) a b r → Calls
-HandlerCalls (forms.try-error {m} {a} {q} {b} {e} _ _) = one (block q b (Err e))
-HandlerCalls (forms.missing-handler d _ _ _) = ProtectedCalls d
-HandlerCalls (forms.catch-error d h) = both (ProtectedCalls d) (CatchCalls h)
-HandlerCalls (forms.handler-error {m} {a} {q} {x} {b} {e} d h _) =
-    both (ProtectedCalls d) (both (CatchCalls h) (one (block x b (Err e))))
-HandlerCalls (forms.no-finally d _ _) = HandledCalls d
-HandlerCalls (forms.finalized {m} {a} {q} {x} {y} {b} {r} d _ _ _) = both (HandledCalls d) (one (block x y r))
-
-abbrev pub CasesCalls : {g : Mark} {a b : Parser} → forms.Derive (forms.cases g) a b (Ok tt) → Calls
-CasesCalls (forms.case-open {g} {a} {x} d _ _) = one (condition d.0 x (Ok tt))
-CasesCalls (forms.case-advance {g} {c} {a} {p} {b} {k} _ _ _ _) = one (clause g c k a p)
-
-abbrev pub ClauseCalls : {g c : Mark} {k : ℕ} {a b : Parser} →
-    forms.Derive (forms.clause g c k) a b (Ok tt) → Calls
-ClauseCalls (forms.clause-start {g} {c} {a} {p} {b} {k} _ _ d) =
-    both (one (cases g a p)) (LabelCalls {a = p} {b = b} {k = k} {r = Ok tt} d)
-ClauseCalls (forms.clause-advance {g} {c} {a} {p} {b} {k} _ _ _ _ _) =
-    both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
-
-abbrev pub IterationCalls : {m : Mark} {a b : Parser} {r : Step} →
-    forms.Derive (forms.iteration m) a b r → Calls
-IterationCalls (forms.for-error d) = LoopErrorCalls d
-IterationCalls (forms.for-close h _) = HeaderCalls h
-IterationCalls (forms.for-body {m} {k} {a} {x} {y} {z} {b} {r} h _ _ _) =
-    both (HeaderCalls h) (one (required y z r))
-
-abbrev pub SelectionCalls : {m : Mark} {a b : Parser} {r : Step} →
-    forms.Derive (forms.selection m) a b r → Calls
-SelectionCalls (forms.discriminant-error {m} {a} {x} {b} {e} _ _) = one (condition x b (Err e))
-SelectionCalls (forms.case-open-error {m} {a} {x} d _) = one (condition d.0 x (Ok tt))
-SelectionCalls (forms.case-invalid {g} {m} {a} {b} _ _ _) = one (cases g a b)
-SelectionCalls (forms.clause-error {g} {m} {a} {p} {b} {k} {e} _ d) =
-    both (one (cases g a p)) (LabelCalls {a = p} {b = b} {k = k} {r = Err e} d)
-SelectionCalls (forms.invalid-in-clause {g} {c} {m} {a} {b} {k} _ _ _ _) = one (clause g c k a b)
-SelectionCalls (forms.statement-error {g} {c} {m} {a} {p} {b} {k} {e} _ _ _ _) =
-    both (one (clause g c k a p)) (one (statement false p b (Err e)))
-SelectionCalls (forms.statement-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _ _) =
-    both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
-SelectionCalls (forms.clause-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _) = one (clause g c k a p)
-SelectionCalls (forms.case-close {g} {m} {a} {p} _ _ _ _) = one (cases g a p)
 
 abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
     methods.ClassField m k start opt a b r → Calls

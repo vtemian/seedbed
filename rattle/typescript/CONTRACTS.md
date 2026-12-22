@@ -89,10 +89,16 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `prefix` | [StatementReplay.before](specs/StatementReplay.antt) |
 | `block` | [StatementReplay.group](specs/StatementReplay.antt) |
 | `statement` | [StatementReplay.lift](specs/StatementReplay.antt) |
+| `control` | [FlowReplay.flow](specs/FlowReplay.antt) |
+| `handler` | [FlowReplay.handle](specs/FlowReplay.antt) |
+| `iteration` | [FlowReplay.iterate](specs/FlowReplay.antt) |
+| `cases` | [FlowReplay.labels](specs/FlowReplay.antt) |
+| `clause` | [FlowReplay.contents](specs/FlowReplay.antt) |
+| `selection` | [FlowReplay.select](specs/FlowReplay.antt) |
 
-**Declared** 32 of 54
+**Declared** 38 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `iteration`, `selection`, `cases`, `clause`, `handler`, `control`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`
 
 ## [src/ascii.rt](src/ascii.rt)
 
