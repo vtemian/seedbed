@@ -18,10 +18,10 @@ private theorem exportMarker_hit {t : Token} (equals : Bool) (strict : ctx.flags
     obtain ⟨hs, kind, rfl, rfl⟩ := normalToken_hit hit
     exact ⟨hs, kind, by simp, rfl, rfl⟩
   | false =>
-    obtain ⟨⟨kw, ⟨⟩⟩, hp, rfl⟩ := eval_map_hit.mp hit
+    obtain ⟨⟨_, ⟨⟩⟩, hp, rfl⟩ := eval_map_hit.mp hit
     obtain ⟨_, _, extra, hk, hn, rfl⟩ := eval_seq_hit.mp hp
     obtain ⟨hs, kind, _, rfl, rfl⟩ := typeKeyword_hit strict hk
-    obtain ⟨rfl, rfl⟩ : stop = kw.span.stop ∧ extra = {} := by
+    obtain ⟨rfl, rfl⟩ : stop = t.span.stop ∧ extra = {} := by
       rw [eval_negative] at hn
       simp only [negativeReply] at hn
       split at hn <;> grind
