@@ -57,8 +57,9 @@ context ctor deco a n cur hit =
     (x.0, Ok tt, (name {n = n} hit (grind only (hit.0), rw kind x.1), λ _ j. absurd j), d.0, λ _.
         built {a = a} {b = x.0} d.1 d.2 (grind) (λ eq. grind only (eq, hit.0)))
 
-pub base : (ctor deco : Bool) (a : Parser) → State a → a.token.kind ≡ 108 → Result ctor deco a
-base ctor deco a cur hit =
+pub base : (ctor deco : Bool) (a : Parser) → Ready cap 0 a → Inputs (cost cap 8 a) → a.token.kind ≡ 108 → Result ctor deco a
+base ctor deco a ready inputs hit =
+    let cur = ready.0 in
     let x = emit 108 a in
     let d = frame.emit cap 108 a x.0 cur x.1 in
     let cases : Super ctor x.0.token.kind ⊎ ¬ (Super ctor x.0.token.kind) = grind only (hit) in

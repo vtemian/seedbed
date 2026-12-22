@@ -148,7 +148,7 @@ total ctor deco a cur inputs =
     let ready : Ready cap 0 a = (cur.0, grind only (cur.1)) in
     elim (choose ctor a) [
       | inl (inl lit) ↦ values.leaf ctor deco a cur.0 lit
-      | inl (inr (inl base)) ↦ values.base ctor deco a cur.0 base
+      | inl (inr (inl base)) ↦ values.base ctor deco a ready inputs base
       | inl (inr (inr name)) ↦ bound ctor deco a cur inputs name
       | inr (inl key) ↦ keyword ctor deco a cur inputs key
       | inr (inr (inl (inl paren))) ↦ values.grouped ctor deco a ready paren inputs

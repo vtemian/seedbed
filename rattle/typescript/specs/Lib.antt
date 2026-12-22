@@ -462,6 +462,7 @@ pub mod ProbeDriver
 pub mod TailDriver
 pub mod SuffixDriver
 pub mod ClassExpressionDriver
+pub mod SuperDriver
 pub mod PrimaryValueDriver
 pub mod PrimaryDriver
 pub mod ChainDriver
