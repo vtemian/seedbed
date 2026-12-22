@@ -24,6 +24,8 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | angle_list | generic_parameter | tuple_check | type_context | index_check
+  | type_operator_check | predicate_check | reserved_type_name
   | member_modifier | class_member_check | overload_check
   | field_check | modifier_check | decorator_check
   | parameter_check | receiver_check | parameter_property | parameter_default
@@ -457,6 +459,22 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .angle_list => group 70 .both ["empty_parameters", "empty_arguments", "trailing_arguments"]
+  | .generic_parameter => group 70 .both
+    ["required", "constraint", "reserved", "duplicate", "modifier", "variance", "constant",
+     "repeated", "order"]
+  | .tuple_check => group 70 .both
+    ["required", "repeated_rest", "optional_after_rest", "optional_rest", "trailing_optional",
+     "misplaced_rest"]
+  | .type_context => group 70 .both ["mapped_member", "mapped_property", "infer"]
+  | .index_check => group 70 .both
+    ["modifier", "arity", "trailing_comma", "rest", "parameter_modifier", "optional",
+     "initializer", "untyped", "result"]
+  | .type_operator_check => group 70 .both
+    ["readonly", "symbol", "binding", "variable", "constant", "class_property", "property",
+     "placement"]
+  | .predicate_check => group 70 .both ["placement", "rest", "binding", "missing"]
+  | .reserved_type_name => group 70 .both ["class", "enum", "interface", "alias"]
   | .member_modifier => group 69 .both
     ["constant", "readonly", "accessor", "abstract", "type_member", "class_member",
      "module_member"]
