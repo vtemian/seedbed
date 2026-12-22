@@ -2883,10 +2883,17 @@ proves strict progress of each successful iteration. A second induction
 handles recursion on the right operand. Using the same precedence
 threshold for all right operands failed verification.
 
+[UnaryStartDriver](specs/UnaryStartDriver.antt) decides contextual
+`await`, distinguishes JSX starts from type assertions and handles the
+postfix line break rule. [UnaryDriver](specs/UnaryDriver.antt) constructs
+prefix, update and assertion runs by induction, including the power
+operator restriction. Swapping the invalid tag diagnostic from 1109 to
+1003 or the assertion diagnostic from 17007 to 17006 broke verification.
+
 The conditional theorem `settled` now derives function evaluation from
 smaller statement, expression and type calls. Its remaining inputs cover
-assignment expressions, type expressions, chains, unary expressions,
-classes and type declarations. These must cover errors as
+assignment expressions, type expressions, chains, JSX elements, classes
+and type declarations. These must cover errors as
 well as successes. The statement and required-body calls below the
 current induction bound are available when constructing them.
 
