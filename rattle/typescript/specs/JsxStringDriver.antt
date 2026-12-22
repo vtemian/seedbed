@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, length, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use issue
+from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
+from Rattle.seedbed_typescript.specs.JsxTokens use AttributeString, trivia, outside, unterminated, quoted
+from Rattle.seedbed_typescript.specs.Runs use cut
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+pub stop : (s : List ℕ) (start quote : ℕ) → (i : ℕ) × AttributeEnd s start quote i
+stop s start quote =
+    let cases : (start ≤ length s) ⊎ (length s < start) = grind in
+    elim cases [
+      | inr past ↦ (start, grind only (past))
+      | inl inside ↦
+          let d = cut (λ j. get_or s j 0 ≡ quote) start (length s) (λ _. grind only (inside)) inside in
+          (d.0, ((d.1.0, λ _. d.1.1, d.1.2), d.1.3))
+    ]
+
+pub total : (cap : ℕ) (a : Parser) → State a → a.token.kind ≡ 11 → Answer cap AttributeString a
+total cap a cur kind =
+    let s = a.source.now in
+    let start = a.token.start in
+    let cases : (¬ (start ≡ a.end)) ⊎ (start ≡ a.end × length s ≤ start) ⊎
+        (start ≡ a.end × start < length s) = grind only (kind) in
+    elim cases [
+      | inl spaces ↦
+          let d = emit 11 a in
+          (d.0, Ok tt, trivia spaces d.1, (frame.emit cap 11 a d.0 cur d.1).0)
+      | inr (inl miss) ↦
+          (a, Err (issue a.token 1002), outside miss.0 miss.1 (refl, refl), fail cap 1002 a cur (grind only (kind)))
+      | inr (inr adjacent) ↦
+          let d = stop s (start + 1) (get_or s start 0) in
+          let end : (d.0 ≡ length s) ⊎ (d.0 < length s) = grind only (adjacent, d.1.0.0, d.1.0.1) in
+          elim end [
+            | inl eof ↦ (a, Err record { code = 1002; offset = length s },
+                unterminated (adjacent.0, adjacent.1, rw eof at d.1) refl refl,
+                (frame.same cap a, cur.1, grind, λ ok. absurd (grind only (ok))))
+            | inr hit ↦
+                let t : Token = record { kind = 11; start = start; end = d.0 + 1; code = 0; offset = 0 } in
+                let b = emit 11 (record a { token = t }) in
+                (b.0, Ok tt, quoted (adjacent.0, adjacent.1, d.1) hit b.1,
+                    frame.revised cap 11 a b.0 t (grind only (hit), cur.1.1) b.1
+                        (grind only (adjacent, d.1.0.0, hit)))
+          ]
+    ]

@@ -3,13 +3,14 @@ from native.List use get_or-append
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_typescript.types use parser-Parser as Parser,
     parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Step, Root, advance, mark, close, enter, Skip, Emit,
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, advance, mark, close, enter, Skip, Emit, Reset,
     frame-bound, frame-compose
 from Rattle.seedbed_typescript.specs.Budget use Frame
 from Rattle.seedbed_typescript.specs.Replay use Clear
 from Rattle.seedbed_typescript.specs.JumpRules use child
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Fresh, Ready, later
 use Rattle.seedbed_typescript.specs.DepthRoom as room
+use Rattle.seedbed_typescript.specs.RawDriver as raw
 from Rattle.seedbed_typescript.specs.Cursor use Moves, point
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 
@@ -84,3 +85,21 @@ nested cap a b (Err _) lt d =
 
 pub state : {cap : ℕ} (a b : Parser) → State a → Done cap a b (Ok tt) → State b
 state a b cur d = (((d.3 refl).1 cur.0).0, d.1)
+
+pub revised : (cap k : ℕ) (a b : Parser) (t : Token) →
+    Fresh (record a { token = t }) → Emit k (record a { token = t }) b →
+    a.end ≤ t.end × t.end ≤ length a.source.now → Done cap a b (Ok tt)
+revised cap k a b t fresh d range =
+    let p = record a { token = t } in
+    let q = advance p b.token b.line in
+    let row = append cap (mark p) k q in
+    let frame = frame-compose {cap = cap} {a = p} {b = q} {c = close (mark p) k q}
+        (bump cap p b.token b.line) row.0 in
+    (rw d.1 frame, (room.following d.0.1, rw d.1 (room.pending p b.token b.line fresh)),
+        tt, λ _. (grind only (d.1), rw d.1 (cursor.revised a b t d.0 (λ _. range))))
+
+pub reset : (cap : ℕ) (a b : Parser) (i : ℕ) → Fresh a → Reset a i b →
+    a.end ≤ i × i ≤ length a.source.now → Done cap a b (Ok tt)
+reset cap a b i fresh d range =
+    (rw d.1 (same cap a), ((raw.safe d.0).1, rw d.1 fresh.1), tt,
+        λ _. (grind only (d.1), cursor.reset a b i d (λ _. range)))

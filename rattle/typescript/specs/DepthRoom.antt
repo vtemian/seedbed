@@ -59,7 +59,7 @@ smaller p q le inc bound equal = grind only (le, inc, bound, equal)
 pub diagnostic : {p : Parser} {n : ℕ} → Fresh p → ¬ (n ≡ 2321) → ¬ ((issue p.token n).code ≡ 2321)
 diagnostic h safe = grind only (h.0, safe)
 
-following : {s : List ℕ} {p t : Token} {line : Bool} → Following s p t line → ¬ (t.code ≡ 2321)
+pub following : {s : List ℕ} {p t : Token} {line : Bool} → Following s p t line → ¬ (t.code ≡ 2321)
 following (scanned d _) = (raw.safe d).1
 following (octal _ _ code _ eq) = grind only (code, eq)
 
