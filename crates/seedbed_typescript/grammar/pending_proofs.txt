@@ -64,6 +64,7 @@ conditional_type.extends
 conditional_type.union
 constructor_type.abstract
 constructor_type.new
+declaration.statement
 decorator.at
 decorator_expression.operand
 decorator_list.decorators
@@ -101,6 +102,9 @@ full/type_parameter.plain
 full/type_parameters.list
 function_type.generic
 function_type.parenthesized
+heritage_clause.extends
+heritage_clause.implements
+heritage_element.base
 identifier_or_keyword.hash
 identifier_or_keyword.name
 identifier_reference.name
@@ -119,6 +123,7 @@ index_signature.brackets
 infer_type.constraint
 infer_type.parameter
 initializer.equal
+interface_declaration.interface
 intersection_type.first
 intersection_type.leading
 intersection_type.more
@@ -356,6 +361,9 @@ tuple_type.brackets
 type.conditional
 type.constructor
 type.function
+type_alias_body.intrinsic
+type_alias_body.type
+type_alias_declaration.alias
 type_argument.type
 type_arguments_in_expression.binary
 type_arguments_in_expression.boundary

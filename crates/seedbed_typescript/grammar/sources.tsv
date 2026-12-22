@@ -694,6 +694,14 @@ ts_import_attributes_with_colon	parser.ts#parseImportAttributes	ts,tsx	51	import
 ts_import_attributes_assert_colon	parser.ts#parseImportAttributes	ts,tsx	51	import_attributes.assert_colon
 ts_attribute_entry_name	parser.ts#parseImportAttribute	ts,tsx	51	attribute_entry.name
 ts_attribute_entry_string	parser.ts#parseImportAttribute	ts,tsx	51	attribute_entry.string
+ts_declaration_statement	parser.ts#parseDeclaration	ts,tsx	34	declaration.statement
+ts_type_alias_declaration_alias	parser.ts#parseTypeAliasDeclaration	ts,tsx	53	type_alias_declaration.alias
+ts_type_alias_body_intrinsic	parser.ts#parseTypeAliasDeclaration	ts,tsx	53	type_alias_body.intrinsic
+ts_type_alias_body_type	parser.ts#parseTypeAliasDeclaration	ts,tsx	53	type_alias_body.type
+ts_interface_declaration_interface	parser.ts#parseInterfaceDeclaration	ts,tsx	53	interface_declaration.interface
+ts_heritage_clause_extends	parser.ts#parseHeritageClause	ts,tsx	41	heritage_clause.extends
+ts_heritage_clause_implements	parser.ts#parseHeritageClause	ts,tsx	41	heritage_clause.implements
+ts_heritage_element_base	parser.ts#parseExpressionWithTypeArguments	ts,tsx	41	heritage_element.base
 ts_arrow_expression_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.expression
 ts_arrow_block_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.block
 tsx_duplicate_attribute	checker.ts#checkGrammarJsxElement	tsx	70	duplicate_jsx_attribute.repeated_name

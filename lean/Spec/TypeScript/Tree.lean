@@ -130,6 +130,8 @@ abbrev resultKind : Rule → ResultKind
   | .type_or_predicate | .type_predicate | .asserts_predicate
   | .jsdoc_all_type | .jsdoc_question_type | .jsdoc_non_nullable_type | .jsdoc_function_type
   | .jsdoc_parameter | .jsdoc_parameter_type | .jsdoc_namepath_type
+  | .declaration | .type_alias_declaration | .type_alias_body | .interface_declaration
+  | .heritage_clause | .heritage_element
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

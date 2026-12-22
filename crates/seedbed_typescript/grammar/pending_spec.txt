@@ -1,6 +1,14 @@
 accessor_signature.getter_body
 accessor_signature.setter_body
 concise_body.block
+declaration.statement
+heritage_clause.extends
+heritage_clause.implements
+heritage_element.base
+interface_declaration.interface
 property.getter
 property.method
 property.setter
+type_alias_body.intrinsic
+type_alias_body.type
+type_alias_declaration.alias

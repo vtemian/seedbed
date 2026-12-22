@@ -58,6 +58,8 @@ inductive Rule where
   | mapped_type | mapped_type_parameter | readonly_modifier | optional_modifier | remap
   | template_literal_type | template_type_span
   | import_type | import_type_body | import_type_attributes | import_attributes | attribute_entry
+  | declaration | type_alias_declaration | type_alias_body | interface_declaration
+  | heritage_clause | heritage_element
   deriving DecidableEq
 
 inductive Modes where
@@ -186,6 +188,12 @@ def Rule.alts : Rule → List Entry
   | .jsdoc_parameter => group 52 .both ["unnamed", "this", "new"]
   | .jsdoc_parameter_type => group 52 .both ["namepath", "type", "variadic", "optional"]
   | .jsdoc_namepath_type => group 52 .both ["module"]
+  | .declaration => group 34 .both ["statement"]
+  | .type_alias_declaration => group 53 .both ["alias"]
+  | .type_alias_body => group 53 .both ["intrinsic", "type"]
+  | .interface_declaration => group 53 .both ["interface"]
+  | .heritage_clause => group 41 .both ["extends", "implements"]
+  | .heritage_element => group 41 .both ["base"]
   | .expression => group 31 .both ["assignment", "comma"]
   | .assignment_expression => group 31 .both ["arrow", "conditional", "assign", "yield"]
   | .yield_expression => group 31 .both ["bare", "value", "delegate"]

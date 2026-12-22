@@ -47,6 +47,7 @@ inductive Kind where
   | elementAccessExpression | callExpression | newExpression | expressionWithTypeArguments
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
   | typeAliasDeclaration | tupleType | namedTupleMember | optionalType | restType
+  | intrinsicKeyword | interfaceDeclaration | heritageClause
   | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType | typePredicate | assertsKeyword
@@ -120,7 +121,7 @@ def Kind.layout : Kind → List Slot
   | .readonlyKeyword | .staticKeyword
   | .anyKeyword | .unknownKeyword | .numberKeyword | .bigIntKeyword | .symbolKeyword
   | .booleanKeyword | .undefinedKeyword | .neverKeyword | .objectKeyword | .thisType
-  | .jSDocAllType | .jSDocUnknownType | .assertsKeyword
+  | .jSDocAllType | .jSDocUnknownType | .assertsKeyword | .intrinsicKeyword
   | .nullKeyword | .trueKeyword | .falseKeyword
   | .thisKeyword | .superKeyword | .importKeyword
   | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []
@@ -203,6 +204,10 @@ def Kind.layout : Kind → List Slot
      .optional "equalsToken", .optional "objectAssignmentInitializer"]
   | .typeAliasDeclaration =>
     [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters", .child "type"]
+  | .interfaceDeclaration =>
+    [.optionalMany "modifiers", .child "name", .optionalMany "typeParameters",
+     .optionalMany "heritageClauses", .many "members"]
+  | .heritageClause => [.token "token" [.kwExtends, .kwImplements], .many "types"]
   | .tupleType | .arrayBindingPattern | .objectBindingPattern => [.many "elements"]
   | .bindingElement =>
     [.optional "dotDotDotToken", .optional "propertyName", .child "name", .optional "initializer"]
