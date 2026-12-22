@@ -116,6 +116,22 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 
 **Pending** None
 
+## Raw syntax tree construction
+
+A [growth step](specs/Growth.antt) assumes the child steps for the same derivation.
+Only successful calls require a forest. Error-only goals are listed separately.
+This is an inventory of signatures. The proof for the complete file is separate.
+
+| Local step | Proof |
+| --- | --- |
+| `seq` | [SequenceGrowth.sequence](specs/SequenceGrowth.antt) |
+
+**Declared** 1 of 53
+
+**Trivial** `rejected-infix`
+
+**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `arrow`, `precedence`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+
 ## [src/ascii.rt](src/ascii.rt)
 
 **Total with postcondition** — `byte_at`, `is_start`, `is_part`, `is_space`, `scan_part`, `scan_digits`, `scan_space`, `newline`

@@ -146,3 +146,34 @@ export function replay(names, load = read) {
   }
   return { steps, pending: [...pending] }
 }
+
+export function growth(names, load = read) {
+  const ordinary = new Set(names)
+  const trivial = []
+  const definitions = load('specs/Growth.antt').split('\n').filter(line => /^Growth /.test(line))
+  for (const line of definitions) {
+    const [, name, rhs] = /^Growth \(goal\.([\w-]+) [\w -]+\) = (.*)$/.exec(line) || []
+    if (!ordinary.delete(name)) throw Error('Review growth contract ' + line)
+    if (rhs === '⊤') trivial.push(name)
+    else if (!/^(Append|Enclose|Cases|Clause|Grows) /.test(rhs)) throw Error('Review growth result ' + line)
+  }
+  if (ordinary.size) throw Error('Missing growth contract ' + [...ordinary].join(', '))
+  const pending = new Set(names.filter(name => !trivial.includes(name)))
+  const steps = new Map()
+  for (const [, module] of load('specs/Lib.antt').matchAll(/^pub mod (\w+Growth)$/gm)) {
+    const body = load('specs/' + module + '.antt')
+    for (const [, fn, signature] of body.matchAll(/^pub ([\w-]+) : ([^\n]+(?:\n +[^\n]+)*)/gm)) {
+      if (!/\bGoalStep\b/.test(signature)) continue
+      const [, name, args] = /^\{cap : ℕ\}(?: \{[\w -]+ : [\w -]+\})* →\s+GoalStep cap \(([\w-]+) ([\w -]+)\)$/.exec(signature) || []
+      if (!names.includes(name) || trivial.includes(name)) throw Error('Review growth step ' + module + '.' + fn)
+      const vars = args.split(' ')
+      const bound = [...signature.matchAll(/\{([\w -]+) : /g)].flatMap(([, group]) => group.split(' ')).slice(1)
+      if (new Set(vars).size !== vars.length || vars.length !== bound.length || vars.some(v => !bound.includes(v))) {
+        throw Error('Restricted growth step ' + name)
+      }
+      if (!pending.delete(name)) throw Error('Duplicate growth step ' + name)
+      steps.set(name, { module, fn })
+    }
+  }
+  return { steps, trivial, pending: [...pending] }
+}

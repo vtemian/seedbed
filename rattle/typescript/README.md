@@ -2224,8 +2224,9 @@ Starting that root at the end of the body broke the proof.
 [Growth](specs/Growth.antt) states a separate obligation for the raw parser.
 Every successful goal should append a forest, or finish a forest that began
 at an inherited mark. A switch may have both a case block and a clause open.
-Failed goals have no tree obligation. These statements still need a structural
-induction over the runs. [SequenceGrowth](specs/SequenceGrowth.antt) proves
+Failed goals have no tree obligation. The [inventory](CONTRACTS.md#raw-syntax-tree-construction)
+tracks these local steps separately. They still need a structural induction over
+the runs. [SequenceGrowth](specs/SequenceGrowth.antt) proves
 the local step for comma sequences. The left expression, comma leaf and right
 expression form a forest before the binary root closes it. Omitting the comma
 broke composition.

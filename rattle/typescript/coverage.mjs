@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { agreement, inventory, replay } from './rules.mjs'
+import { agreement, growth, inventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -52,6 +52,7 @@ const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
 const goals = agreement()
 const { steps, pending } = replay(Object.values(goals).flat())
+const forests = growth(Object.values(goals).flat())
 const rows = [
   ['Induction step', goals.step],
   ['Agreement still required', goals.premise],
@@ -92,6 +93,16 @@ const report = [
     '| ' + quote(name) + ' | [' + module + '.' + fn + '](specs/' + module + '.antt) |'),
   '', '**Declared** ' + steps.size + ' of ' + (steps.size + pending.length), '',
   '**Pending** ' + (pending.map(quote).join(', ') || 'None'), '',
+  '## Raw syntax tree construction', '',
+  'A [growth step](specs/Growth.antt) assumes the child steps for the same derivation.',
+  'Only successful calls require a forest. Error-only goals are listed separately.',
+  'This is an inventory of signatures. The proof for the complete file is separate.', '',
+  '| Local step | Proof |', '| --- | --- |',
+  ...[...forests.steps].map(([name, { module, fn }]) =>
+    '| ' + quote(name) + ' | [' + module + '.' + fn + '](specs/' + module + '.antt) |'),
+  '', '**Declared** ' + forests.steps.size + ' of ' + (forests.steps.size + forests.pending.length), '',
+  '**Trivial** ' + (forests.trivial.map(quote).join(', ') || 'None'), '',
+  '**Pending** ' + (forests.pending.map(quote).join(', ') || 'None'), '',
   ...sections
 ].join('\n')
 

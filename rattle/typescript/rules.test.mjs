@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { agreement, declared, inventory, replay } from './rules.mjs'
+import { agreement, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -105,4 +105,30 @@ lift h d ok = body h d ok
   assert.throws(() => scan(source.replace('seq', 'other')), /Review replay/)
   assert.throws(() => scan(source.replace('lo ≤ hi', 'hi ≤ lo')), /Review replay/)
   assert.throws(() => scan(source + source), /Duplicate replay/)
+})
+
+test('raw forest growth distinguishes vacuous goals and rejects specialization', () => {
+  const contracts = [
+    'Growth (goal.seq _ a b r) = Append a b r',
+    'Growth (goal.jump m a b r) = Enclose m a b r',
+    'Growth (goal.rejected-infix _ _ _ _) = ⊤'
+  ]
+  const source = `pub sequence : {cap : ℕ} {full : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (seq full a b r)
+sequence d next = proof d next
+`
+  const scan = (code, rows = contracts) => growth(['seq', 'jump', 'rejected-infix'], path =>
+    path === 'specs/Growth.antt' ? rows.join('\n') : path === 'specs/Lib.antt' ? 'pub mod ExampleGrowth' : code)
+  const result = scan(source)
+  assert.deepEqual(result.trivial, ['rejected-infix'])
+  assert.deepEqual(result.pending, ['jump'])
+  assert.deepEqual(result.steps.get('seq'), { module: 'ExampleGrowth', fn: 'sequence' })
+  assert.equal(scan(source.replace('pub ', '')).steps.size, 0)
+  assert.throws(() => scan(source, contracts.slice(1)), /Missing growth/)
+  assert.throws(() => scan(source + source), /Duplicate growth/)
+  assert.throws(() => scan(source.replace('seq full', 'seq false')), /Restricted/)
+  assert.throws(() => scan(source.replace('seq full', 'seq fixed')), /Restricted/)
+  assert.throws(() => scan(source.replace(' a b r)', ' a a r)')), /Restricted/)
+  assert.throws(() => scan(source.replace('GoalStep cap', 'GoalStep 256')), /Review growth step/)
+  assert.throws(() => scan(source.replace('seq full', 'rejected-infix full')), /Review growth step/)
 })
