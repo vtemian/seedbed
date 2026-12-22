@@ -8,7 +8,7 @@ open Initial
 
 theorem call_children (ctx : Context) (head : Node) (args : Items Node) (stop : Nat) :
     (Suffix.apply ctx head ⟨.call args, stop⟩).children = head :: args.values := by
-  simp [Suffix.apply, Node.inContext, Node.children, Fields.children]
+  simp [Suffix.apply, Suffix.build, Node.children, Fields.children]
 
 theorem tagged_children (ctx : Context) (head template : Node) (stop : Nat) :
     (Suffix.apply ctx head ⟨.tagged template, stop⟩).children = [head, template] := by rfl
@@ -22,10 +22,40 @@ theorem element_children (ctx : Context) (head index : Node) (stop : Nat) :
 theorem nonNull_children (ctx : Context) (head : Node) (stop : Nat) :
     (Suffix.apply ctx head ⟨.nonNull, stop⟩).children = [head] := by rfl
 
-theorem Suffix.apply_span (ctx : Context) (head : Node) (s : Suffix) :
-    (s.apply ctx head).span = ⟨head.span.start, s.stop⟩ := by
+theorem Suffix.build_span (flags : Flags) (question : Option Node) (head : Node) (s : Suffix) :
+    (Suffix.build flags question head s).span = ⟨head.span.start, s.stop⟩ := by
   obtain ⟨a, stop⟩ := s
   cases a <;> rfl
+
+theorem Suffix.build_flags (flags : Flags) (question : Option Node) (head : Node) (s : Suffix) :
+    (Suffix.build flags question head s).flags = flags := by
+  obtain ⟨a, stop⟩ := s
+  cases a <;> rfl
+
+theorem Suffix.apply_span (ctx : Context) (head : Node) (s : Suffix) :
+    (s.apply ctx head).span = ⟨head.span.start, s.stop⟩ :=
+  Suffix.build_span _ _ _ _
+
+theorem Suffix.steps (flags : Flags) (q : Option Node) (head : Node) (first : Suffix)
+    (xs : List Suffix) :
+    (xs.scanl (Suffix.build flags none) (Suffix.build flags q head first)).map
+      (fun n => (n.span, n.flags)) =
+      (first :: xs).map (fun s => (Span.mk head.span.start s.stop, flags)) := by
+  induction xs generalizing q head first with
+  | nil => simp [build_span, build_flags]
+  | cons x xs ih =>
+    rw [List.scanl_cons, List.map_cons, ih, build_span, build_flags]
+    rfl
+
+theorem applyChain_info (ctx : Context) (head : Node) (c : Chain Node) :
+    (applyChain ctx head c).span =
+      ⟨head.span.start, ((c.first :: c.rest).getLast (by simp)).stop⟩ ∧
+      (applyChain ctx head c).flags = { Flags.ofContext ctx with optionalChain := true } := by
+  have h := congrArg List.getLast? (Suffix.steps { Flags.ofContext ctx with optionalChain := true }
+    (some c.questionDot) head c.first c.rest)
+  rw [List.getLast?_map, List.getLast?_scanl, List.getLast?_map,
+    List.getLast?_eq_some_getLast (by simp)] at h
+  exact Prod.mk.inj (Option.some.inj h)
 
 theorem access_spans (ctx : Context) (head : Node) (xs : List Suffix) :
     (xs.scanl (Suffix.apply ctx) head).map Node.span =
@@ -149,8 +179,8 @@ theorem accessSuffixes_order {r : Rule} {action : Body r Access} {xs : List Suff
 theorem leftHandSide_hit {value : Node}
     (hit : run grammar src (d + 1) .left_hand_side ctx pos = .hit value stop tr) :
     ∃ head q first xs rest, eval src (run grammar src d) ctx pos leftHead = .hit head q first ∧
-      Repeated (fun p => eval src (run grammar src d) ctx p accessSuffix) q xs stop rest ∧
-      value = xs.foldl (Suffix.apply ctx) head ∧ tr = first.append rest := by
+      Repeated (fun p => eval src (run grammar src d) ctx p accessGroup) q xs stop rest ∧
+      value = xs.foldl (applyGroup ctx) head ∧ tr = first.append rest := by
   change eval src (run grammar src d) ctx pos leftHandSide = _ at hit
   obtain ⟨⟨head, xs⟩, h, rfl⟩ := eval_mapWithContext_hit.mp hit
   obtain ⟨q, first, rest, hh, ht, rfl⟩ := eval_seq_hit.mp h

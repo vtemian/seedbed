@@ -190,7 +190,8 @@ private def expressionCases : IO (Array Json) := do
            "f(a in b,...c in d)", "f([x in y])(a in b)",
            "{[x in y]: a in b,z=c in d,...(e in f)}", "`a${x in y}${b in c}`",
            "tag`${x in y}${b in c}`", "a[b in c].x", "f().a[x in y,z in t](w in u)",
-           "new C[x in y](a in b, ...z in t)"]
+           "new C[x in y](a in b, ...z in t)", "a?.[x in y]?.(b in c)[z in t]",
+           "f?.x(a in b)`${x in y}`"]
         else
           ["(x)", "(a,b)", "((a,b))?x:y", "a, b, c", "a + b ? c : d * e, f",
            "a ? b : c ? d : e", "a ? b ? c : d : e", "a ? (b, c) : (d, e)",
@@ -236,7 +237,14 @@ private def expressionCases : IO (Array Json) := do
            "/*🍐*/ new /*π*/ a.b[x.y] /*🍐*/ ( /*π*/ x )",
            "a!", "a!!", "a!++", "++a!", "!a!.x", "a! ** b", "a! + !b",
            "a!()", "f()!.x![y]!", "tag!`x`!", "a /*🍐*/ ! /*π*/ !", "a\u0085!",
-           "new a!().b!", "new a!.b[x]!()", "new tag!`a`!", "new (x!)!"]
+           "new a!().b!", "new a!.b[x]!()", "new tag!`a`!", "new (x!)!",
+           "a?.b", "a?.b.c[x](y)`z`.d", "a?.[x,y].z", "a?.(x,...y,)[i]", "a?.`x`(y).z",
+           "a?.b?.c.d?.(x)?.[y]?.`\\8${b}\\9`", "a?.[b?.x]?.(c?.d).e", "new a()?.x",
+           "a?.b!", "a?.b!.x", "a?.b!?.x", "a?.b!!()", "a?.b!![x]", "a?.b!!?.()",
+           "a?.b!`x`.c", "a?.b!!?.`x`.c", "a?.b!.c!", "(a?.b)!.c", "(a?.b).#x",
+           "a\n?.x", "a?.\nx", "a?.\n(y)", "a?.\nx\nin y", "a?.\\u0069f",
+           "a /*🍐*/ ?. /*π*/ b /*🍐*/ ! /*π*/ .c", "a ?. /*π*/ [x] ?. /*🍐*/ (y)",
+           "tag ?. /*🍐*/ `a${x?.y}b`", "a?.b`x`?.y", "a?.b!.c?.d!"]
       let splits := if loop then [] else [("a", "\n!b"), ("x!", "/*🍐\n*/!b"), ("new a", "\r\n!b")]
       for (input, rest) in texts.map (·, "") ++ splits do
         let name := s!"expression{cases.size}.{ext}"
@@ -278,6 +286,10 @@ private def expressionErrors : IO (Array Json) := do
   let constructors := [("new ;", 1109), ("new import.meta", 1109), ("new import('m')", 1109),
                        ("new C?.x", 1209), ("new C?.()", 1209), ("new a.b /*🍐*/ ?.c()", 1209),
                        ("new a!?.b", 1209)]
+  let chains := [("a?.", 1003), ("a?.\n", 1003), ("a?. /*🍐*/ ;", 1003), ("a?.\nx in y", 1003),
+                 ("a?.\n#x in y", 1003), ("a?.b?.", 1003), ("a?.[ ]", 1011), ("a?.(,x)", 1135),
+                 ("a?.#x", 18030), ("a?. /*🍐*/ #x[ ]", 18030), ("a?.b. /*π*/ #x[ ]", 18030),
+                 ("a?.b!.#x", 18030), ("a?.b!?.#x", 18030)]
   let members := [("a.", 1003), ("a. ;", 1003), ("a.\nx in y", 1003), ("a.\n#x in y", 1003),
                   ("a[]", 1011), ("a[ ]", 1011), ("a[ /*🍐*/ ]", 1011), ("a[", 1109),
                   ("a[ b", 1005), ("a[ b    ", 1005), ("a[x /*🍐*/ )", 1005),
@@ -291,7 +303,7 @@ private def expressionErrors : IO (Array Json) := do
                     ("tag`\\8${`🍐\\9`}\\8`", 1488), ("tag`\\8${}`", 1109), ("tag`${x}b", 1160)]
   for ext in ["ts", "tsx"] do
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ constructors ++
-        members ++ objects ++ templates do
+        members ++ chains ++ objects ++ templates do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text

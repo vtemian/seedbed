@@ -9,7 +9,7 @@ import { sourceView } from './source.mjs'
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
-], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings,
@@ -154,6 +154,9 @@ const expressionIds = new Set([
   'primary_expression.new', 'new_expression.constructor', 'new_expression.arguments',
   'member_expression.primary', 'member_expression.property', 'member_expression.element', 'member_expression.tagged',
   'left_hand_side.non_null', 'member_expression.non_null',
+  'left_hand_side.optional', 'optional_chain.start', 'optional_chain.non_null',
+  'optional_chain.property', 'optional_chain.element', 'optional_chain.call', 'optional_chain.tagged',
+  'optional_suffix.property', 'optional_suffix.element', 'optional_suffix.call', 'optional_suffix.tagged',
   'primary_expression.object', 'object_literal.braces', 'property_list.list',
   'property.assignment', 'property.shorthand', 'property.default', 'property.spread',
   'property_name.computed', 'computed_name.brackets',
@@ -162,6 +165,14 @@ const expressionIds = new Set([
   'left_hand_side.tagged', 'tagged_template.literal', 'tagged_template.substituted',
   'tagged_template_span.expression', 'tagged_template_span.middle', 'tagged_template_span.tail',
 ].flat())
+
+function implicitBase(node) {
+  if (!(node.flags & ts.NodeFlags.OptionalChain) || node.questionDotToken) return
+  if (ts.isTaggedTemplateExpression(node)) return node.tag
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) ||
+      ts.isCallExpression(node) || ts.isNonNullExpression(node)) return node.expression
+}
+
 const missingExpressions = new Set([...expressionIds, 'loop', 'split'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   const file = parse(name, text)
@@ -191,17 +202,26 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   }
   function visit(n, index, siblings) {
     const call = ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)
-    const suffix = members.has(n.parent) ? 'member_expression' : 'left_hand_side'
+    const suffix = members.has(n.parent) ? 'member_expression' : n.parent.questionDotToken ? 'optional_suffix'
+      : implicitBase(n.parent) ? 'optional_chain' : 'left_hand_side'
+    if (n.kind === k.QuestionDotToken) {
+      assert.equal(n.parent.questionDotToken, n, text)
+      assert.ok(n.parent.flags & ts.NodeFlags.OptionalChain, text)
+      let last = n.parent
+      while (implicitBase(last.parent) === last) last = last.parent
+      mark('left_hand_side.optional', n.pos, last.end)
+      mark('optional_chain.start', n.pos, n.parent.end)
+    }
     if (call && n.kind === k.OpenParenToken) {
-      mark(ts.isNewExpression(n.parent) ? 'new_expression.arguments' : 'left_hand_side.call', n.pos, n.parent.end)
+      mark(ts.isNewExpression(n.parent) ? 'new_expression.arguments' : suffix + '.call', n.pos, n.parent.end)
       mark('arguments.parentheses', n.pos, n.parent.end)
     } else if (call && n.kind === k.ImportKeyword) {
       mark('left_hand_side.import', n.pos, n.end)
     } else if (ts.isMetaProperty(n)) {
       mark(n.keywordToken === k.ImportKeyword ? 'left_hand_side.import_meta' : 'primary_expression.new_target',
         n.pos, n.end)
-    } else if (ts.isPropertyAccessExpression(n.parent) && n.kind === k.DotToken) {
-      mark(suffix + '.property', n.pos, n.parent.end)
+    } else if (ts.isPropertyAccessExpression(n.parent) && (n.kind === k.DotToken || n.kind === k.QuestionDotToken)) {
+      mark(suffix + '.property', n.kind === k.QuestionDotToken ? n.end : n.pos, n.parent.end)
       const { name } = n.parent
       mark(ts.isPrivateIdentifier(name) ? 'property_access.private' : 'property_access.name', name.pos, name.end)
     } else if (ts.isElementAccessExpression(n.parent) && n.kind === k.OpenBracketToken) {
@@ -257,7 +277,7 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
       mark('property_name.computed', n.pos, n.end)
       mark('computed_name.brackets', n.pos, n.end)
     } else if (ts.isTaggedTemplateExpression(n)) {
-      assert.equal(n.template.pos, n.tag.end, text)
+      assert.equal(n.template.pos, n.questionDotToken?.end ?? n.tag.end, text)
       tagged.add(n.template)
     } else if (ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
       mark(tagged.has(n) ? suffix + '.tagged' : 'primary_expression.template', n.pos, n.end)

@@ -149,10 +149,10 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 181 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 192 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
-spreads, calls, constructors, property and element access, dynamic imports,
+spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals and yield.
 Twelve alternatives have both initial and full bodies.
@@ -162,8 +162,8 @@ JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
-The inventory includes pending alternatives for methods, accessors,
-optional chains and type arguments in expressions.
+The inventory includes pending alternatives for methods, accessors
+and type arguments in expressions, including optional calls and tags.
 Tagged and ordinary templates have separate rules for their fragments.
 The constructor's `member_expression` can accept a tag but must leave
 the argument list for `new_expression`. The latter can omit its list.
@@ -840,7 +840,7 @@ Nested templates finish their own tails before the outer scan resumes.
 of expressions and fragments under those goals. Invalid escapes survive
 in the tagged fragments. An untagged template inside a substitution
 still reports its own escape errors. A tag can follow a line break,
-another template or a call. Generic and optional tags remain pending.
+another template or a call. Generic tags remain pending.
 
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.
@@ -883,6 +883,16 @@ the inner list is present and empty. Subsequent calls and accesses
 attach to the constructed value. The `new_expression.constructor`
 mark ends before any trivia on the opening parenthesis. A `?.` at
 that boundary reports TS1209 at the start of the token.
+
+`Full.optionalChain` starts with `?.` and one property, index, call
+or tag. Only that first node carries the question dot token. Later
+members retain the optional chain flag. In `a?.b!!.x` the two non-null
+assertions also carry the flag because the property continues the chain.
+In `a?.b!!`, `a?.b!!?.x` and `a?.b!!` followed by a tag, both assertions
+are ordinary suffixes. A new `?.` starts a separate group.
+`Suffix.steps` proves the span and flags of each node as the group is
+built. A private name reports TS18030 at the byte after the dot, before
+any leading trivia or a later malformed suffix can affect the error.
 
 `Full.objectLiteral` accepts property assignments, shorthand properties
 with or without defaults, and spreads. A shorthand key must be a valid

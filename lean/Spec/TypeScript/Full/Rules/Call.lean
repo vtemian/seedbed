@@ -37,18 +37,20 @@ def elementAccess : Body .element_access Node :=
 abbrev Access := Initial.AccessAction Node
 abbrev Suffix := Initial.AccessStep Node
 
-def Suffix.apply (ctx : Initial.Context) (head : Node) (s : Suffix) : Node :=
-  let span := ⟨head.span.start, s.stop⟩
+def Suffix.build (flags : Flags) (question : Option Node) (head : Node) (s : Suffix) : Node :=
+  let span : Span := ⟨head.span.start, s.stop⟩
   match s.access with
-  | .call args => .inContext ctx span .callExpression
-      (.child head (.optional none (.optionalMany none (.many args .nil))))
-  | .tagged tpl => .inContext ctx span .taggedTemplateExpression
-      (.child head (.optional none (.optionalMany none (.child tpl .nil))))
-  | .property name => .inContext ctx span .propertyAccessExpression
-      (.child head (.optional none (.child name .nil)))
-  | .element index => .inContext ctx span .elementAccessExpression
-      (.child head (.optional none (.child index .nil)))
-  | .nonNull => .inContext ctx span .nonNullExpression (.child head .nil)
+  | .call args => .mk span .callExpression
+      (.child head (.optional question (.optionalMany none (.many args .nil)))) flags
+  | .tagged tpl => .mk span .taggedTemplateExpression
+      (.child head (.optional question (.optionalMany none (.child tpl .nil)))) flags
+  | .property name => .mk span .propertyAccessExpression
+      (.child head (.optional question (.child name .nil))) flags
+  | .element index => .mk span .elementAccessExpression
+      (.child head (.optional question (.child index .nil))) flags
+  | .nonNull => .mk span .nonNullExpression (.child head .nil) flags
+
+def Suffix.apply (ctx : Initial.Context) := Suffix.build (.ofContext ctx) none
 
 def takenSuffix {r} (action : Body r Access) : Body r Suffix :=
   .map (fun (item, stop) => ⟨item, stop⟩) (.seq action .here)
@@ -87,9 +89,5 @@ def accessSuffix : Body .left_hand_side Suffix :=
   takenSuffix (.choice (.map (fun args => .call args.items) callSuffix)
     (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
       ⟨"tagged", by decide⟩ ⟨"non_null", by decide⟩))
-
-def leftHandSide : Body .left_hand_side Node :=
-  .mapWithContext (fun ctx (head, xs) => xs.foldl (Suffix.apply ctx) head)
-    (.seq leftHead (.many accessSuffix))
 
 end Spec.TypeScript.Full
