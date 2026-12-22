@@ -2149,6 +2149,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_module_tree_uses_both_list_results_and_preserves_the_statement(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_file.pass_tree(self.root, native_model.paths, native_model.pattern_signature("parse_file"),
+                              native_model.MEMO_ARGS[:-1])
+        self.assertIn("ensures tree { passtree.Tree source.now state.old state.new pos budget result }",
+                      source.read_text())
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
+            self.assertIn(f"parse_file-returns{path}-clause-tree known = pass_tree_model", proof)
+        self.assertIn("known.add_list-body.ensures.unnamed-2", proof)
+        self.assertIn("known.add_list-type_ignores.ensures.unnamed-2", proof)
+        self.assertIn("known.finish.ensures.frame.3.1 0", proof)
+        self.assertIn("known.finish.ensures.space e err", proof)
+        self.assertIn("known.finish.ensures.unnamed-5 h ok", proof)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+
     def test_plain_tokens_and_nodes_without_patterns_or_from_imports_discharge_checks(self):
         source = self.root / "src/check.rt"
         proof = self.root / "proofs/Invariants.antt"

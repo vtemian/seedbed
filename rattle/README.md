@@ -1764,6 +1764,13 @@ the two list insertions use the state that contains the new statement.
 The result and parser state agree with the extracted code even if a
 list insertion or the module allocation fails.
 
+`linked/PassTree.antt` proves that when the initial node and list
+vectors are empty these allocations succeed. The file match ends
+just past the end marker. The returned ID is 1, the module's body
+contains only ID 0, and the node at ID 0 is still the original
+`Pass` statement. Setting the root to the returned ID gives the
+tree shape used by `linked/CheckPass.antt`.
+
 `linked/EmptyParse.antt` follows the empty case through public `parse` whenever
 the first significant token is an end marker. It connects the actual
 initialization, `parse_file` call and root assignment to the extracted

@@ -1,0 +1,69 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.CheckPass use Shape, One, Pair
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.ImportNames use Out
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PassNode use node
+from Rattle.seedbed_python.specs.PassStatements use Statements
+from Rattle.seedbed_python.specs.SingleLine use Line
+from Rattle.seedbed_python.specs.Statements use Last
+from RattleGenerated.Prelude use Ok, Err, None, Some, List, length, [], ◌∷◌, inr
+from native.List use get_elem?
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Token : Type 0
+Token = rt.token-Token
+
+abbrev Span : Type 0
+Span = rt.tree-NodeList
+
+abbrev zero : rt.tree-NodeId
+zero = record { field-0 = 0 }
+
+abbrev kind : Span → Span → rt.tree-NodeKind
+kind body ignores = rt.tree-NodeKind.Mod (rt.tree-Mod.Module body ignores)
+
+pair : (ns : List rt.tree-Node) (id : rt.tree-NodeId) (t : Token) (b u : Span) →
+    length ns ≡ 2 → get_elem? ns 0 ≡ Some (node t) → b.start ≡ 0 → b.len ≡ 1 →
+    Last ns id (kind b u) → Pair ns
+pair (p ∷ m ∷ []) id t b u size first start len last =
+    let root : id.field-0 ≡ 1 = grind only last.0 in
+    let eq : m.kind ≡ kind b u = grind only (root, last.1) in
+    (grind only first, subst One (sym eq) (start, len))
+pair _ id t b u size first start len last = absurd (grind only size)
+
+abbrev Done : Parser → ℕ → NativeStep → Type 0
+Done new i r = (h : Hit) × (r ≡ Ok (Some h)) × (h.end ≡ i + 1 + 1 + 1) ×
+    Shape (record new.arena { root = h.value })
+
+pub built : (new : Parser) (i : ℕ) (r : NativeStep) (t : Token) (b u : Span) →
+    ¬ (r ≡ Ok None) → ((e : rt.error-ParseError) → r ≡ Err e → ⊥) →
+    ((h : Hit) → r ≡ Ok (Some h) →
+        (h.end ≡ i + 1 + 1 + 1) × (length new.arena.nodes ≡ 2) ×
+        (get_elem? new.arena.nodes 0 ≡ Some (node t)) × (b.start ≡ 0) × (b.len ≡ 1) ×
+        (new.arena.lists ≡ [ zero ]) × Last new.arena.nodes h.value (kind b u)) → Done new i r
+built new i (Err e) t b u found space ok = absurd (space e refl)
+built new i (Ok None) t b u found space ok = absurd (found refl)
+built new i (Ok (Some h)) t b u found space ok =
+    let a = ok h refl in
+    (h, refl, a.0, (grind only (a.1, a.6.0), pair new.arena.nodes h.value t b u a.1 a.2 a.3 a.4 a.6, a.5))
+
+abbrev pub Tree : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Tree xs old new i d r = (t : Token) → Line old i t → Has old.tokens (i + 1 + 1) rt.EndOfFile →
+    67 ≤ d → old.arena.nodes ≡ [] → old.arena.lists ≡ [] → Done new i r
+
+pub pass_tree_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (67 ≤ d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : Out) × Statements xs old mid i n v ×
+        ((t : Token) → v ≡ Ok (Some (record { value = [ zero ]; end = i + 1 + 1 })) →
+          Has mid.tokens (i + 1 + 1) rt.EndOfFile → mid.arena.nodes ≡ [ node t ] → mid.arena.lists ≡ [] → Done new i r)) →
+    Tree xs old new i d r
+pass_tree_model xs old new i d r h t line marker deep nodes lists =
+    let a = h deep in
+    let child = a.4 t line (grind only (deep, a.1), inr marker) in
+    a.5 t (grind only (nodes, child.1)) (grind only (marker, child.2.0))
+        (grind only (nodes, child.2.1)) (grind only (lists, child.2.1))

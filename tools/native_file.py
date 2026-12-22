@@ -109,6 +109,44 @@ def pass_file(target, paths, signature, args):
     lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", selected"))
 
 
+def pass_tree(target, paths, signature, args):
+    child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
+    known.borrow-parse_statements.new, known.parse_statements-found.result,
+    known.parse_statements-found.ensures.line, λ t found eof nodes lists. {}))"""
+    match = """elim known.match-found.branch [
+      | inl way ↦ {}
+      | inr way ↦ absurd (grind only (found, known.in_ok-found.is, way.in-None.is))
+    ]"""
+    hit = "found, known.in_ok-found.is, way.in-Some.is, way.value-field-1-is"
+    first = f"""{hit}, way.value-field-0-is, known.deref.ensures.value,
+          nodes, lists, known.add_list-body.ensures.unnamed-2"""
+    second = f"""{first}, known.in_ok-body.is,
+          known.new-2.ensures.value, known.deref-2.ensures.value, known.add_list-type_ignores.ensures.unnamed-2"""
+    both = f"{second}, known.in_ok-type_ignores.is"
+    finish = f"""built known.args.state.new known.args.pos _ t known.in_ok-body.field-0
+        known.in_ok-type_ignores.field-0 known.finish.ensures.found
+        (λ e err. absurd (grind only ({both}, known.finish.ensures.space e err)))
+        (λ h ok. let keep = known.finish.ensures.frame.3.1 0 (grind only ({both})) in
+          grind only ({both}, keep, known.finish.ensures.lists, known.finish.ensures.appended (Some h) ok,
+            known.finish.ensures.unnamed-5 h ok))"""
+    evidence = {
+        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
+        "-in_err-found": child.format("absurd (grind only (found, known.in_err-found.is))"),
+        "": child.format(match.format(finish)),
+    }
+    for branch, facts in (
+        ("-then-not-at", f"{hit}, eof, known.at.ensures.value, known.if-not-at.is"),
+        ("-in_err-body", f"{first}, known.in_err-body.is"),
+        ("-in_err-type_ignores", f"{second}, known.in_err-type_ignores.is"),
+    ):
+        evidence[branch] = child.format(match.format(f"absurd (grind only ({facts}))"))
+    paths(target, "parser/statement", "parse_file", signature, "PassTree", "Tree", "pass_tree_model",
+          tuple(key for key in evidence if key), args, recursive=True, label="tree", evidence=evidence)
+    lib = target / "proofs/Lib.antt"
+    anchor = "from Rattle.seedbed_python.specs.PassTree use pass_tree_model"
+    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", built"))
+
+
 def public(target):
     source = target / "src/parser/statement.rt"
     clause = "    ensures model { file.File state.old state.new pos budget result }"

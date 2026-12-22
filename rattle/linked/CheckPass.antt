@@ -35,11 +35,11 @@ simple : (xs : Stream) → Line xs → Simple xs
 simple (p ∷ nl ∷ eof ∷ []) h = (grind only h.0, (grind only h.1, (grind only h.2, tt)))
 simple _ h = absurd h
 
-abbrev One : rt.tree-NodeKind → Type 0
+abbrev pub One : rt.tree-NodeKind → Type 0
 One (rt.tree-NodeKind.Mod (rt.tree-Mod.Module body _)) = (body.start ≡ 0) × (body.len ≡ 1)
 One _ = ⊥
 
-abbrev Pair : List rt.tree-Node → Type 0
+abbrev pub Pair : List rt.tree-Node → Type 0
 Pair (p ∷ m ∷ []) = (p.kind ≡ rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass) × One m.kind
 Pair _ = ⊥
 
