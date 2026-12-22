@@ -622,6 +622,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_gathered_names_stores_the_range_sequence_and_keeps_allocation_failures(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.gathered_names(self.root)
+        linked = source.read_text()
+        self.assertIn("ensures model { gathernames.Gather state.old state.new pos result }", linked)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-list", ""):
+            self.assertIn(f"gathered_names-returns{path}-clause-model known = gather_model", proof)
+        for call in ("node_range-first", "singleton_range", "repeat_name-sequence", "push_identifiers-list"):
+            self.assertEqual(proof.count(f"known.{call}.ensures.model"), 2)
+        self.assertIn("known.in_err-list.is", proof)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
     def test_skip_dots_tracks_position_and_level_through_checked_add(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

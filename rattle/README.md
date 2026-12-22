@@ -1740,6 +1740,12 @@ pair leaves the cursor untouched, including a comma at the end of the
 input. The proof compares the full vector, including any initial items,
 and the final cursor with the extracted loop.
 
+`linked/GatherNames.antt` follows `gathered_names` from the first name
+through the loop and the identifier list insertion. A missing first
+name leaves the parser unchanged. A match returns the stored list and
+the loop's final cursor. If insertion fails, the proof compares both
+the error and the updated arena with the extracted result.
+
 `linked/Stopped.antt` follows the first iteration of the recursive
 statement loop. On a dedent or end marker with at least 65 units of
 budget, `repeat_statement` returns the input sequence and leaves the

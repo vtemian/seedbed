@@ -1790,6 +1790,22 @@ def import_targets(target):
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def gathered_names(target):
+    child = """(λ _. (known.node_range-first.result, known.singleton_range.result,
+    known.repeat_name-sequence.result, known.node_range-first.ensures.model,
+    known.singleton_range.ensures.model, known.repeat_name-sequence.ensures.model,
+    (known.borrow-push_identifiers.new, known.push_identifiers-list.result, known.deref.result.now,
+     known.deref.ensures.value, known.push_identifiers-list.ensures.model,
+     known.end-state, {})), λ absent. absurd (grind default_tactic))"""
+    signature = "fn gathered_names(state: &mut Parser, pos: usize) -> Result<Option<GatheredNames>, ParseError>"
+    paths(target, "parser/statement", "gathered_names", signature, "GatherNames", "Gather", "gather_model",
+          ("-then-not-at", "-in_err-list"), ("state.old", "state.new", "pos"), evidence={
+              "-then-not-at": "(λ seen. absurd (grind default_tactic), λ _. (refl, known.end-state))",
+              "-in_err-list": child.format("grind only known.in_err-list.is"),
+              "": child.format("grind only known.in_ok-list.is"),
+          })
+
+
 def repeat_name(target):
     module = "Rattle.seedbed_python.specs.RepeatName"
     signature = "fn repeat_name(state: &Parser, sequence: NameSequence) -> NameSequence"
@@ -2158,7 +2174,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "RepeatName", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
+               "RepeatStep", "Repeat", "RepeatName", "GatherNames", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
@@ -2246,6 +2262,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_level(target)
     skip_dots(target)
     repeat_name(target)
+    gathered_names(target)
     named_import(target)
     relative_import(target)
     native_choices.attach(target, paths, pattern_signature, choice_evidence)
