@@ -42,7 +42,7 @@ inductive Kind where
   | templateExpression | templateSpan | taggedTemplateExpression
   | elementAccessExpression | callExpression | newExpression | expressionWithTypeArguments
   | propertyAccessExpression | nonNullExpression | arrayLiteralExpression | omittedExpression
-  | typeAliasDeclaration | tupleType | namedTupleMember
+  | typeAliasDeclaration | tupleType | namedTupleMember | optionalType | restType
   | anyKeyword | unknownKeyword | numberKeyword | bigIntKeyword | symbolKeyword
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType
@@ -114,7 +114,7 @@ def Kind.layout : Kind → List Slot
   | .thisKeyword | .superKeyword | .importKeyword
   | .declareKeyword | .omittedExpression | .exclamationToken | .dotDotDotToken => []
   | .literalType => [.child "literal"]
-  | .parenthesizedType => [.child "type"]
+  | .parenthesizedType | .optionalType | .restType => [.child "type"]
   | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
   | .typeQuery => [.child "exprName", .optionalMany "typeArguments"]
   | .unionType | .intersectionType => [.many "types"]

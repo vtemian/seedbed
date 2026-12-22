@@ -56,7 +56,10 @@ def primaryType : Body .primary_type Node :=
     .choice (.tag ⟨"all", by decide⟩ (.ref .jsdoc_all_type))
       (.choice (.tag ⟨"question", by decide⟩ (.ref .jsdoc_question_type))
         (.tag ⟨"bang", by decide⟩ (.ref .jsdoc_non_nullable_type)))
-  .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
+  let compound : Body .primary_type Node :=
+    .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
+      (.tag ⟨"tuple", by decide⟩ (.ref .tuple_type))
+  .choice compound
     (.choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
         (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))

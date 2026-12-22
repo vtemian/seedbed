@@ -341,8 +341,8 @@ optional_suffix.generic_call	ts,tsx	28	full	type_arguments_in_expression,look:sc
 optional_suffix.generic_tagged	ts,tsx	28	full	type_arguments_in_expression,look:scope(typeProbe):type_arguments_in_expression,guard:type_arguments,tagged_template
 optional_suffix.property	ts,tsx	27	full	validate:validate:normal.peek,validate:cut:property_access
 optional_suffix.tagged	ts,tsx	27	full	tagged_template
-optional_type.question	ts,tsx	47	pending	-
-optional_type.type	ts,tsx	47	pending	-
+optional_type.question	ts,tsx	47	full	suffix:normal.peek
+optional_type.type	ts,tsx	47	full	type
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
 postfix_type.array	ts,tsx	45	full	many:guard:normal.leftBracket,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
@@ -378,7 +378,7 @@ primary_type.question	ts,tsx	52	full	jsdoc_question_type
 primary_type.reference	ts,tsx	43	full	guard:typeDelimiter.peek,normal.dot,type_reference,guard:normal.peek,type_arguments,guard:normal.peek,type_arguments,validate:normal.peek,cut:type_reference
 primary_type.this	ts,tsx	43	full	this_type
 primary_type.this_predicate	ts,tsx	48	pending	-
-primary_type.tuple	ts,tsx	47	pending	-
+primary_type.tuple	ts,tsx	47	full	tuple_type
 private_identifier.hash	ts,tsx	8	lexical	-
 private_name.hash	ts,tsx	22	full	normal.privateIdentifier
 property.assignment	ts,tsx	23	full	property_name,normal.question,normal.bang,cut:normal.colon,cut:scope(allowIn):assignment_expression
@@ -483,7 +483,7 @@ relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	full	many:validate:guard:normal.kwSatisfies,many:cut:type
 rest_binding.dots	ts,tsx	24	full	normal.ellipsis
-rest_type.dots	ts,tsx	47	pending	-
+rest_type.dots	ts,tsx	47	full	normal.ellipsis,cut:guard:normal.peek,cut:type
 shift.left	ts,tsx	30	full	many:normal.leftShift,many:cut:additive
 shift.operand	ts,tsx	30	shared	multiplicative|additive
 shift.right	ts,tsx	30	shared	many:normal.rightShift,many:cut:multiplicative|many:normal.rightShift,many:cut:additive
@@ -540,10 +540,10 @@ trivia.multi_line_comment	ts,tsx	7	lexical	-
 trivia.single_line_comment	ts,tsx	7	lexical	-
 trivia.white_space	ts,tsx	7	lexical	-
 tuple_element.named	ts,tsx	47	pending	-
-tuple_element.unnamed	ts,tsx	47	pending	-
-tuple_element_type.element	ts,tsx	47	pending	-
-tuple_element_type.rest	ts,tsx	47	pending	-
-tuple_type.brackets	ts,tsx	47	pending	-
+tuple_element.unnamed	ts,tsx	47	full	tuple_element_type
+tuple_element_type.element	ts,tsx	47	full	optional_type
+tuple_element_type.rest	ts,tsx	47	full	rest_type
+tuple_type.brackets	ts,tsx	47	full	normal.leftBracket,cut:guard:normal.peek,cut:look:normal.leftParen,cut:look:many:attempt:normal.leftParen,cut:look:attempt:guard:normal.peek,cut:look:attempt:look:normal.minus,cut:look:attempt:look:normal.numberAhead,cut:look:normal.malformedToken,cut:guard:validate:normal.peek,cut:look:normal.minus,cut:look:normal.numberAhead,cut:tuple_element,cut:many:look:normal.leftParen,cut:many:look:many:attempt:normal.leftParen,cut:many:look:attempt:guard:normal.peek,cut:many:look:attempt:look:normal.minus,cut:many:look:attempt:look:normal.numberAhead,cut:many:look:normal.malformedToken,cut:many:guard:validate:normal.peek,cut:many:look:normal.minus,cut:many:look:normal.numberAhead,cut:many:tuple_element,cut:many:normal.comma,cut:many:guard:normal.peek,cut:many:look:normal.leftParen,cut:many:look:many:attempt:normal.leftParen,cut:many:look:attempt:guard:normal.peek,cut:many:look:attempt:look:normal.minus,cut:many:look:attempt:look:normal.numberAhead,cut:many:look:normal.malformedToken,cut:many:guard:validate:normal.peek,cut:many:look:normal.minus,cut:many:look:normal.numberAhead,cut:many:tuple_element,cut:many:many:look:normal.leftParen,cut:many:many:look:many:attempt:normal.leftParen,cut:many:many:look:attempt:guard:normal.peek,cut:many:many:look:attempt:look:normal.minus,cut:many:many:look:attempt:look:normal.numberAhead,cut:many:many:look:normal.malformedToken,cut:many:many:guard:validate:normal.peek,cut:many:many:look:normal.minus,cut:many:many:look:normal.numberAhead,cut:many:many:tuple_element,cut:normal.comma,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightBracket
 type.conditional	ts,tsx	43	full	scope(type):conditional_type
 type.constructor	ts,tsx	48	pending	-
 type.function	ts,tsx	48	pending	-

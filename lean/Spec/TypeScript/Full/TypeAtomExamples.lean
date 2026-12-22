@@ -83,6 +83,15 @@ example : (match parse "infer U\nextends A ? X : Y" with
     | .hit n 7 tr => n.kind == .inferType && tr.tokens.map Token.kind == [.kwInfer, .identifier]
     | _ => false) = true := by decide +kernel
 
+example : (match parse "[T?, ...U?,]" with
+    | .hit (.mk _ .tupleType (.many items .nil) _) 12 tr =>
+      items.span == ⟨1, 11⟩ && items.trailingComma &&
+      items.values.map Node.kind == [.optionalType, .restType] &&
+      (items.values.flatMap Node.children).map Node.kind == [.typeReference, .jSDocNullableType] &&
+      tr.marks.filter (fun m => m.rule == .optional_type) ==
+        [⟨.optional_type, "type", 1, 3⟩, ⟨.optional_type, "question", 3, 3⟩]
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "A[][T][]" with
     | .hit n 8 tr =>
       n.preorder.map Node.kind == [.arrayType, .indexedAccessType, .arrayType, .typeReference,

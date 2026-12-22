@@ -9,6 +9,7 @@ import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Template
+import Spec.TypeScript.Full.Rules.Tuple
 import Spec.TypeScript.Full.Rules.TypeArguments
 import Spec.TypeScript.Full.Rules.TypeAtoms
 import Spec.TypeScript.Full.Rules.TypeProbe
@@ -57,6 +58,11 @@ def grammar : Grammar Value
   | .infer_type => some inferType
   | .postfix_type => some postfixType
   | .primary_type => some primaryType
+  | .tuple_type => some tupleType
+  | .tuple_element => some tupleElement
+  | .tuple_element_type => some tupleElementType
+  | .optional_type => some optionalType
+  | .rest_type => some restType
   | .jsdoc_all_type => some jsdocAllType
   | .jsdoc_question_type => some jsdocQuestionType
   | .jsdoc_non_nullable_type => some jsdocNonNullableType
@@ -146,7 +152,9 @@ def ranks : Ranks where
     | .union_type => 8
     | .conditional_type => 9
     | .type => 10
-    | .type_argument => 11
+    | .type_argument | .optional_type => 11
+    | .tuple_element_type => 12
+    | .tuple_element => 13
     | .terminator | .super_expression | .identifier_or_keyword => 1
     | .primary_expression | .property_name | .binding_name | .property_access => 1
     | .do_while_terminator | .left_hand_side | .member_expression | .property => 2

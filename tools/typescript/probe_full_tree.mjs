@@ -627,6 +627,10 @@ assert.deepEqual(layouts.get('TypeQuery'), [
   ['exprName', 'typeArguments'], [['exprName', 'child'], ['typeArguments', 'optionalMany']],
 ])
 assert.deepEqual(layouts.get('ArrayType'), [['elementType'], [['elementType', 'child']]])
+assert.deepEqual(layouts.get('TupleType'), [['elements'], [['elements', 'many']]])
+for (const kind of ['RestType', 'OptionalType']) {
+  assert.deepEqual(layouts.get(kind), [['type'], [['type', 'child']]])
+}
 assert.deepEqual(layouts.get('IndexedAccessType'), [
   ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
 ])
@@ -641,6 +645,9 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
+  'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
+  'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
+  'emptyTuple', 'tupleComma',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
@@ -803,8 +810,8 @@ function typeMarks(file, view, node, cover = () => {}) {
     visitPostfix(n)
   }
   function visitPostfix(n) {
-    if (n.postfix === true && (ts.isJSDocNullableType(n) || ts.isJSDocNonNullableType(n))) {
-      const nullable = ts.isJSDocNullableType(n)
+    const nullable = ts.isOptionalTypeNode(n) || (n.postfix === true && ts.isJSDocNullableType(n))
+    if (nullable || (n.postfix === true && ts.isJSDocNonNullableType(n))) {
       const [, op] = n.getChildren(file)
       const kind = nullable ? k.QuestionToken : k.ExclamationToken
       assert.deepEqual([op.kind, op.pos, op.end], [kind, n.type.end, n.end], text)
@@ -824,6 +831,20 @@ function typeMarks(file, view, node, cover = () => {}) {
     range('postfix_type.primary', n.pos, n.end)
     visitPrimary(n)
   }
+  function tupleElementType(n) {
+    const rest = ts.isRestTypeNode(n)
+    range(rest ? 'tuple_element_type.rest' : 'tuple_element_type.element', n.pos, n.end)
+    range(rest ? 'rest_type.dots' : 'optional_type.type', n.pos, n.end)
+    if (rest) {
+      const [dots] = n.getChildren(file)
+      assert.deepEqual([dots.kind, dots.pos, dots.end], [k.DotDotDotToken, n.pos, n.type.pos], text)
+    }
+    visit(rest ? n.type : n)
+    if (ts.isOptionalTypeNode(n)) {
+      assert.equal(n.pos, n.type.pos, text)
+      range('optional_type.question', n.end, n.end)
+    }
+  }
   function visitPrimary(n, afterBang = false) {
     function mark(id) {
       range(id, n.pos, n.end)
@@ -833,7 +854,20 @@ function typeMarks(file, view, node, cover = () => {}) {
       mark(rule + '.' + label)
       if (!rule.startsWith('jsdoc_')) cover(label)
     }
-    if (ts.isJSDocAllType(n)) {
+    if (ts.isTupleTypeNode(n)) {
+      atom('tuple', 'tuple_type', 'brackets')
+      const [open, , close] = n.getChildren(file)
+      assert.deepEqual([open.kind, close.kind], [k.OpenBracketToken, k.CloseBracketToken], text)
+      assert.deepEqual([n.elements.pos, n.elements.end], [open.end, close.pos], text)
+      if (!n.elements.length) cover('emptyTuple')
+      if (n.elements.hasTrailingComma) cover('tupleComma')
+      for (const element of n.elements) {
+        assert.ok(!ts.isNamedTupleMember(element), text)
+        assert.equal(element.flags, n.flags, text)
+        range('tuple_element.unnamed', element.pos, element.end)
+        tupleElementType(element)
+      }
+    } else if (ts.isJSDocAllType(n)) {
       atom('all', 'jsdoc_all_type', 'star')
     } else if (ts.isJSDocUnknownType(n)) {
       atom('question', 'jsdoc_question_type', 'unknown')
