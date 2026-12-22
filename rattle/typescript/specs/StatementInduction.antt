@@ -97,24 +97,24 @@ complete n children d =
     let below = expressions n (children.0, types, calls) in
     (below, d, calls)
 
-abbrev pub Remaining : Type 0
-Remaining = evaluate-types.Remaining
+pub other : (n : ℕ) → Children n → Other n
+other n children = complete n children (evaluate-types.types n children.0)
 
-pub total : (n : ℕ) → Remaining → Children n
-total zero _ = base
-total (suc n) evaluate =
-    let children = total n evaluate in
-    extend n children (complete n children (evaluate-types.types n children.0 evaluate))
+pub total : (n : ℕ) → Children n
+total zero = base
+total (suc n) =
+    let children = total n in
+    extend n children (other n children)
 
-pub file : (s : List ℕ) → Remaining → raw.Statements cap s
-file s evaluate p _ cur _ =
+pub file : (s : List ℕ) → raw.Statements cap s
+file s p _ cur _ =
     let n = cost cap 0 p in
-    let children = total n evaluate in
-    let d = statement n true p cur (grind only (cur.1)) children (complete n children (evaluate-types.types n children.0 evaluate)) in
+    let children = total n in
+    let d = statement n true p cur (grind only (cur.1)) children (other n children) in
     (d.0, d.1, d.2, d.3.1, d.3.2)
 
-pub settled : (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Remaining →
+pub settled : (s : List ℕ) (tsx : Bool) → budget s ≤ cap →
     ((out : Output) × raw.Stable cap s tsx out) × ((out : Output) × checked.Stable cap s tsx out)
-settled s tsx room evaluate =
-    let items = file s evaluate in
+settled s tsx room =
+    let items = file s in
     (raw.total cap s tsx room items, checked.settled cap s tsx room items)

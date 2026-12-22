@@ -24,9 +24,13 @@ tree that violates the check. Ordinary lookahead agrees with selection
 from a raw scan at the actual restart offset, even inside a previously
 scanned token.
 
-Rust/Lean parity remains open. The stability proof starts from an
-ordinary derivation. It leaves open whether every input gets an ordinary
-grammar answer at some finite budget. The nested view distinguishes
+[StatementInduction.settled](specs/StatementInduction.antt) constructs
+an ordinary answer for every input in either dialect at a depth budget
+of seven plus eight times its byte length. It proves stability for the raw
+and checked grammars at every greater budget. This is a sufficient bound
+in the specification. The executable still uses 256.
+
+The nested view distinguishes
 ordered children, binary operand roles and the fields of top-level
 `for` statements. Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
@@ -2608,8 +2612,8 @@ Changing that to its initial token failed verification. The driver
 constructs the final scan, EOF and file nodes and resolves pending errors.
 At budget zero, `base` needs only the initial lookahead. `exhausted`
 constructs a statement failure and rules out all child obligations.
-The general statement evaluator and an unconditional sufficient budget
-remain open.
+[StatementInduction.file](specs/StatementInduction.antt) supplies the
+general evaluator from the depth and scanner invariants.
 
 [SelectDriver](specs/SelectDriver.antt) constructs the next significant
 token for every raw window through EOF. It decides whether a block comment
@@ -2672,13 +2676,13 @@ reset, advance and emission results for any parser state and computes
 arbitrary lookahead. Using the literal start for the adjusted octal
 diagnostic after a minus failed verification.
 
-[DepthRoom](specs/DepthRoom.antt) tests a candidate sufficient budget of
+[DepthRoom](specs/DepthRoom.antt) defines a sufficient budget of
 seven plus eight times the source byte length. It proves that descending
 one level spends one unit, and that consuming at least one byte allows
 one descent and any new phase from zero through seven. Replacing strict
 progress with a nondecreasing position failed verification. The local
 lemmas also separate pending scanner errors from depth exhaustion.
-Applying these lemmas to all recursive calls remains open.
+The statement induction discharges the recursive calls below.
 
 [SettledDriver](specs/SettledDriver.antt) constructs a stable raw file
 answer at that budget or higher, given an ordinary statement evaluator
@@ -2702,8 +2706,8 @@ braces and arbitrary nesting. Each descent into a block decreases the
 remaining depth. Within a block, each successful iteration advances the
 next token or reports an error. Using the previous token for that error
 broke the [block proof](specs/BlockDriver.antt). Adding identifiers to
-the fragment also failed verification. For general inputs, `Remaining`
-still requires an evaluator for the other statement starts.
+the fragment also failed verification. For general inputs, the statement
+induction also constructs runs for the other statement starts.
 
 [PredictionDriver](specs/PredictionDriver.antt) constructs the variable,
 declaration and misplaced-statement decisions from any parser record.
@@ -2715,7 +2719,7 @@ and between `const enum` and variable declarations.
 [DispatchDriver](specs/DispatchDriver.antt) constructs the statement run
 given a run for that production with its state and root guarantees.
 Assigning the try-statement root to switch failed verification.
-[BodyDriver](specs/BodyDriver.antt) lists the inputs still needed.
+[BodyDriver](specs/BodyDriver.antt) lists the inputs to each branch.
 
 [TerminalDriver](specs/TerminalDriver.antt) constructs terminal results,
 including implicit semicolons, member separators, split angle brackets and
@@ -3017,8 +3021,18 @@ cover receiver parameters, module paths and optional or variadic values.
 The tuple and parameter loops each recurse on the remaining source
 length after a strict increase in the token start.
 
-The conditional theorem `settled` still requires an evaluator for base
-types given smaller statement and member inputs.
+[BaseDriver](specs/BaseDriver.antt) selects among these forms,
+[named types](specs/NamedDriver.antt), literals, grouped and rescanned
+types, template types and invalid starts. A leading `!` consumes input
+and descends at a smaller cost. [TypeExpressionDriver](specs/TypeExpressionDriver.antt)
+uses the resulting base evaluator inside the type induction.
+
+This closes the statement induction. For every byte sequence and either
+dialect, `settled` constructs raw and checked answers at every sufficient
+budget. Neither answer is a depth error. Both are unique among ordinary
+answers at arbitrary finite budgets and persist at all larger budgets.
+There is no premise requiring an existing derivation, a successful scan,
+a particular token or an evaluator for another production.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

@@ -489,6 +489,7 @@ pub mod NamedDriver
 pub mod TypeGroupDriver
 pub mod TypeLiteralDriver
 pub mod TypeContainerDriver
+pub mod BaseDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
