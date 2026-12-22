@@ -1547,6 +1547,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("word.scan_name-end.ensures.model", proof)
         self.assertIn("word.keyword.ensures.model", proof)
         self.assertIn("word.emit-then-byte-eq95.ensures.model", proof)
+        self.assertIn("word.emit-then-byte-eq95.ensures.value", proof)
+        self.assertIn("name.emit-then-starts_name.ensures.value", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
     def test_lex_code_composes_line_start_blank_scan_and_optional_dispatch(self):
@@ -1562,6 +1564,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"lexer-lex_code-returns{path}-clause-model known = code_model", proof)
         self.assertEqual(proof.count("elim known.after-if-at_line_start.branch"), 2)
         self.assertEqual(proof.count("line.lex_line_start.ensures.model"), 2)
+        self.assertEqual(proof.count("line.lex_line_start.ensures.context"), 2)
         self.assertIn("more.lex_token.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 

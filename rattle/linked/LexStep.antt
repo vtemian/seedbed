@@ -17,7 +17,7 @@ from Rattle.seedbed_python.specs.Restore use Fits
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.TextContext use Text, mode
 from Rattle.seedbed_python.specs.Trace use split, OnReturn
-from RattleGenerated.Prelude use List, None, Some, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, None, Some, Ok, ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev State : Type 0
@@ -40,7 +40,8 @@ Match xs old new r = Fits old → Covered xs old → (src : Bytes) (s : model.Le
     xs ≡ source src → old ≡ project.lexer-Lexer s → OnReturn code view (lex_step src s) (r, new)
 
 abbrev pub Step : List ℕ → State → State → checked.Native → Type 0
-Step xs old new r = Chosen xs old × Match xs old new r × (mode old ≡ None → ordinary.Direct xs old new r)
+Step xs old new r = Chosen xs old × Match xs old new r × (mode old ≡ None → ordinary.Direct xs old new r) ×
+    (Covered xs old → r ≡ Ok tt → mode new ≡ None)
 
 abbrev Cases : List ℕ → State → State → checked.Native → contexts.Native → Type 0
 Cases xs old new r v = ((c : rt.lexer-interpolated_string-Context) × (v ≡ Some c)) ⊎
@@ -63,7 +64,10 @@ lex_step_model xs old new r v text h =
         elim h [
           | inl other ↦ absurd (grind only (other.1, text.0, ready.0))
           | inr run ↦ run.1.0 fits ready.1 src s same state z (sym (ap (select src s) route) ∙ a.3)
-        ]), λ plain. elim h [
+        ]), (λ plain. elim h [
           | inl other ↦ absurd (grind only (other.1, text.0, plain))
           | inr run ↦ run.1.1
+        ]), λ ready ok. elim h [
+          | inl other ↦ absurd (grind only (other.1, text.0, ready.0))
+          | inr run ↦ grind only (ready.0, run.1.2 ready.1 ok)
         ])

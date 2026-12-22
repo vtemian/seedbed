@@ -1181,8 +1181,11 @@ Termination of the extracted tokenizer is a separate obligation.
 every extracted return. The proof identifies the same context
 and the call that produced that return. In code mode it also
 compares the result and all state fields under the conditions of
-`linked/Code.antt`. In text mode, verifying the effects of the
-selected `lex_text` call remains open.
+`linked/Code.antt`. On a successful covered step the native code
+preserves the interpolation stack and its depth, so the next step
+starts in code mode again. This holds through indentation, blank
+scanning, comments, line endings and both name paths. In text mode,
+verifying the effects of the selected `lex_text` call remains open.
 
 `linked/Implicit.antt` compares `ends_inside_a_line` with the extracted
 implicit terminator test. It returns true exactly when the source has

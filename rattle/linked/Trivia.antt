@@ -21,7 +21,7 @@ from Rattle.seedbed_python.specs.Items use item
 from Rattle.seedbed_python.specs.Lines use BreakAt, line_end
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, index_code
-from Rattle.seedbed_python.specs.TokenWrite use Decoded, decoded, Needs, written
+from Rattle.seedbed_python.specs.TokenWrite use Decoded, decoded, Needs, written, Stable, stable
 from Rattle.seedbed_python.specs.Trace use OnReturn, exact, split
 from RattleGenerated.Prelude use List, Ok, Some, eqb, ◌||◌, ◌⊎◌, inl, inr
 from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
@@ -111,13 +111,31 @@ Effect xs old new r = (r ≡ Ok tt) ×
     (((get_or xs old.pos 0 ≡ 35) × comments.Effect xs old new) ⊎
      (BreakAt xs old.pos × newlines.Effect xs old new))
 
+abbrev Frame : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Frame xs old new = (i : ℕ) → get_elem? xs old.pos ≡ Some i → Allowed xs old.pos i → Stable old new
+
+frame : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
+    get_elem? xs old.pos ≡ Some n → Evidence xs old new r n → Frame xs old new
+frame xs old new r n found (inl hash) i at valid = grind only hash.2.1.2
+frame xs old new r n found (inr (inl line)) i at valid = grind only line.2.1
+frame xs old new r n found (inr (inr name)) i at valid =
+    elim valid [
+      | inl special ↦ absurd (grind only (found, at, name.0, special))
+      | inr start ↦ elim start [
+          | inl high ↦
+              let a = name.1 (grind only (found, at, high)) in
+              stable xs old new r a.3 a.5
+          | inr low ↦ (name.2 (grind only (found, at, low.0)) low.1).5.5
+        ]
+    ]
+
 abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
-Checked xs old new r = Token xs old new r × (Special xs old.pos → Effect xs old new r)
+Checked xs old new r = Token xs old new r × (Special xs old.pos → Effect xs old new r) × Frame xs old new
 
 pub token_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ) →
     old.pos < length xs → get_elem? xs old.pos ≡ Some n → Evidence xs old new r n → Checked xs old new r
 token_model xs old new r n inside found h =
-    (compare xs old new r n inside found h, λ special.
+    (compare xs old new r n inside found h, (λ special.
         let eq : get_or xs old.pos 0 ≡ n = grind only (found, get_elem?-eq-get_or xs 0 inside) in
         elim h [
           | inl hash ↦ (hash.1, inl (eq ∙ hash.0, hash.2.1))
@@ -125,4 +143,4 @@ token_model xs old new r n inside found h =
               | inl line ↦ (line.1, inr (ap line_end eq ∙ line.0, line.2.1))
               | inr name ↦ absurd (grind only (special, eq, name.0))
             ]
-        ])
+        ]), frame xs old new r n found h)

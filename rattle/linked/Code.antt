@@ -32,6 +32,7 @@ from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, Count, index_code
 from Rattle.seedbed_python.specs.TokenErrors use code as result_code, error, passed
+from Rattle.seedbed_python.specs.TokenWrite use Stable
 from Rattle.seedbed_python.specs.Trace use split, OnReturn, exact, unique
 from RattleGenerated.Prelude use List, Ok, Err, Some, eqb, cond, ◌&&◌, ◌⊎◌, inl, inr
 from native.List use length, get_elem?, get_elem?-eq-get_or, get_or
@@ -51,7 +52,7 @@ active s = s.at_line_start && eqb s.depth 0
 
 abbrev Prefix : List ℕ → State → State → Type 0
 Prefix xs old mid =
-    ((active old ≡ true) × start.Checked xs old mid (Ok tt)) ⊎ ((active old ≡ false) × (mid ≡ old))
+    ((active old ≡ true) × start.Checked xs old mid (Ok tt) × Stable old mid) ⊎ ((active old ≡ false) × (mid ≡ old))
 
 abbrev Ready : List ℕ → ℕ → Type 0
 Ready xs i = (j : ℕ) → ReadsBlanks xs i (Ok j) → j < length xs →
@@ -229,8 +230,31 @@ direct xs old new r (inr good) inside special =
       | inr stop ↦ absurd (grind only (inside, stop.0))
     ]
 
+unchanged : (xs : List ℕ) (mid new : State) (r : checked.Native) (v : blanks.Native) →
+    Ready xs mid.pos → Output xs mid new r v → Stable mid new
+unchanged xs mid new r (Err e) ready h = grind only h.1.0
+unchanged xs mid new r (Ok j) ready h =
+    elim h.1 [
+      | inl more ↦
+          let a = ready j h.0 more.0 in
+          more.1.2 a.0 a.1 a.2
+      | inr end ↦ grind only end.1
+    ]
+
+frame : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r →
+    Covered xs old → r ≡ Ok tt → Stable old new
+frame xs old new r (inl bad) ready ok = absurd (grind only (ok, bad.3))
+frame xs old new r (inr good) ready ok =
+    let mid = good.0 in
+    let first : Stable old mid = elim good.1 [
+      | inl run ↦ run.2
+      | inr skip ↦ grind only skip.1
+    ] in
+    let rest = unchanged xs (clear mid) new r good.2.0 (ready mid good.1) good.2.2 in
+    (rest.0 ∙ first.0, rest.1 ∙ first.1)
+
 abbrev pub Checked : List ℕ → State → State → checked.Native → Type 0
-Checked xs old new r = Lex xs old new r × Direct xs old new r
+Checked xs old new r = Lex xs old new r × Direct xs old new r × (Covered xs old → r ≡ Ok tt → Stable old new)
 
 pub code_model : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Checked xs old new r
-code_model xs old new r h = (compare xs old new r h, direct xs old new r h)
+code_model xs old new r h = (compare xs old new r h, direct xs old new r h, frame xs old new r h)

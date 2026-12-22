@@ -1847,14 +1847,16 @@ def lex_token(target):
                            | inr skip ↦ inl skip.if-prefix_letter-ne0.is
                          ], word.scan_name-end.result, word.scan_name-end.ensures.model,
                          (word.keyword.result, grind default_tactic, word.keyword.ensures.model,
-                          word.emit-then-byte-eq95.ensures.model, refl)))
+                          word.emit-then-byte-eq95.ensures.model, refl,
+                          grind only word.emit-then-byte-eq95.ensures.value)))
                     | inr name ↦ (grind only name.in_default.is, λ _.
                         (grind only (name.starts_name.ensures.model, name.if-starts_name.is),
                          name.lex_name-end.result, name.lex_name-end.ensures.model,
                          Ok name.in_ok-end-2.field-0, name.in_ok-end-2.is,
                          (name.keyword-then-starts_name.result,
                           name.lex_name-end.ensures.progress _ name.in_ok-end-2.is,
-                          name.keyword-then-starts_name.ensures.model, name.emit-then-starts_name.ensures.model, refl)),
+                          name.keyword-then-starts_name.ensures.model, name.emit-then-starts_name.ensures.model, refl,
+                          grind only name.emit-then-starts_name.ensures.value)),
                          grind only (name.not-then-byte-ge97.branch, name.not-then-byte-ge65.branch, name.if-byte-eq95.is))
                   ]))
               ]
@@ -1869,7 +1871,8 @@ def lex_code(target):
     head = """(inr (known.after-if-at_line_start.state,
         elim known.after-if-at_line_start.branch [
           | inl line ↦ inl (grind only (line.if-at_line_start.is, line.if-depth-eq0.is),
-              grind only (line.state-is, line.in_ok-lex_line_start.is, line.lex_line_start.ensures.model))
+              grind only (line.state-is, line.in_ok-lex_line_start.is, line.lex_line_start.ensures.model),
+              grind only (line.state-is, line.lex_line_start.ensures.context))
           | inr skip ↦ inr (grind only skip.not-then-at_line_start.branch, grind only skip.state-is)
         ], """
     evidence = {

@@ -47,9 +47,12 @@ room s k j v eq =
     let p = split model.Lexer-coded model.Lexer-coded _ _ v eq in
     token_room s k s.pos j p.0 p.1
 
+abbrev pub Stable : rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Stable old new = (new.context_levels ≡ old.context_levels) × (new.contexts ≡ old.contexts)
+
 abbrev pub Named : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Named xs old new r j = (k : rt.token-TokenKind) × (old.pos < j × j ≤ length xs) ×
-    Keyword xs old.pos j k × Emit old new k j × (r ≡ Ok tt)
+    Keyword xs old.pos j k × Emit old new k j × (r ≡ Ok tt) × Stable old new
 
 pub named : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native)
     (src : Bytes) (s : model.Lexer) (j : Count) → xs ≡ source src → old ≡ project.lexer-Lexer s →
@@ -71,6 +74,11 @@ After xs old new r (Ok j) = Named xs old new r j
 abbrev pub Decoded : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
 Decoded xs old new r n = StartsName n true × (v : blanks.Native) × Lex xs old.pos v ×
     (w : blanks.Native) × (v ≡ w) × After xs old new r w
+
+pub stable : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (w : blanks.Native) →
+    After xs old new r w → Stable old new
+stable xs old new r (Err e) h = grind only h.0
+stable xs old new r (Ok j) h = h.5
 
 finish : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (src : Bytes) (s : model.Lexer)
     (v : Returned Count model.LexError) → xs ≡ source src → old ≡ project.lexer-Lexer s →
