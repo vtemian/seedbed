@@ -1,10 +1,5 @@
 import Lean.Data.Json
-import Spec.TypeScript.Full.CheckAbrupt
-import Spec.TypeScript.Full.CheckJump
-import Spec.TypeScript.Full.CheckStrict
-import Spec.TypeScript.Full.CheckLoop
-import Spec.TypeScript.Full.CheckVariable
-import Spec.TypeScript.Full.CheckDialect
+import Spec.TypeScript.Full.Checked
 
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
@@ -12,13 +7,11 @@ open Spec.TypeScript Spec.TypeScript.Full
 private def issueJson (i : SyntaxIssue) : Json :=
   .arr #[.str (i.rule.name ++ "." ++ i.alternative.val), toJson (i.span.start, i.span.stop)]
 
-private def checks := dialectChecks ++ variableChecks ++ loopChecks ++ directiveChecks ++ strictChecks ++ jumpChecks ++ abruptChecks
-
 private def result (src : Source) (kind : FileKind) : Json :=
   match parseFile src kind with
   | .error _ => .str "parse error"
   | .ok file =>
-    let found := candidates checks file.env file.tree
+    let found := candidates syntaxChecks file.env file.tree
     .mkObj [("first", toJson ((firstIssue found).map issueJson)),
       ("all", toJson (found.map issueJson))]
 

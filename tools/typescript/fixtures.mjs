@@ -69,7 +69,7 @@ export function alternativesFor(catalog, ...bodies) {
   return alternatives
 }
 
-function inventory(...bodies) {
+export function inventory(...bodies) {
   return alternativesFor(readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8'), ...bodies)
 }
 

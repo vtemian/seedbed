@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { inventory } from './fixtures.mjs'
 import { jumpCases } from './cases_jumps.mjs'
 import { strictCases } from './cases_strict.mjs'
 import { loopCases } from './cases_loop.mjs'
@@ -8,7 +9,16 @@ import { dialectCases } from './cases_dialect.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
-const pairs = [...dialectCases, ...variableCases, ...loopCases, ...strictCases, ...jumpCases]
+const pairs = [
+  ...dialectCases, ...variableCases, ...loopCases, ...strictCases, ...jumpCases,
+  ['enum_member_check.private_name', 18024, 'enum E { #x }', '#x', 'enum E { x }'],
+  ['jsdoc_type_check.documentation_only', 8020, 'let x:*;', '*', 'let x:any;'],
+  ['jsdoc_type_check.prefix', 17020, 'let x:?number;', '?number', 'let x:number;'],
+  ['jsdoc_type_check.postfix', 17019, 'let x:number?;', 'number?', 'let x:[number?];'],
+  ['jsdoc_type_check.dotted_arguments', 8020, 'let x:A.<B>;', '.', 'let x:A<B>;'],
+]
+const modes = inventory('check')
+const missing = new Set([...modes].flatMap(([id, variants]) => variants.map(m => id + ':' + m)))
 const cases = []
 for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
   let range = selected
@@ -19,9 +29,23 @@ for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
     range = [start, start + Buffer.byteLength(selected)]
   }
   for (const suffix of suffixes) {
+    const mode = suffix === 'tsx' ? suffix : 'ts'
+    assert.ok(modes.get(id)?.includes(mode), id + ':' + mode)
+    missing.delete(id + ':' + mode)
     const name = 'check.' + suffix
     cases.push({ id, code, name, text: bad, range })
     cases.push({ id, code, name, text: good, range: null })
+  }
+}
+
+assert.deepEqual([...missing], [], 'Missing checks or dialects')
+const size = cases.length
+for (const sample of cases.slice(0, size)) {
+  if (sample.code !== 1155 || !sample.range) continue
+  for (const directive of ['ignore', 'expect-error', 'nocheck']) {
+    const prefix = '// @ts-' + directive + '\n'
+    cases.push({ ...sample, suppressed: true, text: prefix + sample.text,
+      range: sample.range.map(offset => offset + Buffer.byteLength(prefix)) })
   }
 }
 
@@ -32,15 +56,15 @@ const results = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8' }).trimEnd().split('\n')
 assert.equal(results.length, cases.length)
 const errors = []
-for (const [i, { id, code, name, text, range }] of cases.entries()) {
+for (const [i, { id, code, name, text, range, suppressed }] of cases.entries()) {
   try {
-    assert.doesNotMatch(text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
+    if (!suppressed) assert.doesNotMatch(text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
     const file = parse(name, text)
     const { syntactic, later } = diagnostics(file)
     assert.deepEqual(syntactic.map(d => d.code), [])
     const view = sourceView(file)
     const spans = later.filter(d => d.code === code).map(d => view.diagnostic(d))
-    assert.deepEqual(spans, range ? [range] : [])
+    assert.deepEqual(spans, range && !suppressed ? [range] : [])
     const result = JSON.parse(results[i])
     assert.notEqual(result, 'parse error')
     if (range && id === 'directives.directive_statement') {
@@ -52,4 +76,4 @@ for (const [i, { id, code, name, text, range }] of cases.entries()) {
   }
 }
 assert.equal(errors.length, 0, errors.join('\n'))
-console.log(`Matched ${pairs.length} syntax check pairs in ${cases.length} files`)
+console.log(`Matched ${modes.size} checks on ${pairs.length} pairs in ${size} files and ${cases.length - size} suppression probes`)
