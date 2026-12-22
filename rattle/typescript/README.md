@@ -2759,6 +2759,16 @@ case block and clauses with separate decreasing bounds for the clauses
 and the statements within each clause. Substituting a case node for
 a default clause failed verification.
 
+For import and export syntax, [SpecifierDriver](specs/SpecifierDriver.antt)
+resolves `type` through up to three lookahead tokens and evaluates the
+comma-separated list. [EntityDriver](specs/EntityDriver.antt) constructs
+qualified names and their diagnostics in strict and permissive modes.
+[BindingsDriver](specs/BindingsDriver.antt) supplies the `defer` and
+`type` tests, import clauses, named exports and namespace reexports.
+All three use the cursor and pending diagnostic invariants alone. Changing
+the import node to an export node, the offset on a private name after a
+dot, or the string test in `defer from` failed verification.
+
 The conditional theorem `settled` now needs individual assignments,
 variable bindings and the cases listed in `Pending`. These are
 declarations and imports. The statement and required-body calls below

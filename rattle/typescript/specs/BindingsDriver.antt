@@ -1,0 +1,155 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BindingsDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, issue, Expect, Ident, Module
+from Rattle.seedbed_typescript.specs.ModuleBindings use
+    EntityHead, Bindings, listed, missing-keyword, namespace, BindingStart, Bound, Clause, default-error,
+    bindings-error, from-keyword, TypeOnly, StarAs, StarExport, ExportBindings, named-exports, star-eof,
+    star-error, missing-from, reexport
+from Rattle.seedbed_typescript.specs.Prediction use ContextName, ImportPhase
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.SpecifierDriver cap as lists
+use Rattle.seedbed_typescript.specs.EntityDriver cap as entity
+
+pub phase : (p : Parser) → (b : Bool) × ImportPhase p b
+phase p =
+    let k = p.token.kind in
+    let x = nth p 1 in
+    let y = nth p 2 in
+    let cases : (¬ (k ≡ 166) × ¬ (k ≡ 156)) ⊎ (k ≡ 166 × x.0 ≡ 161) ⊎ (k ≡ 166 × ¬ (x.0 ≡ 161)) ⊎
+        (k ≡ 156 × x.0 ≡ 161) ⊎ (k ≡ 156 × ¬ (x.0 ≡ 161)) = grind in
+    elim cases [
+      | inl other ↦ (false, (λ _ _. refl, λ h. absurd (other.0 h), λ h. absurd (other.1 h)))
+      | inr (inl deferred) ↦
+          let d = flag (¬ (y.0 ≡ 11)) (grind only (deferred)) in
+          (d.0, (λ h. absurd (h deferred.0),
+              λ _. (x.0, x.1, λ _. (y.0, y.1, d.1), λ h. absurd (h deferred.1)),
+              λ h. absurd (grind only (h, deferred.0))))
+      | inr (inr (inl deferred)) ↦
+          let d = flag (¬ (x.0 ≡ 28) × ¬ (x.0 ≡ 64)) (grind only (deferred)) in
+          (d.0, (λ h. absurd (h deferred.0),
+              λ _. (x.0, x.1, λ h. absurd (deferred.1 h), λ _. d.1),
+              λ h. absurd (grind only (h, deferred.0))))
+      | inr (inr (inr (inl typed))) ↦
+          let d = flag ((y.0 ≡ 161) ⊎ (y.0 ≡ 64)) (grind only (typed)) in
+          (d.0, (λ _ h. absurd (h typed.0), λ h. absurd (grind only (h, typed.0)),
+              λ _. (x.0, x.1, λ _. (y.0, y.1, d.1), λ h. absurd (h typed.1))))
+      | inr (inr (inr (inr typed))) ↦
+          let d = flag (ContextName p x.0 ⊎ (x.0 ≡ 19) ⊎ (x.0 ≡ 42)) (grind only (typed)) in
+          (d.0, (λ _ h. absurd (h typed.0), λ h. absurd (grind only (h, typed.0)),
+              λ _. (x.0, x.1, λ h. absurd (typed.1 h), λ _. d.1)))
+    ]
+
+pub bindings : (a : Parser) → State a → Answer cap Bindings a
+bindings a cur =
+    let star : (a.token.kind ≡ 42) ⊎ ¬ (a.token.kind ≡ 42) = grind only (cur.1.0) in
+    elim star [
+      | inr named ↦
+          let d = lists.total true a cur in
+          (d.0, d.1, listed named d.2, d.3)
+      | inl hit ↦
+          let p = skip a in
+          let pre = frame.skip cap a p.0 cur p.1 in
+          bind p.0 (Expect 130) (token.expect cap 130 p.0 (frame.state a p.0 cur pre))
+              (λ b e bad done. (b, Err e, missing-keyword (hit, p.1) bad, frame.compose a p.0 b pre done))
+              (λ q kw done.
+                  let left = frame.compose a p.0 q pre done in
+                  bind q (EntityHead true 1003) (entity.head true 1003 q (grind only (hit)) (frame.state a q cur left))
+                      (λ b e bad end. (b, Err e, namespace (hit, p.1) kw bad refl, frame.compose a q b left end))
+                      (λ b name end. (close (mark a) 275 b, Ok tt, namespace (hit, p.1) kw name refl,
+                          frame.wrap cap 275 a b (mark a) (frame.compose a q b left end))))
+    ]
+
+finish : (m : Mark) (def : Bool) (a x : Parser) → State a → Bound def a x →
+    Done cap a x (Ok tt) → Answer cap (Clause m def) a
+finish m def a x cur bound pre =
+    let p = close m 274 x in
+    let left = frame.wrap cap 274 a x m pre in
+    let d = token.expect cap 161 p (frame.state a p cur left) in
+    (d.0, d.1, from-keyword bound d.2, frame.compose a p d.0 left d.3)
+
+more : (m : Mark) (def : Bool) (a x : Parser) → State a → BindingStart def a x →
+    Done cap a x (Ok tt) → Answer cap (Clause m def) a
+more m def a x cur start pre =
+    bind x Bindings (bindings x (frame.state a x cur pre))
+        (λ b e bad done. (b, Err e, bindings-error start bad, frame.compose a x b pre done))
+        (λ b d done. finish m def a b cur (inr (x, start, d)) (frame.compose a x b pre done))
+
+pub clause : (m : Mark) (def : Bool) (a : Parser) → State a → Answer cap (Clause m def) a
+clause m false a cur = more m false a a cur
+    (λ _. refl, λ bad. absurd (grind only (bad))) (frame.unchanged cap a cur)
+clause m true a cur =
+    bind a Ident (token.ident cap a cur)
+        (λ b e bad done. (b, Err e, default-error refl bad, done))
+        (λ p name done.
+            let comma : (p.token.kind ≡ 28) ⊎ ¬ (p.token.kind ≡ 28) = grind only (cur.1.0) in
+            elim comma [
+              | inr stop ↦ finish m true a p cur (inl (refl, name, stop)) done
+              | inl hit ↦
+                  let x = skip p in
+                  let step = frame.skip cap p x.0 (frame.state a p cur done) x.1 in
+                  more m true a x.0 cur
+                      (λ h. absurd (grind only (h)), λ _. (p, name, (hit, x.1))) (frame.compose a p x.0 done step)
+            ])
+
+from-clause : (a b : Parser) → State a → StarExport a b → Done cap a b (Ok tt) → Answer cap ExportBindings a
+from-clause a b cur star pre =
+    let cases : (b.token.kind ≡ 161) ⊎ ¬ (b.token.kind ≡ 161) = grind only (cur.1.0) in
+    elim cases [
+      | inl hit ↦ (b, Ok tt, reexport star hit, pre)
+      | inr miss ↦
+          let d = token.fail cap 1005 b (frame.state a b cur pre) (grind only (miss)) in
+          (b, Err (issue b.token 1005), missing-from star miss refl, frame.compose a b b pre d)
+    ]
+
+renamed : (a p q : Parser) → State a → StarAs a p q → Done cap a q (Ok tt) → Answer cap ExportBindings a
+renamed a p q cur star pre =
+    let cases : (q.token.kind ≡ 1) ⊎ ¬ (q.token.kind ≡ 1) = grind only (cur.1.0) in
+    elim cases [
+      | inl eof ↦
+          (q, Err record { code = 1003; offset = q.end }, star-eof star eof refl,
+              (pre.0, pre.1, grind only (eof), λ ok. absurd (grind only (ok))))
+      | inr other ↦
+          bind q Module (token.module-name cap q (frame.state a q cur pre))
+              (λ b e bad done. (b, Err e, star-error star other bad, frame.compose a q b pre done))
+              (λ x name done.
+                  from-clause a (close (mark p) 281 x) cur (inr (p, q, x, star, other, name, refl))
+                      (frame.wrap cap 281 a x (mark p) (frame.compose a q x pre done)))
+    ]
+
+export-list : (a p : Parser) → State a → TypeOnly a p → Done cap a p (Ok tt) → Answer cap ExportBindings a
+export-list a p cur typed pre =
+    let now = frame.state a p cur pre in
+    let star : (p.token.kind ≡ 42) ⊎ ¬ (p.token.kind ≡ 42) = grind only (cur.1.0) in
+    elim star [
+      | inr named ↦
+          let d = lists.total false p now in
+          (d.0, d.1, named-exports typed named d.2, frame.compose a p d.0 pre d.3)
+      | inl hit ↦
+          let x = skip p in
+          let left = frame.compose a p x.0 pre (frame.skip cap p x.0 now x.1) in
+          let cases : (x.0.token.kind ≡ 130) ⊎ ¬ (x.0.token.kind ≡ 130) = grind only (hit) in
+          elim cases [
+            | inr plain ↦ from-clause a x.0 cur (inl (p, typed, (hit, x.1), plain)) left
+            | inl kw ↦
+                let q = skip x.0 in
+                let step = frame.skip cap x.0 q.0 (frame.state a x.0 cur left) q.1 in
+                renamed a p q.0 cur (typed, x.0, (hit, x.1), (kw, q.1)) (frame.compose a x.0 q.0 left step)
+          ]
+    ]
+
+pub exports : (a : Parser) → State a → Answer cap ExportBindings a
+exports a cur =
+    let typed : (a.token.kind ≡ 156) ⊎ ¬ (a.token.kind ≡ 156) = grind only (cur.1.0) in
+    elim typed [
+      | inl kw ↦
+          let p = skip a in
+          export-list a p.0 cur (λ _. p.1, λ bad. absurd (bad kw)) (frame.skip cap a p.0 cur p.1)
+      | inr plain ↦ export-list a a cur (λ bad. absurd (plain bad), λ _. refl) (frame.unchanged cap a cur)
+    ]
