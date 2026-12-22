@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use BaseSyntax, BasicCalls, PostfixTypeCalls, ConstraintCalls
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use InferCalls, OperandTypeCalls
 pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use TypeClause, Core, Bang, bang-depth, bang-child, ObjectLayer
 pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use ObjectSyntax, Atomic, ObjectCalls, TypeSpanCalls, TypeTemplateCalls
 pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use Question, AtomicCalls, BangCalls
@@ -97,14 +99,6 @@ use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
-abbrev pub BaseSyntax : modules.Rule
-BaseSyntax (modules.function-test answer) a _ r =
-    elim r [ | Ok _ ↦ sigs.FunctionProbe a answer | Err e ↦ sigs.FailedBinding a e ]
-BaseSyntax (modules.callable mode) a b r = sigs.Callable mode a b r
-BaseSyntax (modules.inference mode) a b r = modules.Infer mode a b r
-BaseSyntax (modules.index m) a b r = ty.TypeIndex m a b r
-BaseSyntax modules.atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
-
 abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
 Local (doc-value a b r) = ty.DocValue a b r
@@ -161,37 +155,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub BasicCalls : {a b : Parser} {r : Step} → BaseSyntax modules.atom a b r → Calls
-BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))
-
-abbrev pub PostfixTypeCalls : {a b : Parser} → modules.Postfix BaseSyntax a b → Calls
-PostfixTypeCalls (modules.atom-type _ d) = BasicCalls d
-PostfixTypeCalls (modules.suffix-type pre (inl _) _) = PostfixTypeCalls pre
-PostfixTypeCalls (modules.suffix-type pre (inr d) _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
-
-abbrev pub ConstraintCalls : {mode : Bool} {a b : Parser} {r : Step} → modules.InferBound mode a b r → Calls
-ConstraintCalls (modules.unbounded _ _) = empty
-ConstraintCalls (modules.failed-bound {p} {b} {e} _ _ _) = one (constraint-body p b (Err e))
-ConstraintCalls (modules.constraint {p} {b} _ _ _ _) = one (constraint-body p b (Ok tt))
-ConstraintCalls (modules.ambiguous {p} {x} _ _ _ _ _ _) = one (constraint-body p x (Ok tt))
-
-abbrev pub InferCalls : {mode : Bool} {a b : Parser} {r : Step} → modules.Infer mode a b r → Calls
-InferCalls (modules.infer-name _ _ _) = empty
-InferCalls (modules.infer-constraint _ _ _ d) = ConstraintCalls d
-InferCalls (modules.infer-finish _ _ _ d _) = ConstraintCalls d
-
-abbrev pub OperandTypeCalls : {mode : Bool} {a b : Parser} {r : Step} →
-    modules.OperandParse BaseSyntax mode a b r → Calls
-OperandTypeCalls (modules.operator-limit _ _ _ _) = empty
-OperandTypeCalls (modules.operator-error _ _ _ d) = OperandTypeCalls d
-OperandTypeCalls (modules.operator-type _ _ _ d _ _) = OperandTypeCalls d
-OperandTypeCalls (modules.inferred d) = InferCalls d
-OperandTypeCalls (modules.base-error _ d) = BasicCalls d
-OperandTypeCalls (modules.suffix-error pre _ d) = both (PostfixTypeCalls pre) (IndexCalls d)
-OperandTypeCalls (modules.suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
-OperandTypeCalls (modules.suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
-OperandTypeCalls (modules.suffix-end pre _) = PostfixTypeCalls pre
 
 abbrev pub ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
     joins.Constituent BaseSyntax mode union inter a b r → Calls

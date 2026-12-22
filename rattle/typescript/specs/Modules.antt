@@ -1,3 +1,9 @@
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use InferBound, unbounded, failed-bound, constraint, ambiguous, Infer
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use infer-name, infer-constraint, infer-finish, Operator, OrdinaryType
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use Part, atom, index, inference, callable, function-test, Rule
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use Extension, Postfix, atom-type, suffix-type, Extended, OperandParse
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use operator-limit, operator-error, operator-type, inferred
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use base-error, suffix-error, suffix-stalled, suffix-end
 pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use Optional, ReferenceStart, NamedPart, parameter, options
 pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use arguments, assertion, doc-function, NamedRule, NamedSyntax
 pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ImportArgument, ImportSource, ReferenceSource, ReferenceName
@@ -30,74 +36,3 @@ pub from Rattle.seedbed_typescript.specs.SourceRules 256 use closing, OptionsKey
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use options-key, options-colon, options-list, options-close
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use ModuleSpecifier, WithAttributes, ModuleSource, source-error
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use standalone, attributed
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident, Semicolon
-from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName
-from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, DocFunction
-from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
-
-pub data InferBound (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
-    unbounded : {b : Parser} → ¬ (a.token.kind ≡ 96) → b ≡ a → InferBound conditional a b (Ok tt)
-    failed-bound : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 96 → Skip a p →
-        Body false p b (Err e) → InferBound conditional a b (Err e)
-    constraint : {p b : Parser} → a.token.kind ≡ 96 → Skip a p → Body false p b (Ok tt) →
-        ¬ (conditional ≡ true × b.token.kind ≡ 58) → InferBound conditional a b (Ok tt)
-    ambiguous : {p x b : Parser} → a.token.kind ≡ 96 → Skip a p → Body false p x (Ok tt) →
-        conditional ≡ true → x.token.kind ≡ 58 → b ≡ a → InferBound conditional a b (Ok tt)
-
-pub data Infer (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
-    infer-name : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 140 → Skip a p →
-        EntityHead true 1003 p b (Err e) → Infer conditional a b (Err e)
-    infer-constraint : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 140 → Skip a p →
-        EntityHead true 1003 p q (Ok tt) → InferBound conditional q b (Err e) → Infer conditional a b (Err e)
-    infer-finish : {p q x b : Parser} → a.token.kind ≡ 140 → Skip a p → EntityHead true 1003 p q (Ok tt) →
-        InferBound conditional q x (Ok tt) → b ≡ close (mark a) 196 (close (mark p) 169 x) →
-        Infer conditional a b (Ok tt)
-
-abbrev pub Operator : ℕ → Type 0
-Operator k = (k ≡ 143) ⊎ (k ≡ 148) ⊎ (k ≡ 158)
-
-abbrev pub OrdinaryType : Parser → Type 0
-OrdinaryType a = ¬ (Operator a.token.kind) × ¬ (a.token.kind ≡ 140)
-
-pub data Part : Type 0 where
-    atom : Part
-    index : Mark → Part
-    inference : Bool → Part
-    callable : Bool → Part
-    function-test : Bool → Part
-
-abbrev pub Rule : Type 1
-Rule = Part → Parser → Parser → Step → Type 0
-
-abbrev pub Extension : Rule → Mark → Parser → Parser → Type 0
-Extension base m p b =
-    ((x : Parser) × Skip p x ×
-        ((Suffix p 54 × b ≡ close m 316 x) ⊎ (Suffix p 58 × b ≡ close m 315 x))) ⊎
-    (Suffix p 23 × base (index m) p b (Ok tt))
-
-pub data Postfix (base : Rule) (a : Parser) : Parser → Type 0 where
-    atom-type : {b : Parser} → OrdinaryType a → base atom a b (Ok tt) → Postfix base a b
-    suffix-type : {p b : Parser} → Postfix base a p → Extension base (mark a) p b →
-        p.token.start < b.token.start → Postfix base a b
-
-abbrev pub Extended : Rule → Parser → ℕ → Parser → Type 0
-Extended base a before b = (p : Parser) × Postfix base a p × p.token.start ≡ before × Extension base (mark a) p b
-
-pub data OperandParse (base : Rule) (conditional : Bool) :
-        Parser → Parser → Step → Type 0 where
-    operator-limit : {a b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a b →
-        256 ≤ b.depth → e ≡ depth-limit b → OperandParse base conditional a b (Err e)
-    operator-error : {a p b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a p → p.depth < 256 →
-        OperandParse base conditional (enter p) b (Err e) → OperandParse base conditional a b (Err e)
-    operator-type : {a p x b : Parser} → Operator a.token.kind → Skip a p → p.depth < 256 →
-        OperandParse base conditional (enter p) x (Ok tt) → x.depth ≡ (enter p).depth →
-        b ≡ close (mark a) 199 (record x { depth = p.depth }) → OperandParse base conditional a b (Ok tt)
-    inferred : {a b : Parser} {r : Step} → base (inference conditional) a b r → OperandParse base conditional a b r
-    base-error : {a b : Parser} {e : Diagnostic} → OrdinaryType a → base atom a b (Err e) →
-        OperandParse base conditional a b (Err e)
-    suffix-error : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Suffix p 23 →
-        base (index (mark a)) p b (Err e) → OperandParse base conditional a b (Err e)
-    suffix-stalled : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Extension base (mark a) p b →
-        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → OperandParse base conditional a b (Err e)
-    suffix-end : {a b : Parser} → Postfix base a b → Suffix b 0 → OperandParse base conditional a b (Ok tt)

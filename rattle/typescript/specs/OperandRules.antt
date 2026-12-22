@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod OperandRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, issue, mark, close
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Body
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
+from Rattle.seedbed_typescript.specs.Types use Suffix
+from Rattle.seedbed_typescript.specs.CallableRules cap use FunctionProbe, FailedBinding, Callable
+from Rattle.seedbed_typescript.specs.TypeForms cap use TypeIndex, IndexCalls
+from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, Bang, AtomicCalls, BangCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, empty, constraint-body
+
+pub data InferBound (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    unbounded : {b : Parser} → ¬ (a.token.kind ≡ 96) → b ≡ a → InferBound conditional a b (Ok tt)
+    failed-bound : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 96 → Skip a p →
+        Body false p b (Err e) → InferBound conditional a b (Err e)
+    constraint : {p b : Parser} → a.token.kind ≡ 96 → Skip a p → Body false p b (Ok tt) →
+        ¬ (conditional ≡ true × b.token.kind ≡ 58) → InferBound conditional a b (Ok tt)
+    ambiguous : {p x b : Parser} → a.token.kind ≡ 96 → Skip a p → Body false p x (Ok tt) →
+        conditional ≡ true → x.token.kind ≡ 58 → b ≡ a → InferBound conditional a b (Ok tt)
+
+pub data Infer (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    infer-name : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 140 → Skip a p →
+        EntityHead true 1003 p b (Err e) → Infer conditional a b (Err e)
+    infer-constraint : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 140 → Skip a p →
+        EntityHead true 1003 p q (Ok tt) → InferBound conditional q b (Err e) → Infer conditional a b (Err e)
+    infer-finish : {p q x b : Parser} → a.token.kind ≡ 140 → Skip a p → EntityHead true 1003 p q (Ok tt) →
+        InferBound conditional q x (Ok tt) → b ≡ close (mark a) 196 (close (mark p) 169 x) →
+        Infer conditional a b (Ok tt)
+
+abbrev pub Operator : ℕ → Type 0
+Operator k = (k ≡ 143) ⊎ (k ≡ 148) ⊎ (k ≡ 158)
+
+abbrev pub OrdinaryType : Parser → Type 0
+OrdinaryType a = ¬ (Operator a.token.kind) × ¬ (a.token.kind ≡ 140)
+
+pub data Part : Type 0 where
+    atom : Part
+    index : Mark → Part
+    inference : Bool → Part
+    callable : Bool → Part
+    function-test : Bool → Part
+
+abbrev pub Rule : Type 1
+Rule = Part → Parser → Parser → Step → Type 0
+
+abbrev pub Extension : Rule → Mark → Parser → Parser → Type 0
+Extension base m p b =
+    ((x : Parser) × Skip p x ×
+        ((Suffix p 54 × b ≡ close m 316 x) ⊎ (Suffix p 58 × b ≡ close m 315 x))) ⊎
+    (Suffix p 23 × base (index m) p b (Ok tt))
+
+pub data Postfix (base : Rule) (a : Parser) : Parser → Type 0 where
+    atom-type : {b : Parser} → OrdinaryType a → base atom a b (Ok tt) → Postfix base a b
+    suffix-type : {p b : Parser} → Postfix base a p → Extension base (mark a) p b →
+        p.token.start < b.token.start → Postfix base a b
+
+abbrev pub Extended : Rule → Parser → ℕ → Parser → Type 0
+Extended base a before b = (p : Parser) × Postfix base a p × p.token.start ≡ before × Extension base (mark a) p b
+
+pub data OperandParse (base : Rule) (conditional : Bool) :
+        Parser → Parser → Step → Type 0 where
+    operator-limit : {a b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a b →
+        cap ≤ b.depth → e ≡ depth-limit b → OperandParse base conditional a b (Err e)
+    operator-error : {a p b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a p → p.depth < cap →
+        OperandParse base conditional (enter p) b (Err e) → OperandParse base conditional a b (Err e)
+    operator-type : {a p x b : Parser} → Operator a.token.kind → Skip a p → p.depth < cap →
+        OperandParse base conditional (enter p) x (Ok tt) → x.depth ≡ (enter p).depth →
+        b ≡ close (mark a) 199 (record x { depth = p.depth }) → OperandParse base conditional a b (Ok tt)
+    inferred : {a b : Parser} {r : Step} → base (inference conditional) a b r → OperandParse base conditional a b r
+    base-error : {a b : Parser} {e : Diagnostic} → OrdinaryType a → base atom a b (Err e) →
+        OperandParse base conditional a b (Err e)
+    suffix-error : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Suffix p 23 →
+        base (index (mark a)) p b (Err e) → OperandParse base conditional a b (Err e)
+    suffix-stalled : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Extension base (mark a) p b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → OperandParse base conditional a b (Err e)
+    suffix-end : {a b : Parser} → Postfix base a b → Suffix b 0 → OperandParse base conditional a b (Ok tt)
+
+abbrev pub BaseSyntax : Rule
+BaseSyntax (function-test answer) a _ r =
+    elim r [ | Ok _ ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
+BaseSyntax (callable mode) a b r = Callable mode a b r
+BaseSyntax (inference mode) a b r = Infer mode a b r
+BaseSyntax (index m) a b r = TypeIndex m a b r
+BaseSyntax atom a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
+
+abbrev pub BasicCalls : {a b : Parser} {r : Step} → BaseSyntax atom a b r → Calls
+BasicCalls {a} d = both (AtomicCalls d.0) (guarded a.token.kind 54 (λ h. BangCalls (d.1 h)))
+
+abbrev pub PostfixTypeCalls : {a b : Parser} → Postfix BaseSyntax a b → Calls
+PostfixTypeCalls (atom-type _ d) = BasicCalls d
+PostfixTypeCalls (suffix-type pre (inl _) _) = PostfixTypeCalls pre
+PostfixTypeCalls (suffix-type pre (inr d) _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
+
+abbrev pub ConstraintCalls : {mode : Bool} {a b : Parser} {r : Step} → InferBound mode a b r → Calls
+ConstraintCalls (unbounded _ _) = empty
+ConstraintCalls (failed-bound {p} {b} {e} _ _ _) = one (constraint-body p b (Err e))
+ConstraintCalls (constraint {p} {b} _ _ _ _) = one (constraint-body p b (Ok tt))
+ConstraintCalls (ambiguous {p} {x} _ _ _ _ _ _) = one (constraint-body p x (Ok tt))
+
+abbrev pub InferCalls : {mode : Bool} {a b : Parser} {r : Step} → Infer mode a b r → Calls
+InferCalls (infer-name _ _ _) = empty
+InferCalls (infer-constraint _ _ _ d) = ConstraintCalls d
+InferCalls (infer-finish _ _ _ d _) = ConstraintCalls d
+
+abbrev pub OperandTypeCalls : {mode : Bool} {a b : Parser} {r : Step} →
+    OperandParse BaseSyntax mode a b r → Calls
+OperandTypeCalls (operator-limit _ _ _ _) = empty
+OperandTypeCalls (operator-error _ _ _ d) = OperandTypeCalls d
+OperandTypeCalls (operator-type _ _ _ d _ _) = OperandTypeCalls d
+OperandTypeCalls (inferred d) = InferCalls d
+OperandTypeCalls (base-error _ d) = BasicCalls d
+OperandTypeCalls (suffix-error pre _ d) = both (PostfixTypeCalls pre) (IndexCalls d)
+OperandTypeCalls (suffix-stalled pre (inl _) _ _) = PostfixTypeCalls pre
+OperandTypeCalls (suffix-stalled pre (inr d) _ _) = both (PostfixTypeCalls pre) (IndexCalls d.1)
+OperandTypeCalls (suffix-end pre _) = PostfixTypeCalls pre

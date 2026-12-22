@@ -120,6 +120,7 @@ pub mod SourceRules
 pub mod ModuleBindings
 pub mod ModuleRules
 pub mod ReferenceRules
+pub mod OperandRules
 pub mod Modules
 pub mod Unions
 pub mod TerminalProof
@@ -268,4 +269,5 @@ pub mod DispatchReplay
 pub mod JsxReplay
 pub mod ReferenceReplay
 pub mod AtomicReplay
+pub mod OperandReplay
 pub mod Induction

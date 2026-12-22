@@ -808,6 +808,10 @@ assertion signatures and JSDoc functions. Omitting successful type arguments bro
 Template substitutions keep every type call including the last one on an error. Each leading
 `!` keeps its nested type derivation. Dropping that continuation broke the proof.
 
+[OperandReplay](specs/OperandReplay.antt) transports prefix operators, indexed access and `infer`.
+For an ambiguous `extends`, the parser can restore the old cursor after reading the bound.
+Dropping the successful call to the constraint body on that path broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
