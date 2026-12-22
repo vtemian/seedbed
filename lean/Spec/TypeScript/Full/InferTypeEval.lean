@@ -7,20 +7,70 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {tr : Derivation} {value : Node}
 
+theorem inferAttempt_hit {pair : Token × Node} :
+    eval src call ctx pos inferAttempt = .hit pair stop tr ↔
+      eval src call ctx pos (.look discardedConstraint) = .fail .miss ∧
+        eval src call ctx pos inferCandidate = .hit pair stop tr := by
+  rw [inferAttempt, eval, eval, eval_negative, eval_look]
+  cases eval src call ctx pos discardedConstraint with
+  | hit => simp [negativeReply, lookReply]
+  | fail reason =>
+    cases reason <;> cases hc : eval src call ctx pos inferCandidate <;>
+      simp [negativeReply, lookReply, Failure.speculate, Derivation.append, hc]
+
+theorem discardedConstraint_skip {t : Token}
+    (hs : scan src pos .normal ctx.mode = .ok t)
+    (skip : ctx.flags.typeProbe = true ∨ ctx.flags.allowConditionalType = false ∨
+      t.precedingLineBreak = false ∨ t.kind ≠ .kwExtends) :
+    eval src call ctx pos (.look discardedConstraint) = .fail .miss := by
+  by_cases hk : t.kind = .kwExtends
+  · rcases skip with h | h | h | h <;> first | contradiction |
+      simp [discardedConstraint, eval, tok, hs, hk, h, Failure.speculate]
+  · simp [discardedConstraint, eval, tok, hs, hk, Failure.speculate]
+
+private theorem inferConstraint_failure {reason : Failure}
+    (failed : eval src call ctx pos inferAttempt = .fail reason) :
+    eval src call ctx pos (opt inferConstraint) = optReply pos (.fail reason) := by
+  dsimp only [inferConstraint]
+  rw [eval_opt, eval_tag, ite_eq_left (by rfl), eval, eval, failed]
+  rfl
+
+theorem inferConstraint_rollback {parts : Token × Node × Token}
+    (discard : eval src call ctx pos discardedConstraint = .hit parts stop tr) :
+    eval src call ctx pos (opt inferConstraint) = .hit none pos {} := by
+  have miss : eval src call ctx pos inferAttempt = .fail .miss := by
+    rw [inferAttempt, eval, eval, eval_negative, discard]
+    rfl
+  exact inferConstraint_failure miss
+
+theorem inferConstraint_diagnostic {reason : Failure}
+    (failed : eval src call ctx pos inferCandidate = .fail reason)
+    (diagnostic : reason ≠ .miss)
+    (keep : eval src call ctx pos (.look discardedConstraint) = .fail .miss) :
+    eval src call ctx pos (opt inferConstraint) = .fail reason := by
+  have retained : eval src call ctx pos inferAttempt = .fail reason := by
+    rw [inferAttempt, negative_continue _ _ _ _ _ _ keep, failed]
+  rw [inferConstraint_failure retained]
+  cases reason <;> first | rfl | contradiction
+
 theorem inferConstraint_optional {t next : Token} (strict : ctx.flags.typeProbe = false)
     (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind = .kwExtends)
     (plain : t.flags = .plain)
+    (keep : eval src call ctx pos (.look discardedConstraint) = .fail .miss)
     (bound : call .type (ctx.enter .conditionalBound) t.span.stop = .hit value stop tr)
     (follow : scan src stop .normal ctx.mode = .ok next) :
     eval src call ctx pos (opt inferConstraint) =
       if ctx.flags.allowConditionalType && next.kind == .question then .hit none pos {}
       else .hit (some value) stop
         ⟨t :: tr.tokens, ⟨.infer_type, "constraint", pos, stop⟩ :: tr.marks⟩ := by
+  have candidate : eval src call ctx pos inferCandidate =
+      .hit (t, value) stop { tr with tokens := t :: tr.tokens } := by
+    simp [inferCandidate, eval, typeKeyword, tok, hs, hk, plain, TokenFlags.plain,
+      conditionalOperand_strict strict, bound, Derivation.append]
   dsimp only [inferConstraint]
   rw [eval_opt, eval_tag, ite_eq_left (by rfl)]
   cases ha : ctx.flags.allowConditionalType <;> by_cases hn : next.kind = .question <;>
-    simp [eval, typeKeyword, tok, hs, hk, plain, TokenFlags.plain, conditionalOperand_strict strict,
-      bound, follow, ha, hn, markReply, optReply, Derivation.append]
+    simp [eval, inferAttempt_hit.mpr ⟨keep, candidate⟩, follow, ha, hn, markReply, optReply, Derivation.append]
 
 theorem inferConstraint_hit (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos inferConstraint = .hit value stop tr) :
@@ -30,10 +80,10 @@ theorem inferConstraint_hit (strict : ctx.flags.typeProbe = false)
       (ctx.flags.allowConditionalType = false ∨ next.kind ≠ .question) ∧
       tr = ⟨t :: inner.tokens, ⟨.infer_type, "constraint", pos, stop⟩ :: inner.marks⟩ := by
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨t, _, follow⟩, hp, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, _, ht, h, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨⟨⟨t, _⟩, follow⟩, hp, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨q, _, _, ha, hg, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨_, _, inner, ht, hc, rfl⟩ := eval_seq_hit.mp (inferAttempt_hit.mp ha).2
   obtain ⟨hs, hk, he, rfl, rfl⟩ := typeKeyword_hit strict ht
-  obtain ⟨q, inner, _, hc, hg, rfl⟩ := eval_seq_hit.mp h
   rw [eval_cut_hit, conditionalOperand_strict strict] at hc
   cases hn : scan src q .normal ctx.mode with
   | error => simp [eval, hn] at hg

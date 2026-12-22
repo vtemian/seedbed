@@ -971,6 +971,14 @@ ends just after the name. The separate constraint mark includes the
 second `extends` and its type. A line break before `extends` permits
 an inference constraint but prevents a conditional.
 
+After a line break, the inference probe tries the bound with diagnostic
+recovery enabled. When a question mark follows that bound, the probe
+discards the constraint, including any diagnostics. For example, in
+`let x:infer U\nextends B. ? Y : N` the type stops at `U`. The compiler
+reports TS1128 at `extends`. Without `? Y : N` the strict parse reports a
+missing name after the dot. `inferConstraint_rollback` restores the byte
+offset and the empty trace. The probe cannot enter itself recursively.
+
 The diagnostic probe for a generic call can insert missing separators
 and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,
 then strict replay reports a missing colon there. A plus following

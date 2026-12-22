@@ -649,6 +649,21 @@ private def markedCase (name before input after : String) (code : Nat)
       pure [("code", toJson code), ("start", toJson start), ("error", .str error)]
   return Json.mkObj (("name", .str name) :: ("text", .str text) :: fields)
 
+private def inferConstraints : List (String × Nat) :=
+  [("\nextends A", 0), ("\nex\\u0074ends A", 1260), ("\nextends n\\u0075mber", 1260),
+   ("\nextends typeof", 1003), ("\nextends B.", 1003), ("\nextends T[K", 1005),
+   ("\nextends infer", 1003), ("\nextends F<A", 1005), (" /*🍐\n*/ extends /*π*/ typeof /*🍐*/", 1003)]
+
+private def inferRollbacks : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
+    for (constraint, _) in inferConstraints do
+      let name := s!"inferRollback{cases.size}.{ext}"
+      cases := cases.push (← markedCase name "let x:" "infer U" (constraint ++ " ? Y : N;") 0 fun src =>
+        Initial.run grammar src (ranks.fuel src) .type root)
+  return cases
+
 private def typeCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
@@ -759,6 +774,7 @@ private def typeCases : IO (Array Json) := do
           (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups ++ operators ++ queries ++
             suffixes ++ prefixes ++ conditionals ++ inferred).map (·, 0) ++ badInfer ++ errors ++ missing ++ brackets ++
             groupedStarts ++ operands ++ escaped ++ queryErrors ++ suffixErrors ++ prefixErrors ++ conditionalErrors),
+         ("let x:", ";", root, inferConstraints.map fun (constraint, code) => ("infer U" ++ constraint, code)),
          ("let x:", "\n!b;", root, [("T", 0)]),
          ("let x:", " /*🍐\n*/ !b;", root, [("T", 0)]),
          ("let x:", "\n[T];", root, [("A", 0)]),
@@ -1016,6 +1032,7 @@ def main : IO Unit := do
     ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
     ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
-    ("typeStarts", .arr (← typeStarts)), ("expressionTypes", .arr (← expressionTypeCases)),
+    ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
+    ("expressionTypes", .arr (← expressionTypeCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

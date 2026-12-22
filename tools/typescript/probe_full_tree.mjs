@@ -5,6 +5,7 @@ import { projectKind } from './kinds.mjs'
 import { parse, ts } from './oracle.mjs'
 import { compareTrace, scannerDiagnostics, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
+import { syntaxKeys } from './tree.mjs'
 
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
@@ -12,7 +13,7 @@ const output = execFileSync('env', [
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
-  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts,
+  expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -639,7 +640,7 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
-  'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck',
+  'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
   'union_type.leading', 'union_type.more', 'intersection_type.leading', 'intersection_type.more',
   'nestedTypeOperator', ...typeOperators.map(op => 'type_operator.' + ts.tokenToString(op)),
   'primary_type.query', 'type_query.name', 'type_query.arguments', 'queryAbsent', 'queryEmpty', 'queryNested',
@@ -648,8 +649,31 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negati
   'jsdoc_question_type.unknown', 'jsdoc_question_type.nullable', 'jsdoc_non_nullable_type.bang',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
-for (const { name, text, tree, trace, marks, code, start, error } of types) {
+function inferPrefix(name, text) {
   const file = parse(name, text)
+  const node = file.statements[0].declarationList.declarations[0].type
+  assert.ok(ts.isInferTypeNode(node) && node.typeParameter.constraint === undefined, text)
+  const scanner = ts.createScanner(file.languageVersion, true, file.languageVariant, text, undefined, node.end)
+  assert.equal(scanner.scan(), k.ExtendsKeyword, text)
+  assert.ok(scanner.hasPrecedingLineBreak(), text)
+  const [first] = file.parseDiagnostics
+  const view = sourceView(file)
+  assert.equal(first?.code, 1128, text)
+  const span = [view.offset(scanner.getTokenStart()), view.offset(scanner.getTextPos())]
+  assert.deepEqual(view.diagnostic(first), span, text)
+  function syntax(n) {
+    const fields = syntaxKeys(n.getSourceFile(), n)
+      .map(key => [key, n[key]?.kind === undefined ? n[key] : syntax(n[key])])
+    return [n.kind, n.pos, n.end, n.flags, fields]
+  }
+  const prefix = parse(name, text.slice(0, node.end))
+  assert.deepEqual(syntax(node), syntax(prefix.statements[0].declarationList.declarations[0].type), text)
+  return prefix
+}
+
+const typeCases = types.concat(inferRollbacks.map(sample => ({ ...sample, rollback: true })))
+for (const { name, text, tree, trace, marks, code, start, error, rollback } of typeCases) {
+  const file = rollback ? inferPrefix(name, text) : parse(name, text)
   function cover(label) {
     if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
   }
@@ -664,6 +688,7 @@ for (const { name, text, tree, trace, marks, code, start, error } of types) {
   const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
   const loop = ts.isForStatement(stmt)
   const node = (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
+  if (rollback) cover('inferRollback')
   if (loop || stmt !== outer) cover(loop ? 'loop' : 'async')
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
@@ -1249,7 +1274,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${keywords.length} keywords, ${atoms.length} atoms, ${operators.length} operators, ${pairs.length} pairs, ` +
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
-  `${typeStarts.length} type starts, ${types.length} type cases, ${expressionTypes.length} expression type lists, ` +
+  `${typeStarts.length} type starts, ${typeCases.length} type cases, ${expressionTypes.length} expression type lists, ` +
   `${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)

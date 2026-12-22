@@ -2,13 +2,23 @@ import Spec.TypeScript.Full.Rules.ConditionalType
 
 namespace Spec.TypeScript.Full
 
-open Initial (opt)
+open Initial (opt tok)
+
+def inferCandidate : Body .infer_type (Token × Node) :=
+  .seq (typeKeyword .kwExtends) (.cut (conditionalOperand .conditionalBound))
+
+def discardedConstraint : Body .infer_type (Token × Node × Token) :=
+  let head : Body .infer_type Token := .guard (fun ctx t =>
+    !ctx.flags.typeProbe && ctx.flags.allowConditionalType && t.precedingLineBreak) (tok .kwExtends)
+  .seq head (.seq (.within .typeProbe (conditionalOperand .conditionalBound)) (tok .question))
+
+def inferAttempt : Body .infer_type (Token × Node) :=
+  .map Prod.snd (.seq (.negative discardedConstraint) inferCandidate)
 
 def inferConstraint : Body .infer_type Node :=
   let finish : Body .infer_type Token :=
     .guard (fun ctx t => !ctx.flags.allowConditionalType || t.kind != .question) (.peek .normal)
-  .tag ⟨"constraint", by decide⟩ (.map (fun (_, bound, _) => bound)
-    (.seq (typeKeyword .kwExtends) (.seq (.cut (conditionalOperand .conditionalBound)) finish)))
+  .tag ⟨"constraint", by decide⟩ (.map (fun ((_, bound), _) => bound) (.seq inferAttempt finish))
 
 def missingInferName : Body .infer_type Node :=
   let probe : Body .infer_type Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
