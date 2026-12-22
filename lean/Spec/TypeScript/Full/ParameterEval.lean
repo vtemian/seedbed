@@ -151,7 +151,55 @@ theorem bindingParameter_hit (hit : eval src call ctx pos bindingParameter = .hi
     hh, hq, hty, hf, rfl, rfl, ?_, by simp [Derivation.append]⟩
   simp [Node.parameter, Node.children, Node.inContext, Fields.children]
 
-theorem parameterList_hit {args : Delimited}
+theorem stalledParameter_hit {t : Token}
+    (hit : eval src call ctx pos stalledParameter = .hit t stop tr) :
+    scan src pos .normal ctx.mode = .ok t ∧ (t.kind = .less ∨ t.kind ∈ stalledParameterKinds) ∧
+      stop = t.span.stop ∧ tr = { tokens := [t] } := by
+  unfold stalledParameter at hit
+  generalize stalledParameterKinds = ks at *
+  induction ks with
+  | nil =>
+    obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hit
+    exact ⟨hs, .inl hk, rfl, rfl⟩
+  | cons k ks ih =>
+    rw [List.foldr_cons, eval] at hit
+    split at hit
+    · obtain ⟨hs, hk, rfl, rfl⟩ := ih hit
+      exact ⟨hs, hk.imp_right (List.mem_cons_of_mem k), rfl, rfl⟩
+    · obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hit
+      exact ⟨hs, .inr (by simp [hk]), rfl, rfl⟩
+
+theorem probeParameterStep_hit {item : Option Node} {comma : Option Token}
+    (hit : eval src call ctx pos probeParameterStep = .hit (item, comma) stop tr) :
+    match item with
+    | none => comma = none ∧ call .parameter ctx pos = .fail .miss ∧ ∃ t,
+        scan src pos .normal ctx.mode = .ok t ∧ (t.kind = .less ∨ t.kind ∈ stalledParameterKinds) ∧
+        stop = t.span.stop ∧ tr = { tokens := [t] }
+    | some n => ∃ q first last, call .parameter ctx pos = .hit n q first ∧
+        eval src call ctx q (opt (r := .parameter_list) (tok .comma)) = .hit comma stop last ∧
+        tr = first.append last := by
+  rw [probeParameterStep, eval] at hit
+  split at hit
+  next miss =>
+    obtain ⟨t, h, eq⟩ := eval_map_hit.mp hit
+    cases eq
+    refine ⟨rfl, ?_, t, stalledParameter_hit h⟩
+    simp only [eval_map, eval_seq, eval_ref, eval_opt] at miss
+    cases hc : call .parameter ctx pos with
+    | fail reason => simpa [hc, bindReply] using miss
+    | hit n q =>
+      cases ht : eval src call ctx q (tok (r := .parameter_list) .comma) with
+      | fail reason => cases reason <;> simp [hc, ht, bindReply, optReply] at miss
+      | hit => simp [hc, ht, bindReply, optReply] at miss
+  · obtain ⟨⟨n, sep⟩, h, eq⟩ := eval_map_hit.mp hit
+    cases eq
+    exact eval_seq_hit.mp h
+
+theorem probeParameterList_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos probeParameterList = .fail .miss := by
+  simp [probeParameterList, eval, strict]
+
+theorem parameterList_hit {args : Delimited} (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos parameterList = .hit args stop tr) :
     args.span.stop = stop ∧ ∃ left right inner,
       scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
@@ -159,8 +207,9 @@ theorem parameterList_hit {args : Delimited}
       args.span = ⟨left.span.start, right.span.stop⟩ ∧ args.items.span.start = left.span.stop ∧
       eval src call ctx left.span.stop (.commaItems (r := .parameter_list) (.ref .parameter) true true) =
         .hit args.items args.items.span.stop inner ∧
-      tr = ⟨left :: (inner.tokens ++ [right]), ⟨.parameter_list, "parameters", pos, stop⟩ :: inner.marks⟩ :=
-  delimitedItems_hit (r := .parameter_list) ⟨"parameters", by decide⟩ (.ref .parameter)
-    .leftParen (requiredRight .rightParen) requiredRight_hit hit
+      tr = ⟨left :: (inner.tokens ++ [right]), ⟨.parameter_list, "parameters", pos, stop⟩ :: inner.marks⟩ := by
+  rw [parameterList, eval_tag, eval_choice, probeParameterList_strict strict] at hit
+  exact delimitedItems_hit (r := .parameter_list) ⟨"parameters", by decide⟩ (.ref .parameter)
+    .leftParen (requiredRight .rightParen) requiredRight_hit (by rwa [eval_tag])
 
 end Spec.TypeScript.Full

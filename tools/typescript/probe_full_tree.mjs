@@ -1112,7 +1112,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
 }
 
 const missingFollows = new Set([...followLabels, 'miss', genericFunctionCall, ...callableErrors.keys(),
-  1260, 1110, 1003, 1005]
+  1260, 1110, 1003, 1005, 1138, 1359]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
@@ -1131,6 +1131,8 @@ const fallbackDiagnostics = new Map([
   ['f<[x:T]>+z', [[1005, 4]]], ['f<[if:T]>(z)', [[1137, 3], [1005, 5], [1434, 6], [1128, 7], [1109, 8]]],
   ['f<asserts if>(x)', [[1005, 10], [1005, 12], [1005, 16]]], ['f<this\nis X>(x)', [[1228, 7]]],
   ['f<A & () => T>+x', [[1109, 7], [1005, 9]]], ['f<A | new() => T>+x', [[1109, 10], [1005, 12]]],
+  ['f<(x,1,y)=>T>(g)', [[1005, 9]]], ['f<(x:T T<U>>(g)', [[1005, 4], [1434, 5]]],
+  ['f<(T,U T<U>>(g)', [[1005, 7]]],
 ])
 function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   const { text } = file
@@ -1183,6 +1185,7 @@ for (const sample of expressionTypes) {
     return ts.forEachChild(n, find)
   }
   const owner = find(file)
+  if (fallbackDiagnostics.has(text)) assert.equal(owner, undefined, text)
   const diagnostics = file.parseDiagnostics.map(d => [d.code, view.offset(d.start)])
   if (code) {
     assert.ok(owner, text)

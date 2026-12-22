@@ -1,5 +1,5 @@
-import Spec.TypeScript.Full.Rules.Call
 import Spec.TypeScript.Full.Rules.Object
+import Spec.TypeScript.Full.Rules.TypeArguments
 
 namespace Spec.TypeScript.Full
 
@@ -56,8 +56,29 @@ def bindingParameter : Body .parameter Node :=
 def parameter : Body .parameter Node :=
   .choice (.tag ⟨"this", by decide⟩ (.ref .this_parameter)) bindingParameter
 
+def stalledParameterKinds : List TokenKind :=
+  [.kwVoid, .kwNull, .kwTypeof, .kwNew, .kwTrue, .kwFalse, .kwImport,
+   .bar, .ampersand, .stringLiteral, .numericLiteral, .bigIntLiteral, .star,
+   .bang, .noSubstitutionTemplateLiteral, .templateHead]
+
+def stalledParameter : Body .parameter_list Token :=
+  stalledParameterKinds.foldr (fun kind rest => .choice (tok kind) rest) (tok .less)
+
+def probeParameterStep : Body .parameter_list (Option Node × Option Token) :=
+  .choice (.map (fun (n, comma) => (some n, comma)) (.seq (.ref .parameter) (opt (tok .comma))))
+    (.map (fun _ => (none, none)) stalledParameter)
+
+def probeParameterList : Body .parameter_list Delimited :=
+  let probe : Body .parameter_list Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  let items : Body .parameter_list (Initial.Items Node) :=
+    .map (fun (p, entries, q) =>
+      ⟨⟨p, q⟩, entries.filterMap Prod.fst, (entries.getLast?.bind Prod.snd).isSome⟩)
+      (.seq .here (.seq (.many probeParameterStep) .here))
+  .map (fun (_, e) => ⟨e.span, e.value⟩) (.seq probe
+    (.delimited (tok .leftParen) items (typeClose .rightParen (requiredRight .rightParen))))
+
 def parameterList : Body .parameter_list Delimited :=
-  .tag ⟨"parameters", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
-    (.delimited (tok .leftParen) (.commaItems (.ref .parameter) true true) (requiredRight .rightParen)))
+  .tag ⟨"parameters", by decide⟩ (.choice probeParameterList (.map (fun e => ⟨e.span, e.value⟩)
+    (.delimited (tok .leftParen) (.commaItems (.ref .parameter) true true) (requiredRight .rightParen))))
 
 end Spec.TypeScript.Full

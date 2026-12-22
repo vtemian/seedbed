@@ -61,4 +61,23 @@ example : (match formals "( /* */ )", formals "x", formals "(x, /* */ ,y)",
       tr.tokens.map Token.kind == [.leftParen, .rightParen]
     | _, _, _, _, _ => false) = true := by decide +kernel
 
+private def probeFormals (text : String) : Initial.Reply Delimited :=
+  Initial.run grammar (Initial.ascii text) 40 .parameter_list
+    ((Initial.Context.root .tsx).enter .typeProbe) 0
+
+example : (match formals "(x y => T", probeFormals "(x y => T" with
+    | .fail (.syntaxError 3), .hit args 4 tr =>
+      args.span == ⟨0, 4⟩ && args.items.span == ⟨1, 4⟩ &&
+      args.items.values.map Node.span == [⟨1, 2⟩, ⟨3, 4⟩] &&
+      tr.tokens.map Token.kind == [.leftParen, .identifier, .identifier]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match probeFormals "(x,1)", probeFormals "(x,1,y)" with
+    | .hit a 5 closed, .hit b 4 openList =>
+      a.items.values.length == 1 && b.items.values.length == 1 &&
+      !a.items.trailingComma && !b.items.trailingComma &&
+      closed.tokens.map Token.kind == [.leftParen, .identifier, .comma, .numericLiteral, .rightParen] &&
+      openList.tokens.map Token.kind == [.leftParen, .identifier, .comma, .numericLiteral]
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.ParameterExamples

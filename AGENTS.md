@@ -1098,6 +1098,17 @@ both inner offsets are 1. A trailing comma belongs to the inner span.
 The parser preserves repeated `this` parameters and nonfinal rests.
 An extra comma in `(x, /* */ ,y)` reports a syntax error at byte 10.
 
+During type argument lookahead, `Full.probeParameterList` requires a real
+opening parenthesis. It can continue past a missing comma and supply a
+missing closing parenthesis before the arrow. In `f<(x:T y:U)=>T>(g)` the
+strict replay reports TS1005 at `y`. A token such as `1` can start a type
+but leave the parameter parser at the same byte. The probe consumes that
+token alone. In `f<(x,1)=>T>(g)` this reveals the closing parenthesis and
+the compiler reports TS1003 at `1`. In `f<(x,1,y)=>T>(g)` the second comma
+stays available to the outer list and the generic call probe fails.
+`probeParameterStep_hit` proves which tokens each step consumes.
+`parameterList_hit` still requires real separators and delimiters in strict mode.
+
 `Full.modifier` reads one of the fifteen keywords with `const` enabled.
 Check the following tokens before reporting an escaped modifier. The
 spelling `o\u0075t` can name a parameter by itself. Before `T` it acts as
