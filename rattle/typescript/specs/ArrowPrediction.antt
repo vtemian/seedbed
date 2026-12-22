@@ -1,0 +1,123 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ArrowPrediction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Name, ContextName, ModifierKind
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.ArrowRules cap use
+    Separator, Generic, Typed, Definite, Angle, Candidate, Prefix, Compound
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+separator : (p : Parser) (i : ℕ) → (b : Bool) × Separator p i b
+separator p i =
+    let k = nth p i in
+    let cases : (k.0 ≡ 96) ⊎ ¬ (k.0 ≡ 96) = grind in
+    elim cases [
+      | inl ext ↦
+          let n = nth p (i + 1) in
+          let d = flag (¬ ((n.0 ≡ 64) ⊎ (n.0 ≡ 32) ⊎ (n.0 ≡ 44))) (grind only (ext)) in
+          (d.0, (k.0, k.1, λ _. (n.0, n.1, d.1), λ miss. absurd (miss ext)))
+      | inr other ↦
+          let d = flag ((k.0 ≡ 28) ⊎ (k.0 ≡ 64)) (grind only (other)) in
+          (d.0, (k.0, k.1, λ bad. absurd (other bad), λ _. d.1))
+    ]
+
+generic : (p : Parser) → (b : Bool) × Generic p b
+generic p =
+    let h = nth p 1 in
+    let cases : (h.0 ≡ 87) ⊎ (¬ (h.0 ≡ 87) × ContextName p h.0) ⊎
+        (¬ (h.0 ≡ 87) × ¬ (ContextName p h.0)) = grind in
+    elim cases [
+      | inl kw ↦
+          let d = separator p 3 in
+          (d.0, (h.0, h.1, λ _. d.1, λ bad _. absurd (bad kw), λ bad _. absurd (bad kw)))
+      | inr (inl name) ↦
+          let d = separator p 2 in
+          (d.0, (h.0, h.1, λ bad. absurd (name.0 bad), λ _ _. d.1, λ _ bad. absurd (bad name.1)))
+      | inr (inr miss) ↦ (false, (h.0, h.1, λ bad. absurd (miss.0 bad), λ _ bad. absurd (miss.1 bad), λ _ _. refl))
+    ]
+
+typed : (p : Parser) (head tail : ℕ) → (b : Bool) × Typed p head tail b
+typed p head tail =
+    let modifier = ModifierKind head × ¬ (head ≡ 134) × ContextName p tail in
+    let name = (head ≡ 110) ⊎ ContextName p head in
+    let cases : modifier ⊎ ¬ modifier = grind in
+    elim cases [
+      | inl modif ↦
+          let d = flag (¬ (tail ≡ 130)) (grind only (modif)) in
+          (d.0, (λ _. d.1, λ bad _. absurd (bad modif), λ bad _ _. absurd (bad modif),
+              λ bad _ _. absurd (bad modif)))
+      | inr plain ↦
+          let more : (¬ name) ⊎ (name × ¬ (tail ≡ 58)) ⊎ (name × tail ≡ 58) = grind only (plain) in
+          elim more [
+            | inl miss ↦ (false, (λ bad. absurd (plain bad), λ _ _. refl,
+                λ _ bad _. absurd (miss bad), λ _ bad _. absurd (miss bad)))
+            | inr (inl required) ↦
+                let d = flag (tail ≡ 59) (grind only (required)) in
+                (d.0, (λ bad. absurd (plain bad), λ _ bad. absurd (bad required.0),
+                    λ _ _ _. d.1, λ _ _ bad. absurd (required.1 bad)))
+            | inr (inr optional) ↦
+                let k = nth p 3 in
+                let d = flag ((k.0 ≡ 59) ⊎ (k.0 ≡ 28) ⊎ (k.0 ≡ 64) ⊎ (k.0 ≡ 22)) (grind only (optional)) in
+                (d.0, (λ bad. absurd (plain bad), λ _ bad. absurd (bad optional.0),
+                    λ _ _ bad. absurd (bad optional.1), λ _ _ _. (k.0, k.1, d.1)))
+          ]
+    ]
+
+pub definite : (p : Parser) → (b : Bool) × Definite p b
+definite p =
+    let cases : Angle p ⊎ (p.token.kind ≡ 21) ⊎ (¬ (Angle p) × ¬ (p.token.kind ≡ 21)) = grind in
+    elim cases [
+      | inl angle ↦
+          let d = generic p in
+          (d.0, (λ _. d.1, λ bad _. absurd (bad angle), λ bad. absurd (grind only (angle, bad))))
+      | inr (inr miss) ↦ (false, (λ bad. absurd (miss.0 bad), λ _ _. refl, λ bad. absurd (miss.1 bad)))
+      | inr (inl paren) ↦
+          let h = nth p 1 in
+          let t = nth p 2 in
+          let forms : (h.0 ≡ 26) ⊎ (h.0 ≡ 22) ⊎ (¬ (h.0 ≡ 26) × ¬ (h.0 ≡ 22)) = grind only (paren) in
+          elim forms [
+            | inl rest ↦
+                (true, (λ bad. absurd (grind only (paren, bad)), λ _ bad. absurd (bad paren),
+                    λ _. (h.0, h.1, λ _. refl, λ bad. absurd (bad rest))))
+            | inr (inl end) ↦
+                let d = flag ((t.0 ≡ 39) ⊎ (t.0 ≡ 59) ⊎ (t.0 ≡ 19)) (grind only (end)) in
+                (d.0, (λ bad. absurd (grind only (paren, bad)), λ _ bad. absurd (bad paren),
+                    λ _. (h.0, h.1, grind only (end), λ _. (t.0, t.1, λ _. d.1, λ bad. absurd (bad end)))))
+            | inr (inr other) ↦
+                let d = typed p h.0 t.0 in
+                (d.0, (λ bad. absurd (grind only (paren, bad)), λ _ bad. absurd (bad paren),
+                    λ _. (h.0, h.1, λ bad. absurd (other.0 bad),
+                        λ _. (t.0, t.1, λ bad. absurd (other.1 bad), λ _. d.1))))
+          ]
+    ]
+
+pub candidate : (a : Parser) → (b : Bool) × Candidate a b
+candidate a =
+    let common = Compound a.token.kind ⊎ (a.token.kind ≡ 134) in
+    let cases : common ⊎ (¬ common × ¬ (Name a.token.kind)) ⊎ (¬ common × Name a.token.kind) = grind in
+    elim cases [
+      | inl hit ↦ (true, (λ _. refl, λ bad _. absurd (bad hit), λ bad _. absurd (bad hit)))
+      | inr (inl miss) ↦ (false, (λ bad. absurd (miss.0 bad), λ _ _. refl, λ _ bad. absurd (miss.1 bad)))
+      | inr (inr name) ↦
+          let k = nth a 1 in
+          let d = flag (k.0 ≡ 39) (grind only (name)) in
+          (d.0, (λ bad. absurd (name.0 bad), λ _ bad. absurd (bad name.1), λ _ _. (k.0, k.1, d.1)))
+    ]
+
+pub prefix : (a : Parser) → State a → Candidate a true →
+    (p : Parser) × (async : Bool) × Prefix a p async × Done cap a p (Ok tt)
+prefix a cur start =
+    let n = nth a 1 in
+    let cases : (a.token.kind ≡ 134 × ¬ (n.0 ≡ 39)) ⊎ (a.token.kind ≡ 134 → n.0 ≡ 39) = grind only (cur.0.2) in
+    elim cases [
+      | inl kw ↦
+          let p = emit 134 a in
+          (p.0, true, (start, λ _. (n.0, n.1, grind only (kw)), λ bad. absurd (bad kw.0),
+              λ _. p.1, grind only (kw)), (frame.emit cap 134 a p.0 cur p.1).0)
+      | inr other ↦
+          (a, false, (start, λ hit. (n.0, n.1, grind only (other hit)), λ _. refl,
+              λ bad. absurd (grind only (bad)), λ _. refl), frame.unchanged cap a cur)
+    ]
