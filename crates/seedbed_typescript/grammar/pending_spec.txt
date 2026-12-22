@@ -12,6 +12,10 @@ jsdoc_parameter_type.optional
 jsdoc_parameter_type.type
 jsdoc_parameter_type.variadic
 jsdoc_parameters.list
+jsdoc_type_check.documentation_only
+jsdoc_type_check.dotted_arguments
+jsdoc_type_check.postfix
+jsdoc_type_check.prefix
 primary_type.jsdoc_function
 property.getter
 property.method

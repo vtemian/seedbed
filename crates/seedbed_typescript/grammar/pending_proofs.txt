@@ -137,6 +137,10 @@ jsdoc_parameter_type.variadic
 jsdoc_parameters.list
 jsdoc_question_type.nullable
 jsdoc_question_type.unknown
+jsdoc_type_check.documentation_only
+jsdoc_type_check.dotted_arguments
+jsdoc_type_check.postfix
+jsdoc_type_check.prefix
 keyword_type.any
 keyword_type.bigint
 keyword_type.boolean

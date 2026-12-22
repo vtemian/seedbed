@@ -695,3 +695,7 @@ ts_attribute_entry_string	parser.ts#parseImportAttribute	ts,tsx	51	attribute_ent
 ts_arrow_expression_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.expression
 ts_arrow_block_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.block
 tsx_duplicate_attribute	checker.ts#checkGrammarJsxElement	tsx	70	duplicate_jsx_attribute.repeated_name
+ts_jsdoc_type_check_documentation_only	checker.ts#checkJSDocTypeIsInJsFile	ts,tsx	70	jsdoc_type_check.documentation_only
+ts_jsdoc_type_check_prefix	checker.ts#checkJSDocTypeIsInJsFile	ts,tsx	70	jsdoc_type_check.prefix
+ts_jsdoc_type_check_postfix	checker.ts#checkJSDocTypeIsInJsFile	ts,tsx	70	jsdoc_type_check.postfix
+ts_jsdoc_type_check_dotted_arguments	checker.ts#checkTypeReferenceNode	ts,tsx	70	jsdoc_type_check.dotted_arguments
