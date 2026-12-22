@@ -1494,6 +1494,55 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def relative_targets(named):
+    hit = "in-Some-found" if named else "in-Some"
+    store = {}
+    for suffix, tag, branch in (
+        ("-in_err-names", "Err", "in_err-names"), ("-in_err-level_of", "Ok", "in_ok-names"), ("", "Ok", "in_ok-names")
+    ):
+        value = f"{tag} known.{branch}.field-0"
+        after = "(refl, known.end-state)"
+        if tag == "Ok":
+            level = "Err known.in_err-level_of.field-0" if suffix else "Ok known.in_ok-level_of.field-0"
+            end = after if suffix else "known.finish.ensures.model"
+            after = f"""({level},
+              grind only (known.level_of.ensures.model, known.{'in_err' if suffix else 'in_ok'}-level_of.is), {end})"""
+            if named:
+                after = f"(known.node_text_range.result, known.node_text_range.ensures.model, {after})"
+        store[suffix] = f"""(known.borrow-add_list.new, {value},
+          change_list known.borrow-parse_import_from_targets.new known.borrow-add_list.new known.deref.result.now
+            known.{hit}.field-0.value known.add_list-names.result ({value})
+            known.add_list-names.ensures.model known.deref.ensures.value known.{branch}.is, {after})"""
+    cases = {}
+    for suffix, term in child_call("parse_import_from_targets", store).items():
+        if named:
+            term = term.replace("known.in_err-found.", "known.in_err-found-2.").replace("known.in-Some.", "known.in-Some-found.")
+            if suffix in ("-in_err-found", "-else-found"):
+                suffix += "-2"
+        cases[suffix] = f"inl (grind default_tactic, {term})"
+    return cases
+
+
+def relative_prefix(cases):
+    start = "(inl (grind default_tactic, ("
+    proof = "grind only (known.skip_dots-after_dots.ensures.model, known.{}-after_dots.is)"
+    evidence = {
+        "-then-not-at": "(inr (grind default_tactic))",
+        "-in_err-after_dots": start + "Err known.in_err-after_dots.field-0, " + proof.format("in_err") + ", (refl, known.end-state))))",
+    }
+    for suffix, term in cases.items():
+        evidence[suffix] = start + "Ok known.in_ok-after_dots.field-0, " + proof.format("in_ok") + f", {term})))"
+    return evidence
+
+
+def named_import(target):
+    cases = {"-then-not-at-2": "inr (grind default_tactic)", **relative_targets(True)}
+    evidence = relative_prefix(child_call("parse_dotted_name", cases))
+    fn = "import_from_module"
+    paths(target, "parser/import", fn, pattern_signature(fn).removeprefix("pub(super) "), "FromImport", "Module",
+          "named_model", tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def import_level(target):
     paths(target, "parser/import", "level_of", "fn level_of(count: usize) -> Result<u32, ParseError>",
           "ImportLevel", "Read", "level_model", ("-else-try_from",), ("count",))
@@ -1682,7 +1731,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots")
+               "ImportLevel", "SkipDots", "FromImport")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1750,6 +1799,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_targets(target)
     import_level(target)
     skip_dots(target)
+    named_import(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)

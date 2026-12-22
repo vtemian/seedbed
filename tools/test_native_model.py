@@ -327,6 +327,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
 
+    def test_named_import_reads_the_module_range_after_saving_targets(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.named_import(self.root)
+        self.assertEqual(port_runtime.erase("parser/import", original).split(),
+                         port_runtime.erase("parser/import", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = named_model "), 10)
+        self.assertEqual(proof.count("known.node_text_range.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        for suffix in ("-in_err-names", "-in_err-level_of", ""):
+            clause = f"parser-import-import_from_module-returns{suffix}-clause-model known = named_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.skip_dots-after_dots.ensures.model", body)
+            self.assertIn("known.parse_dotted_name-found.ensures.model", body)
+            self.assertIn("known.parse_import_from_targets-found.ensures.model", body)
+            self.assertIn("known.in-Some-found.field-0.value known.add_list-names.result", body)
+            self.assertEqual("known.level_of.ensures.model" in body, suffix != "-in_err-names")
+
     def test_skip_dots_tracks_position_and_level_through_checked_add(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

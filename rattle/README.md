@@ -1388,6 +1388,14 @@ count through 4,294,967,295 and returns `TooLarge` above that limit.
 The `from_finish` lemma combines this result with the final node
 write for either a named module or a dots-only import.
 
+`linked/FromImport.antt` proves that `import_from_module` agrees with
+Rust from the initial `from` test through the final statement.
+The dotted name starts at the token after the relative prefix.
+The parser then requires `import` and a target list. A failed
+list write preserves the state returned by that write. On success
+the module range comes from the updated arena and the statement
+ends after the last target or closing parenthesis.
+
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an
