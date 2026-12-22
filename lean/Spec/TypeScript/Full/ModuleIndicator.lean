@@ -31,6 +31,7 @@ def Node.explicitModule : Node → Bool
   | .mk _ .exportAssignment _ _ => true
   | .mk _ .importEqualsDeclaration (.optionalMany mods (.child _ (.flag _ (.child target .nil)))) _ =>
     hasExportModifier mods || target.kind == .externalModuleReference
+  | .mk _ .variableStatement (.optionalMany mods _) _
   | .mk _ .typeAliasDeclaration (.optionalMany mods _) _
   | .mk _ .interfaceDeclaration (.optionalMany mods _) _
   | .mk _ .enumDeclaration (.optionalMany mods _) _

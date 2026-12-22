@@ -53,6 +53,10 @@ private def fileIndicator (text : String) : Option (Option (Kind × Span)) :=
 example : fileIndicator "import.meta; export {}; import 'm';" =
     some (some (.exportDeclaration, ⟨13, 23⟩)) := by decide +kernel
 example : fileIndicator "import X=A.B;" = some none := by decide +kernel
+example : fileIndicator "const x=1;" = some none := by decide +kernel
+example : fileIndicator "export const x=1;" =
+    some (some (.variableStatement, ⟨0, 17⟩)) := by decide +kernel
+example : fileIndicator "namespace N { export let x:T; }" = some none := by decide +kernel
 example : fileIndicator "import X=require('m');" =
     some (some (.importEqualsDeclaration, ⟨0, 22⟩)) := by decide +kernel
 example : fileIndicator "export import X=A.B;" =

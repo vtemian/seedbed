@@ -1019,7 +1019,12 @@ private def moduleCases : IO (Array Json) := do
         "namespace A { import.meta; }", "import A = B.C; import.meta;",
         "import.meta; /*🍐*/ export {}; import 'm';", "import.meta; export type T = number;",
         "export as namespace Lib; import('m'); export * from 'm';",
-        "namespace M { import 'a'; } export declare namespace N {}"] do
+        "namespace M { import 'a'; } export declare namespace N {}",
+        "const x=1;", "let x!: T, y=1;", "var x = import.meta;",
+        "export const x = 1;", "namespace N { export let x:T; }",
+        "import.meta; export declare var x: T;", "declare let x: T; export {x};",
+        "using(x); using[x];", "using r = open();", "await\nusing r = open();",
+        "let\nx = 1; using\nr = open();"] do
       let src := Spec.Lexical.utf8_text text
       let .hit items stop _ := Initial.run grammar src (ranks.fuel src) .statement_list ctx 0
         | throw (IO.userError text)
