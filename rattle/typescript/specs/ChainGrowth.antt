@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌&&◌, ◌≡◌, ◌⊎◌
 mod ChainGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.AccessName use success
 from Rattle.seedbed_typescript.specs.Tracking use track
 from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take, finish
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
@@ -49,15 +50,15 @@ dot true _ _ _ d = rw (d refl) identity
 suffix : {cap : ℕ} {m : Mark} {ctor h deco : Bool} {p b : Parser} →
     (d : s.Suffix cap m ctor h deco p b (Ok tt)) → All (s.SuffixCalls cap d) → Across m p b
 suffix {m = m} {p = p} {b} (s.property {opt} {q} {x} {y} d _ l r id end) _ = λ xs start pre.
-    let lead = compose pre (take 29 p q d.0.2) in
-    finish m 212 y b start (compose lead (compose (dot opt q x l r) (ident x y id))) end
+    let lead = compose pre (take 29 p q d.2) in
+    finish m 212 y b start (compose lead (compose (dot opt q x l r) (ident x y (success {opt = opt} {a = x} {b = y} id)))) end
 suffix {m = m} {p = p} {b} (s.index {q = q} {x} {y} d l _ body end) next = λ xs start pre.
-    let lead = compose pre (take 29 p q d.0.2) in
+    let lead = compose pre (take 29 p q d.2) in
     finish m 213 y b start (compose lead (compose (skip q x l.2) (group body next))) end
 suffix {m = m} {p = p} {b} (s.non-null {q} {x} d _ l end) _ = λ xs start pre.
-    finish m 236 x b start (compose (compose pre (take 29 p q d.0.2)) (skip q x l)) end
+    finish m 236 x b start (compose (compose pre (take 29 p q d.2)) (skip q x l)) end
 suffix {p = p} (s.continued {q = q} d u) next = λ xs start pre.
-    tail u next xs start (compose pre (take 29 p q d.0.0.2))
+    tail u next xs start (compose pre (take 29 p q d.0.2))
 
 heritage : (h : Bool) (a x b : Parser) → Grows a x → b ≡ cond h (close (mark a) 234 x) x → Grows a b
 heritage false _ _ _ pre eq = rw eq pre
@@ -68,7 +69,7 @@ steps : {cap : ℕ} {ctor h deco : Bool} {a : Parser} {full : Bool} {b : Parser}
 steps {deco = deco} (s.begin d _ _ _ _) next = primary deco d next
 steps {a = a} (s.more pre d _) next = suffix d (λ g n. next g (inr n)) (track a) refl (steps pre (λ g n. next g (inl n)))
 steps {h = h} {a = a} {b = b} (s.done {p} {q} {x} pre test d eq) next =
-    let lead = compose (steps pre (λ g n. next g (inl n))) (take 29 p q test.0.0.2) in
+    let lead = compose (steps pre (λ g n. next g (inl n))) (take 29 p q test.0.2) in
     heritage h a x b (tail d (λ g n. next g (inr n)) (track a) refl lead) eq
 
 pub member : {cap : ℕ} {ctor h deco : Bool} {a b : Parser} {r : Step} → GoalStep cap (chain ctor h deco a b r)

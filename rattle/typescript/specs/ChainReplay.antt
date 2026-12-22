@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, frame-extend
 from Rattle.seedbed_typescript.specs.Goals use Need, chain
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join
-from Rattle.seedbed_typescript.specs.ChainRules use Suffix, optional-new, private, property, empty, index, non-null,
+from Rattle.seedbed_typescript.specs.ChainRules use Suffix, optional-new, property, empty, index, non-null,
     continued, Chain, begin, more, failed, rejected, stalled, done, LeftSide, SuffixCalls, ChainCalls
 from Rattle.seedbed_typescript.specs.ItemReplay use body, group
 from Rattle.seedbed_typescript.specs.PrimaryReplay use primary
@@ -14,7 +14,6 @@ suffix : {lo hi : ℕ} {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r 
     lo ≤ hi → Clear r → (d : Suffix lo m ctor heritage deco p b r) →
     (u : Suffix hi m ctor heritage deco p b r) × Carries (SuffixCalls lo d) (SuffixCalls hi u)
 suffix _ _ (optional-new ctor k err) = (optional-new ctor k err, none)
-suffix _ _ (private q k err) = (private q k err, none)
 suffix _ _ (property head k skip keep id end) = (property head k skip keep id end, none)
 suffix _ _ (empty head bracket k err) = (empty head bracket k err, none)
 suffix h clear (index head bracket k d end) =

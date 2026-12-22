@@ -596,6 +596,21 @@ fn private_error(p: &Parser) -> Diagnostic
 }
 
 #[total]
+fn chain_name(p: &mut Parser, optional: bool) -> Step
+    ensures transition { atoms.Read optional p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    if missing_after_dot(p) || matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    if optional && p.at(PRIVATE_IDENTIFIER) {
+        return Err(private_error(p));
+    }
+    p.ident()
+}
+
+#[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
     ensures form {
@@ -613,11 +628,8 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
             return Err(p.fail(1209));
         }
         let optional = p.take(QUESTION_DOT);
-        if optional && p.at(PRIVATE_IDENTIFIER) {
-            return Err(private_error(p));
-        }
-        if (!optional && p.eat(DOT)) || (optional && is_name(p.kind())) {
-            p.ident()?;
+        if (!optional && p.eat(DOT)) || (optional && (is_name(p.kind()) || p.at(PRIVATE_IDENTIFIER))) {
+            chain_name(p, optional)?;
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
         } else if eat_index(p, decorated, optional) {
             if p.at(CLOSE_BRACKET) {

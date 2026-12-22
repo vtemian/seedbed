@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 275 |
+| Total with postcondition | 276 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 275 |
+| All | 276 |
 
 ## Grammar obligations
 
@@ -22,12 +22,12 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 | Scope | Functions |
 | --- | ---: |
-| terminal | 11 |
+| terminal | 12 |
 | composition | 110 |
 | success | 0 |
 | dispatch | 0 |
 | pending | 0 |
-| All | 121 |
+| All | 122 |
 
 ## Agreement of recursive calls
 
@@ -237,7 +237,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `operand_start`, `instantiation_member`, `parse_tail`, `eat_index`, `private_error`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `decorated_expression`, `parse_primary`
+**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `operand_start`, `instantiation_member`, `parse_tail`, `eat_index`, `private_error`, `chain_name`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `decorated_expression`, `parse_primary`
 
 ## [src/parser/greater.rt](src/parser/greater.rt)
 

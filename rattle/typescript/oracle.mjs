@@ -186,6 +186,18 @@ function generatedFixtures(test, recovery = false) {
       }
       return
     }
+    const dotMissing = ['a.\nlet y;', 'a.\nfoo as any;', 'a.\nfoo in obj;', 'a.\nlet /* hi */ y;',
+      'a.\nfoo#bar;', 'a?.\n#x y;', 'a?.b.\n#x in obj;', 'a?.\n# y;', 'a?.\n#;', 'a?.#;',
+      'a<T>?.\n#x y;', 'new A<T>?.\n#x y;', 'a?.\n#x\ny;', 'a.\rlet y;',
+      'a./*\n*/let y;', 'a.\u2028let y;', 'a?.\r\nfoo instanceof C;', 'a.\n#x as any;',
+      'a.\nif as any;', 'a?. // c\nfoo as any;', 'a. /*', 'a. \n', 'a?. /*', 'a?. \n']
+    const dotPresent = ['a.\nlet /*\n*/ y;', 'a.\nfoo(1);', 'a.\n#x;', 'a?.\n[foo] as any;',
+      'a?.\n<T>() as any;', 'a.foo as any;', 'a?. foo as any;', 'new.\ntarget as any;',
+      'import.\nmeta as any;', 'a.\nfoo\nbar;', 'a.\nfoo // c\nbar;', 'a.\nfoo + bar;']
+    for (const ext of ['.ts', '.tsx']) {
+      dotMissing.forEach((v, j) => example('dot-missing-' + j, 'x = ' + v, 1, ext))
+      dotPresent.forEach((v, j) => example('dot-present-' + j, 'x = ' + v, 0, ext))
+    }
     const privateTrivia = ['', ' ', '\n', '\r\n', '/* gap */', ' // gap\n', '/*\n*/ ', '\u2028', '\u00a0']
     for (const ext of ['.ts', '.tsx']) {
       privateTrivia.forEach((gap, j) => {

@@ -1,18 +1,19 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
 mod SuffixDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Ident, Span, issue, last, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Span, issue, last, close
 from Rattle.seedbed_typescript.specs.Roots use Left
 from Rattle.seedbed_typescript.specs.ChainRules cap use Question, Ready as Prepared, Dot, IndexStart, Bracket, Bang,
-    Fallback, Suffix, SuffixCalls, optional-new, private, property, empty, index, non-null, continued
+    Fallback, Suffix, SuffixCalls, optional-new, property, empty, index, non-null, continued
 from Rattle.seedbed_typescript.specs.TailRules cap use Tail, TailCalls
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
 from Rattle.seedbed_typescript.specs.MovementDriver use skip
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, State
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
-from Rattle.seedbed_typescript.specs.AccessNameProof use private-error
-from Rattle.seedbed_typescript.specs.TerminalDriver use bind, take, fail, ident
+from Rattle.seedbed_typescript.specs.AccessName use Read
+from Rattle.seedbed_typescript.specs.AccessNameProof use total as read
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, take, fail
 from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
 from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
@@ -57,8 +58,8 @@ fallback m ctor h deco opt p q f pre (b, Ok true, d, sub, tail, built, _) =
 fallback m ctor h deco opt p q f pre (b, Ok false, d, sub, tail, _, stop) =
     inr (opt, q, b, f, d, sub, frame.compose p q b pre tail, λ plain ordinary.
         let st = stop refl plain ordinary in
-        let miss : ¬ (p.token.kind ≡ 29) = λ k. absurd (grind only (st.0, f.0.0.1.1 k)) in
-        grind only (st.1, f.0.0.2.1 miss))
+        let miss : ¬ (p.token.kind ≡ 29) = λ k. absurd (grind only (st.0, f.0.1.1 k)) in
+        grind only (st.1, f.0.2.1 miss))
 
 dot : (m : Mark) (ctor h deco opt : Bool) (p q : Parser) → Prepared ctor p opt q → Dot opt q →
     Done cap p q (Ok tt) → State q → StepResult m ctor h deco p
@@ -73,7 +74,7 @@ dot m ctor h deco opt p q ready hit pre cur =
         ] in
     let x = start.0 in
     let mid = frame.compose p q x pre start.3 in
-    bind x Ident (ident cap x (frame.state q x cur start.3))
+    bind x (Read opt) (read cap opt x (frame.state q x cur start.3))
         (λ b e err tail. bad b e (property ready hit start.1 start.2 err refl)
             (λ _ j. absurd j) (frame.compose p x b mid tail))
         (λ y d step. more y 212 (grind) (property ready hit start.1 start.2 d refl)
@@ -128,15 +129,6 @@ total m ctor h deco p cur inputs =
           let q = take cap 29 p cur.0 in
           let question : Question ctor p opt.0 q.0 = (allowed, opt.1, q.1) in
           let ready : Ready cap 0 q.0 = frame.after p q.0 cur q.2 (grind only (cur.1)) in
-          let restricted = opt.0 ≡ true × q.0.token.kind ≡ 81 in
-          let next : restricted ⊎ ¬ restricted = grind only (allowed) in
-          elim next [
-            | inl hit ↦
-                let err = private-error cap q.0 ready.0 in
-                inl (bad q.0 err.0 (private (rw hit.0 at question) hit.1 (refl, err.1))
-                    (λ _ j. absurd j) (frame.compose p q.0 q.0 q.2 err.2))
-            | inr other ↦
-                select m ctor h deco opt.0 p q.0 (question, other) q.2 ready
-                    (narrow (cost cap 8 p) (cost cap 8 q.0) (grind only ((q.2.3 refl).0)) inputs)
-          ]
+          select m ctor h deco opt.0 p q.0 question q.2 ready
+              (narrow (cost cap 8 p) (cost cap 8 q.0) (grind only ((q.2.3 refl).0)) inputs)
     ]
