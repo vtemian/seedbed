@@ -26,6 +26,7 @@ export function compareSourceFiles(cases, layouts) {
     const span = n => [view.offset(n.pos), view.offset(n.end)]
     const end = view.offset(file.statements.end)
     const reparsed = Boolean(ts.isFileProbablyExternalModule(first) && !first.isDeclarationFile && possible(first))
+    assert.equal(sample.moduleName, file.moduleName ?? null, name)
     assert.equal(sample.reparsed, reparsed, name)
     if (first.parseDiagnostics.length) {
       assert.equal(sample.first, null, name)
@@ -40,8 +41,12 @@ export function compareSourceFiles(cases, layouts) {
     assert.deepEqual(sample.selected, file.statements.map(n => [...span(n), active(n)]), name)
     assert.deepEqual(sample.indicator, file.externalModuleIndicator ? view.span(file.externalModuleIndicator) : null, name)
     assert.deepEqual(sample.marks, [['file.elements', 0, end], ['statement_list.items', 0, end]], name)
-    assert.deepEqual(projectFull(file, layouts), sample.tree, name)
-    compareTrace(file, sample.trace)
+    try {
+      assert.deepEqual(projectFull(file, layouts), sample.tree)
+      compareTrace(file, sample.trace)
+    } catch (error) {
+      throw new Error(`Source file mismatch in ${name} for ${JSON.stringify(text)}`, { cause: error })
+    }
   }
   assert.deepEqual([...missing], [], 'Missing source file suffixes')
   assert.ok(recovered, 'Missing first-pass diagnostics')

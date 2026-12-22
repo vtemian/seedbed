@@ -2152,6 +2152,7 @@ private def sourceCase (name text : String) : IO Json := do
   return .mkObj [("name", .str name), ("text", .str text), ("tree", ← treeJson src file.tree),
     ("trace", toJson trace), ("marks", toJson ((file.trace.marks.take 2).map markJson)),
     ("first", before), ("reparsed", toJson (needsReparse file.first)), ("selected", toJson selected),
+    ("moduleName", toJson (← (pragmaFields (filePragmas src)).moduleName.mapM (spelling src))),
     ("indicator", indicatorJson src file.statements)]
 
 private def sourceCases : IO (Array Json) := do

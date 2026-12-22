@@ -43,7 +43,7 @@ const fileMetadata = new Set(`text fileName path resolvedPath originalFileName l
   languageVariant scriptKind isDeclarationFile hasNoDefaultLib nodeCount identifierCount symbolCount
   parseDiagnostics bindDiagnostics bindSuggestionDiagnostics lineMap externalModuleIndicator
   setExternalModuleIndicator pragmas checkJsDirective referencedFiles typeReferenceDirectives
-  libReferenceDirectives amdDependencies commentDirectives identifiers packageJsonLocations
+  libReferenceDirectives amdDependencies moduleName commentDirectives identifiers packageJsonLocations
   packageJsonScope imports moduleAugmentations ambientModuleNames classifiableNames impliedNodeFormat
   jsDocParsingMode`.split(/\s+/))
 
