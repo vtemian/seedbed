@@ -187,8 +187,8 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 1109 alternatives across 351 rules, including lexical and file operations
-and 193 later syntax checks.
+tracks 1207 alternatives across 366 rules, including lexical and file operations
+and 291 later syntax checks.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -255,6 +255,30 @@ The decorator checks use standard decorators. Parameter decorators from legacy
 mode fail. Decorators may precede `export` or follow `export default`. Placing
 them on both sides fails. Parentheses allow a decorator expression such as
 `@(make().member)`. Decorator signatures and override resolution require types.
+
+For type parameters, distinguish an absent list from an empty one and a default
+from a constraint. Use the enclosing declaration to check variance and `const`.
+The tuple checks track optional and rest elements across labels. The `readonly`
+operator requires an immediate array or tuple operand. For `unique symbol`,
+look through parentheses to find the enclosing declaration. Type predicates
+must name a parameter in the same signature or use `this`. Checking assignability
+of the asserted type requires type information.
+
+Declaration files require a top-level modifier on classes, functions, enums,
+namespaces and variables. In ambient contexts, a literal may initialize an
+unannotated constant or readonly property. Leave possible enum references for
+symbol resolution. For quoted modules, decode escapes before counting wildcards
+or checking relative paths. Use the file's external module indicator and the
+enclosing module to distinguish declarations from augmentations. Checking a
+merge with a module defined in another file requires symbol resolution.
+
+The import checks distinguish type-only clauses from individual type specifiers.
+A deferred clause accepts a namespace binding. Static imports and import types
+need string module names. A dynamic import accepts an expression and optional
+second argument. In a type-only clause a resolution override needs the single
+quoted key `"resolution-mode"` with value `"require"` or `"import"`.
+For an obsolete assertion in an import type the diagnostic starts at the
+inner opening brace. In a static import it starts at `assert`.
 
 The full JSX rules read an opening tag once. The head ends at the end of the attributes.
 The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
