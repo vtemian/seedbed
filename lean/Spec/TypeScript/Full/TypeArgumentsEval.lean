@@ -126,7 +126,30 @@ theorem typeArgumentClose_error {r : Rule} (hs : scan src pos .typeDelimiter ctx
     eval src call ctx pos (typeArgumentClose (r := r)) = .fail (.syntaxError t.span.start) := by
   simp [typeArgumentClose, eval, hs, hk]
 
-theorem typeArguments_hit {args : Delimited}
+theorem typeClose_strict {r : Rule} {kind : TokenKind} {right : Body r Token}
+    (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos (typeClose kind right) = eval src call ctx pos right := by
+  simp [typeClose, eval, strict]
+
+theorem typeClose_match {r : Rule} {right : Body r Token} (kind : TokenKind)
+    (hs : scan src pos .typeDelimiter ctx.mode = .ok t) (hk : t.kind = kind) :
+    eval src call ctx pos (typeClose kind right) = eval src call ctx pos right := by
+  cases hp : ctx.flags.typeProbe <;> simp [typeClose, eval, hp, hs, hk]
+
+theorem typeClose_missing {r : Rule} {right : Body r Token} (kind : TokenKind)
+    (probe : ctx.flags.typeProbe = true)
+    (hs : scan src pos .typeDelimiter ctx.mode = .ok t) (hk : t.kind ≠ kind) :
+    eval src call ctx pos (typeClose kind right) =
+      .hit ⟨kind, ⟨pos, pos⟩, [], .typeDelimiter, .plain⟩ pos {} := by
+  simp [typeClose, eval, probe, hs, hk, Derivation.append]
+
+theorem typeClose_probe_error {r : Rule} {right : Body r Token} {d : Diagnostic}
+    (kind : TokenKind) (probe : ctx.flags.typeProbe = true)
+    (hs : scan src pos .typeDelimiter ctx.mode = .error d) :
+    eval src call ctx pos (typeClose kind right) = .fail (.lexical d) := by
+  simp [typeClose, eval, probe, hs]
+
+theorem typeArguments_hit {args : Delimited} (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos typeArguments = .hit args stop tr) :
     args.span.stop = stop ∧ ∃ left right inner,
       scan src pos .typeDelimiter ctx.mode = .ok left ∧ left.kind = .less ∧
@@ -142,6 +165,7 @@ theorem typeArguments_hit {args : Delimited}
   obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
   obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
   obtain ⟨hs, hk, rfl, rfl⟩ := angle_hit hl
+  rw [typeClose_strict strict] at hr
   obtain ⟨ht, hu, rfl, rfl⟩ := typeArgumentClose_hit hr
   obtain ⟨hm, empty⟩ := commaItems_span hi
   refine ⟨?_, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, ?_, congrArg Span.start hm,

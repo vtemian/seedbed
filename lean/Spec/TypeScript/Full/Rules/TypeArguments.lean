@@ -61,9 +61,16 @@ def typeArgumentClose {r} : Body r Token :=
     if t.kind == .greater then none else some t.span.start) (.peek .typeDelimiter))
     (.tok .typeDelimiter .greater))
 
+def typeClose {r} (kind : TokenKind) (right : Body r Token) : Body r Token :=
+  let probe : Body r Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  let mismatch : Body r Token := .guard (fun _ t => t.kind != kind) (.peek .typeDelimiter)
+  let missing := Initial.Form.map (fun (_, p, _) => Token.mk kind ⟨p, p⟩ [] .typeDelimiter .plain)
+    (.seq probe (.seq .here mismatch))
+  .choice missing right
+
 def typeArguments : Body .type_arguments Delimited :=
   .tag ⟨"list", by decide⟩ (.map (fun e => ⟨e.span, e.value⟩)
     (.delimited (.tok .typeDelimiter .less)
-      (.commaItems typeListItem true true) typeArgumentClose))
+      (.commaItems typeListItem true true) (typeClose .greater typeArgumentClose)))
 
 end Spec.TypeScript.Full

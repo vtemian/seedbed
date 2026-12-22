@@ -550,7 +550,7 @@ type.function	ts,tsx	48	pending	-
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
 type_argument.type	ts,tsx	44	full	look:normal.leftParen,look:many:attempt:normal.leftParen,look:attempt:guard:normal.peek,look:attempt:look:normal.minus,look:attempt:look:normal.numberAhead,look:normal.malformedToken,guard:validate:normal.peek,look:normal.minus,look:normal.numberAhead,type
-type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:guard:normal.peek,cut:type_argument,cut:many:normal.comma,cut:many:guard:normal.peek,cut:many:type_argument,cut:normal.comma,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
+type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:guard:normal.peek,cut:type_argument,cut:many:normal.comma,cut:many:guard:normal.peek,cut:many:type_argument,cut:normal.comma,cut:guard:typeDelimiter.peek,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
 type_arguments_in_expression.binary	ts,tsx	28	full	attempt:guard:guard:normal.peek
 type_arguments_in_expression.boundary	ts,tsx	28	full	attempt:guard:normal.peek,attempt:guard:guard:look:guard:normal.peek,attempt:guard:guard:look:look:normal.kwImport,attempt:guard:guard:look:look:guard:normal.peek
 type_arguments_in_expression.call	ts,tsx	28	full	attempt:guard:guard:normal.peek

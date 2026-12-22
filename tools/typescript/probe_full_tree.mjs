@@ -855,6 +855,9 @@ const fallbackDiagnostics = new Map([
   ['f<,>+x', [[1109, 2], [1109, 3]]], ['f<A|>+x', [[1109, 4]]], ['f<A[T>+x', [[1005, 8]]],
   ['f<??T>(x)', [[1109, 2]]], ['f<(??T)>(x)', [[1109, 3]]],
   ['f<A extends B ? T : U>+x', [[1005, 4]]], ['f<A\nextends B ? T : U>(x)', [[1128, 4]]],
+  ['f<A extends B ? F<K : U>+x', [[1005, 4]]], ['f<A extends B ? T : U(x)', [[1005, 4]]],
+  ['f<A extends B ? T : F<U>(x)', [[1005, 4]]], ['f<A extends B ? F<K : U(x)', [[1005, 4]]],
+  ['f<A extends B ? F<K : U>>x', [[1005, 4]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)
@@ -863,7 +866,8 @@ for (const { name, text, args, stop, trace, marks, start, code } of expressionTy
   const loop = ts.isForInStatement(file.statements[0])
   const pos = loop ? 6 : 1
   function find(n) {
-    if (n.typeArguments && (n.expression ?? n.tag)?.text === 'f') return n
+    const callee = n.expression ?? n.tag
+    if (n.typeArguments && callee?.text === 'f' && view.offset(callee.end) === pos) return n
     return ts.forEachChild(n, find)
   }
   const owner = find(file)

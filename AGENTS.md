@@ -899,7 +899,7 @@ the array rule expects a closing bracket at the first interior token.
 `indexTypeStart_hit` proves that the guard consumes no input or tokens.
 `postfixType_order` and `TypeSuffix.spans` give the increasing ends
 of all intermediate nodes. During diagnostic lookahead a missing `]`
-can be inserted before a comma, a closing angle or a closing parenthesis.
+can be inserted before the next token, including a conditional separator.
 The strict rule always requires the real closing bracket.
 
 In `T![]?` the array contains a non-nullable type and the array itself
@@ -1042,12 +1042,16 @@ only the first attempt can contribute a successful tree and trace.
 inside diagnostic lookahead.
 
 The same lookahead can pass a private name after a dot, insert an
-empty type reference at a comma and close a parenthesized type just
-before a comma or closing angle. Neither insertion consumes a token.
+empty type reference at a comma and supply a missing `)`, `]` or inner
+`>`. These insertions consume no tokens. In `f<A extends B ? F<K : U>(x)`
+the probe closes `F<K` before the colon. The outer type argument list
+still requires its own closing angle and must pass the follow test.
+`typeClose_match` ensures a present closer always goes through its
+ordinary reader, even during the probe.
 Strict replay reports TS1003 after the private name, TS1110 at the
 comma or TS1005 at the missing closer. In `f<T.#x>+x` the plus vetoes
 the list, so the property access belongs to the comparison instead.
-`typeItems_strict` and `typeParenClose_strict` show that the ordinary
+`typeItems_strict` and `typeClose_strict` show that the ordinary
 rules still require the real items and delimiters. When adding callable
 types, distinguish `f<(T,U>(x)` from `f<(1,U>(x)`. The compiler starts
 a function type in the first case and reports TS1005 at the angle.

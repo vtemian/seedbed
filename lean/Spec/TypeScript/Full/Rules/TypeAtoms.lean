@@ -28,16 +28,8 @@ def keywordType : Body .keyword_type Node :=
 def thisType : Body .this_type Node :=
   typeKeywordLeaf ⟨⟨"this", by decide⟩, .kwThis, .thisType, fun _ => .nil⟩
 
-def typeClose {r} (kind outer : TokenKind) : Body r Token :=
-  let probe : Body r Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
-  let boundary : Body r Token := .guard
-    (fun _ t => t.kind == .greater || t.kind == .comma || t.kind == outer) (.peek .typeDelimiter)
-  let missing := Initial.Form.map (fun (_, p, _) => Token.mk kind ⟨p, p⟩ [] .normal .plain)
-    (.seq probe (.seq .here boundary))
-  .choice missing (requiredRight kind)
-
 def typeParenClose : Body .parenthesized_type Token :=
-  typeClose .rightParen .rightBracket
+  typeClose .rightParen (requiredRight .rightParen)
 
 def parenthesizedType : Body .parenthesized_type Node :=
   .tag ⟨"group", by decide⟩ (.mapWithContext (fun ctx e =>
@@ -85,7 +77,7 @@ def indexTypeStart : Body .postfix_type Unit :=
   typeStart (.peek .normal)
 
 def typeBracketClose : Body .postfix_type Token :=
-  typeClose .rightBracket .rightParen
+  typeClose .rightBracket (requiredRight .rightBracket)
 
 def indexedTypeTail : Body .postfix_type TypeBracket :=
   .tag ⟨"indexed", by decide⟩ (.map (fun (_, _, i, t) => ⟨some i, t.span.stop⟩)

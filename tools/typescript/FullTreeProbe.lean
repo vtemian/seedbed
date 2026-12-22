@@ -253,6 +253,18 @@ private def conditionalTypeErrors : List (String × Nat) :=
    ("f<A extends B ? T, U>(x)", 1005), ("f<A extends B ?? T : U>(x)", 1005),
    ("f<A ext\\u0065nds B ? T : U>(x)", 1260)]
 
+private def missingCloseFallbacks : List String :=
+  ["f<F<T>(x)", "f<f<T>(x)", "f<(A<B)>+x", "f<A[B<C]>+x"]
+
+private def missingCloseErrors : List (String × Nat) :=
+  ["f<(A<B)>(x)", "f<A[B<C]>(x)", "f<A extends B ? T[K : U>(x)", "f<A extends B ? T[ : U>(x)",
+   "f<A extends B ? (T[] : U>(x)", "f<A extends B ? F<K : U>(x)", "f<A extends B ? F<T[ : U>(x)",
+   "f<A extends B ? F<(X.Y : U>(x)", "f<A extends B ? F<T[ /*🍐*/ : U>(x)",
+   "f<A extends B[K ? T : U>(x)", "f<A extends (B.C ? T : U>(x)", "f<A extends F<K ? T : U>(x)",
+   "f<A extends B[(X.Y ? T : U>(x)", "f<A extends B ? T[K U>(x)", "f<A extends B ? (X.Y U>(x)",
+   "f<A extends B ? F<K U>(x)", "f<A extends B[T X : U>(x)", "f<A extends (B.C T : U>(x)",
+   "f<A extends F<K T : U>(x)"].map (·, 1005)
+
 private def expressionCases : IO (Array Json) := do
   let mut cases := #[]
   let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
@@ -279,7 +291,7 @@ private def expressionCases : IO (Array Json) := do
            "f?.x(a in b)`${x in y}`"]
         else
           compositeTypeInputs ++ postfixTypeInputs ++ groupedTypeInputs ++ typeOperatorInputs ++
-          typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++
+          typeQueryInputs ++ typeSuffixInputs ++ typePrefixInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
           ["x as A extends B ? T : U", "x as T extends U ? A : B ? y : z",
            "x satisfies A extends B ? T : U ?? y", "f?.<A extends B ? T : U>(x)",
            "x as A extends B ? T : U + y",
@@ -478,7 +490,7 @@ private def expressionErrors : IO (Array Json) := do
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
         members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed ++
         compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors ++ typeQueryErrors ++
-        typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors do
+        typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors ++ missingCloseErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
@@ -788,7 +800,9 @@ private def expressionTypeCases : IO (Array Json) := do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
     let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
-      typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++
+      typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
+      ["f<A extends B ? F<K : U>+x", "f<A extends B ? T : U(x)", "f<A extends B ? T : F<U>(x)",
+       "f<A extends B ? F<K : U(x)", "f<A extends B ? F<K : U>>x"] ++
       ["f<A extends B ? T : U>+x", "f<A\nextends B ? T : U>(x)", "f<??T>(x)", "f<(??T)>(x)"] ++
       ["f<A[T>+x", "f<>()", "f<T,>()", "f<F<T>>(x)", "f<F<T>>x", "f<+1>(x)", "f<n\\u0075mber>+x",
        "f<\\u{61}ny>-x", "f<F<n\\u0075mber>>+x", "f<T.#x>+x", "f<T,,U>+x", "f<T U>(x)",
@@ -797,7 +811,8 @@ private def expressionTypeCases : IO (Array Json) := do
        "f /*🍐*/ < /*π*/ T, A.B<(-1n)>,   > (x)", "f\n<T> (x)", "for (f<T> in y);",
        if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
     for (text, code) in inputs.map (·, 0) ++ errors ++ compositeTypeErrors ++ postfixTypeErrors ++
-        typeOperatorErrors ++ typeQueryErrors ++ typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors do
+        typeOperatorErrors ++ typeQueryErrors ++ typeSuffixErrors ++ typePrefixErrors ++
+        conditionalTypeErrors ++ missingCloseErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"
