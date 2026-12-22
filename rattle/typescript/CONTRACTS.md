@@ -167,12 +167,17 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `class-member` | [MemberGrowth.member](specs/MemberGrowth.antt) |
 | `class` | [ClassGrowth.declaration](specs/ClassGrowth.antt) |
 | `decorated-class` | [ClassGrowth.decorated](specs/ClassGrowth.antt) |
+| `destructure` | [BindingGrowth.binding](specs/BindingGrowth.antt) |
+| `binding-variable` | [VariableGrowth.variable](specs/VariableGrowth.antt) |
+| `variables` | [VariableGrowth.list](specs/VariableGrowth.antt) |
+| `parameter` | [ParameterGrowth.single](specs/ParameterGrowth.antt) |
+| `parameters` | [ParameterGrowth.list](specs/ParameterGrowth.antt) |
 
-**Declared** 43 of 53
+**Declared** 48 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `declaration`, `namespace-body`, `destructure`, `binding-variable`, `variables`
+**Pending** `type-parameters`, `typed`, `constraint-body`, `declaration`, `namespace-body`
 
 ## [src/ascii.rt](src/ascii.rt)
 

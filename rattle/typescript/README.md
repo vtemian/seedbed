@@ -2289,6 +2289,11 @@ track signatures, bodies and fields from their starting marks.
 heritage clause is open. An empty forest in place of its bases failed
 verification.
 
+[BindingGrowth](specs/BindingGrowth.antt) constructs nested targets, omitted
+elements and bindings with defaults. Starting an element at the initializer
+excluded its target and failed verification. [ParameterGrowth](specs/ParameterGrowth.antt)
+and [VariableGrowth](specs/VariableGrowth.antt) use these same targets.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

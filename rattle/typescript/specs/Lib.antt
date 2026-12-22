@@ -316,6 +316,9 @@ pub mod DocGrowth
 pub mod MethodGrowth
 pub mod MemberGrowth
 pub mod ClassGrowth
+pub mod BindingGrowth
+pub mod VariableGrowth
+pub mod ParameterGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure
