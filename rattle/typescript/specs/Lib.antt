@@ -358,6 +358,8 @@ pub mod EscapeDriver
 pub mod QuoteEscape
 pub mod QuoteDriver
 pub mod LetterDriver
+pub mod WordDriver
+pub mod NameDriver
 pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure

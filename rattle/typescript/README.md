@@ -2634,6 +2634,17 @@ excludes the depth diagnostic. Exchanging the EOF diagnostics for
 strings and templates failed verification, as did reporting an unexpected
 character instead of EOF inside an unfinished identifier escape.
 
+The [keyword generator](generate.mjs) constructs a decision for each
+of the 84 spellings. The identifier fallback needs an exclusion for every
+one. [LetterDriver](specs/LetterDriver.antt) decides Unicode table
+membership and constructs identifier runs with their earliest escape issue.
+It also proves that the JSX and regular expression suffix scans have
+unique endpoints. [WordDriver](specs/WordDriver.antt) assembles the bytes
+used for keyword lookup. Always retaining all text between escapes failed
+the braced escape proof. [NameDriver](specs/NameDriver.antt) constructs the
+unique name token at any in-range start, including private names and the
+invalid-character fallback.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
