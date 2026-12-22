@@ -25,7 +25,7 @@ def groupedTypeStart {r} : Body r Unit :=
     (.map (fun _ => ()) (.guard (fun ctx t => parenthesizedTypeLead ctx t.kind) (.peek .normal)))
     signedTypeStart
   .look (.seq (tok .leftParen)
-    (.seq (.many (.attempt (tok .leftParen))) (.choice .numberAhead inner)))
+    (.seq (.many (.attempt (tok .leftParen))) (.choice (.attempt inner) .malformedToken)))
 
 def typeStart {r} (first : Body r Token) : Body r Unit :=
   .choice groupedTypeStart

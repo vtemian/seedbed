@@ -64,6 +64,7 @@ private def stepText : Step → String
 
 private def targetText : Target → String
   | .numberAhead => "normal.numberAhead"
+  | .malformedToken => "normal.malformedToken"
   | .peek goal => s!"{goal.name}.peek"
   | .tok goal kind => s!"{goal.name}.{kind.name}"
   | .name goal role => s!"{goal.name}.{role.label}"
@@ -82,6 +83,9 @@ example : sample (r := .jsx_attribute) ⟨"expression", by decide⟩ (.name .jsx
 
 example : sample (r := .type_argument) ⟨"type", by decide⟩ (.look (.seq (tok .minus) .numberAhead)) =
     some ["look:normal.minus", "look:normal.numberAhead"] := by decide +kernel
+
+example : sample (r := .type_argument) ⟨"type", by decide⟩ (.look .malformedToken) =
+    some ["look:normal.malformedToken"] := by decide +kernel
 
 example : sample (r := .statement) ⟨"expression", by decide⟩
     (.seq (.peek .normal) (.look (.peek .normal))) =

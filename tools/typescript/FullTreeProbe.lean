@@ -555,6 +555,13 @@ private def typeCases : IO (Array Json) := do
   let groups := ["T<(-1)>", "T<((-1n))>", "T<(- /*🍐*/ .25)>", "T[(-1n)]", "T[(const)]",
                  "T<((const)),(default),(export),(in),(#x)>", "T[((private))]", "T<((T | U))>",
                  "T<(-1n), ((number)),>", "(if)"]
+  let starts := [("#good", 0), ("'\\x61'", 0), ("`x`", 0), ("\\u{61}", 0), ("x\\u{30}", 0),
+                 ("#", 1127), ("#1", 1127), ("/*🍐*/ #1", 1127), ("'\\8'", 1488),
+                 ("\"\\xZ\"", 1125), ("'x", 1002), ("`x", 1160), ("`\\8", 1160),
+                 ("\\u{61", 1199), ("x\\u{30", 1199), ("#!", 1005), ("/*π*/ £", 1005),
+                 ("\\u{30", 1005), ("/*", 1005)]
+  let groupedStarts := starts.flatMap fun (body, code) =>
+    [("T<(" ++ body ++ ")>", code), ("T[((" ++ body ++ "))]", code)]
   let brackets := ["A[", "A[T", "A[ /*🍐*/ ", "A[T /*🍐*/ ", "A[,B]", "A[T,U]", "A[-x]",
                    "A[if]", "A[class]", "A[#x]", "A[(T]", "T[(+1)]", "T<(+1)>",
                    "T[((+1))]", "T<((+1))>", "T[(-x)]", "T<(-x)>", "T<((-x))>",
@@ -577,7 +584,7 @@ private def typeCases : IO (Array Json) := do
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
         [("let x:", ";", root, (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups).map (·, 0) ++
-           errors ++ missing ++ brackets),
+           errors ++ missing ++ brackets ++ groupedStarts),
          ("let x:", "\n[T];", root, [("A", 0)]),
          ("let x:", " /*🍐\n*/ [T];", root, [("A[]", 0)]),
          ("let x:", if ext == "tsx" then "\n<U/>;" else "\n<U>x;", root, [("F", 0), ("F.", 0)]),

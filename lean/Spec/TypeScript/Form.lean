@@ -15,6 +15,7 @@ inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | context : Form Out owner Context
   | peek (goal : Goal) : Form Out owner Token
   | numberAhead : Form Out owner Unit
+  | malformedToken : Form Out owner Unit
   | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
   | name (goal : Goal) (role : NameRole) : Form Out owner Token
   | ref (r : Rule) : Form Out owner (Out r)

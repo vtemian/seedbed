@@ -927,6 +927,15 @@ In `f<(-1)>(x)` the minus starts a literal type. In `f<(+1)>(x)` and
 `f<((-x))>(x)` the parser falls back to comparisons. Ordinary type
 grouping outside these lists still accepts `(if)`.
 
+`Form.malformedToken` recognizes an error inside a token after ordinary
+trivia. For example, the hash in `T<(#)>` starts a private name, so the
+group commits and reports TS1127 at the hash. In `T<(£)>` the currency
+sign starts no token. The first error is TS1005 at the opening parenthesis.
+The lookahead also recognizes malformed numbers, strings, templates and
+unfinished identifier escapes. It skips no invalid trivia.
+`malformedToken_replay` proves that peeking at the same byte reports
+the original scanner error.
+
 `Full.typeArgumentsInExpression` tentatively reads an argument list. Only
 the outer closing angle uses the ordinary scanner. A shift or comparison
 token there makes the probe miss. The following token can commit the

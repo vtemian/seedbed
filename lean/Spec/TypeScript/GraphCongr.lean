@@ -42,7 +42,7 @@ theorem eval_congr {Out : Rule → Type} {r : Rule} {α : Type}
     (src : Source) (ctx : Context) (p : Nat) :
     eval src left ctx p a = eval src right ctx p a := by
   induction a generalizing owner path info ctx p with
-  | here | context | peek | numberAhead | tok | name => rfl
+  | here | context | peek | numberAhead | malformedToken | tok | name => rfl
   | ref s =>
     cases owner with
     | none => cases h
