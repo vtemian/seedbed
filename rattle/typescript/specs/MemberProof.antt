@@ -1,18 +1,19 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, eqb, refl, ◌≡◌, ◌⊎◌
+mod MemberProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, mark, close, issue
 from Rattle.seedbed_typescript.specs.Prediction use Index, ClassStart
-from Rattle.seedbed_typescript.specs.Signatures use context, restore
-from Rattle.seedbed_typescript.specs.Methods use Accessor
-from Rattle.seedbed_typescript.specs.Classes use Member, Nonempty, Static, Missing, Callable, Named
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.MemberRules cap use Member, Nonempty, Static, Missing, Callable, Named
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, node, property-name, method, field, block, modifiers, MemberCalls
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Classes as classes
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.MemberRules cap as classes
 use Rattle.seedbed_typescript.specs.MemberLook as look
-use Rattle.seedbed_typescript.specs.FieldProof as fields
+use Rattle.seedbed_typescript.specs.FieldProof cap as fields
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 

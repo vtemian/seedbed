@@ -1,12 +1,13 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeSignatureProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, MemberEnd, close, issue
-from Rattle.seedbed_typescript.specs.Signatures use context, restore
-from Rattle.seedbed_typescript.specs.Methods use AccessorKind, TypeSignature
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.TypeMembers cap use AccessorKind, TypeSignature
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, type-parameters, parameters, annotation, block, SignatureCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-use Rattle.seedbed_typescript.specs.Methods as forms
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.TypeMembers cap as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
 abbrev Params : Clause

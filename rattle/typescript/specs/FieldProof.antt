@@ -1,17 +1,18 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, eqb, refl, ◌≡◌, ◌⊎◌
+mod FieldProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, MemberEnd, close as wrap
-from Rattle.seedbed_typescript.specs.Statements use Finish
-from Rattle.seedbed_typescript.specs.Signatures use Index
-from Rattle.seedbed_typescript.specs.Methods use FieldMark, FieldEnd, fieldContext, afterValue, ClassField
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Index
+from Rattle.seedbed_typescript.specs.ClassElements cap use FieldMark, FieldEnd, fieldContext, afterValue, ClassField
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, node, annotation, initialize, parameters, FieldCalls, IndexSignatureCalls
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Signatures as sigs
-use Rattle.seedbed_typescript.specs.Methods as methods
-use Rattle.seedbed_typescript.specs.BodyProof as body
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ParameterLists cap as sigs
+use Rattle.seedbed_typescript.specs.ClassElements cap as methods
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
 marker : (opt : Bool) (a : Parser) {p q : Parser} → FieldMark opt a p → FieldMark opt a q → p ≡ q

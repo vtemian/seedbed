@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
 use Rattle.seedbed_typescript.specs.Methods as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.LoopProof as loops
-use Rattle.seedbed_typescript.specs.TypeMemberProof as member
+use Rattle.seedbed_typescript.specs.TypeMemberProof 256 as member
 
 abbrev lift : Bool → Step → Continue
 lift flag (Ok _) = Ok flag

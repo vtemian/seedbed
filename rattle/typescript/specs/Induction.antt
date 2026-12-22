@@ -30,8 +30,8 @@ use Rattle.seedbed_typescript.specs.ArrowProbeProof 256 as arrows
 use Rattle.seedbed_typescript.specs.AssignmentProof 256 as assignments
 use Rattle.seedbed_typescript.specs.IterationProof 256 as iterations
 use Rattle.seedbed_typescript.specs.SwitchProof 256 as switches
-use Rattle.seedbed_typescript.specs.FieldProof as fields
-use Rattle.seedbed_typescript.specs.MemberProof as members
+use Rattle.seedbed_typescript.specs.FieldProof 256 as fields
+use Rattle.seedbed_typescript.specs.MemberProof 256 as members
 use Rattle.seedbed_typescript.specs.PropertyProof 256 as properties
 use Rattle.seedbed_typescript.specs.TemplateProof as templates
 use Rattle.seedbed_typescript.specs.NamespaceProof 256 as namespaces
