@@ -1,32 +1,32 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod TypeMemberGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, skip, take, finish
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, annotation, block, property-name, initialize
-from Rattle.seedbed_typescript.specs.Growth use Grows, All, Across, identity, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take, finish
-from Rattle.seedbed_typescript.specs.MethodGrowth false use index, member-end
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.MethodGrowth enabled use index, member-end
 from Rattle.seedbed_typescript.specs.HeaderRules use context, restore, SignatureHeader
 use Rattle.seedbed_typescript.specs.Prediction as pred
 use Rattle.seedbed_typescript.specs.TypeMembers as r
 
-mods : {a p : Parser} {seen : Bool} → pred.ModifiersTo true a p seen → Grows a.nodes p.nodes
+mods : {a p : Parser} {seen : Bool} → pred.ModifiersTo true a p seen → Grows a p
 mods pred.first = identity
 mods (pred.more {p} {q} d _ _ act _) =
     compose (mods d) (emit {a = p} {b = q} {k = p.token.kind} (act.1 refl))
 
-name : (cap : ℕ) (a q : Parser) (k : ℕ) → r.MemberName cap a q k → Grows a.nodes q.nodes
+name : (cap : ℕ) (a q : Parser) (k : ℕ) → r.MemberName cap a q k → Grows a q
 name _ a q k h =
     let cases : (k ≡ 174) ⊎ ¬ (k ≡ 174) = grind in
-    let acc : Grows h.0.nodes q.nodes = elim cases [
+    let acc : Grows h.0 q = elim cases [
       | inl v ↦ rw (h.3.2 v) identity
       | inr v ↦ skip h.0 q (h.3.3 v)
     ] in
     compose (mods h.1.3.1) acc
 
 header : (cap : ℕ) (a q p x : Parser) →
-    All (SignatureHeader cap a q (context cap false false q) p (restore cap a p) x (Ok tt)) → Grows a.nodes x.nodes
+    All (SignatureHeader cap a q (context cap false false q) p (restore cap a p) x (Ok tt)) → Grows a x
 header cap a q p x next =
     let types = next (type-parameters true a q (Ok tt)) (inl refl) in
     let args = next (parameters false true (context cap false false q) p (Ok tt)) (inr (inl refl)) in
@@ -43,7 +43,7 @@ signature {cap} {m} {k} {a} {b} (r.signature-body {p} {x} {y} h _ _ eq) next = �
     finish m k (restore cap a y) b start (compose (compose pre lead) body) eq
 
 member : {cap : ℕ} {a b : Parser} → (d : r.TypeMember cap a b (Ok tt)) →
-    All (r.TypeMemberCalls cap d) → Grows a.nodes b.nodes
+    All (r.TypeMemberCalls cap d) → Grows a b
 member {a = a} (r.call-signature _ _ sig) next = signature sig next (track a) refl identity
 member {a = a} (r.construct-signature {p = p} _ _ _ _ op sig) next =
     signature sig next (track a) refl (skip a p op)
@@ -61,15 +61,15 @@ member {cap} {a} {b} (r.property-signature {q} {x} {y} {z} {t} d _ _ end) next =
     member-end (mark a) 172 t b end (track a) refl (compose (compose key (take 58 x y d.0.2)) (compose ann init))
 
 prefix : {cap : ℕ} {a b : Parser} → (d : r.MemberPrefix cap a b) →
-    All (r.MemberPrefixCalls cap d) → Grows a.nodes b.nodes
+    All (r.MemberPrefixCalls cap d) → Grows a b
 prefix r.no-members _ = identity
 prefix (r.next-member pre _ d _) next =
     compose (prefix pre (λ g n. next g (inl n))) (member d (λ g n. next g (inr n)))
 
 pub members : {cap : ℕ} {a b : Parser} → (d : r.Members cap a b (Ok tt)) →
-    All (r.MembersCalls cap d) → Grows a.nodes b.nodes
+    All (r.MembersCalls cap d) → Grows a b
 members {b = b} (r.close-members {p} d _ op) next = compose (prefix d next) (skip p b op.1)
 
 pub type-body : {cap : ℕ} {a b : Parser} → (d : r.TypeBody cap a b (Ok tt)) →
-    All (r.TypeBodyCalls cap d) → Grows a.nodes b.nodes
+    All (r.TypeBodyCalls cap d) → Grows a b
 type-body {a = a} (r.opened {p} op d) next = compose (skip a p op.1) (members d next)
