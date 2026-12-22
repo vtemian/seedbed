@@ -60,8 +60,8 @@ theorem modifierGroups_hit {items : Items Node}
   rw [eval] at hg
   split at hg
   · exact keywordGroups_hit hg
-  · obtain ⟨⟨ds, rest⟩, hp, rfl⟩ := eval_map_hit.mp hg
-    obtain ⟨_, _, _, hd, hr, _⟩ := eval_seq_hit.mp hp
+  · obtain ⟨⟨ds, rest⟩, decorated, rfl⟩ := eval_map_hit.mp hg
+    obtain ⟨_, _, _, hd, hr, _⟩ := eval_seq_hit.mp decorated
     rw [eval_ref] at hd
     obtain ⟨hne, zero, left⟩ := GroupOrder.decorators hd
     cases rest with
