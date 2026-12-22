@@ -2237,6 +2237,11 @@ right operand. [AssignmentGrowth](specs/AssignmentGrowth.antt) also covers
 both branches of a conditional, delegated yields and arrows. An arrow closes
 over the forest that starts before its signature.
 
+[StatementGrowth](specs/StatementGrowth.antt) connects groups, labels and
+required statements to block construction. [FlowGrowth](specs/FlowGrowth.antt)
+covers control flow and handlers. Starting a catch clause after its binding
+broke the proof that the clause includes the binding and the block.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

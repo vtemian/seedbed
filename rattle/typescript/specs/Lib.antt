@@ -294,6 +294,8 @@ pub mod SequenceGrowth
 pub mod BinaryGrowth
 pub mod TokenGrowth
 pub mod AssignmentGrowth
+pub mod StatementGrowth
+pub mod FlowGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

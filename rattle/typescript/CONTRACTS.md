@@ -128,12 +128,19 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `precedence` | [BinaryGrowth.binary](specs/BinaryGrowth.antt) |
 | `arrow` | [AssignmentGrowth.tail](specs/AssignmentGrowth.antt) |
 | `operand` | [AssignmentGrowth.assignment](specs/AssignmentGrowth.antt) |
+| `condition` | [StatementGrowth.test](specs/StatementGrowth.antt) |
+| `expression` | [StatementGrowth.evaluate](specs/StatementGrowth.antt) |
+| `required` | [StatementGrowth.nested](specs/StatementGrowth.antt) |
+| `prefix` | [StatementGrowth.statements](specs/StatementGrowth.antt) |
+| `block` | [StatementGrowth.braces](specs/StatementGrowth.antt) |
+| `control` | [FlowGrowth.flow](specs/FlowGrowth.antt) |
+| `handler` | [FlowGrowth.exception](specs/FlowGrowth.antt) |
 
-**Declared** 4 of 53
+**Declared** 11 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `iteration`, `jump`, `selection`, `cases`, `clause`, `statement`
 
 ## [src/ascii.rt](src/ascii.rt)
 
