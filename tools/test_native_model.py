@@ -326,6 +326,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
 
+    def test_star_import_builds_one_alias_and_propagates_node_failure(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        native_model.import_star(self.root)
+        self.assertEqual(port_runtime.erase("parser/import", original).split(),
+                         port_runtime.erase("parser/import", source.read_text()).split())
+        proof = self.lib.read_text()
+        for suffix in ("-then-not-at", "-in_err-node", ""):
+            clause = f"targets_star-returns{suffix}-clause-model known = targets_star_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            for call in ("node_range", "add_node-node"):
+                self.assertEqual(f"known.{call}.ensures.model" in body, suffix != "-then-not-at")
+            self.assertEqual("known.in_err-node.is" in body, suffix == "-in_err-node")
+            self.assertEqual("known.singleton_seq.ensures.model" in body, not suffix)
+
     def test_import_statement_stores_the_alias_list_before_finishing(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

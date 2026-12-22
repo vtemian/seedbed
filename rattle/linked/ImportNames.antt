@@ -40,11 +40,11 @@ Nodes = Maybe (model.seedbed_python-parser-Hit (Vec Word))
 abbrev pub view : Nodes → Option (rt.parser-Hit (List rt.tree-NodeId))
 view = project.optional (project.parser-Hit values)
 
-abbrev give : Nodes → model.Parser → Run lists
+abbrev pub give : Nodes → model.Parser → Run lists
 give x s = bind ⦃cα = code lists⦄ ⦃cβ = state_code (code lists)⦄
     (returned ⦃cα = code lists⦄ (success x)) (λ v. returned ⦃cα = state_code (code lists)⦄ (v, s))
 
-returned_list : (x : Nodes) (s : model.Parser) (new : Parser) (r : Out) → r ≡ Ok (view x) →
+pub returned_list : (x : Nodes) (s : model.Parser) (new : Parser) (r : Out) → r ≡ Ok (view x) →
     new ≡ project.parser-Parser s → Agrees lists view (give x s) r new
 returned_list x s new r ok same =
     let c = state_code (code lists) in

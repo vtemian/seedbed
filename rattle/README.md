@@ -1361,6 +1361,13 @@ IDs in the arena and builds a statement spanning the keyword through
 the last alias. A miss or error keeps the parser state from the call
 that produced it, including a failed attempt to store the list.
 
+`linked/ListToken.antt` proves a single-token test for rules that
+return lists of nodes. `linked/ImportStar.antt` uses it for the
+wildcard in `from m import *`. The `targets_star` helper creates one
+alias with the star's range and no second name, then returns its ID
+in a singleton list. A missing star leaves the parser unchanged.
+An error from storing the alias keeps that call's parser state.
+
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance
 one token. The argument keeps that name's range, with neither an

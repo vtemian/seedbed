@@ -1406,6 +1406,20 @@ def import_statement(target):
           tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def import_star(target):
+    head = """(inl (grind default_tactic,
+        (known.node_range.result, known.add_node-node.result,
+         known.node_range.ensures.model, known.add_node-node.ensures.model, """
+    paths(target, "parser/import", "targets_star", "fn targets_star(state: &mut Parser, pos: usize) -> Step<Vec<NodeId>>",
+          "ImportStar", "Star", "targets_star_model", ("-then-not-at", "-in_err-node"),
+          ("state.old", "state.new", "pos"), evidence={
+              "-then-not-at": "(inr (grind default_tactic))",
+              "-in_err-node": head + "inl (known.in_err-node.field-0, known.in_err-node.is, refl))))",
+              "": head + """inr (known.in_ok-node.field-0, known.in_ok-node.is,
+         (known.singleton_seq.result, known.singleton_seq.ensures.model, grind default_tactic)))))""",
+          })
+
+
 def lambda_param(target):
     pair = ("state.old", "state.new", "pos")
     paths(target, "parser/action", "add_arg", "pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>",
@@ -1588,7 +1602,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "NodeText", "DottedAlias", "ImportStatement")
+               "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1652,6 +1666,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     repeat_separated(target)
     import_names(target)
     import_statement(target)
+    import_star(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)
