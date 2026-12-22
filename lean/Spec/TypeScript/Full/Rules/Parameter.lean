@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.Body
+import Spec.TypeScript.Full.Rules.Object
 
 namespace Spec.TypeScript.Full
 
@@ -16,5 +16,43 @@ def Node.thisParameter (ctx : Initial.Context) (t : Token) (ty : Option Node) (s
 def thisParameter : Body .this_parameter Node :=
   .tag ⟨"this", by decide⟩ (.mapWithContext (fun ctx (t, ty, stop) => Node.thisParameter ctx t ty stop)
     (.seq (tok .kwThis) (.seq (opt (.ref .annotation)) .here)))
+
+def restParameter : Body .rest_parameter Node :=
+  .tag ⟨"dots", by decide⟩ (tokenNode .ellipsis .dotDotDotToken .nil)
+
+def requiredBindingName : Body .parameter Node :=
+  let lead : Body .parameter Token := .validate (fun _ t =>
+    if Initial.NameRole.ordinary.accepts t.kind || t.kind == .leftBracket ||
+        t.kind == .leftBrace || t.kind == .eof then none else some t.span.start) (.peek .normal)
+  .map Prod.snd (.seq lead (.ref .binding_name))
+
+def parameterHead : Body .parameter (Option Node × Node) :=
+  .choice (.map (fun (dots, name) => (some dots, name))
+      (.seq (.ref .rest_parameter) (.cut requiredBindingName)))
+    (.map (fun name => (none, name)) (.ref .binding_name))
+
+def parameterQuestion : Body .parameter Node :=
+  .tag ⟨"optional", by decide⟩ (tokenNode .question .questionToken .nil)
+
+def parameterType : Body .parameter Node :=
+  .tag ⟨"annotation", by decide⟩ (.ref .annotation)
+
+def parameterDefaultValue : Body .parameter Node :=
+  .tag ⟨"default", by decide⟩ (.ref .initializer)
+
+def Node.parameter (ctx : Initial.Context) (dots : Option Node) (name : Node)
+    (question ty init : Option Node) (stop : Nat) : Node :=
+  Node.inContext ctx ⟨(dots.getD name).span.start, stop⟩ .parameter
+    (.optionalMany none (.optional dots (.child name
+      (.optional question (.optional ty (.optional init .nil))))))
+
+def bindingParameter : Body .parameter Node :=
+  .mapWithContext (fun ctx ((dots, name), question, ty, init, stop) =>
+    Node.parameter ctx dots name question ty init stop)
+    (.seq (.tag ⟨"binding", by decide⟩ parameterHead)
+      (.seq (opt parameterQuestion) (.seq (opt parameterType) (.seq (opt parameterDefaultValue) .here))))
+
+def parameter : Body .parameter Node :=
+  .choice (.tag ⟨"this", by decide⟩ (.ref .this_parameter)) bindingParameter
 
 end Spec.TypeScript.Full

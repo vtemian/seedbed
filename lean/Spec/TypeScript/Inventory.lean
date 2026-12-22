@@ -263,7 +263,7 @@ def Rule.alts : Rule → List Entry
   | .type_parameter => group 44 .both ["plain", "constrained", "modifiers", "expression", "default"]
   | .type_parameters => group 44 .both ["list"]
   | .parameter_list => group 39 .both ["parameters"]
-  | .parameter => group 39 .both ["this", "binding", "modifiers", "optional"]
+  | .parameter => group 39 .both ["this", "binding", "modifiers", "optional", "annotation", "default"]
   | .this_parameter => group 39 .both ["this"]
   | .rest_parameter => group 39 .both ["dots"]
   | .call_signature => group 39 .both ["call", "construct"]

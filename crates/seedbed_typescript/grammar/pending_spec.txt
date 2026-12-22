@@ -19,15 +19,11 @@ jsdoc_parameter_type.optional
 jsdoc_parameter_type.type
 jsdoc_parameter_type.variadic
 jsdoc_parameters.list
-parameter.binding
 parameter.modifiers
-parameter.optional
-parameter.this
 primary_type.jsdoc_function
 property.getter
 property.method
 property.setter
-rest_parameter.dots
 type.constructor
 type.function
 type_member_terminator.comma

@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Object
+import Spec.TypeScript.Full.Rules.Unary
 
 namespace Spec.TypeScript.Full
 
@@ -17,7 +18,7 @@ def restBinding : Body .rest_binding Node :=
 
 def initializer : Body .initializer Node :=
   .tag ⟨"equal", by decide⟩ (.map Prod.snd
-    (.seq (tok .equal) (.cut (.ref .assignment_expression))))
+    (.seq (tok .equal) (.cut (.choice (.ref .assignment_expression) missingExpression))))
 
 def bindingName : Body .binding_name Node :=
   .choice (.tag ⟨"identifier", by decide⟩ (.ref .binding_identifier))

@@ -1086,7 +1086,8 @@ private def bindingCases : IO (Array Json) := do
   let plain := ["x", "[]", "{}", "{a: [b=1,,...r], [k]:x}", "{a, b=1,...c,}",
                 "[ /*π*/ , ...r /*a*/ = 1, ]", "[...[x,y]]", "{#x:y,1n:x,if:z}",
                 "{[a,b]:[π=/x/g], ...r}", "[{a:b=1},,]", "{...a:b=1}"]
-  let errors := [("[x=]", 1109), ("{a=}", 1109), ("{x:}", 1003), ("[...]", 1003)]
+  let errors := [("[x=]", 1109), ("{a=}", 1109), ("[x= /*🍐*/ ]", 1109), ("{a= /*🍐*/ }", 1109),
+                 ("{x:}", 1003), ("[...]", 1003)]
   for ext in ["ts", "tsx"] do
     let root := Initial.Context.root (if ext == "tsx" then .tsx else .ts)
     for (before, after, ctx, tests) in
@@ -1121,6 +1122,25 @@ private def thisParameterCases : IO (Array Json) := do
         let name := s!"thisParameter{cases.size}.{ext}"
         cases := cases.push (← markedCase name (head ++ " f(") input ");" code fun src =>
           Initial.run grammar src (ranks.fuel src) .this_parameter ctx)
+  return cases
+
+private def parameterCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["x", "\\u{78}", "await", "yield", "this: this", "x?", "x?: T", "x: F<await,yield>",
+                "x = 0", "x: T = /x/g", "x = await +y", "x = yield +y", "...args:[T,U]", "...x?: T[] = a",
+                "... /*🍐*/ 𐐀 /*π*/ ? : T[] = a", "...[x, y]: T[]",
+                "[x = 1, , y] = a", "{x: y = 1, z = 2} = a"]
+  let errors := [("...this", 1359), ("...#x", 18009), ("... /*🍐*/", 1003), ("...: T", 1003),
+                 ("...x:", 1110), ("x: /*π*/", 1110), ("x: th\\u0069s", 1260), ("x: T = /*🍐*/", 1109)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("parameter." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (fn, _, head) in functions do
+      let ctx := root.enter (.parameters fn)
+      for (input, code) in plain.map (·, 0) ++ errors do
+        let name := s!"parameter{cases.size}.{ext}"
+        cases := cases.push (← markedCase name (head ++ " f(") input ");" code fun src =>
+          Initial.run grammar src (ranks.fuel src) .parameter ctx)
   return cases
 
 private def awaitCases : IO (Array Json) := do
@@ -1240,5 +1260,6 @@ def main : IO Unit := do
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
+    ("parameters", .arr (← parameterCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

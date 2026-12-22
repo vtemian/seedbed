@@ -20,4 +20,22 @@ example : (match receiver "this?: T", receiver "this: )", receiver "this: thi\\u
       n.children.map Node.kind == [.identifier]
     | _, _, _ => false) = true := by decide +kernel
 
+private def formal (text : String) : Initial.Reply Node :=
+  Initial.run grammar (Initial.ascii text) 40 .parameter (.root .tsx) 0
+
+example : (match formal "...x?: T[] = a" with
+    | .hit n 14 tr =>
+      n.span == ⟨0, 14⟩ && n.children.map Node.kind ==
+        [.dotDotDotToken, .identifier, .questionToken, .arrayType, .identifier] &&
+      tr.marks.filter (fun m => m.rule == .parameter) ==
+        [⟨.parameter, "binding", 0, 4⟩, ⟨.parameter, "optional", 4, 5⟩,
+         ⟨.parameter, "annotation", 5, 10⟩, ⟨.parameter, "default", 10, 14⟩] &&
+      tr.marks.contains ⟨.rest_parameter, "dots", 0, 3⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match formal "this", formal "... this", formal "x = /* */ )" with
+    | .hit _ 4 tr, .fail (.syntaxError 4), .fail (.syntaxError 10) =>
+      tr.marks == [⟨.parameter, "this", 0, 4⟩, ⟨.this_parameter, "this", 0, 4⟩]
+    | _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.ParameterExamples

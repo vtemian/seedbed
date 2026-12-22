@@ -150,7 +150,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 328 alternatives.
+`Spec.TypeScript.Full.grammar` defines 334 alternatives.
 These cover semicolons, literals, names, modifier keywords, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -158,11 +158,11 @@ computed property names, binding patterns, updates, non-null assertions, unary a
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
-intersections, unions, conditional types, `infer`, type predicates, return annotations, `this` parameters,
+intersections, unions, conditional types, `infer`, type predicates, return annotations, formal parameters,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Sixteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 649 alternatives across 180 rules, including the lexical rules and the duplicate
+tracks 651 alternatives across 180 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -1036,6 +1036,14 @@ name inherit the function's yield and await flags. `Full.annotation`
 includes the colon in its mark and calls the type grammar directly.
 The type clears both flags and checks its own syntax keywords for escapes.
 In `function f(thi\u0073: thi\u0073);` only the second escape gets TS1260.
+
+`Full.parameter` tries the `this` parameter first. The ordinary binding
+mark includes any rest token and ends at the name or binding pattern.
+The optional marker, annotation and default have separate marks.
+`...x?: T[] = a` parses with all five children. Later checks decide
+whether the combination is legal. When an initializer is missing,
+the error points past trivia at the next token, as in `x = /* */ )`.
+Parameter modifiers and decorators remain pending.
 
 `Full.modifier` reads one of the fifteen keywords with `const` enabled.
 Check the following tokens before reporting an escaped modifier. The

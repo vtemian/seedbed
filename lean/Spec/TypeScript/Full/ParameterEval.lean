@@ -69,4 +69,86 @@ theorem thisParameter_hit {d : Nat}
     exact ⟨t, next, some target, hs, hk, hn, rfl, rfl, Node.thisParameter_children t _,
       eq, inner, body, by simp [Derivation.append]⟩
 
+theorem parameter_result :
+    eval src call ctx pos parameter =
+      choiceReply (markReply .parameter "this" pos (call .this_parameter ctx pos))
+        (eval src call ctx pos bindingParameter) := by
+  rw [parameter, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref]
+
+theorem parameterHead_hit {d : Nat} {dots : Option Node} {name : Node}
+    (hit : eval src (run grammar src (d + 1)) ctx pos parameterHead = .hit (dots, name) stop tr) :
+    ∃ t, scan src pos .normal ctx.mode = .ok t ∧
+      match dots with
+      | none => t.kind ≠ .ellipsis ∧ run grammar src (d + 1) .binding_name ctx pos = .hit name stop tr
+      | some node => t.kind = .ellipsis ∧ node = Node.inContext ctx t.span .dotDotDotToken .nil ∧
+          ∃ inner, run grammar src (d + 1) .binding_name ctx t.span.stop = .hit name stop inner ∧
+            tr = ⟨t :: inner.tokens, ⟨.rest_parameter, "dots", pos, t.span.stop⟩ :: inner.marks⟩ := by
+  rw [parameterHead, eval] at hit
+  split at hit
+  next miss =>
+    obtain ⟨_, hn, eq⟩ := eval_map_hit.mp hit
+    cases eq
+    simp only [eval_map, eval_seq, eval_ref, eval_cut] at miss
+    cases hr : run grammar src (d + 1) .rest_parameter ctx pos with
+    | fail reason =>
+      simp [hr, bindReply] at miss
+      subst reason
+      change eval src (run grammar src d) ctx pos restParameter = .fail .miss at hr
+      rw [restParameter, eval_tag, ite_eq_left (by rfl)] at hr
+      cases hs : scan src pos .normal ctx.mode with
+      | error => simp [eval, tokenNode, Form.mapWithContext, tok, hs, markReply] at hr
+      | ok t =>
+        refine ⟨t, rfl, ?_, hn⟩
+        intro hk
+        simp [eval, tokenNode, Form.mapWithContext, tok, hs, hk, markReply] at hr
+    | hit _ q =>
+      cases hb : eval src (run grammar src (d + 1)) ctx q requiredBindingName with
+      | fail reason => cases reason <;> simp [hr, hb, bindReply, cutReply] at miss
+      | hit => simp [hr, hb, bindReply, cutReply] at miss
+  · obtain ⟨⟨dots, _⟩, hp, eq⟩ := eval_map_hit.mp hit
+    cases eq
+    obtain ⟨_, _, _, hr, hc, rfl⟩ := eval_seq_hit.mp hp
+    change eval src (run grammar src d) ctx pos restParameter = _ at hr
+    obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hr
+    obtain ⟨t, ht, rfl⟩ := eval_mapWithContext_hit.mp hm
+    obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
+    obtain ⟨⟨_, _⟩, hb, rfl⟩ := eval_map_hit.mp (eval_cut_hit.mp hc)
+    obtain ⟨_, _, inner, hv, hn, rfl⟩ := eval_seq_hit.mp hb
+    obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
+    exact ⟨t, hs, hk, rfl, inner, hn, rfl⟩
+
+theorem parameterQuestion_hit (hit : eval src call ctx pos parameterQuestion = .hit value stop tr) :
+    ∃ t, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .question ∧ stop = t.span.stop ∧
+      value = Node.inContext ctx t.span .questionToken .nil ∧
+      tr = ⟨[t], [⟨.parameter, "optional", pos, stop⟩]⟩ := by
+  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
+  obtain ⟨t, ht, rfl⟩ := eval_mapWithContext_hit.mp h
+  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
+  exact ⟨t, hs, hk, rfl, rfl, rfl⟩
+
+theorem bindingParameter_hit (hit : eval src call ctx pos bindingParameter = .hit value stop tr) :
+    ∃ dots name question ty init p q r first optional annotationTrace last,
+      eval src call ctx pos parameterHead = .hit (dots, name) p first ∧
+      eval src call ctx p (opt parameterQuestion) = .hit question q optional ∧
+      optReply q (markReply .parameter "annotation" q (call .annotation ctx q)) = .hit ty r annotationTrace ∧
+      optReply r (markReply .parameter "default" r (call .initializer ctx r)) = .hit init stop last ∧
+      value = Node.parameter ctx dots name question ty init stop ∧ value.flags = .ofContext ctx ∧
+      value.children = dots.toList ++ name :: (question.toList ++ ty.toList ++ init.toList) ∧
+      tr = ⟨first.tokens ++ optional.tokens ++ annotationTrace.tokens ++ last.tokens,
+        ⟨.parameter, "binding", pos, p⟩ ::
+          (first.marks ++ optional.marks ++ annotationTrace.marks ++ last.marks)⟩ := by
+  obtain ⟨⟨⟨dots, name⟩, question, ty, init, _⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨p, _, _, head, ht, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨_, first, hh, rfl⟩ := eval_tag_hit.mp head
+  obtain ⟨q, optional, _, hq, ha, rfl⟩ := eval_seq_hit.mp ht
+  obtain ⟨r, annotationTrace, _, hty, hi, rfl⟩ := eval_seq_hit.mp ha
+  obtain ⟨_, last, _, hf, he, rfl⟩ := eval_seq_hit.mp hi
+  rw [eval_here] at he
+  cases he
+  rw [eval_opt, parameterType, eval_tag, ite_eq_left (by rfl), eval_ref] at hty
+  rw [eval_opt, parameterDefaultValue, eval_tag, ite_eq_left (by rfl), eval_ref] at hf
+  refine ⟨dots, name, question, ty, init, p, q, r, first, optional, annotationTrace, last,
+    hh, hq, hty, hf, rfl, rfl, ?_, by simp [Derivation.append]⟩
+  simp [Node.parameter, Node.children, Node.inContext, Fields.children]
+
 end Spec.TypeScript.Full

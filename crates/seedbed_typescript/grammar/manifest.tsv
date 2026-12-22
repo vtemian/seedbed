@@ -167,7 +167,7 @@ import_head.angle	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 import_head.arguments	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 infer_type.constraint	ts,tsx	46	full	guard:look:guard:normal.kwExtends,guard:look:scope(typeProbe):guard:typeDelimiter.peek,guard:look:scope(typeProbe):scope(conditionalBound):type,guard:look:normal.question,validate:normal.kwExtends,cut:guard:typeDelimiter.peek,cut:scope(conditionalBound):type,guard:normal.peek
 infer_type.parameter	ts,tsx	46	full	validate:normal.kwInfer,cut:validate:normal.peek,cut:identifier_reference,cut:private_name
-initializer.equal	ts,tsx	24	full	normal.equal,cut:assignment_expression
+initializer.equal	ts,tsx	24	full	normal.equal,cut:assignment_expression,cut:validate:normal.peek
 intersection_type.first	ts,tsx	46	full	type_operator
 intersection_type.leading	ts,tsx	46	full	normal.ampersand,cut:guard:typeDelimiter.peek,cut:type_operator
 intersection_type.more	ts,tsx	46	full	many:normal.ampersand,many:cut:guard:typeDelimiter.peek,many:cut:type_operator
@@ -364,10 +364,12 @@ optional_suffix.property	ts,tsx	27	full	validate:validate:normal.peek,validate:c
 optional_suffix.tagged	ts,tsx	27	full	tagged_template
 optional_type.question	ts,tsx	47	full	suffix:normal.peek
 optional_type.type	ts,tsx	47	full	type
-parameter.binding	ts,tsx	39	pending	-
+parameter.annotation	ts,tsx	39	full	annotation
+parameter.binding	ts,tsx	39	full	rest_parameter,cut:validate:normal.peek,cut:binding_name,binding_name
+parameter.default	ts,tsx	39	full	initializer
 parameter.modifiers	ts,tsx	39	pending	-
-parameter.optional	ts,tsx	39	pending	-
-parameter.this	ts,tsx	39	pending	-
+parameter.optional	ts,tsx	39	full	normal.question
+parameter.this	ts,tsx	39	full	this_parameter
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
 postfix_type.array	ts,tsx	45	full	many:guard:normal.leftBracket,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
@@ -508,7 +510,7 @@ relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	full	many:validate:guard:normal.kwSatisfies,many:cut:type
 rest_binding.dots	ts,tsx	24	full	normal.ellipsis
-rest_parameter.dots	ts,tsx	39	pending	-
+rest_parameter.dots	ts,tsx	39	full	normal.ellipsis
 rest_type.dots	ts,tsx	47	full	normal.ellipsis,cut:guard:normal.peek,cut:type
 shift.left	ts,tsx	30	full	many:normal.leftShift,many:cut:additive
 shift.operand	ts,tsx	30	shared	multiplicative|additive

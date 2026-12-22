@@ -14,7 +14,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  returns, signatureReturns, typeParameters, modifiers, thisParameters,
+  returns, signatureReturns, typeParameters, modifiers, thisParameters, parameters,
 } = JSON.parse(output)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
@@ -1285,49 +1285,86 @@ for (const sample of typeParameters) {
 }
 assert.equal(missingParameters.size, 0, `Missing type parameters for ${[...missingParameters].join(', ')}`)
 
-const missingThis = new Set([...functions.values()].flatMap(flags => ['ts', 'tsx', 'd.ts'].flatMap(ext =>
-  ['bare', 'fixed', 'braced', 'generic', 1003, 1005, 1110, 1260].map(label => [flags, ext, label].join('/')))))
-for (const { name, text, tree, trace, marks, code, start, error } of thisParameters) {
-  const file = parse(name, text)
-  const [fn] = file.statements
-  assert.ok(ts.isFunctionDeclaration(fn) && fn.parameters.length === 1, text)
-  const flags = (fn.asteriskToken ? YieldContext : 0) |
-    (fn.modifiers?.some(m => m.kind === k.AsyncKeyword) ? AwaitContext : 0)
-  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
-  const cover = label => missingThis.delete([flags, ext, label].join('/'))
-  if (code) {
-    checkFirstError(file, code, start, error)
-    assert.equal(file.parseDiagnostics.length, 1, text)
-    cover(code)
-    continue
-  }
-  const [p] = fn.parameters
-  assert.ok(ts.isIdentifier(p.name) && p.name.text === 'this', text)
-  assert.equal(p.flags & (YieldContext | AwaitContext), flags, text)
-  assert.equal(p.name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape, p.flags, text)
-  const view = sourceView(file)
-  const raw = view.raw(p.name)
-  if (raw !== 'this') cover(raw.includes('{') ? 'braced' : 'fixed')
-  assert.deepEqual(projectFull(file, layouts, p), tree, text)
-  compareTrace(file, trace, p)
-  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, p), text)
-  const expected = [['this_parameter.this', view.offset(p.pos), view.offset(p.end)]]
-  if (p.type) {
-    assert.equal(p.type.flags, p.flags & ~(YieldContext | AwaitContext), text)
-    expected.push(['annotation.colon', view.offset(p.name.end), view.offset(p.type.end)],
-      ...typeMarks(file, view, p.type))
-    if (p.type.typeArguments?.length === 2) cover('generic')
-  } else if (raw === 'this') cover('bare')
-  assert.deepEqual(marks, expected, text)
-}
-assert.equal(missingThis.size, 0, `Missing this parameters for ${[...missingThis].join(', ')}`)
-
 const bindingIds = new Set([
   'binding_name.identifier', 'binding_name.array', 'binding_name.object',
   'array_binding_pattern.brackets', 'object_binding_pattern.braces',
   'binding_element.item', 'binding_element.elision', 'binding_property.shorthand',
   'binding_property.renamed', 'rest_binding.dots', 'initializer.equal',
 ])
+const parameterIds = ['parameter.this', 'parameter.binding', 'parameter.optional', 'parameter.annotation',
+  'parameter.default', 'rest_parameter.dots', 'this_parameter.this', 'annotation.colon']
+const parameterCoverage = labels => new Set([...functions.values()].flatMap(flags =>
+  ['ts', 'tsx', 'd.ts'].flatMap(ext => labels.map(label => [flags, ext, label].join('/')))))
+const missingThis = parameterCoverage(['bare', 'fixed', 'braced', 'generic', 1003, 1005, 1110, 1260])
+const missingParams = parameterCoverage([...parameterIds, 'binding_name.array', 'binding_name.object',
+  'initializer.equal', 'await', 'yield', 'regex', 1003, 1109, 1110, 1260, 1359, 18009])
+const parameterCases = thisParameters.map(sample => ({ ...sample, direct: true })).concat(parameters)
+for (const { name, text, tree, trace, marks, code, start, error, direct } of parameterCases) {
+  const file = parse(name, text)
+  const [fn] = file.statements
+  assert.ok(ts.isFunctionDeclaration(fn), text)
+  const flags = (fn.asteriskToken ? YieldContext : 0) |
+    (fn.modifiers?.some(m => m.kind === k.AsyncKeyword) ? AwaitContext : 0)
+  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  const cover = label => (direct ? missingThis : missingParams).delete([flags, ext, label].join('/'))
+  if (code) {
+    checkFirstError(file, code, start, error)
+    if (direct) assert.equal(file.parseDiagnostics.length, 1, text)
+    cover(code)
+    continue
+  }
+  assert.equal(fn.parameters.length, 1, text)
+  const [p] = fn.parameters
+  const isThis = ts.isIdentifier(p.name) && p.name.text === 'this'
+  if (direct) assert.ok(isThis, text)
+  assert.equal(p.flags & (YieldContext | AwaitContext), flags, text)
+  assert.equal(p.name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape, p.flags, text)
+  const view = sourceView(file)
+  const raw = view.raw(p.name)
+  if (isThis && raw !== 'this') cover(raw.includes('{') ? 'braced' : 'fixed')
+  assert.deepEqual(projectFull(file, layouts, p), tree, text)
+  compareTrace(file, trace, p)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, p), text)
+  const expected = []
+  function mark(id, node, from = node.pos) {
+    expected.push([id, view.offset(from), view.offset(node.end)])
+  }
+  if (!direct) mark(isThis ? 'parameter.this' : 'parameter.binding', isThis ? p : p.name, p.pos)
+  if (isThis) mark('this_parameter.this', p)
+  else {
+    if (p.dotDotDotToken) mark('rest_parameter.dots', p.dotDotDotToken)
+    expected.push(...bindingMarks(file, view, p.name))
+    if (p.questionToken) mark('parameter.optional', p.questionToken)
+  }
+  if (p.type) {
+    assert.equal(p.type.flags, p.flags & ~(YieldContext | AwaitContext), text)
+    const from = (p.questionToken ?? p.name).end
+    if (!isThis) mark('parameter.annotation', p.type, from)
+    mark('annotation.colon', p.type, from)
+    expected.push(...typeMarks(file, view, p.type))
+    if (p.type.typeArguments?.length === 2) cover('generic')
+  } else if (raw === 'this') cover('bare')
+  if (p.initializer) {
+    const init = p.initializer
+    assert.equal(init.flags, p.flags, text)
+    const from = (p.type ?? p.questionToken ?? p.name).end
+    mark('parameter.default', init, from)
+    mark('initializer.equal', init, from)
+    if (ts.isRegularExpressionLiteral(init)) cover('regex')
+    for (const [word, bit, kind] of [['await', AwaitContext, k.AwaitExpression], ['yield', YieldContext, k.YieldExpression]]) {
+      if (view.raw(init) !== word + ' +y') continue
+      assert.equal(init.kind, flags & bit ? kind : k.BinaryExpression, text)
+      cover(word)
+    }
+  }
+  for (const [id] of expected) cover(id)
+  const actual = direct ? marks : marks.filter(([id, start, end]) => bindingIds.has(id) || parameterIds.includes(id) ||
+    (p.type && start >= view.offset(p.type.pos) && end <= view.offset(p.type.end)))
+  assert.deepEqual(actual, expected, text)
+}
+assert.equal(missingThis.size, 0, `Missing this parameters for ${[...missingThis].join(', ')}`)
+assert.equal(missingParams.size, 0, `Missing parameters for ${[...missingParams].join(', ')}`)
+
 const missingBindings = new Set([...bindingIds, 'loop', 'async', 'error'].flatMap(id => [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
   const file = parse(name, text)
@@ -1349,11 +1386,17 @@ for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
   for (const [goal, row] of trace) assert.equal(goal, row.startsWith('regex\t') ? 'regex' : 'normal', text)
+  const expected = bindingMarks(file, view, node)
+  for (const [id] of expected) missingBindings.delete(id + ext)
+  assert.deepEqual(marks.filter(([id]) => bindingIds.has(id)), expected, text)
+}
+assert.equal(missingBindings.size, 0, `Missing bindings for ${[...missingBindings].join(', ')}`)
+
+function bindingMarks(file, view, node) {
   const expected = []
   function visit(n, index, siblings) {
     function mark(id, end = n.end) {
       expected.push([id, view.offset(n.pos), view.offset(end)])
-      missingBindings.delete(id + ext)
     }
     if (ts.isArrayBindingPattern(n)) {
       mark('binding_name.array')
@@ -1366,7 +1409,7 @@ for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
       else mark(n.propertyName ? 'binding_property.renamed' : 'binding_property.shorthand')
     } else if (ts.isOmittedExpression(n) && ts.isArrayBindingPattern(n.parent)) {
       const comma = siblings[index + 1]
-      assert.equal(comma?.kind, k.CommaToken, text)
+      assert.equal(comma?.kind, k.CommaToken, file.text)
       mark('binding_element.elision', comma.end)
     } else if (ts.isBindingElement(n.parent)) {
       if (n === n.parent.dotDotDotToken) mark('rest_binding.dots')
@@ -1378,9 +1421,8 @@ for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
     if (!ts.isToken(n)) n.getChildren(file).forEach(visit)
   }
   visit(node)
-  assert.deepEqual(marks.filter(([id]) => bindingIds.has(id)), expected, text)
+  return expected
 }
-assert.equal(missingBindings.size, 0, `Missing bindings for ${[...missingBindings].join(', ')}`)
 
 const roles = new Map([
   ['identifier_reference', s => s.expression],
@@ -1634,7 +1676,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
-  `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ${thisParameters.length} this parameters, ` +
+  `${expressionTypes.length} expression type lists, ${modifiers.length} modifiers, ${parameterCases.length} parameters, ` +
   `${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)

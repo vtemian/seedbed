@@ -621,6 +621,8 @@ ts_parameter_this	parser.ts#parseParameterWorker	ts,tsx	39	parameter.this
 ts_parameter_binding	parser.ts#parseParameterWorker	ts,tsx	39	parameter.binding
 ts_parameter_modifiers	parser.ts#parseParameterWorker	ts,tsx	39	parameter.modifiers
 ts_parameter_optional	parser.ts#parseParameterWorker	ts,tsx	39	parameter.optional
+ts_parameter_annotation	parser.ts#parseParameterWorker	ts,tsx	39	parameter.annotation
+ts_parameter_default	parser.ts#parseParameterWorker	ts,tsx	39	parameter.default
 ts_this_parameter_this	parser.ts#parseParameterWorker	ts,tsx	39	this_parameter.this
 ts_rest_parameter_dots	parser.ts#parseParameterWorker	ts,tsx	39	rest_parameter.dots
 ts_call_signature_call	parser.ts#parseSignatureMember	ts,tsx	39	call_signature.call

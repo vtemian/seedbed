@@ -208,7 +208,9 @@ optional_suffix.property
 optional_suffix.tagged
 optional_type.question
 optional_type.type
+parameter.annotation
 parameter.binding
+parameter.default
 parameter.modifiers
 parameter.optional
 parameter.this
