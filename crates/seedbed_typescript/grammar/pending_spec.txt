@@ -1,11 +1,5 @@
 accessor_signature.getter_body
 accessor_signature.setter_body
-arrow_function.async_generic
-arrow_function.async_parenthesized
-arrow_function.async_simple
-arrow_function.parenthesized
-arrow_function.simple
-concise_body.block
 property.getter
 property.method
 property.setter

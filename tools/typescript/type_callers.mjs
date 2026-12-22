@@ -28,7 +28,7 @@ parseTypeOrTypePredicate type_or_predicate.type parseType()
 parseAssertsTypePredicate asserts_predicate.is parseType()
 parseType type.conditional parseType parseType parseType parseType
 parseTypeAnnotation annotation.colon parseType()
-parseParenthesizedArrowFunctionExpression 33 parseTypeParameters() parseReturnType()
+parseParenthesizedArrowFunctionExpression arrow_function.generic parseTypeParameters() parseReturnType()
 parseBinaryExpressionRest relational.satisfies,relational.as parseType() parseType()
 parseSuperExpression super_expression.call parseTypeArgumentsInExpression
 parseJsxOpeningOrSelfClosingElementOrOpeningFragment 61 tryParseTypeArguments()

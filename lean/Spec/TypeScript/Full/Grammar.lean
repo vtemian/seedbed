@@ -1,6 +1,7 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.AccessorSignature
 import Spec.TypeScript.Full.Rules.Array
+import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ArrowHead
 import Spec.TypeScript.Full.Rules.AttributeEntry
 import Spec.TypeScript.Full.Rules.Binding
@@ -290,6 +291,8 @@ def grammar : Grammar Value
   | .logical_or => some logicalOr
   | .conditional_expression => some conditionalExpression
   | .assignment_expression => some assignmentExpression
+  | .arrow_function => some arrowFunction
+  | .concise_body => some conciseBody
   | .yield_expression => some yieldExpression
   | .assignment_operator => some assignmentOperator
   | .expression => some expression
@@ -310,6 +313,8 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .arrow_function => 2
+    | .concise_body => 18
     | .single_parameter | .parenthesized_head | .generic_arrow_head | .return_annotation => 1
     | .for_binding => 2
     | .for_init => 19
