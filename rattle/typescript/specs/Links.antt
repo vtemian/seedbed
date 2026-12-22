@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use LoopErrorCalls
 pub from Rattle.seedbed_typescript.specs.VariableRules 256 use VariableCalls, VariableSteps, ListVariables
 pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use ArrowSignatureCalls, AttemptCalls, ArrowProbeCalls
 pub from Rattle.seedbed_typescript.specs.HeaderRules 256 use SignatureHeader, MethodHeader
@@ -390,45 +392,6 @@ ClauseCalls (forms.clause-start {g} {c} {a} {p} {b} {k} _ _ d) =
     both (one (cases g a p)) (LabelCalls {a = p} {b = b} {k = k} {r = Ok tt} d)
 ClauseCalls (forms.clause-advance {g} {c} {a} {p} {b} {k} _ _ _ _ _) =
     both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
-
-abbrev pub InitialCalls : (p x : Parser) → (r : Step) → loops.Initial p x r → Calls
-InitialCalls p x r (inl _) = one (variables true (record p { no_in = true }) x r)
-InitialCalls p x r (inr _) = unless p.token.kind 27 (one (seq true (record p { no_in = true }) x r))
-
-abbrev pub LoopPrefixCalls : {a : Parser} {awaited : Bool} {p : Parser} → loops.Prefix a awaited p → Calls
-LoopPrefixCalls pre = InitialCalls pre.0 pre.1 (Ok tt) pre.3
-
-abbrev pub TestedCalls : {awaited : Bool} {p q : Parser} → loops.Tested awaited p q → Calls
-TestedCalls {awaited} {p} {q} d =
-    unless d.0.token.kind 27 (unless d.0.token.kind 22 (one (seq true d.0 q (Ok tt))))
-
-abbrev pub HeaderCalls : {a b : Parser} {k : ℕ} → loops.Header a b k → Calls
-HeaderCalls {a} {b} (loops.of-loop {awaited} {p} {x} pre _ _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (operand x b (Ok tt)))
-HeaderCalls {a} {b} (loops.in-loop {awaited} {p} {x} pre _ _ _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Ok tt)))
-HeaderCalls {a} {b} (loops.classic {awaited} {p} {q} {x} pre d _ _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre)
-        (both (TestedCalls {awaited = awaited} {p = p} {q = q} d) (unless x.token.kind 22 (one (seq true x b (Ok tt)))))
-
-abbrev pub LoopErrorCalls : {a b : Parser} {e : Diagnostic} → loops.Error a b e → Calls
-LoopErrorCalls (loops.opening _) = empty
-LoopErrorCalls {a} {b} {e} (loops.initial {awaited} {p} _ d) = InitialCalls p b (Err e) d
-LoopErrorCalls {a} (loops.missing-of {awaited} {p} pre _ _ _ _) =
-    LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre
-LoopErrorCalls {a} {b} {e} (loops.of-error {awaited} {p} {x} pre _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (operand x b (Err e)))
-LoopErrorCalls {a} {b} {e} (loops.in-error {awaited} {p} {x} pre _ _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Err e)))
-LoopErrorCalls {a} (loops.first-semi {awaited} {p} pre _ _) =
-    LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre
-LoopErrorCalls {a} {b} {e} (loops.test-error {awaited} {p} {x} pre _ _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Err e)))
-LoopErrorCalls {a} (loops.second-semi {awaited} {p} {q} pre d _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (TestedCalls {awaited = awaited} {p = p} {q = q} d)
-LoopErrorCalls {a} {b} {e} (loops.increment-error {awaited} {p} {q} {x} pre d _ _) =
-    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre)
-        (both (TestedCalls {awaited = awaited} {p = p} {q = q} d) (one (seq true x b (Err e))))
 
 abbrev pub IterationCalls : {m : Mark} {a b : Parser} {r : Step} →
     forms.Derive (forms.iteration m) a b r → Calls

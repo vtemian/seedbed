@@ -693,6 +693,10 @@ including the loop-specific restrictions on definite assignment and `in`.
 Dropping the rejected binding after a successfully parsed prefix broke the
 list proof.
 
+[LoopReplay](specs/LoopReplay.antt) transports classic, `in`, `of` and awaited
+loop headers. It preserves the `no_in` setting and guards for absent expressions.
+Requiring an update expression even at a closing parenthesis broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
