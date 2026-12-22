@@ -10,6 +10,7 @@ import Spec.TypeScript.Full.Rules.Declaration
 import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.ImportAttributes
+import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.Rules.ImportType
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
@@ -96,6 +97,9 @@ def grammar : Grammar Value
   | .export_specifier => some exportSpecifier
   | .named_imports => some namedImports
   | .named_exports => some namedExports
+  | .namespace_import => some namespaceImport
+  | .named_bindings => some namedBindings
+  | .import_clause => some importClause
   | .module_specifier => some moduleSpecifier
   | .module_attributes => some moduleAttributes
   | .assert_clause => some assertClause
@@ -255,6 +259,8 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .named_bindings => 1
+    | .import_clause => 2
     | .module_export_name => 2
     | .import_specifier | .export_specifier => 3
     | .module_declaration | .enum_member => 2
