@@ -53,6 +53,7 @@ theorem classBody_hit {body : Delimited}
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨⟨left, items, right⟩, he, rfl⟩ := eval_map_hit.mp hm
   obtain ⟨_, _, _, _, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
+  dsimp only at hl hi hr
   obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
   obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
   obtain ⟨⟨_, values, _⟩, hp, shape⟩ := eval_map_hit.mp hi
