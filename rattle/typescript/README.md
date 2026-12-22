@@ -688,6 +688,11 @@ decision. A speculative signature failure can roll back only with evidence that 
 code differs from 2321. Replacing the rejected signature call with an empty set
 of child calls failed verification.
 
+[VariableReplay](specs/VariableReplay.antt) transports declarations and lists,
+including the loop-specific restrictions on definite assignment and `in`.
+Dropping the rejected binding after a successfully parsed prefix broke the
+list proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

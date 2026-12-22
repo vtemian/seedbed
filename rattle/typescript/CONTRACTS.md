@@ -79,10 +79,12 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `type-parameters` | [GenericReplay.lift](specs/GenericReplay.antt) |
 | `arrow-signature` | [ArrowReplay.header](specs/ArrowReplay.antt) |
 | `arrow-probe` | [ArrowReplay.look](specs/ArrowReplay.antt) |
+| `binding-variable` | [VariableReplay.single](specs/VariableReplay.antt) |
+| `variables` | [VariableReplay.lift](specs/VariableReplay.antt) |
 
-**Declared** 22 of 54
+**Declared** 24 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `binding-variable`, `variable-statement`, `variables`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `variable-statement`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

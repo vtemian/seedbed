@@ -76,6 +76,7 @@ pub mod GenericRules
 pub mod CallableRules
 pub mod HeaderRules
 pub mod Signatures
+pub mod VariableRules
 pub mod Declarations
 pub mod Methods
 pub mod Loops
@@ -214,4 +215,5 @@ pub mod GenericReplay
 pub mod CallableReplay
 pub mod HeaderReplay
 pub mod ArrowReplay
+pub mod VariableReplay
 pub mod Induction

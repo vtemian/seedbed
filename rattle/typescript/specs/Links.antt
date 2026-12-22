@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use VariableCalls, VariableSteps, ListVariables
 pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use ArrowSignatureCalls, AttemptCalls, ArrowProbeCalls
 pub from Rattle.seedbed_typescript.specs.HeaderRules 256 use SignatureHeader, MethodHeader
 pub from Rattle.seedbed_typescript.specs.CallableRules 256 use FailedTestCalls, CallableHeadCalls, CallableGenericCalls
@@ -458,35 +459,6 @@ SelectionCalls (forms.statement-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _ _)
     both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
 SelectionCalls (forms.clause-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _) = one (clause g c k a p)
 SelectionCalls (forms.case-close {g} {m} {a} {p} _ _ _ _) = one (cases g a p)
-
-abbrev pub VariableCalls : {allow : Bool} {a b : Parser} {r : Step} → decl.Variable allow a b r → Calls
-VariableCalls (decl.private-name _ _) = empty
-VariableCalls {a = a} (decl.name-error {b} {e} _ _) = one (destructure sigs.target a b (Err e))
-VariableCalls {a = a} (decl.annotation-error {q} {b} {e} name _) =
-    both (one (destructure sigs.target a name.0 (Ok tt))) (one (annotation true false q b (Err e)))
-VariableCalls {a = a} (decl.initializer-error {q} {x} {b} {e} name _ _) =
-    both (one (destructure sigs.target a name.0 (Ok tt)))
-        (both (one (annotation true false q x (Ok tt))) (one (initialize x b (Err e))))
-VariableCalls {a = a} (decl.declared {q} {x} {y} name _ _ _) =
-    both (one (destructure sigs.target a name.0 (Ok tt)))
-        (both (one (annotation true false q x (Ok tt))) (one (initialize x y (Ok tt))))
-
-abbrev pub VariableSteps : {loop : Bool} {a p : Parser} → decl.Prefix loop a p → Calls
-VariableSteps (decl.begin _ _ _) = empty
-VariableSteps {loop} (decl.append {p} {x} pre _ _ _) =
-    both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
-
-abbrev pub ListVariables : {loop : Bool} {a b : Parser} {r : Step} → decl.Variables loop a b r → Calls
-ListVariables (decl.missing-using _ _ _ _) = empty
-ListVariables (decl.empty _ _ _) = empty
-ListVariables (decl.stopped pre _ _ _) = VariableSteps pre
-ListVariables {loop} (decl.last {p} {x} pre _ _ _) =
-    both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
-ListVariables (decl.invalid pre _ _ _ _) = VariableSteps pre
-ListVariables {loop} (decl.item-error {p} {b} {e} pre _) =
-    both (VariableSteps pre) (one (binding-variable (cond loop false true) p b (Err e)))
-ListVariables {loop} (decl.stalled {p} {x} pre _ _ _ _) =
-    both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
 
 abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
     methods.ClassField m k start opt a b r → Calls
