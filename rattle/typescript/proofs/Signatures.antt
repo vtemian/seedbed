@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
+use Rattle.seedbed_typescript.specs.PropertyFields 256 as properties
 use Rattle.seedbed_typescript.specs.MethodFields 256 as fields
 use Rattle.seedbed_typescript.specs.ModifierFields 256 as modifiers
 use Rattle.seedbed_typescript.specs.FunctionFields 256 as functions
@@ -1071,3 +1072,14 @@ pub parser-declaration-initializer-returns-clause-fields :
     needs.parser-declaration-initializer-returns-clause-fields-goal
 parser-declaration-initializer-returns-clause-fields known =
     initial.value-field (parser-declaration-initializer-returns-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-clause-fields :
+    needs.parser-declaration-parse_field-returns-clause-fields-goal
+parser-declaration-parse_field-returns-clause-fields known =
+    properties.derive (parser-declaration-parse_field-returns-clause-derivation known).1
+
+pub parser-types-parse_index_signature-returns-clause-fields :
+    needs.parser-types-parse_index_signature-returns-clause-fields-goal
+parser-types-parse_index_signature-returns-clause-fields known =
+    let d = parser-types-parse_index_signature-returns-clause-derivation known in
+    properties.index d.0 (links.supply (links.IndexSignatureCalls d.0) d.1)

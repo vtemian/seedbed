@@ -9,6 +9,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
+ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
@@ -1271,6 +1272,7 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
 #[total]
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.IndexSignature mark p.old p.new result }
+    ensures fields { result ≡ Ok tt → properties.IndexField 256 mark p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 182 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

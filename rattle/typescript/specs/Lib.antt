@@ -534,6 +534,7 @@ pub mod HeritageFields
 pub mod KeyFields
 pub mod MemberHead
 pub mod InitialFields
+pub mod PropertyFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

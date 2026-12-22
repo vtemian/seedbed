@@ -174,6 +174,17 @@ name from a computed one. A literal produces a leaf at the token's span.
 A computed key encloses one expression subtree between observed square
 brackets. Substituting a closing parenthesis failed at the token kind.
 
+[MemberHead](specs/MemberHead.antt) constructs the modifiers, optional
+generator marker, property key and optional question mark in that order.
+[InitialFields](specs/InitialFields.antt) reads the colon before a type and
+the equals sign before an initializer. [PropertyFields](specs/PropertyFields.antt)
+proves that, for a given source position, the combined children split
+uniquely into the optional annotation and optional initializer. A definite
+assignment marker requires a non-optional property. An index signature
+has parameter children followed by an optional annotation. Substituting
+type parameters for parameters or a colon for the equals sign failed
+verification.
+
 The paths do not yet descend through classes or function expressions.
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

@@ -17,6 +17,7 @@ ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
+ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
@@ -914,6 +915,7 @@ fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool
 #[total]
 fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: bool) -> Step
     ensures derivation { links.ClassField mark name start optional p.old p.new result }
+    ensures fields { result ≡ Ok tt → properties.Field 256 mark optional p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
