@@ -1033,6 +1033,13 @@ and quote offset from `scan_prefix` or resumes the identifier scan.
 the separate proof that the context stack stays unchanged needs a
 restriction on the next token.
 
+`linked/TextStops.antt` compares the three stopping conditions in
+interpolated text. It checks matching one or three quote bytes,
+opening a replacement field and closing a format specification.
+Doubled opening braces stay in text and resumed specifications.
+During a named Unicode escape, only the closing brace test is
+suppressed.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

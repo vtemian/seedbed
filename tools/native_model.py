@@ -2408,6 +2408,14 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def text_stops(target):
+    signature = "fn text_stops(source: &[u8], pos: usize, context: Context, named: bool) -> bool"
+    paths(target, "lexer/interpolated_string", "text_stops", signature,
+          "TextStops", "Stops", "text_stops_model", (), ("source.now", "pos", "context", "named"),
+          evidence="""(grind only (known.requires, known.ranges.source-length, known.wide_words.address_space))
+    (grind default_tactic)""")
+
+
 def lex_quoted(target):
     signature = """fn lex_quoted(
     source: &[u8],
@@ -2817,6 +2825,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
+               "TextStops",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -2984,6 +2993,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lex_string(target)
     lex_string_start(target)
     lex_quoted(target)
+    text_stops(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

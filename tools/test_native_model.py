@@ -1576,6 +1576,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_text_stops_tracks_named_escapes_and_arbitrary_contexts(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.text_stops(self.root)
+        self.assertIn("textstops.Stops source.now pos context named result", source.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("text_stops-returns-clause-model known = text_stops_model", proof)
+        self.assertIn("known.args.source.now known.args.pos known.args.context known.args.named", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_quoted_dispatch_preserves_error_and_token_states(self):
         lexer = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

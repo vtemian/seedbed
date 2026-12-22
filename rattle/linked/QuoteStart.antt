@@ -70,13 +70,13 @@ equal_eq y x =
         (eqb (byte x) (byte y)) (λ v. grind only v, λ v. grind only v) in
     h.1 ∙ ap done (sym h.2)
 
-abbrev add : Count → Count → Run index_code
+abbrev pub add : Count → Count → Run index_code
 add p w = UScalar-add {ty = UScalarTy-Usize-con} p w
 
-abbrev second : Bytes → Byte → Count → Run Bool-coded
+abbrev pub second : Bytes → Byte → Count → Run Bool-coded
 second src a j = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (byte_at src j) (equal a)
 
-abbrev both : Bytes → Count → Byte → Byte → Run Bool-coded
+abbrev pub both : Bytes → Count → Byte → Byte → Run Bool-coded
 both src p a x = select Bool-coded x (a ∷ [])
     (bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (add p two) (second src a)) (done false)
 
