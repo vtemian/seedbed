@@ -12,6 +12,7 @@ import Spec.TypeScript.Full.Rules.ImportAttributes
 import Spec.TypeScript.Full.Rules.ImportType
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
+import Spec.TypeScript.Full.Rules.JSDocFunction
 import Spec.TypeScript.Full.Rules.JSDocParameter
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.MappedParts
@@ -95,6 +96,7 @@ def grammar : Grammar Value
   | .jsdoc_all_type => some jsdocAllType
   | .jsdoc_question_type => some jsdocQuestionType
   | .jsdoc_non_nullable_type => some jsdocNonNullableType
+  | .jsdoc_function_type => some jsdocFunctionType
   | .jsdoc_parameter_type => some jsdocParameterType
   | .jsdoc_parameter => some jsdocParameter
   | .jsdoc_parameters => some jsdocParameters

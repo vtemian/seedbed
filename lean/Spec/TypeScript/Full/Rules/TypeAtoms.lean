@@ -61,7 +61,8 @@ def primaryType : Body .primary_type Node :=
   let jsdoc : Body .primary_type Node :=
     .choice (.tag ⟨"all", by decide⟩ (.ref .jsdoc_all_type))
       (.choice (.tag ⟨"question", by decide⟩ (.ref .jsdoc_question_type))
-        (.tag ⟨"bang", by decide⟩ (.ref .jsdoc_non_nullable_type)))
+        (.choice (.tag ⟨"bang", by decide⟩ (.ref .jsdoc_non_nullable_type))
+          (.tag ⟨"jsdoc_function", by decide⟩ (.ref .jsdoc_function_type))))
   let compound : Body .primary_type Node :=
     .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
       (.choice (.tag ⟨"tuple", by decide⟩ (.ref .tuple_type))

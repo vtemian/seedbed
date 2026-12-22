@@ -985,6 +985,13 @@ element. In this position `keyof`, `readonly`, `unique`, `infer` and
 `new` can start ordinary references. Both prefix wrappers have
 `postfix` set to false.
 
+`Full.jsdocFunctionType` selects a signature when the token after
+`function` is an opening parenthesis, even across a line break.
+Otherwise the word forms a type reference on its own. In that case
+the parser leaves a following dot or argument list untouched.
+The signature can end after the closing parenthesis or continue
+with a colon and a return type or predicate.
+
 `Full.jsdocParameters` clears the yield and await flags for the list.
 Each parameter holds a type or type predicate. In `function(...T=)`
 the optional wrapper contains the variadic wrapper around `T`.
