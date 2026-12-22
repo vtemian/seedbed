@@ -2062,6 +2062,12 @@ names and finally the names paired with defaults. The second vector
 contains the present defaults in order. With no slash group carrying
 defaults, the original vector and an empty vector come back unchanged.
 
+`linked/BuildArguments.antt` follows `make_arguments` through the five
+list allocations and the final argument node. Each failed write returns
+the error and the parser at that write. Keyword-only defaults keep a
+slot for every keyword-only name. The proof of `empty_arguments` uses
+the same construction with empty parts and equal start and end.
+
 `linked/NodeText.antt` uses the same bounds and element proof for a
 node's complete range and for its start alone. The string parser's
 `token_start` and `token_end` instead index the token vector. Each

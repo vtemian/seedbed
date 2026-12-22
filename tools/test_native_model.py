@@ -2918,6 +2918,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.pair_defaults.ensures.model", proof)
         self.assertIn("way.new.ensures.value, way.value-is", proof)
 
+    def test_make_arguments_stops_after_each_failed_write(self):
+        original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(original)
+        native_actions.make_arguments(self.root, native_model.paths)
+        linked = self.source.read_text()
+        self.assertEqual(port_runtime.erase("parser/action", original).split(),
+                         port_runtime.erase("parser/action", linked).split())
+        self.assertIn("buildarguments.Make state.old state.new parts start end result", linked)
+        self.assertIn("buildarguments.Empty state.old state.new pos result", linked)
+        proof = self.lib.read_text()
+        labels = ("posonlyargs", "args", "defaults", "kwonlyargs", "kw_defaults", "")
+        for i, label in enumerate(labels):
+            suffix = f"-in_err-{label}" if label else ""
+            clause = f"make_arguments-returns{suffix}-clause-model known = "
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(body.count("known.borrow-add_"), min(i + 1, 5))
+            self.assertEqual("known.match-star_etc.branch" in body, i >= 3)
+            self.assertEqual("known.add_node.ensures.model" in body, not label)
+            self.assertEqual("known.end-state" in body, bool(label))
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()

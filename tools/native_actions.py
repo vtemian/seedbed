@@ -33,6 +33,67 @@ def allocations(fields, finish="known.finish_solid.ensures.model", initial="know
     return {f"-in_err-{label}": witness(label) for label, _ in fields} | {"": witness(None)}
 
 
+def argument_writes():
+    star = """((known.match-star_etc.value-field-0, known.match-star_etc.value-field-1,
+        known.match-star_etc.value-field-2, known.match-star_etc.value-field-3),
+      elim known.match-star_etc.branch [
+        | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is, (way.value-field-0-is,
+            grind only (way.pair_names-in-Some.ensures.model, way.deref-in-Some.ensures.value, way.value-field-1-is),
+            grind only (way.pair_optional_defaults.ensures.model, way.deref-in-Some-2.ensures.value, way.value-field-2-is),
+            way.value-field-3-is))
+        | inr way ↦ (None, way.in-None.is, (way.value-field-0-is,
+            grind only (way.new.ensures.value, way.value-field-1-is),
+            grind only (way.new-in-None.ensures.value, way.value-field-2-is), way.value-field-3-is))
+      ],"""
+
+    def extend(reader, result, index):
+        scan = f"known.pair_{reader}"
+        call = f"known.seq_extend-{result}"
+        return f"""({scan}.result, grind only ({scan}.ensures.model, known.deref-{index}.ensures.value),
+      {call}.result, grind only ({call}.ensures.model, known.deref-{index + 1}.ensures.value),"""
+
+    def witness(failed):
+        steps = []
+        for label, gather, borrow, deref in writes:
+            if gather:
+                steps.append(gather)
+            operation = "add_optional_list" if label == "kw_defaults" else "add_list"
+            call = f"known.{operation}-{label}"
+            variant = "err" if label == failed else "ok"
+            path = f"known.in_{variant}-{label}"
+            steps.append(f"""(known.borrow-{operation}{borrow}.new, {variant.title()} {path}.field-0,
+      grind only ({call}.ensures.model, known.deref{deref}.ensures.value, {path}.is),""")
+            if failed == label:
+                break
+        last = "(refl, known.end-state)" if failed else "known.add_node.ensures.model"
+        return "\n    ".join([*steps, last]) + ")" * len(steps)
+
+    writes = (
+        ("posonlyargs", "(known.split_slash-posonly.result, known.split_slash-posonly.ensures.model,", "", ""),
+        ("args", extend("names", "positional", 2), "-2", "-4"),
+        ("defaults", extend("defaults", "defaults", 5), "-3", "-7"),
+        ("kwonlyargs", star, "-4", "-8"),
+        ("kw_defaults", "", "", "-9"),
+    )
+    return {f"-in_err-{label}": witness(label) for label, *_ in writes} | {"": witness(None)}
+
+
+def make_arguments(target, paths):
+    signature = """pub(super) fn make_arguments(
+    state: &mut Parser,
+    parts: ArgumentParts,
+    start: usize,
+    end: usize,
+) -> Result<NodeId, ParseError>"""
+    facts = argument_writes()
+    paths(target, "parser/action", "make_arguments", signature, "BuildArguments", "Make", "make_arguments_model",
+          tuple(k for k in facts if k), ("state.old", "state.new", "parts", "start", "end"), evidence=facts)
+    signature = "pub(super) fn empty_arguments(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError>"
+    paths(target, "parser/action", "empty_arguments", signature, "BuildArguments", "Empty", "empty_arguments_model",
+          (), ("state.old", "state.new", "pos"), witnesses=("empty_parts.result", "empty_parts.ensures.model"),
+          evidence="known.make_arguments.ensures.model")
+
+
 def attach(target, paths):
     for name in ("if", "while"):
         signature = f"""fn finish_{name}(
