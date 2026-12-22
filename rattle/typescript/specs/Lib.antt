@@ -352,6 +352,7 @@ pub mod DecodeDriver
 pub mod Runs
 pub mod SpaceDriver
 pub mod CommentDriver
+pub mod SymbolDriver
 pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure
