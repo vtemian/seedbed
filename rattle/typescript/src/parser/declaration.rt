@@ -7,6 +7,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.MethodFields as bodyFields };
+ghost { use Rattle.seedbed_typescript.specs.ModifierFields as modifiers };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
@@ -308,6 +309,7 @@ struct ModifierFlags {
 #[total]
 fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnostic>
     ensures derivation { links.Summary member p.old p.new result }
+    ensures fields { modifiers.ResultFields 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {

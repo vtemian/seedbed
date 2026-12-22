@@ -142,6 +142,11 @@ has an opening brace, an ordered statement list and a closing brace at
 the declaration's end. Function expressions require the body. Substituting
 a module block for the body failed verification.
 
+[ModifierFields](specs/ModifierFields.antt) shows that the ordered
+keyword leaves and decorator subtrees determine all four flags returned
+by `scan_modifiers`. Treating a decorator as an async modifier broke
+the construction.
+
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.

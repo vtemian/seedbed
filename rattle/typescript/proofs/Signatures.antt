@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.MethodFields 256 as fields
+use Rattle.seedbed_typescript.specs.ModifierFields 256 as modifiers
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
@@ -214,6 +215,11 @@ pub parser-declaration-scan_modifiers-returns-clause-derivation :
     needs.parser-declaration-scan_modifiers-returns-clause-derivation-goal
 parser-declaration-scan_modifiers-returns-clause-derivation known =
     links.scanned {seen = known.loop-p.seen} {phase = known.loop-p.phase} (grind with_elements) (grind)
+
+pub parser-declaration-scan_modifiers-returns-clause-fields :
+    needs.parser-declaration-scan_modifiers-returns-clause-fields-goal
+parser-declaration-scan_modifiers-returns-clause-fields known =
+    modifiers.derive (parser-declaration-scan_modifiers-returns-clause-derivation known).1
 
 pub parser-declaration-decorator-returns-in_err-enter-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-enter-clause-derivation-goal
