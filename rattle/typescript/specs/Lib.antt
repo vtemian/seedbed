@@ -375,6 +375,8 @@ pub mod SimpleStatement
 pub mod BlockDriver
 pub mod StatementDriver
 pub mod PredictionDriver
+pub mod Routes
+pub mod DispatchDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

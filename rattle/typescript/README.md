@@ -2700,6 +2700,18 @@ broke the [block proof](specs/BlockDriver.antt). Adding identifiers to
 the fragment also failed verification. For general inputs, `Remaining`
 still requires an evaluator for the other statement starts.
 
+[PredictionDriver](specs/PredictionDriver.antt) constructs the variable,
+declaration and misplaced-statement decisions from any parser record.
+The loop over modifiers decreases a bound on the unscanned bytes whenever
+the next token is not EOF. Ignoring the line break after a restricted
+modifier broke the proof. [Routes](specs/Routes.antt) selects the next
+production, including the distinction between static and dynamic import
+and between `const enum` and variable declarations.
+[DispatchDriver](specs/DispatchDriver.antt) constructs the statement run
+given a run for that production with its state and root guarantees.
+Assigning the try-statement root to switch failed verification.
+Constructing all nine remaining production bodies is still necessary.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

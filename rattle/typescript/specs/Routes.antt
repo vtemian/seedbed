@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+mod Routes (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.DispatchAt cap use
+    Target, rule, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
+from Rattle.seedbed_typescript.specs.StatementEntry cap use
+    Misplaced, Import, Declaration, control
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use
+    Fixed, Dynamic, AlwaysDecl, ContextualDecl, Introduced, Ordinary, Declared
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Flow
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, jump as jump-kind
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Declaration as Predict
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.PredictionDriver use declaration, variables, head
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Grammar use Step
+
+abbrev pub Origin : Parser → Type 0
+Origin p =
+    let k = p.token.kind in
+    AlwaysDecl k ⊎ (ContextualDecl k × Predict p true) ⊎ (k ≡ 87 × Nth p 1 94)
+
+abbrev pub Route : Target → Parser → Type 0
+Route braced _ = ⊥
+Route flow p = Flow p.token.kind
+Route iteration p = p.token.kind ≡ 99
+Route selection p = p.token.kind ≡ 109
+Route handler p = p.token.kind ≡ 113
+Route jump p = JumpKind p.token.kind
+Route imported p = p.token.kind ≡ 102 × (n : ℕ) × Nth p 1 n × ¬ (Dynamic n)
+Route declared p = Origin p
+Route introduced p = Introduced p
+Route evaluated p = Ordinary p
+
+abbrev pub Category : Target → Parser → ℕ → Type 0
+Category braced _ k = k ≡ 242
+Category flow p k = k ≡ control p.token.kind
+Category iteration _ k = 249 ≤ k × k ≤ 251
+Category selection _ k = k ≡ 256
+Category handler _ k = k ≡ 259
+Category jump p k = k ≡ jump-kind p.token.kind
+Category imported _ k = Import k
+Category declared _ k = Declaration k
+Category introduced _ k = k ≡ 244
+Category evaluated _ k = (k ≡ 245) ⊎ (k ≡ 257)
+
+abbrev pub Body : Target → Parser → Type 0
+Body i p =
+    (b : Parser) × (r : Step) × Run (rule i p b r) × Done cap p b r × Declared (Category i p) p b r
+
+abbrev pub Selected : Parser → Type 0
+Selected p = (i : Target) × Route i p
+
+other : (p : Parser) → Misplaced p false → ¬ (Fixed p.token.kind) → Selected p
+other p ok variable =
+    let k = p.token.kind in
+    let x = nth p 1 in
+    let v = variables false p in
+    let d = declaration p in
+    let cases : (k ≡ 102 × ¬ (Dynamic x.0)) ⊎ AlwaysDecl k ⊎
+        (ContextualDecl k × d.0 ≡ true) ⊎ (k ≡ 87 × x.0 ≡ 94) ⊎
+        (¬ (k ≡ 87 × x.0 ≡ 94) × v.0 ≡ true) ⊎
+        (¬ (AlwaysDecl k) × (k ≡ 102 → Dynamic x.0) × ¬ (k ≡ 87 × x.0 ≡ 94) ×
+            v.0 ≡ false × (ContextualDecl k → d.0 ≡ false)) = grind in
+    elim cases [
+      | inl imp ↦ (imported, (imp.0, x.0, x.1, imp.1))
+      | inr (inl always) ↦ (declared, inl always)
+      | inr (inr (inl ctx)) ↦ (declared, inr (inl (ctx.0, rw ctx.1 at d.1)))
+      | inr (inr (inr (inl enumeration))) ↦ (declared, inr (inr (enumeration.0, rw enumeration.1 at x.1)))
+      | inr (inr (inr (inr (inl list)))) ↦
+          let yes-list = rw list.1 at v.1 in
+          (introduced, (ok, head cap yes-list, λ kw. (x.0, x.1, λ eq. list.0 (kw, eq)), yes-list))
+      | inr (inr (inr (inr (inr expr)))) ↦
+          (evaluated, (ok, variable, expr.0, λ imp. (x.0, x.1, expr.1 imp),
+              λ _. (λ kw. (x.0, x.1, λ eq. expr.2 (kw, eq)), rw expr.3 at v.1),
+              λ ctx. rw (expr.4 ctx) at d.1))
+    ]
+
+pub choose : (p : Parser) → Misplaced p false → ¬ (p.token.kind ≡ 19) → ¬ (p.token.kind ≡ 27) → Selected p
+choose p ok nonblock nonempty =
+    let cases : Fixed p.token.kind ⊎ ¬ (Fixed p.token.kind) = grind in
+    elim cases [
+      | inr h ↦ other p ok h
+      | inl (inl k) ↦ absurd (nonblock k)
+      | inl (inr (inl k)) ↦ absurd (nonempty k)
+      | inl (inr (inr (inl k))) ↦ (flow, k)
+      | inl (inr (inr (inr (inl k)))) ↦ (iteration, k)
+      | inl (inr (inr (inr (inr (inl k))))) ↦ (selection, k)
+      | inl (inr (inr (inr (inr (inr (inl k)))))) ↦ (handler, k)
+      | inl (inr (inr (inr (inr (inr (inr k)))))) ↦ (jump, k)
+    ]
