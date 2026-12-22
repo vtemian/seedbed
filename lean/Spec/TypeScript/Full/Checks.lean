@@ -8,10 +8,10 @@ def Node.documentationOnly (n : Node) : Option Span :=
   | .jSDocAllType | .jSDocUnknownType | .jSDocFunctionType | .jSDocVariadicType => some n.span
   | _ => none
 
-def Node.jsdocOperator (postfix : Bool) : Node → Option Span
+def Node.jsdocOperator (isPostfix : Bool) : Node → Option Span
   | .mk span .jSDocNullableType (.child _ (.flag post .nil)) _
   | .mk span .jSDocNonNullableType (.child _ (.flag post .nil)) _ =>
-    if post == postfix then some span else none
+    if post == isPostfix then some span else none
   | _ => none
 
 def dottedTypeArguments (src : Source) (mode : Mode) : Node → Option Span
