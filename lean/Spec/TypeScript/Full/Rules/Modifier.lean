@@ -31,13 +31,13 @@ def canFollowModifier (t : Token) : Bool :=
 def canFollowExport (t : Token) : Bool :=
   t.kind == .at || (t.kind != .star && t.kind != .kwAs && t.kind != .leftBrace && canFollowModifier t)
 
-private def following (test : Token → Bool) : Body .modifier Unit :=
+private def following {r} (test : Token → Bool) : Body r Unit :=
   .map (fun _ => ()) (.guard (fun _ t => test t) (.peek .normal))
 
-private def defaultPair (first second : TokenKind) : Body .modifier Unit :=
+private def defaultPair {r} (first second : TokenKind) : Body r Unit :=
   .map Prod.snd (.seq (tok first) (following fun t => !t.precedingLineBreak && t.kind == second))
 
-def defaultFollow : Body .modifier Unit :=
+def defaultFollow {r} : Body r Unit :=
   .choice (following fun t => t.kind == .kwClass || t.kind == .kwFunction ||
       t.kind == .kwInterface || t.kind == .at)
     (.choice (defaultPair .kwAbstract .kwClass) (defaultPair .kwAsync .kwFunction))
