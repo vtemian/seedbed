@@ -2408,6 +2408,24 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def lex_colon(target):
+    paths(target, "lexer/interpolated_string", "lex_colon",
+          "pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer)",
+          "Colon", "Checked", "colon_model", ("-else-field_context",),
+          ("source.now", "state.old", "state.new"), recursive=True, unit=True,
+          witnesses=("field_context-context.result", "field_context-context.ensures.model"),
+          evidence={
+              "-else-field_context": """(None, known.in-None.is, (
+        grind only known.emit.ensures.value, known.byte_at.result, known.byte_at.ensures.model,
+        known.with_equal-kind.result.0, known.with_equal-kind.result.1,
+        grind only known.with_equal-kind.ensures.value, grind only known.with_equal-kind.ensures.value,
+        grind default_tactic, known.emit.ensures.model))""",
+              "": """(Some known.in-Some.field-0, known.in-Some.is, (
+        known.borrow-emit-2.new, known.emit-2.ensures.model, known.with_part.result,
+        known.with_part.ensures.model, known.replace_top.ensures.model))""",
+          })
+
+
 def lex_exclamation(target):
     paths(target, "lexer/interpolated_string", "lex_exclamation",
           "pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
@@ -2575,7 +2593,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "OperatorTail", "Exclamation", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "FloatMark", "OperatorTail", "Colon", "Exclamation", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2732,6 +2750,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     comments(target)
     newlines(target)
     lex_exclamation(target)
+    lex_colon(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

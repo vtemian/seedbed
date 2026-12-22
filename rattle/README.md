@@ -1001,6 +1001,11 @@ or returns the scanner error with the original lexer state.
 `linked/Exclamation.antt` proves that `!=` always consumes both bytes.
 A lone `!` emits an exclamation token only with an active string
 context. Outside one it reports `UnexpectedByte` at the mark.
+`linked/Colon.antt` follows both paths through `lex_colon`. Outside
+an active replacement field, a following equals sign makes `:=` a
+single token. At field depth the lexer consumes only the colon and
+changes the top context to a format specification, leaving any equals
+sign for the next scan.
 
 `linked/ByteTests.antt` also checks all 256 entries of the identifier
 continuation table against the extracted lookup theorem.

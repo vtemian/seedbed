@@ -27,7 +27,7 @@ from std.Path use ap, refl, ◌∙◌, ◌≡◌
 abbrev Pair : Type 0
 Pair = Kind × Count
 
-abbrev pair : Coded Pair
+abbrev pub pair : Coded Pair
 pair = Prod-coded Kind ⦃cα = TokenKind-coded⦄ Count ⦃cβ = index_code⦄
 
 abbrev pub code : Coded (Maybe Pair)
