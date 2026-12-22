@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod GenericHeadDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use issue
+from Rattle.seedbed_typescript.specs.GenericRules cap use GenericStart, GenericStop, GenericPrefix,
+    GenericStep, TypeParameterHead, start-generic, add-modifier, invalid-generic, stalled-generic, generic-name
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.ModifierPrediction use with-const
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev pub Answer : Parser → Type 0
+Answer a = token.Answer cap TypeParameterHead a
+
+items : (n : ℕ) (a p : Parser) (seen : Bool) → GenericPrefix a p seen → Done cap a p (Ok tt) →
+    State p → length p.source.now < p.token.start + n → Answer a
+items zero _ _ _ _ _ cur bound = absurd (grind only (bound, cur.0.1, cur.0.2))
+items (suc n) a p seen pre done cur bound =
+    let modifier = with-const p in
+    let repeated = seen ≡ true × p.token.kind ≡ 126 in
+    let cases : ((modifier.0 ≡ false) ⊎ repeated) ⊎ (modifier.0 ≡ true × ¬ repeated) = grind only (bound) in
+    elim cases [
+      | inl stop ↦
+          let name = token.context cap p cur in
+          (name.0, name.1, generic-name pre
+              (elim stop [ | inl miss ↦ inl (rw miss at modifier.1) | inr twice ↦ inr twice ]) name.2,
+              frame.compose a p name.0 done name.3)
+      | inr hit ↦
+          let leaf = emit p.token.kind p in
+          let b = leaf.0 in
+          let step : GenericStep p seen b = (rw hit.0 at modifier.1, hit.1, leaf.1) in
+          let d = (frame.emit cap p.token.kind p b cur leaf.1).0 in
+          let full = frame.compose a p b done d in
+          let next = frame.state p b cur d in
+          let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (bound) in
+          elim progress [
+            | inl lt ↦
+                let static = flag ((seen ≡ true) ⊎ (p.token.kind ≡ 126)) (grind only (lt)) in
+                items n a b static.0 (add-modifier pre step static.1 lt) full next
+                    (grind only (bound, lt, d.0.0))
+            | inr stuck ↦
+                (b, Err (issue b.token 1128), stalled-generic pre step stuck refl,
+                    frame.compose a b b full (token.fail cap 1128 b next (grind only (stuck))))
+          ]
+    ]
+
+pub total : (a : Parser) → State a → Answer a
+total a cur =
+    let cases : GenericStart a ⊎ ¬ (GenericStart a) = grind in
+    elim cases [
+      | inl start ↦ items (suc (length a.source.now)) a a false (start-generic start)
+          (frame.unchanged cap a cur) cur (grind only (cur.0.1))
+      | inr bad ↦
+          let end : GenericStop a.token.kind ⊎ ¬ (GenericStop a.token.kind) = grind only (bad) in
+          elim end [
+            | inl stop ↦ (a, Err (issue a.token 1005),
+                invalid-generic bad (λ _. (refl, refl)) (λ miss. absurd (miss stop)),
+                token.fail cap 1005 a cur (grind only (bad)))
+            | inr other ↦ (a, Err (issue a.token 1139),
+                invalid-generic bad (λ hit. absurd (other hit)) (λ _. (refl, refl)),
+                token.fail cap 1139 a cur (grind only (bad)))
+          ]
+    ]
