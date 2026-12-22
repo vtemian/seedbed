@@ -24,6 +24,7 @@ import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
 import Spec.TypeScript.Full.Rules.Parameter
 import Spec.TypeScript.Full.Rules.Signature
+import Spec.TypeScript.Full.Rules.Statement
 import Spec.TypeScript.Full.Rules.Template
 import Spec.TypeScript.Full.Rules.Tuple
 import Spec.TypeScript.Full.Rules.TypeArguments
@@ -74,6 +75,13 @@ def grammar : Grammar Value
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
   | .type_member_terminator => some typeMemberTerminator
+  | .empty_statement => some emptyStatement
+  | .expression_statement => some expressionStatement
+  | .statement => some statement
+  | .statement_list_item => some statementListItem
+  | .statement_list => some statementList
+  | .block => some block
+  | .module_block => some moduleBlock
   | .declaration => some declaration
   | .type_alias_declaration => some typeAliasDeclaration
   | .type_alias_body => some typeAliasBody
@@ -258,12 +266,16 @@ def ranks : Ranks where
     | .assignment_expression => 17
     | .expression | .array_element | .argument => 18
     | .array_elements | .template_span | .tagged_template_span => 19
+    | .expression_statement => 19
+    | .statement => 20
+    | .statement_list_item => 21
+    | .statement_list => 22
     | _ => 0
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator | .type_member_terminator => false
-    | .array_elements | .property_list | .type_member_list => false
+    | .array_elements | .property_list | .type_member_list | .statement_list => false
     | _ => true
-  levels := 20
+  levels := 23
   bound := by intro r; cases r <;> decide
 
 theorem grammar_checked (r : Rule) : ranks.checked grammar r = true := by

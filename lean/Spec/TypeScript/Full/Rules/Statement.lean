@@ -1,0 +1,48 @@
+import Spec.TypeScript.Full.Rules.Declaration
+import Spec.TypeScript.Full.Rules.Expression
+
+namespace Spec.TypeScript.Full
+
+open Initial (Items tok)
+
+def emptyStatement : Body .empty_statement Node :=
+  .tag ⟨"semicolon", by decide⟩ (.mapWithContext (fun ctx t =>
+    Node.inContext ctx t.span .emptyStatement .nil) (tok .semicolon))
+
+def statementExpressionStart : Body .expression_statement Unit :=
+  let first : Body .expression_statement Token := .guard (fun _ t =>
+    t.kind != .leftBrace && t.kind != .kwFunction && t.kind != .kwClass && t.kind != .at) (.peek .normal)
+  .map (fun _ => ()) (.seq first (.seq expressionStart (.negative (.seq referenceToken (tok .colon)))))
+
+def expressionStatement : Body .expression_statement Node :=
+  .tag ⟨"value", by decide⟩ (.mapWithContext (fun ctx (_, expr, stop) =>
+    Node.inContext ctx ⟨expr.span.start, stop⟩ .expressionStatement (.child expr .nil))
+    (.seq statementExpressionStart
+      (.seq (.within .allowIn (.ref .expression)) (checkedStop (.ref .terminator)))))
+
+def statement : Body .statement Node :=
+  .choice (.tag ⟨"empty", by decide⟩ (.ref .empty_statement))
+    (.choice (.tag ⟨"block", by decide⟩ (.ref .block))
+      (.choice (.tag ⟨"declaration", by decide⟩ (.ref .declaration))
+        (.tag ⟨"expression", by decide⟩ (.ref .expression_statement))))
+
+def statementListItem : Body .statement_list_item Node :=
+  .tag ⟨"statement", by decide⟩ (.ref .statement)
+
+def statementList : Body .statement_list (Items Node) :=
+  .tag ⟨"items", by decide⟩ (.map (fun (start, items, stop) => ⟨⟨start, stop⟩, items, false⟩)
+    (.seq .here (.seq (.many (.ref .statement_list_item)) .here)))
+
+def block : Body .block Node :=
+  let body : Body .block (Initial.Enclosed (Token × Items Node)) :=
+    .delimited (tok .leftBrace) (.seq (.peek .normal) (.ref .statement_list)) (requiredRight .rightBrace)
+  .tag ⟨"braces", by decide⟩ (.mapWithContext (fun ctx (e, _) =>
+    Node.inContext ctx e.span .block (.many e.value.2 (.flag e.value.1.precedingLineBreak .nil)))
+    (.seq body (.validate (fun _ t => if t.kind == .equal then some t.span.start else none) (.peek .normal))))
+
+def moduleBlock : Body .module_block Node :=
+  .tag ⟨"braces", by decide⟩ (.mapWithContext (fun ctx e =>
+    Node.inContext ctx e.span .moduleBlock (.many e.value .nil))
+    (.delimited (tok .leftBrace) (.ref .statement_list) (requiredRight .rightBrace)))
+
+end Spec.TypeScript.Full

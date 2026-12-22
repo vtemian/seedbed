@@ -103,6 +103,7 @@ full/primary_expression.group
 full/primary_expression.name
 full/shift.operand
 full/shift.right
+full/statement.expression
 full/type_arguments.list
 full/type_parameter.plain
 full/type_parameters.list
