@@ -42,6 +42,7 @@ pub mod StatementSteps
 pub mod FlowSteps
 pub mod NamespaceRules
 pub mod Statements
+pub mod FileRules
 pub mod File
 pub mod FileProof
 pub mod VerdictProof
@@ -276,4 +277,5 @@ pub mod OperandReplay
 pub mod SeparatedReplay
 pub mod UnionReplay
 pub mod RunReplay
+pub mod FileReplay
 pub mod Induction

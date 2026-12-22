@@ -827,6 +827,11 @@ and new member relations to have different call lists. Removing the rejected mem
 and then to unions. It transports both type entry and constraint bodies through function probes,
 call signatures and conditional types. Removing the failed false branch broke the conditional proof.
 
+[FileReplay](specs/FileReplay.antt) transports a complete file across budgets, including an error
+after a successful prefix, a stalled statement, a pending lexical diagnostic and rejection by the tree
+check. An ordinary output implies the underlying parse did not exhaust its budget. Changing the code
+protected from pending lexical errors from 2321 to 1005 broke that implication.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err, inl, inr, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked
+from Rattle.seedbed_typescript.specs.File use Output, Report
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+from Rattle.seedbed_typescript.specs.RunReplay use run
+
+prefix : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → Prefix lo a p → Prefix hi a p
+prefix _ empty = empty
+prefix h (snoc pre item lt) = snoc (prefix h pre) (item.0, run h item.1 tt) lt
+
+pub file : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → File lo a b r → File hi a b r
+file {r = Ok _} h _ (p, pre, end) = (p, prefix h pre, end)
+file {r = Err _} h clear (p, pre, (test, inl d)) = (p, prefix h pre, (test, inl (run h d clear)))
+file {r = Err _} h _ (p, pre, (test, inr d)) =
+    (p, prefix h pre, (test, inr ((d.0.0, run h d.0.1 tt), d.1, d.2)))
+
+ordinary : {b : Parser} {r : Step} {out : Output} → Report b r out → Clear out → Clear r
+ordinary {r = Ok _} _ _ = tt
+ordinary {r = Err e} answer clear = λ limit.
+    refusal {e = e} clear (grind only (answer, limit)) limit
+
+pub parse : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    lo ≤ hi → Clear out → Parse lo s tsx out → Parse hi s tsx out
+parse h clear (a, b, r, origin, d, report) =
+    (a, b, r, origin, file h (ordinary {b = b} {r = r} report clear) d, report)
+
+pub checked : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    lo ≤ hi → Clear out → Checked lo s tsx out → Checked hi s tsx out
+checked h clear (Err e, d, answer) = (Err e, parse h (refusal {e = e} clear answer) d, answer)
+checked h _ (Ok nodes, d, answer) = (Ok nodes, parse h tt d, answer)
