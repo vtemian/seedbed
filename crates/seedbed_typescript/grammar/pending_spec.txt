@@ -1,5 +1,3 @@
-class_private.duplicate
-class_private.static_instance
 decorator_check.export_sides
 decorator_check.expression
 decorator_check.overload
@@ -12,16 +10,6 @@ field_check.definite_type
 field_check.interface_initializer
 field_check.optional_accessor
 field_check.type_initializer
-heritage_check.empty
-heritage_check.extends_name
-heritage_check.implements_name
-heritage_check.interface_implements
-heritage_check.invalid_import
-heritage_check.late_extends
-heritage_check.multiple_bases
-heritage_check.repeat_extends
-heritage_check.repeat_implements
-heritage_check.trailing_comma
 modifier_check.abstract_owner
 modifier_check.async_ambient
 modifier_check.async_owner

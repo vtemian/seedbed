@@ -16,10 +16,14 @@ import { receiverCases } from './cases_receiver.mjs'
 import { suspensionCases } from './cases_suspension.mjs'
 import { accessorCases } from './cases_accessor.mjs'
 import { methodCases } from './cases_method.mjs'
+import { heritageCases } from './cases_heritage.mjs'
+import { privateCases } from './cases_private.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...privateCases,
+  ...heritageCases,
   ...methodCases,
   ...accessorCases,
   ...suspensionCases,
