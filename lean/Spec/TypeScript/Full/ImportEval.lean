@@ -4,8 +4,7 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
-  {node : Node} {tr : Derivation}
+variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat} {node : Node} {tr : Derivation}
 
 def Node.importParts : Node → Option (Option Node × Node × Option Node)
   | .mk _ .importDeclaration fields _ =>
@@ -35,8 +34,7 @@ theorem importPart_hit {label : Alternative .import_declaration}
     ∃ kw clause source attrs q p term first middle last,
       scan src pos .normal ctx.mode = .ok kw ∧ kw.kind = .kwImport ∧
       eval src call ctx kw.span.stop head = .hit (clause, source) q first ∧
-      eval src call ctx q (opt (r := .import_declaration) (attachedAttributes true)) =
-        .hit attrs p middle ∧
+      eval src call ctx q (opt (r := .import_declaration) (attachedAttributes true)) = .hit attrs p middle ∧
       call .terminator ctx p = .hit term stop last ∧
       node.span = ⟨kw.span.start, stop⟩ ∧ node.importParts = some (clause, source, attrs) ∧
       node.children = clause.toList ++ (source :: attrs.toList) ∧
@@ -73,17 +71,18 @@ theorem importEqualsPart_hit {label : Alternative .import_equals_declaration} {t
   obtain ⟨_, _, _, hk, ht, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨hs, kind, rfl, rfl⟩ := staticImportKeyword_hit strict hk
   obtain ⟨q, phase, _, hphase, hn, rfl⟩ := eval_seq_hit.mp ht
-  obtain ⟨_, _, _, hi, hr, rfl⟩ := eval_seq_hit.mp hn
+  obtain ⟨after, _, _, hi, hr, rfl⟩ := eval_seq_hit.mp hn
   obtain ⟨⟨name, ⟨⟩⟩, pair, rfl⟩ := eval_map_hit.mp hi
-  obtain ⟨p, first, _, binding, guardHit, rfl⟩ := eval_seq_hit.mp pair
-  rw [eval_negative] at guardHit
+  obtain ⟨p, first, extra, binding, guardHit, rfl⟩ := eval_seq_hit.mp pair
+  obtain ⟨rfl, rfl⟩ : after = p ∧ extra = {} := by
+    rw [eval_negative] at guardHit
+    simp only [negativeReply] at guardHit
+    split at guardHit <;> grind
   obtain ⟨_, _, _, he, hb, rfl⟩ := eval_seq_hit.mp hr
   obtain ⟨equal, token, rfl, rfl⟩ := requiredRight_hit he
   obtain ⟨s, middle, last, reference, hend, rfl⟩ := eval_seq_hit.mp hb
   obtain ⟨rfl, term, ending⟩ := checkedStop_hit strict hend
-  simp only [negativeReply] at guardHit
-  split at guardHit <;> try contradiction
-  all_goals cases guardHit; exact ⟨kw, name, eq, target, q, p, s, term, phase, first, middle, last,
+  exact ⟨kw, name, eq, target, q, _, s, term, phase, first, middle, last,
     hs, kind, hphase, binding, equal, token, reference, ending, rfl, rfl, by simp [Derivation.append]⟩
 
 end Spec.TypeScript.Full
