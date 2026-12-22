@@ -36,6 +36,26 @@ answer exactly when the parser returns a tree or a diagnostic other than 2321.
 Equality holds unconditionally if the sufficient budget fits in 256.
 In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
 
+The [rule budget theorem](specs/ProductionBudget.antt) covers all 54
+constructors of the recursive grammar. For a complete call, it constructs
+an ordinary answer from the initial parser state and rule arguments.
+The supplied output slots in the goal pattern are ignored. The result
+includes the final parser state and the return value. Both stay unique
+at every limit from `depth + 7 + 8 * length(source)` upwards. The two
+binary outcomes use one precedence rule. The proof requires a valid
+cursor, no outstanding depth error and the [entry conditions](specs/ProductionBudget.antt)
+shown for the rule. These include the opening token of a template, the
+head of a variable declaration and the starting mark of a control statement.
+
+Six intermediate cases describe prefixes. These are comma sequences,
+binding items, selected binding elements, switch cases, a switch clause
+and a block prefix. For each ordinary prefix run the proof gives the
+same run and its [prefix contract](specs/ObligationsAt.antt) at every
+larger limit. It does not choose a unique stopping point for a prefix.
+Allowing one less unit in the common entry condition broke the proof of
+`ready`. This checks the derivation of the bound, without claiming it is
+minimal.
+
 The [checked-file theorem](specs/CheckedFile.antt) is the `verified`
 postcondition of [parse_checked](src/check.rt). It combines the unique
 raw tokenization and initial selection with exact grammar agreement,
