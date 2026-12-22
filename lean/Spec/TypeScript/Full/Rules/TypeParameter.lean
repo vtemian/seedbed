@@ -35,7 +35,7 @@ def parameterModifiers : Body .type_parameter (Items Node) :=
   let name : Body .type_parameter Token := .validate (fun ctx t =>
     if typeParameterName ctx t then none else some t.span.start) (.peek .normal)
   .tag ⟨"modifiers", by decide⟩ (.map (fun (_, mods, _) => mods)
-    (.seq lead (.seq (.ref .modifier_list) name)))
+    (.seq lead (.seq (.within .typeParameterModifiers (.ref .modifier_list)) name)))
 
 def Node.typeParam (ctx : Initial.Context) (mods : Option (Items Node)) (name : Node)
     (bound : Option (Sum Node Node)) (fallback : Option Node) (stop : Nat) : Node :=

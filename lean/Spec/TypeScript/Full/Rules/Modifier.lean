@@ -47,7 +47,12 @@ def exportFollow : Body .modifier Unit :=
     (.choice (.map Prod.snd (.seq (tok .kwType) (following canFollowExport)))
       (following fun t => t.kind != .kwDefault && t.kind != .kwType && canFollowExport t))
 
+def constFollows (ctx : Initial.Context) (t : Token) : Bool :=
+  if ctx.flags.permitConstModifier then !t.precedingLineBreak && canFollowModifier t
+  else t.kind == .kwEnum
+
 def modifierFollow : TokenKind → Body .modifier Unit
+  | .kwConst => .map (fun _ => ()) (.guard constFollows (.peek .normal))
   | .kwDefault => defaultFollow
   | .kwExport => exportFollow
   | .kwStatic => following canFollowModifier

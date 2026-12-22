@@ -114,7 +114,7 @@ theorem parameterModifiers_hit {mods : Items Node}
     (hit : eval src call ctx pos parameterModifiers = .hit mods stop tr) :
     ∃ lead name inner, scan src pos .normal ctx.mode = .ok lead ∧
       (lead.kind == .kwIn || lead.kind == .kwConst || typeParameterName ctx lead) = true ∧
-      call .modifier_list ctx pos = .hit mods stop inner ∧
+      call .modifier_list (ctx.enter .typeParameterModifiers) pos = .hit mods stop inner ∧
       scan src stop .normal ctx.mode = .ok name ∧ typeParameterName ctx name = true ∧
       tr = ⟨inner.tokens, ⟨.type_parameter, "modifiers", pos, stop⟩ :: inner.marks⟩ := by
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit

@@ -69,4 +69,32 @@ theorem modifier_static_iff {t : Token} (hs : scan src pos .normal ctx.mode = .o
   rw [hk]
   exact static leaf hm
 
+theorem constFollow_result {t : Token} (hs : scan src pos .normal ctx.mode = .ok t) :
+    eval src call ctx pos (.look (modifierFollow .kwConst)) =
+      if constFollows ctx t then .hit () pos {} else .fail .miss := by
+  cases h : constFollows ctx t <;> simp [modifierFollow, eval, hs, h, Failure.speculate]
+
+theorem constModifier_hit (hit : eval src call ctx pos modifier = .hit value stop tr)
+    (kind : value.kind = .constKeyword) :
+    ∃ t next, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .kwConst ∧
+      stop = t.span.stop ∧ scan src stop .normal ctx.mode = .ok next ∧
+      (ctx.flags.permitConstModifier = false → next.kind = .kwEnum) ∧
+      (ctx.flags.permitConstModifier = true →
+        next.precedingLineBreak = false ∧ canFollowModifier next = true) := by
+  have keyword : ∀ leaf ∈ modifierKeywords ++ [staticModifier],
+      leaf.kind = .constKeyword → leaf.token = .kwConst := by decide +kernel
+  obtain ⟨t, leaf, hs, hm, hk, _, hg, he⟩ := modifier_match hit
+  cases he
+  have token := hk.trans (keyword leaf hm kind)
+  rw [token] at hg
+  cases hn : scan src t.span.stop .normal ctx.mode with
+  | error => simp [modifierFollow, eval, hn, Failure.speculate] at hg
+  | ok next =>
+    rw [constFollow_result hn] at hg
+    split at hg
+    next ok =>
+      refine ⟨t, next, hs, token, rfl, rfl, ?_⟩
+      cases hp : ctx.flags.permitConstModifier <;> simpa [constFollows, hp] using ok
+    · contradiction
+
 end Spec.TypeScript.Full

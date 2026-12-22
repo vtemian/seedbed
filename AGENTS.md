@@ -1151,7 +1151,12 @@ In `@d?.[x] y: T` the optional access belongs to the decorator. In
 `@(d[x])` the parentheses clear decorator context for the inner expression.
 Call arguments also clear that context.
 
-`Full.modifier` reads one of the fifteen keywords with `const` enabled.
+`Full.modifier` reads one of fifteen keywords. By default `const` is a
+modifier only before `enum`, even across a line break. In `export const x = 1`
+the modifier list ends at `export`. The `.typeParameterModifiers` scope
+instead uses the same lookahead as `readonly`, so `<const T>` accepts
+`const` as a modifier only when `T` is on the same line. This scope ends
+before the name and constraint.
 Check the following tokens before reporting an escaped modifier. The
 spelling `o\u0075t` can name a parameter by itself. Before `T` it acts as
 a modifier and gets TS1260. Most modifiers require a same-line follower.

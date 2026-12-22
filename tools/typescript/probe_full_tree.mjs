@@ -1267,21 +1267,38 @@ for (const kind of modifierKinds) {
     for (const escaped of [false, true]) missingModifiers.add([ts.tokenToString(kind), ext, active, escaped].join('/'))
   }
 }
-for (const { name, text, tree, trace, marks, code, start, error } of modifiers) {
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  for (const label of ['enum', 'newline', 'escaped', 'variable', 'destructuring']) missingModifiers.add(label + '/' + ext)
+}
+for (const { name, text, tree, trace, marks, code, start, error, miss } of modifiers) {
   const file = parse(name, text)
   const view = sourceView(file)
   const [outer] = file.statements
+  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  assert.equal(!!miss, ts.isVariableStatement(outer), text)
+  if (miss) {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(outer.modifiers.map(m => m.kind), [k.ExportKeyword], text)
+    const token = outer.declarationList.getFirstToken(file)
+    assert.deepEqual([token.kind, token.pos], [k.ConstKeyword, outer.modifiers[0].end], text)
+    const binding = outer.declarationList.declarations[0].name
+    missingModifiers.delete((ts.isIdentifier(binding) ? 'variable/' : 'destructuring/') + ext)
+    continue
+  }
   const active = ts.isFunctionDeclaration(outer)
-  const alias = active ? outer.body.statements[0] : outer
-  assert.ok(ts.isTypeAliasDeclaration(alias), text)
-  const [first, modifier] = alias.typeParameters[0].modifiers
-  assert.deepEqual([first.kind, first.end], [k.OutKeyword, modifier.pos], text)
+  const owner = active ? outer.body.statements[0] : outer
+  const isEnum = ts.isEnumDeclaration(owner)
+  assert.ok(isEnum || ts.isTypeAliasDeclaration(owner), text)
+  const [first, modifier] = isEnum ? owner.modifiers : owner.typeParameters[0].modifiers
+  assert.deepEqual([first.kind, first.end], [isEnum ? k.ExportKeyword : k.OutKeyword, modifier.pos], text)
   assert.ok(ts.isModifierKind(modifier.kind), text)
   const word = ts.tokenToString(modifier.kind)
-  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
   const escaped = view.raw(modifier).includes('\\')
   assert.equal(escaped, !!code, text)
-  missingModifiers.delete([word, ext, active, escaped].join('/'))
+  if (isEnum) {
+    assert.equal(modifier.kind, k.ConstKeyword, text)
+    missingModifiers.delete((escaped ? 'escaped/' : text.includes('\n') ? 'newline/' : 'enum/') + ext)
+  } else missingModifiers.delete([word, ext, active, escaped].join('/'))
   if (code) {
     assert.equal(code, 1260, text)
     assert.equal(file.parseDiagnostics.length, 1, text)
@@ -1289,7 +1306,7 @@ for (const { name, text, tree, trace, marks, code, start, error } of modifiers) 
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
-  assert.equal(modifier.flags, alias.flags, text)
+  assert.equal(modifier.flags, owner.flags, text)
   assert.deepEqual(projectFull(file, layouts, modifier), tree, text)
   compareTrace(file, trace, modifier)
   assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)

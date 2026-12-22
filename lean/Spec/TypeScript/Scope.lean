@@ -8,7 +8,7 @@ inductive FunctionKind where
 
 inductive Scope where
   | parameters (kind : FunctionKind)
-  | parameterModifiers | parameterBinding
+  | parameterModifiers | parameterBinding | typeParameterModifiers
   | functionBody (kind : FunctionKind)
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
@@ -27,6 +27,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .parameters kind => { f.signature kind with parameterOuterAwait := f.awaitContext }
   | .parameterModifiers => { f with awaitContext := f.parameterOuterAwait }
   | .parameterBinding => { f with topLevel := false }
+  | .typeParameterModifiers => { f with permitConstModifier := true }
   | .functionBody kind =>
     { f.signature kind with topLevel := false, allowReturn := true, decorator := false }
   | .conciseArrow isAsync =>

@@ -829,7 +829,19 @@ private def modifierCases : IO (Array Json) := do
       for (input, tail, code) in tests do
         let name := s!"modifier{cases.size}.{ext}"
         cases := cases.push (← markedCase name before input (tail ++ after) code fun src =>
-          Initial.run grammar src (ranks.fuel src) .modifier ctx)
+          Initial.run grammar src (ranks.fuel src) .modifier (ctx.enter .typeParameterModifiers))
+    let before := "export"
+    let read := fun src => Initial.run grammar src (ranks.fuel src) .modifier root
+    for (word, gap, code) in [("const", " ", 0), ("const", "\n", 0), ("const", " /*🍐\n*/ ", 0),
+        ("c\\u006fnst", " ", 1260), ("\\u{63}onst", " /*π*/ ", 1260)] do
+      let name := s!"modifier{cases.size}.{ext}"
+      cases := cases.push (← markedCase name before word (gap ++ "enum E { A }") code read)
+    for tail in [" x = 1;", " [x] = xs;", " /*π*/ {x} = obj;"] do
+      let name := s!"modifier{cases.size}.{ext}"
+      let text := before ++ " /*🍐*/ const" ++ tail
+      let .fail .miss := read (Spec.Lexical.utf8_text text) before.toUTF8.size
+        | throw (IO.userError s!"Unexpected modifier in {text}")
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("miss", .bool true)])
   return cases
 
 private def delimitedCase (name before input after : String) (code : Nat)

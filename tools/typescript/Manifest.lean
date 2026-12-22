@@ -33,6 +33,7 @@ private def scopeLabel : Scope → String
   | .parameters kind => "parameters" ++ functionSuffix kind
   | .parameterModifiers => "parameterModifiers"
   | .parameterBinding => "parameterBinding"
+  | .typeParameterModifiers => "typeParameterModifiers"
   | .functionBody kind => "functionBody" ++ functionSuffix kind
   | .conciseArrow false => "conciseArrowSync"
   | .conciseArrow true => "conciseArrowAsync"
