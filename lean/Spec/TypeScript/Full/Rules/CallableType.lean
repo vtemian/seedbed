@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.Rules.Callable
 import Spec.TypeScript.Full.Rules.TypePredicate
+import Spec.TypeScript.Full.Traversal
 
 namespace Spec.TypeScript.Full
 
@@ -42,11 +43,15 @@ def constructorType : Body .constructor_type Node :=
   .choice (constructorPart ⟨"new", by decide⟩ (.map (fun _ => none) .here))
     (constructorPart ⟨"abstract", by decide⟩ abstractModifier)
 
+def completeParameterName (ctx : Initial.Context) (name : Node) : Bool :=
+  !ctx.flags.typeProbe || name.preorder.all fun n =>
+    n.kind != .identifier || n.span.start != n.span.stop
+
 def functionParameterStart : Body .function_type Token :=
   let immediate : Body .function_type Token := .guard (fun _ t =>
     t.kind == .rightParen || t.kind == .ellipsis) (.peek .normal)
   let name : Body .function_type Unit := .choice (.map (fun _ => ()) (tok .kwThis))
-    (.map (fun _ => ()) (.ref .binding_name))
+    (.map (fun _ => ()) (.guard completeParameterName (.ref .binding_name)))
   let suffix : Body .function_type Token := .guard (fun _ t =>
     t.kind == .colon || t.kind == .comma || t.kind == .question || t.kind == .equal) (.peek .normal)
   let arrow : Body .function_type Token := .map Prod.snd (.seq (tok .rightParen) (tok .arrow))

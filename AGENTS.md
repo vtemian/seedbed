@@ -1100,6 +1100,16 @@ whether the combination is legal. When an initializer is missing,
 the error points past trivia at the next token, as in `x = /* */ )`.
 Parameter modifiers and decorators remain pending.
 
+During type argument lookahead an initializer can have a missing expression
+before a comma or closing `)`, `]` or `}`. The inserted identifier has
+zero width just after `=`. A greater-than token can belong to a comparison
+inside the initializer, so it stays with the expression parser.
+In `f<new ([x=])=>T>(x)` the constructor already requires parameters and
+strict replay reports TS1109 at `]`. In `f<([x=])=>T>(x)` the parser must
+first decide whether the pattern starts a function type. During this
+lookahead `completeParameterName` rejects a binding tree containing a
+zero-width identifier. The generic call probe then fails.
+
 `Full.parameterList` takes the function's parameter context from its caller.
 The outer span includes both parentheses. The inner span starts after the
 opening parenthesis and ends before trivia on the closing one. In `( /* */ )`

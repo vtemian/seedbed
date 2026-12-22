@@ -58,6 +58,23 @@ example : (match formal "this: )", probeFormal "this: )" with
       tr.marks.contains ⟨.annotation, "colon", 4, 5⟩
     | _, _ => false) = true := by decide +kernel
 
+example : (match formal "x= /* */ )", probeFormal "x= /* */ )" with
+    | .fail (.syntaxError 9), .hit n 2 tr =>
+      n.span == ⟨0, 2⟩ && n.children.map Node.kind == [.identifier, .identifier] &&
+      n.children.map Node.span == [⟨0, 1⟩, ⟨2, 2⟩] &&
+      tr.tokens.map Token.kind == [.identifier, .equal] &&
+      tr.marks.contains ⟨.initializer, "equal", 1, 2⟩ &&
+      tr.marks.contains ⟨.parameter, "default", 1, 2⟩
+    | _, _ => false) = true := by decide +kernel
+
+private def arguments (text : String) : Initial.Reply Delimited :=
+  let src := Initial.ascii text
+  Initial.eval src (Initial.run grammar src 60) (.root .tsx) 1 (expressionArguments (r := .left_hand_side))
+
+example : (match arguments "f<([x=])=>T>(x)", arguments "f<new ([x=])=>T>(x)" with
+    | .fail .miss, .fail (.syntaxError 10) => true
+    | _, _ => false) = true := by decide +kernel
+
 private def formals (text : String) : Initial.Reply Delimited :=
   Initial.run grammar (Initial.ascii text) 40 .parameter_list
     ((Initial.Context.root .tsx).enter (.parameters .ordinary)) 0

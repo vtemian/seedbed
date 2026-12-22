@@ -152,7 +152,7 @@ for_separator.explicit	ts,tsx	19	full	normal.semicolon
 fraction.digits	ts,tsx	9	lexical	-
 fraction.dot	ts,tsx	9	lexical	-
 function_type.generic	ts,tsx	48	full	type_parameters,cut:guard:normal.peek,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
-function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:normal.kwThis,look:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
+function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:normal.kwThis,look:guard:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
 hex_escape.two_digits	ts,tsx	10	lexical	-
 hex_integer.prefix	ts,tsx	9	lexical	-
 identifier_name.sequence	ts,tsx	8	lexical	-
@@ -167,7 +167,7 @@ import_head.angle	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 import_head.arguments	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 infer_type.constraint	ts,tsx	46	full	guard:look:guard:normal.kwExtends,guard:look:scope(typeProbe):guard:typeDelimiter.peek,guard:look:scope(typeProbe):scope(conditionalBound):type,guard:look:normal.question,validate:normal.kwExtends,cut:guard:typeDelimiter.peek,cut:scope(conditionalBound):type,guard:normal.peek
 infer_type.parameter	ts,tsx	46	full	validate:normal.kwInfer,cut:validate:normal.peek,cut:identifier_reference,cut:private_name
-initializer.equal	ts,tsx	24	full	normal.equal,cut:assignment_expression,cut:validate:normal.peek
+initializer.equal	ts,tsx	24	full	normal.equal,cut:guard:normal.peek,cut:assignment_expression,cut:validate:normal.peek
 intersection_type.first	ts,tsx	46	full	type_operator
 intersection_type.leading	ts,tsx	46	full	normal.ampersand,cut:validate:function_type,cut:validate:constructor_type,cut:guard:typeDelimiter.peek,cut:type_operator
 intersection_type.more	ts,tsx	46	full	many:normal.ampersand,many:cut:validate:function_type,many:cut:validate:constructor_type,many:cut:guard:typeDelimiter.peek,many:cut:type_operator

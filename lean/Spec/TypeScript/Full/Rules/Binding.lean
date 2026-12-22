@@ -16,9 +16,19 @@ def Node.binding (ctx : Initial.Context) (dots key : Option Node) (name : Node) 
 def restBinding : Body .rest_binding Node :=
   .tag ⟨"dots", by decide⟩ (tokenNode .ellipsis .dotDotDotToken .nil)
 
+def missingInitializer : Body .initializer Node :=
+  let probe : Body .initializer Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  let boundary : Body .initializer Token := .guard (fun _ t => t.kind == .comma ||
+    t.kind == .rightParen || t.kind == .rightBracket || t.kind == .rightBrace) (.peek .normal)
+  .map (fun (ctx, pos, _) => Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil))
+    (.seq probe (.seq .here boundary))
+
+def initializerTarget : Body .initializer Node :=
+  .choice missingInitializer (.choice (.ref .assignment_expression) missingExpression)
+
 def initializer : Body .initializer Node :=
   .tag ⟨"equal", by decide⟩ (.map Prod.snd
-    (.seq (tok .equal) (.cut (.choice (.ref .assignment_expression) missingExpression))))
+    (.seq (tok .equal) (.cut initializerTarget)))
 
 def bindingName : Body .binding_name Node :=
   .choice (.tag ⟨"identifier", by decide⟩ (.ref .binding_identifier))

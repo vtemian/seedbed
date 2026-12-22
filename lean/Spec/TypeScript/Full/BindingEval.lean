@@ -1,5 +1,4 @@
-import Spec.TypeScript.Full.Rules.Binding
-import Spec.TypeScript.Full.Traversal
+import Spec.TypeScript.Full.CallEval
 
 namespace Spec.TypeScript.Full
 
@@ -34,5 +33,49 @@ theorem Node.binding_children :
     (binding ctx dots key name init).children =
       dots.toList ++ key.toList ++ (name :: init.toList) := by
   simp [binding, inContext, children, Fields.children]
+
+open Initial
+
+variable {src : Source} {call : Call Value} {pos stop : Nat} {value : Node} {tr : Derivation}
+
+theorem initializerTarget_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos initializerTarget =
+      choiceReply (call .assignment_expression ctx pos)
+        (eval src call ctx pos (missingExpression (r := .initializer))) := by
+  rw [initializerTarget, eval_choice, eval_choice, eval_ref]
+  simp [missingInitializer, eval, strict, choiceReply]
+
+theorem initializerTarget_hit (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos initializerTarget = .hit value stop tr ↔
+      call .assignment_expression ctx pos = .hit value stop tr := by
+  rw [initializerTarget_strict strict]
+  cases call .assignment_expression ctx pos with
+  | hit => rfl
+  | fail why =>
+    cases why <;> simp [choiceReply, missingExpression, eval_validate_hit]
+
+theorem initializerTarget_probe (probe : ctx.flags.typeProbe = true) :
+    eval src call ctx pos initializerTarget =
+      match scan src pos .normal ctx.mode with
+      | .error d => .fail (.lexical d)
+      | .ok t =>
+        if t.kind ∈ [TokenKind.comma, .rightParen, .rightBracket, .rightBrace] then
+          .hit (Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)) pos {}
+        else choiceReply (call .assignment_expression ctx pos)
+          (eval src call ctx pos (missingExpression (r := .initializer))) := by
+  rw [initializerTarget, eval_choice, eval_choice, eval_ref]
+  cases hs : scan src pos .normal ctx.mode with
+  | error => simp [missingInitializer, eval, probe, hs, choiceReply]
+  | ok t =>
+    simp [missingInitializer, eval, probe, hs, Derivation.append, or_assoc]
+    symm
+    split <;> rfl
+
+theorem completeParameterName_iff :
+    completeParameterName ctx name = true ↔
+      (ctx.flags.typeProbe = true → ∀ n ∈ name.preorder,
+        n.kind = .identifier → n.span.start ≠ n.span.stop) := by
+  cases h : ctx.flags.typeProbe <;> simp [completeParameterName, h]
+  grind
 
 end Spec.TypeScript.Full
