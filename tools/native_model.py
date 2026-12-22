@@ -1236,6 +1236,13 @@ def simple_raw(target):
           witnesses=("cannot_start_expression.result", "cannot_start_expression.ensures.model"))
 
 
+def simple_stmt(target):
+    evidence = depth_evidence("memoized", "(known.memoized.ensures.model, known.memoized.ensures.fresh)")
+    paths(target, "parser/statement", "parse_simple_stmt", pattern_signature("parse_simple_stmt"),
+          "PassNode", "Parse", "parse_simple_model", ("-in_err-budget",), MEMO_ARGS[:-1],
+          recursive=True, evidence=evidence)
+
+
 def lookahead_rules(target):
     for module, name, item, model, proof, branches in (
         ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
@@ -1448,11 +1455,12 @@ def choice_evidence(first, fallback, proof=None, *, occurrence=1):
     }
 
 
-def depth_evidence(child):
+def depth_evidence(child, proof=None):
+    checked = proof or f"known.{child}.ensures.model"
     return {
         "-in_err-budget": "(grind default_tactic)",
         "": f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0,
-        grind default_tactic, known.{child}.ensures.model))""",
+        grind default_tactic, {checked}))""",
     }
 
 
@@ -1977,7 +1985,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
-               "SimpleKeyword", "SingleNode", "Constants", "SoftWords",
+               "SimpleKeyword", "PassNode", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2033,6 +2041,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     keyword_statement(target)
     native_choices.keywords(target, paths, pattern_signature, choice_evidence)
     simple_raw(target)
+    simple_stmt(target)
     lookahead_rules(target)
     augassign(target)
     single_node(target)

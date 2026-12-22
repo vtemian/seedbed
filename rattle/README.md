@@ -1345,6 +1345,14 @@ also preserves the keyword rule's token range, next position, arena
 append and allocation error. Paths through assignment, type aliases
 and expression statements still need separate proofs.
 
+`linked/PassNode.antt` follows the depth check in `parse_simple_stmt`.
+Depth zero needs no memo hypothesis. With depth left the comparison
+covers any cached result, or a fresh lookup at a position covered by
+the keyword shortcut after descent. At a `KwPass` token with a fresh
+entry and depth greater than 33, the new node takes the token's range
+and the next free ID. The memo write follows the append. If the ID
+cannot fit, the parser returns `TooLarge` and leaves the state intact.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

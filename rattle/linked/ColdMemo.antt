@@ -52,7 +52,7 @@ cold_dispatch xs old new i d name r h tag covered =
         let a = raw.0 src s p depth bytes same pos budget in
         (a.0, simple_stmt_dispatch_eq src s p depth ∙ a.1, a.2)), raw.1)
 
-abbrev Saved : Parser → Parser → ℕ → Tag → NativeStep → Option Hit → Type 0
+abbrev pub Saved : Parser → Parser → ℕ → Tag → NativeStep → Option Hit → Type 0
 Saved mid new i name r v =
     Remember mid new i name v r × (r ≡ Ok v) × Writes mid new i name (recorded v)
 

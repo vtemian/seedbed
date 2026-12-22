@@ -446,6 +446,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.keyword_statements.ensures.model"), 1)
         self.assertNotIn("known.keyword_statements-2.ensures.model", proof)
 
+    def test_parse_simple_stmt_uses_both_memo_paths_only_after_descending(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.simple_stmt(self.root)
+        self.assertIn("passnode.Parse source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        for suffix in ("-in_err-budget", ""):
+            clause = f"parse_simple_stmt-returns{suffix}-clause-model known = parse_simple_model"
+            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
+            for term in ("in_ok-budget.field-0", "memoized.ensures.model", "memoized.ensures.fresh"):
+                self.assertEqual(f"known.{term}" in body, not suffix)
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())
