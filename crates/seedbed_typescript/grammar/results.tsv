@@ -16,6 +16,7 @@ assert_clause	node
 asserts_predicate	node
 assignment_expression	node
 assignment_operator	node
+assignment_target	check
 async_arrow_head	node
 attribute_entry	node
 auto_accessor	node
@@ -175,9 +176,11 @@ literal_type	node
 logical_and	node
 logical_or	node
 loop_head	check
+loop_target	check
 mapped_type	node
 mapped_type_parameter	node
 member_expression	node
+meta_check	check
 meta_property	node
 method_declaration	node
 modifier	node
@@ -204,8 +207,10 @@ new_expression	node
 no_substitution_template	lexical
 numeric_literal	lexical
 object_binding_pattern	node
+object_check	check
 object_literal	node
 octal_integer	lexical
+operator_check	check
 optional_chain	chain
 optional_chain_punctuator	lexical
 optional_modifier	node
@@ -219,6 +224,7 @@ postfix_type	node
 pragma	file
 primary_expression	node
 primary_type	node
+private_check	check
 private_identifier	lexical
 private_name	node
 property	node
@@ -241,6 +247,7 @@ remap	node
 reparse_module	file
 rest_binding	node
 rest_parameter	node
+rest_pattern	check
 rest_type	node
 return_annotation	node
 return_statement	node
@@ -254,6 +261,7 @@ source_character	lexical
 source_file	file
 source_start	lexical
 spread_element	node
+spread_pattern	check
 statement	node
 statement_list	items
 statement_list_item	node
@@ -261,6 +269,7 @@ static_block	node
 strict_names	check
 string_character	lexical
 string_literal	lexical
+super_check	check
 super_expression	node
 super_keyword	node
 switch	check
@@ -311,9 +320,11 @@ unary_expression	node
 unicode_escape	lexical
 union_type	node
 update_expression	node
+update_target	check
 using_declaration	node
 utf8_sequence	lexical
 variable_binding	check
+variable_context	check
 variable_declaration	node
 variable_list	check
 variable_statement	node
