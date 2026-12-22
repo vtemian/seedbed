@@ -662,6 +662,12 @@ for both parentheses and brackets and transports index signatures.
 Keeping a completed prefix without the call for a rejected parameter
 broke replay.
 
+[ConstraintReplay](specs/ConstraintReplay.antt) transports a type
+parameter's constraint and default, including the expression fallback.
+It retains the temporary node list, the restored outer list and the
+append result. Losing the unary operand before a failed exponent
+broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use ConstraintValueCalls, AfterCalls, ExpressionConstraintCalls
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use BoundCalls, GenericTailCalls
 pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use ParameterPrefixCalls, ParametersCalls, IndexSignatureCalls
 pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use ParameterCalls
 pub from Rattle.seedbed_typescript.specs.BindingRules 256 use PatternItem, DestinationCalls, BindingCalls
@@ -677,35 +679,6 @@ MembersCalls (methods.close-members pre _ _) = MemberPrefixCalls pre
 abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → methods.TypeBody a b r → Calls
 TypeBodyCalls (methods.missing-open _) = empty
 TypeBodyCalls (methods.opened _ members) = MembersCalls members
-
-abbrev pub ConstraintValueCalls : {a b : Parser} {r : Step} → sigs.ConstraintValue a b r → Calls
-ConstraintValueCalls (sigs.too-deep _ _) = empty
-ConstraintValueCalls {a} (sigs.unary-error {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
-ConstraintValueCalls {a} (sigs.single-value {p} _ _ _) = one (unary-expression (enter a) p (Ok tt))
-ConstraintValueCalls {a} (sigs.power-error {p} {q} {b} {e} _ _ _ _) =
-    both (one (unary-expression (enter a) p (Ok tt))) (one (rejected-infix 11 q b e))
-ConstraintValueCalls {a} (sigs.power-value {p} {q} {x} _ _ _ _ _) =
-    both (one (unary-expression (enter a) p (Ok tt))) (one (precedence 11 q x))
-
-abbrev pub AfterCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.TypeAfter mode 64 a b r → Calls
-AfterCalls {mode} {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (typed mode (d.1 h).0 b r))
-
-abbrev pub ExpressionConstraintCalls : {mode : Bool} {a b : Parser} {r : Step} →
-    sigs.ExpressionConstraint mode a b r → Calls
-ExpressionConstraintCalls (sigs.expression-error d _) = ConstraintValueCalls d
-ExpressionConstraintCalls {mode} {a} (sigs.fallback-default-error {x} d tail) =
-    both (ConstraintValueCalls d) (AfterCalls {mode = mode} {a = sigs.resume a x} tail)
-ExpressionConstraintCalls {mode} {a} (sigs.with-value {x} d tail _ _ _ _) =
-    both (ConstraintValueCalls d) (AfterCalls {mode = mode} {a = sigs.resume a x} tail)
-
-abbrev pub BoundCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.TypeBound mode a b r → Calls
-BoundCalls {mode} {a} {b} {r} d = guarded a.token.kind 96 (λ h. one (typed mode (d.1 h).0 b r))
-
-abbrev pub GenericTailCalls : {mode : Bool} {a b : Parser} {r : Step} → sigs.GenericTail mode a b r → Calls
-GenericTailCalls {mode} {a} (sigs.bound-error d) = BoundCalls {mode = mode} {a = a} d
-GenericTailCalls {mode} {a} (sigs.default-type {q} d tail) =
-    both (BoundCalls {mode = mode} {a = a} d) (AfterCalls {mode = mode} {a = q} tail)
-GenericTailCalls (sigs.fallback _ _ d) = ExpressionConstraintCalls d
 
 abbrev pub GenericPrefixCalls : {mode : Bool} {a b : Parser} → sigs.GenericListPrefix mode a b → Calls
 GenericPrefixCalls (sigs.open-list _) = empty

@@ -71,6 +71,7 @@ pub mod PropertyRules
 pub mod BindingRules
 pub mod ParameterRules
 pub mod ParameterLists
+pub mod ConstraintRules
 pub mod Signatures
 pub mod Declarations
 pub mod Methods
@@ -204,4 +205,5 @@ pub mod PropertyReplay
 pub mod BindingReplay
 pub mod ParameterReplay
 pub mod ParameterListReplay
+pub mod ConstraintReplay
 pub mod Induction

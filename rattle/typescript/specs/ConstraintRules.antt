@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ConstraintRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use []
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, close, Expect, mark, issue, Skip, Emit
+from Rattle.seedbed_typescript.specs.TypeEntry cap use EntryMode
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+from Rattle.seedbed_typescript.specs.Tree use Appended
+from Rattle.seedbed_typescript.specs.BinaryRules cap use Chain, Failure, Begin
+from Rattle.seedbed_typescript.specs.UnaryRules cap use Derive as UnaryValue
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, empty, unary-expression, rejected-infix,
+    typed, precedence as infix-goal
+
+abbrev pub TypeAfter : Bool → ℕ → Parser → Parser → Step → Type 0
+TypeAfter conditional k a b r =
+    (¬ (a.token.kind ≡ k) → b ≡ a × r ≡ Ok tt) ×
+    (a.token.kind ≡ k → (q : Parser) × Skip a q × EntryMode conditional q b r)
+
+abbrev pub ExpressionBound : Parser → Bool → Type 0
+ExpressionBound a answer =
+    let k = a.token.kind in
+    let operator = 0 < precedence k × ¬ (a.no_in ≡ true × k ≡ 103) in
+    let starter = (k ≡ 21) ⊎ (46 ≤ k × k ≤ 47) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎ (k ≡ 69) ⊎
+        (k ≡ 81) ⊎ (k ≡ 86) ⊎ (k ≡ 91) ⊎ (k ≡ 108) ⊎ (k ≡ 127) ⊎ (k ≡ 135) in
+    (typed : Bool) × Argument a typed × ((answer ≡ true) ↔ (typed ≡ false × (operator ⊎ starter)))
+
+pub data ConstraintValue (a : Parser) : Parser → Step → Type 0 where
+    too-deep : {b : Parser} {e : Diagnostic} →
+        cap ≤ a.depth → Exhausted a b e → ConstraintValue a b (Err e)
+    unary-error : {b : Parser} {e : Diagnostic} →
+        a.depth < cap → UnaryValue (enter a) b (Err e) → ConstraintValue a b (Err e)
+    single-value : {p b : Parser} → Begin a p → ¬ (p.token.kind ≡ 43) →
+        b ≡ record p { depth = a.depth } → ConstraintValue a b (Ok tt)
+    power-error : {p q b : Parser} {e : Diagnostic} →
+        Begin a p → p.token.kind ≡ 43 → Emit 43 p q → Failure 11 q b e → ConstraintValue a b (Err e)
+    power-value : {p q x b : Parser} →
+        Begin a p → p.token.kind ≡ 43 → Emit 43 p q → Chain true 11 q x →
+        b ≡ record (close (mark a) 227 x) { depth = a.depth } → ConstraintValue a b (Ok tt)
+
+abbrev pub Scratch : Parser → Parser → Step → Type 0
+Scratch a x r = ConstraintValue (record a { nodes = [] }) x r
+
+abbrev pub resume : Parser → Parser → Parser
+resume a x = record x { nodes = a.nodes }
+
+pub data ExpressionConstraint (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    expression-error : {x b : Parser} {e : Diagnostic} →
+        Scratch a x (Err e) → b ≡ resume a x → ExpressionConstraint conditional a b (Err e)
+    fallback-default-error : {x b : Parser} {e : Diagnostic} →
+        Scratch a x (Ok tt) → TypeAfter conditional 64 (resume a x) b (Err e) → ExpressionConstraint conditional a b (Err e)
+    with-value : {x p b : Parser} {r : Step} {ok : Bool} →
+        Scratch a x (Ok tt) → TypeAfter conditional 64 (resume a x) p (Ok tt) →
+        Appended p.nodes x.nodes b.nodes ok → b ≡ record p { nodes = b.nodes } →
+        (ok ≡ true → r ≡ Ok tt) → (ok ≡ false → r ≡ Err (issue p.token 0)) → ExpressionConstraint conditional a b r
+
+abbrev pub TypeBound : Bool → Parser → Parser → Step → Type 0
+TypeBound conditional a b r =
+    (¬ (a.token.kind ≡ 96) → b ≡ a × r ≡ Ok tt) ×
+    (a.token.kind ≡ 96 → (q : Parser) × Skip a q × ExpressionBound q false × EntryMode conditional q b r)
+
+pub data GenericTail (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bound-error : {b : Parser} {e : Diagnostic} → TypeBound conditional a b (Err e) → GenericTail conditional a b (Err e)
+    default-type : {q b : Parser} {r : Step} →
+        TypeBound conditional a q (Ok tt) → TypeAfter conditional 64 q b r → GenericTail conditional a b r
+    fallback : {q b : Parser} {r : Step} →
+        Expect 96 a q (Ok tt) → ExpressionBound q true → ExpressionConstraint conditional q b r → GenericTail conditional a b r
+
+abbrev pub ConstraintValueCalls : {a b : Parser} {r : Step} → ConstraintValue a b r → Calls
+ConstraintValueCalls (too-deep _ _) = empty
+ConstraintValueCalls {a} (unary-error {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
+ConstraintValueCalls {a} (single-value {p} _ _ _) = one (unary-expression (enter a) p (Ok tt))
+ConstraintValueCalls {a} (power-error {p} {q} {b} {e} _ _ _ _) =
+    both (one (unary-expression (enter a) p (Ok tt))) (one (rejected-infix 11 q b e))
+ConstraintValueCalls {a} (power-value {p} {q} {x} _ _ _ _ _) =
+    both (one (unary-expression (enter a) p (Ok tt))) (one (infix-goal 11 q x))
+
+abbrev pub AfterCalls : {mode : Bool} {a b : Parser} {r : Step} → TypeAfter mode 64 a b r → Calls
+AfterCalls {mode} {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (typed mode (d.1 h).0 b r))
+
+abbrev pub ExpressionConstraintCalls : {mode : Bool} {a b : Parser} {r : Step} →
+    ExpressionConstraint mode a b r → Calls
+ExpressionConstraintCalls (expression-error d _) = ConstraintValueCalls d
+ExpressionConstraintCalls {mode} {a} (fallback-default-error {x} d tail) =
+    both (ConstraintValueCalls d) (AfterCalls {mode = mode} {a = resume a x} tail)
+ExpressionConstraintCalls {mode} {a} (with-value {x} d tail _ _ _ _) =
+    both (ConstraintValueCalls d) (AfterCalls {mode = mode} {a = resume a x} tail)
+
+abbrev pub BoundCalls : {mode : Bool} {a b : Parser} {r : Step} → TypeBound mode a b r → Calls
+BoundCalls {mode} {a} {b} {r} d = guarded a.token.kind 96 (λ h. one (typed mode (d.1 h).0 b r))
+
+abbrev pub GenericTailCalls : {mode : Bool} {a b : Parser} {r : Step} → GenericTail mode a b r → Calls
+GenericTailCalls {mode} {a} (bound-error d) = BoundCalls {mode = mode} {a = a} d
+GenericTailCalls {mode} {a} (default-type {q} d tail) =
+    both (BoundCalls {mode = mode} {a = a} d) (AfterCalls {mode = mode} {a = q} tail)
+GenericTailCalls (fallback _ _ d) = ExpressionConstraintCalls d
