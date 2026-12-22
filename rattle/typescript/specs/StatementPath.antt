@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, ℕ, length, inl, inr, refl, ◌⊎◌, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, length, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
@@ -14,6 +14,9 @@ use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
 use Rattle.seedbed_typescript.specs.SwitchPath as switch
 use Rattle.seedbed_typescript.specs.HandlerPath as handlers
 use Rattle.seedbed_typescript.specs.FunctionPath as functions
+use Rattle.seedbed_typescript.specs.ClassPath as classes
+use Rattle.seedbed_typescript.specs.MemberPath as members
+from Rattle.seedbed_typescript.specs.MethodFields use Braces
 use Rattle.seedbed_typescript.specs.Fields as fields
 
 pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
@@ -77,9 +80,11 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
     handler : {a b i j k first stop : ℕ} {fields rows kids : View} →
         Reach v 259 a b fields → handlers.Route (add nil 242 i j rows) fields →
         Select k first stop kids rows → Reach v k first stop kids
-
     function : {a b i j : ℕ} {fields rows : View} →
         Reach v 263 a b fields → Direct (add nil 242 i j rows) fields → Reach v 242 i j rows
+    class-body : {a b k l r i j : ℕ} {fields member rows : View} →
+        Reach v 264 a b fields → Direct (add nil k l r member) fields → 175 ≤ k × k ≤ 179 →
+        Direct (add nil 242 i j rows) member → Reach v 242 i j rows
 
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
@@ -101,6 +106,11 @@ child {cap} {s} {k} {first} {stop} {kids} d =
       | inr active ↦ read (grind only (d.3.3, d.3.5 (grind only (d.3.3, active))))
     ] in
     (d.0, fields.0, grind only (d.3.3, d.3.2), grind only (d.3.3, d.3.4), fields.1)
+
+block-roles : (cap : ℕ) {s : List ℕ} {i j : ℕ} {rows : View} → Braces cap s i j rows → Roles s 242 i j rows
+block-roles cap body =
+    (body.0, cap, grind, grind,
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind))
 
 pub follow : {s : List ℕ} {i j : ℕ} {v : View} {k first stop : ℕ} {kids : View} →
     Body s i v j → Reach v k first stop kids → Roles s k first stop kids
@@ -126,12 +136,13 @@ follow rows (handler parent path item) =
     let d = follow rows parent in
     let body = handlers.locate {cap = d.1} (d.4.5 refl) path in
     project (lookup item body.2)
-
 follow rows (function parent hit) =
     let d = follow rows parent in
-    let body = (functions.locate d.1 (d.4.7 refl) hit).0 in
-    (body.0, d.1, grind, grind,
-        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind))
+    block-roles d.1 (functions.locate d.1 (d.4.7 refl) hit).0
+follow rows (class-body parent member ok hit) =
+    let d = follow rows parent in
+    let shape = classes.locate d.1 (d.4.8 refl) (inr (inl ok)) member in
+    block-roles d.1 (members.locate d.1 shape ok hit).0
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

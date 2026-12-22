@@ -194,8 +194,15 @@ or previous member. The closing brace ends the class span. Substituting
 a closing parenthesis or giving a static block a different kind broke
 verification.
 
-The paths do not yet descend through classes or function expressions.
-Other field roles remain open. Language coverage
+[ClassPath](specs/ClassPath.antt) and [MemberPath](specs/MemberPath.antt)
+let the statement proof enter a direct block of a method, constructor,
+accessor or static block of a class declaration. Both braces and the
+statements between them are recovered, including an empty body. The
+closing brace also ends the member. Treating a type parameter as a
+class member broke the header proof.
+
+Paths through function and class expressions and other field roles
+remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
 

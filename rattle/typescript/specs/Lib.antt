@@ -538,6 +538,7 @@ pub mod PropertyFields
 pub mod MemberFields
 pub mod ClassFields
 pub mod ClassPath
+pub mod MemberPath
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

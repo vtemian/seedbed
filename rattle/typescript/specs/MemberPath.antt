@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, inl, inr, refl, ◌≡◌, ◌≤◌
+mod MemberPath (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Direct, final-row, earlier, direct-split
+from Rattle.seedbed_typescript.specs.FunctionPath cap use Outside, none, push, both, prefix, body
+from Rattle.seedbed_typescript.specs.MethodFields cap use Braces
+from Rattle.seedbed_typescript.specs.KeyFields cap use Key, simple, bracket
+from Rattle.seedbed_typescript.specs.MemberHead cap use Marked, absent, present
+from Rattle.seedbed_typescript.specs.MemberFields cap use Head, method-name, constructor, accessor, Shape,
+    empty, static, callable, index, property
+
+marker : {s : List ℕ} {k : ℕ} {flag : Bool} {v : View} → Marked s k flag v → ¬ (k ≡ 242) → Outside 242 v
+marker absent _ = none
+marker (present _) other = push none other
+
+key : {s : List ℕ} {i start stop : ℕ} {v : View} → Key s i start stop v → Outside 242 v
+key (simple _ _) = push none (grind)
+key (bracket _ _ _ _) = push none (grind)
+
+head : {s : List ℕ} {k : ℕ} {v : View} → Head s k v → Outside 242 v
+head (method-name d) =
+    let lead = both (prefix d.4.2 (grind)) (marker d.5 (grind)) in
+    rw d.8 (both (both lead (key d.6.3)) (marker d.7 (grind)))
+head (constructor d) = prefix d.2 (grind)
+head (accessor _ mods name) = both (prefix mods.2 (grind)) (key name.3)
+
+pub locate : {s : List ℕ} {stop k i j : ℕ} {v rows : View} →
+    Shape s stop k v → 175 ≤ k × k ≤ 179 → Direct (add nil 242 i j rows) v → Braces s i j rows × j ≡ stop
+locate empty ok _ = absurd (grind only (ok))
+locate (static _ d) _ (final-row eq) = grind only (eq, d)
+locate (static mods _) _ (earlier h) = absurd (prefix mods.2 (grind) _ _ _ h)
+locate (callable {pre = pre} {tail} d layout) _ hit =
+    elim (direct-split pre tail hit) [
+      | inl bad ↦ absurd (head d _ _ _ bad)
+      | inr h ↦ body layout h
+    ]
+locate (index _ _) ok _ = absurd (grind only (ok))
+locate (property _ _) ok _ = absurd (grind only (ok))
