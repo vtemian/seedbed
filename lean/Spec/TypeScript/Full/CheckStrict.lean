@@ -26,17 +26,22 @@ private def skipContainers (k : Kind) (path : List Ancestor) : Nat :=
     else if p.parent.kind.thisContainer then 1 else 0
   | _, _ => 0
 
-private def topLevelPath : Nat → List Ancestor → Bool
-  | _, [] => true
-  | skip + 1, _ :: rest => topLevelPath skip rest
+def nearestContainer (arrows : Bool) : Nat → List Ancestor → Option Kind
+  | _, [] => none
+  | skip + 1, _ :: rest => nearestContainer arrows skip rest
   | 0, a :: rest =>
-    !a.parent.kind.thisContainer && topLevelPath (skipContainers a.parent.kind rest) rest
+    let k := a.parent.kind
+    if k.thisContainer && (arrows || k != .arrowFunction) then some k
+    else nearestContainer arrows (skipContainers k rest) rest
+
+private def topLevelPath (path : List Ancestor) : Bool :=
+  (nearestContainer true 0 path).isNone
 
 def Visit.topLevel (v : Visit) : Bool :=
   match v.path with
   | a :: rest =>
     if a.role == "name" && (a.parent.kind == .functionDeclaration || a.parent.kind == .classDeclaration)
-    then topLevelPath 0 rest else topLevelPath 0 v.path
+    then topLevelPath rest else topLevelPath v.path
   | [] => true
 
 private def contextualName (future : Bool) (env : CheckEnv) (v : Visit) : Option Span := do

@@ -3,6 +3,8 @@ import Spec.TypeScript.Full.CheckDialect
 import Spec.TypeScript.Full.CheckJump
 import Spec.TypeScript.Full.CheckTarget
 import Spec.TypeScript.Full.CheckOperator
+import Spec.TypeScript.Full.CheckMeta
+import Spec.TypeScript.Full.CheckSuper
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -10,6 +12,7 @@ namespace Spec.TypeScript.Full
 def syntaxChecks : List SyntaxCheck :=
   directiveChecks ++ strictChecks ++ jumpChecks ++ abruptChecks ++ loopChecks ++
     targetChecks ++ operatorChecks ++
+    metaChecks ++ superChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=

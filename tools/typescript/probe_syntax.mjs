@@ -7,10 +7,12 @@ import { loopCases } from './cases_loop.mjs'
 import { variableCases } from './cases_variable.mjs'
 import { dialectCases } from './cases_dialect.mjs'
 import { targetCases } from './cases_target.mjs'
+import { metaCases } from './cases_meta.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...metaCases,
   ...targetCases,
   ...dialectCases, ...variableCases, ...loopCases, ...strictCases, ...jumpCases,
   ['enum_member_check.private_name', 18024, 'enum E { #x }', '#x', 'enum E { x }'],
