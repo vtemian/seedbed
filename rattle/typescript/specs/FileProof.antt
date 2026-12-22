@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.DispatchProof use Dispute, dispute
 from Rattle.seedbed_typescript.specs.File use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more
 use Rattle.seedbed_typescript.specs.Movement as movement
-use Rattle.seedbed_typescript.specs.Induction as induction
+use Rattle.seedbed_typescript.specs.Induction 256 as induction
 use Rattle.seedbed_typescript.specs.Tree as tree
 use Rattle.seedbed_typescript.specs.LookProof as look
 

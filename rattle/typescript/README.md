@@ -867,6 +867,9 @@ between operands or statements at that same cap. Mixing arbitrary block runs wit
 at 256 broke the block proof. Selecting the comma constructors through the fixed import still
 typechecked, so that import alone cannot test the budget of the operand relation.
 
+The induction now takes one arbitrary natural depth limit, including zero, for all 54
+goals. Fixing the recursive type step to 256 broke the induction at the `typed` case.
+
 [Induction.agreement](specs/Induction.antt) combines local agreement
 proofs by structural induction on the runs in [Links](specs/Links.antt).
 `Visit` follows a required child of that exact derivation. In

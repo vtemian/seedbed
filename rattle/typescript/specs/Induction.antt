@@ -1,48 +1,50 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod Induction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
-from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Run, node
-from Rattle.seedbed_typescript.specs.Functional use Fixed, jump-step
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Statements as forms
-use Rattle.seedbed_typescript.specs.Expressions as expr
-use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
-use Rattle.seedbed_typescript.specs.SequenceProof as commas
-use Rattle.seedbed_typescript.specs.DispatchProof as dispatch
-use Rattle.seedbed_typescript.specs.BodyProof as bodies
-use Rattle.seedbed_typescript.specs.Composition as composition
-use Rattle.seedbed_typescript.specs.FlowProof 256 as flows
-use Rattle.seedbed_typescript.specs.HandlerProof 256 as handlers
-use Rattle.seedbed_typescript.specs.BindingProof 256 as bindings
-use Rattle.seedbed_typescript.specs.VariableProof 256 as variables
-use Rattle.seedbed_typescript.specs.VariableListProof 256 as lists
-use Rattle.seedbed_typescript.specs.ReturnProof 256 as returns
-use Rattle.seedbed_typescript.specs.ArgumentProof as arguments
-use Rattle.seedbed_typescript.specs.ProbeProof 256 as probes
-use Rattle.seedbed_typescript.specs.InfixProof 256 as infixes
-use Rattle.seedbed_typescript.specs.UnaryProof 256 as unary
-use Rattle.seedbed_typescript.specs.DecoratorProof 256 as decorators
-use Rattle.seedbed_typescript.specs.ModifierProof 256 as mods
-use Rattle.seedbed_typescript.specs.ParameterProof 256 as params
-use Rattle.seedbed_typescript.specs.GenericProof 256 as generics
-use Rattle.seedbed_typescript.specs.MethodProof 256 as methods
-use Rattle.seedbed_typescript.specs.ArrowProbeProof 256 as arrows
-use Rattle.seedbed_typescript.specs.AssignmentProof 256 as assignments
-use Rattle.seedbed_typescript.specs.IterationProof 256 as iterations
-use Rattle.seedbed_typescript.specs.SwitchProof 256 as switches
-use Rattle.seedbed_typescript.specs.FieldProof 256 as fields
-use Rattle.seedbed_typescript.specs.MemberProof 256 as members
-use Rattle.seedbed_typescript.specs.PropertyProof 256 as properties
-use Rattle.seedbed_typescript.specs.TemplateProof 256 as templates
-use Rattle.seedbed_typescript.specs.NamespaceProof 256 as namespaces
-use Rattle.seedbed_typescript.specs.ClassProof 256 as classes
-use Rattle.seedbed_typescript.specs.ImportProof 256 as imports
-use Rattle.seedbed_typescript.specs.ExportProof 256 as exports
-use Rattle.seedbed_typescript.specs.DeclarationProof 256 as declarations
-use Rattle.seedbed_typescript.specs.TypeProof 256 as types
-use Rattle.seedbed_typescript.specs.JsxElementProof 256 as elements
-use Rattle.seedbed_typescript.specs.ChainProof 256 as chains
-pub from Rattle.seedbed_typescript.specs.Obligations use Contract, Children, Advance
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Run, node
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Fixed, jump-step
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.JumpRules cap as jumpRules
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.BlocksAt cap as blocks
+use Rattle.seedbed_typescript.specs.SequenceAt cap as commas
+use Rattle.seedbed_typescript.specs.DispatchAt cap as dispatch
+use Rattle.seedbed_typescript.specs.BodyAt cap as bodies
+use Rattle.seedbed_typescript.specs.CompositionAt cap as composition
+use Rattle.seedbed_typescript.specs.FlowProof cap as flows
+use Rattle.seedbed_typescript.specs.HandlerProof cap as handlers
+use Rattle.seedbed_typescript.specs.BindingProof cap as bindings
+use Rattle.seedbed_typescript.specs.VariableProof cap as variables
+use Rattle.seedbed_typescript.specs.VariableListProof cap as lists
+use Rattle.seedbed_typescript.specs.ReturnProof cap as returns
+use Rattle.seedbed_typescript.specs.ArgumentsAt cap as arguments
+use Rattle.seedbed_typescript.specs.ProbeProof cap as probes
+use Rattle.seedbed_typescript.specs.InfixProof cap as infixes
+use Rattle.seedbed_typescript.specs.UnaryProof cap as unary
+use Rattle.seedbed_typescript.specs.DecoratorProof cap as decorators
+use Rattle.seedbed_typescript.specs.ModifierProof cap as mods
+use Rattle.seedbed_typescript.specs.ParameterProof cap as params
+use Rattle.seedbed_typescript.specs.GenericProof cap as generics
+use Rattle.seedbed_typescript.specs.MethodProof cap as methods
+use Rattle.seedbed_typescript.specs.ArrowProbeProof cap as arrows
+use Rattle.seedbed_typescript.specs.AssignmentProof cap as assignments
+use Rattle.seedbed_typescript.specs.IterationProof cap as iterations
+use Rattle.seedbed_typescript.specs.SwitchProof cap as switches
+use Rattle.seedbed_typescript.specs.FieldProof cap as fields
+use Rattle.seedbed_typescript.specs.MemberProof cap as members
+use Rattle.seedbed_typescript.specs.PropertyProof cap as properties
+use Rattle.seedbed_typescript.specs.TemplateProof cap as templates
+use Rattle.seedbed_typescript.specs.NamespaceProof cap as namespaces
+use Rattle.seedbed_typescript.specs.ClassProof cap as classes
+use Rattle.seedbed_typescript.specs.ImportProof cap as imports
+use Rattle.seedbed_typescript.specs.ExportProof cap as exports
+use Rattle.seedbed_typescript.specs.DeclarationProof cap as declarations
+use Rattle.seedbed_typescript.specs.TypeProof cap as types
+use Rattle.seedbed_typescript.specs.JsxElementProof cap as elements
+use Rattle.seedbed_typescript.specs.ChainProof cap as chains
+pub from Rattle.seedbed_typescript.specs.ObligationsAt cap use Contract, Children, Advance
 
 target : (i : dispatch.Target) (a b : Parser) (r : Step) →
     Contract (dispatch.rule i a b r) true → Fixed (dispatch.rule i) a b r
@@ -147,7 +149,7 @@ step (links.control m a b r) = flows.control m a b r
 step (links.required a b r) = bodies.required a b r
 step (links.statement file a b r) = λ d next _.
     dispatch.step {file = file} {a = a} {b = b} {r = r} d
-        (λ i h. target i (enter a) (forms.child b r) r (next (dispatch.rule i (enter a) (forms.child b r) r) h))
+        (λ i h. target i (enter a) (jumpRules.child b r) r (next (dispatch.rule i (enter a) (jumpRules.child b r) r) h))
 step (links.prefix a b) = prefix a b
 step (links.block a b r) = block a b r
 
