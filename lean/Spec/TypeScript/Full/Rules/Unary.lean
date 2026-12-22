@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.Rules.TypeArguments
 import Spec.TypeScript.Full.Rules.Update
 
 namespace Spec.TypeScript.Full
@@ -18,6 +19,20 @@ def awaitExpression : Body .await_expression Node :=
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .awaitExpression (.child operand .nil))
     (.seq awaitHead (.cut (.ref .unary_expression))))
 
+def missingExpression {r} : Body r Node :=
+  .validate (fun _ n => some n.span.start)
+    (.mapWithContext (fun ctx (pos, t) =>
+      let start := if t.kind == .eof then pos else t.span.start
+      Node.inContext ctx ⟨start, start⟩ .identifier (.derived .nil))
+      (.seq .here (.peek .normal)))
+
+def typeAssertion : Body .type_assertion Node :=
+  .tag ⟨"angle", by decide⟩ (.mapWithContext (fun ctx (left, ty, _, operand) =>
+    Node.inContext ctx ⟨left.span.start, operand.span.stop⟩ .typeAssertionExpression
+      (.child ty (.child operand .nil)))
+    (.seq (tok .less) (.cut (.seq (.ref .type)
+      (.seq typeArgumentClose (.choice (.ref .unary_expression) missingExpression))))))
+
 private def keywordUnary (label : Alternative .unary_expression) (keyword : TokenKind)
     (kind : Kind) (fields : Node → Fields Node kind.layout) : Body .unary_expression Node :=
   .tag label (.mapWithContext (fun ctx (t, operand) =>
@@ -32,7 +47,8 @@ def unaryPrefixes : List (Body .unary_expression Node) :=
    keywordUnary ⟨"delete", by decide⟩ .kwDelete .deleteExpression (fun n => .child n .nil),
    keywordUnary ⟨"typeof", by decide⟩ .kwTypeof .typeOfExpression (fun n => .child n .nil),
    keywordUnary ⟨"void", by decide⟩ .kwVoid .voidExpression (fun n => .child n .nil),
-   .tag ⟨"await", by decide⟩ (.ref .await_expression)]
+   .tag ⟨"await", by decide⟩ (.ref .await_expression),
+   .tag ⟨"assertion", by decide⟩ (.ref .type_assertion)]
 
 def unaryExpression : Body .unary_expression Node :=
   unaryPrefixes.foldr Initial.Form.choice (.tag ⟨"update", by decide⟩ (.ref .update_expression))

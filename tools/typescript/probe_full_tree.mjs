@@ -144,8 +144,12 @@ const updateMarks = new Map([
   [k.MinusMinusToken, ['update_expression.pre_decrement', 'update_expression.post_decrement']],
 ])
 const followLabels = ['call', 'template', 'line_break', 'binary', 'boundary']
+const assertionMarks = ['unary_expression.assertion', 'type_assertion.angle']
+assert.deepEqual(layouts.get('TypeAssertionExpression'), [
+  ['expression', 'type'], [['type', 'child'], ['expression', 'child']],
+])
 const expressionIds = new Set([
-  ...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values(),
+  ...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values(), ...assertionMarks,
   'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
   'array_element.assignment', 'array_element.elision', 'array_element.spread', 'spread_element.dots',
   'left_hand_side.call', 'arguments.parentheses', 'argument.assignment', 'argument.spread',
@@ -191,7 +195,8 @@ function typeEnd(file, node) {
   return node.getChildren(file).find(c => c.kind === k.GreaterThanToken).end
 }
 
-const missingExpressions = new Set([...expressionIds, 'loop', 'split'].flatMap(id => [id + '.ts', id + '.tsx']))
+const missingExpressions = new Set([...expressionIds, 'loop', 'split'].flatMap(id =>
+  assertionMarks.includes(id) ? [id + '.ts'] : [id + '.ts', id + '.tsx']))
 for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   const file = parse(name, text)
   assert.deepEqual(file.parseDiagnostics, [], text)
@@ -224,6 +229,9 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
     else n.getChildren(file).forEach(visitType)
   }
   function visit(n, index, siblings) {
+    if (ts.isTypeAssertionExpression(n.parent) && (n === n.parent.type || n.kind === k.GreaterThanToken)) {
+      return visitType(n)
+    }
     const call = ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)
     const suffix = members.has(n.parent) ? 'member_expression' : n.parent.questionDotToken ? 'optional_suffix'
       : implicitBase(n.parent) ? 'optional_chain' : 'left_hand_side'
@@ -292,6 +300,10 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
       } else {
         mark(rule + '.assignment', n.pos, n.end)
       }
+    }
+    if (ts.isTypeAssertionExpression(n)) {
+      assert.equal(file.scriptKind, ts.ScriptKind.TS, text)
+      for (const id of assertionMarks) mark(id, n.pos, n.end)
     }
     if (ts.isNewExpression(n)) {
       mark('primary_expression.new', n.pos, n.end)
@@ -374,9 +386,14 @@ function checkFirstError(file, code, start, error) {
 
 const powerHeads = ['+', '-', '!', '~', 'delete', 'typeof', 'void', 'await']
 const missingErrors = new Set([...powerHeads, 1160, 1488].flatMap(op => [op + '.ts', op + '.tsx']))
+missingErrors.add('17007.ts')
 for (const { name, text, start, code, error } of expressionErrors) {
   const file = parse(name, text)
   const first = checkFirstError(file, code, start, error)
+  if (code === 17007) {
+    assert.equal(file.scriptKind, ts.ScriptKind.TS, text)
+    assert.equal(text[first.start], '<', text)
+  }
   if (!file.isDeclarationFile) missingErrors.delete(code + name.slice(name.lastIndexOf('.')))
   if (code !== 17006) continue
   const scanner = ts.createScanner(file.languageVersion, false, file.languageVariant, text)

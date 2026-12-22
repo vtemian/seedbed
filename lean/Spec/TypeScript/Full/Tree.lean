@@ -50,7 +50,7 @@ inductive Kind where
   | functionDeclaration | parameter
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
-  | prefixUnaryExpression | postfixUnaryExpression
+  | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
   | deleteExpression | typeOfExpression | voidExpression | awaitExpression
   | yieldExpression | spreadElement
   | objectLiteralExpression | computedPropertyName | propertyAssignment
@@ -77,6 +77,7 @@ def Kind.layout : Kind → List Slot
   | .computedPropertyName | .spreadAssignment
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
   | .yieldExpression => [.optional "asteriskToken", .optional "expression"]
+  | .typeAssertionExpression => [.child "type", .child "expression"]
   | .binaryExpression => [.child "left", .child "operatorToken", .child "right"]
   | .prefixUnaryExpression =>
     [.token "operator" [.increment, .decrement, .plus, .minus, .tilde, .bang], .child "operand"]
@@ -218,6 +219,7 @@ theorem Kind.distinct (k : Kind) : (k.layout.map Slot.name).Nodup := by
 
 def Kind.fieldKeys : Kind → List String
   | .yieldExpression => ["expression", "asteriskToken"]
+  | .typeAssertionExpression => ["expression", "type"]
   | .taggedTemplateExpression => ["tag", "typeArguments", "template", "questionDotToken"]
   | .propertyAssignment => ["name", "initializer", "modifiers", "questionToken", "exclamationToken"]
   | .shorthandPropertyAssignment =>

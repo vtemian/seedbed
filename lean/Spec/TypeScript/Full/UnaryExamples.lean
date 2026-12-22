@@ -28,6 +28,21 @@ private def power (text : String) (left right : Kind) : Bool :=
 example : power "(-a) ** b" .parenthesizedExpression .identifier := by decide +kernel
 example : power "x ** -y" .identifier .prefixUnaryExpression := by decide +kernel
 example : power "++await ** y" .prefixUnaryExpression .identifier := by decide +kernel
+example : power "a ** <T>b" .identifier .typeAssertionExpression := by decide +kernel
+example : power "(<T>a) ** b" .parenthesizedExpression .identifier := by decide +kernel
+
+example : (match parse "<A<B>>x" ⟨.ts, { awaitContext := true, yieldContext := true }⟩ with
+    | .hit n 7 tr =>
+      n.preorder.map Node.kind == [.typeAssertionExpression, .typeReference, .identifier,
+        .typeReference, .identifier, .identifier] &&
+      n.preorder.map (·.flags.awaitContext) == [true, false, false, false, false, true] &&
+      n.preorder.map (·.flags.yieldContext) == [true, false, false, false, false, true] &&
+      tr.tokens.map Token.goal == [.normal, .normal, .typeDelimiter, .normal, .typeDelimiter,
+        .typeDelimiter, .normal] && tr.marks.contains ⟨.type_assertion, "angle", 0, 7⟩
+    | _ => false) = true := by decide +kernel
+
+example : (Initial.run grammar (Initial.ascii "<T>x") 1 .type_assertion (.root .tsx) 0 :
+    Initial.Reply Node) = .fail .miss := by rfl
 
 private def errorAt (text : String) (pos : Nat) : Bool :=
   match parse text with
@@ -41,5 +56,8 @@ example : errorAt "await++ ** x" 0 := by decide +kernel
 example : errorAt "/*x*/ -a ** b" 6 := by decide +kernel
 example : errorAt "typeof" 6 := by decide +kernel
 example : errorAt "x ** !" 6 := by decide +kernel
+example : errorAt "  <T>x ** y" 2 := by decide +kernel
+example : errorAt "<T>  ;" 5 := by decide +kernel
+example : errorAt "<T>  " 3 := by decide +kernel
 
 end Spec.TypeScript.Full.UnaryExamples

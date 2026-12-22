@@ -502,7 +502,7 @@ type_arguments_in_expression.call	ts,tsx	28	full	attempt:guard:guard:normal.peek
 type_arguments_in_expression.line_break	ts,tsx	28	full	attempt:guard:guard:normal.peek
 type_arguments_in_expression.list	ts,tsx	28	full	attempt:typeDelimiter.less,attempt:cut:guard:normal.peek,attempt:cut:type_argument,attempt:cut:many:normal.comma,attempt:cut:many:guard:normal.peek,attempt:cut:many:type_argument,attempt:cut:normal.comma,attempt:cut:normal.greater
 type_arguments_in_expression.template	ts,tsx	28	full	attempt:guard:guard:normal.peek
-type_assertion.angle	ts	29	pending	-
+type_assertion.angle	ts	29	full	normal.less,cut:type,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater,cut:unary_expression,cut:validate:normal.peek
 type_close.greater	ts,tsx	11	lexical	-
 type_close.greater_equal	ts,tsx	11	lexical	-
 type_close.right_shift	ts,tsx	11	lexical	-
@@ -530,7 +530,7 @@ type_query.arguments	ts,tsx	45	pending	-
 type_query.name	ts,tsx	45	pending	-
 type_reference.arguments	ts,tsx	43	full	guard:normal.peek,type_arguments
 type_reference.entity	ts,tsx	43	full	entity_name
-unary_expression.assertion	ts	29	pending	-
+unary_expression.assertion	ts	29	full	type_assertion
 unary_expression.await	ts,tsx	29	full	await_expression
 unary_expression.delete	ts,tsx	29	full	normal.kwDelete,cut:unary_expression
 unary_expression.minus	ts,tsx	29	full	normal.minus,cut:unary_expression

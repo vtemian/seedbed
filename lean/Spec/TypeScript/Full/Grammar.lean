@@ -106,6 +106,7 @@ def grammar : Grammar Value
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
   | .await_expression => some awaitExpression
+  | .type_assertion => some typeAssertion
   | .unary_expression => some unaryExpression
   | .exponentiation_expression => some exponentiationExpression
   | .multiplicative => some multiplicative

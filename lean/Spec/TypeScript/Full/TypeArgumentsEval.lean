@@ -78,17 +78,26 @@ theorem typeItems_strict {r : Rule} (noProbe : ctx.flags.typeProbe = false) :
   simp only [eval_commaItems, Form.separated1, eval_map, eval_seq, eval_many,
     typeListItem_strict noProbe, eval_ref]
 
-private theorem angle_hit {kind : TokenKind}
-    (hit : eval (owner := .type_arguments) src call ctx pos (.tok .typeDelimiter kind) =
+private theorem angle_hit {r : Rule} {kind : TokenKind}
+    (hit : eval (owner := r) src call ctx pos (.tok .typeDelimiter kind) =
       .hit t stop tr) :
     scan src pos .typeDelimiter ctx.mode = .ok t ∧ t.kind = kind ∧ stop = t.span.stop ∧
       tr = { tokens := [t] } := by
   rw [eval] at hit
   split at hit <;> grind
 
-theorem typeArgumentClose_error (hs : scan src pos .typeDelimiter ctx.mode = .ok t)
+theorem typeArgumentClose_hit {r : Rule}
+    (hit : eval src call ctx pos (typeArgumentClose (r := r)) = .hit t stop tr) :
+    scan src pos .typeDelimiter ctx.mode = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
+      tr = { tokens := [t] } := by
+  obtain ⟨⟨_, right⟩, hclose, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨_, _, _, hv, htok, rfl⟩ := eval_seq_hit.mp hclose
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
+  exact angle_hit htok
+
+theorem typeArgumentClose_error {r : Rule} (hs : scan src pos .typeDelimiter ctx.mode = .ok t)
     (hk : t.kind ≠ .greater) :
-    eval src call ctx pos typeArgumentClose = .fail (.syntaxError t.span.start) := by
+    eval src call ctx pos (typeArgumentClose (r := r)) = .fail (.syntaxError t.span.start) := by
   simp [typeArgumentClose, eval, hs, hk]
 
 theorem typeArguments_hit {args : Delimited}
@@ -107,14 +116,11 @@ theorem typeArguments_hit {args : Delimited}
   obtain ⟨e, he, rfl⟩ := eval_map_hit.mp h
   obtain ⟨_, _, _, inner, _, hl, hi, hr, rfl⟩ := eval_delimited_hit.mp he
   obtain ⟨hs, hk, rfl, rfl⟩ := angle_hit hl
-  obtain ⟨⟨_, right⟩, hclose, hright⟩ := eval_map_hit.mp hr
-  obtain ⟨_, _, _, hv, htok, rfl⟩ := eval_seq_hit.mp hclose
-  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
-  obtain ⟨ht, hu, rfl, rfl⟩ := angle_hit htok
+  obtain ⟨ht, hu, rfl, rfl⟩ := typeArgumentClose_hit hr
   obtain ⟨hm, empty⟩ := commaItems_span hi
-  refine ⟨?_, e.left, right, inner, hs, hk, by simpa [hm] using ht, hu, ?_, congrArg Span.start hm,
+  refine ⟨?_, e.left, e.right, inner, hs, hk, by simpa [hm] using ht, hu, ?_, congrArg Span.start hm,
     by simpa [hm] using hi, ?_, by simp [Derivation.append]⟩
-  all_goals simp [Enclosed.span, hright, hm]
+  all_goals simp [Enclosed.span, hm]
   exact fun h => (empty h).2
 
 end Spec.TypeScript.Full

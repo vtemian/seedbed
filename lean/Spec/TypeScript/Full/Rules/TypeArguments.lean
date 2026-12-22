@@ -31,7 +31,7 @@ def missingTypeArgument {r : Rule} : Body r Node :=
 def typeListItem {r : Rule} : Body r Node :=
   .choice missingTypeArgument (.ref .type_argument)
 
-def typeArgumentClose : Body .type_arguments Token :=
+def typeArgumentClose {r} : Body r Token :=
   .map Prod.snd (.seq (.validate (fun _ t =>
     if t.kind == .greater then none else some t.span.start) (.peek .typeDelimiter))
     (.tok .typeDelimiter .greater))

@@ -259,8 +259,15 @@ private def expressionCases : IO (Array Json) := do
            "a\n?.x", "a?.\nx", "a?.\n(y)", "a?.\nx\nin y", "a?.\\u0069f",
            "a /*🍐*/ ?. /*π*/ b /*🍐*/ ! /*π*/ .c", "a ?. /*π*/ [x] ?. /*🍐*/ (y)",
            "tag ?. /*🍐*/ `a${x?.y}b`", "a?.b`x`?.y", "a?.b!.c?.d!"]
+      let assertions := if ext == "tsx" then [] else if loop then
+          ["<T>x", "<T>(x in xs)", "<A<B>>{p:x in xs}"]
+        else
+          ["<T>x", "<const>x", "<number>1", "<T><U>x", "<A<B<C>>>f(x).p!", "<A.B<(-1n)>>-x",
+           "<T>++x", "<T>x++", "<T>/x/g", "<T>{a:1}", "<T>!x", "(<T>x).y",
+           "(<T>x) ** y", "x ** <T>y", "x + <T>y * z", "<T>f<U>(x)",
+           "/*🍐*/ < /*π*/ 𐐀 /*🍐*/ >\n /*π*/ 𐐀"]
       let splits := if loop then [] else [("a", "\n!b"), ("x!", "/*🍐\n*/!b"), ("new a", "\r\n!b")]
-      for (input, rest) in texts.map (·, "") ++ splits do
+      for (input, rest) in (texts ++ assertions).map (·, "") ++ splits do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let outer := Initial.Context.forFile kind false
@@ -327,8 +334,13 @@ private def expressionErrors : IO (Array Json) := do
                     ("`a${x}b${}`", 1109), ("`a${x", 1005),
                     ("tag`\\8${`🍐\\9`}\\8`", 1488), ("tag`\\8${}`", 1109), ("tag`${x}b", 1160)]
   for ext in ["ts", "tsx"] do
+    let assertions := if ext == "tsx" then [] else
+        [("<T>x ** y", 17007), ("x ** <T>y ** z", 17007), (" /*🍐*/ <T>x ** y", 17007),
+         ("<T>", 1109), ("<T> /*x*/", 1109), ("<T> /*🍐*/ ;", 1109), ("<T>>x", 1109), ("<T>=x", 1109),
+         ("<>x", 1110), ("<F<,>>x", 1110), ("<T", 1005), ("<T /*🍐*/ x", 1005), ("<(T>x", 1005),
+         ("<n\\u0075mber>x", 1260), ("<T.#x>x", 1003), ("<T>/x", 1161), ("<0x >x", 1125), ("<T>'x", 1002)]
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
-        members ++ chains ++ optionalTypes ++ objects ++ templates do
+        members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text

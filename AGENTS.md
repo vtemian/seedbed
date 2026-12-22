@@ -148,14 +148,15 @@ the defining module and the allowed assumptions.
 
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
-Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 243 alternatives.
+Angle assertions are defined only in the full specification. Constrained type parameters
+and block arrow bodies remain pending in all three lists.
+`Spec.TypeScript.Full.grammar` defines 245 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments and instantiation expressions.
+qualified references, nested type arguments, angle assertions and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
@@ -1058,6 +1059,16 @@ still rules out exponentiation even if `await` was an identifier.
 `exponentiation_error` proves that this error points to the first
 token after trivia, independently of the right operand. The probes
 compare the start of TS17006 in both dialects.
+
+`Full.typeAssertion` is available only in TS. It consumes an ordinary
+`<`, a type, a single `>` under the type delimiter goal, and a unary
+expression. In `<A<B>>x` the two closing angles belong to different
+rules. The type clears the enclosing await and yield flags and the
+operand restores them. The compiler stores the expression field first
+but visits the type first. In `<T>x ** y`, TS17007 points to the
+opening angle. Both `(<T>x) ** y` and `x ** <T>y` parse successfully.
+When the operand is missing, TS1109 points to the next token or, at
+EOF, the position before trailing trivia.
 
 `Full.awaitHead` accepts `await` in an await context. Outside it,
 `sameLineOperand` requires a following identifier, private name, keyword,
