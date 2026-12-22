@@ -1,0 +1,132 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, length, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod EvaluationDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, enter
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, Restricted, BodyError
+from Rattle.seedbed_typescript.specs.StatementRules cap use
+    expression-error, standalone-declare, bad-name, labeled, bare, body, restricted-body, missing-body
+from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Evaluated, Finish
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, seq, required, expression
+from Rattle.seedbed_typescript.specs.DispatchAt cap use Target, rule, evaluated
+from Rattle.seedbed_typescript.specs.Routes cap use Category, Body
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.GroupDriver cap use inner, restore
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Answer, Below, within
+from Rattle.seedbed_typescript.specs.BlockDriver use project, derive
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, descend, smaller
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.PredictionDriver use misplaced
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.SimpleStatement as item
+
+abbrev pub end : Parser → ℕ → Parser → Step → Parser
+end a k b (Ok _) = close (mark a) k b
+end _ _ b (Err _) = b
+
+pub finished : (a : Parser) (k : ℕ) (b : Parser) (r : Step) → Finish (mark a) k b (end a k b r) r
+finished _ _ _ (Ok _) = refl
+finished _ _ _ (Err _) = refl
+
+pub rejected : (i : Target) (a b : Parser) (e : Diagnostic) →
+    Done cap a b (Err e) → Run (rule i a b (Err e)) → Body i a
+rejected _ _ b e d run = (b, Err e, run, d, λ ok. absurd (grind only (ok)))
+
+pub complete : (i : Target) (a : Parser) (k : ℕ) (b : Parser) (r : Step) → Category i a k →
+    Done cap a b r → Run (rule i a (end a k b r) r) → Body i a
+complete i a k b (Err e) _ d run = rejected i a b e d run
+complete i a k b (Ok _) category d run =
+    let row = frame.append cap (mark a) k b in
+    let done = frame.wrap cap k a b (mark a) d in
+    (close (mark a) k b, Ok tt, run, done,
+        λ _. (row.1.0, rw row.1.1 category, grind only (d.0.2, row.2), (done.3 refl).0))
+
+abbrev pub Required : Parser → Type 0
+Required a = (b : Parser) × (r : Step) × Run (required a b r) × Done cap a b r
+
+abbrev pub Statements : ℕ → Type 0
+Statements n = (p : Parser) → Ready cap 7 p → cost cap 0 p < n → item.Answer cap false p
+
+abbrev pub Bodies : ℕ → Type 0
+Bodies n = (p : Parser) → Ready cap 7 p → cost cap 1 p < n → Required p
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Below n × Bodies n
+
+decide : (a x : Parser) → Ready cap 6 a → Run (seq true (inner a) x (Ok tt)) →
+    Done cap a (restore a x) (Ok tt) → 0 < length x.nodes → Bodies (cost cap 2 a) → Body evaluated a
+decide a x cur pre d added evaluate =
+    let p = restore a x in
+    let reading : Evaluated a p = (x, project pre, added, refl) in
+    let ready : Ready cap 6 p = frame.after a p cur d (grind) in
+    let cases : LabelHead p ⊎ (UnterminatedName p × a.token.kind ≡ 138) ⊎
+        (UnterminatedName p × ¬ (a.token.kind ≡ 138)) ⊎ (¬ (LabelHead p) × ¬ (UnterminatedName p)) =
+        grind only (added) in
+    elim cases [
+      | inl label ↦
+          let q = skip p in
+          let moved = frame.skip cap p q.0 ready.0 q.1 in
+          let strict = consumes p q.0 q.1 ready.0.0 (grind only (label.1)) in
+          let room : Ready cap 7 q.0 = progressed p q.0 ready (moved.3 refl).1 strict
+              (grind only ((moved.3 refl).0)) moved.1 (grind only (strict)) in
+          let left = frame.compose a p q.0 d moved in
+          let child = evaluate q.0 room (grind only ((left.3 refl).0)) in
+          complete evaluated a 257 child.0 child.1 (inr refl) (frame.compose a q.0 child.0 left child.3)
+              (node (labeled reading label q.1 (project child.2) (finished a 257 child.0 child.1))
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre | inr eq ↦ rw eq child.2 ]))
+      | inr (inl decl) ↦
+          complete evaluated a 245 p (Ok tt) (inl refl) d
+              (node (standalone-declare reading decl.0 decl.1 refl) (λ _ eq. rw eq pre))
+      | inr (inr (inl bad)) ↦
+          let e = nameError a.token.kind a.token.start p in
+          let failed : Done cap a p (Err e) =
+              (d.0, d.1, grind only (d.1.0), λ ok. absurd (grind only (ok))) in
+          rejected evaluated a p e failed
+              (node (bad-name reading bad.0 bad.1 refl) (λ _ eq. rw eq pre))
+      | inr (inr (inr plain)) ↦
+          let sep = token.semi cap p ready.0 in
+          complete evaluated a 245 sep.0 sep.1 (inl refl) (frame.compose a p sep.0 d sep.3)
+              (node (bare reading plain.0 plain.1 sep.2 (finished a 245 sep.0 sep.1)) (λ _ eq. rw eq pre))
+    ]
+
+after : (a : Parser) → Ready cap 6 a → Bodies (cost cap 2 a) → Answer (inner a) → Body evaluated a
+after a _ _ (b, Err e, bad, d, _) =
+    rejected evaluated a b e d (node (expression-error (project bad)) (λ _ eq. rw eq bad))
+after a cur evaluate (x, Ok _, pre, d, built) =
+    decide a x cur pre d (grind only ((built refl).0.0)) evaluate
+
+pub statement : (a : Parser) → Ready cap 6 a → Inputs (cost cap 2 a) → Body evaluated a
+statement a cur evaluate =
+    after a cur evaluate.1 (within (cost cap 2 a) (inner a) cur (grind) evaluate.0)
+
+pub require : (a : Parser) → Ready cap 7 a → Statements (cost cap 1 a) → Inputs (cost cap 1 a) → Required a
+require a cur evaluate inputs =
+    let d = misplaced cap a in
+    let cases : (d.0 ≡ false) ⊎ (d.0 ≡ true × Restricted a.token.kind) ⊎
+        (d.0 ≡ true × ¬ (Restricted a.token.kind)) = grind only (cur.1) in
+    elim cases [
+      | inl ok ↦
+          let res = evaluate a cur (grind only (ok)) in
+          (res.0, res.1, node (body (rw ok at d.1) (derive res.2)) (λ _ eq. rw eq res.2), res.3)
+      | inr (inl restricted) ↦
+          let room = descend {p = a} cur (grind) in
+          let lower : cost cap 2 (enter a) < cost cap 1 a =
+              smaller {cap = cap} {parent = 1} {child = 2} a (enter a)
+                  (grind only (room)) (grind) (grind) (grind) in
+          let res = statement (enter a) (cur.0, grind only (cur.1))
+              (λ p ready lt. inputs.0 p ready (grind only (lt, lower)),
+               λ p ready lt. inputs.1 p ready (grind only (lt, lower))) in
+          let b = frame.leave a res.0 res.1 in
+          let out = frame.nested cap a res.0 res.1 room res.3 in
+          let run : Run (expression (enter a) (child b res.1) res.1) = rw out.1 res.2 in
+          (b, res.1, node (restricted-body (rw restricted.0 at d.1) restricted.1 room (project run))
+              (λ _ eq. rw eq run), out.0)
+      | inr (inr missing) ↦
+          let code = BodyError a.token.kind in
+          (a, Err (issue a.token code),
+              node (missing-body (rw missing.0 at d.1) missing.1 (refl, refl)) (λ _ h. absurd h),
+              token.fail cap code a cur.0 (grind only (cur.1)))
+    ]

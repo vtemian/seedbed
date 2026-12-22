@@ -2722,6 +2722,16 @@ missing operand of `throw` across a line break to the next token failed
 verification. Variable statements require a variable list result.
 Their semicolon handling and final root follow from that result.
 
+[SequenceDriver](specs/SequenceDriver.antt) constructs comma sequences
+using smaller assignment-expression calls. [GroupDriver](specs/GroupDriver.antt)
+proves that a successful condition advances the byte cursor. Dropping
+restoration of the enclosing `in` context broke the grouped expression
+proof. [EvaluationDriver](specs/EvaluationDriver.antt) constructs expression
+statements, labels and required bodies. Its recursive calls for assignments,
+statements and required bodies have strictly smaller cost. The statement
+premise includes EOF, which can occur after a condition or label. Moving
+the fallback name diagnostic to the previous token end failed verification.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
