@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.Cursor use initial, Observed, ordinary, ending
 from Rattle.seedbed_typescript.specs.Slots use Starts, next
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
-from Rattle.seedbed_typescript.specs.LoopDispatch use Resolved, resolve
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, resolve
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Rattle.seedbed_typescript.specs.StatementAction use Series, start, step
 from Rattle.seedbed_typescript.specs.Goals use statement
@@ -14,7 +14,7 @@ from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.FileAction use Program
 
 abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
-Fields s i k first stop kids = k ≡ 249 → Resolved s i first stop kids
+Fields = Meaning
 
 pub data Body (s : List ℕ) : View → ℕ → Type 0 where
     empty : Body s nil 0
@@ -30,13 +30,13 @@ Document s tree =
 pub series : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Ready a → a.end ≡ 0 →
     Ready b × a.source.now ≡ b.source.now × Body a.source.now v b.end
 series start cur zero = (cur, refl, rw zero empty)
-series {cap} (step {a} {b} {kids = kids} pre d _ kind _ rows) cur zero =
+series {cap} (step {a} {b} {kids = kids} {k} pre d _ kind _ rows) cur zero =
     let earlier = series pre cur zero in
     let move = run {cap = cap} {g = statement true a b (Ok tt)} d.1 in
     let current = advance a b earlier.0 move in
     (current, grind only (earlier.1, (move.1 earlier.0.0).3),
         append earlier.2 (rw earlier.1 (next a earlier.0.0)) kind
-            (λ eq. rw earlier.1 (resolve cap true a b kids d.1 earlier.0 (rw (← eq) rows))))
+            (rw earlier.1 (resolve cap true a b k kids d.1 earlier.0 rows)))
 
 pub document : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} → Program cap s tsx v → Document s v
 document {cap} {s} {tsx} (a, p, b, body, origin, steps, end, _, eq) =

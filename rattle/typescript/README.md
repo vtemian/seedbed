@@ -28,7 +28,7 @@ Rust/Lean parity remains open. The stability proof starts from an
 ordinary derivation. It leaves open whether every input gets an ordinary
 grammar answer at some finite budget. The nested view distinguishes
 ordered children, binary operand roles and the fields of top-level
-classic `for` statements. Other field roles remain open. Language coverage
+`for` statements. Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.
 
@@ -2497,10 +2497,12 @@ starts scanning at zero, checks the start of every top-level statement
 from the preceding end, and observes EOF from the final statement's end.
 [LoopDispatch](specs/LoopDispatch.antt) proves that a statement of kind
 249, 250 or 251 must come from the iteration rule. Including 252 failed.
-For every top-level statement of kind 249 the document requires a unique
-assignment of its children to the classic loop fields. Restarting at
-zero for each loop broke the proof. Nested occurrences still need a
-corresponding guarantee in the file result.
+For all three top-level loop forms the document requires a unique
+assignment of the children to their fields, including the optional
+`await` token of a `for...of` loop. Restarting at zero for each loop
+or treating both `in` and `of` as kind 250 broke verification.
+Nested occurrences still need a corresponding guarantee in the file
+result.
 
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
