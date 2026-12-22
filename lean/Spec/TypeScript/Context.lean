@@ -2,6 +2,17 @@ import Spec.TypeScript.FileKind
 
 namespace Spec.TypeScript.Initial
 
+inductive JsxEntry where
+  | expression
+  | attribute
+  | child (parent : List (String × Source))
+  deriving DecidableEq, Repr
+
+def JsxEntry.goal : JsxEntry → Goal
+  | .expression => .normal
+  | .attribute => .jsxAttribute
+  | .child _ => .jsxChild
+
 structure ClassMemberFlags where
   isAsync : Bool := false
   declared : Bool := false
@@ -22,6 +33,7 @@ structure ContextFlags where
   permitConstModifier : Bool := false
   stopAtStaticBlock : Bool := false
   classMember : Option ClassMemberFlags := none
+  jsxEntry : JsxEntry := .expression
   allowReturn : Bool := false
   allowArrowReturn : Bool := true
   decorator : Bool := false

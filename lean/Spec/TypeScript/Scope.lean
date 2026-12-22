@@ -22,6 +22,7 @@ inductive Scope where
   | classBody (exported : Bool)
   | classModifiers | classMember (mods : ClassMemberFlags) | classNamed | objectMember
   | fieldInitializer | staticBlock
+  | jsx (entry : JsxEntry)
   | type | conditionalBound | conditionalArm | signatureReturn | typeProbe | jsdoc
   | disallowIn | allowIn | expression | freshAssignment | decorator | conditionalTrue
   | strict | ambient | withStatement | exportBody
@@ -55,6 +56,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .objectMember => { f with classMember := none }
   | .fieldInitializer => { f with yieldContext := false, awaitContext := false, allowIn := true }
   | .staticBlock => { f with yieldContext := false, awaitContext := true, allowReturn := false }
+  | .jsx entry => { f with jsxEntry := entry }
   | .type => { f with yieldContext := false, awaitContext := false }
   | .conditionalBound => { f with yieldContext := false, awaitContext := false, allowConditionalType := false }
   | .conditionalArm => { f with yieldContext := false, awaitContext := false, allowConditionalType := true }
@@ -77,6 +79,16 @@ def Context.enter (ctx : Context) (scope : Scope) : Context :=
 
 theorem Context.enter_mode (ctx : Context) (scope : Scope) :
     (ctx.enter scope).mode = ctx.mode := rfl
+
+theorem Context.enter_jsx (ctx : Context) (parent : List (String × Source)) :
+    let child := ctx.enter (.jsx (.child parent))
+    let attr := child.enter (.jsx .attribute)
+    let expr := attr.enter (.jsx .expression)
+    child.flags.jsxEntry.goal = .jsxChild ∧ attr.flags.jsxEntry.goal = .jsxAttribute ∧
+      expr.flags.jsxEntry.goal = .normal ∧ expr.flags.awaitContext = ctx.flags.awaitContext ∧
+      expr.flags.yieldContext = ctx.flags.yieldContext ∧ expr.flags.allowIn = ctx.flags.allowIn ∧
+      expr.enter (.jsx (.child parent)) = child := by
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem Context.enter_externalModule (ctx : Context) (scope : Scope) :
     (ctx.enter scope).flags.externalModule = ctx.flags.externalModule := by
