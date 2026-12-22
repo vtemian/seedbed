@@ -1,0 +1,175 @@
+use crate::error::ParseError;
+use crate::parser::full::{Parsed, Parser, Request};
+use crate::parser::primary::{
+    parse_binding_identifier, parse_identifier_reference, parse_label_identifier,
+    parse_property_identifier,
+};
+use crate::parser::rule::{NodeRule, Rule};
+
+pub enum StageError {
+    Parse(ParseError),
+    Pending(Rule),
+}
+
+pub enum Value {
+    Node(Parsed),
+}
+
+fn node_result(result: Result<Parsed, ParseError>) -> Result<Value, StageError> {
+    match result {
+        Ok(node) => Ok(Value::Node(node)),
+        Err(error) => Err(StageError::Parse(error)),
+    }
+}
+
+fn unavailable(rule: Rule, depth: usize) -> Result<Value, StageError> {
+    if depth == 0 {
+        Err(StageError::Parse(ParseError::Exhausted))
+    } else {
+        Err(StageError::Pending(rule))
+    }
+}
+
+pub fn parse_rule(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Result<Value, StageError> {
+    match rule {
+        Rule::Node(NodeRule::BindingIdentifier) => {
+            node_result(parse_binding_identifier(src, state, request))
+        }
+        Rule::Node(NodeRule::PropertyIdentifier) => {
+            node_result(parse_property_identifier(src, state, request))
+        }
+        Rule::Node(NodeRule::IdentifierReference) => {
+            node_result(parse_identifier_reference(src, state, request))
+        }
+        Rule::Node(NodeRule::LabelIdentifier) => {
+            node_result(parse_label_identifier(src, state, request))
+        }
+        Rule::Node(_)
+        | Rule::Items(_)
+        | Rule::Delimited(_)
+        | Rule::Terminator(_)
+        | Rule::Access(_)
+        | Rule::Chain(_) => unavailable(rule, request.depth),
+    }
+}
+
+pub fn parse_optional(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Result<Option<Value>, StageError> {
+    match parse_rule(src, state, request, rule) {
+        Ok(value) => Ok(Some(value)),
+        Err(StageError::Parse(ParseError::Miss)) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+pub fn parse_choice(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    first: Rule,
+    second: Rule,
+) -> Result<Value, StageError> {
+    match parse_optional(src, state, request, first)? {
+        Some(value) => Ok(value),
+        None => parse_rule(src, state, request, second),
+    }
+}
+
+pub fn parse_negative(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Result<(), StageError> {
+    let saved = state.log.checkpoint();
+    let result = parse_rule(src, state, request, rule);
+    state.log.rewind(saved);
+    match result {
+        Ok(_) => Err(StageError::Parse(ParseError::Miss)),
+        Err(StageError::Parse(
+            ParseError::Miss | ParseError::Lexical(_) | ParseError::SyntaxError { .. },
+        )) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule};
+    use crate::full::{Context, Parser, Request};
+    use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule};
+    use crate::{Mode, ParseError, TerminatorRule};
+
+    fn request(depth: usize) -> Request {
+        Request {
+            pos: 0,
+            depth,
+            context: Context::root(),
+        }
+    }
+
+    #[test]
+    fn unfinished_entries_preserve_the_precise_rule_through_retries() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let pending = Rule::Node(NodeRule::ClassDeclaration);
+        let property = Rule::Node(NodeRule::PropertyIdentifier);
+        let req = request(1);
+        let src = b"class";
+        assert!(matches!(
+            parse_choice(src, &mut state, req, pending, property),
+            Err(StageError::Pending(Rule::Node(NodeRule::ClassDeclaration)))
+        ));
+        assert!(matches!(
+            parse_optional(src, &mut state, req, pending),
+            Err(StageError::Pending(Rule::Node(NodeRule::ClassDeclaration)))
+        ));
+        assert!(matches!(
+            parse_negative(src, &mut state, req, pending),
+            Err(StageError::Pending(Rule::Node(NodeRule::ClassDeclaration)))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        let binding = Rule::Node(NodeRule::BindingIdentifier);
+        assert!(matches!(
+            parse_choice(src, &mut state, req, binding, property),
+            Ok(Value::Node(_))
+        ));
+        assert!(matches!(
+            parse_negative(src, &mut state, req, property),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert!(parse_negative(b"/*", &mut state, req, binding).is_ok());
+        assert_eq!(state.log.checkpoint(), 1);
+    }
+
+    #[test]
+    fn zero_depth_precedes_availability_for_every_result_kind() {
+        let mut state = Parser::empty(Mode::Ts);
+        for rule in [
+            Rule::Node(NodeRule::Expression),
+            Rule::Items(ItemsRule::File),
+            Rule::Delimited(DelimitedRule::Arguments),
+            Rule::Terminator(TerminatorRule::Terminator),
+            Rule::Access(AccessRule::OptionalSuffix),
+            Rule::Chain(ChainRule::OptionalChain),
+        ] {
+            assert!(matches!(
+                parse_rule(b"x", &mut state, request(1), rule),
+                Err(StageError::Pending(_))
+            ));
+            assert!(matches!(
+                parse_negative(b"x", &mut state, request(0), rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+        }
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+}
