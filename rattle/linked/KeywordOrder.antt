@@ -10,6 +10,7 @@ from Rattle.seedbed_python.specs.Guards use holds-statement-starts_keyword_state
 from Rattle.seedbed_python.specs.KeywordStatement use Supported, dispatch
 from Rattle.seedbed_python.specs.Ordered use Plan, alt, leaf, prove
 from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Statements use Keyword
 from RattleGenerated.Prelude use List
 from std.Path use ◌≡◌
 
@@ -51,11 +52,15 @@ plan =
     let imports = alt (dispatch model.KeywordStatement-import-con) raise in
     alt (dispatch model.KeywordStatement-return-con) imports
 
+abbrev pub OnPass : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+OnPass old new i d r = Has old.tokens i rt.KwPass →
+    Keyword rt.KwPass (rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass) old new i d r
+
 abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
-Checked xs old new i d r = Covered old.tokens i → Exact keyword-statements xs old new i d r
+Checked xs old new i d r = (Covered old.tokens i → Exact keyword-statements xs old new i d r) × OnPass old new i d r
 
 pub keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Ready old i → plan.1 xs old new i d r) → Checked xs old new i d r
-keywords_model xs old new i d r proof covered =
-    prove keyword-statements plan (λ k src s p d. keyword-statements-eq_def src s p d k)
-        xs old new i d r (proof (ready old i covered))
+    (Ready old i → plan.1 xs old new i d r) → OnPass old new i d r → Checked xs old new i d r
+keywords_model xs old new i d r proof pass =
+    ((λ covered. prove keyword-statements plan (λ k src s p d. keyword-statements-eq_def src s p d k)
+        xs old new i d r (proof (ready old i covered))), pass)

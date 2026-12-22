@@ -411,6 +411,20 @@ class ImplementationLinks(unittest.TestCase):
                     self.assertIn(f"known.keyword_statement-found-{n}.result", body)
         self.assertIn("known.keyword_statement.ensures.model.1 model.KeywordStatement-nonlocal-con", proof)
 
+    def test_simple_statement_uses_keyword_order_only_on_the_expression_shortcut(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.simple_raw(self.root)
+        self.assertIn("simplekeyword.Raw source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.cannot_start_expression.ensures.model"), 8)
+        self.assertEqual(proof.count("known.if-cannot_start_expression.is"), 7)
+        self.assertEqual(proof.count("known.keyword_statements.ensures.model"), 1)
+        self.assertNotIn("known.keyword_statements-2.ensures.model", proof)
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())

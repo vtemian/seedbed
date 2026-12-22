@@ -1199,6 +1199,17 @@ def keyword_statement(target):
           ("source.now", "state.old", "state.new", "pos", "budget", "which"), recursive=True)
 
 
+def simple_raw(target):
+    evidence = dict.fromkeys(("", "-in_err-found", "-in_err-found-2", "-in_err-found-3",
+                              "-in-Some", "-in-Some-2", "-in-Some-3"),
+                             "(grind only known.if-cannot_start_expression.is)")
+    evidence["-then-cannot_start_expression"] = "(λ _. known.keyword_statements.ensures.model)"
+    paths(target, "parser/statement", "simple_stmt_raw", pattern_signature("simple_stmt_raw"),
+          "SimpleKeyword", "Raw", "simple_keyword_model", tuple(key for key in evidence if key),
+          ("source.now", "state.old", "state.new", "pos", "budget"), recursive=True, evidence=evidence,
+          witnesses=("cannot_start_expression.result", "cannot_start_expression.ensures.model"))
+
+
 def lookahead_rules(target):
     for module, name, item, model, proof, branches in (
         ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
@@ -1940,7 +1951,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
-               "SingleNode", "Constants", "SoftWords",
+               "SimpleKeyword", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -1994,6 +2005,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     keyword_rules(target)
     keyword_statement(target)
     native_choices.keywords(target, paths, pattern_signature, choice_evidence)
+    simple_raw(target)
     lookahead_rules(target)
     augassign(target)
     single_node(target)

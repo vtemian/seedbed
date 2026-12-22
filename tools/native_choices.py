@@ -90,7 +90,7 @@ def keyword_evidence(choice):
         return choice("keyword_statement", fallback, contract(n), occurrence=n)
 
     result = ordered(range(1, len(KEYWORDS) + 1), step, contract(len(KEYWORDS)))
-    return {key: f"(λ allowed. {proof})" for key, proof in result.items()}
+    return {key: f"(λ allowed. {proof}) (grind default_tactic)" for key, proof in result.items()}
 
 
 def keywords(target, paths, signature, choice):

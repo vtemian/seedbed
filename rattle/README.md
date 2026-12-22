@@ -1328,6 +1328,14 @@ list. Otherwise the proof identifies the token read by both programs.
 The 19 possible expression starts keep the ordinary parser path.
 The other 80 allow the parser to skip the expression alternatives.
 
+`linked/SimpleKeyword.antt` follows that shortcut in `simple_stmt_raw`.
+When the current token allows it and the keyword search covers the
+position, the proof compares the complete returned step and state.
+At `KwPass` a budget greater than 32 suffices. The native contract
+also preserves the keyword rule's token range, next position, arena
+append and allocation error. Paths through assignment, type aliases
+and expression statements still need separate proofs.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or
