@@ -1856,6 +1856,17 @@ def wildcard(target):
                     "": cases.format("(λ _. known.finish.ensures.model)")})
 
 
+def match_start(target):
+    child = """(grind default_tactic, λ _. (known.at_soft_keyword.result,
+        known.at_soft_keyword.ensures.model, grind default_tactic, grind default_tactic))"""
+    evidence = dict.fromkeys(("", "-then-not-at_soft_keyword", "-in_err-found", "-else-found",
+                              "-then-not-at", "-in_err-cases", "-then-not-at-2", "-in_err-cases_list"), child)
+    evidence["-in_err-budget"] = "(grind default_tactic)"
+    paths(target, "parser/pattern", "parse_match_stmt", pattern_signature("parse_match_stmt"),
+          "MatchStart", "Checked", "match_start_model", tuple(key for key in evidence if key), MEMO_ARGS[:-1],
+          recursive=True, evidence=evidence)
+
+
 def constants(target):
     pair = ("state.old", "state.new")
     paths(target, "parser/action", "push_constant",
@@ -2005,7 +2016,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
+               "Wildcard", "MatchStart", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
@@ -2068,6 +2079,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     single_node(target)
     constants(target)
     wildcard(target)
+    match_start(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)

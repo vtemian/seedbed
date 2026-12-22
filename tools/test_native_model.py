@@ -490,6 +490,20 @@ class ImplementationLinks(unittest.TestCase):
                          "simple_stmts_single-found.ensures.model"):
                 self.assertEqual(f"known.{term}" in body, suffix != "-in_err-budget")
 
+    def test_match_statement_checks_the_literal_guard_after_spending_depth(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.match_start(self.root)
+        self.assertIn("matchstart.Checked source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", source.read_text()).split())
+        for suffix in ("-in_err-budget", "-then-not-at_soft_keyword", "-in_err-found", "-else-found",
+                       "-then-not-at", "-in_err-cases", "-then-not-at-2", "-in_err-cases_list", ""):
+            clause = f"parse_match_stmt-returns{suffix}-clause-model known = match_start_model"
+            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())

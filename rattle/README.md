@@ -1638,6 +1638,13 @@ a missing byte and zero. The `at_soft_keyword` proof checks the name
 test first and compares the spelling at the indexed token's range
 only when that test succeeds.
 
+`linked/MatchStart.antt` checks the five bytes of the soft keyword
+`match` against the extracted constant. At depth zero it compares
+the recursion error for any token. At positive depth, a token other
+than a name or a name with different source text gives a miss with
+unchanged state. A matching name still requires the subject and case
+block proofs.
+
 `linked/Wildcard.antt` recovers the byte `95` from the extracted
 one-element array and its slice. It follows `parse_wildcard_pattern`
 through the depth check, the soft keyword test for `_` and the
