@@ -563,3 +563,10 @@ pub parser-declaration-parse_declaration-returns-then-start-start-clause-derivat
     needs.parser-declaration-parse_declaration-returns-then-start-start-clause-derivation-goal
 parser-declaration-parse_declaration-returns-then-start-start-clause-derivation known =
     rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) (grind with_elements))
+
+pub parser-declaration-constructor_name-returns-clause-prediction :
+    needs.parser-declaration-constructor_name-returns-clause-prediction-goal
+parser-declaration-constructor_name-returns-clause-prediction known =
+    (grind, λ h.
+        let token = known.nth.ensures.prediction.0 21 (grind) in
+        grind)

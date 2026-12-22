@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
+ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -918,6 +919,26 @@ fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: 
     field_end(p, name, start, typed, value)?;
     p.finish(mark, PROPERTY_DECLARATION);
     Ok(())
+}
+
+#[total]
+fn constructor_name(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ ctor.Constructor p.now }
+{
+    if p.at(CONSTRUCTOR_KW) {
+        return true;
+    }
+    let start = p.token.start;
+    let end = p.token.end;
+    if !p.at(STRING_LITERAL) || p.token.code != 0 || start > end
+        || end - start < 13 || end > p.source.len()
+    {
+        return false;
+    }
+    if !crate::name::constructor_text(p.source, start + 1, end - 1) {
+        return false;
+    }
+    p.nth(1) == OPEN_PAREN
 }
 
 #[total]
