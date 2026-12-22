@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, issue, mark, advance
+from Rattle.seedbed_typescript.specs.Tokens use line
+from Rattle.seedbed_typescript.specs.AtomStart use
+    Slash, Regex, Pattern, slash, byte, RegexMove, outside, unterminated, closed
+from Rattle.seedbed_typescript.specs.RegexProof use bounds
+from Rattle.seedbed_typescript.specs.LetterDriver use suffix
+from Rattle.seedbed_typescript.specs.MovementDriver use reset, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Answer : ℕ → Parser → Type 0
+Answer cap a = (b : Parser) × (r : Step) × Regex a b r × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 14 b × length a.nodes < length b.nodes)
+
+literal : (cap : ℕ) (a : Parser) (i : ℕ) → State a → Pattern a.source.now a.token.start i false false →
+    i < length a.source.now → get_or a.source.now i 0 ≡ 47 → Answer cap a
+literal cap a i cur pre lt end =
+    let d = suffix a.source.now (i + 1) false in
+    let range = bounds pre lt d.1 in
+    let t : Token = record { kind = 14; start = a.token.start; end = d.0; code = 0; offset = 0 } in
+    let x = record a { token = t } in
+    let b = emit 14 x in
+    let done = frame.revised cap 14 a b.0 t (grind, cur.1.1) b.1 (grind only (cur.0.0, range)) in
+    let row = frame.append cap (mark a) 14 (advance x b.0.token b.0.line) in
+    (b.0, Ok tt, closed pre lt end d.1 b.1, done, λ _. (rw b.1.1 row.1, rw b.1.1 row.2))
+
+abbrev End : Parser → ℕ → Type 0
+End a i = (i ≡ length a.source.now) ⊎ ¬ (line a.source.now i ≡ 0)
+
+scan : (n cap : ℕ) (a : Parser) (i : ℕ) (inside escaped : Bool) → State a →
+    Pattern a.source.now a.token.start i inside escaped → a.token.start < i → i ≤ length a.source.now →
+    length a.source.now < i + n → Answer cap a
+scan zero _ _ _ _ _ _ _ _ hi bound = absurd (grind only (hi, bound))
+scan (suc n) cap a i inside escaped cur pre lo hi bound =
+    let s = a.source.now in
+    let cases : End a i ⊎ (i < length s × line s i ≡ 0) = grind only (hi) in
+    elim cases [
+      | inl stop ↦
+          let b = reset a i in
+          let d = frame.reset cap a b.0 i cur.1 b.1 (grind only (cur.0.0, lo, hi)) in
+          let err = fail cap 1161 a cur (grind only (lo)) in
+          (b.0, Err (issue a.token 1161), unterminated pre stop b.1 refl,
+              (d.0, d.1, err.2, λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inr more ↦
+          let c = get_or s i 0 in
+          let stop = c ≡ 47 × inside ≡ false × escaped ≡ false in
+          let choice : stop ⊎ ¬ stop = grind only (lo) in
+          elim choice [
+            | inl end ↦ literal cap a i cur (rw (end.1, end.2) at pre) more.0 end.0
+            | inr next ↦
+                let set = cond escaped inside (cond (eqb c 91) true (cond (eqb c 93) false inside)) in
+                let escape = cond escaped false (eqb c 92) in
+                let move : RegexMove c inside escaped set escape = grind only (next) in
+                scan n cap a (i + 1) set escape cur (byte pre more.0 more.1 move)
+                    (grind only (lo)) (grind only (more.0)) (grind only (bound))
+          ]
+    ]
+
+pub total : (cap : ℕ) (a : Parser) → State a → Slash a → Answer cap a
+total cap a cur kind =
+    let start = a.token.start in
+    let cases : (length a.source.now ≤ start) ⊎ (start < length a.source.now) = grind only (kind) in
+    elim cases [
+      | inl end ↦ (a, Err (issue a.token 1161), outside end (refl, refl),
+          fail cap 1161 a cur (grind only (end)), λ ok. absurd (grind only (ok)))
+      | inr lt ↦ scan (suc (length a.source.now)) cap a (start + 1) false false cur
+          (slash lt) (grind only (lt)) (grind only (lt)) (grind only (lt))
+    ]

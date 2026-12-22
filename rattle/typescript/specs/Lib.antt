@@ -447,6 +447,7 @@ pub mod MemberKeyDriver
 pub mod FieldDriver
 pub mod MemberDriver
 pub mod ClassDriver
+pub mod RegexDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
