@@ -891,6 +891,12 @@ where an expression cannot start. A single `<`, any token starting with
 `>`, and single `+` and `-` tokens veto the list even across a line break.
 The direct probes compare the list and the zero-width decision mark in
 both dialects. A miss restores the cursor and leaves no marks or tokens.
+`typeArgumentsInExpression_hit` proves that acceptance adds exactly the
+decision mark to the list trace. `typeArgumentsInExpression_replay` gives
+the original fallback result on a miss, including the trace and errors.
+`typeArgumentsInExpression_angles` relates the split and ordinary scans
+at the same position, including leading trivia. The follow test costs
+at most eight scanner requests beyond the list itself.
 
 `Form.numberAhead` skips ordinary trivia and tests the numeric prefix
 without committing a token. It costs one scanner request and leaves
