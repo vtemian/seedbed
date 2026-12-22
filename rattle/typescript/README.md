@@ -2238,6 +2238,13 @@ the precedence and assignment test. Adding the JSX token `</` broke this
 equivalence. The proof constructs the three subtrees from the row indices
 and uses uniqueness of the forest interpretation.
 
+[ViewCheck.valid](specs/ViewCheck.antt) derives every check on the postorder
+rows from the recursive view. It splits a binary expression three times and
+uses the empty operator children to locate both operand roots. Dropping the
+condition on overlap with the right operand broke this reconstruction.
+The definition of checked acceptance below needs no premise that the array
+passed the row checks.
+
 [StatementView.prefix](specs/StatementView.antt) interprets an advancing file
 prefix in a checked array that preserves its rows. Each top-level subtree has
 a successful grammar run between the corresponding parser states. Its final

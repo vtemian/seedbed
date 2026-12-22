@@ -51,6 +51,7 @@ pub mod TokenizedFile
 pub mod TreeShape
 pub mod TreeMeaning
 pub mod Depth
+pub mod ViewCheck
 pub mod StatementView
 pub mod FileViewProof
 pub mod ForestGrowth
