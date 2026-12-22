@@ -766,6 +766,11 @@ the calls from a rejected heritage clause failed verification.
 lists and import type options. The proof retains the failing expression after
 a valid attribute key. Keeping only the preceding attributes failed verification.
 
+[ModuleBindings](specs/ModuleBindings.antt) factors out qualified names,
+specifiers, import clauses and export bindings. None of these productions
+descends into an expression or changes the depth. Their derivations can be
+shared across limits.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
