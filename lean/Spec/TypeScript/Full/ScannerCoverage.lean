@@ -73,8 +73,11 @@ def fileName : FileKind → String
 theorem fileKinds (kind : FileKind) :
     FileKind.ofName (fileName kind) = some kind ∧
     FilePass.first.context kind = ⟨kind.mode, { ambient := kind.ambient }⟩ ∧
-    FilePass.reparse.context kind = ⟨kind.mode, { ambient := kind.ambient,
-      strict := true, externalModule := true, awaitContext := !kind.ambient }⟩ := by
+    FilePass.reparse.context kind = ⟨kind.mode, {
+      ambient := kind.ambient
+      strict := true
+      externalModule := true
+      awaitContext := !kind.ambient }⟩ := by
   cases kind <;> decide +kernel
 
 theorem eof {src : Source} {kind : FileKind} {again pos} {cursor : FileCursor src kind}
