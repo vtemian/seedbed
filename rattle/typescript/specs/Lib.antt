@@ -377,6 +377,7 @@ pub mod StatementDriver
 pub mod PredictionDriver
 pub mod Routes
 pub mod DispatchDriver
+pub mod TerminalDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
