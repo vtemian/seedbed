@@ -12,8 +12,8 @@ from Rattle.seedbed_typescript.specs.ProbeGrowth false use signature as grow-arr
 from Rattle.seedbed_typescript.specs.ProbeGrowth false use arrow as grow-arrow-probe
 from Rattle.seedbed_typescript.specs.GenericGrowth use list as grow-type-parameters
 from Rattle.seedbed_typescript.specs.ProbeGrowth false use arguments as grow-type-arguments
-from Rattle.seedbed_typescript.specs.ParameterGrowth use single as grow-parameter
-from Rattle.seedbed_typescript.specs.ParameterGrowth use list as grow-parameters
+from Rattle.seedbed_typescript.specs.ParameterGrowth false use single as grow-parameter
+from Rattle.seedbed_typescript.specs.ParameterGrowth false use list as grow-parameters
 from Rattle.seedbed_typescript.specs.AnnotationGrowth use annotate as grow-annotation
 from Rattle.seedbed_typescript.specs.UnionGrowth use entry as grow-typed
 from Rattle.seedbed_typescript.specs.UnionGrowth use constraint as grow-constraint-body
@@ -24,9 +24,9 @@ from Rattle.seedbed_typescript.specs.AssignmentGrowth false use tail as grow-arr
 from Rattle.seedbed_typescript.specs.BinaryGrowth false use binary as grow-precedence
 from Rattle.seedbed_typescript.specs.UnaryGrowth false use unary as grow-unary-expression
 from Rattle.seedbed_typescript.specs.ChainGrowth use member as grow-chain
-from Rattle.seedbed_typescript.specs.ModifierGrowth use decorator as grow-decoration
-from Rattle.seedbed_typescript.specs.ModifierGrowth use list as grow-modifiers
-from Rattle.seedbed_typescript.specs.ModifierGrowth use flags as grow-summary
+from Rattle.seedbed_typescript.specs.ModifierGrowth false use decorator as grow-decoration
+from Rattle.seedbed_typescript.specs.ModifierGrowth false use list as grow-modifiers
+from Rattle.seedbed_typescript.specs.ModifierGrowth false use flags as grow-summary
 from Rattle.seedbed_typescript.specs.DeclarationGrowth use category as grow-declaration
 from Rattle.seedbed_typescript.specs.ModuleGrowth use load as grow-import-statement
 from Rattle.seedbed_typescript.specs.ModuleGrowth use publish as grow-export-statement
@@ -34,15 +34,15 @@ from Rattle.seedbed_typescript.specs.DeclarationGrowth use namespace as grow-nam
 from Rattle.seedbed_typescript.specs.ClassGrowth use declaration as grow-class
 from Rattle.seedbed_typescript.specs.ClassGrowth use decorated as grow-decorated-class
 from Rattle.seedbed_typescript.specs.BindingGrowth use binding as grow-destructure
-from Rattle.seedbed_typescript.specs.VariableGrowth use variable as grow-binding-variable
+from Rattle.seedbed_typescript.specs.VariableGrowth false use variable as grow-binding-variable
 from Rattle.seedbed_typescript.specs.JumpGrowth false use declaration as grow-variable-statement
-from Rattle.seedbed_typescript.specs.VariableGrowth use list as grow-variables
+from Rattle.seedbed_typescript.specs.VariableGrowth false use list as grow-variables
 from Rattle.seedbed_typescript.specs.PropertyGrowth use initializer as grow-initialize
 from Rattle.seedbed_typescript.specs.PropertyGrowth use name as grow-property-name
-from Rattle.seedbed_typescript.specs.MemberGrowth use field-step as grow-field
-from Rattle.seedbed_typescript.specs.MemberGrowth use member as grow-class-member
-from Rattle.seedbed_typescript.specs.MethodGrowth use routine as grow-method
-from Rattle.seedbed_typescript.specs.MethodGrowth use declaration as grow-function
+from Rattle.seedbed_typescript.specs.MemberGrowth false use field-step as grow-field
+from Rattle.seedbed_typescript.specs.MemberGrowth false use member as grow-class-member
+from Rattle.seedbed_typescript.specs.MethodGrowth false use routine as grow-method
+from Rattle.seedbed_typescript.specs.MethodGrowth false use declaration as grow-function
 from Rattle.seedbed_typescript.specs.PropertyGrowth use item as grow-property
 from Rattle.seedbed_typescript.specs.AssignmentGrowth false use assignment as grow-operand
 from Rattle.seedbed_typescript.specs.StatementGrowth use evaluate as grow-expression

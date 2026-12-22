@@ -1,10 +1,10 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod VariableGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use variables, binding-variable, destructure, target, annotation, initialize
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, identity, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, compose
 from Rattle.seedbed_typescript.specs.Prediction use Pattern
 use Rattle.seedbed_typescript.specs.VariableRules as v
 
@@ -14,7 +14,7 @@ variable {allow = allow} {a} {r = Ok _} (v.declared {q} {x} {y} d _ _ end) next 
     let name = next (destructure target a d.0 (Ok tt)) (inl refl) in
     let permit = allow ≡ true × ¬ (Pattern a) × d.0.line ≡ false in
     let cases : permit ⊎ ¬ permit = grind in
-    let suffix : Grows d.0.nodes q.nodes = elim cases [
+    let suffix : Grows d.0 q = elim cases [
       | inl h ↦ take 54 d.0 q (d.3.0 h)
       | inr h ↦ rw (d.3.1 h) identity
     ] in
@@ -22,11 +22,17 @@ variable {allow = allow} {a} {r = Ok _} (v.declared {q} {x} {y} d _ _ end) next 
     let init = next (initialize x y (Ok tt)) (inr (inr refl)) in
     root {a = a} {b = y} {k = 261} (compose (compose name suffix) (compose ty init)) end
 
-intro : (cap : ℕ) (a x : Parser) → v.Intro cap a x → Grows a.nodes x.nodes
-intro _ a x d = let same : x.nodes ≡ a.nodes = grind only (d.2, d.3, d.4.1) in rw same identity
+intro : (cap : ℕ) (a x : Parser) → v.Intro cap a x → Grows a x
+intro _ a x d =
+    let cases : (a.token.kind ≡ 135) ⊎ ¬ (a.token.kind ≡ 135) = grind in
+    let await : Grows a d.0 = elim cases [
+      | inl h ↦ skip a d.0 (d.2 h).0
+      | inr h ↦ rw (d.3 h) identity
+    ] in
+    compose await (skip d.0 x d.4)
 
 prefix : {cap : ℕ} {loop : Bool} {a b : Parser} → (d : v.Prefix cap loop a b) →
-    All (v.VariableSteps cap d) → Grows a.nodes b.nodes
+    All (v.VariableSteps cap d) → Grows a b
 prefix {cap} {a = a} (v.begin {x} d _ eq) _ = rw eq (intro cap a x d)
 prefix {loop = loop} {b = b} (v.append {p} {x} pre _ sep _) next =
     let lead = prefix pre (λ g n. next g (inl n)) in

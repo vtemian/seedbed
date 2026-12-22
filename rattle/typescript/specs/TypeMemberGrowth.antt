@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, anno
 from Rattle.seedbed_typescript.specs.Growth use Grows, All, Across, identity, compose
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take, finish
-from Rattle.seedbed_typescript.specs.MethodGrowth use index, member-end
+from Rattle.seedbed_typescript.specs.MethodGrowth false use index, member-end
 from Rattle.seedbed_typescript.specs.HeaderRules use context, restore, SignatureHeader
 use Rattle.seedbed_typescript.specs.Prediction as pred
 use Rattle.seedbed_typescript.specs.TypeMembers as r
