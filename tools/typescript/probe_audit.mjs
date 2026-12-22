@@ -2,7 +2,26 @@ import assert from 'node:assert/strict'
 import { compilerAnchors } from './anchors.mjs'
 import { audit, auditResults } from './audit.mjs'
 import { ts } from './oracle.mjs'
+import { ruleIds } from './rule_ids.mjs'
 import { typeCallers } from './type_callers.mjs'
+
+{
+  const catalog = 'id\tmodes\towner\tbody\tedges\n' +
+    'binding_identifier.name\tts,tsx\t22\tfull\tnormal.ordinaryName\n' +
+    'file.elements\tts,tsx\t18\tshared\tstatement|statement_list\n' +
+    'pragma.reference\tts,tsx\t59\tfile\t-\n' +
+    'type.number\tts,tsx\t43\tinitial\tnormal.kwNumber\n'
+  const results = new Map([['binding_identifier', 'node'], ['file', 'items'],
+    ['pragma', 'file'], ['type', 'node']])
+  const generated = ruleIds(catalog, results)
+  assert.match(generated, /pub enum NodeRule \{\n    BindingIdentifier,\n\}/)
+  assert.match(generated, /pub enum ItemsRule \{\n    File,\n\}/)
+  assert.doesNotMatch(generated, /Pragma|Type,/)
+  assert.throws(() => ruleIds(catalog.replace('binding_identifier', 'absent'), results), /Missing parser/)
+  assert.throws(() => ruleIds(catalog.replace('59\tfile', '59\tfull'), results), /Unexpected parser/)
+  const conflict = catalog + 'binding__identifier.other\tts,tsx\t22\tfull\tnormal.identifier\n'
+  assert.throws(() => ruleIds(conflict, new Map([...results, ['binding__identifier', 'node']])), /Ambiguous/)
+}
 
 const parser = ts.createSourceFile('parser.ts', `
   function parseType() {}
