@@ -6,6 +6,7 @@ import { projectFlags, projectFull } from './full_tree.mjs'
 import { heritageInstantiation, heritageMarks } from './heritage.mjs'
 import { jsdocTrace } from './jsdoc_trace.mjs'
 import { projectKind } from './kinds.mjs'
+import { moduleMarks } from './module_marks.mjs'
 import { namespaceMarks } from './namespace.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
@@ -914,12 +915,29 @@ for (const { name, text, tree, trace, marks, code, start, error, accepts } of si
 }
 assert.equal(missingSignatures.size, 0, `Missing signatures for ${[...missingSignatures].join(', ')}`)
 
+function moduleStatement(n) {
+  return ts.isImportDeclaration(n) || ts.isImportEqualsDeclaration(n) ||
+    ts.isExportDeclaration(n) || ts.isExportAssignment(n) || ts.isNamespaceExportDeclaration(n)
+}
+
 function declarationKind(n) {
   return ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) ||
-    ts.isEnumDeclaration(n) || ts.isModuleDeclaration(n)
+    ts.isEnumDeclaration(n) || ts.isModuleDeclaration(n) || moduleStatement(n)
 }
 
 const missingDeclarations = new Set([
+  'module_export_name.name', 'module_export_name.string', 'import_specifier.value', 'import_specifier.alias',
+  'import_specifier.type', 'import_specifier.type_alias', 'export_specifier.value', 'export_specifier.alias',
+  'export_specifier.type', 'export_specifier.type_alias', 'named_imports.braces', 'named_exports.braces',
+  'namespace_import.star', 'named_bindings.namespace', 'named_bindings.named', 'import_clause.ordinary',
+  'import_clause.type', 'import_clause.defer', 'module_specifier.string', 'module_specifier.expression',
+  'import_declaration.side_effect', 'import_declaration.clause', 'import_declaration.deferred_side_effect',
+  'module_reference.external', 'module_reference.name', 'module_reference.dot',
+  'external_module_reference.require', 'import_equals_declaration.ordinary', 'import_equals_declaration.type',
+  'namespace_export.star', 'export_clause.named', 'export_clause.namespace', 'export_declaration.star',
+  'export_declaration.named', 'export_declaration.namespace', 'export_default.expression',
+  'export_assignment.equals', 'namespace_export_declaration.namespace', 'exported_declaration.named',
+  'exported_declaration.default', 'module_attributes.with', 'module_attributes.assert', 'assert_clause.assert',
   'declaration.statement', 'type_alias_declaration.alias', 'type_alias_body.intrinsic', 'type_alias_body.type',
   'interface_declaration.interface', 'heritage_clause.extends', 'heritage_clause.implements', 'heritage_element.base',
   'enum_declaration.enum', 'enum_member.named', 'module_declaration.named', 'module_declaration.ambient',
@@ -1008,7 +1026,7 @@ function typeGoals(file, root, mark = () => {}) {
       const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) &&
         !signatureMember(n.parent) && !ts.isTypeAliasDeclaration(n.parent) && !ts.isInterfaceDeclaration(n.parent)
       const close = n.kind === k.GreaterThanToken && !heritageInstantiation(file, n.parent)
-      goals.push(open || close ? 'typeDelimiter' : 'normal')
+      goals.push((open || close) && !ts.isBinaryExpression(n.parent) ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
   }
   visit(root)
@@ -1063,6 +1081,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     range('import_type_attributes.options', comma.pos, end.end)
     range(attrs.token === k.WithKeyword ? 'import_attributes.with_colon' : 'import_attributes.assert_colon',
       keyword.pos, attrs.end)
+    attributes(attrs)
+  }
+  function attributes(attrs) {
     if (attrs.multiLine) cover('attributeMultiLine')
     if (attrs.elements.hasTrailingComma) cover('attributeComma')
     for (const entry of attrs.elements) {
@@ -1385,6 +1406,10 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     range('declaration.statement', n.pos, n.end)
     const mods = n.modifiers ?? []
+    if (mods.some(m => m.kind === k.ExportKeyword)) {
+      const byDefault = mods.some(m => m.kind === k.DefaultKeyword)
+      range(byDefault ? 'exported_declaration.default' : 'exported_declaration.named', n.pos, n.end)
+    }
     let i = 0
     while (i < mods.length) {
       const decorated = ts.isDecorator(mods[i])
@@ -1404,6 +1429,10 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     const keyword = children[n.modifiers ? 1 : 0]
     if (ts.isEnumDeclaration(n)) return enumMarks(n, keyword)
     if (ts.isModuleDeclaration(n)) return namespaceMarks(file, n, keyword, range, terminator, block)
+    if (moduleStatement(n)) {
+      const expression = expr => expected.push(...parameterExpression(view, expr, true))
+      return moduleMarks(file, n, keyword, range, terminator, identifierOrKeyword, expression, attributes)
+    }
     assert.deepEqual([keyword.kind, keyword.pos, keyword.end],
       [alias ? k.TypeKeyword : k.InterfaceKeyword, n.modifiers?.end ?? n.pos, n.name.pos], text)
     range(alias ? 'type_alias_declaration.alias' : 'interface_declaration.interface', keyword.pos, n.end)

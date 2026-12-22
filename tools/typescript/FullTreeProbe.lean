@@ -1023,12 +1023,39 @@ private def declarationCases : IO (Array Json) := do
     "namespace N { type(x); ({}) }", "export declare namespace N.A.B { export type T = number }",
     "namespace N { ; {} {\n} { ; { x; } } }", "namespace N { x\nf(y); { /*🍐\n*/ g() } }",
     "namespace N { private\nin x; }", "namespace N { private enum E {} }",
-    "namespace N { module 'm' }", "namespace N { namespace A.B { type T = intrinsic } }"]
+    "namespace N { module 'm' }", "namespace N { namespace A.B { type T = intrinsic } }",
+    "import 'm'", "import '🍐' with {type:'json'};", "import 'm'\nwith {\n'x':1, x:f(y), #k:'a',}",
+    "import 'm' assert {}", "import X from source()", "import X, * as ns from 'm';",
+    "import {} from 'm';", "import X, {Y, Z as W,} from 'm' assert {type:'json'};",
+    "import {type, type as, type as X, type as as, type as as Y, type T, type T as U} from 'm';",
+    "import {default as d, '🍐' as 𐐀, #x as #y, type 'x' as V} from 'pkg';",
+    "import {ty\\u0070e U, type \\u0061s X, type as \\u0061s T, fr\\u006fm} from 'm';",
+    "import type from 'm';", "import type from from 'm';", "import type, {T} from 'm';",
+    "import type {X, type Y} from 'm';", "import type * as ns from 'm';",
+    "import t\\u0079pe /*🍐*/ T from 'm';", "import type\nX from 'm';",
+    "import defer 'm';", "import defer from 'm';", "import defer from from 'm';",
+    "import defer, {} from 'm';", "import defer * as ns from 'm';", "import defer X from 'm';",
+    "import defer {x} from 'm';", "import d\\u0065fer\n* as N from 'm';",
+    "import A = B;", "import A = B. /*🍐*/ C.D;", "import X = require.X;", "import M = require(x, y);",
+    "import type from = require('m');", "import type = A;", "import defer = A.B;",
+    "import type T = M.\\u0054;", "export import X = require(source());",
+    "export {};", "export {x, x as default, type T, type X as Y,};", "export type {T};",
+    "export {type, type as, type as X, type as as, type as as Y} from 'm';",
+    "export {'🍐', 'x' as 'y', default as 𐐀, #x as #y, type as as 'k'} from 'm';",
+    "export {X} from 'm' with {type:'json', 'k':f(x)};", "export type {Y} from 'm' assert {k:'v'};",
+    "export * from 'm';", "export type * from 'm';", "export * as ns from 'm';",
+    "export type * as '🍐' from 'm';", "export * as #x from 'm' with {};",
+    "export default x;", "export default await load('m')", "export = x;", "export = f(x);",
+    "export default x < y;", "export = x > y;", "export {await};",
+    "export as namespace Lib;", "declare module 'pkg' { import A = B; export {A}; }"]
   let nested := ["type T = intrinsic", "type X = intrinsic.T", "type X<T extends F<await,yield>> = yield",
     "type X<T = await> = yield", "type X<T extends await x> = yield",
     "interface I<T> extends A<T> { x: T }", "declare type T = string;",
     "enum E { await = yield, yield = await, [await] = f(yield) }",
-    "namespace N { enum E { A = await } }"]
+    "namespace N { enum E { A = await } }",
+    "import {yield as y, await as a} from 'm';", "import type T = require('m');",
+    "export {yield as await};", "export * from 'm' with {key:await x};",
+    "export default await f(x);", "export = await x;", "export as namespace Lib;"]
   let errors := [("type T = ;", 1110), ("type T number;", 1005), ("type X = intrinsic<T>", 1005),
     ("type X = function(x: number): void", 1005),
     ("type X = intrinsic | T", 1005), ("type X = intr\\u0069nsic", 1260), ("t\\u0079pe X = T", 1260),
@@ -1039,7 +1066,17 @@ private def declarationCases : IO (Array Json) := do
     ("en\\u0075m E {}", 1260), ("const en\\u0075m E {}", 1260),
     ("namespace 'm' {}", 1003), ("namespace A. /*🍐*/ {}", 1003), ("module M;", 1005),
     ("namespace N {", 1005), ("namespace N { private in x; }", 1128),
-    ("n\\u0061mespace N {}", 1260), ("m\\u006fdule 'm';", 1260)]
+    ("n\\u0061mespace N {}", 1260), ("m\\u006fdule 'm';", 1260),
+    ("import {default} from 'm';", 1003), ("import {'🍐'} from 'm';", 1003),
+    ("import {x as 'y'} from 'm';", 1003), ("import {type X as class} from 'm';", 1003),
+    ("import {x as } from 'm';", 1003), ("import * as if from 'm';", 1359),
+    ("import X = A.class;", 1359), ("import X = A.;", 1003), ("import X = require();", 1109),
+    ("import X = requ\\u0069re('m');", 1260), ("import X fr\\u006fm 'm';", 1260),
+    ("import {x \\u0061s y} from 'm';", 1260), ("import * from 'm';", 1005),
+    ("import 'm' with {x:};", 1109), ("import 'm' assert {k 1};", 1005),
+    ("export *;", 1005), ("export * as N;", 1005), ("export {x as };", 1003),
+    ("export default ;", 1109), ("export = ;", 1109), ("export as namespace ;", 1003),
+    ("export * from 'm' w\\u0069th {};", 1260), ("export t\\u0079pe {T};", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("decl." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
@@ -1047,14 +1084,18 @@ private def declarationCases : IO (Array Json) := do
         [("", "", root, plain.map (·, 0) ++ errors),
          ("", "\ntype U = Y;", root, [("type X = T", 0), ("declare module 'm'", 0)]),
          ("", "\nx;", root, [("global", 0)]),
+         ("", "\nassert(x);", root, [("import 'm'", 0), ("export {x} from 'm'", 0)]),
+         ("", "\nwith (x) {}", root, [("export * from 'm'", 0)]),
          ("async function* f(){", "}", root.enter (.functionBody .asyncGenerator),
-          nested.map (·, 0) ++ [("type X<T extends await> = yield", 1109)])] do
+          nested.map (·, 0) ++ [("type X<T extends await> = yield", 1109),
+            ("import {await} from 'm';", 1003), ("import {x as yield} from 'm';", 1003)])] do
       for (input, code) in tests do
         let name := s!"declaration{cases.size}.{ext}"
         cases := cases.push (← markedCase (checkEnums := true) name before input after code fun src =>
           Initial.run grammar src (ranks.fuel src) .declaration ctx)
     for input in ["type(x);", "interface.x;", "type\nT = Y;", "type /*🍐\n*/ T = Y;", "interface\nI;",
-        "module(x);", "namespace.x;", "module\n'm';", "namespace /*🍐\n*/ N;", "global();"] do
+        "module(x);", "namespace.x;", "module\n'm';", "namespace /*🍐\n*/ N;", "global();",
+        "import('m');", "import.meta;", "import<T>('m');"] do
       let name := s!"declaration{cases.size}.{ext}"
       let text := " /*🍐*/ " ++ input
       let src := Spec.Lexical.utf8_text text
