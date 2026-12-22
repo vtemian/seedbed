@@ -61,7 +61,7 @@ example : property "super" = word .kwSuper 5 := by decide +kernel
 example : property "await" = word .kwAwait 5 := by decide +kernel
 example : property "\\u0063lass" = word .kwClass 10 ⟨true, false⟩ := by decide +kernel
 example : primary "await" = .fail .miss := by decide +kernel
-example : primary "\\u0063lass" = .fail .miss := by decide +kernel
+example : primary "\\u0063lass" = .fail (.syntaxError 0) := by decide +kernel
 example : property "/x/g" = .fail .miss := by decide +kernel
 example : property " /x" = .fail .miss := by decide +kernel
 example : primary " /x" = .fail (.lexical ⟨.unterminatedRegex, 1⟩) := by decide +kernel

@@ -57,12 +57,12 @@ theorem classBody_hit {body : Delimited}
   obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
   obtain ⟨⟨_, values, _⟩, hp, shape⟩ := eval_map_hit.mp hi
   change items = _ at shape
-  subst items
   obtain ⟨_, _, _, ha, tail, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨_, inner, _, hv, hb, rfl⟩ := eval_seq_hit.mp tail
   rw [eval_here] at ha hb
   cases ha
   cases hb
+  subst items
   have steps := (eval_many_hit.mp hv).2
   exact ⟨left, right, inner, hs, hk, ht, hu, rfl, rfl, rfl, rfl, steps.bounds, steps,
     steps.last_miss, by simp [Derivation.append]⟩
