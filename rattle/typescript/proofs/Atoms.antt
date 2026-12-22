@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
 use Rattle.seedbed_typescript.specs.Methods as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, None, Some, Ok, Err, true, false
@@ -510,6 +511,12 @@ pub parser-declaration-heritage-returns-clause-derivation :
     needs.parser-declaration-heritage-returns-clause-derivation-goal
 parser-declaration-heritage-returns-clause-derivation known =
     rw known.end-p (rule.end-clauses known.loop-p.invariant.2.0 (grind), known.loop-p.invariant.2.1)
+
+pub parser-declaration-heritage-returns-clause-fields :
+    needs.parser-declaration-heritage-returns-clause-fields-goal
+parser-declaration-heritage-returns-clause-fields known =
+    let d = parser-declaration-heritage-returns-clause-derivation known in
+    λ _. bases.complete-list d.0 (links.supply (links.HeritageCalls d.0) d.1)
 
 pub parser-context-template_value-returns-clause-derivation :
     needs.parser-context-template_value-returns-clause-derivation-goal

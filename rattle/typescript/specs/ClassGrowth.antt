@@ -18,7 +18,7 @@ State clauses a b = Grows a b
 State (bases m _) a b = Cases m a b
 State complete a b = Grows a b
 
-base : {cap : ℕ} {a b : Parser} → (d : h.Base cap a b (Ok tt)) → All (h.BaseCalls cap d) → Grows a b
+pub base : {cap : ℕ} {a b : Parser} → (d : h.Base cap a b (Ok tt)) → All (h.BaseCalls cap d) → Grows a b
 base {a = a} (h.base-chain {p} _ d) next =
     let pre = next (chain false false false a p (Ok tt)) (inl refl) in
     let cases : ((last p).kind ≡ 234) ⊎ ¬ ((last p).kind ≡ 234) = grind in

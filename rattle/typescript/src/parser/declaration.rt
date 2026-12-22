@@ -10,6 +10,7 @@ ghost { use Rattle.seedbed_typescript.specs.MethodFields as bodyFields };
 ghost { use Rattle.seedbed_typescript.specs.ModifierFields as modifiers };
 ghost { use Rattle.seedbed_typescript.specs.FunctionFields as functions };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationKinds as origins };
+ghost { use Rattle.seedbed_typescript.specs.HeritageFields as bases };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
@@ -757,6 +758,7 @@ fn base_end(k: usize) -> bool
 #[total]
 fn heritage(p: &mut Parser) -> Step
     ensures derivation { links.Heritage atoms.complete p.old p.new result }
+    ensures fields { result ≡ Ok tt → bases.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

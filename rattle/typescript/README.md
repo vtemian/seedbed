@@ -162,6 +162,13 @@ can enter that block and continue through its statements using just the
 returned tree. Specifying a class root for the function branch or
 following a decorator in place of the block failed verification.
 
+[HeritageFields](specs/HeritageFields.antt) constructs ordered
+heritage clauses for classes and interfaces. Each clause starts with
+an observed `extends` or `implements` keyword. Each base is an
+expression with type arguments (234), whether the preceding expression
+chain already built that node or the base parser adds it. Requiring a
+type predicate instead broke the construction.
+
 The paths do not yet descend through classes or function expressions.
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
