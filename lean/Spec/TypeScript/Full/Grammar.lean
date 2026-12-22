@@ -33,7 +33,10 @@ import Spec.TypeScript.Full.Rules.Iteration
 import Spec.TypeScript.Full.Rules.JSDocFunction
 import Spec.TypeScript.Full.Rules.JSDocParameter
 import Spec.TypeScript.Full.Rules.JSDocType
-import Spec.TypeScript.Full.Rules.JsxName
+import Spec.TypeScript.Full.Rules.JsxAttribute
+import Spec.TypeScript.Full.Rules.JsxChild
+import Spec.TypeScript.Full.Rules.JsxElement
+import Spec.TypeScript.Full.Rules.JsxOpening
 import Spec.TypeScript.Full.Rules.MappedParts
 import Spec.TypeScript.Full.Rules.MappedType
 import Spec.TypeScript.Full.Rules.Method
@@ -303,6 +306,20 @@ def grammar : Grammar Value
   | .jsx_member_name => some jsxMemberName
   | .jsx_namespaced_name => some jsxNamespacedName
   | .jsx_attribute_name => some jsxAttributeName
+  | .jsx_opening_element => some jsxOpeningElement
+  | .jsx_closing_element => some jsxClosingElement
+  | .jsx_attributes => some jsxAttributes
+  | .jsx_attribute => some jsxAttribute
+  | .jsx_attribute_value => some jsxAttributeValue
+  | .jsx_spread_attribute => some jsxSpreadAttribute
+  | .jsx_expression => some jsxExpression
+  | .jsx_spread_child => some jsxSpreadChild
+  | .jsx_child => some jsxChild
+  | .jsx_children => some jsxChildren
+  | .jsx_element => some jsxElement
+  | .jsx_fragment => some jsxFragment
+  | .jsx_opening_fragment => some jsxOpeningFragment
+  | .jsx_closing_fragment => some jsxClosingFragment
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
   | .await_expression => some awaitExpression
@@ -344,6 +361,9 @@ def ranks : Ranks where
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 21
     | .jsx_tag_name | .jsx_attribute_name => 1
+    | .jsx_element | .jsx_fragment => 1
+    | .jsx_child | .jsx_attribute | .jsx_attribute_value => 2
+    | .jsx_children | .jsx_attributes => 3
     | .class_expression => 2
     | .class_element => 4
     | .property_declaration => 2
@@ -409,6 +429,7 @@ def ranks : Ranks where
   strict := fun
     | .terminator | .automatic_semicolon | .do_while_terminator | .type_member_terminator => false
     | .array_elements | .property_list | .type_member_list | .statement_list => false
+    | .jsx_attributes | .jsx_children => false
     | _ => true
   levels := 25
   bound := by intro r; cases r <;> decide

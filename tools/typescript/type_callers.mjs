@@ -31,7 +31,7 @@ parseTypeAnnotation annotation.colon parseType()
 parseParenthesizedArrowFunctionExpression arrow_function.generic parseTypeParameters() parseReturnType()
 parseBinaryExpressionRest relational.satisfies,relational.as parseType() parseType()
 parseSuperExpression super_expression.call parseTypeArgumentsInExpression
-parseJsxOpeningOrSelfClosingElementOrOpeningFragment 61 tryParseTypeArguments()
+parseJsxOpeningOrSelfClosingElementOrOpeningFragment jsx_opening_element.head tryParseTypeArguments()
 parseTypeAssertion type_assertion.angle parseType()
 parseMemberExpressionRest left_hand_side.instantiation parseTypeArgumentsInExpression
 parseCallExpressionRest optional_suffix.generic_call parseTypeArgumentsInExpression
