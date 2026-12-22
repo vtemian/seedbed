@@ -39,6 +39,7 @@ theorem scopedSeq_requests_fail (charge : Cost.Charge) (scope : α → Scope) (b
     Cost.requests src call charge ctx pos (.scopedSeq scope a b) =
       Cost.requests src call charge ctx pos a := by
   rw [Cost.requests, miss]
+  exact Nat.add_zero _
 
 end
 
