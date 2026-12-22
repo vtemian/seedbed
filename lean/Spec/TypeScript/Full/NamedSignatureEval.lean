@@ -18,9 +18,10 @@ theorem methodTail_miss :
     by_cases hk : t.kind = .leftParen ∨ t.kind = .less
     · simp only [ite_eq_left hk, bindReply_pure, eval_cut]
       cases eval src call ctx pos (signatureTail (r := .named_signature)) with
-      | fail reason => cases reason <;> simp [hk, cutReply, bindReply, markReply]
-      | hit => simp [hk, cutReply, bindReply, markReply]
+      | fail reason => cases reason <;> simp [cutReply, bindReply, markReply] <;> exact hk.resolve_left
+      | hit => simp [cutReply, bindReply, markReply]; exact hk.resolve_left
     · simp [hk, bindReply, markReply]
+      exact ⟨fun h => hk (.inl h), fun h => hk (.inr h)⟩
 
 theorem namedTail_hit {tail : NamedTail} (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos (.choice methodTail propertyTail) = .hit tail stop tr) :
