@@ -390,6 +390,7 @@ pub mod VariableListDriver
 pub mod LoopBoundary
 pub mod LoopDriver
 pub mod SwitchDriver
+pub mod SpecifierDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

@@ -81,3 +81,6 @@ nested cap a b (Err _) lt d =
     let bound = frame-bound {cap = cap} {a = enter a} {b = b} d.0 (grind only (lt)) in
     (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind only (d.0.3.1), λ _. bound), d.0.4), d.1, d.2,
         λ bad. absurd (grind only (bad))), refl, grind only (d.0.3.1))
+
+pub state : {cap : ℕ} (a b : Parser) → State a → Done cap a b (Ok tt) → State b
+state a b cur d = (((d.3 refl).1 cur.0).0, d.1)

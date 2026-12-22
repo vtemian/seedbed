@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
     ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Expect, Semicolon, Ident, IdentifierName,
     Property, Module, MemberEnd, Split, issue, Root, close
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, ContextName
@@ -156,3 +156,10 @@ member cap k m a cur =
           (a, Err (issue a.token 1005), (miss.0, miss.1, (refl, refl)), fail cap 1005 a cur (grind),
               λ ok. absurd (grind only (ok)))
     ]
+
+pub bind : {cap : ℕ} (a : Parser) (op : Parser → Parser → Step → Type 0) {T : Type 0} →
+    Answer cap op a →
+    ((b : Parser) (e : Diagnostic) → op a b (Err e) → Done cap a b (Err e) → T) →
+    ((b : Parser) → op a b (Ok tt) → Done cap a b (Ok tt) → T) → T
+bind _ _ (b, Err e, d, done) bad _ = bad b e d done
+bind _ _ (b, Ok _, d, done) _ good = good b d done
