@@ -117,7 +117,7 @@ abbrev pub Local : Goal → Type 0
 Local (probe heritage a b r) = ty.Speculate heritage a b r
 Local (doc-value a b r) = docs.DocValue a b r
 Local (doc-parameter a b r) = docs.DocParameter a b r
-Local (arrow-signature a b r) = arrows.Signature a b r
+Local (arrow-signature async a b r) = arrows.Signature async a b r
 Local (arrow-probe a b r) = arrows.Probe a b r
 Local (type-parameters mode a b r) = generics.GenericList mode a b r
 Local (type-arguments a b r) = ty.Arguments a b r
@@ -174,7 +174,7 @@ abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
 Needs (doc-value _ _ _) d g = Need (DocValueCalls d) g
 Needs (doc-parameter _ _ _) d g = Need (DocParameterCalls d) g
-Needs (arrow-signature _ _ _) d g = Need (ArrowSignatureCalls d) g
+Needs (arrow-signature _ _ _ _) d g = Need (ArrowSignatureCalls d) g
 Needs (arrow-probe _ _ _) d g = Need (ArrowProbeCalls d) g
 Needs (type-parameters _ _ _ _) d g = Need (GenericListCalls d) g
 Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g

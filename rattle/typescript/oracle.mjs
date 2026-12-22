@@ -2028,6 +2028,23 @@ function generatedFixtures(test, recovery = false) {
     example('assertion-name', 'declare function f(): asserts is T;', 0)
     example('assertion-private', 'type A = asserts #x;', 1)
     example('assertion-empty', 'declare function f(): asserts this is;', 1)
+    const arrowScopes = [
+      ['const g = ', ';'],
+      ['async function f() { const g = ', '; }'],
+      ['function* f() { const g = ', '; }'],
+      ['async function* f() { const g = ', '; }'],
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      for (const [site, [start, end]] of arrowScopes.entries()) {
+        for (const [j, head] of ['', 'async ', '<T,>', 'async <T,>'].entries()) {
+          for (const [i, arg] of ['await(p)', 'yield(p)', 'obj.await(p)', 'obj.yield(p)', '[await(p), yield(p)]'].entries()) {
+            const prefix = 'arrow-default-' + site + '-' + j + '-' + i
+            example(prefix, start + head + '(a = ' + arg + ') => a' + end, 0, ext)
+            example(prefix + '-typed', start + head + '(a: T = ' + arg + '): T => a' + end, 0, ext)
+          }
+        }
+      }
+    }
     const jumpBodies = ['return key in obj;', 'throw key in obj;', 'return x + y in obj;',
       'throw a in b in c;', 'return x, y in z;', 'throw x && y in z;', 'return\nx in y;',
       'return;', 'return (key in obj);', 'if (a) return b in c; throw d in e;']

@@ -13,7 +13,7 @@ pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → Result Bool Diagnostic → Goal
     doc-value : Parser → Parser → Step → Goal
     doc-parameter : Parser → Parser → Step → Goal
-    arrow-signature : Parser → Parser → Step → Goal
+    arrow-signature : Bool → Parser → Parser → Step → Goal
     arrow-probe : Parser → Parser → Result (Option Bool) Diagnostic → Goal
     type-parameters : Bool → Parser → Parser → Step → Goal
     type-arguments : Parser → Parser → Step → Goal

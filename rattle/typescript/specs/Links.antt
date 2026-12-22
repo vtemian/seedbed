@@ -131,11 +131,11 @@ pub checked-doc-parameter : {a b : Parser} {r : Step} → (d : ty.DocParameter a
     Satisfied (DocParameterCalls d) → DocParameter a b r
 checked-doc-parameter d calls = (d, node d (supply (DocParameterCalls d) calls))
 
-abbrev pub ArrowSignature : Parser → Parser → Step → Type 0
-ArrowSignature a b r = arrows.Signature a b r × Run (arrow-signature a b r)
+abbrev pub ArrowSignature : Bool → Parser → Parser → Step → Type 0
+ArrowSignature async a b r = arrows.Signature async a b r × Run (arrow-signature async a b r)
 
-pub checked-arrow-signature : {a b : Parser} {r : Step} → (d : arrows.Signature a b r) →
-    Satisfied (ArrowSignatureCalls d) → ArrowSignature a b r
+pub checked-arrow-signature : {async : Bool} {a b : Parser} {r : Step} → (d : arrows.Signature async a b r) →
+    Satisfied (ArrowSignatureCalls d) → ArrowSignature async a b r
 checked-arrow-signature d calls = (d, node d (supply (ArrowSignatureCalls d) calls))
 
 abbrev pub ArrowAttempt : Parser → Parser → Bool → Bool → Bool → Type 0

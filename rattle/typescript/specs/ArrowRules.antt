@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, Bindable, Modifie
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
-from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader
+from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader, context, restore
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty, type-parameters, parameters, arrow-signature
 
 abbrev pub Angle : Parser → Type 0
@@ -27,13 +27,14 @@ Generic p sure =
     (¬ (head ≡ 87) → ContextName p head → Separator p 2 sure) ×
     (¬ (head ≡ 87) → ¬ (ContextName p head) → sure ≡ false)
 
-pub data Signature (a : Parser) : Parser → Step → Type 0 where
+pub data Signature (async : Bool) (a : Parser) : Parser → Step → Type 0 where
     generic-error : {b : Parser} {e : Diagnostic} →
-        Generics a b (Err e) → Signature a b (Err e)
+        Generics a b (Err e) → Signature async a b (Err e)
     parameter-error : {p b : Parser} {e : Diagnostic} →
-        Generics a p (Ok tt) → Parameters false p b (Err e) → Signature a b (Err e)
+        Generics a p (Ok tt) → Parameters false (context async false p) b (Err e) → Signature async a b (Err e)
     returned : {p q b : Parser} {r : Step} →
-        Generics a p (Ok tt) → Parameters false p q (Ok tt) → Annotation true q b r → Signature a b r
+        Generics a p (Ok tt) → Parameters false (context async false p) q (Ok tt) →
+        Annotation true (restore a q) b r → Signature async a b r
 
 abbrev pub Compound : ℕ → Type 0
 Compound k = (k ≡ 21) ⊎ (k ≡ 30)
@@ -83,7 +84,7 @@ Single p x ok =
 abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0
 Attempt a x async sure ok =
     (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × (Definite p sure × (Angle p → sure ≡ true)) ×
-    (Compound p.token.kind → (r : Step) × Signature p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
+    (Compound p.token.kind → (r : Step) × Signature async p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
         ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
     (¬ (Compound p.token.kind) → Single p x ok)
 
@@ -97,10 +98,10 @@ pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Angle p → Probe a a (Ok None)
     rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p true →
-        Signature p b (Err e) → Probe a b (Err e)
+        Signature async p b (Err e) → Probe a b (Err e)
     exhausted : {p b : Parser} {async : Bool} {e : Diagnostic} →
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → ¬ (Angle p) → Compound p.token.kind →
-        Signature p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
+        Signature async p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
         sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (x.token.kind ≡ 19)) → Probe a a (Ok None)
     missing : {b : Parser} {async sure : Bool} {e : Diagnostic} → Attempt a b async sure true →
@@ -109,21 +110,23 @@ pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
     commit : {x b : Parser} {async sure : Bool} → Attempt a x async sure true →
         x.token.kind ≡ 39 → Emit 39 x b → Probe a b (Ok (Some async))
 
-abbrev pub ArrowSignatureCalls : {a b : Parser} {r : Step} → Signature a b r → Calls
-ArrowSignatureCalls {a} (generic-error {b} {e} _) = one (type-parameters true a b (Err e))
-ArrowSignatureCalls {a} (parameter-error {p} {b} {e} _ _) =
-    both (one (type-parameters true a p (Ok tt))) (one (parameters false true p b (Err e)))
-ArrowSignatureCalls {a} (returned {p} {q} {b} {r} _ _ _) = SignatureHeader a p p q q b r
+abbrev pub ArrowSignatureCalls : {async : Bool} {a b : Parser} {r : Step} → Signature async a b r → Calls
+ArrowSignatureCalls {async} {a} (generic-error {b} {e} _) = one (type-parameters true a b (Err e))
+ArrowSignatureCalls {async} {a} (parameter-error {p} {b} {e} _ _) =
+    both (one (type-parameters true a p (Ok tt))) (one (parameters false true (context async false p) b (Err e)))
+ArrowSignatureCalls {async} {a} (returned {p} {q} {b} {r} _ _ _) =
+    SignatureHeader a p (context async false p) q (restore a q) b r
 
 abbrev pub AttemptCalls : {a x : Parser} {async sure ok : Bool} → Attempt a x async sure ok → Calls
-AttemptCalls {x = x} d = provided (Compound d.0.token.kind) (λ h. one (arrow-signature d.0 x (d.4 h).0))
+AttemptCalls {x = x} {async = async} d =
+    provided (Compound d.0.token.kind) (λ h. one (arrow-signature async d.0 x (d.4 h).0))
 
 abbrev pub ArrowProbeCalls : {a b : Parser} {r : ResultOfProbe} → Probe a b r → Calls
 ArrowProbeCalls (absent _) = empty
 ArrowProbeCalls (newline _ _) = empty
 ArrowProbeCalls (jsx _ _ _ _) = empty
-ArrowProbeCalls (rejected {p} {b} {e = e} _ _ _ _) = one (arrow-signature p b (Err e))
-ArrowProbeCalls (exhausted {p} {b} {e = e} _ _ _ _ _ _ _) = one (arrow-signature p b (Err e))
+ArrowProbeCalls (rejected {p} {b} {async} {e} _ _ _ _) = one (arrow-signature async p b (Err e))
+ArrowProbeCalls (exhausted {p} {b} {async} {e} _ _ _ _ _ _ _) = one (arrow-signature async p b (Err e))
 ArrowProbeCalls (rollback d _ _) = AttemptCalls d
 ArrowProbeCalls (missing d _ _ _) = AttemptCalls d
 ArrowProbeCalls (commit d _ _) = AttemptCalls d

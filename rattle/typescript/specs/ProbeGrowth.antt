@@ -12,6 +12,7 @@ from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All,
 use Rattle.seedbed_typescript.specs.TypeArguments as args
 from Rattle.seedbed_typescript.specs.ArrowRules use ResultOfProbe
 use Rattle.seedbed_typescript.specs.ArrowRules as arrows
+from Rattle.seedbed_typescript.specs.HeaderRules use context, restore
 
 pub split : (a b : Parser) → Split a b → Grows a b
 split a b d =
@@ -43,12 +44,12 @@ angles (args.attempt {r = Err _} {answer = true} _ _ _ d _ _) _ = absurd (grind 
 angles {a = a} (args.attempt {q} {x} {r = Ok _} {answer = true} _ token _ _ keep _) next =
     rw (keep refl) (compose (split a q token) (next (type-arguments q x (Ok tt)) refl))
 
-pub signature : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (arrow-signature a b r)
+pub signature : {cap : ℕ} {async : Bool} {a b : Parser} {r : Step} → GoalStep cap (arrow-signature async a b r)
 signature {r = Err _} _ _ = tt
-signature {a = a} {b} {r = Ok _} (arrows.returned {p} {q} _ _ _) next =
+signature {cap} {async} {a} {b} {r = Ok _} (arrows.returned {p} {q} _ _ _) next =
     let types = next (type-parameters true a p (Ok tt)) (inl refl) in
-    let params = next (parameters false true p q (Ok tt)) (inr (inl refl)) in
-    let result = next (annotation true true q b (Ok tt)) (inr (inr refl)) in
+    let params = next (parameters false true (context cap async false p) q (Ok tt)) (inr (inl refl)) in
+    let result = next (annotation true true (restore cap a q) b (Ok tt)) (inr (inr refl)) in
     compose (compose types params) result
 
 lead : (cap : ℕ) (async : Bool) (a p : Parser) → arrows.Prefix cap a p async → Grows a p
@@ -68,7 +69,7 @@ arrow {cap} {a} {b} (arrows.commit {x} {async = async} d _ token) next =
     let full = arrows.Compound cap d.0.token.kind in
     let cases : full ⊎ ¬ full = grind in
     let body : Grows d.0 x = elim cases [
-      | inl h ↦ next (arrow-signature d.0 x (Ok tt)) (h, grind only ((d.4 h).2.0 refl))
+      | inl h ↦ next (arrow-signature async d.0 x (Ok tt)) (h, grind only ((d.4 h).2.0 refl))
       | inr h ↦
         let hit = (d.5 h).2 refl in
         root {a = d.0} {b = hit.0} {k = 170} (emit {a = d.0} {b = hit.0} {k = 80} hit.1) hit.2

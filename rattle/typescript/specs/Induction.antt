@@ -99,7 +99,7 @@ pub step : (g : Goal) → Advance g
 step (links.probe heritage a b r) = probes.probe heritage a b r
 step (links.doc-value a b r) = returns.doc-value a b r
 step (links.doc-parameter a b r) = arguments.doc-parameter a b r
-step (links.arrow-signature a b r) = methods.arrow-signature a b r
+step (links.arrow-signature async a b r) = methods.arrow-signature async a b r
 step (links.arrow-probe a b r) = arrows.arrow-probe a b r
 step (links.type-parameters mode a b r) = generics.type-parameters mode a b r
 step (links.type-arguments a b r) = arguments.type-arguments a b r
@@ -169,7 +169,7 @@ automatic : (g : Goal) → Contract g false
 automatic (links.probe _ _ _ _) = tt
 automatic (links.doc-value _ _ _) = tt
 automatic (links.doc-parameter _ _ _) = tt
-automatic (links.arrow-signature _ _ _) = tt
+automatic (links.arrow-signature _ _ _ _) = tt
 automatic (links.arrow-probe _ _ _) = tt
 automatic (links.type-parameters _ _ _ _) = tt
 automatic (links.type-arguments _ _ _) = tt

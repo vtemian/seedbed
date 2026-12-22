@@ -43,7 +43,7 @@ abbrev pub Growth : Goal → Type 0
 Growth (goal.probe _ a b r) = Append a b r
 Growth (goal.doc-value a b r) = Append a b r
 Growth (goal.doc-parameter a b r) = Append a b r
-Growth (goal.arrow-signature a b r) = Append a b r
+Growth (goal.arrow-signature _ a b r) = Append a b r
 Growth (goal.arrow-probe a b r) = Append a b r
 Growth (goal.type-parameters _ a b r) = Append a b r
 Growth (goal.type-arguments a b r) = Append a b r

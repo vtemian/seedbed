@@ -47,7 +47,7 @@ finish {c = c} {s = s} (done l _ x) (done u _ y) = decide {c = c} {s = s} x (rw 
 
 abbrev Try : Bool → Parser → Parser → Bool → Bool → Parser → ResultOfProbe → Type 0
 Try mode a p async sure b r =
-    (Compound p.token.kind → (x : Parser) × (t : Step) × Evidence mode (arrow-signature p x t) × End a async sure x t b r) ×
+    (Compound p.token.kind → (x : Parser) × (t : Step) × Evidence mode (arrow-signature async p x t) × End a async sure x t b r) ×
     (¬ (Compound p.token.kind) → (x : Parser) × (ok : Bool) × Single p x ok × Decision a async sure x ok b r)
 
 attempt : {a p b c : Parser} {async sure : Bool} {r s : ResultOfProbe} →
@@ -97,7 +97,7 @@ agree {a} {c = c} {s = s} (inr (p, _, l, inr (_, _, d, inr x))) (inr (_, _, u, i
 
 complete : (mode : Bool) {a x b : Parser} {async sure ok : Bool} {r : ResultOfProbe} →
     (d : Attempt a x async sure ok) →
-    ((h : Compound d.0.token.kind) → Evidence mode (arrow-signature d.0 x (d.4 h).0)) →
+    ((h : Compound d.0.token.kind) → Evidence mode (arrow-signature async d.0 x (d.4 h).0)) →
     Decision a async sure x ok b r → Plan mode a b r
 complete _ {x = x} {async = async} {sure} {ok} d child end =
     inr (d.0, async, d.1, inr (d.2, sure, d.3.0, inr (d.3.1,

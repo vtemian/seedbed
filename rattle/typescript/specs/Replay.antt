@@ -16,7 +16,7 @@ abbrev pub Ordinary : Goal → Type 0
 Ordinary (goals.probe _ _ _ r) = Clear r
 Ordinary (goals.doc-value _ _ r) = Clear r
 Ordinary (goals.doc-parameter _ _ r) = Clear r
-Ordinary (goals.arrow-signature _ _ r) = Clear r
+Ordinary (goals.arrow-signature _ _ _ r) = Clear r
 Ordinary (goals.arrow-probe _ _ r) = Clear r
 Ordinary (goals.type-parameters _ _ _ r) = Clear r
 Ordinary (goals.type-arguments _ _ r) = Clear r

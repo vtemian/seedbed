@@ -65,8 +65,8 @@ step h (goals.doc-value a b r) =
     replay-doc-value {a = a} {b = b} {r = r} h
 step h (goals.doc-parameter a b r) =
     replay-doc-parameter {a = a} {b = b} {r = r} h
-step h (goals.arrow-signature a b r) =
-    replay-arrow-signature {a = a} {b = b} {r = r} h
+step h (goals.arrow-signature async a b r) =
+    replay-arrow-signature {async = async} {a = a} {b = b} {r = r} h
 step h (goals.arrow-probe a b r) =
     replay-arrow-probe {a = a} {b = b} {r = r} h
 step h (goals.type-parameters mode a b r) =

@@ -32,19 +32,16 @@ signature f g = bind {f = Call (type-parameters true)} {g = Then (Params f) (Ret
     (λ _ _ j _ z h d. h j z d) (bind {f = Params f} {g = Return g}
         (λ _ _ j _ z h d. h j z d) (λ _ _ j _ z h d. h j z d))
 
-abbrev plain : Scope
-plain p = p
-
-arrow : (mode : Bool) {a b : Parser} {r : Step} → (d : arrows.Signature a b r) →
-    ((g : Goal) → Needs (links.arrow-signature a b r) d g → Evidence mode g) → Signature plain plain mode a b r
-arrow _ (arrows.generic-error _) child = stop (child _ refl)
-arrow _ (arrows.parameter-error _ _) child = next (child _ (inl refl)) (stop (child _ (inr refl)))
-arrow _ (arrows.returned _ _ _) child =
+arrow : (mode async : Bool) {a b : Parser} {r : Step} → (d : arrows.Signature async a b r) →
+    ((g : Goal) → Needs (links.arrow-signature async a b r) d g → Evidence mode g) → Signature (context async false) (restore a) mode a b r
+arrow _ _ (arrows.generic-error _) child = stop (child _ refl)
+arrow _ _ (arrows.parameter-error _ _) child = next (child _ (inl refl)) (stop (child _ (inr refl)))
+arrow _ _ (arrows.returned _ _ _) child =
     next (child _ (inl refl)) (next (child _ (inr (inl refl))) (child _ (inr (inr refl))))
 
-pub arrow-signature : (a b : Parser) (r : Step) → Advance (links.arrow-signature a b r)
-arrow-signature a b r d child _ c s (node y other) =
-    signature plain plain a b c r s (arrow true d child) (arrow false y other)
+pub arrow-signature : (async : Bool) (a b : Parser) (r : Step) → Advance (links.arrow-signature async a b r)
+arrow-signature async a b r d child _ c s (node y other) =
+    signature (context async false) (restore a) a b c r s (arrow true async d child) (arrow false async y other)
 
 abbrev Ending : Bool → ℕ → Parser → Parser → Step → Type 0
 Ending obj k x y r =

@@ -34,7 +34,7 @@ abbrev pub Sufficient : Goal → Type 0
 Sufficient (g.probe heritage a _ _) = Start a → (b : Parser) × (r : Bool) × Stable cap (g.probe heritage a b (Ok r))
 Sufficient (g.doc-value a _ _) = Start a → Answer cap g.doc-value a
 Sufficient (g.doc-parameter a _ _) = Start a → Answer cap g.doc-parameter a
-Sufficient (g.arrow-signature a _ _) = Start a → Answer cap g.arrow-signature a
+Sufficient (g.arrow-signature async a _ _) = Start a → Answer cap (g.arrow-signature async) a
 Sufficient (g.arrow-probe a _ _) = Start a → (b : Parser) × (r : ResultOfProbe) × Stable cap (g.arrow-probe a b r)
 Sufficient (g.type-parameters flag a _ _) = Start a → Answer cap (g.type-parameters flag) a
 Sufficient (g.type-arguments a _ _) = Start a → Answer cap g.type-arguments a
@@ -98,7 +98,7 @@ pub complete : (goal : Goal) → Sufficient goal
 complete (g.probe heritage a _ _) = λ h. expr.type-probe heritage a (ready a 0 (grind) h)
 complete (g.doc-value a _ _) = λ h. types.value a (ready a 3 (grind) h)
 complete (g.doc-parameter a _ _) = λ h. types.doc a (ready a 3 (grind) h)
-complete (g.arrow-signature a _ _) = λ h. expr.signature a (ready a 1 (grind) h)
+complete (g.arrow-signature async a _ _) = λ h. expr.signature async a (ready a 1 (grind) h)
 complete (g.arrow-probe a _ _) = λ h. expr.look a (ready a 1 (grind) h)
 complete (g.type-parameters flag a _ _) = λ h. types.generics flag a (ready a 0 (grind) h)
 complete (g.type-arguments a _ _) = λ h. types.arguments a (ready a 0 (grind) h)

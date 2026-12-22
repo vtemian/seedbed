@@ -69,8 +69,8 @@ step (goals.doc-value a b r) =
     grow-doc-value {a = a} {b = b} {r = r}
 step (goals.doc-parameter a b r) =
     grow-doc-parameter {a = a} {b = b} {r = r}
-step (goals.arrow-signature a b r) =
-    grow-arrow-signature {a = a} {b = b} {r = r}
+step (goals.arrow-signature async a b r) =
+    grow-arrow-signature {async = async} {a = a} {b = b} {r = r}
 step (goals.arrow-probe a b r) =
     grow-arrow-probe {a = a} {b = b} {r = r}
 step (goals.type-parameters mode a b r) =

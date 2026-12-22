@@ -168,8 +168,8 @@ parser-expression-parse_expr-size p = (256 - p.old.depth) * 14 + 0
 abbrev pub parser-expression-arrow_start-size : MutValue Parser → ℕ
 parser-expression-arrow_start-size p = (256 - p.old.depth) * 14 + 6
 
-abbrev pub parser-expression-arrow_signature-size : MutValue Parser → ℕ
-parser-expression-arrow_signature-size p = (256 - p.old.depth) * 14 + 5
+abbrev pub parser-expression-arrow_signature-size : MutValue Parser → Bool → ℕ
+parser-expression-arrow_signature-size p _ = (256 - p.old.depth) * 14 + 5
 
 abbrev pub parser-expression-parse_arrow-size : MutValue Parser → Mark → Bool → ℕ
 parser-expression-parse_arrow-size p _ _ = (256 - p.old.depth) * 14 + 2

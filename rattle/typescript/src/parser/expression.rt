@@ -178,10 +178,10 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
         return Ok(None);
     }
     let ok = if definite {
-        arrow_signature(p)?;
+        arrow_signature(p, asynchronous)?;
         true
     } else if p.at(LESS_THAN) || p.at(OPEN_PAREN) {
-        if let Err(error) = arrow_signature(p) {
+        if let Err(error) = arrow_signature(p, asynchronous) {
             if error.code == 2321 {
                 return Err(error);
             }
@@ -211,13 +211,18 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
 }
 
 #[total]
-fn arrow_signature(p: &mut Parser) -> Step
-    ensures derivation { links.ArrowSignature p.old p.new result }
+fn arrow_signature(p: &mut Parser, asynchronous: bool) -> Step
+    ensures derivation { links.ArrowSignature asynchronous p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    let outer = (p.in_async, p.generator);
     parse_type_parameters(p, true)?;
+    p.in_async = asynchronous;
+    p.generator = false;
     parse_parameters(p, false, true)?;
+    p.in_async = outer.0;
+    p.generator = outer.1;
     parse_return_annotation(p)
 }
 

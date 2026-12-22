@@ -85,9 +85,9 @@ type-probe heritage a cur =
     let d = arguments.total heritage a cur (inputs (cost cap 3 a)).1.0.1 in
     (d.0, d.1, stable d.2 tt)
 
-pub signature : (a : Parser) → Ready cap 1 a → Result cap arrow-signature a
-signature a cur =
-    let d = predict.signature a cur (inputs (cost cap 5 a)).1 in
+pub signature : (async : Bool) (a : Parser) → Ready cap 1 a → Result cap (arrow-signature async) a
+signature async a cur =
+    let d = predict.signature async a cur (inputs (cost cap 5 a)).1 in
     (d.0, d.1, stable d.2 d.3.2)
 
 clear : (r : ResultOfProbe) → Clear (erase r) → Clear r
