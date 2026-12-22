@@ -838,6 +838,16 @@ def number_words(target):
           "NumberWords", "End", "end_of_number_model", (), ("source.now", "end"))
 
 
+def number_tail(target):
+    paths(target, "lexer/number", "skip_byte", "fn skip_byte(source: &[u8], pos: usize, lower: u8, upper: u8) -> usize",
+          "NumberTail", "Skip", "skip_model", (), ("source.now", "pos", "lower", "upper"))
+    paths(target, "lexer/number", "only_zeros", "fn only_zeros(source: &[u8], start: usize, end: usize) -> bool",
+          "NumberTail", "Only", "zeros_model", ("-then-source-ne95",), ("source.now", "start", "end"))
+    paths(target, "lexer/number", "lex_imaginary", "fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError>",
+          "NumberTail", "Imaginary", "lex_imaginary_model", (), ("source.now", "start"),
+          evidence="(known.skip_byte.result, known.skip_byte.ensures.model, grind default_tactic, known.end_of_number.ensures.model)")
+
+
 def xid_selection(target):
     for role in ("start", "continue"):
         function = f"xid_{role}"
@@ -2416,6 +2426,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumberTail",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2533,6 +2544,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     byte_tests(target)
     number_groups(target)
     number_words(target)
+    number_tail(target)
     native_bytes.attach(target, paths)
     native_bytes.operators(target, paths)
     utf8_bytes(target)

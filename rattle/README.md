@@ -933,6 +933,11 @@ and `is` suffice on their own. The words `and`, `else`, `for`, `not`
 and `or` also need a boundary. For example, `1ifx` may end before
 `ifx`, while `1andx` reports `UnexpectedByte` at byte one.
 
+`linked/NumberTail.antt` proves that `skip_byte` advances exactly once
+on a match and stays put at or beyond EOF, even for a zero key.
+It relates `only_zeros` to the extracted scan of zeros and underscores
+and follows the optional `j` or `J` through the final boundary check.
+
 `linked/ByteCases.antt` handles functions with a single byte input by
 checking the extracted computation directly. For each of the 256 byte
 values, `tools/native_bytes.py` supplies a candidate result. AnTT checks

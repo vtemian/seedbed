@@ -127,7 +127,7 @@ keywords s i room =
 abbrev Result : Run → Bool → Type 0
 Result op b = Returns Bool-coded (λ a. a) op b
 
-check : {P : Type 0} (op : Run) (b c : Bool) → WP-Spec ⦃cα = Bool-coded⦄ op (λ v. Eqᵖ Bool v c) →
+pub check : {P : Type 0} (op : Run) (b c : Bool) → WP-Spec ⦃cα = Bool-coded⦄ op (λ v. Eqᵖ Bool v c) →
     Detects b P → Detects c P → Result op b
 check {P} op b c wp h expected =
     let a = complete Bool-coded op (λ v. Eqᵖ Bool v c) wp in
@@ -144,7 +144,7 @@ Starts = Test starts_with
 abbrev pub At : List ℕ → ℕ → List ℕ → Bool → Type 0
 At = Test word_at
 
-bound : (src : Bytes) (k : ℕ) → k ≤ length (source src) → k ≤ Slice-length ⦃cα = byte_code⦄ src
+pub bound : (src : Bytes) (k : ℕ) → k ≤ length (source src) → k ≤ Slice-length ⦃cα = byte_code⦄ src
 bound src k h = grind only (h, size (λ a. a) (spec_src src), spec_src-length src)
 
 pub starts_with_model : (xs : List ℕ) (i : ℕ) (ys : List ℕ) (b : Bool) → Detects b (Matches xs i ys) → Starts xs i ys b

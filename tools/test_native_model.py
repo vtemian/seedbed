@@ -411,6 +411,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/number", original).split(),
                          port_runtime.erase("lexer/number", linked).split())
 
+    def test_number_tail_links_both_zero_exits_and_the_skipped_suffix(self):
+        source = self.root / "src/lexer/number.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/number.rt").read_text()
+        source.write_text(original)
+        native_model.number_tail(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for name, contract, args, suffixes in (
+            ("skip_byte", "Skip", "pos lower upper", ()),
+            ("only_zeros", "Only", "start end", ("-then-source-ne95",)),
+            ("lex_imaginary", "Imaginary", "start", ()),
+        ):
+            self.assertIn(f"ensures model {{ numbertail.{contract} source.now {args} result }}", linked)
+            for suffix in (*suffixes, ""):
+                self.assertIn(f"{name}-returns{suffix}-clause-model known =", proof)
+        self.assertIn("known.skip_byte.ensures.model", proof)
+        self.assertIn("known.end_of_number.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/number", original).split(),
+                         port_runtime.erase("lexer/number", linked).split())
+
     def test_grouped_digits_cover_each_radix_and_the_failed_separator(self):
         source = self.root / "src/lexer/number.rt"
         source.parent.mkdir()

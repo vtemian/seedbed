@@ -1,0 +1,157 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use Nat-sub_native, Nat-beq_native, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.Basic use List-take, List-all
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, List-nil-con as nil, List-cons-con as cons, Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.NumberModel use zero_or_underscore
+from ml.Proofs.Lexical.NumberScan use only_zeros_eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, number_kind-proof_7, number_kind-proof_6
+from ml.SeedbedPython.FunsPart023 use skip_byte, only_zeros, lex_imaginary, end_of_number
+from Rattle.seedbed_python.specs.Blanks use Native, view
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code, project_bytes as bytes
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use member, select, select_eq
+from Rattle.seedbed_python.specs.Items use item, increment, slice_size, slice
+from Rattle.seedbed_python.specs.Numbers use Zeros
+from Rattle.seedbed_python.specs.NumberWords use bound, check, End
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Spelling use Bytes as Text, suffix
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, cond, eqb, ◌||◌, ◌&&◌, ◌⊎◌
+from native.Decide use dec_lt
+from native.List use get_elem?-eq-get_or, get_or
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Skip : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Skip xs i lo hi j = (src : Bytes) (p : Count) (a b : Byte) →
+    xs ≡ source src → i ≡ count p → lo ≡ byte a → hi ≡ byte b →
+    Returns index_code count (skip_byte src p a b) j
+
+abbrev Hit : List ℕ → ℕ → ℕ → ℕ → Type 0
+Hit xs i lo hi = (i < length xs) × ((get_or xs i 0 ≡ lo) ⊎ (get_or xs i 0 ≡ hi))
+
+pub skip_model : (xs : List ℕ) (i lo hi j : ℕ) →
+    (Hit xs i lo hi → j ≡ i + 1) × (¬ Hit xs i lo hi → j ≡ i) → Skip xs i lo hi j
+skip_model xs i lo hi j h src p a b same pos lower upper =
+    let ys = same ∙ raw src in
+    let len = ap length ys ∙ slice_size byte_code byte src in
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let c = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+    let d = Nat-dec_lt (count p) n in
+    let keys = a ∷ b ∷ [] in
+    let hit = UScalar-add {ty = UScalarTy-Usize-con} p one in
+    let miss = returned ⦃cα = index_code⦄ p in
+    let read = λ (x : Byte). select index_code x keys hit miss in
+    let inspect = bind ⦃cα = byte_code⦄ ⦃cβ = index_code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) read in
+    elim (dec_lt i (length xs)) [
+      | no bad ↦ (p, ite-eq_right (Nat-Ltᵖ (count p) n) d
+          (λ u. absurd (grind only (bad, pos, len, from_lt (count p) n u))) (Run index_code) c inspect miss,
+          h.1 (λ y. bad y.0) ∙ pos)
+      | yes valid ↦
+          let below : count p < length (slice byte_code byte src) = grind only (valid, ys, pos) in
+          let x = item byte_code byte src p below in
+          let val : get_or xs i 0 ≡ byte x.0 = grind only (x.2, ys, pos, get_elem?-eq-get_or xs 0 valid) in
+          let step : skip_byte src p a b ≡ cond (member (byte x.0) keys) hit miss =
+              ite-eq_left (Nat-Ltᵖ (count p) n) d (to_lt (count p) n (grind only (valid, pos, len)))
+                  (Run index_code) c inspect miss ∙
+              advance byte_code index_code _ x.0 read x.1 ∙ select_eq index_code x.0 keys hit miss in
+          elim (member (byte x.0) keys) as (λ z. member (byte x.0) keys ≡ z →
+              skip_byte src p a b ≡ cond z hit miss → Returns index_code count (skip_byte src p a b) j) [
+            | false ↦ λ no_key w. (p, w, h.1 (λ y. grind only (no_key, val, lower, upper, y.1)) ∙ pos)
+            | true ↦ λ key w.
+                let q = increment byte_code byte src p below in
+                (q.0, w ∙ q.1, h.0 (valid, grind only (key, val, lower, upper)) ∙ ap (λ k. k + 1) pos ∙ q.2)
+          ] refl step
+    ]
+
+abbrev Good : ℕ → Type 0
+Good x = (x ≡ 48) ⊎ (x ≡ 95)
+
+abbrev test : Text → ℕ → Bool
+test s n = List-all ⦃cα = ℕ_coded⦄ (List-take ⦃cα = ℕ_coded⦄ n s) zero_or_underscore
+
+abbrev All : Text → ℕ → ℕ → Bool
+All s i j = test (suffix s i) (j - i)
+
+step : (x : ℕ) (s : Text) (j : ℕ) →
+    (All (cons x s) 0 (suc j) ≡ true) ↔ (Good x × (All s 0 j ≡ true))
+unfolding Nat-bitwise
+step x s j =
+    let head : suc j ≡ suc j - 0 = grind in
+    let tail : j - 0 ≡ j = grind in
+    let e : ((eqb x 48 || eqb x 95) && test s j) ≡ test (cons x s) (suc j) =
+        both (union (sym (Nat-beq_native x 48)) (sym (Nat-beq_native x 95))) refl in
+    let eq : ((eqb x 48 || eqb x 95) && All s 0 j) ≡ All (cons x s) 0 (suc j) =
+        ap (λ k. (eqb x 48 || eqb x 95) && test s k) tail ∙ e ∙ ap (test (cons x s)) head in
+    grind only eq
+
+zeros : (s : Text) (i j : ℕ) → j ≤ length (bytes s) → (All s i j ≡ true) ↔ Zeros (bytes s) i j
+zeros s i zero room =
+    let sub : 0 - i ≡ 0 = grind in
+    (λ _ k l u. absurd (grind only u), λ _. ap (test (suffix s i)) sub)
+zeros nil i (suc j) room = absurd (grind only room)
+zeros (cons x s) zero (suc j) room =
+    let a = step x s j in
+    let tail = zeros s 0 j (grind only room) in
+    (λ h k. elim k as (λ n. 0 ≤ n → n < suc j → Good (get_or (x ∷ bytes s) n 0)) [
+        | zero ↦ λ _ _. (a.0 h).0
+        | suc n ↦ λ _ u. tail.0 (a.0 h).1 n (grind) (grind only u)
+      ],
+     λ h. a.1 (h 0 (grind) (grind), tail.1 (λ n _ u. h (suc n) (grind) (grind only u))))
+zeros (cons x s) (suc i) (suc j) room =
+    let a = zeros s i j (grind only room) in
+    let sub : suc j - suc i ≡ j - i = grind in
+    let eq : All (cons x s) (suc i) (suc j) ≡ All s i j = ap (test (suffix s i)) sub in
+    (λ h k. elim k as (λ n. suc i ≤ n → n < suc j → Good (get_or (x ∷ bytes s) n 0)) [
+        | zero ↦ λ l _. absurd (grind only l)
+        | suc n ↦ λ l u. a.0 (sym eq ∙ h) n (grind only l) (grind only u)
+      ],
+     λ h. eq ∙ a.1 (λ n l u. h (suc n) (grind only l) (grind only u)))
+
+abbrev pub Only : List ℕ → ℕ → ℕ → Bool → Type 0
+Only xs i j b = (src : Bytes) (p q : Count) → xs ≡ source src → i ≡ count p → j ≡ count q →
+    Returns Bool-coded (λ a. a) (only_zeros src p q) b
+
+pub zeros_model : (xs : List ℕ) (i j : ℕ) (b : Bool) →
+    (j ≤ length xs) × ((b ≡ true) ↔ Zeros xs i j) → Only xs i j b
+zeros_model xs i j b h src p q same lo hi =
+    let s = spec_src src in
+    let fit : count q ≤ length (source src) = grind only (h.0, same, hi) in
+    let t = test (suffix s (count p)) in
+    check (only_zeros src p q) b (t (Nat-sub (count q) (count p)))
+        (only_zeros_eq src p q (Nat-le_of_ble-eq_true (count q) _ (ble_of_le (bound src _ fit))))
+        (subst (λ P. P) (λ u. (b ≡ true) ↔ Zeros (same u) (lo u) (hi u)) h.1)
+        (subst (λ v. (v ≡ true) ↔ Zeros (bytes s) (count p) (count q))
+            (ap t (sym (Nat-sub_native (count q) (count p)))) (zeros s (count p) (count q) fit))
+
+abbrev pub Op : Type 0
+Op = Run (code index_code)
+
+abbrev pub Lex : (Bytes → Count → Op) → List ℕ → ℕ → Native → Type 0
+Lex f xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns (code index_code) view (f src p) v
+
+abbrev pub Imaginary : List ℕ → ℕ → Native → Type 0
+Imaginary = Lex lex_imaginary
+
+pub lex_imaginary_model : (xs : List ℕ) (i : ℕ) (v : Native) →
+    ((j : ℕ) × Skip xs i 106 74 j × (j ≤ length xs) × End xs j v) → Imaginary xs i v
+lex_imaginary_model xs i v h src p same pos =
+    let a = h.1 src p (U8-of_nat 106 number_kind-proof_7) (U8-of_nat 74 number_kind-proof_6) same pos refl refl in
+    let b = h.3 h.2 src a.0 same a.2 in
+    (b.0, advance index_code (code index_code) _ a.0 (end_of_number src) a.1 ∙ b.1, b.2)
