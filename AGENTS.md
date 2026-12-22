@@ -1119,6 +1119,13 @@ type lookahead. In `f<new (#p)=>T>(x)` the constructor already requires
 parameters, so strict replay reports TS18009 at the hash.
 
 `Full.parameterList` takes the function's parameter context from its caller.
+Entering `.parameters` saves the enclosing await flag in `parameterOuterAwait`.
+The `.parameterModifiers` scope restores it and keeps the new function's
+yield flag. In `async function* f(@d x = y) {}` the decorator has only
+the yield flag. The binding and initializer have both flags. Entering
+`.parameterBinding` also clears the top-level flag. Each nested signature
+saves its own enclosing await flag.
+
 The outer span includes both parentheses. The inner span starts after the
 opening parenthesis and ends before trivia on the closing one. In `( /* */ )`
 both inner offsets are 1. A trailing comma belongs to the inner span.

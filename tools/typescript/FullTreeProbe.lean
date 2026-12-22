@@ -1233,6 +1233,20 @@ private def functions : List (Initial.FunctionKind × String × String) :=
    (.asyncFunction, "asyncFunction", "async function"),
    (.asyncGenerator, "asyncGenerator", "async function*")]
 
+private def parameterContexts : List (String × String × Flags) :=
+  let files : List (String × FileKind) := [("ts", .ts), ("tsx", .tsx), ("d.ts", .dts)]
+  files.flatMap fun (ext, kind) =>
+    functions.flatMap fun (outer, outerName, outerHead) =>
+      let body := (Initial.Context.forFile kind false).enter (.functionBody outer)
+      functions.flatMap fun (inner, innerName, innerHead) =>
+        let params := body.enter (.parameters inner)
+        let binding := params.enter .parameterBinding
+        let before := outerHead ++ " outer(){" ++ innerHead ++ " inner("
+        let sites := [("decorator", "@subject x", (params.enter .parameterModifiers).enter .decorator),
+                      ("binding", "@d subject", binding), ("default", "@d x = subject", binding)]
+        sites.map fun (label, input, ctx) =>
+          (s!"{outerName}_{innerName}_{label}.{ext}", before ++ input ++ "){}}", Flags.ofContext ctx)
+
 private def decoratorCases (list : Bool) : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
@@ -1240,8 +1254,9 @@ private def decoratorCases (list : Bool) : IO (Array Json) := do
     let root := Initial.Context.forFile kind false
     for (before, after, ctx) in [("", " class C{}", root),
         ("async function* f(){", " class C{}}", root.enter (.functionBody .asyncGenerator)),
-        ("async function* f(", " y:T);", root.enter (.parameters .generator)),
-        ("async function outer(){function f(", " y:T);}", root.enter (.parameters .asyncFunction))] do
+        ("async function* f(", " y:T);", (root.enter (.parameters .asyncGenerator)).enter .parameterModifiers),
+        ("async function outer(){function f(", " y:T);}",
+          ((root.enter (.functionBody .asyncFunction)).enter (.parameters .ordinary)).enter .parameterModifiers)] do
       let stacked := if list then ["@a.b /*🍐*/ @d()", "@d\n@ /*π*/ e.f @g(1)"] else []
       let plain := ["@d", "@d?.[x]", "@(d[x])", "@d<T>()"] ++ stacked
       let binding := if before.endsWith "(" then [("@d", after.replace " y:T" "[x]:T", 0)] else []
@@ -1417,7 +1432,7 @@ def main : IO Unit := do
       | throw (IO.userError s!"Expected a file for {name}")
     return Json.mkObj [("name", .str name), ("text", .str text), ("tree", ← treeJson src node),
       ("indicator", indicatorJson src statements.values)]
-  let contexts := Examples.contexts.map fun (name, text, flags) =>
+  let contexts := (Examples.contexts ++ parameterContexts).map fun (name, text, flags) =>
     Json.mkObj [("name", .str name), ("text", .str text), ("flags", flagsJson flags)]
   let mut literals := #[]
   for ext in ["ts", "tsx", "d.ts"] do

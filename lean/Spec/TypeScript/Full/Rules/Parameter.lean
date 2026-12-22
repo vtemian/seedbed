@@ -66,7 +66,7 @@ def bindingParameter : Body .parameter Node :=
       (.seq (opt parameterQuestion) (.seq (opt parameterType) (.seq (opt parameterDefaultValue) .here))))
 
 def parameter : Body .parameter Node :=
-  .choice (.tag ⟨"this", by decide⟩ (.ref .this_parameter)) bindingParameter
+  .choice (.tag ⟨"this", by decide⟩ (.ref .this_parameter)) (.within .parameterBinding bindingParameter)
 
 def stalledParameterKinds : List TokenKind :=
   [.kwVoid, .kwNull, .kwTypeof, .kwNew, .kwTrue, .kwFalse, .kwImport,

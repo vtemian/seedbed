@@ -17,6 +17,21 @@ example : yieldAwait (outerGenerator.enter (.functionBody .asyncFunction)) = (fa
 example : yieldAwait (outerGenerator.enter (.conciseArrow false)) = (false, false) := by decide +kernel
 example : yieldAwait (outerGenerator.enter (.conciseArrow true)) = (false, true) := by decide +kernel
 
+example : let params := (Context.root .ts).enter (.parameters .asyncFunction)
+    yieldAwait (params.enter .parameterModifiers) = (false, false) ∧
+    yieldAwait (params.enter .parameterBinding) = (false, true) ∧
+    params.flags.topLevel = true ∧ (params.enter .parameterBinding).flags.topLevel = false := by
+  decide +kernel
+
+example : let params := outerGenerator.enter (.parameters .ordinary)
+    yieldAwait (params.enter .parameterModifiers) = (false, true) ∧
+    yieldAwait (params.enter .parameterBinding) = (false, false) := by decide +kernel
+
+example : let outer := outerGenerator.enter (.parameters .ordinary)
+    let inner := (outer.enter .parameterBinding).enter (.parameters .asyncGenerator)
+    yieldAwait (inner.enter .parameterModifiers) = (true, false) ∧
+    yieldAwait (inner.enter .parameterBinding) = (true, true) := by decide +kernel
+
 private def initializer := outerGenerator.enter .disallowIn
 private def decorated := initializer.enter .decorator
 

@@ -8,6 +8,7 @@ inductive FunctionKind where
 
 inductive Scope where
   | parameters (kind : FunctionKind)
+  | parameterModifiers | parameterBinding
   | functionBody (kind : FunctionKind)
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
@@ -23,7 +24,9 @@ private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) 
     awaitContext := kind == .asyncFunction || kind == .asyncGenerator }
 
 def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
-  | .parameters kind => f.signature kind
+  | .parameters kind => { f.signature kind with parameterOuterAwait := f.awaitContext }
+  | .parameterModifiers => { f with awaitContext := f.parameterOuterAwait }
+  | .parameterBinding => { f with topLevel := false }
   | .functionBody kind =>
     { f.signature kind with topLevel := false, allowReturn := true, decorator := false }
   | .conciseArrow isAsync =>
@@ -80,6 +83,22 @@ theorem Context.enter_signatureReturn (ctx : Context) :
     (ctx.enter .signatureReturn).flags.awaitContext = ctx.flags.awaitContext ∧
     (ctx.enter .signatureReturn).enter .type = ctx.enter .conditionalArm :=
   ⟨rfl, rfl, rfl, rfl⟩
+
+theorem Context.enter_parameterModifiers (ctx : Context) (kind : FunctionKind) :
+    let parameters := ctx.enter (.parameters kind)
+    let modifiers := parameters.enter .parameterModifiers
+    modifiers.flags.awaitContext = ctx.flags.awaitContext ∧
+    modifiers.flags.yieldContext = parameters.flags.yieldContext ∧
+    modifiers.flags.topLevel = ctx.flags.topLevel :=
+  ⟨rfl, rfl, rfl⟩
+
+theorem Context.enter_parameterBinding (ctx : Context) (kind : FunctionKind) :
+    let binding := (ctx.enter (.parameters kind)).enter .parameterBinding
+    let body := ctx.enter (.functionBody kind)
+    binding.flags.awaitContext = body.flags.awaitContext ∧
+    binding.flags.yieldContext = body.flags.yieldContext ∧
+    binding.flags.topLevel = false :=
+  ⟨rfl, rfl, rfl⟩
 
 theorem Context.enter_functionBody (ctx : Context) (kind : FunctionKind) :
     let inner := ctx.enter (.functionBody kind)

@@ -364,11 +364,11 @@ optional_suffix.property	ts,tsx	27	full	validate:validate:normal.peek,validate:c
 optional_suffix.tagged	ts,tsx	27	full	tagged_template
 optional_type.question	ts,tsx	47	full	suffix:normal.peek
 optional_type.type	ts,tsx	47	full	type
-parameter.annotation	ts,tsx	39	full	annotation
-parameter.binding	ts,tsx	39	full	rest_parameter,cut:validate:normal.peek,cut:binding_name,cut:private_name,binding_name,private_name
-parameter.default	ts,tsx	39	full	initializer
+parameter.annotation	ts,tsx	39	full	scope(parameterBinding):annotation
+parameter.binding	ts,tsx	39	full	scope(parameterBinding):rest_parameter,scope(parameterBinding):cut:validate:normal.peek,scope(parameterBinding):cut:binding_name,scope(parameterBinding):cut:private_name,scope(parameterBinding):binding_name,scope(parameterBinding):private_name
+parameter.default	ts,tsx	39	full	scope(parameterBinding):initializer
 parameter.modifiers	ts,tsx	39	pending	-
-parameter.optional	ts,tsx	39	full	normal.question
+parameter.optional	ts,tsx	39	full	scope(parameterBinding):normal.question
 parameter.this	ts,tsx	39	full	this_parameter
 parameter_list.parameters	ts,tsx	39	shared	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen|normal.leftParen,cut:many:parameter,cut:many:normal.comma,cut:many:normal.question,cut:many:annotation,cut:many:initializer,cut:many:normal.comma,cut:many:normal.kwVoid,cut:many:normal.kwNull,cut:many:normal.kwTypeof,cut:many:normal.kwNew,cut:many:normal.kwTrue,cut:many:normal.kwFalse,cut:many:normal.kwImport,cut:many:normal.bar,cut:many:normal.ampersand,cut:many:normal.stringLiteral,cut:many:normal.numericLiteral,cut:many:normal.bigIntLiteral,cut:many:normal.star,cut:many:normal.bang,cut:many:normal.noSubstitutionTemplateLiteral,cut:many:normal.templateHead,cut:many:normal.less,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen,normal.leftParen,cut:parameter,cut:many:normal.comma,cut:many:parameter,cut:normal.comma,cut:validate:normal.peek,cut:normal.rightParen
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen

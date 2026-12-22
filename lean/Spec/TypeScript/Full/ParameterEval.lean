@@ -111,8 +111,8 @@ theorem missingParameterName_result :
 theorem parameter_result :
     eval src call ctx pos parameter =
       choiceReply (markReply .parameter "this" pos (call .this_parameter ctx pos))
-        (eval src call ctx pos bindingParameter) := by
-  rw [parameter, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref]
+        (eval src call (ctx.enter .parameterBinding) pos bindingParameter) := by
+  rw [parameter, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_within]
 
 theorem parameterHead_hit {d : Nat} {dots : Option Node} {name : Node}
     (strict : ctx.flags.typeProbe = false)
