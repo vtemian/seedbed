@@ -1955,7 +1955,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
-    def test_token_dispatch_links_trivia_and_ascii_and_unicode_names(self):
+    def test_token_dispatch_links_trivia_names_and_ordinary_operators(self):
         lexer = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         lexer.write_text(original)
@@ -1967,6 +1967,11 @@ class ImplementationLinks(unittest.TestCase):
                      "-in_err-end-2", "-else-starts_name", ""):
             self.assertIn(f"lexer-lex_token-returns{path}-clause-model known = token_model", proof)
         self.assertEqual(proof.count("known.element-source.value known.requires known.element-source.is"), 7)
+        dot = proof.split("lexer-lex_token-returns-then-not-starts_number-clause-model known =", 1)[1]
+        self.assertIn("λ _. known.lex_operator.ensures.model", dot.split("\n\npub ", 1)[0])
+        other = proof.split("lexer-lex_token-returns-else-starts_name-clause-model known =", 1)[1]
+        self.assertIn("λ _. known.lex_operator-else-starts_name.ensures.model", other.split("\n\npub ", 1)[0])
+        self.assertIn("known.not-then-byte-eq46-then-byte-eq46.branch", proof)
         self.assertIn("hash.lex_comment.ensures.model", proof)
         self.assertIn("line.lex_newline.ensures.model", proof)
         self.assertIn("known.lex_name-end.ensures.model", proof)

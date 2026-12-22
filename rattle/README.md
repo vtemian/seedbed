@@ -956,8 +956,11 @@ that byte. Starting at or beyond EOF returns the start and a zero mask.
 `DispatchTable` proof checks the selected computation for all 256
 values. It keeps the original read, including its out-of-bounds
 behavior, and distinguishes digits from a dot that needs lookahead.
-Calls such as `lex_number` and `lex_operator` remain in the result.
-Each needs a separate proof of its native behavior.
+`linked/Punctuation.antt` compares the extracted `starts_number` with
+the native two-byte test, including a final dot at EOF. A dot followed
+by a digit takes the number path. For any other dot and for ordinary
+punctuation, `linked/Trivia.antt` applies the operator proof to the
+actual `lex_token` call, including its error result.
 
 `linked/ByteTests.antt` also checks all 256 entries of the identifier
 continuation table against the extracted lookup theorem.
@@ -1046,12 +1049,13 @@ error. At EOF the proof calls `finish` on the matched state.
 The public contract compares the whole result on every such return.
 
 `linked/NameSource.antt` gives a byte test for a family of covered
-sources. Every byte must be an ASCII letter, underscore, space, tab,
-form feed, backslash, CR, LF, `#` or at least 128. This test applies
-inside comments as well. A successful blank scan inside the file
+sources. It permits every byte except ASCII digits, single and double
+quotes, parentheses, square and curly brackets, `:` and `!`. The same
+test applies inside comments. A successful blank scan inside the file
 cannot stop on whitespace or a backslash. No string prefix can lead
-to a quote. Each covered step that continues the loop preserves code
-mode, so the byte test suffices at every subsequent position.
+to a quote and no dot can begin a number. Each covered step that
+continues the loop preserves code mode, so the byte test suffices at
+every subsequent position.
 
 For these sources, when twice the byte count plus two fits in
 `usize`, the native tokenizer returns exactly the specification's
