@@ -1,7 +1,7 @@
-from RattleGenerated.Prelude use Bool, List, ℕ, length, [], ◌∷◌, ◌++◌, true, false, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use Bool, List, ℕ, length, [], ◌∷◌, ◌++◌, true, false, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Raw, Trail, begin, next, Leading, empty, skip, Look, found
-from Rattle.seedbed_typescript.specs.Tokens use SingleLine
+from Rattle.seedbed_typescript.specs.Tokens use SingleLine, Significant
 use Rattle.seedbed_typescript.specs.RawProof as raw
 from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Tokens, eof, split
 from std.List use append_assoc
@@ -105,8 +105,50 @@ Restart s i t line = Inspected s i false t line ×
 pub restart : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} → Look s i t line → Restart s i t line
 restart d = (inspect (read d), λ _ suffix. rw suffix.2 (choose (read d) suffix.1))
 
+limits : {s : List ℕ} {start i : ℕ} {old : Bool} →
+    Leading s start i old → start ≤ i × (start < i → i ≤ length s)
+limits empty = grind
+limits {s} (skip {i} pre d lo _ _ _) =
+    let lt : i < length s = grind only (d.1, lo) in
+    grind only ((limits pre).0, (d.2 lt).0, (d.2 lt).1)
+
+resume : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} →
+    Leading s start i old → Read s t line i old → Look s start t line
+resume {s} {i = i} pre (stop d vis eq) =
+    let cases : i < length s ⊎ length s ≤ i = grind in
+    found (rw (← eq) pre) d (elim cases [
+      | inl lt ↦ grind only (limits pre, d.0, (d.2 lt).0, (d.2 lt).1, (d.2 lt).2, vis)
+      | inr end ↦ grind only (limits pre, d.0, end, d.1 end, vis)
+    ])
+resume pre (more d h tail) =
+    resume (skip pre d h.0 h.1 h.2 (rw (← d.0) h.3)) tail
+
+read-back : {s : List ℕ} {stop i : ℕ} {xs : List Token} {last t : Token} {old line : Bool} →
+    Walk s stop i xs → Raw s stop last → Select s (xs ++ [ last ]) old t line → Read s t line i old
+read-back done d (take visible) = stop d visible refl
+read-back done _ (pass _ bad) = elim bad [ ]
+read-back (item x _ _) _ (take visible) = stop x visible refl
+read-back (item x _ tail) d (pass h rest) = more x h (read-back tail d rest)
+
+pub inspected : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Look s i t line ↔ Inspected s i false t line
+inspected = (λ d. inspect (read d), λ d. resume empty (read-back d.1 d.2 d.3))
+
+pub window : {s : List ℕ} {i : ℕ} {ts : List Token} {t : Token} {line : Bool} →
+    Window s i ts → (Look s i t line ↔ Select s ts false t line)
+window {s} w =
+    let end : Raw s (length s) (eof (length s)) = grind in
+    (λ d. (restart d).1 _ w, λ d. resume empty (read-back w.1 end (rw (← w.2) d)))
+
+pub significant : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Look s i t line → Significant (length s) i t
+significant (found _ _ sig) = sig
+
 abbrev pub Exact : List ℕ → ℕ → Token → Bool → Type 0
-Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b) × Agrees s i t a × Restart s i t a
+Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b) ×
+    Agrees s i t a × Restart s i t a ×
+    ((u : Token) (b : Bool) → ((t ≡ u × a ≡ b) ↔ Inspected s i false u b))
 
 pub exact : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} → Look s i t a → Exact s i t a
-exact d = (d, λ _ _ other. unique d other, agrees d, restart d)
+exact d = (d, λ _ _ other. unique d other, agrees d, restart d,
+    λ _ _. (λ eq. rw (← eq.0, ← eq.1) (inspected.0 d), λ other. unique d (inspected.1 other)))

@@ -1663,6 +1663,14 @@ without requiring a corresponding boundary in the original vector. The
 `bump` postcondition applies the result at the previous token's end, followed
 by the minus adjustment below. Using its start instead broke the proof.
 
+The converse holds both for an inspected prefix and for any complete scan from
+the restart offset. [LookProof.read-back](specs/LookProof.antt) follows the raw
+walk and selection together, then `resume` rebuilds the leading trivia, line flag
+and span bounds. Allowing the last token to start anywhere broke the reverse
+direction. Replacing the complete walk with one ending at its starting offset
+broke the forward direction. The `significant` postcondition characterizes the
+returned pair by equivalence with `Inspected` for every proposed token and flag.
+
 [Movement](specs/Movement.antt) proves uniqueness of the parser state
 after resetting the cursor, advancing or emitting a token. A minus before
 a token carrying 1121 changes the diagnostic offset to the start of the
@@ -2251,7 +2259,8 @@ stages. Apply the `pipeline` postcondition of `parse_checked` to the vector
 and raw derivation supplied by `tokenize`. The resulting contract proves
 uniqueness of that vector and characterizes both checked outcomes. The
 file grammar here initializes the parser with `Select` on the vector.
-Uniqueness of selection gives the initial parser in the other direction.
+The converse reconstructs the parser’s initial lookahead from that selection
+and the raw scan alone. It requires no existing parser derivation.
 Requiring the line flag to be false at the selected token broke the proof.
 Subsequent steps use the source and contextual tokens, including arbitrary
 restarts. The runtime still scans on demand.
