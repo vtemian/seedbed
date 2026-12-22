@@ -28,7 +28,7 @@ def initializerTarget : Body .initializer Node :=
 
 def initializer : Body .initializer Node :=
   .tag ⟨"equal", by decide⟩ (.map Prod.snd
-    (.seq (tok .equal) (.cut initializerTarget)))
+    (.seq (tok .equal) (.cut (.within .freshAssignment initializerTarget))))
 
 def bindingName : Body .binding_name Node :=
   .choice (.tag ⟨"identifier", by decide⟩ (.ref .binding_identifier))

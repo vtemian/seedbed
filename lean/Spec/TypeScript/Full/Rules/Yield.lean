@@ -38,13 +38,13 @@ def yieldDelegate : Body .yield_expression Node :=
     let op := Node.inContext ctx star.span .asteriskToken .nil
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .yieldExpression
       (.optional (some op) (.optional (some operand) .nil)))
-    (.seq yieldInline (.seq (tok .star) (.cut (.ref .assignment_expression)))))
+    (.seq yieldInline (.seq (tok .star) (.cut (.within .freshAssignment (.ref .assignment_expression))))))
 
 def yieldValue : Body .yield_expression Node :=
   .tag ⟨"value", by decide⟩ (.mapWithContext (fun ctx ((t, _), _, operand) =>
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .yieldExpression
       (.optional none (.optional (some operand) .nil)))
-    (.seq yieldInline (.seq expressionStart (.cut (.ref .assignment_expression)))))
+    (.seq yieldInline (.seq expressionStart (.cut (.within .freshAssignment (.ref .assignment_expression))))))
 
 def yieldExpression : Body .yield_expression Node :=
   .choice yieldDelegate (.choice yieldValue yieldBare)

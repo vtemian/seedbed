@@ -8,7 +8,7 @@ open Initial (Items tok)
 def spreadElement : Body .spread_element Node :=
   .tag ⟨"dots", by decide⟩ (.mapWithContext (fun ctx (t, operand) =>
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ .spreadElement (.child operand .nil))
-    (.seq (tok .ellipsis) (.cut (.ref .assignment_expression))))
+    (.seq (tok .ellipsis) (.cut (.within .freshAssignment (.ref .assignment_expression)))))
 
 def elision {r : Rule} (label : Alternative r) : Body r Node :=
   .tag label (.mapWithContext (fun ctx (p, _) =>
@@ -17,7 +17,7 @@ def elision {r : Rule} (label : Alternative r) : Body r Node :=
 def arrayElement : Body .array_element Node :=
   .choice (elision ⟨"elision", by decide⟩)
     (.choice (.tag ⟨"spread", by decide⟩ (.ref .spread_element))
-      (.tag ⟨"assignment", by decide⟩ (.ref .assignment_expression)))
+      (.tag ⟨"assignment", by decide⟩ (.within .freshAssignment (.ref .assignment_expression))))
 
 def arraySeparator {r : Rule} : Body r Bool :=
   .choice (.map (fun _ => true) (tok .comma))

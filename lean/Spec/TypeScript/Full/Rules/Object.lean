@@ -15,7 +15,7 @@ def computedName : Body .computed_name Node :=
 def spreadAssignment : Body .property Node :=
   .tag ⟨"spread", by decide⟩ (.mapWithContext (fun ctx (t, value) =>
     Node.inContext ctx ⟨t.span.start, value.span.stop⟩ .spreadAssignment (.child value .nil))
-    (.seq (tok .ellipsis) (.cut (.ref .assignment_expression))))
+    (.seq (tok .ellipsis) (.cut (.within .freshAssignment (.ref .assignment_expression)))))
 
 def tokenNode {r : Rule} (token : TokenKind) (kind : Kind) (fields : Fields Node kind.layout) :
     Body r Node :=
@@ -26,7 +26,7 @@ private def key (name : Body .property Node) : Body .property (Node × Option No
     (opt (tokenNode .bang .exclamationToken .nil)))
 
 private def propertyValue : Body .property Node :=
-  .cut (.within .allowIn (.ref .assignment_expression))
+  .cut (.within .allowIn (.within .freshAssignment (.ref .assignment_expression)))
 
 def propertyAssignment : Body .property Node :=
   .tag ⟨"assignment", by decide⟩ (.mapWithContext (fun ctx ((name, q, b), _, value) =>
