@@ -2809,12 +2809,21 @@ Its only input beyond the starting state and keyword is an evaluator
 for smaller statement calls. AnTT rejected the ordinary block kind and
 a recursive call using the unchanged bound.
 
-The conditional theorem `settled` now needs individual assignment
-expressions, variable bindings and declarations. Declarations are the
-only remaining statement branch. The statement and required-body calls below
-the current induction bound are available when proving those cases.
-This is a list of obligations at statement dispatch. Each one may require
-further proofs about expressions, declarations and types.
+[DeclarationCases](specs/DeclarationCases.antt) composes the modifier
+scan with imports, exports, namespaces, enums, variables and missing
+declaration errors. [DeclarationDriver](specs/DeclarationDriver.antt)
+selects all branches, including functions, classes and type declarations.
+A statement at rank zero pays one depth unit before calling a declaration
+at rank 13. The cost decreases because each depth unit counts for 14.
+Starting the import after its modifiers or using rank 14 failed verification.
+
+The conditional theorem `settled` now covers all statement branches.
+Its hypotheses are evaluators for smaller assignment expressions, variable
+bindings, expression chains, functions, classes and type declarations.
+These have to cover errors as well as successes. The statement and
+required-body calls below the current induction bound are available
+when constructing them. These six inputs can require additional rules,
+including recursive expressions, types and binding patterns.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

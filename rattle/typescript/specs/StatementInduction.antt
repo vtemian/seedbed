@@ -6,11 +6,11 @@ from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, cost, descend, smaller
 from Rattle.seedbed_typescript.specs.DispatchAt cap use
     braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
-from Rattle.seedbed_typescript.specs.Routes cap use Route
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, narrow
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
 from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, Bodies, Inputs, require
-from Rattle.seedbed_typescript.specs.BodyDriver cap use Request, bodies
+from Rattle.seedbed_typescript.specs.BodyDriver cap use bodies
 use Rattle.seedbed_typescript.specs.BodyDriver cap as dispatch
 from Rattle.seedbed_typescript.specs.SimpleStatement use Answer
 from Rattle.seedbed_typescript.specs.StatementDriver use step
@@ -21,24 +21,21 @@ use Rattle.seedbed_typescript.specs.CheckDriver as checked
 abbrev pub Children : ℕ → Type 0
 Children n = Statements n × Bodies n
 
-abbrev pub Declarations : ℕ → Type 0
-Declarations n = (a : Parser) → Route declared a → Ready cap 6 a → cost cap 5 a ≤ n → Request declared a
-
 abbrev pub Other : ℕ → Type 0
-Other n = Below n × Variables n × Declarations n
+Other n = Below n × Variables n × Additional n
 
 inputs : (n m : ℕ) → m ≤ n → Children n → Other n → Inputs m
 inputs n m le children other =
     (λ p cur lt. other.0 p cur (grind only (lt, le)),
      λ p cur lt. children.1 p cur (grind only (lt, le)))
 
-supply : (n : ℕ) (p : Parser) → cost cap 5 p ≤ n → Children n → Other n → dispatch.Inputs p
+supply : (n : ℕ) (p : Parser) → cost cap 13 p ≤ n → Children n → Other n → dispatch.Inputs p
 supply _ _ _ _ _ braced k _ = absurd k
 supply n p le children other flow _ _ = inputs n (cost cap 4 p) (grind only (le)) children other
 supply n p le children other evaluated _ _ = inputs n (cost cap 2 p) (grind only (le)) children other
 supply n p le children other jump _ _ = (inputs n (cost cap 2 p) (grind only (le)) children other).0
 supply n p le children other iteration _ _ =
-    (inputs n (cost cap 5 p) le children other,
+    (inputs n (cost cap 5 p) (grind only (le)) children other,
      λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
 supply _ p le children other selection _ _ =
     (λ q ready lower. other.0 q ready (grind only (le, lower)),
@@ -46,7 +43,11 @@ supply _ p le children other selection _ _ =
 supply _ p le children other handler _ _ =
     (λ q ready lower. children.0 q ready (grind only (le, lower)),
      λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
-supply _ p le _ other declared k cur = other.2 p k cur le
+supply n p le children other declared _ _ =
+    (λ q ready lower. other.0 q ready (grind only (le, lower)),
+     λ allow q ready lower. other.1 allow q ready (grind only (le, lower)),
+     λ q ready lower. children.0 q ready (grind only (le, lower)),
+     narrow n (cost cap 13 p) le other.2)
 supply _ p le _ other imported _ _ = λ q ready lower. other.0 q ready (grind only (le, lower))
 supply _ p le _ other introduced _ _ = λ allow q ready lower. other.1 allow q ready (grind only (le, lower))
 
@@ -54,8 +55,8 @@ pub statement : (n : ℕ) (file : Bool) (a : Parser) → Ready cap 7 a → cost 
     Children n → Other n → Answer cap file a
 statement n file a cur le children other =
     let room = descend {p = a} cur (grind only (le)) in
-    let less : cost cap 5 (enter a) < cost cap 0 a =
-        smaller {cap = cap} {parent = 0} {child = 5} a (enter a)
+    let less : cost cap 13 (enter a) < cost cap 0 a =
+        smaller {cap = cap} {parent = 0} {child = 13} a (enter a)
             (grind only (room)) (grind) (grind) (grind) in
     step cap file a cur
         (λ p ready _ _ lower. children.0 p ready (grind only (lower, le)))
