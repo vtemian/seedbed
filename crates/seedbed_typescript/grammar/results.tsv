@@ -3,6 +3,7 @@ accessor_signature	node
 additive	node
 ambient_module	node
 amd_directive	file
+angle_check	check
 annotation	node
 argument	node
 arguments	delimited
@@ -49,6 +50,7 @@ constructor_declaration	node
 constructor_type	node
 contextual_word	lexical
 continue_statement	node
+control_flow	check
 debugger_statement	node
 decimal_integer	lexical
 declaration	node
@@ -59,6 +61,7 @@ decorator_list	items
 default_clause	node
 definite_assignment	node
 digits	lexical
+directives	check
 division_punctuator	lexical
 do_statement	node
 do_while_terminator	terminator
@@ -137,6 +140,7 @@ jsx_attribute_name	node
 jsx_attribute_string	lexical
 jsx_attribute_value	node
 jsx_attributes	node
+jsx_check	check
 jsx_child	node
 jsx_children	items
 jsx_closing_element	node
@@ -159,6 +163,7 @@ keyword	lexical
 keyword_type	node
 label_identifier	node
 labelled_statement	node
+labels	check
 left_hand_side	node
 legacy_escape	lexical
 legacy_integer	lexical
@@ -169,6 +174,7 @@ literal	node
 literal_type	node
 logical_and	node
 logical_or	node
+loop_head	check
 mapped_type	node
 mapped_type_parameter	node
 member_expression	node
@@ -252,10 +258,12 @@ statement	node
 statement_list	items
 statement_list_item	node
 static_block	node
+strict_names	check
 string_character	lexical
 string_literal	lexical
 super_expression	node
 super_keyword	node
+switch	check
 switch_statement	node
 tagged_template	node
 tagged_template_span	node
@@ -271,6 +279,7 @@ terminator	terminator
 this_expression	node
 this_parameter	node
 this_type	node
+throw	check
 throw_statement	node
 trivia	lexical
 try_statement	node
@@ -304,7 +313,9 @@ union_type	node
 update_expression	node
 using_declaration	node
 utf8_sequence	lexical
+variable_binding	check
 variable_declaration	node
+variable_list	check
 variable_statement	node
 while_statement	node
 white_space	lexical
