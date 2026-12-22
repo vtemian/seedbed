@@ -2457,7 +2457,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("more.lex_token.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
-    def test_lex_step_uses_the_complete_context_and_the_selected_code_call(self):
+    def test_lex_step_uses_the_same_context_and_result_in_both_modes(self):
         lexer = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         lexer.write_text(original)
@@ -2469,6 +2469,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("lexer-lex_step-returns-clause-model known = lex_step_model", proof)
         self.assertIn("known.text_context.result known.text_context.ensures.model", proof)
         self.assertIn("elim known.match-text_context.branch", proof)
+        self.assertIn("text.in-Some.field-0, text.in-Some.is", proof)
+        self.assertIn("text.value-is, text.lex_text.ensures.model", proof)
         self.assertIn("run.lex_code.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 

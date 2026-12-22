@@ -1176,16 +1176,14 @@ remaining case requires a byte after the optional BOM.
 
 `linked/TokenLoop.antt` follows the native tokenizer beyond its
 initial state. The loop records a history of successful steps,
-including the stack bound and strict progress. A source is covered
-when every such history still inside the source satisfies the
-mode and byte conditions of `linked/LexStep.antt`. On a covered
-source, each extracted return supplies the matching intermediate
+including the stack bound and strict progress. On every source,
+each extracted return supplies the matching intermediate
 state for the next iteration. An error stops the loop with that
 error. At EOF the proof calls `finish` on the matched state.
 The public contract compares the whole result on every such return.
 
-`linked/NameSource.antt` gives a byte test for a family of covered
-sources. It permits every byte except single and double quotes. The same
+`linked/NameSource.antt` separately proves that the interpolation
+stack stays empty on sources without single or double quotes. The same
 test applies inside comments. A successful blank scan inside the file
 cannot stop on whitespace or a backslash. No string prefix can lead
 to a quote. Each covered step that continues the loop preserves the
@@ -1194,13 +1192,15 @@ empty stack rules out entry into a format specification at a colon
 or a field close at a right brace, even after indentation and blank
 scanning.
 
-For these sources, when twice the byte count plus two fits in
-`usize`, the native tokenizer returns exactly the specification's
-tokens or error. This includes failed line joins and malformed UTF-8.
+`Whole.tokenize_correct` proves that for every source where twice
+the byte count plus two fits in `usize`, the native tokenizer returns
+exactly the specification's tokens or error. This includes failed
+line joins, malformed UTF-8 and transitions between code and string text.
 `linked/Whole.antt` specializes this result to the complete token
 streams of `.5`, `1if`, `:` and `:=` and the error offsets of `1_`, `1e+`,
 `00_1`, `0x_` and `1andx`. It also checks every token and byte range
-of `([{}])`, the mismatched closer in `(]` and the EOF error for `{`.
+of `([{}])`, `''`, `f"x"` and `t"{1}"`, the mismatched closer in `(]`
+and the EOF error for `{`.
 `Whole.pass_example` specializes the public contract to `pass\n`.
 It proves the keyword covers bytes 0 through 3, the newline covers
 byte 4 and EOF is at 5. All three tokens survive filtering and match
@@ -1224,7 +1224,7 @@ empty list.
 
 `linked/Lexical.antt` uses `tokenize_correct` to obtain a concrete
 extracted return for every source where twice the byte count plus
-two fits in `usize`. On covered sources, the native result therefore
+two fits in `usize`. The native result therefore
 agrees with `Spec.Lexical.tokens`. The comparison preserves every
 token kind and both endpoints of every range, or the error and its
 byte offset. Without the size bound, the loop proof still establishes
@@ -1405,13 +1405,11 @@ Termination of the extracted tokenizer is a separate obligation.
 
 `linked/LexStep.antt` checks the mode chosen by `lex_step` on
 every extracted return. The proof identifies the same context
-and the call that produced that return. In code mode it also
-compares the result and all state fields under the conditions of
-`linked/Code.antt`. On a successful covered step the native code
-preserves the interpolation stack and its depth, so the next step
-starts in code mode again. This holds through indentation, blank
-scanning, comments, line endings and both name paths. In text mode,
-verifying the effects of the selected `lex_text` call remains open.
+and the call that produced that return. In code mode `linked/Code.antt`
+compares the result and all state fields. In text mode the selected
+context determines the `lex_text` call in `linked/LexText.antt`.
+The next step uses the returned stack, including any field or format
+specification changes.
 
 `linked/Implicit.antt` compares `ends_inside_a_line` with the extracted
 implicit terminator test. It returns true exactly when the source has
@@ -1482,20 +1480,18 @@ entire input state unchanged, even if there is no space for a token.
 letter or underscore can lead directly to a name or require a string
 prefix scan first. In the latter case the proof compares the prefix
 flags and position, the byte at that position and the quote test.
-Both paths scan the suffix from the byte after the initial letter.
-The `Plain` condition excludes a quote immediately following a run
-of distinct prefix letters at this cursor. It permits quotes elsewhere,
-including after a repeated letter as in `rr"`.
+An accepted prefix followed by a quote goes to `lex_quoted`. The
+other paths scan the suffix from the byte after the initial letter.
+The separate `Plain` condition for stack preservation excludes a quote
+immediately following a run of distinct prefix letters at this cursor.
 
 `linked/Code.antt` follows `lex_code` through the line-start check,
 the blank scan and the final bounds test. The proof checks which
 state survives each error. On success it clears the line-start flag
 before scanning blanks, then stops at EOF or calls `lex_token` at
-the scanned byte. Its `Covered` condition uses the blank scanner's
-specification after the optional indentation step. Any in-bounds
-stop must currently be a hash, CR, LF, a non-ASCII byte or an ASCII
-identifier start satisfying `Plain`. The comparison also needs the
-initial indentation stack to be in bounds.
+the scanned byte. The comparison needs the initial indentation stack
+to be in bounds. Its separate `Covered` condition for stack preservation
+uses the blank scanner's specification after the optional indentation step.
 
 `special_covered` proves that condition at a cursor already on
 a hash, CR or LF. If the first byte cannot start a gap, every
@@ -2148,7 +2144,7 @@ and shows that filtering leaves just EOF. None of these five file
 proofs assumes either call succeeded.
 
 `Whole.pass_file` connects the public tokenizer and checked parser for
-covered sources whose lexical specification yields exactly `KwPass`,
+sources whose lexical specification yields exactly `KwPass`,
 `Newline` and EOF after filtering. Twice the byte count plus four must
 fit in `usize`. It proves the exact native token stream before filtering
 and uses that stream for the parser call. The extracted parser reads
@@ -2157,7 +2153,7 @@ The native tree equals the projection of the successful result, with
 a `Module` rooted at ID 1 and a single `Pass` statement at ID 0.
 `Agreement.file` supplies the specification's token equality and
 `CheckedAgrees` for that result. The three concrete source proofs
-above discharge coverage, size and the lexical specification directly.
+above discharge size and the lexical specification directly.
 
 The `CommentFile` result covers all sources satisfying
 `CommentLines.Lines` when twice the byte count plus four fits in
@@ -2179,7 +2175,7 @@ includes the specification parse for all sufficiently large fuel,
 the meaning of the root, consumption through EOF and acceptance by
 the specification checks. The proof uses the 64-bit target and requires
 twice the byte count plus four to fit in `usize`. The five file cases
-above discharge that bound directly. For any covered source within
+above discharge that bound directly. For any source within
 that bound, the public contract also gives the whole-file proof if
 the native tokenizer succeeds and filtering leaves just EOF.
 The transfer lemma works for

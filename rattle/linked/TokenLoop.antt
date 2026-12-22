@@ -42,12 +42,12 @@ abbrev pub Covered : List ℕ → Type 0
 Covered xs = (n : ℕ) (s : State) → History n xs s → Fits s → s.pos < length xs → step.Covered xs s
 
 abbrev pub Live : List ℕ → State → Type 0
-Live xs s = (n : ℕ) × History n xs s × (Covered xs → (src : Bytes) → xs ≡ source src → (z : Output) →
+Live xs s = (n : ℕ) × History n xs s × ((src : Bytes) → xs ≡ source src → (z : Output) →
     tokenize src ≡ returned ⦃cα = tokens⦄ z →
     (x : model.Lexer) × (s ≡ project.lexer-Lexer x) × (tokenize-loop src x ≡ returned ⦃cα = tokens⦄ z))
 
 abbrev pub Match : List ℕ → Native → Type 0
-Match xs r = Covered xs → (src : Bytes) → xs ≡ source src → OnReturn tokens observe (tokenize src) r
+Match xs r = (src : Bytes) → xs ≡ source src → OnReturn tokens observe (tokenize src) r
 
 abbrev branch : Bytes → model.Lexer → Flow → Run
 branch src s cf = close-field-match_1 (λ _. Run) cf (λ _. tokenize-loop src s)
@@ -68,22 +68,22 @@ enter src x lt =
         (to_lt i j lt) Run (Aeneas-Std-Result-coded ⦃cα = tokens⦄) (body src x) _
 
 iteration : (xs : List ℕ) (s t : State) (r : checked.Native) → Live xs s → Fits s → s.pos < length xs →
-    step.Step xs s t r → Covered xs → (src : Bytes) → xs ≡ source src → (z : Output) →
+    step.Step xs s t r → (src : Bytes) → xs ≡ source src → (z : Output) →
     tokenize src ≡ returned ⦃cα = tokens⦄ z →
     (q : Pair) × ((r, t) ≡ view q) × (after src q ≡ returned ⦃cα = tokens⦄ z)
 unfolding step.Match
-iteration xs s t r live fits inside call ready src same z path =
-    let a = live.2 ready src same z path in
+iteration xs s t r live fits inside call src same z path =
+    let a = live.2 src same z path in
     let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
     let eq = enter src a.0 (grind only (a.1, size, inside)) in
     let q = split code tokens (lex_step src a.0) (after src) z (sym eq ∙ a.2) in
-    (q.0, call.1 fits (ready live.0 s live.1 fits inside) src a.0 same a.1 q.0 q.1, q.2)
+    (q.0, call.1 fits src a.0 same a.1 q.0 q.1, q.2)
 
 pub advance : (xs : List ℕ) (s t : State) → Live xs s → Fits s → s.pos < length xs → s.pos < t.pos →
     step.Step xs s t (Ok tt) → Live xs t
 advance xs s t live fits inside moved call =
-    (suc live.0, (s, live.1, fits, inside, moved, call), λ ready src same z path.
-        let q = iteration xs s t (Ok tt) live fits inside call ready src same z path in
+    (suc live.0, (s, live.1, fits, inside, moved, call), λ src same z path.
+        let q = iteration xs s t (Ok tt) live fits inside call src same z path in
         let hit = passed q.0.0 (λ i. (q.1 i).0) in
         let eq = ap (λ v. after src (v, q.0.1)) hit.1 ∙
             bind_tc_ok Flow flow Output tokens (next hit.0) (branch src q.0.1) in
@@ -91,8 +91,8 @@ advance xs s t live fits inside moved call =
 
 pub failed : (xs : List ℕ) (s t : State) (e : rt.error-LexError) → Live xs s → Fits s → s.pos < length xs →
     step.Step xs s t (Err e) → Match xs (Err e)
-failed xs s t e live fits inside call ready src same z path =
-    let q = iteration xs s t (Err e) live fits inside call ready src same z path in
+failed xs s t e live fits inside call src same z path =
+    let q = iteration xs s t (Err e) live fits inside call src same z path in
     let bad = error q.0.0 e (λ i. (q.1 i).0) in
     let eq = ap (λ v. after src (v, q.0.1)) bad.1 ∙
         bind_tc_ok Flow flow Output tokens (stop (failure bad.0)) (branch src q.0.1) ∙ residual bad.0 in

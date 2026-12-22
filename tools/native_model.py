@@ -2919,8 +2919,9 @@ def lex_code(target):
 
 
 def lex_step(target):
-    evidence = """(elim known.match-text_context.branch [
-        | inl text ↦ inl (text.in-Some.field-0, grind only text.in-Some.is)
+    evidence = """(grind only (known.requires.0, known.ranges.source-length, known.wide_words.address_space))
+    (elim known.match-text_context.branch [
+        | inl text ↦ inl (text.in-Some.field-0, text.in-Some.is, grind only (text.value-is, text.lex_text.ensures.model))
         | inr run ↦ inr (grind only run.in-None.is, grind only (run.value-is, run.lex_code.ensures.model))
     ])"""
     paths(target, "lexer", "lex_step", "fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",

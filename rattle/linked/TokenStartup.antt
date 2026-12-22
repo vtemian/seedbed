@@ -90,7 +90,7 @@ pub enter_loop : (xs : List ℕ) (s : rt.lexer-Lexer) (v : checked.Native) (r : 
 unfolding Reached
 enter_loop xs s v r check setup ok ready valid h =
     let start = entry xs s v r check setup ok ready in
-    let live : track.Live xs s = (0, h.1, λ _ src same z path.
+    let live : track.Live xs s = (0, h.1, λ src same z path.
         let a = start src same in (a.0, a.1, sym a.2 ∙ path)) in
     (valid, h.0, grind only (h.1.2), (s, h.1, start, inr refl, live))
 
@@ -155,8 +155,8 @@ unfolding final.Match
 finished xs s r h end stop =
     let t = h.3 in
     (elim t.3 [
-      | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more, λ ready src same z path.
-          let a = t.4.2 ready src same z path in
+      | inl more ↦ inr (h.0, h.1, t.0, t.1, t.2, more, λ src same z path.
+          let a = t.4.2 src same z path in
           let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
           let eq = leave src a.0 (grind only (a.1, size, stop)) in
           end.1 h.2 src a.0 same a.1 z (sym eq ∙ a.2))
