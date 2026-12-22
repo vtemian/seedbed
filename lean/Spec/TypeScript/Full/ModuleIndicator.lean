@@ -33,6 +33,7 @@ def Node.explicitModule : Node → Bool
     hasExportModifier mods || target.kind == .externalModuleReference
   | .mk _ .variableStatement (.optionalMany mods _) _
   | .mk _ .functionDeclaration (.optionalMany mods _) _
+  | .mk _ .classDeclaration (.optionalMany mods _) _
   | .mk _ .typeAliasDeclaration (.optionalMany mods _) _
   | .mk _ .interfaceDeclaration (.optionalMany mods _) _
   | .mk _ .enumDeclaration (.optionalMany mods _) _
@@ -41,6 +42,13 @@ def Node.explicitModule : Node → Bool
 
 def fileModuleIndicator (src : Source) (statements : List Node) : Option Node :=
   moduleIndicator src Node.explicitModule statements
+
+theorem explicitModule_class (span : Span) (mods : Option (Initial.Items Node))
+    (fs : Fields Node Kind.classDeclaration.layout.tail) (flags : Flags) :
+    (Node.mk span .classDeclaration (.optionalMany mods fs) flags).explicitModule = true ↔
+      ∃ ms, mods = some ms ∧ ∃ n ∈ ms.values, n.kind = .exportKeyword := by
+  change hasExportModifier mods = true ↔ _
+  cases mods <;> simp [hasExportModifier]
 
 theorem explicitModule_importEquals (span : Span) (mods : Option (Initial.Items Node))
     (name target : Node) (typed : Bool) (flags : Flags) :
