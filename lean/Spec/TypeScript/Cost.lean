@@ -1,4 +1,5 @@
 import Spec.TypeScript.GatherRequests
+import Spec.TypeScript.JSDocRead
 
 namespace Spec.TypeScript.Initial.Cost
 
@@ -57,6 +58,31 @@ def width (len : Nat) : {α : Type} → Form Out r α → Nat
   | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a | _, .validate _ a
   | _, .look a | _, .observe a | _, .attempt a | _, .cut a => width len a
   | _, .many a | _, .through _ a => (len + 1) * width len a
+
+theorem width_inJSDoc (len : Nat) (entry : Option Nat) {α : Type} (a : Form Out r α) :
+    width len (a.inJSDoc entry) ≤ width len a * 2 := by
+  cases entry with
+  | none =>
+    rw [Nat.mul_two]
+    exact Nat.le_add_right _ _
+  | some p =>
+    change width len (a.jsdoc p) ≤ width len a * 2
+    induction a <;> rw [Form.jsdoc]
+    case here | context | numberAhead | malformedToken => exact Nat.le_refl _
+    case ref => exact Nat.le_succ 1
+    case peek | tok | name =>
+      unfold jsdocToken
+      split
+      · exact Nat.le_succ 1
+      · exact Nat.le_refl _
+    case seq _ _ ia ib | suffix _ _ _ ia ib | choice _ _ ia ib =>
+      rw [width, width, Nat.add_mul]
+      exact Nat.add_le_add ia ib
+    case within _ _ ih | tag _ _ ih | map _ _ ih | guard _ _ ih | validate _ _ ih
+        | look _ ih | observe _ ih | attempt _ ih | cut _ ih => exact ih
+    case many _ ih | through _ _ ih =>
+      rw [width, width, Nat.mul_assoc]
+      exact Nat.mul_le_mul_left _ ih
 
 theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c p, charge s c p ≤ b)
     (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) {α : Type} (a : Form Out r α) :
