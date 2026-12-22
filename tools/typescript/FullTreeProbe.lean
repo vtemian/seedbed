@@ -2150,7 +2150,7 @@ private def sourceCase (name text : String) : IO Json := do
     toJson (e.pass == .reparse)]
   let trace := file.trace.tokens.map fun t => (t.goal.name, t.row)
   return .mkObj [("name", .str name), ("text", .str text), ("tree", ← treeJson src file.tree),
-    ("trace", toJson trace), ("marks", toJson ((file.trace.marks.take 2).map markJson)),
+    ("trace", toJson trace), ("marks", toJson (file.trace.marks.map markJson)),
     ("first", before), ("reparsed", toJson (needsReparse file.first)), ("selected", toJson selected),
     ("moduleName", toJson (← (pragmaFields (filePragmas src)).moduleName.mapM (spelling src))),
     ("indicator", indicatorJson src file.statements)]
@@ -2166,7 +2166,19 @@ private def sourceCases : IO (Array Json) := do
       cases := cases.push (← sourceCase s!"source{cases.size}.{ext}" text)
   return cases
 
+private def readWitnesses : IO (Array Json) := do
+  let mut rows := #[]
+  for line in ← (← IO.getStdin).lines do
+    let name :: fields := line.splitOn " " | throw (IO.userError "Missing file name")
+    let some src := fields.mapM String.toNat? | throw (IO.userError "Expected decimal bytes")
+    let text ← spelling src ⟨0, src.length⟩
+    rows := rows.push (← sourceCase name text)
+  return rows
+
 def main (args : List String) : IO Unit := do
+  if args == ["witnesses"] then
+    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← readWitnesses))]).compress
+    return
   let sources ← sourceCases
   if args == ["files"] then
     IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr sources)]).compress
