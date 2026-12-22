@@ -1,6 +1,10 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+pub use crate::parser::primary::{
+    parse_binding_identifier, parse_identifier_reference, parse_label_identifier,
+    parse_property_identifier,
+};
 use crate::text::Span;
 use crate::token::Mode;
 use crate::trace::Trace;
@@ -33,6 +37,13 @@ impl Context {
             in_with_statement: false,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct Request {
+    pub pos: usize,
+    pub depth: usize,
+    pub context: Context,
 }
 
 #[derive(Clone, Copy)]
