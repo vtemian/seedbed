@@ -84,6 +84,8 @@ full/primary_expression.name
 full/shift.operand
 full/shift.right
 full/type_arguments.list
+full/type_parameter.plain
+full/type_parameters.list
 function_type.generic
 function_type.parenthesized
 identifier_or_keyword.hash

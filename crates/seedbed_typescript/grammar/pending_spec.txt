@@ -20,7 +20,5 @@ property.method
 property.setter
 type.constructor
 type.function
-type_parameter.constrained
-type_parameter.default
 type_parameter.expression
 type_parameter.modifiers

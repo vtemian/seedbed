@@ -148,19 +148,19 @@ the defining module and the allowed assumptions.
 
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
-Angle assertions are defined only in the full specification. Constrained type parameters
-and block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 304 alternatives.
+Angle assertions and constrained type parameters are defined only in the full specification.
+Block arrow bodies remain pending in all three lists.
+`Spec.TypeScript.Full.grammar` defines 308 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments, prefix type operators, type queries,
+qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
 intersections, unions, conditional types, `infer`, type predicates, return annotations,
 angle assertions, `as`, `satisfies` and instantiation expressions.
-Thirteen alternatives have both initial and full bodies.
+Fifteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 620 alternatives across 170 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
@@ -1018,6 +1018,14 @@ each caller require its own delimiter. Both forms enable conditional types
 without clearing yield or await before the predicate test. In
 `A extends () => T extends U ? X : Y ? B : C` the return type consumes
 the first pair of branches and leaves the second pair to the outer type.
+
+`Full.typeParameters` opens with an ordinary `<` and closes with a single
+`>` under the type delimiter goal. In `type A<T extends F<B>=C>=T` the
+first equals sign starts the parameter default and the second starts the
+alias definition. A plain parameter mark covers just its name. The
+constraint and default have separate marks and separate optional fields.
+The parser keeps empty lists, trailing commas and required parameters
+after defaulted ones for the later grammar checks.
 
 The diagnostic probe for a generic call can insert missing separators
 and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,

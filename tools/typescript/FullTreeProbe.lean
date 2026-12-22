@@ -736,6 +736,45 @@ private def signatureReturnCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .signature_return ctx)
   return cases
 
+private def typeParameterCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["<>", "< /*🍐*/ >", "<T>", "<T,>", "<T,U,V>", "<T extends Foo<U>=X, V,>",
+                "<T extends A<B<C>>, U = D<E<F>>>", "<T extends A | B & C = B>", "<T\nextends\nU =\nV,>",
+                "<T extends U extends infer X ? X : never = U>", "<T extends [x?: T,...U[]] = []>",
+                "<T extends typeof A.B<C> = A[C]>", "<𐐀, \\u0055, n\\u0075mber>", "<await, yield>",
+                "< /*π*/ T /*🍐*/ extends /*π*/ A /*π*/ = /*🍐*/ U /*π*/, /*🍐*/ V /*π*/ >"]
+  let errors := [("<,>", 1139), ("<T,,U>", 1139), ("<T, /*🍐*/ ,>", 1139), ("<if>", 1139), ("<#x>", 1139),
+                 ("<T U>", 1005), ("<T = V", 1005), ("<T extends, U>", 1110), ("<T extends = X>", 1110),
+                 ("<T=,U>", 1110), ("<T extends U = >", 1110), ("<T ext\\u0065nds U>", 1260),
+                 ("<T extends n\\u0075mber>", 1260), ("<T=\\u006eumber>", 1260)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("params." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (before, after, ctx, tests) in
+        [("type A", "=T;", root, plain.map (·, 0) ++ errors),
+         ("async function* f(){type A", "=T;}", root.enter (.functionBody .asyncGenerator),
+          [("<T extends F<await,yield> = await, U = yield>", 0), ("<await>", 1139), ("<yield>", 1139)])] do
+      for (input, code) in tests do
+        let name := s!"typeParameters{cases.size}.{ext}"
+        let head := before ++ " /*🍐*/ " ++ input
+        let text := head ++ after
+        let src := Spec.Lexical.utf8_text text
+        let reply := Initial.run grammar src (ranks.fuel src) .type_parameters ctx before.toUTF8.size
+        let fields ← match reply with
+          | .hit a stop tr => do
+            unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
+            let items ← itemsJson a.items fun n _ => treeJson src n
+            let args := Json.mkObj [("span", rangeJson a.span), ("items", items)]
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("args", args), ("stop", toJson stop), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail (.syntaxError p) => do
+            if code == 0 then throw (IO.userError text)
+            pure [("code", toJson code), ("start", toJson p), ("error", .str "syntaxError")]
+          | _ => throw (IO.userError s!"Unexpected type parameter result in {text}")
+        cases := cases.push (Json.mkObj (("name", .str name) :: ("text", .str text) :: fields))
+  return cases
+
 private def typeCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
@@ -1139,6 +1178,6 @@ def main : IO Unit := do
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
-    ("signatureReturns", .arr (← signatureReturnCases)),
+    ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
     ("contexts", toJson contexts)]).compress

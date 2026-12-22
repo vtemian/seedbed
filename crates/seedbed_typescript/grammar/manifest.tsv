@@ -573,12 +573,12 @@ type_operator.readonly	ts,tsx	45	full	validate:normal.kwReadonly,cut:guard:typeD
 type_operator.unique	ts,tsx	45	full	validate:normal.kwUnique,cut:guard:typeDelimiter.peek,cut:type_operator
 type_or_predicate.predicate	ts,tsx	48	full	look:guard:normal.ordinaryName,look:guard:normal.kwIs,cut:type_predicate
 type_or_predicate.type	ts,tsx	48	full	type
-type_parameter.constrained	ts,tsx	44	pending	-
-type_parameter.default	ts,tsx	44	pending	-
+type_parameter.constrained	ts,tsx	44	full	validate:normal.kwExtends,cut:attempt:look:normal.leftParen,cut:attempt:look:many:attempt:normal.leftParen,cut:attempt:look:attempt:guard:normal.peek,cut:attempt:look:attempt:look:normal.minus,cut:attempt:look:attempt:look:normal.numberAhead,cut:attempt:look:normal.malformedToken,cut:attempt:guard:normal.peek,cut:attempt:look:normal.minus,cut:attempt:look:normal.numberAhead,cut:guard:normal.malformedToken,cut:guard:look:guard:normal.peek,cut:guard:look:look:normal.kwImport,cut:guard:look:look:guard:normal.peek,cut:type
+type_parameter.default	ts,tsx	44	full	normal.equal,cut:type
 type_parameter.expression	ts,tsx	44	pending	-
 type_parameter.modifiers	ts,tsx	44	pending	-
-type_parameter.plain	ts,tsx	44	initial	normal.ordinaryName
-type_parameters.list	ts,tsx	44	initial	typeDelimiter.less,type_parameter,normal.comma,typeDelimiter.greater
+type_parameter.plain	ts,tsx	44	shared	normal.ordinaryName|identifier_reference
+type_parameters.list	ts,tsx	44	shared	typeDelimiter.less,type_parameter,normal.comma,typeDelimiter.greater|normal.less,cut:type_parameter,cut:many:normal.comma,cut:many:type_parameter,cut:normal.comma,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
 type_predicate.name	ts,tsx	48	full	identifier_reference,guard:normal.peek,validate:normal.kwIs,cut:guard:typeDelimiter.peek,cut:type
 type_predicate.this	ts,tsx	48	full	this_type,guard:normal.peek,validate:normal.kwIs,cut:guard:typeDelimiter.peek,cut:type
 type_prefix.nullish	ts,tsx	11	lexical	-
