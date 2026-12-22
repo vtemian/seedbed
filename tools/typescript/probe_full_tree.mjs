@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { text as readText } from 'node:stream/consumers'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { heritageInstantiation, heritageMarks } from './heritage.mjs'
 import { jsdocTrace } from './jsdoc_trace.mjs'
@@ -10,10 +12,12 @@ import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenN
 import { sourceView } from './source.mjs'
 import { syntaxKeys } from './tree.mjs'
 
-const output = execFileSync('env', [
+const output = spawn('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
   'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean',
-], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+], { cwd: new URL('../../lean/', import.meta.url), stdio: ['ignore', 'pipe', 'inherit'] })
+const [[status, signal], raw] = await Promise.all([once(output, 'close'), readText(output.stdout)])
+assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
@@ -21,7 +25,7 @@ const {
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
-} = JSON.parse(output)
+} = JSON.parse(raw)
 const layouts = new Map(schema)
 const fixtures = new Map(cases.map(sample => [sample.name, sample]))
 assert.equal(layouts.size, schema.length)
