@@ -143,12 +143,16 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `variable-statement` | [JumpGrowth.declaration](specs/JumpGrowth.antt) |
 | `statement` | [DispatchGrowth.dispatch](specs/DispatchGrowth.antt) |
 | `jsx-element` | [JsxGrowth.element](specs/JsxGrowth.antt) |
+| `type-arguments` | [ProbeGrowth.arguments](specs/ProbeGrowth.antt) |
+| `probe` | [ProbeGrowth.angles](specs/ProbeGrowth.antt) |
+| `arrow-signature` | [ProbeGrowth.signature](specs/ProbeGrowth.antt) |
+| `arrow-probe` | [ProbeGrowth.arrow](specs/ProbeGrowth.antt) |
 
-**Declared** 19 of 53
+**Declared** 23 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
+**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
 
 ## [src/ascii.rt](src/ascii.rt)
 

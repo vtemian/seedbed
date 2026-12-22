@@ -2253,6 +2253,10 @@ forest separately, including spreads, text rescans, generic arguments and
 nested elements. Moving a closing tag’s child boundary to the opening tag
 broke the proof.
 
+[ProbeGrowth](specs/ProbeGrowth.antt) composes type arguments and arrow
+signatures only on commitment. A declined probe uses the saved parser state.
+Removing the rollback equality broke the proof for type arguments.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
