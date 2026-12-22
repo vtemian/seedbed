@@ -10,6 +10,7 @@ import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
+import Spec.TypeScript.Full.Rules.MappedParts
 import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.NamedSignature
 import Spec.TypeScript.Full.Rules.New
@@ -118,6 +119,10 @@ def grammar : Grammar Value
   | .type_member => some typeMember
   | .type_member_list => some typeMemberList
   | .type_literal => some typeLiteral
+  | .mapped_type_parameter => some mappedTypeParameter
+  | .remap => some remap
+  | .readonly_modifier => some readonlyModifier
+  | .optional_modifier => some optionalModifier
   | .type_arguments_in_expression => some typeArgumentsInExpression
   | .type_argument => some typeArgument
   | .literal => some literal
@@ -201,7 +206,7 @@ def ranks : Ranks where
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
     | .type_predicate | .modifier_list | .function_type | .decorator_list | .call_signature => 1
     | .type_parameter | .parameter | .type_member_terminator | .named_signature => 2
-    | .index_signature => 1
+    | .index_signature | .mapped_type_parameter => 1
     | .type_member => 3
     | .type_member_list => 4
     | .primary_expression | .property_name | .binding_name | .property_access => 1
