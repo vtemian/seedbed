@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.HeaderRules 256 use context, restore, Header
 pub from Rattle.seedbed_typescript.specs.CallableRules 256 use ProbeBinding, FunctionProbe, FailedBinding, CallableHead
 pub from Rattle.seedbed_typescript.specs.CallableRules 256 use CallableGenerics, CallableParameters, Callable, missing-new
 pub from Rattle.seedbed_typescript.specs.CallableRules 256 use callable-generics, callable-parameters, missing-arrow
@@ -31,28 +32,3 @@ pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierPrefix, b
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use exhausted, decorator-error, stalled-modifier, Summary, Modified
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use Receiver, Rest
 pub from Rattle.seedbed_typescript.specs.Goals use BindingPart, target, items, element, selected
-from Prim.Native.Nat use ◌-◌
-from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Frame, Reject, Root, enter, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit, Property
-from Rattle.seedbed_typescript.specs.Types use AnnotationMode, Annotation, Separator, SameLine, EntryMode, Constructor, Return
-from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
-from Rattle.seedbed_typescript.specs.Atoms use LeftSide
-use Rattle.seedbed_typescript.specs.Prediction as predict
-from Rattle.seedbed_typescript.specs.Prediction use Function, Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, Nth, ContextIdentifier, ContextName
-from Rattle.seedbed_typescript.specs.Names use LiteralProperty
-from Rattle.seedbed_typescript.specs.Tree use Appended
-from Rattle.seedbed_typescript.specs.Binary use Chain, Failure, Begin
-from Rattle.seedbed_typescript.specs.Unary use Derive as UnaryValue
-from Rattle.seedbed_typescript.specs.Operators use precedence
-from RattleGenerated.Prelude use [], length, ⊤, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-
-abbrev pub context : Bool → Bool → Parser → Parser
-context async gen a = record a { in_async = async; generator = gen }
-
-abbrev pub restore : Parser → Parser → Parser
-restore a b = context a.in_async a.generator b
-
-abbrev pub Header : Bool → Bool → Bool → Parser → Parser → Step → Type 0
-Header async gen exported a x r = (q p : Parser) × Generics a q (Ok tt) ×
-    Parameters false (context async gen q) p (Ok tt) ×
-    Annotation true (context (a.in_async || exported) a.generator p) x r

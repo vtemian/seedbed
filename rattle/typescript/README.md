@@ -679,6 +679,10 @@ the destructuring derivation inside the function probe. In the case
 where lookahead rejects a binding, removing the evidence that the
 failure was ordinary broke replay.
 
+[HeaderReplay](specs/HeaderReplay.antt) transports method and function headers. Parameters
+see the selected async and generator flags. Return annotations see the restored outer
+context, including the export adjustment. All three child calls survive replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

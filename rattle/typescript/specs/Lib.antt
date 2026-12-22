@@ -74,6 +74,7 @@ pub mod ParameterLists
 pub mod ConstraintRules
 pub mod GenericRules
 pub mod CallableRules
+pub mod HeaderRules
 pub mod Signatures
 pub mod Declarations
 pub mod Methods
@@ -210,4 +211,5 @@ pub mod ParameterListReplay
 pub mod ConstraintReplay
 pub mod GenericReplay
 pub mod CallableReplay
+pub mod HeaderReplay
 pub mod Induction
