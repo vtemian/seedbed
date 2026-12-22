@@ -4,6 +4,9 @@ use crate::error::ParseError;
 pub use crate::parser::dispatch::{
     StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule,
 };
+pub use crate::parser::keyword_head::{
+    parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
+};
 pub use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
     parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
