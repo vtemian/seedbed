@@ -2239,6 +2239,19 @@ for the start of the first token broke the proof. The same sequence and view
 replay at any larger budget. The number of statements is bounded by the
 distance in bytes between the initial and final lookahead starts.
 
+The checked parser’s `consumed` postcondition is an equivalence with
+[FileViewProof.Accepted](specs/FileViewProof.antt). The statement runs produce
+the same body at every budget of at least 256. The first lookahead starts the
+source-file node. The EOF transition appends a childless EOF and closes that
+root. For any raw token vector the first selection initializes the parser,
+and the consumed EOF has the final token’s kind, start, end and clean code.
+The offset field of a clean token is unused. The statement count plus the first
+token’s starting byte is at most the source length. The checked layout uniquely
+decodes the whole view. Conversely, forgetting the view yields an accepting
+grammar derivation and a valid tree. Looking one token past EOF failed the
+forward proof. Requiring only the initial parser to have no pending error
+failed the reverse proof.
+
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
 occupies a nonempty interval ending in a statement node whose `first`

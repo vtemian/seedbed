@@ -13,6 +13,7 @@ use Rattle.seedbed_typescript.specs.FileBudget as limits
 use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
+use Rattle.seedbed_typescript.specs.FileViewProof as view
 from RattleGenerated.Prelude use inl, inr, length
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -294,3 +295,15 @@ pub check-parse_checked-returns-clause-interpreted :
 check-parse_checked-returns-clause-interpreted known =
     λ xs eq. meaning.decode {xs = xs} {size = length known.args.source.now}
         (grind with_elements) (grind with_elements)
+
+pub check-parse_checked-returns-clause-consumed :
+    needs.check-parse_checked-returns-clause-consumed-goal
+check-parse_checked-returns-clause-consumed known =
+    view.agrees {tsx = known.args.tsx} (grind with_elements)
+        (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-consumed :
+    needs.check-parse_checked-returns-in_err-nodes-clause-consumed-goal
+check-parse_checked-returns-in_err-nodes-clause-consumed known =
+    view.agrees {tsx = known.args.tsx} (grind with_elements)
+        (check-parse_checked-returns-in_err-nodes-clause-correct known)

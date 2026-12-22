@@ -14,7 +14,7 @@ Start s ts tsx p =
     p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
     p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false
 
-initial : {s : List ℕ} {ts : List Token} {tsx : Bool} {p : Parser} →
+pub initial : {s : List ℕ} {ts : List Token} {tsx : Bool} {p : Parser} →
     Tokens s ts → Initial s tsx p → Start s ts tsx p
 initial {ts = ts} tokens origin =
     let first = (window {ts = ts} (tokens.0, forward tokens.1, tokens.2)).0 origin.3 in

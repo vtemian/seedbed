@@ -70,3 +70,8 @@ prefix {cap} {xs} {initial = initial} file (snoc {a} {b} pre (k, node d needs) l
     (v, step old.1 (k, node d needs) lt ok.0.1 ok.0.2 ok.1
         (grind only (found, ok.0.0)) (rw (← ok.0.0.2) child.2.1),
         grind only (tree, ok.0.0, pos), grind only (old.3, ok.1))
+
+pub forget : {cap : ℕ} {xs : List Node} {initial stop : Parser} {v : View} →
+    Sequence cap xs initial stop v → Prefix cap initial stop
+forget start = empty
+forget (step pre item lt _ _ _ _ _) = snoc (forget pre) item lt
