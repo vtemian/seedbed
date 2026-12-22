@@ -44,13 +44,17 @@ private theorem collect_bounds {u : UnitAt} {src : Source} {limit pos : Nat}
         rcases List.mem_append.mp h with hu | hu
         · rw [encode_span hu]
           exact ⟨Nat.le_refl _, (sourceCharacter_bounds hr).1, hq⟩
-        · have htail := collect_bounds hu
-          exact ⟨Nat.le_trans (sourceCharacter_bounds hr).1.le htail.1, htail.2⟩
+        · have hstep := (sourceCharacter_bounds hr).1
+          have htail := collect_bounds hu
+          exact ⟨Nat.le_trans (Nat.le_of_lt hstep) htail.1, htail.2⟩
       · contradiction
     · contradiction
   · contradiction
 termination_by limit - pos
-decreasing_by exact Nat.sub_lt_sub_left hp (sourceCharacter_bounds hr).1
+decreasing_by
+  apply Nat.sub_lt_sub_left
+  · assumption
+  · assumption
 
 structure View where
   span : Span
@@ -71,14 +75,14 @@ def View.Valid (v : View) : Prop :=
     v.span.start ≤ u.span.start ∧ u.span.start < u.span.stop ∧ u.span.stop ≤ v.span.stop
 
 theorem view_valid (src : Source) {lo hi : Nat} (h : lo ≤ hi) : (view src lo hi).Valid := by
-  refine ⟨h, fun u hu => collect_bounds ?_⟩
+  refine ⟨h, fun u hu => collect_bounds (src := src) ?_⟩
   simpa [view] using hu
 
 theorem views_valid {src : Source} {pos : Nat} {r : RegexpLiteral}
     (h : regexpLiteral src pos = .ok (some r)) :
     (body src r).Valid ∧ (flags src r).Valid := by
   obtain ⟨hs, hb, hf, _⟩ := regexpLiteral_valid h
-  exact ⟨view_valid src (hs.symm ▸ hb.le), view_valid src hf⟩
+  exact ⟨view_valid src (hs.symm ▸ Nat.le_of_lt hb), view_valid src hf⟩
 
 def beyond : Nat := 0x110000
 
@@ -112,7 +116,7 @@ theorem View.range_bounds {v : View} (valid : v.Valid) (i j : Nat) :
     | none => exact ⟨valid.1, Nat.le_refl _⟩
     | some u =>
       obtain ⟨a, b, c⟩ := valid.2 u (Array.mem_of_getElem? h)
-      exact ⟨a, Nat.le_trans b.le c⟩
+      exact ⟨a, Nat.le_trans (Nat.le_of_lt b) c⟩
   have right : (v.units[j - 1]?.map (·.span.stop)).getD v.span.stop ≤ v.span.stop := by
     cases h : v.units[j - 1]? with
     | none => exact Nat.le_refl _
