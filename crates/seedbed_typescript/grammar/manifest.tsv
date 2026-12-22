@@ -219,7 +219,7 @@ external_module_indicator.explicit	ts,tsx	59	file	-
 external_module_indicator.import_meta	ts,tsx	59	file	-
 external_module_indicator.script	ts,tsx	59	file	-
 external_module_reference.require	ts,tsx	57	full	look:normal.kwRequire,look:normal.leftParen,validate:normal.kwRequire,cut:normal.leftParen,cut:cut:module_specifier,cut:cut:validate:normal.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightParen
-file.elements	ts,tsx	18	initial	many:statement
+file.elements	ts,tsx	18	shared	many:statement|statement_list
 finally_clause.finally	ts,tsx	38	full	validate:normal.kwFinally,validate:normal.peek,cut:block
 for_binding.declaration	ts,tsx	37	full	look:normal.kwVar,look:normal.kwLet,look:normal.kwConst,look:normal.kwUsing,look:guard:normal.peek,look:normal.kwOf,look:guard:normal.peek,look:normal.kwAwait,look:normal.kwUsing,look:guard:normal.peek,cut:scope(disallowIn):declaration_list
 for_init.binding	ts,tsx	37	full	for_binding
@@ -727,8 +727,8 @@ relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	full	many:validate:guard:normal.kwSatisfies,many:cut:type
 remap.as	ts,tsx	50	full	validate:normal.kwAs,cut:type
-reparse_module.replace	ts,tsx	59	pending	-
-reparse_module.retain	ts,tsx	59	pending	-
+reparse_module.replace	ts,tsx	59	file	-
+reparse_module.retain	ts,tsx	59	file	-
 rest_binding.dots	ts,tsx	24	full	normal.ellipsis
 rest_parameter.dots	ts,tsx	39	full	normal.ellipsis
 rest_type.dots	ts,tsx	47	full	normal.ellipsis,cut:guard:normal.peek,cut:type
@@ -745,8 +745,8 @@ signature_return.colon	ts,tsx	48	full	normal.colon,cut:scope(signatureReturn):ty
 single_line_comment.slashes	ts,tsx	7	lexical	-
 single_parameter.identifier	ts,tsx	33	full	identifier_reference
 source_character.scalar	ts,tsx	7	lexical	-
-source_file.reparsed	ts,tsx	59	pending	-
-source_file.single	ts,tsx	59	pending	-
+source_file.reparsed	ts,tsx	59	file	-
+source_file.single	ts,tsx	59	file	-
 source_start.bom	ts,tsx	7	lexical	-
 source_start.hashbang	ts,tsx	7	lexical	-
 spread_element.dots	ts,tsx	23	full	normal.ellipsis,cut:scope(freshAssignment):assignment_expression
