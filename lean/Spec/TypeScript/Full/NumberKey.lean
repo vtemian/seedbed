@@ -95,7 +95,8 @@ def read (src : Source) (span : Span) : Option (List Nat) :=
 
 theorem read_lexical {src : Source} {span : Span} :
     (read src span).isSome = (replayNumber src span).isSome := by
-  simp [read]
+  unfold read
+  cases replayNumber src span <;> rfl
 
 example : nearest 5 2 = 2 ∧ nearest 7 2 = 4 := by decide
 example : read [48, 120, 70] ⟨0, 3⟩ = some [49, 53] := by decide +kernel
