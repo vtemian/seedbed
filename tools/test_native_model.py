@@ -145,9 +145,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.stop_growth.ensures.model", body)
             for fn in ("first_round", "memo_dispatch"):
                 self.assertEqual(f"way.{fn}-found.ensures.model" in body, suffix != "-then-stop_growth")
-        for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "memo_dispatch",
+        for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "attr_raw", "memo_dispatch",
                    "left_recursive", "grow", "memo_get"):
             self.assertIn(f".{fn}.ensures.model", proof)
+
+    def test_attributes_use_cached_recursion_and_only_read_a_name_after_a_dot(self):
+        source = self.root / "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
+        source.write_text(original)
+        native_model.attributes(self.root)
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("known.left_recursive.ensures.model", proof)
+        for suffix in ("-in_err-found", "-else-found", "-then-not-at", ""):
+            clause = f"attr_raw-returns{suffix}-clause-model known = attr_raw_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_name_or_attr-found.ensures.model", body)
+            self.assertEqual("known.element-value.is" in body, not suffix)
+            self.assertEqual("known.finish.ensures.model" in body, not suffix)
+        for suffix in ("-in_err-found", "-in-Some", "-then-not-at", "-in_err-name", ""):
+            clause = f"parse_name_or_attr-returns{suffix}-clause-model known = base_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.borrow-parse_attr.new", body)
+            self.assertEqual("known.add_name-name.ensures.model" in body, suffix in ("-in_err-name", ""))
 
     def test_every_rule_result_conversion_links_errors_and_successful_returns(self):
         source = self.root / "src/parser.rt"
@@ -186,7 +207,7 @@ class ImplementationLinks(unittest.TestCase):
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
         count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 29)
+        self.assertEqual(count, 31)
         self.assertEqual(models.count(" : Covered ("), count)
         self.assertEqual(models.count("resolve _ cover_"), count)
         self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
@@ -209,6 +230,8 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"cover_{leaf} : Covered (", models)
                 self.assertIn(f"resolve _ cover_{leaf} = refl", models)
         self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
+        self.assertIn("way.parse_attr.ensures.model way.from_node-in-Attr.ensures.model", proof)
+        self.assertIn("way.parse_name_or_attr.ensures.model way.from_node-in-NameOrAttr.ensures.model", proof)
         self.assertIn("way.from_node-in-LambdaParam.ensures.model", proof)
         self.assertIn("way.parse_import_from_as_names.ensures.model way.from_nodes-in-ImportFromAsNames.ensures.model", proof)
         self.assertIn("way.parse_dotted_name.ensures.model way.from_node-in-DottedName.ensures.model", proof)

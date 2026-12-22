@@ -382,20 +382,24 @@ def dotted_names(target):
       | inr way ↦ inr (grind only way.after-match-memo_get-2.branch, way.end-state,
           grind only (way.value-is, way.memo_found.ensures.value))
     ])""")
-    for fn, model, child in (("first_round", "Round", "memo_dispatch"), ("memo_dispatch", "Dispatch", "dotted_name_raw")):
+    for fn, model in (("first_round", "Round"), ("memo_dispatch", "Dispatch")):
         signature = memo_signature(fn)
         block = (target / "src/parser.rt").read_text().split(signature, 1)[1].split("\n}", 1)[0]
         arms = re.findall(r"(Memoized::\w+(?:\s*\|\s*Memoized::\w+)*) =>", block)
         if len(arms) != (3 if fn == "first_round" else 14):
             raise ValueError(f"unexpected {fn} dispatch")
-        cases = []
-        for arm in arms:
-            if "Memoized::DottedName" in arm:
-                cases.append(f"grind only (way.value-is, way.{child}.ensures.model)")
-            else:
-                cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
+        proofs = []
+        for rule, raw in (("DottedName", "dotted_name_raw"), ("Attr", "attr_raw")):
+            child = "memo_dispatch" if fn == "first_round" else raw
+            cases = []
+            for arm in arms:
+                if f"Memoized::{rule}" in arm:
+                    cases.append(f"grind only (way.value-is, way.{child}.ensures.model)")
+                else:
+                    cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
+            proofs.append(f"λ tag. {native_rules.branches(cases, 'rule')}")
         paths(target, "parser", fn, signature, "Growth", model, f"{model.lower()}_model", (), MEMO_ARGS,
-              recursive=True, proof_module="Dotted", evidence=f"(λ tag. {native_rules.branches(cases, 'rule')})")
+              recursive=True, proof_module="Dotted", evidence=f"({', '.join(proofs)})")
     tail = {
         "-then-not-at": "(grind default_tactic)",
         "": "((λ _. (grind default_tactic, known.dotted_name_node.ensures.model)), grind default_tactic)",
@@ -410,6 +414,30 @@ def dotted_names(target):
             signature = signature.removeprefix("pub(super) ")
         paths(target, "parser/import", fn, signature, "Dotted", model, proof, tuple(k for k in evidence if k),
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
+def attributes(target):
+    build = """((λ _. (known.add_name-name.result, grind default_tactic,
+        known.add_name-name.ensures.model, grind default_tactic)), grind default_tactic)"""
+    retries = {"-then-not-at": "(grind default_tactic)", "-in_err-name": build, "": build}
+    calls = choice_evidence("parse_attr", "")
+    for key, value in retries.items():
+        calls[key] = choice_evidence("parse_attr", value)[""]
+    base = {"-in_err-budget": "(grind default_tactic)"}
+    for key, term in calls.items():
+        base[key] = f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0, grind default_tactic, {term}))"""
+    raw = child_call("parse_name_or_attr", {
+        "-then-not-at": "(grind default_tactic)",
+        "": """((λ _. (known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
+            known.finish.ensures.model)), grind default_tactic)""",
+    })
+    for fn, model, proof, evidence in (
+        ("parse_attr", "Parse", "attr_model", depth_evidence("left_recursive")),
+        ("attr_raw", "Raw", "attr_raw_model", raw),
+        ("parse_name_or_attr", "Base", "base_model", base),
+    ):
+        paths(target, "parser/pattern", fn, pattern_signature(fn), "Attribute", model, proof,
+              tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
 def start_parser(target):
@@ -1735,7 +1763,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots", "FromImport", "Ordered")
+               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1750,6 +1778,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     memo_access(target)
     cached_calls(target)
     dotted_names(target)
+    attributes(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",
              "Significant", "significant_model")
