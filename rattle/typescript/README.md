@@ -2662,6 +2662,19 @@ postcondition equating the complete vector to the first component of
 uses uniqueness of the token trail. Substituting an empty input for
 the caller’s bytes in the equation broke this proof.
 
+[MovementDriver](specs/MovementDriver.antt) constructs the unique
+reset, advance and emission results for any parser state and computes
+arbitrary lookahead. Using the literal start for the adjusted octal
+diagnostic after a minus failed verification.
+
+[DepthRoom](specs/DepthRoom.antt) tests a candidate sufficient budget of
+seven plus eight times the source byte length. It proves that descending
+one level spends one unit, and that consuming at least one byte allows
+one descent and any new phase from zero through seven. Replacing strict
+progress with a nondecreasing position failed verification. The local
+lemmas also separate pending scanner errors from depth exhaustion.
+Applying these lemmas to all recursive calls remains open.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
