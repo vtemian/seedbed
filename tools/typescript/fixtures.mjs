@@ -153,7 +153,21 @@ const checks = new Map([
   ['duplicateJsxAttribute', { id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression' }],
 ])
 
-export function checkCases(table, sources, alternatives, only = '', checkModes = inventory('check')) {
+export function implementedChecks(modes, ledger) {
+  const lines = ledger.trimEnd().split('\n')
+  assert.equal(lines.shift(), 'id\tfunction')
+  const active = new Map()
+  for (const row of lines) {
+    const [id, fn] = row.split('\t')
+    if (!modes.has(id)) continue
+    assert.match(fn, /^seedbed_typescript\.check\./, id)
+    assert.ok(!active.has(id), `Duplicate check in registry: ${id}`)
+    active.set(id, modes.get(id))
+  }
+  return active
+}
+
+export function checkCases(table, sources, alternatives, only, checkModes) {
   const lines = table.split('\n')
   assert.equal(lines.shift(), 'path\tmode\talternative\tcheck\texpected')
   assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
@@ -203,7 +217,9 @@ function suiteCases(suite) {
 
 export function checkFixtures(only) {
   const { table, sources, alternatives } = suiteCases('checks')
-  const files = checkCases(table, sources, alternatives, only)
+  const ledger = readFileSync(join(root, 'grammar/implementations.tsv'), 'utf8')
+  const modes = implementedChecks(inventory('check'), ledger)
+  const files = checkCases(table, sources, alternatives, only, modes)
   return { files, alternatives }
 }
 

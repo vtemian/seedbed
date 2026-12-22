@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { alternativesFor, checkCases, checkNesting, limitCases, scanCases, treeCases } from './fixtures.mjs'
+import { alternativesFor, checkCases, checkNesting, implementedChecks, limitCases, scanCases, treeCases } from './fixtures.mjs'
 import { scannerDiagnostics } from './scanner.mjs'
 
 const catalog = 'id\tmodes\towner\tbody\tedges\n' +
@@ -118,6 +118,15 @@ const fail = checkRow(checkPaths[1], '15:16')
 const checks = 'path\tmode\talternative\tcheck\texpected\n' + fail + pass
 const id = 'duplicate_jsx_attribute.repeated_name'
 const checkModes = new Map([[id, ['tsx']]])
+const ledger = 'id\tfunction\n' +
+  'jsx_attribute.expression\tseedbed_typescript.parser.parse_jsx_attribute\n' +
+  `${id}\tseedbed_typescript.check.check_duplicate_jsx_attribute\n`
+const listed = new Map(checkModes).set('enum_member_check.private_name', ['ts', 'tsx'])
+assert.deepEqual(implementedChecks(listed, ledger), checkModes)
+assert.throws(() => implementedChecks(listed, ledger.replace('.check.', '.parser.')))
+assert.throws(() => implementedChecks(listed, ledger + ledger.split('\n')[2] + '\n'))
+const registered = ledger + 'enum_member_check.private_name\tseedbed_typescript.check.check_enum_member_check\n'
+assert.throws(() => checkCases(checks, examples, active, '', implementedChecks(listed, registered)), /Missing pair/)
 const cases = (text, only, modes = checkModes) => checkCases(text, examples, active, only, modes)
 assert.deepEqual(cases(checks, 'jsx').map(x => x.path), checkPaths)
 assert.deepEqual(cases(checks, key).map(x => x.expected), ['pass', '15:16'])
