@@ -36,8 +36,15 @@ answer exactly when the parser returns a tree or a diagnostic other than 2321.
 Equality holds unconditionally if the sufficient budget fits in 256.
 In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
 
-The nested view distinguishes
-ordered children, binary operand roles and the fields of top-level
+The [checked-file theorem](specs/CheckedFile.antt) is the `verified`
+postcondition of [parse_checked](src/check.rt). It combines the unique
+raw tokenization and initial selection with exact grammar agreement,
+the recursive tree and EOF, a reason for each failure, and both depth
+guarantees. Contextual scans use the source at the parser’s restart
+position. The parser does not take a precomputed token vector.
+
+The nested view distinguishes ordered children, binary operand roles
+and the fields of top-level
 `for` statements. Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
 questions. Known compiler differences appear below. Use trusted inputs only.

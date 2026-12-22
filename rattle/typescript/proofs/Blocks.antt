@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
 use Rattle.seedbed_typescript.specs.FileBudget as limits
 use Rattle.seedbed_typescript.specs.FileResult as computed
+use Rattle.seedbed_typescript.specs.CheckedFile as checkedfile
 use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
@@ -387,3 +388,13 @@ pub check-parse_checked-returns-in_err-nodes-clause-settled :
     needs.check-parse_checked-returns-in_err-nodes-clause-settled-goal
 check-parse_checked-returns-in_err-nodes-clause-settled known =
     computed.after-check {tsx = known.args.tsx} (check-parse_checked-returns-in_err-nodes-clause-stable known)
+
+pub check-parse_checked-returns-clause-verified :
+    needs.check-parse_checked-returns-clause-verified-goal
+check-parse_checked-returns-clause-verified known =
+    checkedfile.verify {tsx = known.args.tsx} (grind with_elements) (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-verified :
+    needs.check-parse_checked-returns-in_err-nodes-clause-verified-goal
+check-parse_checked-returns-in_err-nodes-clause-verified known =
+    checkedfile.verify {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind) (grind with_elements)

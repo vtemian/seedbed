@@ -491,6 +491,7 @@ pub mod TypeLiteralDriver
 pub mod TypeContainerDriver
 pub mod BaseDriver
 pub mod FileResult
+pub mod CheckedFile
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
