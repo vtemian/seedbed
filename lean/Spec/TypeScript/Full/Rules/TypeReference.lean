@@ -8,8 +8,13 @@ def Node.qualify (ctx : Initial.Context) (left right : Node) : Node :=
   .inContext ctx ⟨left.span.start, right.span.stop⟩ .qualifiedName
     (.child left (.child right .nil))
 
+def missingQualifiedName : Body .qualified_name Node :=
+  let probe : Body .qualified_name Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context
+  .map (fun (ctx, p, _) => Node.inContext ctx ⟨p, p⟩ .identifier (.derived .nil))
+    (.seq probe (.seq .here (.guard (fun _ t => !propertyWord t) (.peek .normal))))
+
 def qualifiedName : Body .qualified_name Node :=
-  let right := requiredProperty (r := .qualified_name) (.ref .property_access)
+  let right := Initial.Form.choice missingQualifiedName (requiredProperty (.ref .property_access))
   .tag ⟨"dot", by decide⟩ (.map (fun (_, _, name) => name)
     (.seq (tok .dot) (.seq (.guard (fun _ t => t.kind != .less) (.peek .normal))
       (.validate (fun ctx name =>

@@ -858,6 +858,8 @@ const fallbackDiagnostics = new Map([
   ['f<A extends B ? F<K : U>+x', [[1005, 4]]], ['f<A extends B ? T : U(x)', [[1005, 4]]],
   ['f<A extends B ? T : F<U>(x)', [[1005, 4]]], ['f<A extends B ? F<K : U(x)', [[1005, 4]]],
   ['f<A extends B ? F<K : U>>x', [[1005, 4]]],
+  ['f<T.>+x', [[1003, 4]]], ['f<T. + y>(x)', [[1003, 5]]], ['f<typeof !>+x', [[1109, 10]]],
+  ['f<A extends B. ? X : Y>+x', [[1005, 4], [1003, 15]]],
 ])
 for (const { name, text, args, stop, trace, marks, start, code } of expressionTypes) {
   const file = parse(name, text)

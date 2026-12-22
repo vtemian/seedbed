@@ -7,6 +7,32 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {value : Node} {tr : Derivation}
 
+theorem missingQualifiedName_strict (strict : ctx.flags.typeProbe = false) :
+    eval src call ctx pos missingQualifiedName = .fail .miss := by
+  simp [missingQualifiedName, eval, strict]
+
+theorem missingQualifiedName_result {t : Token} (hs : scan src pos .normal ctx.mode = .ok t) :
+    eval src call ctx pos missingQualifiedName =
+      if ctx.flags.typeProbe && !propertyWord t then
+        .hit (Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)) pos {}
+      else .fail .miss := by
+  cases hp : ctx.flags.typeProbe <;> cases hw : propertyWord t <;>
+    simp [missingQualifiedName, eval, hp, hs, hw, Derivation.append]
+
+theorem missingQualifiedName_hit :
+    eval src call ctx pos missingQualifiedName = .hit value stop tr ↔
+      ctx.flags.typeProbe = true ∧ (∃ t, scan src pos .normal ctx.mode = .ok t ∧
+        propertyWord t = false) ∧ value = Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil) ∧
+        stop = pos ∧ tr = {} := by
+  cases hp : ctx.flags.typeProbe with
+  | false => simp [missingQualifiedName_strict hp]
+  | true =>
+    cases hs : scan src pos .normal ctx.mode with
+    | error => simp [missingQualifiedName, eval, hp, hs]
+    | ok t =>
+      rw [missingQualifiedName_result hs]
+      cases hw : propertyWord t <;> simp [hp, hw] <;> grind
+
 theorem qualifiedName_hit (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos qualifiedName = .hit value stop tr) :
     value.kind ≠ .privateIdentifier ∧ ∃ dot t inner,
@@ -20,6 +46,7 @@ theorem qualifiedName_hit (strict : ctx.flags.typeProbe = false)
   obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hd
   obtain ⟨_, _, _, hg, hv, rfl⟩ := eval_seq_hit.mp htail
   obtain ⟨hr, hn⟩ := eval_validate_hit.mp hv
+  simp only [eval_choice, missingQualifiedName_strict strict, choiceReply] at hr
   obtain ⟨⟨_, _⟩, ha, rfl⟩ := eval_map_hit.mp hr
   obtain ⟨_, _, inner, hp, hc, rfl⟩ := eval_seq_hit.mp ha
   obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hp).1
@@ -46,7 +73,8 @@ theorem qualifiedName_private {dot t : Token}
       else .fail (.syntaxError value.span.stop) := by
   rw [qualifiedName, eval_tag, ite_eq_left (by rfl)]
   cases hb : ctx.flags.typeProbe <;>
-    simp [eval, tok, hs, hd, ht, hk, requiredProperty, hw, hc, hp, hb, markReply, Derivation.append]
+    simp [eval, tok, hs, hd, ht, hk, missingQualifiedName_result ht, requiredProperty,
+      hw, hc, hp, hb, markReply, Derivation.append]
 
 def EntityEnd (src : Source) (ctx : Context) (p stop : Nat) (tr : Derivation) : Prop :=
   ∃ t, scan src p .normal ctx.mode = .ok t ∧
@@ -66,7 +94,8 @@ private theorem afterDot {dot : Token}
     refine ⟨t, rfl, ?_⟩
     by_cases h : t.kind = .less
     · exact h
-    simp [eval, tok, hs, hk, ht, h, requiredProperty, markReply] at miss
+    simp [eval, tok, hs, hk, ht, h, missingQualifiedName_result ht, requiredProperty, markReply] at miss
+    by_cases hm : ctx.flags.typeProbe = true ∧ propertyWord t = false <;> simp [hm] at miss
     by_cases hw : propertyWord t = true ∨ t.kind = .eof
     · simp [hw] at miss
       cases hc : call .property_access ctx dot.span.stop with

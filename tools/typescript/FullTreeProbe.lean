@@ -265,6 +265,14 @@ private def missingCloseErrors : List (String × Nat) :=
    "f<A extends B ? F<K U>(x)", "f<A extends B[T X : U>(x)", "f<A extends (B.C T : U>(x)",
    "f<A extends F<K T : U>(x)"].map (·, 1005)
 
+private def missingNameErrors : List (String × Nat) :=
+  ["f<T.>(x)", "f<T. /*🍐*/ >(x)", "f<T.[X]>(x)", "f<T..U>(x)", "f<T.,U>(x)",
+   "f<(T.)>(x)", "f<F<T.>>(x)", "f<T. | U>(x)", "f<T.!>(x)", "f<T. ?>(x)",
+   "f<typeof !>(x)", "f<typeof ?>(x)", "f<typeof T..U>(x)", "f<A extends B. ? X : Y>(x)",
+   "f<A extends typeof ? T : U>(x)", "f<A extends B ? typeof : U>(x)",
+   "f<A extends B ? typeof X. : U>(x)", "f<A extends B ? T. : U>(x)"].map (·, 1003) ++
+  [("f<A extends B ? ? : U>(x)", 1110), ("f<A extends B ? X extends Y ? ? : T : U>(x)", 1110)]
+
 private def expressionCases : IO (Array Json) := do
   let mut cases := #[]
   let ops ← (BinaryOp.all.takeWhile (· != .comma)).mapM operatorText
@@ -490,7 +498,7 @@ private def expressionErrors : IO (Array Json) := do
     for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
         members ++ chains ++ optionalTypes ++ objects ++ templates ++ assertions ++ typed ++
         compositeTypeErrors ++ postfixTypeErrors ++ typeOperatorErrors ++ typeQueryErrors ++
-        typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors ++ missingCloseErrors do
+        typeSuffixErrors ++ typePrefixErrors ++ conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
@@ -801,6 +809,9 @@ private def expressionTypeCases : IO (Array Json) := do
     let activeInputs := groupedTypeInputs ++ typeOperatorInputs ++ typeQueryInputs
     let inputs := tails.map ("f<T>" ++ ·) ++ compositeTypeInputs ++ postfixTypeInputs ++ typeSuffixInputs ++
       typePrefixInputs ++ activeInputs ++ conditionalTypeInputs ++ missingCloseFallbacks ++
+      ["f<T.X[Y]>(x)", "f<T.<U>>(x)", "f<typeof X!>(x)", "f<A extends typeof X ? T : U>(x)",
+       "f<A extends B ? ?X : U>(x)", "f<A extends B ? typeof X.y : U>(x)", "f<typeof !x>(x)",
+       "f<T.>+x", "f<typeof !>+x", "f<A extends B. ? X : Y>+x", "f<T. + y>(x)"] ++
       ["f<A extends B ? F<K : U>+x", "f<A extends B ? T : U(x)", "f<A extends B ? T : F<U>(x)",
        "f<A extends B ? F<K : U(x)", "f<A extends B ? F<K : U>>x"] ++
       ["f<A extends B ? T : U>+x", "f<A\nextends B ? T : U>(x)", "f<??T>(x)", "f<(??T)>(x)"] ++
@@ -812,7 +823,7 @@ private def expressionTypeCases : IO (Array Json) := do
        if ext == "tsx" then "f<T>\n<X/>" else "f<T>\n<X>x"]
     for (text, code) in inputs.map (·, 0) ++ errors ++ compositeTypeErrors ++ postfixTypeErrors ++
         typeOperatorErrors ++ typeQueryErrors ++ typeSuffixErrors ++ typePrefixErrors ++
-        conditionalTypeErrors ++ missingCloseErrors do
+        conditionalTypeErrors ++ missingCloseErrors ++ missingNameErrors do
       let name := s!"typeList{cases.size}.{ext}"
       let src := Spec.Lexical.utf8_text text
       let loop := text.startsWith "for"

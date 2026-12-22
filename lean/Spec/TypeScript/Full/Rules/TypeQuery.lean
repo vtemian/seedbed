@@ -5,10 +5,7 @@ namespace Spec.TypeScript.Full
 open Initial (opt tok)
 
 def missingQueryName : Body .type_query Node :=
-  let boundary : Body .type_query Token := .guard (fun _ t =>
-    t.kind == .greater || t.kind == .comma || t.kind == .rightParen || t.kind == .rightBracket ||
-    t.kind == .bar || t.kind == .ampersand || t.kind == .leftBracket ||
-    t.kind == .dot || t.kind == .less) (.peek .typeDelimiter)
+  let boundary : Body .type_query Token := .guard (fun _ t => !propertyWord t) (.peek .normal)
   .map Prod.fst (.seq (missingTypeAt boundary)
     (.seq (.many (.attempt (.ref .qualified_name))) (opt (tok .dot))))
 

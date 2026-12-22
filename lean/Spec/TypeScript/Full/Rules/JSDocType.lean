@@ -16,8 +16,9 @@ def jsdocQuestionType : Body .jsdoc_question_type Node :=
   let question : Body .jsdoc_question_type Token := .tok .typeDelimiter .question
   let unknown := Initial.Form.seq question
     (.guard (fun _ t => unknownBoundary t.kind) (.peek .typeDelimiter))
-  let operand : Body .jsdoc_question_type Node :=
-    .choice (missingTypeAt (nextKind .rightBracket)) (.ref .type)
+  let missing := missingTypeAt (r := .jsdoc_question_type)
+    (.guard (fun _ t => t.kind == .rightBracket || t.kind == .colon) (.peek .normal))
+  let operand : Body .jsdoc_question_type Node := .choice missing (.ref .type)
   .choice (.tag ⟨"unknown", by decide⟩ (.mapWithContext (fun ctx (t, _) =>
       Node.inContext ctx t.span .jSDocUnknownType .nil) unknown))
     (.tag ⟨"nullable", by decide⟩ (.mapWithContext (fun ctx (t, n) =>

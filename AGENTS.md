@@ -990,6 +990,14 @@ stops before a line break followed by `<`. `typeQueryArguments_miss`
 proves both the shift and line break cases. The query guard leaves
 `typeof import(...)` for the pending import type production.
 
+During diagnostic lookahead a missing name after a dot or `typeof`
+leaves the following separator in place. In
+`f<A extends B ? typeof X. : U>(x)` the probe can finish both branches.
+The strict parse reports TS1003 at the colon. For
+`f<A extends B ? ? : U>(x)` the second question mark needs an operand.
+The colon cannot make it a standalone unknown type. Strict replay
+reports TS1110 there.
+
 `Full.typeStart` uses the same lookahead for a type argument and an
 index. Inside one or more opening parentheses the next token can also
 start a parameter. This admits `(await)` and `(yield)` in an async

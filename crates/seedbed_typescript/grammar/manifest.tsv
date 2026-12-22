@@ -457,7 +457,7 @@ punctuator.strict_not_equal	ts,tsx	11	lexical	-
 punctuator.tilde	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift_assign	ts,tsx	11	lexical	-
-qualified_name.dot	ts,tsx	43	full	normal.dot,guard:normal.peek,validate:validate:normal.peek,validate:cut:property_access
+qualified_name.dot	ts,tsx	43	full	normal.dot,guard:normal.peek,validate:guard:normal.peek,validate:validate:normal.peek,validate:cut:property_access
 regexp_body.sequence	ts,tsx	12	lexical	-
 regexp_class.brackets	ts,tsx	12	lexical	-
 regexp_escape.character	ts,tsx	12	lexical	-
@@ -586,7 +586,7 @@ type_prefix.question	ts,tsx	11	lexical	-
 type_prefix.star	ts,tsx	11	lexical	-
 type_prefix.star_assign	ts,tsx	11	lexical	-
 type_query.arguments	ts,tsx	45	full	guard:normal.peek,type_arguments
-type_query.name	ts,tsx	45	full	validate:normal.kwTypeof,guard:normal.peek,guard:typeDelimiter.peek,many:attempt:qualified_name,normal.dot,validate:normal.peek,cut:entity_name
+type_query.name	ts,tsx	45	full	validate:normal.kwTypeof,guard:normal.peek,guard:normal.peek,many:attempt:qualified_name,normal.dot,validate:normal.peek,cut:entity_name
 type_reference.arguments	ts,tsx	43	full	guard:normal.peek,type_arguments
 type_reference.entity	ts,tsx	43	full	entity_name
 unary_expression.assertion	ts	29	full	type_assertion
