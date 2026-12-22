@@ -1,19 +1,21 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod VariableProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Property, issue, mark
-from Rattle.seedbed_typescript.specs.Statements use Finish
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.Prediction use Pattern
-from Rattle.seedbed_typescript.specs.Declarations use Definite, Variable
-from Rattle.seedbed_typescript.specs.Signatures use PropertyName, target
-from Rattle.seedbed_typescript.specs.Expressions use bad-sequence, grouped
-from Rattle.seedbed_typescript.specs.Links use Goal, Needs, node, annotation, destructure, operand
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Group, group
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Signatures as sigs
-use Rattle.seedbed_typescript.specs.Declarations as decl
+from Rattle.seedbed_typescript.specs.VariableRules cap use Definite, Variable
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
+from Rattle.seedbed_typescript.specs.Goals use target
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, annotation, destructure, operand
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Group, group
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.PropertyRules cap as sigs
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.BodyProof as body
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
 pub initialize : (a b : Parser) (r : Step) → Advance (links.initialize a b r)
