@@ -397,6 +397,7 @@ pub mod AttributeDriver
 pub mod SourceDriver
 pub mod ImportDriver
 pub mod ExportDriver
+pub mod DecoratorDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
