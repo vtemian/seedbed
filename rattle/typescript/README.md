@@ -2311,6 +2311,10 @@ namespace block before its name broke verification.
 targets a newly built row and preserves every child interval. A trial setting
 its first child to zero failed at the relabelling lemma.
 
+[ReferenceGrowth](specs/ReferenceGrowth.antt) constructs qualified names,
+type queries and import types, including options and generic arguments.
+Omitting the argument rows failed verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
