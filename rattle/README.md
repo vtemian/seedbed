@@ -1737,8 +1737,11 @@ For `CommaImportFromAsName` and `CommaDottedAsName` the loop returns
 the same sequence or error and the same parser state as the extracted
 function for any initial sequence. Its length can exceed its end
 position. The end must still increase on each iteration that continues.
-Other variants still need
-proofs of their children in `Separated.antt`.
+The loop can also use a proof that a child is supported at each
+separator in the original token stream. The parser preserves these
+tokens on every iteration. For `SemiSimpleStmt`, depth above 33
+and a supported keyword after each semicolon suffice. With no
+separator, the loop needs no child proof for any of the twelve tags.
 
 `linked/ImportNames.antt` proves `parse_import_from_as_names` and
 `parse_dotted_as_names` for arbitrary input. The first item and each

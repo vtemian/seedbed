@@ -323,6 +323,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)
         self.assertEqual(hit.count("way.value-is"), 12)
+        self.assertIn("way.parse_simple_stmt.ensures.model.0", hit)
+        self.assertIn("simple_ready known.args.state.old known.next.result known.args.budget seen deep", hit)
+        source.write_text(original.replace("Separated::SemiSimpleStmt =>", "Separated::Other =>"))
+        with self.assertRaisesRegex(ValueError, "unexpected separated item"):
+            native_model.separated_item(self.root)
         for arm, fn in (("CommaImportFromAsName", "parse_import_from_as_name"),
                         ("CommaDottedAsName", "parse_dotted_as_name")):
             self.assertIn(f"way.in-{arm}.is, way.value-is, way.{fn}.ensures.model", hit)
@@ -350,6 +355,7 @@ class ImplementationLinks(unittest.TestCase):
                           ("returns-clause-model", "known.after-match-found-2.branch")):
             body = proof.split(f"parser-repeat_separated-{path} known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-found.invariant.1 known.separated_item-found.ensures.model", body)
+            self.assertIn("known.separated_item-found.ensures.model known.loop-found.invariant.0.0", body)
             self.assertEqual("known.ranges-loop-found.sequence-items-facts.0" in body, path == "loop-found-preserved")
             self.assertIn(key, body)
 

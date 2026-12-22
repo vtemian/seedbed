@@ -619,11 +619,18 @@ def separated_item(target):
     block = (target / "src/parser.rt").read_text().split(signature, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"Separated::(\w+) =>", block)
     children = {"CommaImportFromAsName": "parse_import_from_as_name", "CommaDottedAsName": "parse_dotted_as_name"}
-    if len(arms) != 12 or not children.keys() <= set(arms):
+    if len(arms) != 12 or not children.keys() | {"SemiSimpleStmt"} <= set(arms):
         raise ValueError("unexpected separated item dispatch")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    use = "from Rattle.seedbed_python.specs.PassNode use ready as simple_ready\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, use + needs))
     cases = []
     for arm in arms:
         call = f"way.{children[arm]}.ensures.model" if arm in children else "tt"
+        if arm == "SemiSimpleStmt":
+            call = """λ seen deep. way.parse_simple_stmt.ensures.model.0
+                (simple_ready known.args.state.old known.next.result known.args.budget seen deep)"""
         cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
     branches = native_rules.branches(cases, "which")
     paths(target, "parser", "separated_item", signature, "Separated", "Item", "item_model",
@@ -664,6 +671,8 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
     known.borrow-{child}.new known.{child}-found.result
     known.loop-found.invariant.1 known.{child}-found.ensures.model"""
+    if separated:
+        call += " known.loop-found.invariant.0.0"
     stop = f"{call} (grind default_tactic)"
     paths(target, file_name, name, signature, specs, "Repeat", f"end_{suffix}",
           ("-in_err-found",), (*args, "state.new"), recursive=True, evidence={

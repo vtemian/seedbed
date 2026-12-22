@@ -15,7 +15,7 @@ from Rattle.seedbed_python.specs.Arena use max64
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Exact, Found, Hit
 from Rattle.seedbed_python.specs.RepeatStep use Program, failed, missed, stalled, grow
-from Rattle.seedbed_python.specs.Separated use Supported, Item
+from Rattle.seedbed_python.specs.Separated use Available, at_cursor, Item
 from Rattle.seedbed_python.specs.Steps use Agrees
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -111,27 +111,28 @@ mod _ (k : Program) (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
 
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : rt.parser-Separated) (seed : Seq) where
   abbrev pub Track : Parser → Seq → Type 0
-  Track mid current = (k : model.Separated) → w ≡ project.parser-Separated k → Supported k →
+  Track mid current = (k : model.Separated) → w ≡ project.parser-Separated k → Available w k old.tokens d →
       Trace (separated k) xs old d seed mid current
 
   pub begin_repeat : Track old seed
   begin_repeat k _ _ = begin (separated k) xs old d seed
 
   pub keep_repeat : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
-      Item xs mid new current.end d w found → (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
+      Item xs mid new current.end d w found → mid.tokens ≡ old.tokens →
+      (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
       current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
       Track new (record { items = items; end = h.end })
-  keep_repeat mid current new found track item h items ok more pushed room k kind tag =
+  keep_repeat mid current new found track item same h items ok more pushed room k kind tag =
       keep (separated k) xs old d seed mid current new found (track k kind tag)
-          (item k kind (λ _ _ _. tag)) h items ok more pushed room
+          (item k kind (at_cursor w k old mid d current.end tag same)) h items ok more pushed room
 
   abbrev pub Repeat : Parser → Answer → Type 0
-  Repeat new out = (k : model.Separated) → w ≡ project.parser-Separated k → Supported k →
+  Repeat new out = (k : model.Separated) → w ≡ project.parser-Separated k → Available w k old.tokens d →
       Compare (separated k) xs old d seed new out
 
   pub end_repeat : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
-      Track mid current → Item xs mid after current.end d w found → new ≡ after →
+      Track mid current → Item xs mid after current.end d w found → mid.tokens ≡ old.tokens → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
-  end_repeat new out mid current after found track item final exit k kind tag =
+  end_repeat new out mid current after found track item same final exit k kind tag =
       stop (separated k) xs old d seed new out mid current after found (track k kind tag)
-          (item k kind (λ _ _ _. tag)) final exit
+          (item k kind (at_cursor w k old mid d current.end tag same)) final exit
