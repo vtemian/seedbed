@@ -657,6 +657,11 @@ It preserves modifier rejection on `this`, binding selection for
 named parameters, the annotation mode and the default. Forgetting
 the annotation call before a failed default broke replay.
 
+[ParameterListReplay](specs/ParameterListReplay.antt) covers `parameters`
+for both parentheses and brackets and transports index signatures.
+Keeping a completed prefix without the call for a rejected parameter
+broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

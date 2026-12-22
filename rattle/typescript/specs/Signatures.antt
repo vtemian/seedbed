@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use Prefix, left, item, Unexpected, ParametersIn, left-error
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use unexpected, rejected, stalled, stop, final, Parameters, Index
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use list-error, type-error, signature
 pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use Start, Stop, Forbidden, Named, ParameterRun, modifier-error
 pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use modified-this, this-error, this-parameter, forbidden
 pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use target-error, annotation-error, default-error, named, Parameter
@@ -34,42 +37,6 @@ context async gen a = record a { in_async = async; generator = gen }
 
 abbrev pub restore : Parser → Parser → Parser
 restore a b = context a.in_async a.generator b
-
-pub data Prefix (bracket conditional : Bool) (a : Parser) : Parser → Type 0 where
-    left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket conditional a b
-    item : {p x b : Parser} → Prefix bracket conditional a p → Parameter conditional p x (Ok tt) →
-        Separator x b → p.token.start < b.token.start → Prefix bracket conditional a b
-
-abbrev pub Unexpected : Parser → Parser → Diagnostic → Type 0
-Unexpected p b e =
-    let keyword = 83 ≤ p.token.kind × p.token.kind ≤ 166 in
-    ¬ (Stop p.token.kind) × ¬ (Start p.token.kind) ×
-    (keyword → Reject 1390 p b e) × (¬ keyword → Reject 1138 p b e)
-
-pub data ParametersIn (bracket conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
-    left-error : {b : Parser} {e : Diagnostic} → Expect (cond bracket 23 21) a b (Err e) →
-        ParametersIn bracket conditional a b (Err e)
-    unexpected : {p b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
-        Unexpected p b e → ParametersIn bracket conditional a b (Err e)
-    rejected : {p b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
-        Parameter conditional p b (Err e) → ParametersIn bracket conditional a b (Err e)
-    stalled : {p x b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
-        Parameter conditional p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start →
-        e ≡ issue b.token 1128 → ParametersIn bracket conditional a b (Err e)
-    stop : {p b : Parser} {r : Step} → Prefix bracket conditional a p → Stop p.token.kind →
-        Expect (cond bracket 24 22) p b r → ParametersIn bracket conditional a b r
-    final : {p x b : Parser} {r : Step} → Prefix bracket conditional a p → Parameter conditional p x (Ok tt) →
-        ¬ (x.token.kind ≡ 28) → Expect (cond bracket 24 22) x b r → ParametersIn bracket conditional a b r
-
-abbrev pub Parameters : Bool → Parser → Parser → Step → Type 0
-Parameters bracket = ParametersIn bracket true
-
-pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    list-error : {b : Parser} {e : Diagnostic} → Parameters true a b (Err e) → Index m a b (Err e)
-    type-error : {q b : Parser} {e : Diagnostic} → Parameters true a q (Ok tt) →
-        Annotation false q b (Err e) → Index m a b (Err e)
-    signature : {q x b : Parser} {r : Step} → Parameters true a q (Ok tt) →
-        Annotation false q x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
 
 abbrev pub GenericStart : Parser → Type 0
 GenericStart a = (a.token.kind ≡ 103) ⊎ (a.token.kind ≡ 87) ⊎ ContextName a a.token.kind

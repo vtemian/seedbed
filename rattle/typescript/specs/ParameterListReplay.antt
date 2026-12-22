@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, parameters
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.ParameterLists use Prefix, left, item, ParametersIn, left-error, unexpected, rejected,
+    stalled, stop, final, Index, list-error, type-error, signature, ParameterPrefixCalls, ParametersCalls, IndexSignatureCalls
+from Rattle.seedbed_typescript.specs.ParameterReplay use item as parameter
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
+
+before : {lo hi : ℕ} {bracket mode : Bool} {a b : Parser} → lo ≤ hi → (d : Prefix lo bracket mode a b) →
+    (u : Prefix hi bracket mode a b) × Carries (ParameterPrefixCalls lo d) (ParameterPrefixCalls hi u)
+before _ (left expect) = (left expect, none)
+before h (item pre d sep advance) =
+    let moved = before h pre in
+    (item moved.0 (parameter h tt d) sep advance, join moved.1 (same tt))
+
+pub list : {lo hi : ℕ} {bracket mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ParametersIn lo bracket mode a b r) →
+    (u : ParametersIn hi bracket mode a b r) × Carries (ParametersCalls lo d) (ParametersCalls hi u)
+list _ _ (left-error err) = (left-error err, none)
+list h _ (unexpected pre err) = let moved = before h pre in (unexpected moved.0 err, moved.1)
+list h clear (rejected pre d) =
+    let moved = before h pre in
+    (rejected moved.0 (parameter h clear d), join moved.1 (same clear))
+list h _ (stalled pre d sep stuck e) =
+    let moved = before h pre in
+    (stalled moved.0 (parameter h tt d) sep stuck e, join moved.1 (same tt))
+list h _ (stop pre test end) = let moved = before h pre in (stop moved.0 test end, moved.1)
+list h _ (final pre d test end) =
+    let moved = before h pre in
+    (final moved.0 (parameter h tt d) test end, join moved.1 (same tt))
+
+pub lift : {lo hi : ℕ} {bracket mode : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (parameters bracket mode a b r)
+        (λ (d : ParametersIn lo bracket mode a b r). Need (ParametersCalls lo d))
+        (λ (d : ParametersIn hi bracket mode a b r). Need (ParametersCalls hi d))
+lift h d clear = let x = list h clear d in (x.0, read x.1)
+
+pub index : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Index lo m a b r) →
+    (u : Index hi m a b r) × Carries (IndexSignatureCalls lo d) (IndexSignatureCalls hi u)
+index h clear (list-error d) = (list-error (list h clear d).0, same clear)
+index h clear (type-error ds d) =
+    (type-error (list h tt ds).0 (annotation {mode = true} {returned = false} h d clear).0, join (same tt) (same clear))
+index h _ (signature {x = x} ds d end) =
+    (signature {x = x} (list h tt ds).0 (annotation {mode = true} {returned = false} h d tt).0 end,
+        join (same tt) (same tt))

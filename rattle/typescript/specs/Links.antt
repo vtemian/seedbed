@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use ParameterPrefixCalls, ParametersCalls, IndexSignatureCalls
 pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use ParameterCalls
 pub from Rattle.seedbed_typescript.specs.BindingRules 256 use PatternItem, DestinationCalls, BindingCalls
 pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use InitCalls, NameCalls
@@ -517,13 +518,6 @@ FieldCalls (methods.field-value-error {p} {x} {b} {e} _ _ _) =
 FieldCalls (methods.field-result {p} {x} {y} _ _ _ _ _) =
     both (one (annotation true false p x (Ok tt))) (one (initialize (methods.fieldContext x) y (Ok tt)))
 
-abbrev pub IndexSignatureCalls : {m : Mark} {a b : Parser} {r : Step} → sigs.Index m a b r → Calls
-IndexSignatureCalls {a} (sigs.list-error {b} {e} _) = one (parameters true true a b (Err e))
-IndexSignatureCalls {a} (sigs.type-error {q} {b} {e} _ _) =
-    both (one (parameters true true a q (Ok tt))) (one (annotation true false q b (Err e)))
-IndexSignatureCalls {a} (sigs.signature {q} {x} _ _ _) =
-    both (one (parameters true true a q (Ok tt))) (one (annotation true false q x (Ok tt)))
-
 abbrev pub MemberCalls : {a b : Parser} {r : Step} → classes.Member a b r → Calls
 MemberCalls (classes.invalid _ _) = empty
 MemberCalls (classes.semicolon _ _ _ _) = empty
@@ -1012,23 +1006,6 @@ SeparatedCalls collect (joins.done pre item _ _) = both (TypePrefixCalls collect
 abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
     joins.Union BaseSyntax mode a b r → Calls
 UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
-
-abbrev pub ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → sigs.Prefix bracket mode a b → Calls
-ParameterPrefixCalls (sigs.left _) = empty
-ParameterPrefixCalls {mode} (sigs.item {p} {x} pre _ _ _) =
-    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
-
-abbrev ParametersCalls : {bracket mode : Bool} {a b : Parser} {r : Step} →
-    sigs.ParametersIn bracket mode a b r → Calls
-ParametersCalls (sigs.left-error _) = empty
-ParametersCalls (sigs.unexpected pre _) = ParameterPrefixCalls pre
-ParametersCalls {mode} (sigs.rejected {p} {b} {e} pre _) =
-    both (ParameterPrefixCalls pre) (one (parameter mode p b (Err e)))
-ParametersCalls {mode} (sigs.stalled {p} {x} pre _ _ _ _) =
-    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
-ParametersCalls (sigs.stop pre _ _) = ParameterPrefixCalls pre
-ParametersCalls {mode} (sigs.final {p} {x} pre _ _ _) =
-    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
 
 abbrev pub CallableHeadCalls : {ctor : Bool} {a p : Parser} → sigs.CallableHead ctor a p → Calls
 CallableHeadCalls (inl _) = empty
