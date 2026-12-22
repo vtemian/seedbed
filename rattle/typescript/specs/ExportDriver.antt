@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod ExportDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, last, Span, Expect, Semicolon
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Export
+from Rattle.seedbed_typescript.specs.ModuleBindings use
+    EntityHead, awaiting, ExportValue, ExportAs, ExportList, ExportBindings, Reexport
+from Rattle.seedbed_typescript.specs.ModuleRules cap use
+    ExportHead, ExportHeadCalls, assigned, global-name, local-list, remote-list, missing-export,
+    bad-assignment, bad-namespace, bad-global, bad-list, bad-reexport, exported
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below, Operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, export-statement
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.EntityDriver cap as entity
+use Rattle.seedbed_typescript.specs.BindingsDriver cap as bindings
+use Rattle.seedbed_typescript.specs.SourceDriver cap as sources
+
+abbrev pub Answer : Mark → Parser → Type 0
+Answer m a = (b : Parser) × (r : Step) × Run (export-statement m a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Span m b × Export (last b).kind × length a.nodes < length b.nodes ×
+        b.depth ≡ a.depth × b.in_async ≡ a.in_async)
+
+finish : (m : Mark) (a x : Parser) (k : ℕ) → Export k → Ready cap 6 a → Done cap a x (Ok tt) →
+    (h : ExportHead a k x) → ((g : Goal) → Need (ExportHeadCalls h) g → Run g) → Answer m a
+finish m a x k kind cur pre h calls =
+    bind x Semicolon (token.semi cap x (frame.state a x cur.0 pre))
+        (λ b e bad done. (b, Err e, node (exported h bad refl) calls, frame.compose a x b pre done,
+            λ ok. absurd (grind only (ok))))
+        (λ y d done.
+            let p = record y { in_async = a.in_async } in
+            let before = frame.compose a x y pre done in
+            let row = frame.append cap m k p in
+            let result = frame.wrap cap k a p m before in
+            (close m k p, Ok tt, node (exported h d refl) calls, result,
+                λ _. (row.1.0, rw row.1.1 kind, grind only (before.0.2, row.2), (result.3 refl).0, refl)))
+
+assignment : (m : Mark) (a x : Parser) → ExportValue a x → Ready cap 6 a →
+    Done cap a x (Ok tt) → Operand (awaiting x) → Answer m a
+assignment m a x hit cur pre (b, Err e, bad, done, _) =
+    (b, Err e, node (bad-assignment hit (project bad)) (λ _ h. rw h bad),
+        frame.compose a (awaiting x) b pre done, λ ok. absurd (grind only (ok)))
+assignment m a x hit cur pre (b, Ok _, child, done, _) =
+    finish m a b 278 (inr (inl refl)) cur (frame.compose a (awaiting x) b pre done)
+        (assigned hit (project child)) (λ _ h. rw h child)
+
+global : (m : Mark) (a p : Parser) → ExportAs a p → Ready cap 6 a → Done cap a p (Ok tt) → Answer m a
+global m a p hit cur pre =
+    bind p (Expect 145) (token.expect cap 145 p (frame.state a p cur.0 pre))
+        (λ b e bad done. (b, Err e, node (bad-namespace hit bad) (λ _ h. absurd h),
+            frame.compose a p b pre done, λ ok. absurd (grind only (ok))))
+        (λ x kw done.
+            let left = frame.compose a p x pre done in
+            let head = entity.head true 1003 x (grind only (cur.1)) (frame.state a x cur.0 left) in
+            bind x (EntityHead true 1003) head
+                (λ b e bad end. (b, Err e, node (bad-global hit kw bad) (λ _ h. absurd h),
+                    frame.compose a x b left end, λ ok. absurd (grind only (ok))))
+                (λ b name end. finish m a b 271 (inl refl) cur (frame.compose a x b left end)
+                    (global-name hit kw name) (λ _ h. absurd h)))
+
+remote : (m : Mark) (a x : Parser) → Reexport a x → Ready cap 6 a → Done cap a x (Ok tt) →
+    Below (cost cap 4 a) → Answer m a
+remote m a x hit cur pre evaluate =
+    let ready : Ready cap 6 x = frame.after a x cur pre (grind only (cur.1)) in
+    let below : Below (cost cap 3 x) = λ b ok lt. evaluate b ok (grind only (lt, (pre.3 refl).0)) in
+    bind x sources.Source (sources.source x ready below)
+        (λ b e bad done. (b, Err e, node (bad-reexport hit bad.0) bad.1,
+            frame.compose a x b pre done, λ ok. absurd (grind only (ok))))
+        (λ b d done. finish m a b 279 (inr (inr refl)) cur (frame.compose a x b pre done)
+            (remote-list hit d.0) d.1)
+
+listed : (m : Mark) (a p : Parser) → ExportList a p → Ready cap 6 a → Done cap a p (Ok tt) →
+    Below (cost cap 4 a) → Answer m a
+listed m a p hit cur pre evaluate =
+    let q = awaiting p in
+    bind q ExportBindings (bindings.exports q (frame.state a q cur.0 pre))
+        (λ b e bad done. (b, Err e, node (bad-list hit bad) (λ _ h. absurd h),
+            frame.compose a q b pre done, λ ok. absurd (grind only (ok))))
+        (λ b names done.
+            let left = frame.compose a q b pre done in
+            let cases : (b.token.kind ≡ 161) ⊎ ¬ (b.token.kind ≡ 161) = grind only (cur.1) in
+            elim cases [
+              | inr plain ↦ finish m a b 279 (inr (inr refl)) cur left
+                  (local-list hit names plain) (λ _ h. absurd h)
+              | inl kw ↦
+                  let x = skip b in
+                  let step = frame.skip cap b x.0 (frame.state a b cur.0 left) x.1 in
+                  remote m a x.0 (p, b, hit, names, (kw, x.1)) cur (frame.compose a b x.0 left step) evaluate
+            ])
+
+pub total : (m : Mark) (a : Parser) → Ready cap 6 a → Below (cost cap 4 a) → Answer m a
+total m a cur evaluate =
+    bind a (Expect 95) (token.expect cap 95 a cur.0)
+        (λ b e bad done. (b, Err e, node (missing-export bad) (λ _ h. absurd h),
+            done, λ ok. absurd (grind only (ok))))
+        (λ p kw pre.
+            let k = p.token.kind in
+            let cases : ((k ≡ 90) ⊎ (k ≡ 64)) ⊎ (k ≡ 130) ⊎ (¬ (k ≡ 90) × ¬ (k ≡ 64) × ¬ (k ≡ 130)) =
+                grind only (cur.1) in
+            elim cases [
+              | inl value ↦
+                  let x = skip p in
+                  let left = frame.compose a p x.0 pre (frame.skip cap p x.0 (frame.state a p cur.0 pre) x.1) in
+                  let ready : Ready cap 6 x.0 = frame.after a x.0 cur left (grind only (cur.1)) in
+                  assignment m a x.0 (p, kw, value, x.1) cur left
+                      (evaluate (awaiting x.0) ready (grind only ((left.3 refl).0)))
+              | inr (inl ns) ↦
+                  let x = skip p in
+                  let step = frame.skip cap p x.0 (frame.state a p cur.0 pre) x.1 in
+                  global m a x.0 (p, kw, (ns, x.1)) cur (frame.compose a p x.0 pre step)
+              | inr (inr list) ↦ listed m a p (kw, list.0, list.1, list.2) cur pre evaluate
+            ])

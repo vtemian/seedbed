@@ -396,6 +396,7 @@ pub mod BindingsDriver
 pub mod AttributeDriver
 pub mod SourceDriver
 pub mod ImportDriver
+pub mod ExportDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
