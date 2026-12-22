@@ -56,7 +56,7 @@ theorem Parser.push_spec (s : Parser) (n : Node) (h32 : U32.max < Usize.max) :
       by_contra h
       cases herr (by scalar_tac)
     step as ⟨v, hv⟩
-    exact Or.inr ⟨s.nodes.len, rfl, by scalar_tac, by scalar_tac, rfl, rfl, hv⟩
+    exact Or.inr ⟨s.nodes.len, rfl, by scalar_tac, by scalar_tac, hv⟩
   | Err e =>
     simp only [WP.spec_ok]
     refine Or.inl ⟨rfl, rfl, ?_⟩
