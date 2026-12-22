@@ -6,14 +6,14 @@ open Initial (FunctionKind opt)
 
 def declaredFunctionName : Body .function_declaration (Option Node) :=
   let check : Body .function_declaration Token := .validate (fun ctx t =>
-    if ctx.flags.functionExport == some true || Initial.NameRole.ordinary.accepts t.kind
+    if ctx.flags.declarationExport == some true || Initial.NameRole.ordinary.accepts t.kind
       then none else some t.span.start) (.peek .normal)
   .map Prod.snd (.seq check (opt (.ref .binding_identifier)))
 
 def declarationSignature (kind : FunctionKind) :
     Body .function_declaration (Delimited × Option Node × Option Node × Nat) :=
   let exported : Body .function_declaration Initial.Context :=
-    .guard (fun ctx _ => ctx.flags.functionExport.isSome) .context
+    .guard (fun ctx _ => ctx.flags.declarationExport.isSome) .context
   .choice (.map Prod.snd (.seq exported (.cut (.within .exportBody (functionSignature kind)))))
     (functionSignature kind)
 

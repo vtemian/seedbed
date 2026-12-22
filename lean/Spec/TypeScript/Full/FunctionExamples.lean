@@ -8,7 +8,7 @@ open Initial (ascii run)
 
 private def declared (text : String) (exported : Option Bool := none) (isAsync : Bool := false) :
     Initial.Reply Node :=
-  let ctx := (Initial.Context.root .ts).enter (.functionHead exported isAsync)
+  let ctx := (Initial.Context.root .ts).enter (.declarationHead exported isAsync)
   run grammar (ascii text) 64 .function_declaration ctx 0
 
 private def expr (text : String) : Initial.Reply Node :=

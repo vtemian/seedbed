@@ -13,7 +13,7 @@ def FunctionKind.isGenerator (kind : FunctionKind) : Bool :=
   kind == .generator || kind == .asyncGenerator
 
 inductive Scope where
-  | functionHead (exported : Option Bool) (isAsync : Bool)
+  | declarationHead (exported : Option Bool) (isAsync : Bool)
   | functionName (kind : FunctionKind)
   | parameters (kind : FunctionKind)
   | indexParameters | parameterModifiers | parameterBinding | typeParameterModifiers
@@ -28,10 +28,10 @@ inductive Scope where
 
 private def ContextFlags.signature (flags : ContextFlags) (kind : FunctionKind) : ContextFlags :=
   { flags with yieldContext := kind.isGenerator, awaitContext := kind.isAsync
-               functionExport := none, asyncModifier := false }
+               declarationExport := none, asyncModifier := false }
 
 def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
-  | .functionHead exported isAsync => { f with functionExport := exported, asyncModifier := isAsync }
+  | .declarationHead exported isAsync => { f with declarationExport := exported, asyncModifier := isAsync }
   | .functionName kind =>
     { f with yieldContext := f.yieldContext || kind.isGenerator
              awaitContext := f.awaitContext || kind.isAsync }
@@ -134,9 +134,9 @@ theorem Context.enter_parameterModifiers (ctx : Context) (kind : FunctionKind) :
     modifiers.flags.topLevel = ctx.flags.topLevel :=
   ⟨rfl, rfl, rfl⟩
 
-theorem Context.enter_functionHead (ctx : Context) (exported : Option Bool) (isAsync : Bool)
+theorem Context.enter_declarationHead (ctx : Context) (exported : Option Bool) (isAsync : Bool)
     (kind : FunctionKind) :
-    let head := ctx.enter (.functionHead exported isAsync)
+    let head := ctx.enter (.declarationHead exported isAsync)
     head.flags.awaitContext = ctx.flags.awaitContext ∧
     head.flags.yieldContext = ctx.flags.yieldContext ∧
     head.enter (.parameters kind) = ctx.enter (.parameters kind) ∧

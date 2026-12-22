@@ -31,12 +31,12 @@ private def functionSuffix : FunctionKind → String
   | .asyncGenerator => "AsyncGenerator"
 
 private def scopeLabel : Scope → String
-  | .functionHead exported isAsync =>
+  | .declarationHead exported isAsync =>
     let name := match exported with
       | none => "Local"
       | some false => "Exported"
       | some true => "Default"
-    "functionHead" ++ name ++ (if isAsync then "Async" else "Sync")
+    "declarationHead" ++ name ++ (if isAsync then "Async" else "Sync")
   | .functionName kind => "functionName" ++ functionSuffix kind
   | .parameters kind => "parameters" ++ functionSuffix kind
   | .indexParameters => "indexParameters"

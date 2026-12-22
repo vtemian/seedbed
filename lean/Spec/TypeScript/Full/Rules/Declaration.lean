@@ -56,7 +56,7 @@ def declarationStart {r} : Body r Unit :=
 
 def declarationWorker {r} (exported : Option Bool) (isAsync : Bool) : Body r Node :=
   let functionPart : Body r Node := .map Prod.snd (.seq (nextKind .kwFunction)
-    (.within (.functionHead exported isAsync) (.ref .function_declaration)))
+    (.within (.declarationHead exported isAsync) (.ref .function_declaration)))
   .choice (.choice functionPart (.choice (.ref .type_alias_declaration) (.ref .interface_declaration)))
     (.choice (.choice (.ref .enum_declaration) (.ref .module_declaration))
       (.choice (.choice (.ref .import_equals_declaration) (.ref .import_declaration))

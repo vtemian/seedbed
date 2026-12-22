@@ -11,7 +11,7 @@ structure ContextFlags where
   yieldContext : Bool := false
   awaitContext : Bool := false
   parameterOuterAwait : Bool := false
-  functionExport : Option Bool := none
+  declarationExport : Option Bool := none
   asyncModifier : Bool := false
   permitConstModifier : Bool := false
   allowReturn : Bool := false
