@@ -16,10 +16,10 @@ theorem staticImportKeyword_hit {r : Rule} {kw : Token} (strict : ctx.flags.type
     (hit : eval src call ctx pos (staticImportKeyword (r := r)) = .hit kw stop tr) :
     scan src pos .normal ctx.mode = .ok kw ∧ kw.kind = .kwImport ∧
       stop = kw.span.stop ∧ tr = { tokens := [kw] } := by
-  obtain ⟨⟨t, _⟩, hp, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨⟨_, _⟩, hp, rfl⟩ := eval_map_hit.mp hit
   obtain ⟨_, _, _, hk, hg, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨hs, kind, _, rfl, rfl⟩ := typeKeyword_hit strict hk
-  cases hn : scan src t.span.stop .normal ctx.mode with
+  cases hn : scan src kw.span.stop .normal ctx.mode with
   | error => simp [eval, hn] at hg
   | ok next =>
     rw [peek_guard _ hn] at hg
@@ -72,7 +72,7 @@ theorem importEqualsPart_hit {label : Alternative .import_equals_declaration} {t
   obtain ⟨hs, kind, rfl, rfl⟩ := staticImportKeyword_hit strict hk
   obtain ⟨q, phase, _, hphase, hn, rfl⟩ := eval_seq_hit.mp ht
   obtain ⟨after, _, _, hi, hr, rfl⟩ := eval_seq_hit.mp hn
-  obtain ⟨⟨name, ⟨⟩⟩, pair, rfl⟩ := eval_map_hit.mp hi
+  obtain ⟨⟨_, ⟨⟩⟩, pair, rfl⟩ := eval_map_hit.mp hi
   obtain ⟨p, first, extra, binding, guardHit, rfl⟩ := eval_seq_hit.mp pair
   obtain ⟨rfl, rfl⟩ : after = p ∧ extra = {} := by
     rw [eval_negative] at guardHit
@@ -82,7 +82,7 @@ theorem importEqualsPart_hit {label : Alternative .import_equals_declaration} {t
   obtain ⟨equal, token, rfl, rfl⟩ := requiredRight_hit he
   obtain ⟨s, middle, last, reference, hend, rfl⟩ := eval_seq_hit.mp hb
   obtain ⟨rfl, term, ending⟩ := checkedStop_hit strict hend
-  exact ⟨kw, name, eq, target, q, _, s, term, phase, first, middle, last,
+  exact ⟨kw, _, eq, target, q, _, s, term, phase, first, middle, last,
     hs, kind, hphase, binding, equal, token, reference, ending, rfl, rfl, by simp [Derivation.append]⟩
 
 end Spec.TypeScript.Full
