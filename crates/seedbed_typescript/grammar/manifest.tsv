@@ -121,6 +121,7 @@ contextual_word.unknown	ts,tsx	8	lexical	-
 contextual_word.using	ts,tsx	8	lexical	-
 decimal_integer.nonzero	ts,tsx	9	lexical	-
 decimal_integer.zero	ts,tsx	9	lexical	-
+declaration.statement	ts,tsx	34	full	look:normal.at,look:many:guard:normal.propertyName,look:many:guard:normal.peek,look:normal.kwType,look:normal.kwInterface,look:guard:guard:normal.ordinaryName,look:normal.kwDeclare,look:guard:normal.kwType,look:normal.kwExport,look:normal.kwDefault,look:normal.at,type_alias_declaration,interface_declaration,guard:decorator_list,guard:modifier_list,guard:decorator_list,guard:many:guard:normal.peek,guard:many:modifier,guard:suffix:modifier_list,guard:modifier_list,guard:decorator_list,guard:many:guard:normal.peek,guard:many:modifier,guard:suffix:modifier_list,cut:type_alias_declaration,cut:interface_declaration,guard:decorator_list,guard:modifier_list,guard:decorator_list,guard:many:guard:normal.peek,guard:many:modifier,guard:suffix:modifier_list,guard:modifier_list,guard:decorator_list,guard:many:guard:normal.peek,guard:many:modifier,guard:suffix:modifier_list,cut:scope(ambient):type_alias_declaration,cut:scope(ambient):interface_declaration
 decorator.at	ts,tsx	41	full	normal.at,cut:decorator_expression,cut:validate:normal.peek
 decorator_expression.operand	ts,tsx	41	full	scope(decorator):left_hand_side
 decorator_list.decorators	ts,tsx	41	full	decorator,many:decorator
@@ -159,6 +160,9 @@ fraction.digits	ts,tsx	9	lexical	-
 fraction.dot	ts,tsx	9	lexical	-
 function_type.generic	ts,tsx	48	full	type_parameters,cut:guard:normal.peek,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
 function_type.parenthesized	ts,tsx	48	full	look:normal.leftParen,look:guard:normal.peek,look:scope(typeProbe):modifier_list,look:normal.kwThis,look:guard:binding_name,look:guard:normal.peek,look:normal.rightParen,look:normal.arrow,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:cut:normal.arrow,cut:cut:scope(signatureReturn):guard:typeDelimiter.peek,cut:cut:scope(signatureReturn):type_or_predicate,cut:validate:normal.peek,cut:signature_return
+heritage_clause.extends	ts,tsx	41	full	validate:normal.kwExtends,heritage_element,many:normal.comma,many:heritage_element,normal.comma
+heritage_clause.implements	ts,tsx	41	full	validate:normal.kwImplements,heritage_element,many:normal.comma,many:heritage_element,normal.comma
+heritage_element.base	ts,tsx	41	full	guard:normal.peek,look:normal.leftBrace,look:guard:look:normal.rightBrace,look:guard:look:guard:normal.peek,look:normal.kwImplements,look:guard:look:guard:normal.peek,look:guard:look:look:normal.kwImport,look:guard:look:look:guard:normal.peek,left_hand_side,suffix:guard:normal.peek,suffix:type_arguments
 hex_escape.two_digits	ts,tsx	10	lexical	-
 hex_integer.prefix	ts,tsx	9	lexical	-
 identifier_name.sequence	ts,tsx	8	lexical	-
@@ -184,6 +188,7 @@ index_signature.brackets	ts,tsx	49	full	look:normal.leftBracket,look:normal.elli
 infer_type.constraint	ts,tsx	46	full	guard:look:guard:normal.kwExtends,guard:look:scope(typeProbe):guard:typeDelimiter.peek,guard:look:scope(typeProbe):scope(conditionalBound):type,guard:look:normal.question,validate:normal.kwExtends,cut:guard:typeDelimiter.peek,cut:scope(conditionalBound):type,guard:normal.peek
 infer_type.parameter	ts,tsx	46	full	validate:normal.kwInfer,cut:validate:normal.peek,cut:identifier_reference,cut:private_name
 initializer.equal	ts,tsx	24	full	normal.equal,cut:guard:normal.peek,cut:assignment_expression,cut:validate:normal.peek
+interface_declaration.interface	ts,tsx	53	full	validate:normal.kwInterface,validate:normal.peek,cut:identifier_reference,type_parameters,many:heritage_clause,validate:normal.peek,normal.leftBrace,cut:type_member_list,cut:validate:normal.peek,cut:normal.rightBrace
 intersection_type.first	ts,tsx	46	full	type_operator
 intersection_type.leading	ts,tsx	46	full	normal.ampersand,cut:validate:function_type,cut:validate:constructor_type,cut:guard:typeDelimiter.peek,cut:type_operator
 intersection_type.more	ts,tsx	46	full	many:normal.ampersand,many:cut:validate:function_type,many:cut:validate:constructor_type,many:cut:guard:typeDelimiter.peek,many:cut:type_operator
@@ -619,6 +624,9 @@ type.constructor	ts,tsx	48	full	scope(type):constructor_type
 type.function	ts,tsx	48	full	scope(type):function_type
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
+type_alias_body.intrinsic	ts,tsx	53	full	validate:normal.kwIntrinsic,validate:guard:normal.peek
+type_alias_body.type	ts,tsx	53	full	type
+type_alias_declaration.alias	ts,tsx	53	full	validate:normal.kwType,validate:normal.peek,cut:identifier_reference,type_parameters,validate:normal.peek,normal.equal,cut:type_alias_body,validate:normal.peek,validate:terminator
 type_argument.type	ts,tsx	44	full	look:normal.leftParen,look:many:attempt:normal.leftParen,look:attempt:guard:normal.peek,look:attempt:look:normal.minus,look:attempt:look:normal.numberAhead,look:normal.malformedToken,guard:validate:normal.peek,look:normal.minus,look:normal.numberAhead,type
 type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:guard:normal.peek,cut:type_argument,cut:many:normal.comma,cut:many:guard:normal.peek,cut:many:type_argument,cut:normal.comma,cut:guard:typeDelimiter.peek,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
 type_arguments_in_expression.binary	ts,tsx	28	full	attempt:guard:guard:normal.peek

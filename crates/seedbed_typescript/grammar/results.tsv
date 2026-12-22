@@ -33,6 +33,7 @@ conflict_marker	lexical
 constructor_type	node
 contextual_word	lexical
 decimal_integer	lexical
+declaration	node
 decorator	node
 decorator_expression	node
 decorator_list	items
@@ -51,6 +52,8 @@ file	items
 for_separator	terminator
 fraction	lexical
 function_type	node
+heritage_clause	node
+heritage_element	node
 hex_escape	lexical
 hex_integer	lexical
 identifier_name	lexical
@@ -67,6 +70,7 @@ index_parameters	delimited
 index_signature	node
 infer_type	node
 initializer	node
+interface_declaration	node
 intersection_type	node
 jsdoc_all_type	node
 jsdoc_function_type	node
@@ -173,6 +177,8 @@ tuple_element	node
 tuple_element_type	node
 tuple_type	node
 type	node
+type_alias_body	node
+type_alias_declaration	node
 type_argument	node
 type_arguments	delimited
 type_arguments_in_expression	delimited
