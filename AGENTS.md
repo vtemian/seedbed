@@ -200,6 +200,13 @@ allows a following comparison. An ordinary JSX root followed by a second root fa
 It also runs the angle ambiguity cases through EOF in TS, TSX, MTS and CTS, separating
 later extension restrictions from parser diagnostics.
 
+After building the TypeScript grammar, run `lake env lean --run ../tools/typescript/AngleCost.lean`
+from `lean/` to measure the executable specification on repeated `<`, unclosed `<A>` tags and
+nested generic arrows. The last column is elapsed microseconds for one run. In a single
+ARM64 Spark run, 8, 16 and 32 nested arrows returning `<A/>` took 67, 133 and 276 ms
+respectively. The same depths of unclosed tags took 6, 11 and 21 ms. These measurements
+include interpreter overhead. Rust throughput is measured separately.
+
 Class declarations and expressions share the rules for names, type parameters, heritage
 and members. In `class implements {}`, the name is `implements`. In `class implements I {}`,
 the class is anonymous. An export enables await in the heritage clauses and body after
