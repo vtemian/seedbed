@@ -331,6 +331,8 @@ pub mod AtomicGrowth
 pub mod UnionGrowth
 pub mod TreeEncoding
 pub mod RunGrowth
+pub mod TreeAction
+pub mod StatementAction
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

@@ -56,3 +56,12 @@ exact v xs = (λ eq. rw eq (interpret v []).1,
 
 pub injective : {x y : View} → encode x [] ≡ encode y [] → x ≡ y
 injective {x} {y} same = unique (interpret x []).1 ((exact y (encode x [])).0 same)
+
+pub vacant : (xs : List Node) → encode nil xs ≡ xs
+unfolding encode
+vacant _ = refl
+
+pub append : (pre : View) (k start stop : ℕ) (kids : View) (xs : List Node) →
+    encode (add pre k start stop kids) xs ≡ encode (add nil k start stop kids) (encode pre xs)
+unfolding encode
+append _ _ _ _ _ _ = refl

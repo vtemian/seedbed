@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use List, ℕ, length, [], ◌∷◌, refl, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Span, last
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interval, prefix
+from Prim.Native.Nat use ◌-◌
+from native.List use get_elem?, get_elem?-eq-get_or, take-length
+from std.Option use some
+
+pub single : {xs : List Node} {lo hi : ℕ} {n : Node} {v : View} →
+    Means xs lo hi v → lo < hi → get_elem? xs (hi - 1) ≡ some n → n.first ≡ lo →
+    (kids : View) × v ≡ add nil n.kind n.start n.end kids
+single empty lt _ _ = absurd (grind only (lt))
+single {lo = lo} {n = n} (snoc {n = m} {children = kids} hit _ _ _ pre _) _ last first =
+    let same : m ≡ n = grind only (last, hit) in
+    let at-start : m.first ≡ lo = grind only (same, first) in
+    let none = zero (rw (← at-start) at pre) in
+    (kids, grind only (none, same))
+
+abbrev pub Builds : Parser → Parser → ℕ → View → Type 0
+Builds a b k kids = b.nodes ≡ encode (add nil k a.token.start b.end kids) a.nodes
+
+pub action : (a b : Parser) → Grows a.nodes b.nodes → Span (mark a) b →
+    length a.nodes < length b.nodes → (kids : View) × Builds a b (last b).kind kids
+action a b growth span lt =
+    let blank : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    let hit : get_elem? b.nodes (length b.nodes - 1) ≡ some (last b) =
+        get_elem?-eq-get_or b.nodes blank (grind only (lt)) in
+    let tree = single growth.1.1 lt hit span.2 in
+    let rows = interval growth.1.1 (grind) in
+    (tree.0, grind only (tree.1, span.1, span.3, rows, prefix growth.0, take-length b.nodes))
