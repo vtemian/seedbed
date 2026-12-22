@@ -258,17 +258,56 @@ theorem stalledParameter_hit {t : Token}
     · obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hit
       exact ⟨hs, .inr (by simp [hk]), rfl, rfl⟩
 
+theorem missingParameterPrefix_hit (hit : eval src call ctx pos missingParameterPrefix = .hit () stop tr) :
+    (∃ mods, eval src call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter_list)) =
+      .hit mods stop tr) ∨
+    ∃ t, scan src pos .normal ctx.mode = .ok t ∧ t.kind ∈ [.kwConst, .kwDefault, .kwExport, .kwIn] ∧
+      stop = t.span.stop ∧ tr = { tokens := [t] } := by
+  unfold missingParameterPrefix at hit
+  dsimp only at hit
+  rw [eval] at hit
+  split at hit
+  · obtain ⟨t, h, _⟩ := eval_map_hit.mp hit
+    rw [eval] at h
+    split at h
+    rw [eval] at h
+    split at h
+    rw [eval] at h
+    split at h
+    all_goals
+      obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit h
+      exact .inr ⟨t, hs, by simp [hk], rfl, rfl⟩
+  · obtain ⟨mods, h, _⟩ := eval_map_hit.mp hit
+    exact .inl ⟨mods, h⟩
+
+theorem namelessParameterHead_hit (hit : eval src call ctx pos namelessParameterHead = .hit () stop tr) :
+    (∃ t, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .question ∧
+      stop = t.span.stop ∧ tr = { tokens := [t] }) ∨
+    ∃ q question first rest,
+      eval src call ctx pos missingParameterPrefix = .hit () q first ∧
+      eval src call ctx q (opt (r := .parameter_list) (tok .question)) = .hit question stop rest ∧
+      tr = first.append rest := by
+  rw [namelessParameterHead, eval] at hit
+  split at hit
+  · obtain ⟨⟨⟨⟩, question⟩, h, _⟩ := eval_map_hit.mp hit
+    obtain ⟨q, first, rest, hp, hq, rfl⟩ := eval_seq_hit.mp h
+    exact .inr ⟨q, question, first, rest, hp, hq, rfl⟩
+  · obtain ⟨t, h, _⟩ := eval_map_hit.mp hit
+    exact .inl ⟨t, normalToken_hit h⟩
+
 theorem probeParameterStep_hit {item : Option Node} {comma : Option Token}
     (hit : eval src call ctx pos probeParameterStep = .hit (item, comma) stop tr) :
     match item with
-    | none => call .parameter ctx pos = .fail .miss ∧ ∃ t, scan src pos .normal ctx.mode = .ok t ∧
-        ((t.kind = .less ∨ t.kind ∈ stalledParameterKinds) ∧ comma = none ∧
-          stop = t.span.stop ∧ tr = { tokens := [t] } ∨
-        t.kind = .question ∧ ∃ ty init p q first middle last,
-          optReply t.span.stop (call .annotation ctx t.span.stop) = .hit ty p first ∧
+    | none => call .parameter ctx pos = .fail .miss ∧
+        ((∃ t, scan src pos .normal ctx.mode = .ok t ∧
+          (t.kind = .less ∨ t.kind ∈ stalledParameterKinds) ∧ comma = none ∧
+          stop = t.span.stop ∧ tr = { tokens := [t] }) ∨
+        ∃ ty init start p q head first middle last,
+          eval src call ctx pos namelessParameterHead = .hit () start head ∧
+          optReply start (call .annotation ctx start) = .hit ty p first ∧
           optReply p (call .initializer ctx p) = .hit init q middle ∧
           eval src call ctx q (opt (r := .parameter_list) (tok .comma)) = .hit comma stop last ∧
-          tr = { tokens := [t] : Derivation }.append (first.append (middle.append last)))
+          tr = head.append (first.append (middle.append last)))
     | some n => ∃ q first last, call .parameter ctx pos = .hit n q first ∧
         eval src call ctx q (opt (r := .parameter_list) (tok .comma)) = .hit comma stop last ∧
         tr = first.append last := by
@@ -288,15 +327,14 @@ theorem probeParameterStep_hit {item : Option Node} {comma : Option Token}
     · obtain ⟨t, h, eq⟩ := eval_map_hit.mp hit
       cases eq
       obtain ⟨hs, hk, rfl, rfl⟩ := stalledParameter_hit h
-      exact ⟨skipped, t, hs, .inl ⟨hk, rfl, rfl, rfl⟩⟩
-    · obtain ⟨⟨t, ty, init, _⟩, h, eq⟩ := eval_map_hit.mp hit
+      exact ⟨skipped, .inl ⟨t, hs, hk, rfl, rfl, rfl⟩⟩
+    · obtain ⟨⟨⟨⟩, ty, init, _⟩, h, eq⟩ := eval_map_hit.mp hit
       cases eq
-      obtain ⟨_, _, _, ht, ha, rfl⟩ := eval_seq_hit.mp h
-      obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
+      obtain ⟨start, head, _, hh, ha, rfl⟩ := eval_seq_hit.mp h
       obtain ⟨p, first, _, hty, hi, rfl⟩ := eval_seq_hit.mp ha
       obtain ⟨q, middle, last, hinit, hc, rfl⟩ := eval_seq_hit.mp hi
       rw [eval_opt, eval_ref] at hty hinit
-      exact ⟨skipped, t, hs, .inr ⟨hk, ty, init, p, q, first, middle, last, hty, hinit, hc, rfl⟩⟩
+      exact ⟨skipped, .inr ⟨ty, init, start, p, q, head, first, middle, last, hh, hty, hinit, hc, rfl⟩⟩
   · obtain ⟨⟨n, sep⟩, h, eq⟩ := eval_map_hit.mp hit
     cases eq
     exact eval_seq_hit.mp h

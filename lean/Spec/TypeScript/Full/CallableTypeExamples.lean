@@ -97,4 +97,16 @@ example : (match arguments "f<<T>>(x)", arguments "f<() => >(x)" with
     | .fail (.syntaxError 5), .fail (.syntaxError 8) => true
     | _, _ => false) = true := by decide +kernel
 
+example : (match arguments "f<(x,public 1)=>T>(x)", arguments "f<new (@d?:T=1)=>T>(x)" with
+    | .fail (.syntaxError 12), .fail (.syntaxError 9) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match arguments "f<new (const x)=>T>(x)", arguments "f<new (export: T)=>T>(x)" with
+    | .fail (.syntaxError 7), .fail (.syntaxError 7) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match arguments "f<new (public 1,y)=>T>(x)", arguments "f<new (public if)=>T>(x)" with
+    | .fail .miss, .fail .miss => true
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.CallableTypeExamples

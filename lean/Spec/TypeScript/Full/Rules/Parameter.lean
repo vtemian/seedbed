@@ -103,14 +103,24 @@ def stalledParameterKinds : List TokenKind :=
 def stalledParameter : Body .parameter_list Token :=
   stalledParameterKinds.foldr (fun kind rest => .choice (tok kind) rest) (tok .less)
 
-def namelessOptionalParameter : Body .parameter_list (Option Node × Option Token) :=
+def missingParameterPrefix : Body .parameter_list Unit :=
+  let reserved : Body .parameter_list Token :=
+    .choice (tok .kwConst) (.choice (tok .kwDefault) (.choice (tok .kwExport) (tok .kwIn)))
+  .choice (.map (fun _ => ()) (.within .parameterModifiers modifierGroups))
+    (.map (fun _ => ()) reserved)
+
+def namelessParameterHead : Body .parameter_list Unit :=
+  .choice (.map (fun _ => ()) (tok .question))
+    (.map (fun _ => ()) (.seq missingParameterPrefix (opt (tok .question))))
+
+def namelessParameter : Body .parameter_list (Option Node × Option Token) :=
   .map (fun (_, _, _, comma) => (none, comma))
-    (.seq (tok .question) (.seq (opt (.ref .annotation))
+    (.seq namelessParameterHead (.seq (opt (.ref .annotation))
       (.seq (opt (.ref .initializer)) (opt (tok .comma)))))
 
 def probeParameterStep : Body .parameter_list (Option Node × Option Token) :=
   .choice (.map (fun (n, comma) => (some n, comma)) (.seq (.ref .parameter) (opt (tok .comma))))
-    (.choice namelessOptionalParameter (.map (fun _ => (none, none)) stalledParameter))
+    (.choice namelessParameter (.map (fun _ => (none, none)) stalledParameter))
 
 def probeParameterList : Body .parameter_list Delimited :=
   let probe : Body .parameter_list Initial.Context := .guard (fun ctx _ => ctx.flags.typeProbe) .context

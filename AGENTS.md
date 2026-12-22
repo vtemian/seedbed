@@ -1126,6 +1126,13 @@ to match. A private name cannot start the first parameter during function
 type lookahead. In `f<new (#p)=>T>(x)` the constructor already requires
 parameters, so strict replay reports TS18009 at the hash.
 
+After a modifier or decorator the probe can keep the prefix and supply
+an empty name. In `f<new (@d?:T=1)=>T>(x)` it also consumes the optional
+marker, annotation and default. Strict replay reports TS1003 at `?`.
+With no prefix, a reserved modifier word that cannot name the parameter
+(`const`, `default`, `export` or `in`) consumes one token before the same
+suffix. An ordinary parameter always gets the first attempt.
+
 `Full.parameterList` takes the function's parameter context from its caller.
 Entering `.parameters` saves the enclosing await flag in `parameterOuterAwait`.
 The `.parameterModifiers` scope restores it and keeps the new function's

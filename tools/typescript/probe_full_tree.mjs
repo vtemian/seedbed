@@ -1138,6 +1138,8 @@ const fallbackDiagnostics = new Map([
   ['f<(p\\u0075blic x)>(x)', [[1005, 15], [1128, 16], [1109, 17]]],
   ['f<(public ...x)=>T>(x)', [[1005, 10], [1434, 13], [1128, 14], [1128, 15]]],
   ['f<(@d x)>(x)', [[1109, 5], [1005, 6], [1128, 7], [1109, 8]]],
+  ['f<new (public 1,y)=>T>(x)', [[1005, 14], [1005, 17], [1128, 18]]],
+  ['f<new (public if)=>T>(x)', [[1005, 14], [1005, 16], [1005, 17]]],
   ['f<(#p)=>T>(x)', [[1005, 6]]], ['f<(...class)=>T>(x)', [[1109, 3], [1005, 11], [1128, 12]]],
   ['f<(x,:T)=>T>(x)', [[1109, 5], [1434, 6], [1128, 7], [1128, 8]]],
   ['f<(?)=>T>(x)', [[1109, 3], [1109, 4], [1005, 5]]],
@@ -1201,7 +1203,9 @@ for (const sample of expressionTypes) {
   const diagnostics = file.parseDiagnostics.map(d => [d.code, view.offset(d.start)])
   if (code) {
     assert.ok(owner, text)
-    assert.deepEqual(diagnostics, [[code, start]], text)
+    const expected = [[code, start]]
+    if (text === 'f<new (const x)=>T>(x)') expected.push([1005, 13])
+    assert.deepEqual(diagnostics, expected, text)
     checkCallableRange(file, owner, file.parseDiagnostics[0])
     missingFollows.delete(code + ext)
     continue

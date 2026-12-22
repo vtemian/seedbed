@@ -250,7 +250,12 @@ private def functionTypeInputs : List String :=
 private def modifiedCallableErrors : List (String × Nat) :=
   [("f<(public x:T)>(x)", 1005), ("f<new (public ...x)>(x)", 1005), ("f<<T>(@d x)>(x)", 1005),
    ("f<(p\\u0075blic x)=>T>(x)", 1260), ("f<( /*🍐*/ public this)=>T>(x)", 1433),
-   ("f<new (public this)=>T>(x)", 1433)]
+   ("f<new (public this)=>T>(x)", 1433)] ++
+  ["f<(x,public 1)=>T>(x)", "f<new (@d, y)=>T>(x)", "f<new (@d:T)=>T>(x)",
+   "f<new (@d?:T=1)=>T>(x)", "f<new (@d export @e 1)=>T>(x)"].map (·, 1003) ++
+  ["f<(x,public true)=>T>(x)", "f<new (const,y)=>T>(x)", "f<new (export: T)=>T>(x)",
+   "f<new (in?=0,x)=>T>(x)", "f<new (default,y)=>T>(x)", "f<new (public /*🍐*/ true)=>T>(x)",
+   "f<new (public const,y)=>T>(x)", "f<new (const x)=>T>(x)"].map (·, 1359)
 
 private def callableParameterErrors : List (String × Nat) :=
   let separators := ["(x:T => T", "(T,U => T", "(T,U/*🍐*/ => T", "new (x:T => U", "<T>(x:T => U",
@@ -1181,6 +1186,7 @@ private def expressionTypeCases : IO (Array Json) := do
        "f<new F<T>()>(g)", "f<<T> F<U>()>(x)"] ++
       ["f<(x,1,y)=>T>(g)", "f<(x:T T<U>>(g)", "f<(T,U T<U>>(g)"] ++
       ["f<(public x)>(x)", "f<(p\\u0075blic x)>(x)", "f<(public ...x)=>T>(x)", "f<(@d x)>(x)"] ++
+      ["f<new (public 1,y)=>T>(x)", "f<new (public if)=>T>(x)"] ++
       ["f<(#p)=>T>(x)", "f<(...class)=>T>(x)", "f<(x,:T)=>T>(x)", "f<(?)=>T>(x)", "f<new (:T)=>T>(x)"] ++
       ["f<(x=1>(x)", "f<(x= /*π*/ >(x)", "f<([x=])=>T>(x)", "f<({x=})=>T>(x)",
        "f<([x=, y])=>T>(x)", "f<({x:y=})=>T>(x)"] ++
