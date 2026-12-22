@@ -2229,6 +2229,16 @@ the expected source-file kind from 308 to 307 broke the proof. This view
 describes the checked output. It does not independently classify each
 child's role within its production.
 
+[StatementView.prefix](specs/StatementView.antt) interprets an advancing file
+prefix in a checked array that preserves its rows. Each top-level subtree has
+a successful grammar run between the corresponding parser states. Its final
+row gives the kind, the start of the first token, the preceding end at return
+and the index where the statement began. Its children occupy exactly the rows
+between that index and the root. Substituting the end of the preceding token
+for the start of the first token broke the proof. The same sequence and view
+replay at any larger budget. The number of statements is bounded by the
+distance in bytes between the initial and final lookahead starts.
+
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement
 occupies a nonempty interval ending in a statement node whose `first`

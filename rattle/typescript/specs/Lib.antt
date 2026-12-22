@@ -50,6 +50,7 @@ pub mod VerdictProof
 pub mod TokenizedFile
 pub mod TreeMeaning
 pub mod Depth
+pub mod StatementView
 pub mod ForestGrowth
 pub mod BlockGrammar
 pub mod StatementGrammar
