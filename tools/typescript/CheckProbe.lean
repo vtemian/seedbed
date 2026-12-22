@@ -4,6 +4,7 @@ import Spec.TypeScript.Full.CheckJump
 import Spec.TypeScript.Full.CheckStrict
 import Spec.TypeScript.Full.CheckLoop
 import Spec.TypeScript.Full.CheckVariable
+import Spec.TypeScript.Full.CheckDialect
 
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
@@ -11,7 +12,7 @@ open Spec.TypeScript Spec.TypeScript.Full
 private def issueJson (i : SyntaxIssue) : Json :=
   .arr #[.str (i.rule.name ++ "." ++ i.alternative.val), toJson (i.span.start, i.span.stop)]
 
-private def checks := variableChecks ++ loopChecks ++ directiveChecks ++ strictChecks ++ jumpChecks ++ abruptChecks
+private def checks := dialectChecks ++ variableChecks ++ loopChecks ++ directiveChecks ++ strictChecks ++ jumpChecks ++ abruptChecks
 
 private def result (src : Source) (kind : FileKind) : Json :=
   match parseFile src kind with
