@@ -689,6 +689,18 @@ def statements(target):
                     link.replace_once(file.read_text(), anchor, stronger))
 
 
+def statement_line(target):
+    child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
+        known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
+        known.repeat_statement-sequence.ensures.line, λ found. grind default_tactic))"""
+    signature = pattern_signature("parse_statements").replace("NodeId", "Vec<NodeId>")
+    branches = ("-in_err-budget", "-in_err-sequence", "-then-end-pos")
+    evidence = {key: child for key in (*branches, "")}
+    evidence["-in_err-budget"] = "(λ deep. absurd (grind default_tactic))"
+    paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Statements",
+          "pass_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="line", evidence=evidence)
+
+
 def repeat_line(target):
     signature = """fn repeat_statement(
     source: &[u8],
@@ -2107,7 +2119,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
-               "PatternNodes", "Choices", "PassStep", "PassLoop",
+               "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
@@ -2154,6 +2166,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
     statements(target)
     repeat_line(target)
+    statement_line(target)
     native_lists.attach(target, paths)
     native_file.attach(target)
     native_file.public(target)

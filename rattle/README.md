@@ -1742,7 +1742,11 @@ and room for one more node and one more sequence item. The invariant
 keeps the original sequence until the batch succeeds, then records
 the exact extended sequence and parser state. Its existing items
 remain in order. The loop appends the new ID once and the cursor
-advances two tokens.
+advances two tokens. With at least 66 units of budget on entry,
+`linked/PassStatements.antt` starts this loop with an empty vector.
+It proves that `parse_statements` returns the singleton list containing
+the new ID, along with the same cursor and memo write as the loop.
+The proof uses the cursor advance to rule out the no-match branch.
 
 `linked/EmptyFile.antt` connects `parse_file` to the extracted parser
 when the current token is an end marker and the budget is at least 67.

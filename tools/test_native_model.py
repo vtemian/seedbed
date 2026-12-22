@@ -2095,6 +2095,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_statement_list_consumes_the_loop_result_on_every_return(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        frames = self.root / "proofs/Invariants.antt"
+        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.statements(self.root)
+        native_model.repeat_line(self.root)
+        native_model.statement_line(self.root)
+        self.assertIn("ensures model { stopped.Statements state.old state.new pos budget result }", source.read_text())
+        self.assertIn("ensures line { passstatements.Statements source.now state.old state.new pos budget result }",
+                      source.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
+            self.assertIn(f"parse_statements-returns{suffix}-clause-line known = pass_statements_model", proof)
+        self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.line"), 3)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+
     def test_module_allocation_chain_and_early_failures(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
