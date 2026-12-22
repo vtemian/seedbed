@@ -2353,7 +2353,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "FloatMark", "OperatorTail", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -2368,7 +2368,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "OrderedCalls", "RuleCalls"))
+                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -2469,6 +2469,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_check.checked_pass(target, paths)
     byte_tests(target)
     native_bytes.attach(target, paths)
+    native_bytes.operators(target, paths)
     utf8_bytes(target)
     xid_selection(target)
     range_search(target)

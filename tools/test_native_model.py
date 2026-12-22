@@ -1403,6 +1403,29 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / f"src/{file}.rt").read_text()
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_operator_table_covers_all_first_bytes_and_keeps_both_lookahead_bytes(self):
+        source = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        source.write_text(original)
+        (self.root / "specs").mkdir()
+        native_bytes.operators(self.root, native_model.paths)
+        self.assertEqual(port_runtime.erase("lexer", original).split(),
+                         port_runtime.erase("lexer", source.read_text()).split())
+        self.assertIn("symboltable.Operator first second third result", source.read_text())
+        self.assertIn("operator_model known.args.first known.args.second known.args.third", self.lib.read_text())
+        table = (self.root / "specs/SymbolTable.antt").read_text()
+        rows = [line for line in table.splitlines() if "((λ _." in line]
+        self.assertEqual(len(rows), 256)
+        for n, row in enumerate(reversed(rows)):
+            self.assertEqual("Option-none-con" in row, n not in b",;.+-*/<=>%&|^@~")
+            if n in b"*/<>":
+                self.assertIn(f"doubled b c (U8-of_nat {n} ", row)
+            if n in b".+-*/<=>%&|^@":
+                self.assertIn(f"symbol {n} (byte b) (byte c)", row)
+        self.assertIn("model.TokenKind-eq_equal-con", table)
+        self.assertIn("impl.minus b", table)
+        self.assertIn("impl.seedbed_python-lexer-dot b c", table)
+
     def test_unicode_byte_proofs_keep_both_inputs_and_payload_bound(self):
         (self.root / "src/lexer").mkdir()
         for file in ("name", "encoding"):

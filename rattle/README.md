@@ -929,6 +929,14 @@ braces, hexadecimal digits in the checker, radix prefixes, string prefix
 bits, literal kinds and interpolation modes. The last two include every
 invalid prefix and the exact raw flag for each interpolation mode.
 
+`linked/OperatorTail.antt` and the generated `SymbolTable` compare
+`operator` with the extracted reader on every triple of bytes. The
+table checks all 256 first bytes. Sixteen select one of 38 spellings,
+including the arrow, ellipsis and doubled operators with a possible
+trailing equals sign. The proof compares both token kind and width.
+The other first bytes return no match. The lexer handles brackets,
+colons and exclamation marks separately.
+
 `linked/PrefixScan.antt` proves that `scan_prefix` returns the same
 stopping offset and bit mask as the extracted loop. It compares each
 letter, the test for an already seen bit and the update of the mask.

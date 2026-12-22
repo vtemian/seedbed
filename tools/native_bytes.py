@@ -126,6 +126,74 @@ dispatch src s = convert _ (route src s) _
 """
 
 
+def operator_table():
+    single = {44: "comma", 59: "semi", 126: "tilde"}
+    equal = {43: "plus", 61: "equal", 37: "percent", 38: "amper", 124: "vbar", 94: "circumflex", 64: "at"}
+    doubles = {
+        42: ("star", "double_star", "seedbed_python-lexer-star"),
+        47: ("slash", "double_slash", "slash"),
+        60: ("less", "left_shift", "seedbed_python-lexer-less"),
+        62: ("greater", "right_shift", "greater"),
+    }
+
+    def kinds(name):
+        suffix = "eq" if name == "equal" else name
+        return f"model.TokenKind-{name}-con model.TokenKind-{suffix}_equal-con"
+
+    def proof(n):
+        tag = f"(symbol {n} (byte b) (byte c))"
+        if n in single:
+            return f"(Option-some-con (model.TokenKind-{single[n]}-con, one), refl, refl)"
+        if n in equal:
+            args = kinds(equal[n])
+            return f"taken (impl.with_equal b {args} one) {tag} (suffix b {args} one {tag} (grind) (grind))"
+        if n in doubles:
+            plain, twice, fn = doubles[n]
+            key = f"(U8-of_nat {n} impl.{fn}-proof_1)"
+            return f"taken (impl.{fn} b c) {tag} (doubled b c {key} {kinds(plain)} {kinds(twice)} {tag} (grind))"
+        if n == 45:
+            return f"taken (impl.minus b) {tag} (dash b c)"
+        if n == 46:
+            return f"taken (impl.seedbed_python-lexer-dot b c) {tag} (period b c)"
+        return "(Option-none-con, refl, refl)"
+
+    cases = ",\n     ".join(f"((λ _. {proof(n)})" for n in reversed(range(256))) + ",\n     tt" + ")" * 256
+    return f"""from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+use ml.SeedbedPython.FunsPart023 as impl
+use ml.SeedbedPython.Types as model
+from Rattle.seedbed_python.specs.ByteCases use Table, Linked, link
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.OperatorTail use Answer, code, view, taken, suffix, doubled, dash, period
+from Rattle.seedbed_python.specs.Operators use symbol
+from Rattle.seedbed_python.specs.Results use Returns
+from std.Path use refl, ◌≡◌
+
+table : (b c : Byte) → Table code view (λ a. impl.operator a b c) (λ i. symbol i (byte b) (byte c))
+table b c =
+    {cases}
+
+abbrev pub Operator : ℕ → ℕ → ℕ → Answer → Type 0
+Operator i j k r = (a b c : Byte) → i ≡ byte a → j ≡ byte b → k ≡ byte c →
+    Returns code view (impl.operator a b c) r
+
+pub operator_model : (i j k : ℕ) (r : Answer) → (i ≤ 255) × (r ≡ symbol i j k) → Operator i j k r
+unfolding Linked
+operator_model i j k r h a b c first second third =
+    link code view (λ x. impl.operator x b c) (λ n. symbol n (byte b) (byte c)) (table b c) i r
+        (h.0, grind only (h.1, second, third)) a first
+"""
+
+
+def operators(target, paths):
+    signature = "fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)>"
+    paths(target, "lexer", "operator", signature, "SymbolTable", "Operator", "operator_model", (),
+          ("first", "second", "third"))
+    (target / "specs/SymbolTable.antt").write_text(operator_table())
+
+
 def attach(target, paths):
     proofs = [PRELUDE]
     for file, signature, op, spec, output in FUNCTIONS:
