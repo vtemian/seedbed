@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Goals use operand, property, chain, functio
 from Rattle.seedbed_typescript.specs.Growth use Grows, All, identity, wrap, compose
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take
-from Rattle.seedbed_typescript.specs.StatementGrowth use group
+from Rattle.seedbed_typescript.specs.StatementGrowth false use group
 from Rattle.seedbed_typescript.specs.AtomStart use closed
 use Rattle.seedbed_typescript.specs.ItemRules as i
 use Rattle.seedbed_typescript.specs.PrimaryRules as p

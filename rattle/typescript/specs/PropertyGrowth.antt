@@ -1,12 +1,12 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod PropertyGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Property
 from Rattle.seedbed_typescript.specs.Goals use initialize, property-name, property, operand, modifiers, method
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, identity, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take
-from Rattle.seedbed_typescript.specs.StatementGrowth use group
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, compose
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use group
 from Rattle.seedbed_typescript.specs.PropertyRules use literal, computed
 use Rattle.seedbed_typescript.specs.ObjectRules as o
 
@@ -19,7 +19,7 @@ initializer {a = a} {b} {r = Ok _} d next =
       | inr h ↦ rw (d.0 h).0 identity
     ]
 
-pub leaf : (a b : Parser) → Property a b (Ok tt) → Grows a.nodes b.nodes
+pub leaf : (a b : Parser) → Property a b (Ok tt) → Grows a b
 leaf a b d =
     let k = a.token.kind in
     let kind = cond (eqb k 81) 81 (cond (eqb k 9) 9 (cond (eqb k 10) 10 (cond (eqb k 11) 11 80))) in
@@ -32,11 +32,11 @@ name {a = a} {r = Ok _} (computed {q} {x} token d end) next =
     root {a = a} {b = x} {k = 168} (compose (skip a q token.1) (group d next)) end
 
 key : (cap : ℕ) (a : Parser) (async gen short : Bool) (x : Parser) →
-    (d : o.Key cap a async gen short x) → All (o.KeyCalls cap {a = a} d) → Grows a.nodes x.nodes
+    (d : o.Key cap a async gen short x) → All (o.KeyCalls cap {a = a} d) → Grows a x
 key _ a async _ _ x d next =
     let lead = d.3.1 in
     let mods = next (modifiers false (record a { no_in = false }) lead.1 (Ok async)) (inl refl) in
-    let prefix : Grows a.nodes d.3.0.nodes = rw (lead.3.2 refl) mods in
+    let prefix : Grows a d.3.0 = rw (lead.3.2 refl) mods in
     let star = take 42 d.3.0 d.0 d.3.2 in
     let prop = next (property-name d.0 d.1 (Ok tt)) (inr refl) in
     let tail = compose (take 58 d.1 d.2 d.6) (take 54 d.2 x d.7) in
@@ -57,7 +57,7 @@ item {cap} {a} {r = Ok _} (o.method {p} {x} {async = async} {gen} {short} d _ _ 
 item {cap} {a} {r = Ok _} (o.shorthand {p} {x} d _ init same end) next =
     let pre = key cap a d.0 false true p d.1 (λ g h. next g (inl h)) in
     let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
-    let body : Grows p.nodes x.nodes = elim cases [
+    let body : Grows p x = elim cases [
       | inl h ↦ let v = init h in compose (take 64 p v.0 v.1) (next (operand v.0 x (Ok tt)) (inr (h, refl)))
       | inr h ↦ rw (same h).0 identity
     ] in rw end (root {a = a} {b = x} {c = close (mark a) 305 x} {k = 305} (compose pre body) refl)

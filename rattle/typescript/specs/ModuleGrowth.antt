@@ -1,11 +1,11 @@
-from RattleGenerated.Prelude use ℕ, true, Ok, Err, refl
+from RattleGenerated.Prelude use false, ℕ, true, Ok, Err, refl
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use import-statement, export-statement, operand
 from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, compose
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
 from Rattle.seedbed_typescript.specs.SequenceGrowth use root
-from Rattle.seedbed_typescript.specs.StatementGrowth use semi
+from Rattle.seedbed_typescript.specs.Transitions false use semi
 from Rattle.seedbed_typescript.specs.PrimaryGrowth use ident
 from Rattle.seedbed_typescript.specs.BindingListGrowth use head, phase, entity, import-head, exports
 from Rattle.seedbed_typescript.specs.SourceGrowth use specifier, source

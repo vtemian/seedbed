@@ -37,27 +37,27 @@ from Rattle.seedbed_typescript.specs.BindingGrowth use binding as grow-destructu
 from Rattle.seedbed_typescript.specs.VariableGrowth false use variable as grow-binding-variable
 from Rattle.seedbed_typescript.specs.JumpGrowth false use declaration as grow-variable-statement
 from Rattle.seedbed_typescript.specs.VariableGrowth false use list as grow-variables
-from Rattle.seedbed_typescript.specs.PropertyGrowth use initializer as grow-initialize
-from Rattle.seedbed_typescript.specs.PropertyGrowth use name as grow-property-name
+from Rattle.seedbed_typescript.specs.PropertyGrowth false use initializer as grow-initialize
+from Rattle.seedbed_typescript.specs.PropertyGrowth false use name as grow-property-name
 from Rattle.seedbed_typescript.specs.MemberGrowth false use field-step as grow-field
 from Rattle.seedbed_typescript.specs.MemberGrowth false use member as grow-class-member
 from Rattle.seedbed_typescript.specs.MethodGrowth false use routine as grow-method
 from Rattle.seedbed_typescript.specs.MethodGrowth false use declaration as grow-function
-from Rattle.seedbed_typescript.specs.PropertyGrowth use item as grow-property
+from Rattle.seedbed_typescript.specs.PropertyGrowth false use item as grow-property
 from Rattle.seedbed_typescript.specs.AssignmentGrowth false use assignment as grow-operand
-from Rattle.seedbed_typescript.specs.StatementGrowth use evaluate as grow-expression
-from Rattle.seedbed_typescript.specs.StatementGrowth use test as grow-condition
+from Rattle.seedbed_typescript.specs.StatementGrowth false use evaluate as grow-expression
+from Rattle.seedbed_typescript.specs.StatementGrowth false use test as grow-condition
 from Rattle.seedbed_typescript.specs.LoopGrowth false use loop as grow-iteration
 from Rattle.seedbed_typescript.specs.JumpGrowth false use transfer as grow-jump
-from Rattle.seedbed_typescript.specs.SwitchGrowth use switch as grow-selection
-from Rattle.seedbed_typescript.specs.SwitchGrowth use list as grow-cases
-from Rattle.seedbed_typescript.specs.SwitchGrowth use branch as grow-clause
+from Rattle.seedbed_typescript.specs.SwitchGrowth false use switch as grow-selection
+from Rattle.seedbed_typescript.specs.SwitchGrowth false use list as grow-cases
+from Rattle.seedbed_typescript.specs.SwitchGrowth false use branch as grow-clause
 from Rattle.seedbed_typescript.specs.FlowGrowth false use exception as grow-handler
 from Rattle.seedbed_typescript.specs.FlowGrowth false use flow as grow-control
-from Rattle.seedbed_typescript.specs.StatementGrowth use nested as grow-required
+from Rattle.seedbed_typescript.specs.StatementGrowth false use nested as grow-required
 from Rattle.seedbed_typescript.specs.DispatchGrowth false use dispatch as grow-statement
-from Rattle.seedbed_typescript.specs.StatementGrowth use statements as grow-prefix
-from Rattle.seedbed_typescript.specs.StatementGrowth use braces as grow-block
+from Rattle.seedbed_typescript.specs.StatementGrowth false use statements as grow-prefix
+from Rattle.seedbed_typescript.specs.StatementGrowth false use braces as grow-block
 
 step : {cap : ℕ} → (g : Goal) → Step cap g
 step (goals.probe heritage a b r) =

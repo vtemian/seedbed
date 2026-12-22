@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Goals use chain, type-arguments, probe, tem
 from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Growth, All, Grows, Across, identity, compose
 from Rattle.seedbed_typescript.specs.SequenceGrowth use root
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take, finish
-from Rattle.seedbed_typescript.specs.StatementGrowth use group
+from Rattle.seedbed_typescript.specs.StatementGrowth false use group
 from Rattle.seedbed_typescript.specs.PrimaryGrowth use primary, ident, items
 use Rattle.seedbed_typescript.specs.TailRules as t
 use Rattle.seedbed_typescript.specs.ChainRules as s
