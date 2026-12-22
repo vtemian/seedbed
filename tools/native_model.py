@@ -2220,6 +2220,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_check.checked(target)
     native_file.pass_tree(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.pass_parse(target, paths)
+    native_check.checked_pass(target, paths)
     byte_tests(target)
     native_bytes.attach(target, paths)
     utf8_bytes(target)

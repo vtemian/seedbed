@@ -1811,8 +1811,10 @@ whose only statement is `pass`. The filtered stream must consist of
 the module in that order, with the module as root and its one-element
 body pointing to node zero. The proof recovers the meaning of that
 tree and checks it against the specification. It works for arbitrary
-source bytes and spans. The parser must separately establish this
-arena layout for a given input.
+source bytes and spans. `PassParse.checked_pass` takes the tree from
+the public parser proof, uses its shape to discharge the checker
+conditions and proves that `parse_checked` returns that same tree.
+Its comparison uses the same source bytes and tokens at both calls.
 
 `linked/CheckedEmpty.antt` proves that public `parse_checked` succeeds
 whenever filtering leaves exactly one end marker. The tokens can include

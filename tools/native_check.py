@@ -42,6 +42,24 @@ def attach(target, paths):
           ("tokens.now", "arena.now"))
 
 
+def checked_pass(target, paths):
+    parser = "known.parse-arena.result known.parse-arena.ensures.line"
+    success = """(λ a ok. (known.check.result,
+    subst (λ tree. Check known.args.tokens.now tree known.check.result)
+        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.model, λ yes. grind default_tactic))"""
+    evidence = {
+        "-in_err-arena": parser + " (λ a ok. absurd (grind only (ok, known.in_err-arena.is)))",
+        "-in_err-check": f"{parser} {success}",
+        "": f"{parser} {success}",
+    }
+    signature = "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
+    paths(target, "check", "parse_checked", signature, "PassParse", "Checked", "checked_pass",
+          ("-in_err-arena", "-in_err-check"), ("source.now", "tokens.now"), label="line", evidence=evidence)
+    lib = target / "proofs/Lib.antt"
+    anchor = "from Rattle.seedbed_python.specs.CheckPass use check_model"
+    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", Check"))
+
+
 def checked(target):
     source = target / "src/parser/action.rt"
     text = source.read_text()

@@ -2225,6 +2225,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser", original).split(),
                          port_runtime.erase("parser", source.read_text()).split())
 
+    def test_checked_pass_module_returns_the_arena_accepted_by_the_checker(self):
+        source = self.root / "src/check.rt"
+        original = (native_model.link.RATTLE / "src/check.rt").read_text()
+        source.write_text(original)
+        frames = self.root / "proofs/Invariants.antt"
+        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_check.attach(self.root, native_model.paths)
+        native_check.checked_pass(self.root, native_model.paths)
+        self.assertIn("ensures line { passparse.Checked source.now tokens.now result }", source.read_text())
+        proof = self.lib.read_text()
+        for path in ("-in_err-arena", "-in_err-check", ""):
+            self.assertIn(f"check-parse_checked-returns{path}-clause-line known = checked_pass", proof)
+        self.assertEqual(proof.count("known.parse-arena.ensures.line"), 3)
+        self.assertEqual(proof.count("known.check.ensures.model"), 2)
+        self.assertEqual(port_runtime.erase("check", original).split(),
+                         port_runtime.erase("check", source.read_text()).split())
+
     def test_checked_empty_module_requires_a_successful_parse_and_check(self):
         modules = ("parser", "check", "parser/statement", "parser/action")
         for module in modules:
