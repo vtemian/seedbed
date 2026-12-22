@@ -118,6 +118,8 @@ abbrev resultKind : Rule → ResultKind
   | .parameter | .this_parameter | .rest_parameter | .call_signature
   | .type_literal | .type_member | .named_signature | .index_signature | .accessor_signature
   | .mapped_type | .mapped_type_parameter | .readonly_modifier | .optional_modifier | .remap
+  | .template_literal_type | .template_type_span
+  | .import_type | .import_type_body | .import_type_attributes | .import_attributes | .attribute_entry
   | .modifier | .decorator | .decorator_expression
   | .primary_type | .keyword_type | .this_type | .literal_type | .type_reference
   | .entity_name | .qualified_name | .parenthesized_type | .type_argument

@@ -35,6 +35,8 @@ assignment_operator.right_shift
 assignment_operator.slash
 assignment_operator.star
 assignment_operator.unsigned_right_shift
+attribute_entry.name
+attribute_entry.string
 automatic_semicolon.close_brace
 automatic_semicolon.eof
 automatic_semicolon.line_break
@@ -102,8 +104,16 @@ function_type.parenthesized
 identifier_or_keyword.hash
 identifier_or_keyword.name
 identifier_reference.name
+import_attributes.assert_colon
+import_attributes.with_colon
 import_head.angle
 import_head.arguments
+import_type.plain
+import_type.typeof
+import_type_attributes.options
+import_type_body.arguments
+import_type_body.parentheses
+import_type_body.qualifier
 index_parameters.brackets
 index_signature.brackets
 infer_type.constraint
@@ -249,6 +259,7 @@ primary_type.all
 primary_type.asserts
 primary_type.bang
 primary_type.group
+primary_type.import
 primary_type.jsdoc_function
 primary_type.keyword
 primary_type.literal
@@ -257,6 +268,7 @@ primary_type.object
 primary_type.query
 primary_type.question
 primary_type.reference
+primary_type.template
 primary_type.this
 primary_type.this_predicate
 primary_type.tuple
@@ -320,9 +332,13 @@ tagged_template_span.middle
 tagged_template_span.tail
 template_expression.literal
 template_expression.substituted
+template_literal_type.substituted
 template_span.expression
 template_span.middle
 template_span.tail
+template_type_span.middle
+template_type_span.tail
+template_type_span.type
 terminator.automatic
 terminator.explicit
 this_expression.keyword

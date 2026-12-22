@@ -56,6 +56,8 @@ inductive Rule where
   | type_literal | type_member_list | type_member | named_signature
   | index_signature | index_parameters | accessor_signature
   | mapped_type | mapped_type_parameter | readonly_modifier | optional_modifier | remap
+  | template_literal_type | template_type_span
+  | import_type | import_type_body | import_type_attributes | import_attributes | attribute_entry
   deriving DecidableEq
 
 inductive Modes where
@@ -144,6 +146,7 @@ def Rule.alts : Rule → List Entry
       group 43 .both ["keyword", "this", "literal", "reference", "group"] ++ group 45 .both ["query"] ++
       group 47 .both ["tuple"] ++ group 48 .both ["this_predicate", "asserts"] ++
       group 49 .both ["object"] ++ group 50 .both ["mapped"] ++
+      group 51 .both ["template", "import"] ++
       group 52 .both ["all", "question", "bang", "jsdoc_function"]
   | .keyword_type => group 43 .both
       ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined", "never", "object", "void"]
@@ -292,6 +295,13 @@ def Rule.alts : Rule → List Entry
   | .readonly_modifier => group 50 .both ["readonly", "plus", "minus"]
   | .optional_modifier => group 50 .both ["question", "plus", "minus"]
   | .remap => group 50 .both ["as"]
+  | .template_literal_type => group 51 .both ["substituted"]
+  | .template_type_span => group 51 .both ["type", "middle", "tail"]
+  | .import_type => group 51 .both ["plain", "typeof"]
+  | .import_type_body => group 51 .both ["parentheses", "qualifier", "arguments"]
+  | .import_type_attributes => group 51 .both ["options"]
+  | .import_attributes => group 51 .both ["with_colon", "assert_colon"]
+  | .attribute_entry => group 51 .both ["name", "string"]
   | .concise_body => group 33 .both ["expression", "block"]
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
 
