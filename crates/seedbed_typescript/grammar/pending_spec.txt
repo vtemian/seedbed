@@ -1,15 +1,3 @@
-decorator_check.export_sides
-decorator_check.expression
-decorator_check.overload
-decorator_check.placement
-field_check.abstract_initializer
-field_check.constructor_name
-field_check.definite_context
-field_check.definite_initializer
-field_check.definite_type
-field_check.interface_initializer
-field_check.optional_accessor
-field_check.type_initializer
 modifier_check.abstract_owner
 modifier_check.async_ambient
 modifier_check.async_owner
