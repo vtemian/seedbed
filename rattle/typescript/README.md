@@ -2769,9 +2769,18 @@ All three use the cursor and pending diagnostic invariants alone. Changing
 the import node to an export node, the offset on a private name after a
 dot, or the string test in `defer from` failed verification.
 
-The conditional theorem `settled` now needs individual assignments,
-variable bindings and the cases listed in `Pending`. These are
-declarations and imports. The statement and required-body calls below
+[AttributeDriver](specs/AttributeDriver.antt) constructs the list of
+import attributes and the enclosing options for import types.
+[SourceDriver](specs/SourceDriver.antt) covers module specifiers, sources
+and the two forms of import alias. [ImportDriver](specs/ImportDriver.antt)
+constructs a full static import, including its root and span, given
+the smaller assignment-expression evaluations. AnTT rejected using
+`=` in place of the options colon, starting the external reference at
+the argument, and treating `type` as the deferred phase.
+
+The conditional theorem `settled` now needs individual assignment
+expressions, variable bindings and declarations. Declarations are the
+only remaining statement branch. The statement and required-body calls below
 the current induction bound are available when proving those cases.
 This is a list of obligations at statement dispatch. Each one may require
 further proofs about expressions, declarations and types.

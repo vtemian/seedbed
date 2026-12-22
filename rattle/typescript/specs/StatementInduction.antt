@@ -1,11 +1,11 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, true, false, ⊤, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, ◌<◌, ◌≤◌
 from Prim.Native.Nat use zero, suc
 mod StatementInduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, cost, descend, smaller
 from Rattle.seedbed_typescript.specs.DispatchAt cap use
-    Target, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
+    braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
 from Rattle.seedbed_typescript.specs.Routes cap use Route
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
 from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
@@ -21,21 +21,11 @@ use Rattle.seedbed_typescript.specs.CheckDriver as checked
 abbrev pub Children : ℕ → Type 0
 Children n = Statements n × Bodies n
 
-abbrev pub Pending : Target → Type 0
-Pending braced = ⊥
-Pending flow = ⊥
-Pending jump = ⊥
-Pending evaluated = ⊥
-Pending iteration = ⊥
-Pending selection = ⊥
-Pending handler = ⊥
-Pending declared = ⊤
-Pending imported = ⊤
-Pending introduced = ⊥
+abbrev pub Declarations : ℕ → Type 0
+Declarations n = (a : Parser) → Route declared a → Ready cap 6 a → cost cap 5 a ≤ n → Request declared a
 
 abbrev pub Other : ℕ → Type 0
-Other n = Below n × Variables n ×
-    ((a : Parser) (i : Target) → Pending i → Route i a → Ready cap 6 a → cost cap 5 a ≤ n → Request i a)
+Other n = Below n × Variables n × Declarations n
 
 inputs : (n m : ℕ) → m ≤ n → Children n → Other n → Inputs m
 inputs n m le children other =
@@ -56,8 +46,8 @@ supply _ p le children other selection _ _ =
 supply _ p le children other handler _ _ =
     (λ q ready lower. children.0 q ready (grind only (le, lower)),
      λ allow q ready lower. other.1 allow q ready (grind only (le, lower)))
-supply _ p le _ other declared k cur = other.2 p declared tt k cur le
-supply _ p le _ other imported k cur = other.2 p imported tt k cur le
+supply _ p le _ other declared k cur = other.2 p k cur le
+supply _ p le _ other imported _ _ = λ q ready lower. other.0 q ready (grind only (le, lower))
 supply _ p le _ other introduced _ _ = λ allow q ready lower. other.1 allow q ready (grind only (le, lower))
 
 pub statement : (n : ℕ) (file : Bool) (a : Parser) → Ready cap 7 a → cost cap 0 a ≤ n →
