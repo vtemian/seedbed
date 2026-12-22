@@ -115,9 +115,8 @@ theorem parse_choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   step with parse_optional_spec src s q first ctx hm hc h h32 as ⟨r, t, hp⟩
   cases r with
   | Err e =>
-    simp only [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      Std.bind_ok, WP.spec_ok]
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact choice_err _ hp.1 hp.2
   | Ok x =>
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]

@@ -35,10 +35,10 @@ private theorem liftNode_spec {src : Source} {s : full.Parser} {m : NodeResult}
   rintro ⟨r, out⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
-    simp only [node_result, Std.bind_ok, WP.spec_ok]
+    simp [node_result]
     exact ⟨ext, post⟩
   | Ok p =>
-    simp only [node_result, Std.bind_ok, WP.spec_ok]
+    simp [node_result]
     obtain ⟨n, stop, tr, hit, rel, tokens⟩ := post
     exact ⟨ext, n, stop, tr, hit, ⟨n, HEq.rfl, rel⟩, tokens⟩
 
