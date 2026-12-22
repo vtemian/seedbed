@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, ℕ, length, [], ◌∷◌, ◌++◌, refl, ◌<◌, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, length, [], inl, inr, ◌⊎◌, ◌∷◌, ◌++◌, refl, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Tree use Preserves
 from Rattle.seedbed_typescript.specs.Forest use View, Means, Forest, empty, snoc, nil, add, extend
@@ -49,3 +49,18 @@ wrap {xs} {ys} {n} d start =
     let after : length (ys ++ [ n ]) ≡ suc (length ys) = grind with_elements in
     ((grind only (d.0.0, keep.0), λ i x lt.
         grind only (d.0.1 i x lt, keep.1 i x (grind only (lt, d.0.0)))), rw after alone)
+
+pub cut : {xs : List Node} {lo hi : ℕ} {v : View} →
+    Means xs lo hi v → (j : ℕ) → lo ≤ j → j ≤ hi → Forest xs lo j
+cut {lo = lo} empty j l u =
+    let eq : lo ≡ j = grind only (l, u) in
+    rw eq (nil, empty)
+cut (snoc {i = i} {n} {siblings = pre} {children = kids} hit room l u left right) j a b =
+    let cases : (j ≡ suc i) ⊎ (j ≤ n.first) ⊎ (n.first < j × j ≤ i) = grind only (b) in
+    elim cases [
+      | inl last ↦ rw last (add pre n.kind n.start n.end kids, snoc hit room l u left right)
+      | inr (inl early) ↦ cut left j a early
+      | inr (inr late) ↦
+          let tail = cut right j (grind only (late.0)) late.1 in
+          append l (pre, left) tail.1
+    ]

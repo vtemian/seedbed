@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use List, ℕ, length, [], ◌∷◌, ◌++◌, ref
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Tree use Preserves
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
-from Rattle.seedbed_typescript.specs.ForestGrowth use preserve, compose, wrap
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, preserve, compose, wrap, cut
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Prim.Native.Nat use suc
 from native.List use take, take-suc, take-length, length-take_of_le, get_elem?-eq-get_or, get_or-append,
@@ -78,3 +78,16 @@ pub branch : (k start stop : ℕ) (kids : View) (xs : List Node) →
         encode kids xs ++ [ record { kind = k; first = length xs; start = start; end = stop } ]
 unfolding encode
 branch _ _ _ _ _ = refl
+
+pub retained : {xs : List Node} {v : View} → Preserves xs (encode v []) → Grows [] xs
+retained {xs} {v} keep =
+    let d = cut (interpret v []).1 (length xs) (grind) keep.0 in
+    let eq : xs ≡ encode d.0 [] = grind only (interval d.1 keep.0, prefix keep) in
+    let rows = interpret d.0 [] in
+    rw eq (rows.0, (d.0, rows.1))
+
+pub before : {xs ys : List Node} {v : View} →
+    Preserves xs ys → Preserves ys (encode v []) → Grows [] xs
+before {v = v} first second =
+    retained {v = v} (grind only (first.0, second.0), λ i d lt.
+        grind only (first.1 i d lt, second.1 i d (grind only (lt, first.0))))
