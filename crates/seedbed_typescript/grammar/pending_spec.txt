@@ -1,13 +1,3 @@
-ambient_module_check.augmentation
-ambient_module_check.augmentation_export
-ambient_module_check.augmentation_import
-ambient_module_check.exported
-ambient_module_check.global
-ambient_module_check.nested
-ambient_module_check.pattern
-ambient_module_check.quoted
-ambient_module_check.relative
-ambient_module_check.relative_reference
 attribute_check.count
 attribute_check.key
 attribute_check.mode
@@ -28,11 +18,3 @@ import_clause_check.type_alias
 import_clause_check.type_default
 import_clause_check.type_export
 import_clause_check.type_import
-namespace_check.assignment
-namespace_check.declaration
-namespace_check.default
-namespace_check.external_import
-namespace_check.local_export
-namespace_check.nested
-namespace_check.reexport
-namespace_check.script

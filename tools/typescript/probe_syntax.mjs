@@ -33,10 +33,14 @@ import { indexCases } from './cases_index.mjs'
 import { typeOperatorCases } from './cases_typeOperator.mjs'
 import { placementCases } from './cases_placement.mjs'
 import { ambientCases } from './cases_ambient.mjs'
+import { ambientModuleCases } from './cases_ambientModule.mjs'
+import { namespaceCases } from './cases_namespace.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...namespaceCases,
+  ...ambientModuleCases,
   ...ambientCases,
   ...placementCases,
   ...typeOperatorCases,
