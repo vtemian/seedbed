@@ -32,7 +32,7 @@ inductive Mode where
 inductive Goal where
   | normal | regex | typeDelimiter | jsxTag
   | templateStart | templateContinuation | taggedTemplateContinuation
-  | jsxChild | jsxAttribute
+  | jsxChild | jsxAttribute | jsdocNamepath
   deriving DecidableEq, Repr
 
 inductive TokenKind where
@@ -59,7 +59,7 @@ inductive TokenKind where
   | leftShiftAssign | rightShiftAssign | unsignedRightShiftAssign
   | ampersandAssign | barAssign | caretAssign | logicalAndAssign | logicalOrAssign | nullishAssign
   | noSubstitutionTemplateLiteral | templateHead | templateMiddle | templateTail
-  | jsxText | jsxTextAllWhiteSpaces
+  | jsxText | jsxTextAllWhiteSpaces | jsdocNamepath
   | eof
   deriving DecidableEq, Repr
 

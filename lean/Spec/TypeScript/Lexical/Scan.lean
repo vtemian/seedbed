@@ -1,4 +1,5 @@
 import Spec.TypeScript.Lexical.Ascii
+import Spec.TypeScript.Lexical.JSDocPath
 import Spec.TypeScript.Lexical.JsxAttributeString
 import Spec.TypeScript.Lexical.JsxToken
 import Spec.TypeScript.Lexical.Leading
@@ -49,6 +50,38 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexem
     else (if numberLead src first then numberLexeme src pos else symbol src pos first goal mode).map
       fun (kind, stop) => (kind, stop, .plain)
 
+def jsdocPathOrdinary (src : Source) (pos : Nat) (mode : Mode) : FlaggedLexeme :=
+  match leading src pos with
+  | .error d => .error d
+  | .ok (_, start) => lexeme src start .normal mode
+
+def jsdocPathFirst (src : Source) (pos : Nat) (mode : Mode) : FlaggedLexeme :=
+  match leading src pos with
+  | .error d => .error d
+  | .ok (items, start) =>
+    match lexeme src start .normal mode with
+    | .error d => .error d
+    | .ok (kind, stop, flags) =>
+      if kind == .star && items.any Trivia.hasLineBreak then jsdocPathOrdinary src stop mode
+      else .ok (kind, stop, flags)
+
+def jsdocPathEnd (src : Source) (pos : Nat) (mode : Mode) : Except Diagnostic Nat :=
+  match jsdocPathFirst src pos mode with
+  | .error d => .error d
+  | .ok (kind, stop, _) =>
+    if kind == .comma || kind == .rightBrace || kind == .eof then .ok pos
+    else jsdocPathRun src stop .outside
+
+def jsdocNamepathLexeme (src : Source) (start : Nat) (mode : Mode) : FlaggedLexeme :=
+  match lexeme src start .normal mode with
+  | .error d => .error d
+  | .ok (kind, stop, flags) =>
+    if kind = .kwModule then
+      match jsdocPathEnd src stop mode with
+      | .error d => .error d
+      | .ok last => .ok (.jsdocNamepath, last, flags)
+    else .ok (kind, stop, flags)
+
 def goalLexeme (src : Source) (pos start : Nat) (goal : Goal) (mode : Mode) : FlaggedLexeme :=
   if goal = .jsxChild then jsxChildLexeme src start
   else if goal = .jsxAttribute ∧ pos = start then
@@ -56,6 +89,7 @@ def goalLexeme (src : Source) (pos start : Nat) (goal : Goal) (mode : Mode) : Fl
     | .error d => .error d
     | .ok (some s) => .ok (.stringLiteral, s.stop, .plain)
     | .ok none => lexeme src start goal mode
+  else if goal = .jsdocNamepath then jsdocNamepathLexeme src start mode
   else lexeme src start goal mode
 
 example : goalLexeme (ascii "<A> // </A>") 3 3 .jsxChild .tsx =

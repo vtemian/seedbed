@@ -81,6 +81,66 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
     rw [ite_eq_right hvalid.1]
     exact ⟨Nat.le_of_lt hvalid.2.1, hvalid.2.2, hvalid.2.1⟩
 
+private theorem jsdocPathFirst_bounds {src : Source} {pos stop : Nat} {mode : Mode}
+    {kind : TokenKind} {flags : TokenFlags} (hp : pos ≤ src.length)
+    (h : jsdocPathFirst src pos mode = .ok (kind, stop, flags)) :
+    pos ≤ stop ∧ stop ≤ src.length := by
+  unfold jsdocPathFirst at h
+  split at h
+  · contradiction
+  next hl =>
+    obtain ⟨ha, hb⟩ := (leading_valid hp hl).1.bounds
+    split at h
+    · contradiction
+    next ht =>
+      obtain ⟨hc, hd, _⟩ := lexeme_valid hb ht
+      have he := Nat.le_trans ha hc
+      split at h
+      · unfold jsdocPathOrdinary at h
+        split at h
+        · contradiction
+        next hr =>
+          obtain ⟨hf, hg⟩ := (leading_valid hd hr).1.bounds
+          obtain ⟨hi, hj, _⟩ := lexeme_valid hg h
+          exact ⟨Nat.le_trans he (Nat.le_trans hf hi), hj⟩
+      · cases h
+        exact ⟨he, hd⟩
+
+theorem jsdocPathEnd_bounds {src : Source} {pos stop : Nat} {mode : Mode}
+    (hp : pos ≤ src.length) (h : jsdocPathEnd src pos mode = .ok stop) :
+    pos ≤ stop ∧ stop ≤ src.length := by
+  unfold jsdocPathEnd at h
+  split at h
+  · contradiction
+  next hf =>
+    split at h
+    · cases h
+      exact ⟨Nat.le_refl _, hp⟩
+    · obtain ⟨ha, hb⟩ := jsdocPathFirst_bounds hp hf
+      obtain ⟨hc, hd, _⟩ := jsdocPathRun_valid hb h
+      exact ⟨Nat.le_trans ha hc, hd⟩
+
+theorem jsdocNamepathLexeme_valid {src : Source} {start stop : Nat} {mode : Mode}
+    {kind : TokenKind} {flags : TokenFlags} (hs : start ≤ src.length)
+    (h : jsdocNamepathLexeme src start mode = .ok (kind, stop, flags)) :
+    start ≤ stop ∧ stop ≤ src.length ∧
+    (if kind = .eof then start = src.length ∧ stop = start else start < stop) := by
+  unfold jsdocNamepathLexeme at h
+  split at h
+  · contradiction
+  next ht =>
+    have hv := lexeme_valid hs ht
+    split at h
+    next hm =>
+      split at h
+      · contradiction
+      next he =>
+        cases h
+        obtain ⟨ha, hb⟩ := jsdocPathEnd_bounds hv.2.1 he
+        exact ⟨Nat.le_trans hv.1 ha, hb, by simp; exact Nat.lt_of_lt_of_le (by simpa [hm] using hv.2.2) ha⟩
+    · cases h
+      exact hv
+
 theorem goalLexeme_valid {src : Source} {pos start stop : Nat} {goal : Goal} {kind : TokenKind}
     {mode : Mode} {flags : TokenFlags} (hs : start ≤ src.length)
     (h : goalLexeme src pos start goal mode = .ok (kind, stop, flags)) :
@@ -97,11 +157,13 @@ theorem goalLexeme_valid {src : Source} {pos start stop : Nat} {goal : Goal} {ki
       obtain ⟨_, hl, hh⟩ := jsxAttributeString_valid he
       exact ⟨by grind, hh, by simp; grind⟩
     · exact lexeme_valid hs h
-  · exact lexeme_valid hs h
+  · split at h
+    · exact jsdocNamepathLexeme_valid hs h
+    · exact lexeme_valid hs h
 
 theorem goalLexeme_end (src : Source) (goal : Goal) (mode : Mode) :
     goalLexeme src src.length src.length goal mode = .ok (.eof, src.length, .plain) := by
   have ha : jsxAttributeString src src.length = .ok none := jsxAttributeString_none.mpr (by simp)
-  simp [goalLexeme, jsxChildLexeme_end, ha, lexeme, readByte]
+  simp [goalLexeme, jsxChildLexeme_end, ha, jsdocNamepathLexeme, lexeme, readByte]
 
 end Spec.TypeScript.Initial
