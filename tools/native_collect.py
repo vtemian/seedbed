@@ -64,6 +64,23 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     file.write_text(invariants)
 
 
+def split_slash(target, paths):
+    signature = """fn split_slash(
+    without_default: Vec<NodeId>,
+    with_default: Option<SlashWithDefault>,
+) -> (Vec<NodeId>, Vec<NodeId>)"""
+    paths(target, "parser/action", "split_slash", signature, "SlashArguments", "Split", "split_slash_model", (),
+          ("without_default", "with_default"), evidence="""(elim known.match-with_default.branch [
+      | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is, (way.seq_extend.result, way.pair_names.result,
+          grind only (way.seq_extend.ensures.model, way.deref.ensures.value),
+          grind only (way.pair_names.ensures.model, way.deref-in-Some.ensures.value),
+          grind only (way.seq_extend-in-Some.ensures.model, way.deref-in-Some-2.ensures.value, way.value-is),
+          grind only (way.pair_defaults.ensures.model, way.deref-in-Some-3.ensures.value, way.value-is)))
+      | inr way ↦ (None, grind only way, (grind only way.value-is,
+          grind only (way.new.ensures.value, way.value-is)))
+    ])""")
+
+
 def extend(target, paths):
     file = target / "proofs/Invariants.antt"
     stem = "parser-action-seq_extend"

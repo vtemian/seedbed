@@ -2901,6 +2901,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.ranges-loop-index.items-facts.0, known.wide_words.address_space", proof)
         self.assertIn("known.singleton_seq.result known.singleton_seq.ensures.model known.seq_extend.ensures.model", proof)
 
+    def test_split_slash_matches_both_returned_vectors_in_both_branches(self):
+        original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(original)
+        native_collect.split_slash(self.root, native_model.paths)
+        linked = self.source.read_text()
+        self.assertEqual(port_runtime.erase("parser/action", original).split(),
+                         port_runtime.erase("parser/action", linked).split())
+        self.assertIn("slasharguments.Split without_default with_default result", linked)
+        proof = self.lib.read_text()
+        self.assertIn("way.seq_extend-in-Some.ensures.model", proof)
+        self.assertIn("way.pair_defaults.ensures.model", proof)
+        self.assertIn("way.new.ensures.value, way.value-is", proof)
+
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"
         original = (native_model.link.RATTLE / "src/tree.rt").read_text()

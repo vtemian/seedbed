@@ -3025,7 +3025,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
-               "ActionPlan", "CompoundActions", "SpanActions", "ArgumentValues", "Collect", "Extend",
+               "ActionPlan", "CompoundActions", "SpanActions", "ArgumentValues", "Collect", "Extend", "SlashArguments",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "CheckPass", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
@@ -3102,6 +3102,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_actions.arguments(target, paths)
     native_collect.attach(target, paths)
     native_collect.extend(target, paths)
+    native_collect.split_slash(target, paths)
     native_file.pass_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.public(target)
     if not keyword_table:

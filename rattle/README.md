@@ -2052,6 +2052,12 @@ borrowed slice to the owned vector, in order. The native result's
 length supplies the size bound for the extracted append. This also
 checks `seq_insert_in_front` from the singleton through the append.
 
+`linked/SlashArguments.antt` follows both results of `split_slash`.
+Positional-only parameters keep the initial names, then the plain
+names and finally the names paired with defaults. The second vector
+contains the present defaults in order. With no slash group carrying
+defaults, the original vector and an empty vector come back unchanged.
+
 `linked/NodeText.antt` uses the same bounds and element proof for a
 node's complete range and for its start alone. The string parser's
 `token_start` and `token_end` instead index the token vector. Each

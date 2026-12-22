@@ -1,0 +1,69 @@
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-val, Vec-property
+from ml.Aeneas.Std.SliceDef use Slice, Slice-from_val
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use split_slash, seq_extend, pair_names, pair-defaults
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentValues use pairs
+from Rattle.seedbed_python.specs.Collect use Names, Defaults
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Extend use Extend, code
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from RattleGenerated.Prelude use Option, Some, None
+from std.List use []
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub read : Vec model.NameDefaultPair → Slice model.NameDefaultPair
+read = Vec-deref ⦃cT = model.NameDefaultPair-coded⦄
+
+pub borrowed : (xs : Vec model.NameDefaultPair) →
+    pairs xs ≡ slice model.NameDefaultPair-coded project.parser-NameDefaultPair (read xs)
+borrowed xs = sym (ap (project.many project.parser-NameDefaultPair)
+    (Slice-from_val model.NameDefaultPair model.NameDefaultPair-coded
+        (Vec-val ⦃cα = model.NameDefaultPair-coded⦄ xs) (Vec-property model.NameDefaultPair model.NameDefaultPair-coded xs)))
+
+abbrev pub both : Coded (Vec Word × Vec Word)
+both = Prod-coded (Vec Word) ⦃cα = code⦄ (Vec Word) ⦃cβ = code⦄
+
+abbrev Input : Type 0
+Input = Option rt.parser-SlashWithDefault
+
+abbrev view : Maybe model.SlashWithDefault → Input
+view = project.optional project.parser-SlashWithDefault
+
+abbrev Cases : Nodes → Nodes × Nodes → Input → Type 0
+Cases xs r None = (r.0 ≡ xs) × (r.1 ≡ [])
+Cases xs r (Some v) = (head : Nodes) × (names : Nodes) × Extend xs v.plain_names head ×
+    Names v.names_with_defaults names × Extend head names r.0 × Defaults v.names_with_defaults r.1
+
+abbrev pub Split : Nodes → Input → Nodes × Nodes → Type 0
+Split xs opt r = (x : Vec Word) (v : Maybe model.SlashWithDefault) → xs ≡ values x → opt ≡ view v →
+    Returns both (λ t. (values t.0, values t.1)) (split_slash x v) r
+
+run : (xs : Nodes) (r : Nodes × Nodes) (x : Vec Word) (v : Maybe model.SlashWithDefault) →
+    xs ≡ values x → Cases xs r (view v) →
+    Returns both (λ t. (values t.0, values t.1)) (split_slash x v) r
+run xs r x none eq h = ((x, empty), refl, λ i. ((h.0 ∙ eq) i, (h.1 ∙ empty_eq) i))
+run xs r x (some v) eq h =
+    let ys = read v.names_with_defaults in
+    let ok = borrowed v.names_with_defaults in
+    let a = h.2.1 x (Vec-deref ⦃cT = word_code⦄ v.plain_names) eq (deref v.plain_names) in
+    let b = h.3 ys ok in
+    let c = h.4.1 a.0 (Vec-deref ⦃cT = word_code⦄ b.0) a.2 (b.2 ∙ deref b.0) in
+    let d = h.5 ys ok in
+    ((c.0, d.0), follow code both _ a.0 _ _ a.1
+        (follow code both (pair_names ys) b.0 _ _ b.1
+            (follow code both (seq_extend a.0 (Vec-deref ⦃cT = word_code⦄ b.0)) c.0 _ _ c.1
+                (advance code both (pair-defaults ys) d.0 _ d.1))), λ i. (c.2 i, d.2 i))
+
+pub split_slash_model : (xs : Nodes) (opt : Input) (r : Nodes × Nodes) →
+    ((v : Input) × (opt ≡ v) × Cases xs r v) → Split xs opt r
+split_slash_model xs opt r h x v eq same = run xs r x v eq (subst (Cases xs r) (sym h.1 ∙ same) h.2)
