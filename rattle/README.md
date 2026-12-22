@@ -1360,6 +1360,13 @@ a miss and retains the child's state. For a fresh `pass` with room
 for one node and a following newline, the memo entry ends just after
 the keyword and the returned match ends one token later.
 
+`linked/OneBatch.antt` follows a fresh `pass` and newline through
+`simple_batch` with room for one node and depth greater than 34.
+The result is `Statements::One` with the same node ID and end as
+`simple_stmts_single`. The proof checks that the parser keeps the
+child's entire state and cannot reach the multi-statement fallback
+under these conditions.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

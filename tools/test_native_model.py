@@ -475,6 +475,21 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_simple_stmt-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-not-at", ""))
 
+    def test_simple_batch_checks_the_single_result_on_every_return_after_descending(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.simple_batch(self.root)
+        self.assertIn("onebatch.Simple source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", "-in_err-found-2", "-else-found", ""):
+            clause = f"simple_batch-returns{suffix}-clause-model known = simple_batch_model"
+            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
+            for term in ("borrow-simple_stmts_single.new", "simple_stmts_single-found.result",
+                         "simple_stmts_single-found.ensures.model"):
+                self.assertEqual(f"known.{term}" in body, suffix != "-in_err-budget")
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())

@@ -1251,6 +1251,17 @@ def simple_single(target):
           "single_model", tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def simple_batch(target):
+    child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
+        known.borrow-simple_stmts_single.new, known.simple_stmts_single-found.result,
+        known.simple_stmts_single-found.ensures.model, λ found. grind default_tactic))"""
+    evidence = dict.fromkeys(("", "-in_err-found", "-in-Some", "-in_err-found-2", "-else-found"), child)
+    evidence["-in_err-budget"] = "(λ _ _ deep. absurd (grind default_tactic))"
+    signature = "fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements>"
+    paths(target, "parser/statement", "simple_batch", signature, "OneBatch", "Simple", "simple_batch_model",
+          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def lookahead_rules(target):
     for module, name, item, model, proof, branches in (
         ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
@@ -1993,7 +2004,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "SingleNode", "Constants", "SoftWords",
+               "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2051,6 +2062,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     simple_raw(target)
     simple_stmt(target)
     simple_single(target)
+    simple_batch(target)
     lookahead_rules(target)
     augassign(target)
     single_node(target)
