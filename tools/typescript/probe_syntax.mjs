@@ -24,10 +24,14 @@ import { modifierCases } from './cases_modifier.mjs'
 import { memberCases } from './cases_member.mjs'
 import { classPairCases } from './cases_classPair.mjs'
 import { overloadCases } from './cases_overload.mjs'
+import { genericCases } from './cases_generic.mjs'
+import { angleListCases } from './cases_angleList.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...angleListCases,
+  ...genericCases,
   ...overloadCases,
   ...classPairCases,
   ...memberCases,

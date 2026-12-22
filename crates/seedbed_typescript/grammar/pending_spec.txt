@@ -15,9 +15,6 @@ ambient_module_check.pattern
 ambient_module_check.quoted
 ambient_module_check.relative
 ambient_module_check.relative_reference
-angle_list.empty_arguments
-angle_list.empty_parameters
-angle_list.trailing_arguments
 attribute_check.count
 attribute_check.key
 attribute_check.mode
@@ -25,15 +22,6 @@ attribute_check.obsolete
 attribute_check.string
 attribute_check.type_only
 attribute_check.value_only
-generic_parameter.constant
-generic_parameter.constraint
-generic_parameter.duplicate
-generic_parameter.modifier
-generic_parameter.order
-generic_parameter.repeated
-generic_parameter.required
-generic_parameter.reserved
-generic_parameter.variance
 import_argument.arity
 import_argument.call_type
 import_argument.module
@@ -75,10 +63,6 @@ predicate_check.binding
 predicate_check.missing
 predicate_check.placement
 predicate_check.rest
-reserved_type_name.alias
-reserved_type_name.class
-reserved_type_name.enum
-reserved_type_name.interface
 tuple_check.misplaced_rest
 tuple_check.optional_after_rest
 tuple_check.optional_rest
