@@ -2,7 +2,22 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::scanner::scan;
-use crate::token::{Goal, TokenKind};
+use crate::token::{Goal, Token, TokenKind};
+
+pub(super) fn record(
+    state: &mut Parser,
+    context: Context,
+    item: Token,
+    kind: Kind,
+) -> Result<Parsed, ParseError> {
+    let span = item.span;
+    state.log.push(item)?;
+    state.push(Node {
+        span,
+        context,
+        kind,
+    })
+}
 
 fn permits_reference(ctx: Context, kind: TokenKind) -> bool {
     !(ctx.await_context && kind == TokenKind::KwAwait
@@ -29,13 +44,7 @@ fn name(
     if reference && !permits_reference(request.context, item.kind) {
         return Err(ParseError::Miss);
     }
-    let span = item.span;
-    state.log.push(item)?;
-    state.push(Node {
-        span,
-        context: request.context,
-        kind: Kind::Identifier,
-    })
+    record(state, request.context, item, Kind::Identifier)
 }
 
 pub fn parse_binding_identifier(
