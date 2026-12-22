@@ -44,7 +44,9 @@ private def flagsJson (f : Flags) : Json := .mkObj [
   ("disallowConditionalTypes", toJson f.disallowConditionalTypes),
   ("inWithStatement", toJson f.inWithStatement),
   ("possiblyContainsDynamicImport", toJson f.possiblyContainsDynamicImport),
-  ("possiblyContainsImportMeta", toJson f.possiblyContainsImportMeta)]
+  ("possiblyContainsImportMeta", toJson f.possiblyContainsImportMeta),
+  ("namespaceKeyword", toJson f.namespaceKeyword), ("nestedNamespace", toJson f.nestedNamespace),
+  ("globalAugmentation", toJson f.globalAugmentation)]
 
 private def spelling (src : Source) (span : Span) : IO String := do
   let bytes := ByteArray.mk ((span.bytes src).map Nat.toUInt8).toArray

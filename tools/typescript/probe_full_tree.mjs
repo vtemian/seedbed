@@ -2417,6 +2417,7 @@ reject('access.ts', n => { n.expression.expression.flags = 0 })
 for (const bit of [
   ts.NodeFlags.DisallowInContext, ts.NodeFlags.YieldContext, ts.NodeFlags.DecoratorContext,
   ts.NodeFlags.AwaitContext, ts.NodeFlags.DisallowConditionalTypesContext, ts.NodeFlags.InWithStatement,
+  ts.NodeFlags.Namespace, ts.NodeFlags.NestedNamespace, ts.NodeFlags.GlobalAugmentation,
   ts.NodeFlags.IdentifierHasExtendedUnicodeEscape, ts.NodeFlags.Synthesized,
 ]) reject('access.ts', n => { n.expression.expression.name.flags ^= bit })
 reject('tuple.ts', n => {

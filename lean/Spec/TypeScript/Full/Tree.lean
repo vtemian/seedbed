@@ -33,6 +33,7 @@ inductive Fields (α : Type) : List Slot → Type where
 
 inductive Kind where
   | sourceFile | endOfFileToken | expressionStatement
+  | block | emptyStatement | moduleBlock | moduleDeclaration | enumDeclaration | enumMember
   | identifier | privateIdentifier
   | questionDotToken | questionToken | stringKeyword | voidKeyword | declareKeyword
   | abstractKeyword | accessorKeyword | asyncKeyword | constKeyword | defaultKeyword | exportKeyword
@@ -87,6 +88,12 @@ inductive Kind where
 
 def Kind.layout : Kind → List Slot
   | .sourceFile => [.many "statements", .child "endOfFileToken"]
+  | .block => [.many "statements", .flag "multiLine"]
+  | .emptyStatement => []
+  | .moduleBlock => [.many "statements"]
+  | .moduleDeclaration => [.optionalMany "modifiers", .child "name", .optional "body"]
+  | .enumDeclaration => [.optionalMany "modifiers", .child "name", .many "members"]
+  | .enumMember => [.child "name", .optional "initializer"]
   | .expressionStatement | .nonNullExpression | .parenthesizedExpression | .spreadElement
   | .computedPropertyName | .spreadAssignment | .decorator
   | .deleteExpression | .typeOfExpression | .voidExpression | .awaitExpression => [.child "expression"]
@@ -238,6 +245,9 @@ structure Flags where
   inWithStatement : Bool := false
   possiblyContainsDynamicImport : Bool := false
   possiblyContainsImportMeta : Bool := false
+  namespaceKeyword : Bool := false
+  nestedNamespace : Bool := false
+  globalAugmentation : Bool := false
   deriving DecidableEq, Repr
 
 def Flags.ofContext (ctx : Initial.Context) : Flags :=

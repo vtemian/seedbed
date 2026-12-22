@@ -45,6 +45,9 @@ const flagBits = Object.entries({
   inWithStatement: ts.NodeFlags.InWithStatement,
   possiblyContainsDynamicImport: ts.NodeFlags.PossiblyContainsDynamicImport,
   possiblyContainsImportMeta: ts.NodeFlags.PossiblyContainsImportMeta,
+  namespaceKeyword: ts.NodeFlags.Namespace,
+  nestedNamespace: ts.NodeFlags.NestedNamespace,
+  globalAugmentation: ts.NodeFlags.GlobalAugmentation,
 })
 
 export function projectFlags(node, view) {
@@ -56,6 +59,9 @@ export function projectFlags(node, view) {
   }
   if (!ts.isSourceFile(node)) {
     assert.ok(!flags.possiblyContainsDynamicImport && !flags.possiblyContainsImportMeta)
+  }
+  if (!ts.isModuleDeclaration(node)) {
+    assert.ok(!flags.namespaceKeyword && !flags.nestedNamespace && !flags.globalAugmentation)
   }
   if (ts.isIdentifier(node) && view.raw(node).includes('\\u{')) {
     expected |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
