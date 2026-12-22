@@ -1046,8 +1046,13 @@ Success is equivalent to every source node having a subtree start
 at or before its own index. If the destination already satisfies
 this property, it retains it on both success and failure. Allowing
 a copied node to refer one position forward broke the proof of the
-first failure. Showing that all parsed constraints obey the index
-bound is a separate obligation.
+first failure. [CopyDriver](specs/CopyDriver.antt) constructs the
+full output for any source satisfying this bound. Its `valid` theorem
+uses forest growth from an empty vector to establish the bound for
+every successful expression constraint value. The proof of the actual
+[copy failure branch](proofs/Signatures.antt) uses that theorem to
+derive a contradiction. Adding one to the relocation offset broke
+the construction.
 
 [CopyView.reindex](specs/CopyView.antt) transports the interpretation of
 any interval inside the copied prefix. Both ends of the interval move

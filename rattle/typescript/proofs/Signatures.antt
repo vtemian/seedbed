@@ -3,6 +3,8 @@ mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.CopyProof as copies
+use Rattle.seedbed_typescript.specs.CopyDriver as driver
+from RattleGenerated.Prelude use ◌≡◌
 use Rattle.seedbed_typescript.specs.CopyView as copied
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Prediction as predict
@@ -506,10 +508,11 @@ pub parser-types-expression_constraint-returns-then-not-append_nodes-clause-deri
 parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation known =
     let value : links.Scratch known.args.p.old known.borrow-constraint_value.new (Ok tt) =
         links.scratch-result {a = known.args.p.old} known.constraint_value-parsed.ensures.derivation (grind) (grind) in
-    (rule.with-value {x = known.borrow-constraint_value.new}
-        {p = record known.args.p.new { nodes = known.if-eat.p-nodes }} {ok = known.append_nodes.result}
-        value.0 (grind, λ defaulted. (known.borrow-eat.new, grind, grind))
-        (grind with_elements) (grind) (grind) (grind), (value.1, λ h. grind))
+    let back = driver.valid {a = known.args.p.old} value.0
+        (links.supply (links.ConstraintValueCalls value.0) value.1) in
+    let eq : known.deref.result.now ≡ known.borrow-constraint_value.new.nodes = grind with_elements in
+    let ok = known.append_nodes.ensures.agreement.2 (rw eq back) in
+    absurd (grind (ok))
 
 pub parser-types-expression_constraint-returns-clause-derivation :
     needs.parser-types-expression_constraint-returns-clause-derivation-goal

@@ -12,7 +12,7 @@ use Rattle.seedbed_typescript.specs.Cursor as cursor
 use Rattle.seedbed_typescript.specs.ConstraintRules as c
 use Rattle.seedbed_typescript.specs.GenericRules as g
 
-value : {cap : ℕ} {a b : Parser} → (d : c.ConstraintValue cap a b (Ok tt)) →
+pub value : {cap : ℕ} {a b : Parser} → (d : c.ConstraintValue cap a b (Ok tt)) →
     All (c.ConstraintValueCalls cap d) → Grows a b
 value {a = a} (c.single-value {p} _ _ eq) next = rw eq (next (unary-expression (enter a) p (Ok tt)) refl)
 value {a = a} (c.power-value {p} {q} {x} _ _ op _ eq) next =
