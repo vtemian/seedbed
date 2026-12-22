@@ -1,12 +1,14 @@
 from RattleGenerated.Prelude use Bool, cond, eqb, true, false, ℕ, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ItemsProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, issue
-from Rattle.seedbed_typescript.specs.Atoms use Element, ItemStart, Inside, Items, Closing, Prefix, Code, End
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.ItemRules cap use Element, Items, Closing, Prefix
+from Rattle.seedbed_typescript.specs.AtomStart use ItemStart, Inside, Code, End
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, operand, property, ElementCalls, PrefixCalls, ListCalls
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence
-use Rattle.seedbed_typescript.specs.Atoms as atoms
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.ItemRules cap as atoms
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.CommaProof as comma
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal

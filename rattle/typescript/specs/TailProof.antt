@@ -6,8 +6,8 @@ from Rattle.seedbed_typescript.specs.Links use Goal, Need, TailCalls
 from Rattle.seedbed_typescript.specs.Composition use Evidence
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
 use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.TypeListProof as types
-use Rattle.seedbed_typescript.specs.InvocationProof as invoke
+use Rattle.seedbed_typescript.specs.TypeListProof 256 as types
+use Rattle.seedbed_typescript.specs.InvocationProof 256 as invoke
 
 abbrev pub angle : Parser → Diagnostic
 angle a = record { code = 1477; offset = a.token.start }

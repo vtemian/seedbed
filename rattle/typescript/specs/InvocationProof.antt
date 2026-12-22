@@ -1,11 +1,13 @@
 from RattleGenerated.Prelude use Bool, true, false, Ok, Err, ℕ, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod InvocationProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, close
-from Rattle.seedbed_typescript.specs.Atoms use Continue, Wrap, Body, Items
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, TaggedCalls, CallArguments, NewCalls, template
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Wrap
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body, Items
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TaggedCalls, CallArguments, NewCalls, template
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
-use Rattle.seedbed_typescript.specs.ItemsProof as items
+use Rattle.seedbed_typescript.specs.ItemsProof cap as items
 
 abbrev pub Invocation : Mark → ℕ → Clause → Action
 Invocation m k f mode p b r = (x : Parser) × (u : Step) × f mode p x u ×

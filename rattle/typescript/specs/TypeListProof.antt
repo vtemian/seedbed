@@ -1,10 +1,11 @@
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeListProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Links use probe, type-arguments, TypeCall
-from Rattle.seedbed_typescript.specs.Atoms use Continue, TypeList, Member
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-from Rattle.seedbed_typescript.specs.Composition use Evidence
+from Rattle.seedbed_typescript.specs.Derivations cap use probe, type-arguments, TypeCall
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, TypeList, Member
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
 use Rattle.seedbed_typescript.specs.Movement as move
 

@@ -13,7 +13,7 @@ use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.PrimaryChoice as pick
 use Rattle.seedbed_typescript.specs.RegexProof as regex
-use Rattle.seedbed_typescript.specs.ItemsProof as items
+use Rattle.seedbed_typescript.specs.ItemsProof 256 as items
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 

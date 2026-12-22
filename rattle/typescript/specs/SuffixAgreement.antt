@@ -6,11 +6,11 @@ from Rattle.seedbed_typescript.specs.Links use Goal, Need, SuffixCalls
 from Rattle.seedbed_typescript.specs.Composition use Evidence
 from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-from Rattle.seedbed_typescript.specs.AccessProof use again, finish
+from Rattle.seedbed_typescript.specs.AccessProof 256 use again, finish
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.TailProof as tail
 use Rattle.seedbed_typescript.specs.PrimaryProof as primary
-use Rattle.seedbed_typescript.specs.AccessProof as access
+use Rattle.seedbed_typescript.specs.AccessProof 256 as access
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 
