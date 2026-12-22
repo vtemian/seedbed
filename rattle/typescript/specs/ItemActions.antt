@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, refl, inl, inr, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, enter
+from Rattle.seedbed_typescript.specs.Fields use closed
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.ExpressionRules use Sequence, first, pair, done
+from Rattle.seedbed_typescript.specs.VariableRules use Variables, empty, stopped, last as final
+from Rattle.seedbed_typescript.specs.StatementForms use expression, required
+from Rattle.seedbed_typescript.specs.StatementRules use Derive, dispatch, restricted-body, body, bare, labeled, standalone-declare
+from Rattle.seedbed_typescript.specs.LoopRules use Initial
+from Rattle.seedbed_typescript.specs.Prediction use ordinary
+from Rattle.seedbed_typescript.specs.PredictionProof use variables
+
+abbrev pub Root : (ℕ → Type 0) → Parser → Parser → Type 0
+Root category a b = Span (mark a) b × category (last b).kind
+
+pub sequence : {cap : ℕ} {full : Bool} {a b : Parser} →
+    Sequence cap full a b (Ok tt) → Root Expression a b
+sequence (first d) = ((d.1 refl).0.1, (d.1 refl).0.2)
+sequence (pair {a = a} {stop = x} {c = b} _ _ _ end _) =
+    let shape = closed a x b 227 end in
+    (shape.0, grind only (shape.1))
+sequence (done d _) = sequence d
+
+pub declarations : {cap : ℕ} {loop : Bool} {a b : Parser} →
+    Variables cap loop a b (Ok tt) → Root (λ k. k ≡ 262) a b
+declarations {a = a} {b} (empty {x} _ _ eq) = closed a x b 262 eq
+declarations {a = a} {b} (stopped {p} _ _ _ eq) = closed a (record p { no_in = a.no_in }) b 262 eq
+declarations {a = a} {b} (final {x = x} _ _ _ eq) = closed a (record x { no_in = a.no_in }) b 262 eq
+
+abbrev pub Initializer : ℕ → Type 0
+Initializer k = Expression k ⊎ k ≡ 262
+
+pub initializer : {cap : ℕ} {a b : Parser} → Initial cap a b (Ok tt) →
+    (a.token.kind ≡ 27 → b ≡ record a { no_in = true }) ×
+    (¬ (a.token.kind ≡ 27) → Root Initializer a b)
+initializer {a = a} (inl d) =
+    let value = declarations d.1 in
+    (λ h. absurd (grind only (variables d.0 (ordinary {answer = false} (grind only (h))
+        (grind only (h)) (grind only (h)) (grind only (h))))), λ _. (value.0, inr value.1))
+initializer (inr d) =
+    (λ h. (d.1 h).0, λ h.
+        let value = sequence (d.2 h) in
+        (value.0, inl value.1))
+
+pub expr : {cap : ℕ} {a b : Parser} → Derive cap expression a b (Ok tt) → Root Statement a b
+expr {a = a} {b} (labeled {x = x} _ _ _ _ end) =
+    let value = closed a x b 257 end in
+    (value.0, grind only (value.1))
+expr {a = a} {b} (standalone-declare {p = p} _ _ _ end) =
+    let value = closed a p b 245 end in
+    (value.0, grind only (value.1))
+expr {a = a} {b} (bare {x = x} _ _ _ _ end) =
+    let value = closed a x b 245 end in
+    (value.0, grind only (value.1))
+
+pub nested : {cap : ℕ} {a b : Parser} → Derive cap required a b (Ok tt) → Root Statement a b
+nested {a = a} {b} (restricted-body _ _ _ d) = expr {a = enter a} {b = enter b} d
+nested (body _ (dispatch d _ _ _ _ _ _)) = ((d.4 refl).0.0, (d.4 refl).0.1)
