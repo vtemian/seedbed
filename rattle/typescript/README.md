@@ -15,14 +15,14 @@ For ordinary results, equality with the parser’s output is equivalent to
 an ordinary derivation at some finite limit. A depth error rules out an
 ordinary result at any smaller or equal limit.
 
-Checked success also requires a unique recursive tree, the consumed EOF
-and statement runs for the same body at every budget of at least 256.
+Raw success requires a unique recursive tree and statement runs for the
+same body at every budget of at least 256. Checked success also requires
+in-bounds spans, ordered binary operands and EOF at the source length.
 Ordinary refusal requires a stable grammar error or a failed tree check.
 Every ordinary lookahead agrees with selection from a raw scan at the
 actual restart offset, even inside a previously scanned token.
 
-Rust/Lean parity remains open. The raw parser still needs to establish
-the recursive tree before checking. The nested view distinguishes ordered
+Rust/Lean parity remains open. The nested view distinguishes ordered
 children and binary operand roles. It does not label every production’s
 fields. Coverage of the language and contextual rescan rules relative to
 TypeScript 5.9.3 remains a separate question. Known compiler differences
@@ -2412,8 +2412,17 @@ after that root. The empty file uses zero intervals. The
 [induction on the file prefix](proofs/Lib.antt) uses preservation of
 earlier nodes through the remaining statements and final two appends.
 Both `parse` and `parse_checked` guarantee this on success. Changing
-`first` to the exclusive end broke the induction step. The checked parser also
-requires a recursive child layout for each statement root.
+`first` to the exclusive end broke the induction step.
+
+The `interpreted` postcondition of `parse` is an equivalence with
+[FileViewProof.Raw](specs/FileViewProof.antt). Each statement owns a
+recursive forest of children. The sequence of statements and a childless
+EOF belong to a single file root. Every row has a child layout. The
+forward direction obtains the layout from the grammar induction before
+any check. The converse reconstructs the parser run at every budget of
+at least 256. Changing the root end to the EOF start broke assembly.
+The checked proof adds span bounds and equates both EOF positions to
+the source length.
 
 [Verdict](specs/File.antt) distinguishes the public outcomes of
 `parse_checked`. Success requires a complete file derivation ending at

@@ -1,12 +1,12 @@
 from RattleGenerated.Prelude use List, ℕ, length, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Tree use File as Valid, Preserves
+from Rattle.seedbed_typescript.specs.Tree use Preserves
 from Rattle.seedbed_typescript.specs.FileRules use Prefix, Completed, empty, snoc
 from Rattle.seedbed_typescript.specs.Derivations use node
 from Rattle.seedbed_typescript.specs.RunReplay use run
 from Rattle.seedbed_typescript.specs.Grammar use last
 from Rattle.seedbed_typescript.specs.Statements use Statement, Lead
-from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty as none, snoc as extend
+from Rattle.seedbed_typescript.specs.Forest use Layout, View, Means, nil, add, empty as none, snoc as extend
 from Rattle.seedbed_typescript.specs.TreeMeaning use Body, none as vacant, statement
 from Prim.Native.Nat use suc, ◌-◌
 from native.List use get_elem?, get_elem?-eq-get_or
@@ -45,8 +45,8 @@ replay h (step pre item lt kind lead pos row kids) =
 abbrev blank : Node
 blank = record { kind = 0; start = 0; end = 0; first = 0 }
 
-pub prefix : {cap : ℕ} {xs : List Node} {size : ℕ} {initial stop : Parser} →
-    Valid xs size → Prefix cap initial stop → Preserves stop.nodes xs →
+pub prefix : {cap : ℕ} {xs : List Node} {initial stop : Parser} →
+    Layout xs (length xs) → Prefix cap initial stop → Preserves stop.nodes xs →
     (v : View) × Sequence cap xs initial stop v × Means xs (length initial.nodes) (length stop.nodes) v ×
         length initial.nodes ≤ length stop.nodes
 prefix _ empty keep = (nil, start, none, grind)
@@ -62,13 +62,13 @@ prefix {cap} {xs} {initial = initial} file (snoc {a} {b} pre (k, node d needs) l
     let pos : i < length b.nodes = grind only (ok.1) in
     let room : i < length xs = grind only (pos, keep.0) in
     let found = rw (keep.1 i blank pos) at (get_elem?-eq-get_or xs blank room) in
-    let child = file.1 i n room found in
-    let v = add old.0 n.kind a.token.start b.end child.2.0 in
-    let tree : Means xs (length initial.nodes) (suc i) (add old.0 n.kind n.start n.end child.2.0) =
-        extend {n = n} found room (grind only (old.3, ok.0.0.2)) child.0.0
-            (rw ok.0.0.2 old.2) child.2.1 in
+    let child = file i n room found in
+    let v = add old.0 n.kind a.token.start b.end child.1.0 in
+    let tree : Means xs (length initial.nodes) (suc i) (add old.0 n.kind n.start n.end child.1.0) =
+        extend {n = n} found room (grind only (old.3, ok.0.0.2)) child.0
+            (rw ok.0.0.2 old.2) child.1.1 in
     (v, step old.1 (k, node d needs) lt ok.0.1 ok.0.2 ok.1
-        (grind only (found, ok.0.0)) (rw (← ok.0.0.2) child.2.1),
+        (grind only (found, ok.0.0)) (rw (← ok.0.0.2) child.1.1),
         grind only (tree, ok.0.0, pos), grind only (old.3, ok.1))
 
 pub forget : {cap : ℕ} {xs : List Node} {initial stop : Parser} {v : View} →

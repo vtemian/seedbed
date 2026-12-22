@@ -33,6 +33,7 @@ ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
 ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
+ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
 ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
 ghost { use Rattle.seedbed_typescript.specs.StatementProof as statements };
@@ -635,6 +636,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures alternatives { agreement.Agreement program.Parse source.now tsx result }
     ensures exact { agreement.Exact program.Parse source.now tsx result }
     ensures stable { limits.Raw source.now tsx result }
+    ensures interpreted { view.RawAgreement source.now tsx result }
     ensures verdict { program.Reading source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
