@@ -89,6 +89,7 @@ pub mod VariableRules
 pub mod Declarations
 pub mod MethodRules
 pub mod ObjectRules
+pub mod ClassElements
 pub mod Methods
 pub mod LoopRules
 pub mod Loops
@@ -242,4 +243,5 @@ pub mod AssignmentReplay
 pub mod NamespaceReplay
 pub mod MethodReplay
 pub mod ObjectReplay
+pub mod ElementReplay
 pub mod Induction

@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldCalls, DecoratedCalls
 pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use PropertyStartCalls, KeyCalls, PropertyCalls
 pub from Rattle.seedbed_typescript.specs.MethodRules 256 use MethodCalls, FunctionCalls
 pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use ModuleCalls
@@ -217,14 +218,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
 
-abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
-    methods.ClassField m k start opt a b r → Calls
-FieldCalls (methods.field-type-error {p} {b} {e} _ _) = one (annotation true false p b (Err e))
-FieldCalls (methods.field-value-error {p} {x} {b} {e} _ _ _) =
-    both (one (annotation true false p x (Ok tt))) (one (initialize (methods.fieldContext x) b (Err e)))
-FieldCalls (methods.field-result {p} {x} {y} _ _ _ _ _) =
-    both (one (annotation true false p x (Ok tt))) (one (initialize (methods.fieldContext x) y (Ok tt)))
-
 abbrev pub MemberCalls : {a b : Parser} {r : Step} → classes.Member a b r → Calls
 MemberCalls (classes.invalid _ _) = empty
 MemberCalls (classes.semicolon _ _ _ _) = empty
@@ -333,13 +326,6 @@ ClassCalls (classes.member-error {p} {b} {e} pre _ _) =
 ClassCalls (classes.stalled {p} {b} pre _ _ _ _) =
     both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
 ClassCalls (classes.end-class pre _ _ _) = ClassPrefixCalls pre
-
-abbrev pub DecoratedCalls : {a b : Parser} {r : Step} → methods.Decorated a b r → Calls
-DecoratedCalls {a} (methods.modifiers-failed {b} {d} _ _ _ _) = one (modifiers false a b (Err d))
-DecoratedCalls (methods.absent-class _ d _ _) = ModifiedCalls d
-DecoratedCalls (methods.class-depth start _ _) = ModifiedCalls start.1
-DecoratedCalls {a} (methods.expression-class {p} {b} {r} start _ _ _) =
-    both (ModifiedCalls start.1) (one (class (mark a) true false (enter p) (forms.child b r) r))
 
 abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
 SignatureCalls {a} (methods.signature-generic {b} {e} _) = one (type-parameters true a b (Err e))
