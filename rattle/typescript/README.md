@@ -2307,6 +2307,10 @@ remapped key failed verification.
 declaration, including enum members and nested namespaces. Starting the
 namespace block before its name broke verification.
 
+[TupleGrowth](specs/TupleGrowth.antt) shows that the optional-element rewrite
+targets a newly built row and preserves every child interval. A trial setting
+its first child to zero failed at the relabelling lemma.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

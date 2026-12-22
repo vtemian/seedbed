@@ -323,6 +323,7 @@ pub mod GenericGrowth
 pub mod TypeMemberGrowth
 pub mod TypeDeclarationGrowth
 pub mod DeclarationGrowth
+pub mod TupleGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure
