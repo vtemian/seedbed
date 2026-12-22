@@ -890,6 +890,54 @@ private def callableCases : IO (Array Json) := do
     cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("miss", .bool true)])
   return cases
 
+private def classCases : IO (Array Json) := do
+  let mut cases := #[]
+  let declarations := ["class {}", "class C{}", "class implements {}", "class implements I {}",
+    "class C<T extends U = V> extends mixin(B)<T> implements I, J {}",
+    "class C extends {} {}", "class C extends {}",
+    "declare class C<T> { readonly x:T; method(x:T):T; }", "export default class {}",
+    "export default abstract class C { abstract f?():T; abstract x?:T; }",
+    "@d export class C{}", "export @d class C {}", "@a export @b class C {}",
+    "export class C<T> extends B<T> { [k] = v; f(x:T):T{return x;} }",
+    "class C {; ;;}", "class C {x\ny\nz}", "class C {x = f\n[key]}",
+    "class C { #x!:T; static #y=1; #f(){return this.#x;} }",
+    "class C {public override x?:T; protected readonly y!:T; private z=0;}",
+    "class C {declare x:T; declare m():T; accessor x:T; accessor #y = 0;}",
+    "class C {accessor\nx; static\nx; get\nx(){} set x(v){} get(){} set(){}}",
+    "class C {static {this.x = 1} public static {} static(){} static static(){} static;}",
+    "class C {static\n{await f()} ; static #x; static get #y(){return this.#x}}",
+    "class C {constructor(public readonly x:T, @d y:U){} constructor<T>(x:T):T;}",
+    "class C {'constr\\u0075ctor'(){} 'constructor'<T>(){} ['constructor'](){} *constructor(){}}",
+    "class C {[]:T, [k?]:T; [k: string]:T; [k,U]:T; [...k]:T; [k]:T;}",
+    "class C {async *[k](){yield await f()} @d static async m<T>(x:T):Promise<T>{return x;}}",
+    "class 𐐀 { @d /*🍐*/ x?: T; 0=1; 'z'(){} 4n(){} }"]
+  let values := ["class {}", "class C<T> extends B<T> {}", "@d class C {x;}", "class {x=class {}}",
+    "class extends mixin(B)<T> implements I, J {}", "(class C {static x=1}).x",
+    "new (class C {constructor(){}})()"]
+  let inner := ["class C<T> extends B<T> { [k]=x; m(x:T){return x;} }",
+    "class C {static {await f()} x = f(); async *g(){yield await f()}}",
+    "class C { constructor(x:T){} get x(){return x} [k:T]:U; }"]
+  let errors := [("class C", 1005), ("class C {", 1005), ("class C { m!(){} }", 1441),
+    ("class C { x:T\n() }", 1441), ("class C { x y }", 1434), ("class C { x @d y }", 1436),
+    ("class C { x:T y }", 1442), ("class C { x = 1 y }", 1005)]
+  let outer := "async function* outer(){"
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("class." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let nested := root.enter (.functionBody .asyncGenerator)
+    for (before, after, ctx, value, tests) in
+        [("", "", root, false, declarations.map (·, 0) ++ errors),
+         ("let g =", ";", root, true, values.map (·, 0) ++ [("class C", 1005)]),
+         (outer, "}", nested, false, inner.map (·, 0)),
+         (outer ++ "let g =", ";}", nested, true, inner.map (·, 0))] do
+      for (input, code) in tests do
+        let name := s!"class{cases.size}.{ext}"
+        let row ← markedCase name before input after code fun src =>
+          let run := Initial.run grammar src (ranks.fuel src)
+          if value then run .assignment_expression ctx else run .declaration ctx
+        cases := cases.push (row.setObjVal! "nested" (toJson (before.startsWith outer)))
+  return cases
+
 private def inferConstraints : List (String × Nat) :=
   [("\nextends A", 0), ("\nex\\u0074ends A", 1260), ("\nextends n\\u0075mber", 1260),
    ("\nextends typeof", 1003), ("\nextends B.", 1003), ("\nextends T[K", 1005),
@@ -1108,6 +1156,7 @@ private def moduleCases : IO (Array Json) := do
         "const x=1;", "let x!: T, y=1;", "var x = import.meta;",
         "export const x = 1;", "namespace N { export let x:T; }",
         "import.meta; export declare var x: T;", "declare let x: T; export {x};",
+        "class C {}", "export default class {}", "@d export class C{}", "class C { x = import.meta; }",
         "try { import.meta; } catch (e: unknown) {}"] do
       let src := Spec.Lexical.utf8_text text
       let .hit items stop _ := Initial.run grammar src (ranks.fuel src) .statement_list ctx 0
@@ -1957,7 +2006,7 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("jsdocChecks", .arr (← jsdocCheckCases)), ("arrows", .arr (← arrowCases)),
-    ("callables", .arr (← callableCases)),
+    ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),

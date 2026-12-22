@@ -23,7 +23,7 @@ assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  jsdocChecks, declarations, modules, arrows, callables,
+  jsdocChecks, declarations, modules, arrows, callables, classes,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -929,21 +929,22 @@ function moduleStatement(n) {
 
 function declarationKind(n) {
   return ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isFunctionDeclaration(n) ||
-    ts.isEnumDeclaration(n) || ts.isModuleDeclaration(n) || moduleStatement(n)
+    ts.isClassDeclaration(n) || ts.isEnumDeclaration(n) || ts.isModuleDeclaration(n) || moduleStatement(n)
 }
 
 function valueCallable(n) {
   return ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n) ||
-    ts.isMethodDeclaration(n) || (ts.isAccessor(n) && ts.isObjectLiteralExpression(n.parent))
+    ts.isMethodDeclaration(n) || ts.isConstructorDeclaration(n) ||
+    (ts.isAccessor(n) && (ts.isObjectLiteralExpression(n.parent) || ts.isClassLike(n.parent)))
 }
 
 function signatureContext(n) {
-  const exported = ts.isFunctionDeclaration(n) && n.modifiers?.some(m => m.kind === k.ExportKeyword)
+  const exported = (ts.isFunctionDeclaration(n) || ts.isClassLike(n)) && n.modifiers?.some(m => m.kind === k.ExportKeyword)
   return (n.flags & (YieldContext | AwaitContext)) | (exported ? AwaitContext : 0)
 }
 
 function callableFlags(n) {
-  if (!valueCallable(n) || ts.isAccessor(n)) return 0
+  if (!valueCallable(n) || ts.isAccessor(n) || ts.isConstructorDeclaration(n)) return 0
   const async = n.modifiers?.some(m => m.kind === k.AsyncKeyword)
   return (async ? AwaitContext : 0) | (n.asteriskToken ? YieldContext : 0)
 }
@@ -1079,6 +1080,16 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of arrow
 }
 assert.equal(missingArrows.size, 0, `Missing arrows for ${[...missingArrows].join(', ')}`)
 
+const missingClasses = new Set([
+  'class_declaration.class', 'class_expression.class', 'primary_expression.class', 'class_body.braces',
+  'class_element.empty', 'class_element.modifiers', 'class_element.static_block', 'class_element.getter',
+  'class_element.setter', 'class_element.constructor', 'class_element.index', 'class_element.method',
+  'class_element.property', 'class_element.accessor', 'constructor_declaration.keyword',
+  'constructor_declaration.quoted', 'property_declaration.field', 'auto_accessor.accessor',
+  'static_block.block', 'semicolon_element.semicolon', 'property_name.private', 'property_access.private',
+  'private_name.hash', 'definite_assignment.bang', 'automatic_semicolon.line_break',
+  'nestedDeclaration', 'nestedExpression', 1005, 1434, 1436, 1441, 1442,
+].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
 const missingCallables = new Set([
   ...['function_declaration', 'function_expression', 'method_declaration'].flatMap(rule =>
     ['ordinary', 'generator', 'async', 'async_generator'].map(label => rule + '.' + label)),
@@ -1090,10 +1101,11 @@ const missingCallables = new Set([
   'exported_declaration.default', 'exported_declaration.named', 'modifier.declare',
   'nestedDeclaration', 'nestedExpression', 'separated', 1003, 1005, 1136, 1144,
 ].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
-for (const { name, text, tree, trace, marks, code, start, error, nested, miss } of callables) {
+for (const { name, text, tree, trace, marks, code, start, error, nested, miss } of [...callables, ...classes]) {
   const file = parse(name, text)
   const ext = name.slice(name.indexOf('.'))
-  const cover = id => missingCallables.delete(id + ext)
+  const missing = name.startsWith('class') ? missingClasses : missingCallables
+  const cover = id => missing.delete(id + ext)
   if (code) {
     checkFirstError(file, code, start, error)
     cover(code)
@@ -1121,6 +1133,7 @@ for (const { name, text, tree, trace, marks, code, start, error, nested, miss } 
   for (const [id] of expected) cover(id)
 }
 assert.equal(missingCallables.size, 0, `Missing callables for ${[...missingCallables].join(', ')}`)
+assert.equal(missingClasses.size, 0, `Missing classes for ${[...missingClasses].join(', ')}`)
 
 function typeGoals(file, root, mark = () => {}) {
   const goals = []
@@ -1133,7 +1146,7 @@ function typeGoals(file, root, mark = () => {}) {
     }
     if (ts.isPropertyAccessExpression(n.parent) && n === n.parent.name) {
       mark('left_hand_side.property', n.parent.expression.end, n.end)
-      mark('property_access.name', n.pos, n.end)
+      mark(ts.isPrivateIdentifier(n) ? 'property_access.private' : 'property_access.name', n.pos, n.end)
     }
     if (ts.isJSDocNamepathType(n)) goals.push('jsdocNamepath')
     else if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
@@ -1145,7 +1158,8 @@ function typeGoals(file, root, mark = () => {}) {
     else if (ts.isTemplateMiddleOrTemplateTail(n)) goals.push('templateContinuation')
     else if (ts.isToken(n)) {
       const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) && !valueCallable(n.parent) &&
-        !signatureMember(n.parent) && !ts.isTypeAliasDeclaration(n.parent) && !ts.isInterfaceDeclaration(n.parent)
+        !signatureMember(n.parent) && !ts.isClassLike(n.parent) && !ts.isTypeAliasDeclaration(n.parent) &&
+        !ts.isInterfaceDeclaration(n.parent)
       const close = n.kind === k.GreaterThanToken && !heritageInstantiation(file, n.parent)
       goals.push((open || close) && !ts.isBinaryExpression(n.parent) ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
@@ -1347,7 +1361,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     if (!n.parameters.length) cover('emptyIndex')
     if (n.parameters.some(p => p.questionToken)) cover('optionalIndex')
     if (n.parameters.hasTrailingComma) cover('trailingIndex')
-    for (const p of n.parameters) expected.push(...parameterMarks(file, view, p, 0, false, cover))
+    for (const p of n.parameters) {
+      expected.push(...parameterMarks(file, view, p, signatureContext(n), false, cover, ts.isClassLike(n.parent)))
+    }
     if (n.type) {
       assert.deepEqual([delimiter.kind, delimiter.pos, delimiter.end], [k.ColonToken, close.end, n.type.pos], text)
       range('annotation.colon', close.end, n.type.end)
@@ -1528,6 +1544,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   }
   function callable(n) {
     if (ts.isArrowFunction(n)) return arrow(n)
+    if (ts.isClassExpression(n)) return classDefinition(n)
     if (ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
       const expr = ts.isFunctionExpression(n)
       const keyword = n.getChildren(file)[n.modifiers ? 1 : 0]
@@ -1548,10 +1565,12 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     const shorthand = ts.isShorthandPropertyAssignment(n)
     const label = ts.isGetAccessorDeclaration(n) ? 'getter' : ts.isSetAccessorDeclaration(n) ? 'setter' :
       ts.isMethodDeclaration(n) ? 'method' : shorthand ? (n.equalsToken ? 'default' : 'shorthand') : 'assignment'
-    range('property.' + label, n.pos, n.end)
-    if (ts.isMethodDeclaration(n)) range('method_declaration.' + functionLabel(n), n.pos, n.end)
-    if (ts.isAccessor(n)) range((label === 'getter' ? 'get_accessor.' : 'set_accessor.') + label, n.pos, n.end)
-    modifierGroups(n.modifiers ?? [])
+    const member = ts.isClassLike(n.parent)
+    const start = member ? n.modifiers?.end ?? n.pos : n.pos
+    range((member ? 'class_element.' : 'property.') + label, start, n.end)
+    if (ts.isMethodDeclaration(n)) range('method_declaration.' + functionLabel(n), start, n.end)
+    if (ts.isAccessor(n)) range((label === 'getter' ? 'get_accessor.' : 'set_accessor.') + label, start, n.end)
+    if (!member) modifierGroups(n.modifiers ?? [])
     if (shorthand) range('identifier_reference.name', n.name.pos, n.name.end)
     else propertyName(n.name)
     if (valueCallable(n)) {
@@ -1652,11 +1671,14 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
   }
   function modifierGroups(mods) {
     let i = 0
+    let keywords = false
     while (i < mods.length) {
       const decorated = ts.isDecorator(mods[i])
       const from = i
-      while (i < mods.length && ts.isDecorator(mods[i]) === decorated) i++
-      range(decorated ? 'decorator_list.decorators' : 'modifier_list.keywords', mods[from].pos, mods[i - 1].end)
+      const trailing = !decorated && keywords && mods[i].kind !== k.StaticKeyword
+      while (i < mods.length && ts.isDecorator(mods[i]) === decorated && !(trailing && mods[i].kind === k.StaticKeyword)) i++
+      if (!trailing) range(decorated ? 'decorator_list.decorators' : 'modifier_list.keywords', mods[from].pos, mods[i - 1].end)
+      keywords ||= !decorated
       for (const m of mods.slice(from, i)) {
         if (decorated) {
           range('decorator.at', m.pos, m.end)
@@ -1665,6 +1687,88 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
         } else range('modifier.' + ts.tokenToString(m.kind), m.pos, m.end)
       }
     }
+  }
+  function classDefinition(n) {
+    const children = n.getChildren(file)
+    const keyword = children[n.modifiers ? 1 : 0]
+    assert.deepEqual([keyword.kind, keyword.pos], [k.ClassKeyword, n.modifiers?.end ?? n.pos], text)
+    if (ts.isClassExpression(n)) {
+      range('class_expression.class', n.pos, n.end)
+      modifierGroups(n.modifiers ?? [])
+    } else range('class_declaration.class', keyword.pos, n.end)
+    if (n.name) range('binding_identifier.name', n.name.pos, n.name.end)
+    if (n.typeParameters) {
+      const close = children.find(t => t.kind === k.GreaterThanToken)
+      expected.push(...typeParameterMarks(file, view, n, (n.name ?? keyword).end, close.end, cover))
+    }
+    const flags = signatureContext(n)
+    for (const clause of n.heritageClauses ?? []) {
+      assert.equal(clause.flags & (YieldContext | AwaitContext), flags, text)
+      heritageMarks(file, clause, range, visit, lhs, typeFollow)
+    }
+    const [open, list, close] = children.slice(-3)
+    assert.deepEqual([open.kind, list.kind, close.kind], [k.OpenBraceToken, k.SyntaxList, k.CloseBraceToken], text)
+    assert.deepEqual([n.members.pos, n.members.end, n.members.hasTrailingComma], [open.end, close.pos, false], text)
+    range('class_body.braces', open.pos, close.end)
+    let start = open.end
+    for (const member of n.members) {
+      assert.deepEqual([member.pos, member.flags & (YieldContext | AwaitContext)], [start, flags], text)
+      classElement(member)
+      start = member.end
+    }
+    assert.equal(start, close.pos, text)
+  }
+  function classElement(n) {
+    const { modifiers, name, questionToken, exclamationToken, type, initializer } = n
+    const start = modifiers?.end ?? n.pos
+    if (modifiers) {
+      range('class_element.modifiers', n.pos, start)
+      modifierGroups(modifiers)
+    }
+    if (ts.isMethodDeclaration(n) || ts.isAccessor(n)) return callable(n)
+    const children = n.getChildren(file)
+    const first = children[modifiers ? 1 : 0]
+    assert.equal(first.pos, start, text)
+    if (ts.isSemicolonClassElement(n)) {
+      range('class_element.empty', start, n.end)
+      return range('semicolon_element.semicolon', start, n.end)
+    }
+    if (ts.isClassStaticBlockDeclaration(n)) {
+      assert.deepEqual([first.kind, first.end, n.body.flags & (YieldContext | AwaitContext)],
+        [k.StaticKeyword, n.body.pos, AwaitContext], text)
+      range('class_element.static_block', start, n.end)
+      range('static_block.block', start, n.end)
+      return block(n.body)
+    }
+    if (ts.isConstructorDeclaration(n)) {
+      const quoted = first.kind === k.StringLiteral
+      assert.ok(quoted || first.kind === k.ConstructorKeyword, text)
+      range('class_element.constructor', start, n.end)
+      range(quoted ? 'constructor_declaration.quoted' : 'constructor_declaration.keyword', start, n.end)
+      return signatureTail(n, first.end, 'constructor')
+    }
+    if (ts.isIndexSignatureDeclaration(n)) {
+      range('class_element.index', start, n.end)
+      return indexSignature(n)
+    }
+    assert.ok(ts.isPropertyDeclaration(n), text)
+    const accessor = modifiers?.some(m => m.kind === k.AccessorKeyword)
+    range(accessor ? 'class_element.accessor' : 'class_element.property', start, n.end)
+    if (accessor) range('auto_accessor.accessor', start, n.end)
+    range('property_declaration.field', start, n.end)
+    propertyName(name)
+    if (exclamationToken) range('definite_assignment.bang', exclamationToken.pos, exclamationToken.end)
+    const head = exclamationToken ?? questionToken ?? name
+    if (type) {
+      range('annotation.colon', head.end, type.end)
+      visit(type)
+    }
+    if (initializer) {
+      assert.equal(initializer.flags & (YieldContext | AwaitContext | ts.NodeFlags.DisallowInContext), 0, text)
+      range('initializer.equal', (type ?? head).end, initializer.end)
+      expression(initializer, true)
+    }
+    terminator(children.at(-1), (initializer ?? type ?? head).end, n.end)
   }
   function declaration(n) {
     range('declaration.statement', n.pos, n.end)
@@ -1675,6 +1779,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     modifierGroups(mods)
     if (ts.isFunctionDeclaration(n)) return callable(n)
+    if (ts.isClassDeclaration(n)) return classDefinition(n)
     if (ts.isVariableStatement(n)) return variable(n)
     const alias = ts.isTypeAliasDeclaration(n)
     const children = n.getChildren(file)
@@ -2135,45 +2240,59 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     mark(n, 'unary_expression.update', update ? update[0] : 'update_expression.operand')
     leftHandSide(update ? n.operand : n)
   }
-  function leftHandSide(base) {
+  function argumentsList(base, rule) {
+    const span = [view.offset(base.expression.end), view.offset(base.end)]
+    expected.push([rule, ...span], ['arguments.parentheses', ...span])
+    for (const arg of base.arguments) {
+      if (ts.isSpreadElement(arg)) {
+        mark(arg, 'argument.spread', 'spread_element.dots')
+        assignment(arg.expression)
+      } else {
+        mark(arg, 'argument.assignment')
+        assignment(arg)
+      }
+    }
+  }
+  function leftHandSide(base, owner = 'left_hand_side') {
     if (ts.isNonNullExpression(base)) {
-      leftHandSide(base.expression)
-      expected.push(['left_hand_side.non_null', view.offset(base.expression.end), view.offset(base.end)])
+      leftHandSide(base.expression, owner)
+      expected.push([owner + '.non_null', view.offset(base.expression.end), view.offset(base.end)])
       return
     }
     if (ts.isElementAccessExpression(base)) {
-      leftHandSide(base.expression)
+      leftHandSide(base.expression, owner)
       const span = [view.offset(base.expression.end), view.offset(base.end)]
-      expected.push(['left_hand_side.element', ...span], ['element_access.brackets', ...span])
+      expected.push([owner + '.element', ...span], ['element_access.brackets', ...span])
       return expression(base.argumentExpression)
     }
     if (ts.isCallExpression(base)) {
       assert.equal(base.typeArguments, undefined)
       leftHandSide(base.expression)
-      const span = [view.offset(base.expression.end), view.offset(base.end)]
-      expected.push(['left_hand_side.call', ...span], ['arguments.parentheses', ...span])
-      for (const arg of base.arguments) {
-        if (ts.isSpreadElement(arg)) {
-          mark(arg, 'argument.spread', 'spread_element.dots')
-          assignment(arg.expression)
-        } else {
-          mark(arg, 'argument.assignment')
-          assignment(arg)
-        }
-      }
-      return
+      return argumentsList(base, 'left_hand_side.call')
     }
     if (ts.isPropertyAccessExpression(base)) {
-      leftHandSide(base.expression)
-      expected.push(['left_hand_side.property', view.offset(base.expression.end), view.offset(base.end)])
-      mark(base.name, 'property_access.name', 'property_identifier.name')
+      leftHandSide(base.expression, owner)
+      expected.push([owner + '.property', view.offset(base.expression.end), view.offset(base.end)])
+      if (ts.isPrivateIdentifier(base.name)) mark(base.name, 'property_access.private', 'private_name.hash')
+      else mark(base.name, 'property_access.name', 'property_identifier.name')
       return
     }
-    mark(base, 'left_hand_side.primary')
+    if (base.kind === k.SuperKeyword && owner === 'left_hand_side') {
+      const label = ts.isCallExpression(base.parent) ? 'call' : ts.isElementAccessExpression(base.parent) ? 'element' : 'property'
+      return mark(base, 'left_hand_side.super', 'super_expression.' + label, 'super_keyword.token')
+    }
+    mark(base, owner + '.primary')
     if (ts.isIdentifier(base)) mark(base, 'primary_expression.name', 'identifier_reference.name')
+    else if (ts.isPrivateIdentifier(base)) mark(base, 'primary_expression.private', 'private_name.hash')
     else if (base.kind === k.ThisKeyword) mark(base, 'primary_expression.this', 'this_expression.keyword')
-    else if (ts.isFunctionExpression(base)) {
-      mark(base, 'primary_expression.function')
+    else if (ts.isNewExpression(base)) {
+      assert.equal(base.typeArguments, undefined)
+      mark(base, 'primary_expression.new')
+      expected.push(['new_expression.constructor', view.offset(base.pos), view.offset(base.expression.end)])
+      leftHandSide(base.expression, 'member_expression')
+      if (base.arguments) argumentsList(base, 'new_expression.arguments')
+    } else if (ts.isFunctionExpression(base) || ts.isClassExpression(base)) {
+      mark(base, ts.isClassExpression(base) ? 'primary_expression.class' : 'primary_expression.function')
       callable(base)
     } else if (ts.isObjectLiteralExpression(base)) {
       mark(base, 'primary_expression.object', 'object_literal.braces')
@@ -2536,7 +2655,7 @@ function parameterMarks(file, view, p, flags, direct, cover, complete = false) {
   if (mods) {
     assert.deepEqual([mods.pos, mods.end, mods.hasTrailingComma], [p.pos, (p.dotDotDotToken ?? p.name).pos, false], text)
     mark('parameter.modifiers', mods)
-    const outerAwait = signatureContext(p.parent) & AwaitContext
+    const outerAwait = ts.isIndexSignatureDeclaration(p.parent) ? 0 : signatureContext(p.parent) & AwaitContext
     let keywords = false
     let groupEnd = -1
     for (const [i, m] of mods.entries()) {
@@ -2961,7 +3080,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
   `${expressionTypes.length} expression type lists, ${declarations.length} declarations, ` +
   `${modules.length} module indicators, ${arrows.length} arrow cases, ${callables.length} callable cases, ` +
-  `${signatures.length} signatures, ${modifiers.length} modifiers, ` +
+  `${classes.length} class cases, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${jsdocChecks.length} JSDoc cases and ${expressionErrors.length} expression errors, ` +
