@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌
+mod ProbeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Prediction use Instantiation, OperandStart
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Angle, Decision, absent, attempt
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, probe, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use split, bind
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.TypeArgumentDriver cap use ListRule, total as arguments
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Ordinary : Parser → ℕ → Type 0
+Ordinary p level =
+    let k = p.token.kind in
+    let adjacent = p.token.start ≡ p.end × ((k ≡ 35) ⊎ (k ≡ 37) ⊎ (k ≡ 39) ⊎ (k ≡ 64)) in
+    let ambiguous = (k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 40) ⊎ (k ≡ 41) in
+    ¬ adjacent × ¬ ambiguous × ((p.line ≡ true) ⊎ (0 < level) ⊎ ¬ (OperandStart k))
+
+ordinary : (p : Parser) (level : ℕ) → (b : Bool) × ((b ≡ true) ↔ Ordinary p level)
+ordinary p level =
+    let cases : OperandStart p.token.kind ⊎ ¬ (OperandStart p.token.kind) = grind in
+    elim cases [
+      | inl hit ↦ flag (Ordinary p level) (grind only (hit))
+      | inr miss ↦ flag (Ordinary p level) (grind only (miss))
+    ]
+
+follows : (p : Parser) → (b : Bool) × Instantiation p b
+follows p =
+    let check = p.token.kind ≡ 102 × p.line ≡ false in
+    let cases : check ⊎ ¬ check = grind in
+    elim cases [
+      | inl imp ↦
+          let t = nth p 1 in
+          let d = flag (¬ ((t.0 ≡ 21) ⊎ (t.0 ≡ 25) ⊎ (t.0 ≡ 30))) (grind only (imp)) in
+          (d.0, (λ _. (t.0, t.1, d.1), λ bad. absurd (bad imp)))
+      | inr other ↦
+          let d = ordinary p (precedence p.token.kind) in
+          (d.0, (λ bad. absurd (other bad), λ _. d.1))
+    ]
+
+decide : (heritage : Bool) (x : Parser) → (b : Bool) × Decision heritage x (Ok tt) b
+decide true _ = (true, (λ _. refl, λ bad. absurd (grind only (bad))))
+decide false x =
+    let d = follows x in
+    (d.0, (λ bad. absurd (grind only (bad)), λ _. d.1))
+
+abbrev pub Result : Bool → Parser → Type 0
+Result h a = (p : Parser) × (args : Bool) × Run (probe h a p (Ok args)) ×
+    Done cap a p (Ok tt) × (args ≡ false → p ≡ a)
+
+pub total : (h : Bool) (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Result h a
+total h a cur entries =
+    let cases : Angle a ⊎ ¬ (Angle a) = grind only (cur.1) in
+    let same = frame.unchanged cap a cur.0 in
+    elim cases [
+      | inr miss ↦ (a, false, node (absent miss refl) (λ _ eq. absurd eq), same, λ _. refl)
+      | inl angle ↦
+          let q = split cap a cur.0 in
+          let ready : Ready cap 0 q.0 = frame.after a q.0 cur q.2 (grind only (angle)) in
+          let d = arguments q.0 ready (λ mode p r lt. entries mode p r (grind only (lt, (q.2.3 refl).0))) in
+          bind q.0 ListRule d
+              (λ b e bad tail.
+                  (a, false, node (attempt angle q.1 (project bad) (tail.2, refl)
+                      (λ eq. absurd (grind only (eq))) (λ _. refl)) (λ _ eq. rw eq bad), same, λ _. refl))
+              (λ x run step.
+                  let test = decide h x in
+                  let result : (test.0 ≡ true) ⊎ (test.0 ≡ false) = grind only (angle) in
+                  elim result [
+                    | inl hit ↦
+                        (x, true, node (attempt angle q.1 (project run) (rw hit at test.1)
+                            (λ _. refl) (λ eq. absurd (grind only (eq)))) (λ _ eq. rw eq run),
+                            frame.compose a q.0 x q.2 step, λ eq. absurd (grind only (eq)))
+                    | inr miss ↦
+                        (a, false, node (attempt angle q.1 (project run) (rw miss at test.1)
+                            (λ eq. absurd (grind only (eq))) (λ _. refl)) (λ _ eq. rw eq run), same, λ _. refl)
+                  ])
+    ]
