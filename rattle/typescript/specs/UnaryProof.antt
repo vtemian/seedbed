@@ -1,16 +1,17 @@
-from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod UnaryProof (cap : ℕ) where
+from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, enter, depth-limit, issue
 from Rattle.seedbed_typescript.specs.Prediction use Operand, Nth
-from Rattle.seedbed_typescript.specs.Atoms use JsxStart
-from Rattle.seedbed_typescript.specs.Unary use Choose, Start, Postfix, Power, Derive
-from Rattle.seedbed_typescript.specs.Links use Goal, Need, Needs, node, typed, chain, UnaryHeadCalls
-from Rattle.seedbed_typescript.specs.Obligations use Advance
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
-from Rattle.seedbed_typescript.specs.ArgumentProof use bit
-use Rattle.seedbed_typescript.specs.Links as links
-use Rattle.seedbed_typescript.specs.Unary as op
+from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
+from Rattle.seedbed_typescript.specs.UnaryRules cap use Choose, Start, Postfix, Power, Derive
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, typed, chain, UnaryHeadCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.UnaryRules cap as op
 use Rattle.seedbed_typescript.specs.Movement as move
 
 pub operand : {a : Parser} {x y : Bool} → Operand a x → Operand a y → x ≡ y
@@ -109,7 +110,7 @@ prefix a k = bind {f = Head k} {g = Then (Argument a) (End a k)} (head k)
 abbrev Plan : Clause
 Plan mode a b r =
     (Choose a 0 × Base a mode a b r) ⊎
-    ((k : ℕ) × Choose a k × ¬ (k ≡ 0) × 256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    ((k : ℕ) × Choose a k × ¬ (k ≡ 0) × cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
     ((k : ℕ) × Start a k × Prefix a k mode (enter a) b r)
 
 agree : Agrees Plan

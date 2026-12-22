@@ -1,16 +1,17 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ConstraintProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Emit, mark, close, enter, depth-limit, issue
-from Rattle.seedbed_typescript.specs.Signatures use
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use
     ConstraintValue, ExpressionConstraint, ExpressionBound, TypeAfter, TypeBound, GenericTail, resume
 from Rattle.seedbed_typescript.specs.Tree use Appended
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, typed, unary-expression, ConstraintValueCalls, AfterCalls, BoundCalls, ExpressionConstraintCalls, GenericTailCalls
-from Rattle.seedbed_typescript.specs.Obligations use binary
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind
-from Rattle.seedbed_typescript.specs.ArgumentProof use argument, bit
-use Rattle.seedbed_typescript.specs.Signatures as sigs
-use Rattle.seedbed_typescript.specs.InfixProof as infixes
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use binary
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use argument, bit
+use Rattle.seedbed_typescript.specs.ConstraintRules cap as sigs
+use Rattle.seedbed_typescript.specs.InfixProof cap as infixes
 use Rattle.seedbed_typescript.specs.CopyProof as copy
 use Rattle.seedbed_typescript.specs.Movement as move
 
@@ -30,8 +31,8 @@ power _ p _ _ r s (inr x) (inr y) =
 
 abbrev Value : Clause
 Value mode a b r =
-    (256 ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
-    (a.depth < 256 × Then (Call unary-expression) (Power a) mode (enter a) b r)
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × Then (Call unary-expression) (Power a) mode (enter a) b r)
 
 value : Agrees Value
 value _ _ _ _ _ (inl x) (inl y) = grind only (x, y)

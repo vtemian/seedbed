@@ -19,15 +19,15 @@ use Rattle.seedbed_typescript.specs.VariableListProof 256 as lists
 use Rattle.seedbed_typescript.specs.ReturnProof as returns
 use Rattle.seedbed_typescript.specs.ArgumentProof as arguments
 use Rattle.seedbed_typescript.specs.ProbeProof 256 as probes
-use Rattle.seedbed_typescript.specs.InfixProof as infixes
-use Rattle.seedbed_typescript.specs.UnaryProof as unary
+use Rattle.seedbed_typescript.specs.InfixProof 256 as infixes
+use Rattle.seedbed_typescript.specs.UnaryProof 256 as unary
 use Rattle.seedbed_typescript.specs.DecoratorProof 256 as decorators
 use Rattle.seedbed_typescript.specs.ModifierProof 256 as mods
 use Rattle.seedbed_typescript.specs.ParameterProof 256 as params
-use Rattle.seedbed_typescript.specs.GenericProof as generics
+use Rattle.seedbed_typescript.specs.GenericProof 256 as generics
 use Rattle.seedbed_typescript.specs.MethodProof 256 as methods
 use Rattle.seedbed_typescript.specs.ArrowProbeProof 256 as arrows
-use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
+use Rattle.seedbed_typescript.specs.AssignmentProof 256 as assignments
 use Rattle.seedbed_typescript.specs.IterationProof 256 as iterations
 use Rattle.seedbed_typescript.specs.SwitchProof 256 as switches
 use Rattle.seedbed_typescript.specs.FieldProof as fields
