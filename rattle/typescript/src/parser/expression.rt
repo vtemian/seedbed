@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -586,6 +587,41 @@ fn eat_index(p: &mut Parser, decorated: bool, optional: bool) -> bool
 }
 
 #[total]
+fn optional_receiver(nodes: &[Node], lo: usize) -> bool
+    ensures active { (result ≡ true) ↔ chain.Optional nodes.now lo }
+{
+    let mut pos = nodes.len();
+    let mut parent = 0;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        prove! { chain.Active nodes.now lo parent pos ↔ chain.Step nodes.now lo parent pos n };
+        if n.first < lo || n.first >= pos {
+            return false;
+        }
+        if n.first > lo {
+            if n.kind == QUESTION_DOT {
+                return true;
+            }
+            if parent == PROPERTY_ACCESS_EXPRESSION && n.kind == PRIVATE_IDENTIFIER {
+                return false;
+            }
+            pos = n.first;
+        } else {
+            if !matches!(n.kind, PROPERTY_ACCESS_EXPRESSION | ELEMENT_ACCESS_EXPRESSION
+                | CALL_EXPRESSION | TAGGED_TEMPLATE_EXPRESSION | NON_NULL_EXPRESSION) {
+                return false;
+            }
+            if parent == TAGGED_TEMPLATE_EXPRESSION && n.kind == NON_NULL_EXPRESSION {
+                return false;
+            }
+            parent = n.kind;
+            pos -= 1;
+        }
+    }
+    false
+}
+
+#[total]
 fn private_error(p: &Parser) -> Diagnostic
     ensures transition { atoms.Private p.now result }
 {
@@ -915,5 +951,32 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         YIELD_KW if p.generator => return Err(p.fail(1109)),
         IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),
         _ => return Err(p.fail(1109)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{optional_receiver, parse};
+
+    fn receiver(source: &[u8], expected: bool) {
+        let Ok(mut nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        nodes.truncate(nodes.len() - 3);
+        assert_eq!(optional_receiver(&nodes, 0), expected);
+        let last = nodes.len() - 1;
+        nodes[last].first = nodes.len();
+        assert!(!optional_receiver(&nodes, 0));
+    }
+
+    #[test]
+    fn optional_receivers() {
+        receiver(b"a?.b!().c", true);
+        receiver(b"a?.b<T>`x`", true);
+        receiver(b"a?.b!`x`", false);
+        receiver(b"f(a?.b)", false);
+        receiver(b"a[b?.c]", false);
+        receiver(b"(a?.b)", false);
     }
 }
