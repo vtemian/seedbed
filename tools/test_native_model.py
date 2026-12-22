@@ -7,6 +7,7 @@ import native_actions
 import native_bytes
 import native_check
 import native_choices
+import native_collect
 import native_file
 import native_guards
 import native_keywords
@@ -2862,6 +2863,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("argumentvalues.Empty result", patterns)
         self.assertIn("known.empty_pairs.result known.empty_pairs.ensures.model", self.lib.read_text())
         self.assertIn("argumentvalues.Class arguments result", (self.root / "src/parser/definition.rt").read_text())
+
+    def test_default_and_pattern_loops_distinguish_skipping_from_retaining_none(self):
+        names = ("parser/action", "parser/pattern")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        file = self.root / "proofs/Invariants.antt"
+        file.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_collect.attach(self.root, native_model.paths)
+        for name in names:
+            path = f"src/{name}.rt"
+            self.assertEqual(port_runtime.erase(name, (native_model.link.RATTLE / path).read_text()).split(),
+                             port_runtime.erase(name, (self.root / path).read_text()).split())
+        invariants = file.read_text()
+        proof = self.lib.read_text()
+        for field in ("name", "default", "slot", "present"):
+            self.assertIn(f"filter_map collect.{field} (take now.index", invariants)
+            self.assertIn(f"collect.keep_item collect.{field} ", proof)
+            self.assertEqual(f"collect.drop_item collect.{field} " in proof, field in ("default", "present"))
+        self.assertIn("collect.Slots pairs.now result", self.source.read_text())
+        self.assertIn("collect.Defaults pairs.now result", self.source.read_text())
 
     def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
         source = self.root / "src/tree.rt"

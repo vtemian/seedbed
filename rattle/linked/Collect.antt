@@ -1,0 +1,142 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-val
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val
+from ml.Aeneas.Std.WP use WP-Spec
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Data.List.Basic use List-filter_map
+from ml.Init.Data.List.Lemmas use List-filter_map-cons-none, List-filter_map-cons-some
+from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con as nil, List-cons-con as cons, List-map,
+    Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LambdaParamsContent use pair_names_content, pair-defaults_content, pair-optional-defaults_content
+from ml.Proofs.Parser.PatMappingNode use present_nodes-eq
+from ml.SeedbedPython.FunsPart001 use pair_names, pair-defaults, pair-optional-defaults, present_nodes
+use ml.SeedbedPython.Types as model
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, vector
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Results use Agrees, Word
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Option, Some, None
+from native.List use take, get_elem?
+from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-some, filter_map-cons-none
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+mod _ {X Y : Type 0} (f : X → Option Y) where
+  pub start_collect : filter_map f [] ≡ []
+  unfolding filter_map
+  start_collect = refl
+
+  pub keep_item : (xs : List X) (i : ℕ) (x : X) (y : Y) → get_elem? xs i ≡ Some x → f x ≡ Some y →
+      filter_map f (take (i + 1) xs) ≡ filter_map f (take i xs) ++ [ y ]
+  keep_item xs i x y found keep =
+      let front = take i xs in
+      ap (filter_map f) (take_next xs i found) ∙ filter_map-append f front [ x ] ∙
+          ap (λ rest. filter_map f front ++ rest)
+              (filter_map-cons-some f x [] {b = y} keep ∙ ap (λ rest. y ∷ rest) start_collect)
+
+  pub drop_item : (xs : List X) (i : ℕ) (x : X) → get_elem? xs i ≡ Some x → f x ≡ None →
+      filter_map f (take (i + 1) xs) ≡ filter_map f (take i xs)
+  drop_item xs i x found skip =
+      let front = take i xs in
+      ap (filter_map f) (take_next xs i found) ∙ filter_map-append f front [ x ] ∙
+          ap (λ rest. filter_map f front ++ rest) (filter_map-cons-none f x [] skip ∙ start_collect) ∙
+          append-nil (filter_map f front)
+
+mod _ {A B X Y : Type 0} (a : Coded A) (b : Coded B) (f : A → X) (g : B → Y) (pick : X → Option Y) where
+  abbrev pub Collect : (Slice A → Run (Vec-coded ⦃cα = b⦄)) → List X → List Y → Type 0
+  Collect = Agrees (Vec-coded ⦃cα = b⦄) (slice a f) (vector b g)
+
+  transfer : (op : Slice A → Run (Vec-coded ⦃cα = b⦄)) (spec : LeanList A → LeanList B) →
+      ((xs : LeanList A) → filter_map pick (project.many f xs) ≡ project.many g (spec xs)) →
+      ((xs : Slice A) → WP-Spec ⦃cα = Vec-coded ⦃cα = b⦄⦄ (op xs)
+          (λ v. Eqᵖ (LeanList B) (Vec-val ⦃cα = b⦄ v) (spec (Slice-val ⦃cα = a⦄ xs)))) →
+      (xs : List X) (ys : List Y) → ys ≡ filter_map pick xs → Collect op xs ys
+  transfer op spec law proof xs ys eq v same =
+      let input = Slice-val ⦃cα = a⦄ v in
+      let output = spec input in
+      let r = complete (Vec-coded ⦃cα = b⦄) (op v) (λ w. Eqᵖ (LeanList B) (Vec-val ⦃cα = b⦄ w) output) (proof v) in
+      let path = ≡ᵖ_elim (LeanList B) (List-coded ⦃cα = b⦄) (Vec-val ⦃cα = b⦄ r.0) output r.2 in
+      (r.0, r.1, eq ∙ ap (filter_map pick) same ∙ law input ∙ ap (project.many g) (sym path))
+
+  mapped : (k : A → B) → ((x : A) → pick (f x) ≡ Some (g (k x))) → (xs : LeanList A) →
+      filter_map pick (project.many f xs) ≡ project.many g (List-map ⦃cβ = b⦄ k xs)
+  mapped k h nil = start_collect pick
+  mapped k h (cons x xs) = filter_map-cons-some pick (f x) (project.many f xs) {b = g (k x)} (h x) ∙
+      ap (λ ys. g (k x) ∷ ys) (mapped k h xs)
+
+  filtered : (k : A → Maybe B) → ((x : A) → pick (f x) ≡ project.optional g (k x)) → (xs : LeanList A) →
+      filter_map pick (project.many f xs) ≡ project.many g (List-filter_map ⦃cβ = b⦄ k xs)
+  filtered k h nil = start_collect pick
+  filtered k h (cons x xs) =
+      let rest = project.many f xs in
+      let ih = filtered k h xs in
+      elim (k x) as (λ z. k x ≡ z →
+          filter_map pick (project.many f (cons x xs)) ≡ project.many g (List-filter_map ⦃cβ = b⦄ k (cons x xs))) [
+        | none ↦ λ eq. filter_map-cons-none pick (f x) rest (h x ∙ ap (project.optional g) eq) ∙ ih ∙
+            ap (project.many g) (sym (List-filter_map-cons-none A B b k x xs eq))
+        | some y ↦ λ eq. filter_map-cons-some pick (f x) rest {b = g y} (h x ∙ ap (project.optional g) eq) ∙
+            ap (λ ys. g y ∷ ys) ih ∙ ap (project.many g) (sym (List-filter_map-cons-some A B b k x xs y eq))
+      ] refl
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev Pair : Type 0
+Pair = rt.parser-NameDefaultPair
+
+abbrev optional : Coded (Maybe Word)
+optional = Option-coded ⦃cα = word_code⦄
+
+abbrev pub name : Pair → Option Id
+name p = Some p.arg
+
+abbrev pub default : Pair → Option Id
+default p = p.value
+
+abbrev pub slot : Pair → Option (Option Id)
+slot p = Some p.value
+
+abbrev pub present : Option Id → Option Id
+present x = x
+
+abbrev pub Names : List Pair → List Id → Type 0
+Names = Collect model.NameDefaultPair-coded word_code project.parser-NameDefaultPair project.tree-NodeId name pair_names
+
+pub pair_names_model : (xs : List Pair) (ys : List Id) → ys ≡ filter_map name xs → Names xs ys
+pair_names_model = transfer model.NameDefaultPair-coded word_code project.parser-NameDefaultPair project.tree-NodeId name
+    pair_names (List-map ⦃cβ = word_code⦄ (λ (x : model.NameDefaultPair). x.arg))
+    (mapped model.NameDefaultPair-coded word_code project.parser-NameDefaultPair project.tree-NodeId name
+        (λ x. x.arg) (λ _. refl)) pair_names_content
+
+abbrev pub Defaults : List Pair → List Id → Type 0
+Defaults = Collect model.NameDefaultPair-coded word_code project.parser-NameDefaultPair project.tree-NodeId default pair-defaults
+
+pub pair_defaults_model : (xs : List Pair) (ys : List Id) → ys ≡ filter_map default xs → Defaults xs ys
+pair_defaults_model = transfer model.NameDefaultPair-coded word_code project.parser-NameDefaultPair project.tree-NodeId default
+    pair-defaults (List-filter_map ⦃cβ = word_code⦄ (λ (x : model.NameDefaultPair). x.value))
+    (filtered model.NameDefaultPair-coded word_code project.parser-NameDefaultPair project.tree-NodeId default
+        (λ x. x.value) (λ _. refl)) pair-defaults_content
+
+abbrev pub Slots : List Pair → List (Option Id) → Type 0
+Slots = Collect model.NameDefaultPair-coded optional project.parser-NameDefaultPair
+    (project.optional project.tree-NodeId) slot pair-optional-defaults
+
+pub pair_optional_defaults_model : (xs : List Pair) (ys : List (Option Id)) → ys ≡ filter_map slot xs → Slots xs ys
+pair_optional_defaults_model = transfer model.NameDefaultPair-coded optional project.parser-NameDefaultPair
+    (project.optional project.tree-NodeId) slot pair-optional-defaults
+    (List-map ⦃cβ = optional⦄ (λ (x : model.NameDefaultPair). x.value))
+    (mapped model.NameDefaultPair-coded optional project.parser-NameDefaultPair (project.optional project.tree-NodeId)
+        slot (λ x. x.value) (λ _. refl)) pair-optional-defaults_content
+
+abbrev pub Present : List (Option Id) → List Id → Type 0
+Present = Collect optional word_code (project.optional project.tree-NodeId) project.tree-NodeId present present_nodes
+
+pub present_nodes_model : (xs : List (Option Id)) (ys : List Id) → ys ≡ filter_map present xs → Present xs ys
+present_nodes_model = transfer optional word_code (project.optional project.tree-NodeId) project.tree-NodeId present
+    present_nodes (List-filter_map ⦃cβ = word_code⦄ (λ x. x))
+    (filtered optional word_code (project.optional project.tree-NodeId) project.tree-NodeId present
+        (λ x. x) (λ _. refl)) present_nodes-eq

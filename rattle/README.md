@@ -2040,6 +2040,13 @@ keeps the incoming vectors of bases and keywords. The empty class
 pattern calls `empty_pairs` for its two keyword vectors and creates
 a separate empty vector for its positional patterns.
 
+`linked/Collect.antt` compares each output vector with the names or
+values selected from the input prefix at the current iteration.
+`pair_defaults` and `present_nodes` drop missing entries.
+`pair_optional_defaults` retains each slot, including `None`.
+`pair_names` retains every argument ID. At loop exit the full vector
+agrees with the extracted helper's content theorem.
+
 `linked/NodeText.antt` uses the same bounds and element proof for a
 node's complete range and for its start alone. The string parser's
 `token_start` and `token_end` instead index the token vector. Each
