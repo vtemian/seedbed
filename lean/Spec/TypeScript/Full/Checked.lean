@@ -1,0 +1,64 @@
+import Spec.TypeScript.Full.CheckAbrupt
+import Spec.TypeScript.Full.CheckDialect
+import Spec.TypeScript.Full.CheckJump
+import Spec.TypeScript.Full.CheckVariable
+
+namespace Spec.TypeScript.Full
+
+def syntaxChecks : List SyntaxCheck :=
+  directiveChecks ++ strictChecks ++ jumpChecks ++ abruptChecks ++ loopChecks ++
+    variableChecks ++ localChecks ++ dialectChecks
+
+def checkAlternatives : List (Rule × String) :=
+  syntaxChecks.map fun c => (c.rule, c.alternative.val)
+
+theorem checkAlternatives_unique : checkAlternatives.Nodup := by decide +kernel
+
+abbrev CheckedError := Sum FileError SyntaxIssue
+
+variable {src : Source} {kind : FileKind}
+
+def SourceFile.check (f : SourceFile src kind) : Option SyntaxIssue :=
+  f.checkWith syntaxChecks
+
+def parseChecked (src : Source) (kind : FileKind) : Except CheckedError (SourceFile src kind) :=
+  match parseFile src kind with
+  | .error reason => .error (.inl reason)
+  | .ok file =>
+    match file.check with
+    | none => .ok file
+    | some issue => .error (.inr issue)
+
+theorem parseChecked_success {file : SourceFile src kind} :
+    parseChecked src kind = .ok file ↔
+      parseFile src kind = .ok file ∧ candidates syntaxChecks file.env file.tree = [] := by
+  constructor
+  · intro h
+    unfold parseChecked at h
+    cases hp : parseFile src kind with
+    | error e => simp [hp] at h
+    | ok f =>
+      cases hc : f.check with
+      | some i => simp [hp, hc] at h
+      | none =>
+        simp [hp, hc] at h
+        subst file
+        exact ⟨rfl, firstIssue_none.mp hc⟩
+  · rintro ⟨hp, hc⟩
+    have h : file.check = none := firstIssue_none.mpr hc
+    simp [parseChecked, hp, h]
+
+theorem parseChecked_issue {i : SyntaxIssue} :
+    parseChecked src kind = .error (.inr i) ↔
+      ∃ f, parseFile src kind = .ok f ∧ f.check = some i := by
+  cases h : parseFile src kind with
+  | error e => simp [parseChecked, h]
+  | ok f => cases hc : f.check <;> simp [parseChecked, h, hc]
+
+theorem parseChecked_parse {e : FileError} :
+    parseChecked src kind = .error (.inl e) ↔ parseFile src kind = .error e := by
+  cases h : parseFile src kind with
+  | error e => simp [parseChecked, h]
+  | ok f => cases hc : f.check <;> simp [parseChecked, h, hc]
+
+end Spec.TypeScript.Full

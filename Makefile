@@ -107,7 +107,7 @@ ts-oracle:
 
 ts-inventory: tools
 	$(PYTHON) tools/typescript/check_imports.py
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.Obligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Full.FileBodies Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.Checks
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.Obligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Full.FileBodies Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.Checked
 
 ts-generate: ts-inventory ts-lexical
 	node tools/typescript/audit.mjs --write

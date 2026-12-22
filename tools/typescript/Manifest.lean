@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Obligations
 import Spec.TypeScript.Checks
-import Spec.TypeScript.Full.Checks
+import Spec.TypeScript.Full.Checked
 import Spec.TypeScript.Full.FileBodies
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Grammar
@@ -193,8 +193,7 @@ def main : IO Unit := do
     for a in rule.alts do
       let (stage, calls) := parserEntry a.label initial full
       let initialCheck := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
-      let fullCheck := (rule == .jsdoc_type_check && Full.jsdocChecks.any (·.alternative.val == a.label)) ||
-        (rule == .enum_member_check && Full.enumMemberChecks.any (·.alternative.val == a.label))
+      let fullCheck := decide ((rule, a.label) ∈ Full.checkAlternatives)
       let checked := initialCheck || fullCheck
       let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
       let file := decide ((rule, a.label) ∈ Full.fileAlternatives)
