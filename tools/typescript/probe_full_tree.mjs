@@ -685,7 +685,11 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   'entity_name.qualified', 'entity_name.type_dot', 'qualified_name.dot', 'identifier_or_keyword.hash',
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
+const typeNodeKinds = new Set()
+for (let kind = k.FirstTypeNode; kind <= k.LastTypeNode; kind++) typeNodeKinds.add(kind)
+for (let kind = k.JSDocAllType; kind <= k.JSDocNamepathType; kind++) typeNodeKinds.add(kind)
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...callableErrors.keys(),
+  ...[...typeNodeKinds].map(kind => 'kind.' + projectKind(kind)), 'operatorNew',
   'negative_number', 'negative_bigint',
   'type.constructor', 'constructor_type.new', 'constructor_type.abstract', 'constructorGeneric',
   'constructorEmpty', 'constructorEscape', 'constructorAlias',
@@ -828,6 +832,13 @@ for (const sample of typeCases) {
   compareTrace(file, body, node)
   assert.deepEqual(body.map(([goal]) => goal), typeGoals(file, node), text)
   assert.deepEqual(marks, expected, text)
+  function witness(n) {
+    if (typeNodeKinds.has(n.kind)) cover('kind.' + projectKind(n.kind))
+    if (ts.isTypeOperatorNode(n) && ts.isTypeReferenceNode(n.type) &&
+        ts.isIdentifier(n.type.typeName) && n.type.typeName.text === 'new') cover('operatorNew')
+    ts.forEachChild(n, witness)
+  }
+  witness(node)
 }
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
 
