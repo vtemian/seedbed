@@ -15,22 +15,23 @@ decreasing_by
 theorem pragmaPrefix_leading {src : Source} {pos stop : Nat} {items : List Trivia}
     (h : Initial.leading src pos = .ok (items, stop)) : pragmaPrefix src pos = items := by
   rw [Initial.leading] at h
-  rw [pragmaPrefix]
   split at h
   · contradiction
   · rename_i he
     cases h
-    simp [he]
+    rw [pragmaPrefix]
+    split <;> grind
   · rename_i t he
     split at h
     · contradiction
     · rename_i tail last ht
+      obtain ⟨_, hl, hh⟩ := Initial.triviaStep_progress he
       cases h
-      simp [he, pragmaPrefix_leading ht]
+      have ih := pragmaPrefix_leading ht
+      rw [pragmaPrefix]
+      split <;> grind
 termination_by src.length - pos
-decreasing_by
-  obtain ⟨_, hl, hh⟩ := Initial.triviaStep_progress he
-  exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le hl hh) hl
+decreasing_by exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le hl hh) hl
 
 def filePragmas (src : Source) : List Pragma :=
   (pragmaPrefix src 0).filterMap (pragma src)

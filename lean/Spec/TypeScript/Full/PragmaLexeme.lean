@@ -68,15 +68,17 @@ theorem pragmaName_line {src : Source} {item : Trivia} {name : PragmaName}
     (h : pragmaName src item = some name) : item.kind = .lineComment := by
   by_cases hk : item.kind = .lineComment
   · exact hk
-  · simp [pragmaName, hk] at h
+  · simp [pragmaName, guard, hk] at h
+    contradiction
 
 theorem pragmaArgument_bounds {src : Source} {item : Trivia} {key : String} {span : Span}
     (h : pragmaArgument src item key = some span) :
     item.kind = .lineComment ∧ item.span.start < span.start ∧ span.start ≤ span.stop ∧
       span.stop < item.span.stop ∧ span.stop < src.length := by
   by_cases hk : item.kind = .lineComment
-  · simp [pragmaArgument, hk, Option.bind_eq_some_iff] at h
+  · simp [pragmaArgument, guard, hk, Option.bind_eq_some_iff] at h
     grind
-  · simp [pragmaArgument, hk] at h
+  · simp [pragmaArgument, guard, hk] at h
+    contradiction
 
 end Spec.TypeScript.Full
