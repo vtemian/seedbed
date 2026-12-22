@@ -326,6 +326,7 @@ pub mod DeclarationGrowth
 pub mod TupleGrowth
 pub mod ReferenceGrowth
 pub mod AtomicGrowth
+pub mod UnionGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

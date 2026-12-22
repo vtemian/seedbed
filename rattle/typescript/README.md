@@ -2319,6 +2319,11 @@ Omitting the argument rows failed verification.
 recursive non-null prefixes and contextual rescans. Leaving out the unary
 node inside a negative literal type broke verification.
 
+[UnionGrowth](specs/UnionGrowth.antt) constructs unions and intersections
+with the same separator proof. It handles callable types, inference with
+rollback and both arms of a conditional type. Reusing the true arm after
+the colon failed verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

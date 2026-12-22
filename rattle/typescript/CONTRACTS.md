@@ -175,12 +175,14 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `type-parameters` | [GenericGrowth.list](specs/GenericGrowth.antt) |
 | `namespace-body` | [DeclarationGrowth.namespace](specs/DeclarationGrowth.antt) |
 | `declaration` | [DeclarationGrowth.category](specs/DeclarationGrowth.antt) |
+| `typed` | [UnionGrowth.entry](specs/UnionGrowth.antt) |
+| `constraint-body` | [UnionGrowth.constraint](specs/UnionGrowth.antt) |
 
-**Declared** 51 of 53
+**Declared** 53 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `typed`, `constraint-body`
+**Pending** None
 
 ## [src/ascii.rt](src/ascii.rt)
 
