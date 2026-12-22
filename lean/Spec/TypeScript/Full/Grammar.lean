@@ -41,6 +41,7 @@ import Spec.TypeScript.Full.Rules.TypePredicate
 import Spec.TypeScript.Full.Rules.TypeProbe
 import Spec.TypeScript.Full.Rules.TypeQuery
 import Spec.TypeScript.Full.Rules.TypeReference
+import Spec.TypeScript.Full.Rules.Variable
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
 
@@ -83,6 +84,12 @@ def grammar : Grammar Value
   | .type_member_terminator => some typeMemberTerminator
   | .empty_statement => some emptyStatement
   | .expression_statement => some expressionStatement
+  | .variable_declaration => some variableDeclaration
+  | .definite_assignment => some definiteAssignment
+  | .declaration_list => some declarationList
+  | .using_declaration => some usingDeclaration
+  | .await_using_declaration => some awaitUsingDeclaration
+  | .variable_statement => some variableStatement
   | .statement => some statement
   | .statement_list_item => some statementListItem
   | .statement_list => some statementList
@@ -273,6 +280,8 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .variable_declaration | .variable_statement => 2
+    | .declaration_list => 1
     | .exported_declaration => 2
     | .export_clause => 1
     | .module_reference => 1

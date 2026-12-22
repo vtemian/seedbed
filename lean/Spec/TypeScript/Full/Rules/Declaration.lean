@@ -5,6 +5,7 @@ import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.Namespace
 import Spec.TypeScript.Full.Rules.TypeDeclaration
 import Spec.TypeScript.Full.Rules.TypeMember
+import Spec.TypeScript.Full.Rules.Variable
 import Spec.TypeScript.Lookahead
 
 namespace Spec.TypeScript.Full
@@ -48,7 +49,7 @@ def declarationLead {r} : Body r Token :=
   let imported : Body r Token := .map Prod.fst
     (.seq (tok .kwImport) (.guard (fun _ t => staticImportStart t) (.peek .normal)))
   .choice named (.choice declared (.choice exported
-    (.choice enumeration (.choice space (.choice augmentation imported)))))
+    (.choice enumeration (.choice space (.choice augmentation (.choice imported variableLead))))))
 
 def declarationStart {r} : Body r Unit :=
   .look (.choice (tok .at) (.map Prod.snd (.seq (.many declarationPrefix) declarationLead)))
@@ -58,12 +59,15 @@ def declarationWorker {r} : Body r Node :=
     (.choice (.choice (.ref .enum_declaration) (.ref .module_declaration))
       (.choice (.choice (.ref .import_equals_declaration) (.ref .import_declaration))
         (.choice (.choice (.ref .export_default) (.ref .export_assignment))
-          (.choice (.ref .namespace_export_declaration) (.ref .export_declaration)))))
+          (.choice (.choice (.ref .namespace_export_declaration) (.ref .export_declaration))
+            (.ref .variable_statement)))))
 
 def ambientModifier : Node → Node
   | .mk span kind fields flags => .mk span kind fields { flags with ambient := true }
 
 def declarationModifiers (mods : Items Node) : Node → Node
+  | .mk span .variableStatement (.optionalMany _ fs) flags =>
+    .mk (modifiedSpan mods span) .variableStatement (.optionalMany (some mods) fs) flags
   | .mk span .typeAliasDeclaration (.optionalMany _ fs) flags =>
     .mk (modifiedSpan mods span) .typeAliasDeclaration (.optionalMany (some mods) fs) flags
   | .mk span .interfaceDeclaration (.optionalMany _ fs) flags =>

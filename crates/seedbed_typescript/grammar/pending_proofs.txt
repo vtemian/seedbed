@@ -144,9 +144,11 @@ full/primary_expression.name
 full/shift.operand
 full/shift.right
 full/statement.expression
+full/statement.variable
 full/type_arguments.list
 full/type_parameter.plain
 full/type_parameters.list
+full/variable_statement.const
 function_type.generic
 function_type.parenthesized
 global_augmentation.global

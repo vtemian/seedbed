@@ -1,6 +1,5 @@
 accessor_signature.getter_body
 accessor_signature.setter_body
-await_using_declaration.await_using
 break_statement.jump
 case_block.braces
 case_clause.case
@@ -9,13 +8,7 @@ catch_clause.binding
 concise_body.block
 continue_statement.jump
 debugger_statement.debugger
-declaration_list.await_using
-declaration_list.const
-declaration_list.let
-declaration_list.using
-declaration_list.var
 default_clause.default
-definite_assignment.bang
 do_statement.loop
 finally_clause.finally
 for_binding.declaration
@@ -49,11 +42,5 @@ switch_statement.switch
 throw_statement.expression
 throw_statement.line_break
 try_statement.try
-using_declaration.using
-variable_declaration.binding
-variable_statement.await_using
-variable_statement.let
-variable_statement.using
-variable_statement.var
 while_statement.loop
 with_statement.body

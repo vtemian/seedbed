@@ -23,8 +23,9 @@ def expressionStatement : Body .expression_statement Node :=
 def statement : Body .statement Node :=
   .choice (.tag ⟨"empty", by decide⟩ (.ref .empty_statement))
     (.choice (.tag ⟨"block", by decide⟩ (.ref .block))
-      (.choice (.tag ⟨"declaration", by decide⟩ (.ref .declaration))
-        (.tag ⟨"expression", by decide⟩ (.ref .expression_statement))))
+      (.choice (.tag ⟨"variable", by decide⟩ (.ref .variable_statement))
+        (.choice (.tag ⟨"declaration", by decide⟩ (.ref .declaration))
+          (.tag ⟨"expression", by decide⟩ (.ref .expression_statement)))))
 
 def statementModifier : TokenKind → Bool
   | .kwAccessor | .kwPublic | .kwPrivate | .kwProtected | .kwStatic | .kwReadonly => true
