@@ -44,7 +44,10 @@ def tables(program):
 raw-{name} =
 {lets}{values}
 
-read-{name} : Spec-table_ranges {{n = {n}}} {name} ≡ ranges raw-{name}
+abbrev pub rows-{name} : closed-108d386c1fc5
+rows-{name} = ranges raw-{name}
+
+pub read-{name} : Spec-table_ranges {{n = {n}}} {name} ≡ rows-{name}
 unfolding {name}
 read-{name} = reveal {n} raw-{name} {size.strip()}""")
     if len(result) != 16:

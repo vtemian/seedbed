@@ -941,6 +941,12 @@ the ordering used by the native search. A hit includes both
 endpoints of a range. Membership in the extracted list and a
 native witness index are equivalent, including for the empty table.
 
+`linked/XidSelection.antt` proves that `xid_start` and `xid_continue`
+return exactly the extracted slice contents for every `u32`. The two
+proofs use the 15 arrays already read by the extracted ordering and
+coverage proofs. AnTT checks each native constant against those rows
+and checks all 13 comparisons that choose between slices.
+
 `linked/TextStatus.antt` proves that skipping a valid, NUL-free prefix
 shifts the first error by the byte length of its UTF-8 encoding.
 At the first error, the byte is either a NUL or the start of a suffix

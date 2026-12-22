@@ -185,7 +185,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False):
+def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False, result="result"):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -212,14 +212,15 @@ def ensure_model(target, file, signature, specs, model, args, *, owner=None, rec
     text = link.replace_once(text, anchor, anchor if start.rstrip() in text else start + anchor)
     marker = "    total_if {" if recursive else "{\n"
     index = text.index("\n" + indent + marker, text.index(anchor))
-    params = args if unit else (*args, "result")
+    params = args if unit else (*args, result)
     clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(params)} }}"
     source.write_text(text[:index] + clause + text[index:])
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
-          reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None, proof_module=None):
-    ensure_model(target, file, signature, specs, model, args, owner=owner, recursive=recursive, unit=unit)
+          reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None, proof_module=None,
+          result="result"):
+    ensure_model(target, file, signature, specs, model, args, owner=owner, recursive=recursive, unit=unit, result=result)
     if owner:
         function = f"impl-{owner}-{function}"
     module = f"Rattle.seedbed_python.specs.{proof_module or specs}"
@@ -691,6 +692,14 @@ def byte_tests(target):
         link.connect(target, module, file, rows, alias=module.lower())
     paths(target, "lexer/number", "in_radix", "fn in_radix(radix: Radix, byte: u8) -> bool",
           module, "Radix", "radix_model", (), ("radix", "byte"))
+
+
+def xid_selection(target):
+    for role in ("start", "continue"):
+        function = f"xid_{role}"
+        signature = f"pub(super) fn {function}(code: u32) -> &'static [(u32, u32)]"
+        paths(target, "lexer/xid", function, signature, "XidSelection", role.title(), f"{function}_model", (),
+              ("code",), result="result.now")
 
 
 def range_search(target):
@@ -1770,7 +1779,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch")
+               "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1851,6 +1860,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     byte_tests(target)
     native_bytes.attach(target, paths)
     utf8_bytes(target)
+    xid_selection(target)
     range_search(target)
     decode_widths(target)
     source_text(target)

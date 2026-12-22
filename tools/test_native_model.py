@@ -1033,6 +1033,20 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"ensures model {{ {clause} result }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_xid_selectors_return_the_certified_slice_contents(self):
+        source = self.root / "src/lexer/xid.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/xid.rt").read_text()
+        source.write_text(original)
+        native_model.xid_selection(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/xid", original).split(), port_runtime.erase("lexer/xid", linked).split())
+        self.assertEqual(linked.count("as xidselection"), 1)
+        for role in ("start", "continue"):
+            self.assertIn(f"ensures model {{ xidselection.{role.title()} code result.now }}", linked)
+            clause = f"lexer-xid-xid_{role}-returns-clause-model known = xid_{role}_model known.args.code _"
+            self.assertIn(clause, self.lib.read_text())
+
     def test_range_search_links_both_endpoints_and_the_exhausted_window(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()
