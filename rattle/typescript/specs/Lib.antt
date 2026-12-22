@@ -32,6 +32,7 @@ pub mod Prediction
 pub mod Movement
 pub mod JumpRules
 pub mod StatementEntry
+pub mod ConditionRules
 pub mod Statements
 pub mod File
 pub mod FileProof
@@ -222,4 +223,5 @@ pub mod VariableReplay
 pub mod LoopReplay
 pub mod JumpReplay
 pub mod OutcomeReplay
+pub mod ConditionReplay
 pub mod Induction

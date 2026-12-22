@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use TestCalls, CatchCalls, LabelCalls
 pub from Rattle.seedbed_typescript.specs.JumpRules 256 use PayloadChild, JumpChild, VariableList
 pub from Rattle.seedbed_typescript.specs.LoopRules 256 use InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls
 pub from Rattle.seedbed_typescript.specs.LoopRules 256 use LoopErrorCalls
@@ -332,10 +333,6 @@ PropertyCalls {a} (methods.shorthand {p} {x} {r} item _ init _ _) =
 PropertyCalls {a} (methods.missing-colon item _) = KeyCalls {a = a} item.1
 PropertyCalls {a} (methods.value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand q x r))
 
-abbrev pub TestCalls : {a b : Parser} {r : Step} → forms.Condition a b r → Calls
-TestCalls (forms.left-error _) = empty
-TestCalls (forms.tested _ d) = GroupCalls d
-
 abbrev pub ControlCalls : {m : Mark} {a b : Parser} {r : Step} → forms.Derive (forms.flow m) a b r → Calls
 ControlCalls (forms.header-error {m} {a} {q} {b} {e} _ _ _) = one (condition q b (Err e))
 ControlCalls (forms.body-error {m} {a} {q} {u} {b} {e} _ _) =
@@ -353,11 +350,6 @@ ControlCalls (forms.post-test {m} {a} {q} {x} {y} {z} _ _ _ _ _ _ _) =
 abbrev pub ProtectedCalls : {a b : Parser} → forms.Derive forms.protected a b (Ok tt) → Calls
 ProtectedCalls (forms.protected-body {a} {q} {b} _ _) = one (block q b (Ok tt))
 
-abbrev pub CatchCalls : {a b : Parser} {r : Step} → forms.Catch a b r → Calls
-CatchCalls (forms.unbound _ _) = empty
-CatchCalls (forms.bad-binding {p} {q} {b} {e} _ _ _) = one (binding-variable false q b (Err e))
-CatchCalls (forms.bound {p} {q} {x} _ _ _ _) = one (binding-variable false q x (Ok tt))
-
 abbrev pub HandledCalls : {a b : Parser} → forms.Derive forms.handled a b (Ok tt) → Calls
 HandledCalls (forms.caught {a} {q} {x} {y} d h _ _) =
     both (ProtectedCalls d) (both (CatchCalls h) (one (block x y (Ok tt))))
@@ -371,12 +363,6 @@ HandlerCalls (forms.handler-error {m} {a} {q} {x} {b} {e} d h _) =
     both (ProtectedCalls d) (both (CatchCalls h) (one (block x b (Err e))))
 HandlerCalls (forms.no-finally d _ _) = HandledCalls d
 HandlerCalls (forms.finalized {m} {a} {q} {x} {y} {b} {r} d _ _ _) = both (HandledCalls d) (one (block x y r))
-
-abbrev pub LabelCalls : {a b : Parser} {k : ℕ} {r : Step} → forms.Clause a b k r → Calls
-LabelCalls d = elim d.2 [
-  | inl matched ↦ GroupCalls matched.2
-  | inr otherwise ↦ empty
-]
 
 abbrev pub CasesCalls : {g : Mark} {a b : Parser} → forms.Derive (forms.cases g) a b (Ok tt) → Calls
 CasesCalls (forms.case-open {g} {a} {x} d _ _) = one (condition d.0 x (Ok tt))

@@ -83,10 +83,11 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `variables` | [VariableReplay.lift](specs/VariableReplay.antt) |
 | `jump` | [JumpReplay.transfer](specs/JumpReplay.antt) |
 | `variable-statement` | [JumpReplay.declaration](specs/JumpReplay.antt) |
+| `condition` | [ConditionReplay.lift](specs/ConditionReplay.antt) |
 
-**Declared** 26 of 54
+**Declared** 27 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `arrow`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `iteration`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 ## [src/ascii.rt](src/ascii.rt)
 

@@ -706,6 +706,11 @@ original statement limit from any result other than 2321. Statement entry,
 jump dispatch and declaration prediction use that same evidence at larger limits.
 Moving exhaustion past equality failed verification.
 
+[ConditionReplay](specs/ConditionReplay.antt) transports parenthesized tests,
+`catch` bindings, switch discriminants and case labels. A `default` label
+requires no expression call. Removing the variable call from a bound `catch`
+failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
