@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod ReferenceDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Span, close, last
+from Rattle.seedbed_typescript.specs.ModuleBindings use Dot, Entity
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Reference
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedSyntax, ReferenceSource, ReferenceBase,
+    HasArguments, reference-name, reference-args, reference-end, ReferenceSourceCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs
+from Rattle.seedbed_typescript.specs.ReferenceSourceDriver cap use Parsed, Origin, Source
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ReferenceSourceDriver cap as source
+use Rattle.seedbed_typescript.specs.EntityDriver cap as entity
+use Rattle.seedbed_typescript.specs.TypeArgumentDriver cap as args
+
+abbrev pub Form : Mark → Parser → Parser → Type 0
+Form m a b = Span m b × length a.nodes < length b.nodes × Reference (last b).kind ×
+    (a.token.kind ≡ 102 → (last b).kind ≡ 206) ×
+    (¬ (a.token.kind ≡ 102) → ¬ (a.token.kind ≡ 114) → (last b).kind ≡ 184) ×
+    (a.token.kind ≡ 114 → ¬ ((last b).kind ≡ 184))
+
+abbrev pub Rule : Mark → Parser → Parser → Step → Type 0
+Rule m a b r = Parsed m a b r × (r ≡ Ok tt → Form m a b)
+
+abbrev kind : Bool → Bool → ℕ
+kind query imported = cond imported 206 (cond query 187 184)
+
+finish : (m : Mark) (a x : Parser) (query imported : Bool) → Origin a query imported →
+    Done cap a x (Ok tt) → Parsed m a (close m (kind query imported) x) (Ok tt) → Answer cap (Rule m) a
+finish m a x query imported origin pre d =
+    let k = kind query imported in
+    let row = frame.append cap m k x in
+    (close m k x, Ok tt, (d, λ _. (row.1.0, grind only (pre.0.2, row.2),
+        grind only (row.1.1, origin), grind only (row.1.1, origin),
+        grind only (row.1.1, origin), grind only (row.1.1, origin))), frame.wrap cap k a x m pre)
+
+abbrev Open : Parser → Bool → Bool → Type 0
+Open a query imported = Origin a query imported × Ready cap 0 a × Inputs (cost cap 3 a)
+
+tail : (m : Mark) (a p : Parser) (query imported : Bool) → Open a query imported →
+    Done cap a p (Ok tt) → (pre : ReferenceBase NamedSyntax a query imported p) →
+    ((g : Goal) → Need (ReferenceSourceCalls pre.1) g → Run g) → Answer cap (Rule m) a
+tail m a p query imported cur full pre calls =
+    let cases : HasArguments query imported p ⊎ ¬ (HasArguments query imported p) = grind only (cur.1.1) in
+    elim cases [
+      | inr end ↦ finish m a p query imported cur.0 full (reference-end pre (inl (end, refl)) refl, calls)
+      | inl hit ↦
+          let ready : Ready cap 0 p = frame.after a p cur.1 full (grind only (cur.1.1)) in
+          bind p args.ListRule (args.total p ready (λ mode q r lt. cur.2.1.0.1 mode q r (grind only (lt, (full.3 refl).0))))
+              (λ b e bad done. (b, Err e, ((reference-args pre hit (project bad),
+                  λ g j. elim j [ | inl l ↦ calls g l | inr eq ↦ rw eq bad ]), λ ok. absurd (grind only (ok))),
+                  frame.compose a p b full done))
+              (λ x d step. finish m a x query imported cur.0 (frame.compose a p x full step)
+                  (reference-end pre (inr (hit, project d)) refl,
+                      λ g j. elim j [ | inl l ↦ calls g l | inr eq ↦ rw eq d ]))
+    ]
+
+name : (m : Mark) (a y q : Parser) (query imported : Bool) → Open a query imported →
+    Done cap a q (Ok tt) → (src : ReferenceSource NamedSyntax a query imported y) →
+    ((g : Goal) → Need (ReferenceSourceCalls src) g → Run g) →
+    (imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Dot y q) → Answer cap (Rule m) a
+name m a y q query imported cur full src calls head =
+    let code = cond imported 1110 (cond query 1003 1110) in
+    bind q (Entity false code) (entity.total false code q (grind only (cur.1.1)) (frame.state a q cur.1.0 full))
+        (λ b e bad done. (b, Err e, ((reference-name src (q, head, bad), calls), λ ok. absurd (grind only (ok))),
+            frame.compose a q b full done))
+        (λ p d step. tail m a p query imported cur (frame.compose a q p full step) (y, src, inr (q, head, d)) calls)
+
+pub total : (m : Mark) (a : Parser) → Ready cap 0 a → Inputs (cost cap 3 a) → Answer cap (Rule m) a
+total m a ready inputs =
+    let d = source.total m a ready inputs in
+    let cur : Open a d.0 d.1 = (d.2, ready, inputs) in
+    bind a (Source m d.0 d.1) d.3
+        (λ b e bad done. (b, Err e, (bad, λ ok. absurd (grind only (ok))), done))
+        (λ y src pre.
+            let cases : (d.1 ≡ false) ⊎ (d.1 ≡ true × y.token.kind ≡ 25) ⊎
+                (d.1 ≡ true × ¬ (y.token.kind ≡ 25)) = grind only (ready.1) in
+            elim cases [
+              | inl plain ↦ name m a y y d.0 d.1 cur pre src.0 src.1 (inl (plain, refl))
+              | inr (inl dot) ↦
+                  let q = skip y in
+                  let step = frame.skip cap y q.0 (frame.state a y ready.0 pre) q.1 in
+                  name m a y q.0 d.0 d.1 cur (frame.compose a y q.0 pre step) src.0 src.1
+                      (inr (dot.0, (dot.1, q.1)))
+              | inr (inr end) ↦ tail m a y d.0 d.1 cur pre (y, src.0, inl (end.0, end.1, refl)) src.1
+            ])
