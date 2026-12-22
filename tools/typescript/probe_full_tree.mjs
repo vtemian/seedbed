@@ -665,9 +665,12 @@ assert.deepEqual(layouts.get('TupleType'), [['elements'], [['elements', 'many']]
 const memberFields = [['dotDotDotToken', 'optional'], ['name', 'child'],
   ['questionToken', 'optional'], ['type', 'child']]
 assert.deepEqual(layouts.get('NamedTupleMember'), [memberFields.map(([key]) => key), memberFields])
-for (const kind of ['RestType', 'OptionalType']) {
+for (const kind of ['RestType', 'OptionalType', 'JSDocOptionalType', 'JSDocVariadicType']) {
   assert.deepEqual(layouts.get(kind), [['type'], [['type', 'child']]])
 }
+assert.deepEqual(layouts.get('JSDocFunctionType'), [
+  ['parameters', 'type', 'typeArguments'], [['parameters', 'many'], ['type', 'optional'], ['typeArguments', 'absent']],
+])
 assert.deepEqual(layouts.get('IndexedAccessType'), [
   ['objectType', 'indexType'], [['objectType', 'child'], ['indexType', 'child']],
 ])
@@ -714,6 +717,9 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'postfix_type.array', 'postfix_type.indexed', 'postfix_type.nullable', 'postfix_type.non_nullable', 'mixedPostfix',
   'primary_type.all', 'primary_type.question', 'primary_type.bang', 'jsdoc_all_type.star',
   'jsdoc_question_type.unknown', 'jsdoc_question_type.nullable', 'jsdoc_non_nullable_type.bang',
+  'primary_type.jsdoc_function', 'jsdoc_function_type.reference', 'jsdoc_function_type.signature',
+  'jsdoc_parameters.list', 'jsdoc_parameter.unnamed', 'jsdoc_parameter.this', 'jsdoc_parameter.new',
+  'jsdoc_parameter_type.type', 'jsdoc_parameter_type.variadic', 'jsdoc_parameter_type.optional',
   'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 function inferPrefix(name, text) {
@@ -1072,8 +1078,33 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     memberTerminator(n, (n.type ?? close).end)
   }
+  function jsdocParameter(p) {
+    const { name, type } = p
+    assert.equal(p.flags & (ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext), 0, text)
+    if (name) {
+      assert.ok(ts.isIdentifier(name) && ['this', 'new'].includes(name.text), text)
+      const [, colon] = p.getChildren(file)
+      assert.deepEqual([colon.kind, colon.pos, colon.end], [k.ColonToken, name.end, type.pos], text)
+    }
+    assert.deepEqual([(name ?? type).pos, type.end], [p.pos, p.end], text)
+    range('jsdoc_parameter.' + (name?.text ?? 'unnamed'), p.pos, p.end)
+    const inner = ts.isJSDocOptionalType(type) ? type.type : type
+    const variadic = ts.isJSDocVariadicType(inner)
+    range(variadic ? 'jsdoc_parameter_type.variadic' : 'jsdoc_parameter_type.type', inner.pos, inner.end)
+    if (variadic) {
+      const [dots] = inner.getChildren(file)
+      assert.deepEqual([dots.kind, dots.pos, dots.end], [k.DotDotDotToken, inner.pos, inner.type.pos], text)
+    }
+    typeOrPredicate(variadic ? inner.type : inner)
+    if (inner !== type) {
+      const [, eq] = type.getChildren(file)
+      assert.deepEqual([eq.kind, eq.pos, eq.end], [k.EqualsToken, inner.end, type.end], text)
+      range('jsdoc_parameter_type.optional', inner.end, type.end)
+    }
+  }
   function signatureTail(n, start, rule) {
     const member = signatureMember(n)
+    const jsdoc = ts.isJSDocFunctionType(n)
     const children = n.getChildren(file)
     const [open, , close, delimiter] = children.slice(children.findIndex(t => t.kind === k.OpenParenToken))
     assert.deepEqual([open.kind, close.kind], [k.OpenParenToken, k.CloseParenToken], text)
@@ -1082,14 +1113,19 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       expected.push(...typeParameterMarks(file, view, n, start, open.pos, cover))
     } else assert.equal(start, open.pos, text)
     assert.deepEqual([n.parameters.pos, n.parameters.end], [open.end, close.pos], text)
-    range('parameter_list.parameters', open.pos, close.end)
-    for (const p of n.parameters) expected.push(...parameterMarks(file, view, p, 0, false, cover))
-    if (n.type) {
-      assert.deepEqual([delimiter.kind, delimiter.pos, delimiter.end],
-        [member ? k.ColonToken : k.EqualsGreaterThanToken, close.end, n.type.pos], text)
-      range(member ? 'signature_return.colon' : 'signature_return.arrow', delimiter.pos, n.type.end)
-      expected.push(...typeMarks(file, view, n.type, cover, true))
+    range(jsdoc ? 'jsdoc_parameters.list' : 'parameter_list.parameters', open.pos, close.end)
+    for (const p of n.parameters) {
+      if (jsdoc) jsdocParameter(p)
+      else expected.push(...parameterMarks(file, view, p, 0, false, cover))
     }
+    if (n.type) {
+      const colon = member || jsdoc
+      assert.deepEqual([delimiter.kind, delimiter.pos, delimiter.end],
+        [colon ? k.ColonToken : k.EqualsGreaterThanToken, close.end, n.type.pos], text)
+      range(colon ? 'signature_return.colon' : 'signature_return.arrow', delimiter.pos, n.type.end)
+      typeOrPredicate(n.type)
+    }
+    if (jsdoc) return assert.equal((n.type ?? close).end, n.end, text)
     if (!member) return assert.equal(n.type.end, n.end, text)
     memberTerminator(n, (n.type ?? close).end)
   }
@@ -1365,6 +1401,14 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       assert.equal(n.postfix, false, text)
       atom('bang', 'jsdoc_non_nullable_type', 'bang')
       visitPrimary(n.type, true)
+    } else if (ts.isJSDocFunctionType(n)) {
+      atom('jsdoc_function', 'jsdoc_function_type', 'signature')
+      const [keyword] = n.getChildren(file)
+      assert.deepEqual([keyword.kind, keyword.pos], [k.FunctionKeyword, n.pos], text)
+      signatureTail(n, keyword.end, 'jsdoc')
+    } else if (ts.isTypeReferenceNode(n) && ts.isIdentifier(n.typeName) && n.typeName.text === 'function') {
+      assert.deepEqual([n.typeName.pos, n.typeName.end, n.typeArguments], [n.pos, n.end, undefined], text)
+      atom('jsdoc_function', 'jsdoc_function_type', 'reference')
     } else if (ts.isImportTypeNode(n)) {
       atom('import', 'import_type', n.isTypeOf ? 'typeof' : 'plain')
       imported(n)
@@ -1407,9 +1451,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       atom('keyword', 'keyword_type', label)
     }
   }
-  if (returnType) {
-    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent) ||
-      signatureMember(node.parent), text)
+  function typeOrPredicate(node) {
     const mask = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
     const named = ts.isTypePredicateNode(node) && !node.assertsModifier && ts.isIdentifier(node.parameterName)
     const active = named ? node.parent.flags & mask : 0
@@ -1424,12 +1466,16 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       range('type_or_predicate.predicate', node.pos, node.end)
       range('type_predicate.name', node.pos, node.end)
       range('identifier_reference.name', name.pos, name.end)
-      visit(type)
-      return expected
+      return visit(type)
     }
     range('type_or_predicate.type', node.pos, node.end)
+    visit(node)
   }
-  visit(node)
+  if (returnType) {
+    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent) ||
+      signatureMember(node.parent), text)
+    typeOrPredicate(node)
+  } else visit(node)
   return expected
 }
 

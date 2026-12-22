@@ -152,9 +152,12 @@ export function projectFull(file, schema, root = file) {
     assert.equal(index, children.length, `${kind} child count`)
     const span = view.span(node)
     if (ts.isJSDocNullableType(node) || ts.isJSDocNonNullableType(node) ||
-        ts.isJSDocAllType(node) || ts.isJSDocUnknownType(node)) {
+        ts.isJSDocAllType(node) || ts.isJSDocUnknownType(node) || ts.isJSDocFunctionType(node) ||
+        ts.isJSDocOptionalType(node) || ts.isJSDocVariadicType(node)) {
       span[0] = view.offset(ts.skipTrivia(file.text, node.pos))
-      if (node.postfix) assert.equal(span[0], fields[0][1].span[0], `${kind} operand start`)
+      if (node.postfix || ts.isJSDocOptionalType(node)) {
+        assert.equal(span[0], fields[0][1].span[0], `${kind} operand start`)
+      }
     }
     return { kind, span, flags: projectFlags(node, view), fields }
   }
