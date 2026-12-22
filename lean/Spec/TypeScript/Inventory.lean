@@ -24,6 +24,7 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | import_clause_check | import_argument | attribute_check
   | ambient_check | ambient_module_check | module_placement | namespace_check
   | angle_list | generic_parameter | tuple_check | type_context | index_check
   | type_operator_check | predicate_check | reserved_type_name
@@ -460,6 +461,12 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .import_clause_check => group 70 .both
+    ["type_default", "defer_default", "defer_named", "type_import", "type_export", "type_alias",
+     "string_export", "declare"]
+  | .import_argument => group 70 .both ["module", "type", "call_type", "arity", "spread"]
+  | .attribute_check => group 70 .both
+    ["string", "count", "key", "mode", "type_only", "value_only", "obsolete"]
   | .ambient_check => group 70 .both
     ["declare", "implementation", "statement", "initializer", "constant", "redundant",
      "assignment"]
