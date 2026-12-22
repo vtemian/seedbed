@@ -2595,6 +2595,17 @@ Requiring the line flag to be false at the selected token broke the proof.
 Subsequent steps use the source and contextual tokens, including arbitrary
 restarts. The runtime still scans on demand.
 
+[FileDriver](specs/FileDriver.antt) constructs a grammatical result at a
+chosen budget given the initial lookahead and an evaluator for statements
+at reachable file positions. Its loop recurses on the remaining byte
+bound. A non-advancing statement reports the issue at its final token.
+Changing that to its initial token failed verification. The driver
+constructs the final scan, EOF and file nodes and resolves pending errors.
+At budget zero, `base` needs only the initial lookahead. `exhausted`
+constructs a statement failure and rules out all child obligations.
+The general statement evaluator and an unconditional sufficient budget
+remain open.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

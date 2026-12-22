@@ -1,0 +1,120 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, [], Ok, Err, None, Some, Option, inl, inr,
+    refl, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, advance, scanned, issue, depth-limit
+from Rattle.seedbed_typescript.specs.Lexeme use Look, found, empty as blank
+from Rattle.seedbed_typescript.specs.LookProof use significant
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point, initial, ending
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.FileRules use Initial, Prefix, empty, snoc, End, File, Pending, Report, Parse
+from Rattle.seedbed_typescript.specs.FileAgreement use exact
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.File use Output
+
+abbrev pub start : List ℕ → Bool → Token → Bool → Parser
+start s tsx t line =
+    record { source = record { now = s }; token = t; end = 0; line = line; error = None;
+        nodes = []; depth = 0; tsx = tsx; no_in = false; generator = false; in_async = false }
+
+pub begin : (cap : ℕ) (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) →
+    Look s 0 t line → Initial cap s tsx (start s tsx t line)
+begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl)
+
+abbrev pub eof : ℕ → Token
+eof n = record { kind = 1; start = n; end = n; code = 0; offset = 0 }
+
+pub at-end : (s : List ℕ) (n : ℕ) → length s ≡ n → Look s n (eof n) false
+at-end s n h = found blank (grind only (h)) (grind only (h))
+
+pub finish : (cap : ℕ) (a p : Parser) → Valid (point p) → p.token.kind ≡ 1 →
+    (b : Parser) × End cap a p b
+finish _ a p cur kind =
+    let look = at-end p.source.now p.token.end (grind only (ending {p = p} cur kind)) in
+    (close (mark a) 308 (close (mark p) 1 (advance p (eof p.token.end) false)),
+        (kind, (significant look, scanned look (grind only (kind))), refl))
+
+abbrev pub Statements : ℕ → Parser → Type 0
+Statements cap a = (p : Parser) → Prefix cap a p → Valid (point p) → p.depth ≡ 0 → ¬ (p.token.kind ≡ 1) →
+    (b : Parser) × (r : Step) × Run cap (statement true p b r)
+
+abbrev pub Answer : ℕ → Parser → Type 0
+Answer cap a = (b : Parser) × (r : Step) × File cap a b r
+
+restored : (cap : ℕ) (p b : Parser) → Run cap (statement true p b (Ok tt)) → b.depth ≡ p.depth
+restored _ _ _ (node d _) = (d.0.4 refl).2
+
+decide : (cap : ℕ) (a p b : Parser) (r : Step) → Prefix cap a p → ¬ (p.token.kind ≡ 1) →
+    Run cap (statement true p b r) →
+    Answer cap a ⊎ (Run cap (statement true p b (Ok tt)) × p.token.start < b.token.start)
+decide _ _ p b (Err e) pre more d = inl (b, Err e, (p, pre, (more, inl d)))
+decide _ _ p b (Ok _) pre more d =
+    let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind in
+    elim progress [
+      | inl lt ↦ inr (d, lt)
+      | inr stuck ↦ inl (b, Err (issue b.token 1128), (p, pre, (more, inr ((more, d), stuck, refl))))
+    ]
+
+pub loop : (n cap : ℕ) (a p : Parser) → Statements cap a →
+    Prefix cap a p → Valid (point p) → p.depth ≡ 0 → length p.source.now < p.token.start + n → Answer cap a
+loop zero _ _ _ _ _ cur _ bound = absurd (grind only (bound, cur.1, cur.2))
+loop (suc n) cap a p evaluate pre cur depth bound =
+    let cases : (p.token.kind ≡ 1) ⊎ ¬ (p.token.kind ≡ 1) = grind in
+    elim cases [
+      | inl eof-token ↦
+          let done = finish cap a p cur eof-token in
+          (done.0, Ok tt, (p, pre, done.1))
+      | inr more ↦
+          let result = evaluate p pre cur depth more in
+          let b = result.0 in
+          elim (decide cap a p b result.1 pre more result.2) [
+            | inl answer ↦ answer
+            | inr success ↦
+                let moved = (run success.0).1 cur in
+                loop n cap a b evaluate (snoc pre (more, success.0) success.1) moved.0
+                    (grind only (depth, restored cap p b success.0)) (grind only (success.1, moved.1, bound))
+          ]
+    ]
+
+pub file : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
+    Initial cap s tsx a → Statements cap a → Answer cap a
+file cap s tsx a origin evaluate =
+    loop (suc (length s)) cap a a evaluate empty
+        (initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin) origin.5 (grind only (origin.0))
+
+choose : (cap : ℕ) (b : Parser) (r : Step) (p : Option Diagnostic) →
+    Pending cap b r ≡ p → (out : Output) × Report cap b r out
+choose _ _ _ (Some e) eq = (Err e, grind only (eq))
+choose _ b (Ok _) None eq = (Ok b.nodes, grind only (eq))
+choose _ _ (Err e) None eq = (Err e, grind only (eq))
+
+pub report : (cap : ℕ) (b : Parser) (r : Step) → (out : Output) × Report cap b r out
+report cap b r = choose cap b r (Pending cap b r) refl
+
+pub parse : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
+    Initial cap s tsx a → Statements cap a → (out : Output) × Exact (Parse cap) s tsx out
+parse cap s tsx a origin evaluate =
+    let done = file cap s tsx a origin evaluate in
+    let result = report cap done.0 done.1 in
+    (result.0, exact cap (a, done.0, done.1, origin, done.2, result.1))
+
+pub exhausted : (cap : ℕ) (file : Bool) (p : Parser) → cap ≤ p.depth →
+    Run cap (statement file p p (Err (depth-limit p)))
+exhausted cap file p h =
+    let blocked : ¬ (p.depth < cap) = grind only (h) in
+    node (((λ _. (refl, refl), λ lt. absurd (blocked lt), λ lt. absurd (blocked lt),
+                λ lt. absurd (blocked lt)),
+            (refl, refl, grind, (λ _. refl, grind, λ lt. absurd (grind only (lt))), λ _ _ _. refl),
+            λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt), λ eq. absurd (grind only (eq))),
+        (λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt),
+            λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt)),
+        λ lt. absurd (blocked lt))
+        (λ _ child. absurd (blocked child.0))
+
+pub base : (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) → Look s 0 t line →
+    (out : Output) × Exact (Parse 0) s tsx out
+base s tsx t line look =
+    parse 0 s tsx (start s tsx t line) (begin 0 s tsx t line look)
+        (λ p _ _ _ _. (p, Err (depth-limit p), exhausted 0 true p (grind)))
