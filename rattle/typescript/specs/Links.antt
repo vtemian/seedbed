@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.MethodRules 256 use MethodCalls, FunctionCalls
 pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use ModuleCalls
 pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use Body, Declined, Assignment
 pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ControlCalls, ProtectedCalls, HandledCalls, HandlerCalls, CasesCalls
@@ -214,28 +215,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub MethodCalls : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
-    methods.Method m k async gen obj exported a b r → Calls
-MethodCalls {a = a} (methods.generic-error {b} {e} _) = one (type-parameters true a b (Err e))
-MethodCalls {async} {gen} {a = a} (methods.parameter-error {q} {b} {e} _ _) =
-    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (context async gen q) b (Err e)))
-MethodCalls {async} {gen} {exported} {a} (methods.return-error {b} {e} h) =
-    MethodHeader async gen exported a b (Err e) h
-MethodCalls {async} {gen} {exported} {a} (methods.block-error {x} {b} {e} h _ _) =
-    both (MethodHeader async gen exported a x (Ok tt) h) (one (block (context async gen x) b (Err e)))
-MethodCalls {async} {gen} {exported} {a} (methods.missing {x} h _ _ _) =
-    MethodHeader async gen exported a x (Ok tt) h
-MethodCalls {async} {gen} {exported} {a} (methods.complete {x} {y} h _ _ _) =
-    both (MethodHeader async gen exported a x (Ok tt) h)
-        (guarded x.token.kind 19 (λ _. one (block (context async gen x) y (Ok tt))))
-
-abbrev pub FunctionCalls : {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
-    methods.Function m expr async def exported a b r → Calls
-FunctionCalls (methods.missing-keyword _) = empty
-FunctionCalls (methods.invalid-name _ _ _ _) = empty
-FunctionCalls {m} {expr} {async} {exported} (methods.function {gen} {q} {b} {r} _ _ _) =
-    one (method m (cond expr 219 263) async gen false exported q b r)
 
 abbrev PropertyStartCalls : {a : Parser} {async : Bool} {kind : ℕ} {p : Parser} →
     methods.Prefix a async kind p → Calls

@@ -87,6 +87,7 @@ pub mod HeaderRules
 pub mod Signatures
 pub mod VariableRules
 pub mod Declarations
+pub mod MethodRules
 pub mod Methods
 pub mod LoopRules
 pub mod Loops
@@ -238,4 +239,5 @@ pub mod StatementReplay
 pub mod FlowReplay
 pub mod AssignmentReplay
 pub mod NamespaceReplay
+pub mod MethodReplay
 pub mod Induction

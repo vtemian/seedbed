@@ -741,6 +741,10 @@ required calls failed verification.
 ambient module endings and statement bodies, including rejection after a prefix.
 Removing the recursive call after a dot failed verification.
 
+[MethodReplay](specs/MethodReplay.antt) connects function and method headers
+to bodies, overload endings and errors. A method requires a block derivation
+only at an opening brace. Making that call unconditional failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
