@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.Functional use Fixed
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.FunctionProbeProof 256 as probe
-use Rattle.seedbed_typescript.specs.CallableProof as callables
+use Rattle.seedbed_typescript.specs.CallableProof 256 as callables
 
 bound : (mode flag : Bool) {a q b : Parser} {r : Step} → (h : Bound BaseSyntax flag a q) →
     ((g : Goal) → Need (TypeHeadCalls h.1) g → Evidence mode g) →

@@ -1,16 +1,17 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
+mod CallableProof (cap : ℕ) where
 from Prim.Native.Nat use ◌-◌
-from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Take, mark, close
-from Rattle.seedbed_typescript.specs.Types use Constructor
-from Rattle.seedbed_typescript.specs.Signatures use Callable, CallableHead, CallableGenerics, CallableParameters
-from Rattle.seedbed_typescript.specs.Links use
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.CallableRules cap use Callable, CallableHead, CallableGenerics, CallableParameters
+from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, type-parameters, parameters, CallableHeadCalls, CallableGenericCalls, CallableParamCalls, CallableCalls
-from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
-use Rattle.seedbed_typescript.specs.Signatures as forms
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.CallableRules cap as forms
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
-use Rattle.seedbed_typescript.specs.FunctionProbeProof 256 as probe
-use Rattle.seedbed_typescript.specs.ReturnProof as returns
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.ReturnProof cap as returns
 
 abbrev Result : Bool → Parser → Clause
 Result ctor a mode y b r = (z : Parser) × returns.Result mode y z r ×

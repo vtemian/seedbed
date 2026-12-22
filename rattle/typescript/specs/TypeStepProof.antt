@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.TypeOperandProof use Basic
 use Rattle.seedbed_typescript.specs.TypeOperandProof as operands
 use Rattle.seedbed_typescript.specs.FunctionProbeProof 256 as probe
 use Rattle.seedbed_typescript.specs.UnionProof 256 as unions
-use Rattle.seedbed_typescript.specs.CallableProof as callables
+use Rattle.seedbed_typescript.specs.CallableProof 256 as callables
 use Rattle.seedbed_typescript.specs.Movement as move
 
 abbrev pub Raw : Phase → Parser → Parser → Step → Type 0

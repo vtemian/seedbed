@@ -16,7 +16,7 @@ use Rattle.seedbed_typescript.specs.HandlerProof 256 as handlers
 use Rattle.seedbed_typescript.specs.BindingProof 256 as bindings
 use Rattle.seedbed_typescript.specs.VariableProof 256 as variables
 use Rattle.seedbed_typescript.specs.VariableListProof 256 as lists
-use Rattle.seedbed_typescript.specs.ReturnProof as returns
+use Rattle.seedbed_typescript.specs.ReturnProof 256 as returns
 use Rattle.seedbed_typescript.specs.ArgumentProof as arguments
 use Rattle.seedbed_typescript.specs.ProbeProof 256 as probes
 use Rattle.seedbed_typescript.specs.InfixProof 256 as infixes
