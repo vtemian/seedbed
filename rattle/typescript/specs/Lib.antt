@@ -516,6 +516,7 @@ pub mod NestedFields
 pub mod ConstructorText
 pub mod ConstructorName
 pub mod LoopPath
+pub mod SimpleFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

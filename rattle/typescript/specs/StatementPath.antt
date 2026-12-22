@@ -10,6 +10,7 @@ from Rattle.seedbed_typescript.specs.StatementDispatch 256 use Conditional
 from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
 from Rattle.seedbed_typescript.specs.FlowFields use Arm
 from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
+use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
 
 pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
     last : {v : View} → Select k first stop kids (add v k first stop kids)
@@ -57,6 +58,8 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
         Direct (add nil k first stop kids) rows → Reach v k first stop kids
     loop : {code a b k first stop : ℕ} {pre kids : View} →
         Reach v code a b (add pre k first stop kids) → Loop code → Reach v k first stop kids
+    label : {a b k first stop : ℕ} {pre kids : View} →
+        Reach v 257 a b (add pre k first stop kids) → Reach v k first stop kids
 
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
@@ -71,7 +74,10 @@ child : {cap : ℕ} {s : List ℕ} {k first stop : ℕ} {kids : View} →
 child {cap} {s} {k} {first} {stop} {kids} d =
     let test : Simple cap k ⊎ ¬ (Simple cap k) = grind in
     let fields : (n : ℕ) × Fields n s d.0 k first stop kids = elim test [
-      | inl other ↦ (cap, grind only (other))
+      | inl other ↦
+          let run = d.3.6 (grind only (d.3.3, other)) in
+          let shape = simple-fields.resolve cap run in
+          (cap, grind only (other, d.3.3, shape))
       | inr active ↦ read (grind only (d.3.3, d.3.5 (grind only (d.3.3, active))))
     ] in
     (d.0, fields.0, grind only (d.3.3, d.3.2), grind only (d.3.3, d.3.4), fields.1)
@@ -88,6 +94,9 @@ follow rows (arm parent flow valid path) =
 follow rows (loop parent kind) =
     let d = follow rows parent in
     child {cap = d.1} (d.4.2 kind)
+follow rows (label parent) =
+    let d = follow rows parent in
+    child {cap = d.1} (simple-fields.tail d.1 (d.4.3 (inr refl)))
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

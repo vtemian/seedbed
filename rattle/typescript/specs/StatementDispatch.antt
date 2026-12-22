@@ -19,6 +19,8 @@ use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
 use Rattle.seedbed_typescript.specs.FlowFields cap as flows
 from Rattle.seedbed_typescript.specs.LoopDispatch use Loop, dispatch as iteration
 use Rattle.seedbed_typescript.specs.LoopPath cap as loops
+use Rattle.seedbed_typescript.specs.BodyOrigin cap as origin
+use Rattle.seedbed_typescript.specs.SimpleFields cap as simple-fields
 
 abbrev pub Conditional : ℕ → Type 0
 Conditional k = (246 ≤ k × k ≤ 248) ⊎ (k ≡ 255)
@@ -49,7 +51,8 @@ abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
 Fields s i k start stop kids =
     (k ≡ 242 → (first end : ℕ) × Observed s i start first 19 × Body s first kids end × Token s end 20 stop) ×
     (Conditional k → flows.Shape s k kids) ×
-    (Loop k → loops.Last s kids)
+    (Loop k → loops.Last s kids) ×
+    (origin.Simple k → simple-fields.Shape s start stop k kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -70,4 +73,7 @@ resolve file a b k kids actual cur output =
         grind only (eq, v.2),
      λ h.
         let d = iteration cap file a b actual (grind only (same, h)) in
-        loops.derive (enter a) (enter b) k kids d.1 cur output)
+        loops.derive (enter a) (enter b) k kids d.1 cur output,
+     λ h.
+        let d = origin.dispatch file a b actual (grind only (same, h)) in
+        simple-fields.resolve {i = a.end} (enter a, enter b, refl, refl, refl, refl, d, cur.1, output))
