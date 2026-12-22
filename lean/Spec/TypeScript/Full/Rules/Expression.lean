@@ -66,7 +66,8 @@ def assignmentFallback : Body .assignment_expression Node :=
         (.seq (.ref .assignment_operator) (.cut (.ref .assignment_expression)))))
 
 def assignmentExpression : Body .assignment_expression Node :=
-  .choice (.tag ⟨"yield", by decide⟩ (.ref .yield_expression)) assignmentFallback
+  .choice (.tag ⟨"yield", by decide⟩ (.ref .yield_expression))
+    (.choice (.tag ⟨"arrow", by decide⟩ (.ref .arrow_function)) assignmentFallback)
 
 def expression : Body .expression Node :=
   .within .expression (binaryLevel ⟨"assignment", by decide⟩ (.ref .assignment_expression)

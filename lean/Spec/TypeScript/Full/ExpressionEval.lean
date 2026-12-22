@@ -71,13 +71,25 @@ theorem assignment_hit (hit :
     (∃ inner, run grammar src d .yield_expression ctx pos = .hit value stop inner ∧
       tr = { inner with marks := ⟨.assignment_expression, "yield", pos, stop⟩ :: inner.marks }) ∨
     (run grammar src d .yield_expression ctx pos = .fail .miss ∧
-      eval src (run grammar src d) ctx pos assignmentFallback = .hit value stop tr) := by
+      ((∃ inner, run grammar src d .arrow_function ctx pos = .hit value stop inner ∧
+        tr = { inner with marks := ⟨.assignment_expression, "arrow", pos, stop⟩ :: inner.marks }) ∨
+      (run grammar src d .arrow_function ctx pos = .fail .miss ∧
+        eval src (run grammar src d) ctx pos assignmentFallback = .hit value stop tr))) := by
   change eval src (run grammar src d) ctx pos assignmentExpression = _ at hit
   rw [assignmentExpression, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref] at hit
   cases hy : run grammar src d .yield_expression ctx pos with
   | fail reason =>
     cases reason <;> simp [hy, markReply, choiceReply] at hit
-    exact .inr ⟨rfl, hit⟩
+    refine .inr ⟨rfl, ?_⟩
+    rw [eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref] at hit
+    cases ha : run grammar src d .arrow_function ctx pos with
+    | fail why =>
+      cases why <;> simp [ha, markReply, choiceReply] at hit
+      exact .inr ⟨rfl, hit⟩
+    | hit a p inner =>
+      simp [ha, markReply, choiceReply] at hit
+      obtain ⟨rfl, rfl, rfl⟩ := hit
+      exact .inl ⟨inner, rfl, rfl⟩
   | hit y q inner =>
     simp [hy, markReply, choiceReply] at hit
     obtain ⟨rfl, rfl, rfl⟩ := hit

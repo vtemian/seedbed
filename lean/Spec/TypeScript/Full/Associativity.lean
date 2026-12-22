@@ -18,14 +18,20 @@ inductive AssignmentChain (src : Source) (ctx : Context) (stop : Nat) :
   | yielded {d pos inner} {value : Node} :
       run grammar src d .yield_expression ctx pos = .hit value stop inner →
       AssignmentChain src ctx stop (d + 1) pos [] value
+  | arrow {d pos inner} {value : Node} :
+      run grammar src d .yield_expression ctx pos = .fail .miss →
+      run grammar src d .arrow_function ctx pos = .hit value stop inner →
+      AssignmentChain src ctx stop (d + 1) pos [] value
   | last {d pos first} {value : Node} :
       run grammar src (d + 1) .yield_expression ctx pos = .fail .miss →
+      run grammar src (d + 1) .arrow_function ctx pos = .fail .miss →
       run grammar src d .logical_or ctx pos = .hit value stop first →
       eval src (run grammar src d) ctx stop (tok (r := .conditional_expression) .question) = .fail .miss →
       (value.kind.isLeftHandSide = false ∨ run grammar src (d + 1) .assignment_operator ctx stop = .fail .miss) →
       AssignmentChain src ctx stop (d + 2) pos [] value
   | assign {d pos q p first middle op parts last} {head : Node} :
       run grammar src d .yield_expression ctx pos = .fail .miss →
+      run grammar src d .arrow_function ctx pos = .fail .miss →
       run grammar src d .conditional_expression ctx pos = .hit head q first →
       head.kind.isLeftHandSide = true →
       run grammar src d .assignment_operator ctx q = .hit op p middle →
@@ -33,6 +39,7 @@ inductive AssignmentChain (src : Source) (ctx : Context) (stop : Nat) :
       AssignmentChain src ctx stop (d + 1) pos (.assign head op :: parts) last
   | ternary {d pos p q j k t1 t2 t3 t4 head question yes colon parts last} :
       run grammar src (d + 1) .yield_expression ctx pos = .fail .miss →
+      run grammar src (d + 1) .arrow_function ctx pos = .fail .miss →
       run grammar src d .logical_or ctx pos = .hit head p t1 →
       eval src (run grammar src d) ctx p (tok (r := .conditional_expression) .question) = .hit question q t2 →
       run grammar src d .assignment_expression (ctx.enter .conditionalTrue) q = .hit yes j t3 →
@@ -49,8 +56,10 @@ theorem assignment_foldr {src : Source} {ctx : Context} {pos stop d : Nat} {tr :
     cases d with
     | zero => cases hit
     | succ d =>
-      rcases assignment_hit hit with ⟨_, hy, _⟩ | ⟨miss, fallback⟩
+      rcases assignment_hit hit with ⟨_, hy, _⟩ | ⟨miss, rest⟩
       · exact ⟨[], value, .yielded hy, rfl⟩
+      rcases rest with ⟨_, ha, _⟩ | ⟨noArrow, fallback⟩
+      · exact ⟨[], value, .arrow miss ha, rfl⟩
       rcases assignmentFallback_hit fallback with ⟨_, hc, endOp⟩ |
         ⟨head, op, right, _, _, _, _, _, hh, ok, ho, hr, rfl⟩
       · cases d with
@@ -58,11 +67,11 @@ theorem assignment_foldr {src : Source} {ctx : Context} {pos stop d : Nat} {tr :
         | succ d =>
           rcases conditional_hit hc with ⟨_, base, endQuestion⟩ |
             ⟨head, question, yes, colon, no, _, _, _, _, _, _, _, _, _, hh, hq, hy, hcolon, hn, rfl⟩
-          · exact ⟨[], value, .last miss base endQuestion endOp, rfl⟩
+          · exact ⟨[], value, .last miss noArrow base endQuestion endOp, rfl⟩
           · obtain ⟨parts, last, chain, rfl⟩ := ih d (Nat.lt_succ_of_lt (Nat.lt_succ_self _)) hn
-            exact ⟨_, last, .ternary miss hh hq hy hcolon chain, rfl⟩
+            exact ⟨_, last, .ternary miss noArrow hh hq hy hcolon chain, rfl⟩
       · obtain ⟨parts, last, chain, rfl⟩ := ih d (Nat.lt_succ_self _) hr
-        exact ⟨_, last, .assign miss hh ok ho chain, rfl⟩
+        exact ⟨_, last, .assign miss noArrow hh ok ho chain, rfl⟩
 
 variable {src : Source} {ctx : Context} {pos stop d : Nat}
 

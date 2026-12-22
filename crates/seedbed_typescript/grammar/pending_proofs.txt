@@ -137,6 +137,7 @@ for_statement.in
 for_statement.of
 full/annotation.colon
 full/arrow_function.generic
+full/assignment_expression.arrow
 full/assignment_expression.conditional
 full/concise_body.expression
 full/conditional_expression.binary
