@@ -18,22 +18,25 @@ private def Kind.thisContainer (k : Kind) : Bool :=
   k.jumpBoundary || [Kind.moduleDeclaration, .propertyDeclaration, .propertySignature,
     .methodSignature, .callSignature, .constructSignature, .indexSignature, .enumDeclaration].contains k
 
-private def topLevelPath : List Ancestor → Bool
-  | [] => true
-  | a :: rest =>
-    match a.parent.kind, rest with
-    | .computedPropertyName, _ :: _ :: tail => topLevelPath tail
-    | .decorator, p :: m :: tail =>
-      if p.parent.kind == .parameter && m.parent.kind.callable then topLevelPath tail
-      else if p.parent.kind.thisContainer then topLevelPath (m :: tail)
-      else topLevelPath rest
-    | _, _ => !a.parent.kind.thisContainer && topLevelPath rest
+private def skipContainers (k : Kind) (path : List Ancestor) : Nat :=
+  match k, path with
+  | .computedPropertyName, _ => 2
+  | .decorator, p :: m :: _ =>
+    if p.parent.kind == .parameter && m.parent.kind.callable then 2
+    else if p.parent.kind.thisContainer then 1 else 0
+  | _, _ => 0
+
+private def topLevelPath : Nat → List Ancestor → Bool
+  | _, [] => true
+  | skip + 1, _ :: rest => topLevelPath skip rest
+  | 0, a :: rest =>
+    !a.parent.kind.thisContainer && topLevelPath (skipContainers a.parent.kind rest) rest
 
 def Visit.topLevel (v : Visit) : Bool :=
   match v.path with
   | a :: rest =>
     if a.role == "name" && (a.parent.kind == .functionDeclaration || a.parent.kind == .classDeclaration)
-    then topLevelPath rest else topLevelPath v.path
+    then topLevelPath 0 rest else topLevelPath 0 v.path
   | [] => true
 
 private def contextualName (future : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
