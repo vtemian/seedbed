@@ -920,6 +920,13 @@ at every index below the table length. AnTT evaluates each comparison
 over all 256 bytes. The extracted postconditions supply the other half
 of each proof, including the actual returned Boolean.
 
+`linked/RadixDigits.antt` and `linked/NumberGroups.antt` compare
+`scan_radix` and `scan_groups` with the extracted loops in binary,
+octal, decimal and hexadecimal. The proof covers every starting
+position through EOF. An underscore extends a group only when the
+next byte is a digit in that base. Otherwise both versions of
+`scan_groups` report `UnexpectedByte` at the underscore.
+
 `linked/ByteCases.antt` handles functions with a single byte input by
 checking the extracted computation directly. For each of the 256 byte
 values, `tools/native_bytes.py` supplies a candidate result. AnTT checks

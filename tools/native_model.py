@@ -816,6 +816,15 @@ def byte_tests(target):
           module, "Radix", "radix_model", (), ("radix", "byte"))
 
 
+def number_groups(target):
+    args = ("source.now", "start", "radix")
+    paths(target, "lexer/number", "scan_radix", "fn scan_radix(source: &[u8], start: usize, radix: Radix) -> usize",
+          "RadixDigits", "Scan", "scan_radix_model", (), args)
+    paths(target, "lexer/number", "scan_groups",
+          "fn scan_groups(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexError>",
+          "NumberGroups", "Scan", "scan_groups_model", ("-then-not-in_radix",), args)
+
+
 def xid_selection(target):
     for role in ("start", "continue"):
         function = f"xid_{role}"
@@ -2393,7 +2402,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2509,6 +2518,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_file.pass_parse(target, paths)
     native_check.checked_pass(target, paths)
     byte_tests(target)
+    number_groups(target)
     native_bytes.attach(target, paths)
     native_bytes.operators(target, paths)
     utf8_bytes(target)

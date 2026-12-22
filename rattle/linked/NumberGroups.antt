@@ -1,0 +1,136 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Cases use ex_recᵖ
+from ml.Base.Data use Bool, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, Andᵖ, Existsᵖ, ∧ᵖ_left, ∧ᵖ_right
+from ml.Base.Iter use Coded→set
+from ml.Base.Nat use Nat-add, Nat-beq
+from ml.Base.NatLaws use Nat-beq_native, ble_of_le
+from ml.Init.Prelude use List-nil-con as nil, List-cons-con as cons, Nat-le_of_ble-eq_true, Nat-Leᵖ,
+    Except-ok-con as ok, Except-error-con as bad, ite, inst_decidable_eq_bool
+from ml.Proofs.Lexical.Bridge use spec_end
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.NumberModel use Proofs-Lexical-Model-run as run
+from ml.Proofs.Lexical.NumberScan use radix_pred, radix_pred-zero, radix_pred_underscore, run-cons_pos, run_underscore, run-zero,
+    groups_result, scan-groups-eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use scan-groups
+from ml.SeedbedPython.Types use LexError, LexError-unexpected_byte-con, Radix
+from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code,
+    Spec-LexError-unexpected_byte-con as unexpected
+from Rattle.seedbed_python.types use lexer-number-Radix as Tag, UnexpectedByte
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Blanks use Native, view, observe, agree
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use byte_code, project_bytes as bytes
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Numbers use GroupPrefix, Groups, digit
+from Rattle.seedbed_python.specs.Projection use lexer-number-Radix as tag
+from Rattle.seedbed_python.specs.RadixDigits use classify
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use both
+from Rattle.seedbed_python.specs.Spelling use Bytes as Text, suffix, sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code
+from RattleGenerated.Prelude use List, Ok, Err, cond, eqb, ◌∷◌, ◌&&◌, inl, inr
+from native.List use get_or
+from native.Nat use suc-add
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Stop : List ℕ → Tag → ℕ → ℕ → Type 0
+Stop xs t i n = GroupPrefix xs t i n × ((eqb (get_or xs n 0) 95 && digit t (get_or xs (n + 1) 0)) ≡ false)
+
+abbrev answer : List ℕ → ℕ → Status
+answer xs n = cond (eqb (get_or xs n 0) 95) (bad (unexpected n)) (ok n)
+
+ending : (b : Bool) (n : ℕ) → observe (cond b (bad (unexpected n)) (ok n)) ≡ cond b (Err (UnexpectedByte n)) (Ok n)
+ending true n = refl
+ending false n = refl
+
+summary : (xs : List ℕ) (t : Tag) (i : ℕ) (v : Native) → Groups xs t i v →
+    (n : ℕ) × Stop xs t i n × (v ≡ observe (answer xs n))
+summary xs t i (Ok n) h =
+    (n, (h.0, grind only h.1), (grind only h.1) ∙ sym (ending (eqb (get_or xs n 0) 95) n))
+summary xs t i (Err e) h =
+    (h.0, (h.1, grind only h.3), (grind only (h.2, h.4)) ∙ sym (ending (eqb (get_or xs h.0 0) 95) h.0))
+
+tail : (x : ℕ) (xs : List ℕ) (t : Tag) (i j n : ℕ) → i ≤ suc j → j ≤ n →
+    Stop (x ∷ xs) t i (suc n) → Stop xs t j n
+tail x xs t i j n start small h =
+    let next = λ (k : ℕ). ap (λ p. digit t (get_or (x ∷ xs) p 0)) (suc-add k 1) in
+    ((small, grind only h.0.1, λ inside. h.0.2 (grind only inside),
+      λ k l u. elim (h.0.3 (suc k) (grind only (start, l)) (grind only u)) [
+        | inl a ↦ inl a
+        | inr b ↦ inr (b.0, grind only b.1, sym (next k) ∙ b.2)
+      ]), sym (ap (λ b. eqb (get_or xs n 0) 95 && b) (next n)) ∙ h.1)
+
+separator : (xs : Text) (r : Radix) → digit (tag r) (get_or (bytes xs) 0 0) ≡ true →
+    run (radix_pred r) (cons 95 xs) ≡ Nat-add (run (radix_pred r) xs) 1
+separator nil r h = absurd (grind only (h, classify r 0, radix_pred-zero r))
+separator (cons y ys) r h =
+    run_underscore (radix_pred r) y ys (radix_pred_underscore r) (sym (classify r y) ∙ h)
+
+abbrev width : Text → Radix → ℕ → ℕ
+width xs r i = run (radix_pred r) (suffix xs i)
+
+stop : (xs : Text) (r : Radix) (i n : ℕ) → Stop (bytes xs) (tag r) i n → n ≡ i + width xs r i
+stop nil r zero n h = grind only h.0.1
+stop nil r (suc i) n h = absurd (grind only (h.0.0, h.0.1))
+stop (cons x xs) r zero zero h =
+    let next = classify r (get_or (bytes xs) 0 0) ∙ ap (radix_pred r) (read xs 0) in
+    let eq = run-zero (radix_pred r) x xs (sym (classify r x) ∙ h.0.2 (grind))
+        (sym (both (sym (Nat-beq_native x 95)) next) ∙ h.1) in
+    grind only eq
+stop (cons x xs) r zero (suc n) h =
+    let next = stop xs r 0 n (tail x (bytes xs) (tag r) 0 0 n (grind) (grind) h) in
+    let eq : run (radix_pred r) (cons x xs) ≡ Nat-add (run (radix_pred r) xs) 1 =
+        elim (h.0.3 0 (grind) (grind)) [
+          | inl d ↦ run-cons_pos (radix_pred r) x xs (sym (classify r x) ∙ d)
+          | inr b ↦ ap (λ c. run (radix_pred r) (cons c xs)) b.0 ∙ separator xs r b.2
+        ] in
+    grind only (next, eq, sum (run (radix_pred r) xs) 1)
+stop (cons x xs) r (suc i) zero h = absurd (grind only h.0.0)
+stop (cons x xs) r (suc i) (suc n) h =
+    let next = stop xs r i n (tail x (bytes xs) (tag r) (suc i) i n (grind) (grind only h.0.0) h) in
+    grind only next
+
+select : (b : Bool) (e : Count) → cond b (bad (unexpected (count e))) (ok (count e)) ≡
+    spec_end (ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (failure (LexError-unexpected_byte-con e)) (success e))
+select true e = refl
+select false e = refl
+
+result : (s : Text) (e : Count) → answer (bytes s) (count e) ≡ spec_end (groups_result s e)
+result s e =
+    let n = count e in
+    let a = get_or (bytes s) n 0 in
+    let u = sym (Nat-beq_native a 95) ∙ ap (λ x. Nat-beq x 95) (read s n) in
+    ap (λ b. cond b (bad (unexpected n)) (ok n)) u ∙ select _ e
+
+abbrev pub Scan : List ℕ → ℕ → Tag → Native → Type 0
+Scan xs i t v = (src : Bytes) (p : Count) (r : Radix) → xs ≡ source src → i ≡ count p → t ≡ tag r →
+    Returns (code index_code) view (scan-groups src p r) v
+
+pub scan_groups_model : (xs : List ℕ) (i : ℕ) (t : Tag) (v : Native) → Groups xs t i v → Scan xs i t v
+scan_groups_model xs i t v h src p r same pos kind =
+    let s = spec_src src in
+    let k = count p in
+    let z = summary (source src) (tag r) k v (subst (λ P. P) (λ j. Groups (same j) (kind j) (pos j) v) h) in
+    let len = size (λ n. n) s ∙ spec_src-length src in
+    let m = Slice-length ⦃cα = byte_code⦄ src in
+    let room : k ≤ m = grind only (z.1.0.0, z.1.0.1, len) in
+    let bound = Nat-le_of_ble-eq_true k m (ble_of_le room) in
+    let end = Nat-add k (width s r k) in
+    let reached = stop s r k z.0 z.1 ∙ sym (sum k (width s r k)) in
+    let T = Returned Count LexError in
+    let Q = λ (a : T) (e : Count). Andᵖ (Eqᵖ ℕ (count e) end)
+        (Andᵖ (Nat-Leᵖ (count e) m) (Eqᵖ T a (groups_result s e))) in
+    let a = complete (code index_code) (scan-groups src p r) (λ y. Existsᵖ Count (Q y)) (scan-groups-eq src p r bound) in
+    let u = answer (bytes s) z.0 in
+    let eq = ex_recᵖ Count (Q a.0) (u ≡ spec_end a.0) (Coded→set status_code u (spec_end a.0)) a.2 (λ e good.
+        let at = ≡ᵖ_elim ℕ ℕ_coded (count e) end (∧ᵖ_left _ _ good) in
+        let yes = ≡ᵖ_elim T (code index_code) a.0 (groups_result s e) (∧ᵖ_right _ _ (∧ᵖ_right _ _ good)) in
+        ap (answer (bytes s)) (reached ∙ sym at) ∙ result s e ∙ ap spec_end (sym yes)) in
+    (a.0, a.1, z.2 ∙ ap observe eq ∙ agree a.0)

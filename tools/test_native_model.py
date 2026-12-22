@@ -390,6 +390,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("slash_no_default_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con", last)
         self.assertIn("slash_no_default_then.ensures.model model.Follow-colon-con", last)
 
+    def test_grouped_digits_cover_each_radix_and_the_failed_separator(self):
+        source = self.root / "src/lexer/number.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/number.rt").read_text()
+        source.write_text(original)
+        native_model.number_groups(self.root)
+        linked = source.read_text()
+        self.assertIn("ensures model { radixdigits.Scan source.now start radix result }", linked)
+        self.assertIn("ensures model { numbergroups.Scan source.now start radix result }", linked)
+        self.assertIn("ensures groups { numbers.Groups source.now radix start result }", linked)
+        proof = self.lib.read_text()
+        self.assertIn("scan_radix-returns-clause-model known = scan_radix_model", proof)
+        for suffix in ("-then-not-in_radix", ""):
+            self.assertIn(f"scan_groups-returns{suffix}-clause-model known = scan_groups_model", proof)
+        self.assertEqual(port_runtime.erase("lexer/number", original).split(),
+                         port_runtime.erase("lexer/number", linked).split())
+
     def test_binary_operator_checks_each_precedence_level_and_retains_the_bound(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()

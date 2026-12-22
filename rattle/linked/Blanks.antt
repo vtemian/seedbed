@@ -54,7 +54,7 @@ abbrev pub observe : Status → Native
 observe (ok n) = Ok n
 observe (bad e) = Err (native_error e)
 
-agree : (v : Returned Count model.LexError) → observe (spec_end v) ≡ view v
+pub agree : (v : Returned Count model.LexError) → observe (spec_end v) ≡ view v
 agree (success n) = refl
 agree (failure e) = ap Err (error e)
 
