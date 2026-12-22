@@ -362,6 +362,8 @@ pub mod WordDriver
 pub mod NameDriver
 pub mod DigitDriver
 pub mod DecimalDriver
+pub mod NumericTail
+pub mod NumberDriver
 pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure

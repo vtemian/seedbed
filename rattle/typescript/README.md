@@ -2645,6 +2645,15 @@ the braced escape proof. [NameDriver](specs/NameDriver.antt) constructs the
 unique name token at any in-range start, including private names and the
 invalid-character fallback.
 
+The [digit](specs/DigitDriver.antt) and [decimal](specs/DecimalDriver.antt)
+constructions track the first separator or exponent error. Moving the
+repeated separator offset one byte earlier failed verification.
+[NumericTail](specs/NumericTail.antt) uses the name and escape results to
+decide the identifier and single-unit suffix cases. [NumberDriver](specs/NumberDriver.antt)
+constructs the unique numeric result for any in-range start and proves
+the extra radix and legacy constraints used by the scanner. Exchanging
+the token kinds for ordinary numbers and BigInts failed verification.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

@@ -1,0 +1,90 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl, eqb, cond,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use start_char
+from Rattle.seedbed_typescript.specs.Numbers use Single, Follower, Suffix
+from Rattle.seedbed_typescript.specs.WordDriver use slash
+use Rattle.seedbed_typescript.specs.EscapeDriver as escape
+use Rattle.seedbed_typescript.specs.NameDriver as names
+
+pub single : (s : List ℕ) (start stop : ℕ) → start < stop → stop ≤ length s →
+    (b : Bool) × Single s start stop b
+single s start stop lo hi =
+    let cases : (stop ≡ start + 1) ⊎ ¬ (stop ≡ start + 1) = grind in
+    elim cases [
+      | inl short ↦ (true, (λ _. refl, λ bad. absurd (bad short)))
+      | inr long ↦
+          let r = slash s (start + 1) stop (grind only (lo)) in
+          let j = r.0 in
+          let end : (j ≡ stop) ⊎ (j < stop) = grind only (r.2) in
+          elim end [
+            | inl done ↦ (false, (λ bad. absurd (long bad), λ _.
+                (j, r.1, r.2, λ _. refl, λ lt. absurd (grind only (done, lt)))))
+            | inr lt ↦
+                let e = escape.total s j (grind only (lt, hi)) in
+                let one = e.2 ≡ 0 × e.0 < 65536 × j + e.1 ≡ stop in
+                let brace = get_or s (j + 2) 0 ≡ 123 in
+                let check : (brace × one) ⊎ ¬ (brace × one) = grind in
+                elim check [
+                  | inl ok ↦ (true, (λ _. refl, λ _.
+                      (j, r.1, r.2, grind only (lt), λ _.
+                          (r.3 lt, λ bad. absurd (bad ok.0), λ _.
+                              (e.0, e.1, e.2, e.3.0, grind only (ok.1))))))
+                  | inr bad ↦ (false, (λ eq. absurd (long eq), λ _.
+                      (j, r.1, r.2, λ _. refl, λ _.
+                          (r.3 lt, λ _. refl, λ h.
+                              (e.0, e.1, e.2, e.3.0, grind only (bad, h))))))
+                ]
+          ]
+    ]
+
+abbrev token : ℕ → ℕ → ℕ → ℕ → ℕ → Token
+token start i kind c p = record { kind = kind; start = start; end = i; code = c; offset = p }
+
+follow : (start i k c p : ℕ) (ident : Bool) → ¬ (c ≡ 2321) →
+    (t : Token) × t.kind ≡ k × t.start ≡ start × Follower i c p ident t × ¬ (t.code ≡ 2321)
+follow start i k c p true safe =
+    (token start i k (cond (eqb c 0) 1351 c) (cond (eqb c 0) i p), refl, refl,
+        (refl, λ _. (refl, refl), λ bad. absurd (grind only (bad))), grind only (safe))
+follow start i k c p false safe =
+    (token start i k c p, refl, refl,
+        (refl, λ bad. absurd (grind only (bad)), λ _. (refl, refl)), safe)
+
+pub total : (s : List ℕ) (start i k : ℕ) (scientific : Bool) (c p : ℕ) →
+    i ≤ length s → ¬ (c ≡ 2321) →
+    (t : Token) × Suffix s start i k scientific c p t × i ≤ t.end × t.end ≤ length s × ¬ (t.code ≡ 2321)
+total s start i k scientific c p room safe =
+    let b = get_or s i 0 in
+    let cases : (b ≡ 110) ⊎ (¬ (b ≡ 110) × b < 128) ⊎ (128 ≤ b) = grind in
+    elim cases [
+      | inl n ↦
+          let x = names.total s i (grind only (n, with_elements)) in
+          let one = single s i x.0.end x.3 x.4 in
+          let check : (one.0 ≡ true) ⊎ (one.0 ≡ false) = grind in
+          elim check [
+            | inl unit ↦
+                (token start x.0.end k (cond scientific 1352 1353) start,
+                    (refl, refl, λ _. (x.0, x.1.0, one.0, one.1, λ _. (refl, refl, refl),
+                        λ bad. absurd (grind only (unit, bad))),
+                        λ bad. absurd (bad n), λ high. absurd (grind only (n, high))),
+                    grind only (x.3), x.4, grind)
+            | inr many ↦
+                let t = follow start i k c p true safe in
+                (t.0, (t.1, t.2, λ _. (x.0, x.1.0, one.0, one.1,
+                    λ bad. absurd (grind only (many, bad)), λ _. t.3),
+                    λ bad. absurd (bad n), λ high. absurd (grind only (n, high))),
+                    grind only (t.3.0), grind only (t.3.0, room), t.4)
+          ]
+      | inr (inl low) ↦
+          let t = follow start i k c p (start_char b) safe in
+          (t.0, (t.1, t.2, λ bad. absurd (low.0 bad), λ _ _. t.3, λ high. absurd (grind only (low.1, high))),
+              grind only (t.3.0), grind only (t.3.0, room), t.4)
+      | inr (inr high) ↦
+          let x = names.total s i (grind only (high, with_elements)) in
+          let t = follow start i k c p (cond (eqb x.0.kind 0) false true) safe in
+          (t.0, (t.1, t.2, λ bad. absurd (grind only (high, bad)), λ _ low. absurd (grind only (high, low)),
+              λ _. (x.0, x.1.0, λ err. grind only (err, t.3), λ name. grind only (name, t.3))),
+              grind only (t.3.0), grind only (t.3.0, room), t.4)
+    ]
