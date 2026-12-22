@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use List, ℕ, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Prim.Native.Nat use zero, suc, ◌*◌, ◌-◌
+from Rattle.seedbed_typescript.specs.Identifier use
+    Lead, Continuation, Decoding, first, next, Scalar, Decoded, ascii, invalid, short, broken, overlong-or-invalid, scalar
+from Rattle.seedbed_typescript.specs.Utf8 use Exact, exact, positive, inside
+
+abbrev pub Result : List ℕ → ℕ → Type 0
+Result s i = (c w : ℕ) × Decoded s i c w
+
+decode : (n : ℕ) (s : List ℕ) (i w min j v : ℕ) →
+    j + n ≡ w → Decoding s i w min j v → Result s i
+decode zero s i w min j v eq d =
+    let full : Decoding s i w min w v = grind only (eq, d) in
+    let valid : (min ≤ v × v ≤ 1114111 × ((v < 55296) ⊎ (57343 < v))) ⊎
+        ((v < min) ⊎ (1114111 < v) ⊎ (55296 ≤ v × v ≤ 57343)) = grind in
+    elim valid [
+      | inl ok ↦ (v, w, scalar full (grind only (ok)))
+      | inr bad ↦ (65533, 1, overlong-or-invalid full (grind only (bad)))
+    ]
+decode (suc n) s i w min j v eq d =
+    let b = get_or s (i + j) 0 in
+    let valid : Continuation b ⊎ ¬ (Continuation b) = grind in
+    let lt : j < w = grind only (eq) in
+    elim valid [
+      | inr bad ↦ (65533, 1, broken d lt bad)
+      | inl ok ↦
+          let u = (v * 64 + b) - 128 in
+          decode n s i w min (j + 1) u (grind only (eq)) (next d lt ok (grind only (ok)))
+    ]
+
+lead : (s : List ℕ) (i w min v : ℕ) → Lead (get_or s i 0) w min v → Result s i
+lead s i w min v head =
+    let room : (i + w ≤ length s) ⊎ (length s < i + w) = grind in
+    elim room [
+      | inr cut ↦ (65533, 1, short head cut)
+      | inl ok ↦ decode (w - 1) s i w min 1 v (grind only (head)) (first head ok)
+    ]
+
+pub read : (s : List ℕ) (i : ℕ) → Result s i
+read s i =
+    let b = get_or s i 0 in
+    let cases : (b < 128) ⊎ (128 ≤ b × ¬ (194 ≤ b × b ≤ 244)) ⊎
+        (194 ≤ b × b ≤ 223) ⊎ (224 ≤ b × b ≤ 239) ⊎ (240 ≤ b × b ≤ 244) = grind in
+    elim cases [
+      | inl small ↦ (b, 1, ascii refl small)
+      | inr (inl bad) ↦ (65533, 1, invalid bad.0 bad.1)
+      | inr (inr (inl two)) ↦ lead s i 2 128 (b - 192) (grind only (two))
+      | inr (inr (inr (inl three))) ↦ lead s i 3 2048 (b - 224) (grind only (three))
+      | inr (inr (inr (inr four))) ↦ lead s i 4 65536 (b - 240) (grind only (four))
+    ]
+
+pub total : (s : List ℕ) (i : ℕ) → (c w : ℕ) × Exact s i c w × 0 < w × (i < length s → i + w ≤ length s)
+total s i =
+    let d = read s i in
+    (d.0, d.1, exact d.2, positive d.2, inside d.2)
