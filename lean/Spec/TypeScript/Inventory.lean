@@ -24,6 +24,7 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | field_check | modifier_check | decorator_check
   | parameter_check | receiver_check | parameter_property | parameter_default
   | accessor_check | constructor_check | method_check | generator_check | await_check
   | class_private | heritage_check | yield_check
@@ -455,6 +456,14 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .field_check => group 69 .both
+    ["constructor_name", "optional_accessor", "interface_initializer", "type_initializer",
+     "definite_initializer", "definite_type", "definite_context", "abstract_initializer"]
+  | .modifier_check => group 69 .both
+    ["illegal", "duplicate", "visibility", "order", "conflict", "namespace_default",
+     "abstract_owner", "private_visibility", "private_modifier", "async_owner", "async_ambient",
+     "constructor", "parameter"]
+  | .decorator_check => group 69 .both ["placement", "overload", "export_sides", "expression"]
   | .parameter_check => group 69 .both
     ["rest_last", "rest_comma", "rest_optional", "rest_initializer", "optional_initializer",
      "required_after_optional", "binding_optional", "bodyless_default"]
