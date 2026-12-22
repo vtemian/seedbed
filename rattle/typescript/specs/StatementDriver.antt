@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.specs.StatementEntry use Invalid, Misplaced
 from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.PredictionDriver use misplaced
 from Rattle.seedbed_typescript.specs.DispatchDriver use Bodies, total
+from Rattle.seedbed_typescript.specs.BodyDriver use Inputs, bodies
 from Rattle.seedbed_typescript.specs.DepthRoom use budget, cost, Ready
 from Rattle.seedbed_typescript.specs.SimpleStatement use Answer, empty, invalid
 from Rattle.seedbed_typescript.specs.BlockDriver use Children, as-statement
@@ -40,7 +41,7 @@ abbrev pub Remaining : ℕ → List ℕ → Type 0
 Remaining cap s =
     (p : Parser) → p.source.now ≡ s → Ready cap 7 p →
     ¬ (p.token.kind ≡ 1) → ¬ (Basic cap p.token.kind) →
-    Misplaced cap (enter p) false → Children cap p → Bodies cap (enter p)
+    Misplaced cap (enter p) false → Children cap p → Inputs cap (enter p)
 
 loop : (n cap : ℕ) (s : List ℕ) → Remaining cap s →
     (file : Bool) (p : Parser) → p.source.now ≡ s → Ready cap 7 p →
@@ -50,7 +51,7 @@ loop (suc n) cap s evaluate file p src cur more bound =
     let kids : Children cap p = λ q ready inside same lower.
         loop n cap s evaluate false q (grind only (same, src)) ready
             (grind only (inside)) (grind only (lower, bound)) in
-    step cap file p cur kids (λ other good. evaluate p src cur more other good kids)
+    step cap file p cur kids (λ other good. bodies cap (enter p) (evaluate p src cur more other good kids))
 
 pub statements : (cap : ℕ) (s : List ℕ) → Remaining cap s → raw.Statements cap s
 statements cap s evaluate p src cur more =

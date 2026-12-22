@@ -2710,7 +2710,17 @@ and between `const enum` and variable declarations.
 [DispatchDriver](specs/DispatchDriver.antt) constructs the statement run
 given a run for that production with its state and root guarantees.
 Assigning the try-statement root to switch failed verification.
-Constructing all nine remaining production bodies is still necessary.
+[BodyDriver](specs/BodyDriver.antt) lists the inputs still needed.
+
+[TerminalDriver](specs/TerminalDriver.antt) constructs terminal results,
+including implicit semicolons, member separators, split angle brackets and
+the distinct identifier rules. Using the EOF token start instead of the
+previous end for a missing identifier name broke verification.
+[JumpDriver](specs/JumpDriver.antt) constructs jump statements. Only
+`throw` and `return` can require an expression evaluator. Moving the
+missing operand of `throw` across a line break to the next token failed
+verification. Variable statements require a variable list result.
+Their semicolon handling and final root follow from that result.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
