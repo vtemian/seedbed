@@ -1304,6 +1304,11 @@ bracket operation. A successful close restores text at the outermost
 level or resumes the surrounding format specification, recording the
 depth after the pop.
 
+`linked/FieldClose.antt` checks the dispatch at a closing delimiter.
+At field depth, a right brace closes the field and the other two
+closers report an unmatched bracket. Inside a nested expression all
+three use the ordinary stack, including its mismatch error.
+
 `linked/TextContext.antt` follows the native call to `top` and the
 conditional call to `outside_field`. Both implementations select code
 for an empty stack or a replacement field. Text, format specifications

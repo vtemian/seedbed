@@ -2408,6 +2408,30 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def closing(target):
+    file = "lexer/interpolated_string"
+    ordinary = """| inr plain ↦ (None, plain.in-None.is, grind only (plain.value-is, plain.close.ensures.model))"""
+    witnesses = ("field_context.result", "field_context.ensures.model")
+    signature = """pub(crate) fn lex_closing_bracket(
+    state: &mut Lexer,
+    kind: TokenKind,
+    closing: u8,
+) -> Result<(), LexError>"""
+    paths(target, file, "lex_closing_bracket", signature, "FieldClose", "Bracket", "bracket_model", (),
+          ("state.old", "state.new", "kind", "closing"), recursive=True, witnesses=witnesses,
+          evidence=f"""(elim known.match-field_context.branch [
+      | inl active ↦ (Some active.in-Some.field-0, active.in-Some.is, (active.end-state, active.value-is))
+      {ordinary}
+    ])""")
+    paths(target, file, "lex_closing_brace", "pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError>",
+          "FieldClose", "Brace", "brace_model", (), ("state.old", "state.new"), recursive=True, witnesses=witnesses,
+          evidence=f"""(elim known.match-field_context.branch [
+      | inl active ↦ (Some active.in-Some.field-0, active.in-Some.is,
+          grind only (active.value-is, active.close_field.ensures.model))
+      {ordinary}
+    ])""")
+
+
 def field_changes(target):
     file = "lexer/interpolated_string"
     args = ("state.old", "state.new", "context")
@@ -2644,7 +2668,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "Colon", "Exclamation", "OperatorScan",
+               "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -2805,6 +2829,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lex_colon(target)
     brackets(target)
     field_changes(target)
+    closing(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

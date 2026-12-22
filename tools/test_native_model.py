@@ -1576,6 +1576,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_only_a_brace_can_end_a_replacement_field(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.closing(self.root)
+        self.assertIn("fieldclose.Bracket state.old state.new kind closing result", source.read_text())
+        self.assertIn("fieldclose.Brace state.old state.new result", source.read_text())
+        proof = self.lib.read_text().split("known = bracket_model", 1)[1]
+        bracket, brace = proof.split("known = brace_model", 1)
+        for case in (bracket, brace):
+            self.assertIn("known.field_context.ensures.model", case)
+            self.assertIn("plain.close.ensures.model", case)
+        self.assertIn("active.end-state, active.value-is", bracket)
+        self.assertIn("active.close_field.ensures.model", brace)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_nested_fields_propagate_bracket_errors_before_changing_context(self):
         source = self.root / "src/lexer/interpolated_string.rt"
         source.parent.mkdir()
