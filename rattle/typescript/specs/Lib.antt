@@ -500,6 +500,7 @@ pub mod BindingBudget
 pub mod MemberBudget
 pub mod ProductionBudget
 pub mod NestedCursor
+pub mod BlockFields
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView

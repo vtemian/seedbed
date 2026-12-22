@@ -16,19 +16,19 @@ from Rattle.seedbed_typescript.specs.FileAction use Program
 abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
 Fields = Meaning
 
-pub data Body (s : List ℕ) : View → ℕ → Type 0 where
-    empty : Body s nil 0
+pub data Body (s : List ℕ) (origin : ℕ) : View → ℕ → Type 0 where
+    empty : Body s origin nil origin
     append : {v kids : View} {i k first stop : ℕ} →
-        Body s v i → Starts s i first → Statement k → Fields s i k first stop kids →
-        Body s (add v k first stop kids) stop
+        Body s origin v i → Starts s i first → Statement k → Fields s i k first stop kids →
+        Body s origin (add v k first stop kids) stop
 
 abbrev pub Document : List ℕ → View → Type 0
 Document s tree =
     (first stop : ℕ) × (body : View) × tree ≡ FileView first (length s) body ×
-        Starts s 0 first × Body s body stop × Observed s stop (length s) (length s) 1
+        Starts s 0 first × Body s 0 body stop × Observed s stop (length s) (length s) 1
 
 pub series : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Ready a → a.end ≡ 0 →
-    Ready b × a.source.now ≡ b.source.now × Body a.source.now v b.end
+    Ready b × a.source.now ≡ b.source.now × Body a.source.now 0 v b.end
 series start cur zero = (cur, refl, rw zero empty)
 series {cap} (step {a} {b} {kids = kids} {k} pre d _ kind _ rows) cur zero =
     let earlier = series pre cur zero in
