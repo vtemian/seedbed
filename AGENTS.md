@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 403 alternatives.
+`Spec.TypeScript.Full.grammar` defines 411 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -170,11 +170,11 @@ array and indexed access types, named and unnamed tuples, JSDoc-style function t
 module namepaths, prefixes and suffixes,
 intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
 return annotations, formal parameters, object types, mapped types, property, method, index,
-accessor, call and construct signatures, type member terminators,
+accessor, call and construct signatures, type member terminators, aliases, interfaces, heritage clauses,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Seventeen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 699 alternatives across 200 rules, including the lexical rules,
+tracks 707 alternatives across 206 rules, including the lexical rules,
 the duplicate JSX attribute check and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
@@ -1053,6 +1053,22 @@ mark a direct call. A bare name is passed as a callback. A batch number
 marks a caller awaiting its full grammar body. Only the JSDoc comment
 parser's augmentation helper is excluded. `make ts-grammar` checks the
 calls against the pinned compiler and the witnesses against the manifest.
+
+`Full.declaration` recognizes type aliases and interfaces. Bare `type`
+and `interface` require a name on the same line. `declaration_rollback`
+proves that a failed prefix leaves the cursor, token list and marks
+unchanged. After `declare type` the declaration has already committed.
+A line break before its name gets TS1142. A `declare` modifier sets the
+ambient flag on the declaration, its contents and each modifier root.
+
+`type X = intrinsic` has an `IntrinsicKeyword` body. In `type X = intrinsic.T`
+and `let x: intrinsic` the name belongs to a type reference. An interface
+stores its members directly. The shared heritage rules reuse an existing
+expression with type arguments in `extends A<T>, B`. Immediately before
+the opening brace in `extends A<T> {}`, the expression stops at `A` and
+the heritage rule reads the type arguments. The compiler comparison
+checks the different goals at the closing angle. It also checks that
+`interface I implements A {}` parses before getting TS1176.
 
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.

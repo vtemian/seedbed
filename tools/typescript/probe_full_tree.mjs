@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
+import { heritageInstantiation, heritageMarks } from './heritage.mjs'
 import { jsdocTrace } from './jsdoc_trace.mjs'
 import { projectKind } from './kinds.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
@@ -15,7 +16,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  jsdocChecks,
+  jsdocChecks, declarations,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -908,6 +909,48 @@ for (const { name, text, tree, trace, marks, code, start, error, accepts } of si
 }
 assert.equal(missingSignatures.size, 0, `Missing signatures for ${[...missingSignatures].join(', ')}`)
 
+const missingDeclarations = new Set([
+  'declaration.statement', 'type_alias_declaration.alias', 'type_alias_body.intrinsic', 'type_alias_body.type',
+  'interface_declaration.interface', 'heritage_clause.extends', 'heritage_clause.implements', 'heritage_element.base',
+  'left_hand_side.instantiation', 'type_arguments.list', 'automatic_semicolon.eof', 'automatic_semicolon.close_brace',
+  'automatic_semicolon.line_break', 'terminator.explicit', 'declare', 'miss', 'nested', 1110, 1005, 1142, 1260, 1176,
+].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
+for (const { name, text, tree, trace, marks, code, start, error, miss } of declarations) {
+  const file = parse(name, text)
+  const ext = file.isDeclarationFile ? 'd.ts' : file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  const cover = id => missingDeclarations.delete(id + '.' + ext)
+  if (code) {
+    checkFirstError(file, code, start, error)
+    cover(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [outer] = file.statements
+  if (miss) {
+    assert.ok(ts.isExpressionStatement(outer), text)
+    cover('miss')
+    continue
+  }
+  const n = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
+  assert.ok(ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n), text)
+  if (n !== outer) cover('nested')
+  if (n.modifiers?.some(m => m.kind === k.DeclareKeyword)) {
+    assert.ok(n.flags & ts.NodeFlags.Ambient, text)
+    cover('declare')
+  }
+  assert.deepEqual(projectFull(file, layouts, n), tree, text)
+  compareTrace(file, trace, n)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
+  assert.deepEqual(marks, typeMarks(file, sourceView(file), n, cover), text)
+  if (text.endsWith('interface I implements A {}')) {
+    const { syntactic, later } = diagnostics(file)
+    assert.deepEqual(syntactic, [], text)
+    assert.ok(later.some(d => d.code === 1176), text)
+    cover(1176)
+  }
+}
+assert.equal(missingDeclarations.size, 0, `Missing declarations for ${[...missingDeclarations].join(', ')}`)
+
 function typeGoals(file, root, mark = () => {}) {
   const goals = []
   function visit(n, index, children) {
@@ -930,8 +973,10 @@ function typeGoals(file, root, mark = () => {}) {
     else if (n.kind === k.TemplateHead) goals.push('templateStart')
     else if (ts.isTemplateMiddleOrTemplateTail(n)) goals.push('templateContinuation')
     else if (ts.isToken(n)) {
-      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) && !signatureMember(n.parent)
-      goals.push(open || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
+      const open = n.kind === k.LessThanToken && !ts.isFunctionOrConstructorTypeNode(n.parent) &&
+        !signatureMember(n.parent) && !ts.isTypeAliasDeclaration(n.parent) && !ts.isInterfaceDeclaration(n.parent)
+      const close = n.kind === k.GreaterThanToken && !heritageInstantiation(file, n.parent)
+      goals.push(open || close ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
   }
   visit(root)
@@ -1206,7 +1251,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     assert.equal(from, end, text)
     range('terminator.automatic', from, end)
     const next = text[ts.skipTrivia(text, from)]
-    range(next === '}' ? 'automatic_semicolon.close_brace' : 'automatic_semicolon.line_break', from, end)
+    const reason = next === undefined ? 'eof' : next === '}' ? 'close_brace' : 'line_break'
+    range('automatic_semicolon.' + reason, from, end)
   }
   function mappedType(n) {
     const children = n.getChildren(file)
@@ -1258,7 +1304,50 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     typeMembers(n.members, list.pos, take(k.CloseBraceToken).pos)
     assert.equal(i, children.length, text)
   }
+  function declaration(n) {
+    function lhs(expr) {
+      expected.push(...parameterExpression(view, expr, 'lhs'))
+    }
+    range('declaration.statement', n.pos, n.end)
+    const mods = n.modifiers ?? []
+    let i = 0
+    while (i < mods.length) {
+      const decorated = ts.isDecorator(mods[i])
+      const from = i
+      while (i < mods.length && ts.isDecorator(mods[i]) === decorated) i++
+      range(decorated ? 'decorator_list.decorators' : 'modifier_list.keywords', mods[from].pos, mods[i - 1].end)
+      for (const m of mods.slice(from, i)) {
+        if (decorated) {
+          range('decorator.at', m.pos, m.end)
+          range('decorator_expression.operand', m.expression.pos, m.expression.end)
+          lhs(m.expression)
+        } else range('modifier.' + ts.tokenToString(m.kind), m.pos, m.end)
+      }
+    }
+    const alias = ts.isTypeAliasDeclaration(n)
+    const children = n.getChildren(file)
+    const keyword = children[n.modifiers ? 1 : 0]
+    assert.deepEqual([keyword.kind, keyword.pos, keyword.end],
+      [alias ? k.TypeKeyword : k.InterfaceKeyword, n.modifiers?.end ?? n.pos, n.name.pos], text)
+    range(alias ? 'type_alias_declaration.alias' : 'interface_declaration.interface', keyword.pos, n.end)
+    range('identifier_reference.name', n.name.pos, n.name.end)
+    if (n.typeParameters) {
+      const close = children.find(c => c.kind === k.GreaterThanToken)
+      expected.push(...typeParameterMarks(file, view, n, n.name.end, close.end, cover))
+    }
+    if (alias) {
+      const intrinsic = n.type.kind === k.IntrinsicKeyword
+      range(intrinsic ? 'type_alias_body.intrinsic' : 'type_alias_body.type', n.type.pos, n.type.end)
+      if (!intrinsic) visit(n.type)
+      return terminator(children.at(-1), n.type.end, n.end)
+    }
+    for (const clause of n.heritageClauses ?? []) heritageMarks(file, clause, range, visit, lhs, typeFollow)
+    const [open, list, close] = children.slice(-3)
+    assert.deepEqual([open.kind, list.kind, close.kind], [k.OpenBraceToken, k.SyntaxList, k.CloseBraceToken], text)
+    typeMembers(n.members, open.end, close.pos)
+  }
   function visit(n) {
+    if (ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) return declaration(n)
     if (ts.isAccessor(n)) {
       const getter = ts.isGetAccessorDeclaration(n)
       const keyword = n.getChildren(file)[n.modifiers ? 1 : 0]
@@ -1682,6 +1771,17 @@ function parameterExpression(view, root, assignmentRoot = false) {
     leftHandSide(update ? n.operand : n)
   }
   function leftHandSide(base) {
+    if (ts.isCallExpression(base)) {
+      assert.equal(base.typeArguments, undefined)
+      leftHandSide(base.expression)
+      const span = [view.offset(base.expression.end), view.offset(base.end)]
+      expected.push(['left_hand_side.call', ...span], ['arguments.parentheses', ...span])
+      for (const arg of base.arguments) {
+        mark(arg, 'argument.assignment')
+        assignment(arg)
+      }
+      return
+    }
     if (ts.isPropertyAccessExpression(base)) {
       leftHandSide(base.expression)
       expected.push(['left_hand_side.property', view.offset(base.expression.end), view.offset(base.end)])
@@ -1690,6 +1790,11 @@ function parameterExpression(view, root, assignmentRoot = false) {
     }
     mark(base, 'left_hand_side.primary')
     if (ts.isIdentifier(base)) mark(base, 'primary_expression.name', 'identifier_reference.name')
+    else if (ts.isObjectLiteralExpression(base)) {
+      assert.equal(base.properties.length, 0)
+      mark(base, 'primary_expression.object', 'object_literal.braces')
+      mark(base.properties, 'property_list.list')
+    }
     else if (ts.isParenthesizedExpression(base)) {
       mark(base, 'primary_expression.group')
       mark(base.expression, 'expression.assignment')
@@ -1711,7 +1816,8 @@ function parameterExpression(view, root, assignmentRoot = false) {
       ...levels.map(level => level + '.operand'), 'exponentiation_expression.unary')
     unary(n)
   }
-  if (assignmentRoot) assignment(root)
+  if (assignmentRoot === 'lhs') leftHandSide(root)
+  else if (assignmentRoot) assignment(root)
   else unary(root)
   return expected
 }
@@ -2404,7 +2510,8 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${assignments.length} assignments, ${expressions.length} expressions, ` +
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
-  `${expressionTypes.length} expression type lists, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
+  `${expressionTypes.length} expression type lists, ${declarations.length} declarations, ` +
+  `${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${jsdocChecks.length} JSDoc cases and ${expressionErrors.length} expression errors, ` +

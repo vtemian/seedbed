@@ -982,6 +982,50 @@ private def typeParameterCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .type_parameters ctx)
   return cases
 
+private def declarationCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["type A = intrinsic", "type B = intrinsic.X", "type C = (intrinsic)", "type type = interface;",
+    "type interface = type", "type X = ??T", "type X = function(x: number): void", "type X = [number?]",
+    "type 𐐀 /*🍐*/ <T extends U = V,> = F<T, U>;", "type X = import('m').T",
+    "type Key<T extends string> = `on${Capitalize<T>}${\"\" | \"Once\"}`",
+    "declare type A = intrinsic;", "export type Name = string;", "export declare type X<T,>=T",
+    "export\ntype T = number", "public readonly type T = number;", "@d declare type T = A",
+    "interface I {}", "interface type<T> { value: T; f(n: number): T }",
+    "declare interface I<T> { readonly x?: T; (x:T): void; }", "export default interface I {}",
+    "export default interface\nI {}", "interface I<T> extends A<T>, ns.B { x:T }",
+    "interface X extends A<T> {}", "interface X extends A<T>\n{}", "interface X extends A\n<T> {}",
+    "interface X extends A<B<T>> {}", "interface X extends mixin(B)<T> implements I, J {}",
+    "interface I extends {}", "interface I extends {} {}", "interface I extends {}, A {}",
+    "interface X extends A, {}", "interface I implements A {}", "interface I extends implements.X {}",
+    "interface I extends A extends B {}", "declare interface 𐐀<T> extends A /*🍐*/ <T>, B { [k:string]:T }"]
+  let nested := ["type T = intrinsic", "type X = intrinsic.T", "type X<T extends await> = yield",
+    "interface I<T> extends A<T> { x: T }", "declare type T = string;"]
+  let errors := [("type T = ;", 1110), ("type T number;", 1005), ("type X = intrinsic<T>", 1005),
+    ("type X = intrinsic | T", 1005), ("type X = intr\\u0069nsic", 1260), ("t\\u0079pe X = T", 1260),
+    ("declare type\nX = Y", 1142), ("declare type /*π\n*/ X = Y;", 1142),
+    ("interface X { p: }", 1110), ("interface I {", 1005), ("interface I extends A", 1005)]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("decl." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (before, after, ctx, tests) in
+        [("", "", root, plain.map (·, 0) ++ errors),
+         ("", "\ntype U = Y;", root, [("type X = T", 0)]),
+         ("async function* f(){", "}", root.enter (.functionBody .asyncGenerator), nested.map (·, 0))] do
+      for (input, code) in tests do
+        let name := s!"declaration{cases.size}.{ext}"
+        cases := cases.push (← markedCase name before input after code fun src =>
+          Initial.run grammar src (ranks.fuel src) .declaration ctx)
+    for input in ["type(x);", "interface.x;", "type\nT = Y;", "type /*🍐\n*/ T = Y;", "interface\nI;"] do
+      let name := s!"declaration{cases.size}.{ext}"
+      let text := " /*🍐*/ " ++ input
+      let src := Spec.Lexical.utf8_text text
+      let .hit none 0 tr := Initial.eval src (Initial.run grammar src (ranks.fuel src)) root 0
+          (Initial.opt (r := .statement) (.ref .declaration))
+        | throw (IO.userError s!"Expected declaration rollback in {text}")
+      unless tr == {} do throw (IO.userError s!"Unexpected trace in {text}")
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text), ("miss", .bool true)])
+  return cases
+
 private def typeCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
@@ -989,7 +1033,7 @@ private def typeCases : IO (Array Json) := do
                 "-1", "- /*π*/ 0x10n", "'\\uD800'", "`a\\u{61}\\8`", "( this )", "(( /*π*/ -1n ))"]
   let dotted := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
                  "never", "object"].map (· ++ ".class")
-  let refs := ["T", "if<T>", "n\\u0075mber.X", "\\u{61}ny.X", "A.\\u0069f.\\u{61}", "#lead.A<T>",
+  let refs := ["T", "intrinsic", "if<T>", "n\\u0075mber.X", "\\u{61}ny.X", "A.\\u0069f.\\u{61}", "#lead.A<T>",
                "A /*🍐*/ . /*π*/ 𐐀.B", "T.<U>", "A.B. /*π*/ <C.D,>", "F.\nA.B<X. /*π*/ <U>,V,>",
                "F\n.<U>", "F<>", "F<  >", "F<T,>", "F<T /*π*/, -1, -2n,>", "A<B<C<D>>>",
                "Box<type,as,number.X<T>>", "(F< (this), (string), null >)", "T\u0085<U>"]
@@ -1666,6 +1710,7 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("jsdocChecks", .arr (← jsdocCheckCases)),
+    ("declarations", .arr (← declarationCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
     ("namedSignatures", .arr (← signatureCases .named_signature)),
