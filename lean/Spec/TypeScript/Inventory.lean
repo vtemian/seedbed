@@ -24,6 +24,7 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | ambient_check | ambient_module_check | module_placement | namespace_check
   | angle_list | generic_parameter | tuple_check | type_context | index_check
   | type_operator_check | predicate_check | reserved_type_name
   | member_modifier | class_member_check | overload_check
@@ -459,6 +460,17 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .ambient_check => group 70 .both
+    ["declare", "implementation", "statement", "initializer", "constant", "redundant",
+     "assignment"]
+  | .ambient_module_check => group 70 .both
+    ["quoted", "global", "augmentation", "relative", "nested", "exported", "pattern",
+     "relative_reference", "augmentation_import", "augmentation_export"]
+  | .module_placement => group 70 .both
+    ["import", "export", "assignment", "default", "namespace", "module", "keyword"]
+  | .namespace_check => group 70 .both
+    ["external_import", "reexport", "local_export", "assignment", "default", "nested", "script",
+     "declaration"]
   | .angle_list => group 70 .both ["empty_parameters", "empty_arguments", "trailing_arguments"]
   | .generic_parameter => group 70 .both
     ["required", "constraint", "reserved", "duplicate", "modifier", "variance", "constant",
