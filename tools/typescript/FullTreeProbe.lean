@@ -2,6 +2,7 @@ import Lean.Data.Json
 import Spec.TypeScript.Full.Checks
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
+import Spec.TypeScript.Full.PragmaFile
 import Spec.TypeScript.Full.TreeExamples
 import Spec.TypeScript.Lexical.LiteralProjection
 import Spec.TypeScript.Lexical.TemplateProjection
@@ -2063,6 +2064,68 @@ private def nameCases : IO (Array Json) := do
             ("tree", tree), ("trace", toJson trace)])
   return cases
 
+private def pragmaJson (p : Pragma) : Json :=
+  let key := match p.name with
+    | .reference => "reference"
+    | .amdModule => "amd-module"
+    | .amdDependency => "amd-dependency"
+  toJson (key, rangeJson p.range)
+
+private def pragmaIssueJson : PragmaIssue → Json
+  | .invalidReference range => toJson (1084, rangeJson range)
+  | .invalidMode range => toJson (1453, rangeJson range)
+  | .duplicateModule range => toJson (2458, rangeJson range)
+
+private def referenceJson (src : Source) (ref : FileReference) : IO Json := do
+  let mode ← match ref.mode with
+    | .absent => pure Json.null
+    | .importMode => pure (Json.str "import")
+    | .requireMode => pure (Json.str "require")
+    | .invalid => throw (IO.userError "Invalid mode in projected file reference")
+  return .mkObj [("span", rangeJson ref.value), ("value", .str (← spelling src ref.value)),
+    ("mode", mode), ("preserve", toJson ref.preserve)]
+
+private def pragmaCase (name text : String) : IO Json := do
+  let src := Spec.Lexical.utf8_text text
+  let ps := filePragmas src
+  let fields := pragmaFields ps
+  let refs := fun xs => List.mapM (referenceJson src) xs
+  let dependencies ← fields.dependencies.mapM fun (path, alias) => do
+    return toJson (← spelling src path, ← alias.mapM (spelling src))
+  return .mkObj [("name", .str name), ("text", .str text), ("pragmas", toJson (ps.map pragmaJson)),
+    ("files", toJson (← refs fields.files)), ("types", toJson (← refs fields.types)),
+    ("libs", toJson (← refs fields.libs)), ("moduleName", toJson (← fields.moduleName.mapM (spelling src))),
+    ("dependencies", toJson dependencies), ("diagnostics", toJson ((pragmaIssues ps).map pragmaIssueJson))]
+
+private def pragmaCases : IO (Array Json) := do
+  let one := "/// <amd-module name='one'/>"
+  let two := "/// <amd-module name='two'/>"
+  let empty := "/// <amd-module name=\"\"/>"
+  let bad := "/// <reference bad='π'/>"
+  let path := "/// <reference path='🍐.ts' preserve='true'/>"
+  let mode := "/// <reference types='🍐π' resolution-mode='IMPORT'/>"
+  let inputs := ["", path, bad, mode, bad ++ "\nlet a = ;", bad ++ "\n/*",
+    "/*π*/\n\n " ++ path ++ "\r\nlet a;\n" ++ bad, "#!/usr/bin/env ts\n" ++ path,
+    "\uFEFF" ++ mode, "/// <reference/>", "//// <reference />", "// <reference />",
+    "/* /// <reference /> */", "/// <reference lib='b'>", "/// <reference path=unquoted/>",
+    "/// <unknown path='x'/>", "/// <reference\u200b/>", "/// <reference \u0085path='x'/>",
+    "///\t<ReFeReNcE\tpAtH \t= 'π' path='b'/> tail", "/// <reference /> path='x'",
+    "/// <reference types=\"\"/>", "/// <reference types='x' lib='y' path='z'/>",
+    "/// <reference path='x' lib='y' preserve='true'/>", "/// <reference no-default-lib='true'/>",
+    "/// <reference no-default-lib='true' path='x'/>", "/// <reference no-default-lib='false'/>",
+    "/// <reference types='x' resolution-mode=\"\"/>", "/// <reference types='x' resolution-mode='require'/>",
+    "/// <reference types='x' resolution-mode='import' preserve='True'/>",
+    "/// <amd-module path='a'/>", "/// <amd-dependency name='a'/>", "/// <amd-dependency path='a'/>",
+    "/// <amd-dependency path='a' name='b'/>\n/// <AMD-dependency name='🍐' path='c'/>",
+    one ++ "\n" ++ empty ++ "\n" ++ two, empty ++ "\n" ++ one, one ++ "\n" ++ two,
+    String.intercalate "\n" [one, bad, two, mode, empty, "export {};"],
+    String.intercalate "\u2028" [path, one, two, mode, bad, "let a = ;"]]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    for text in inputs do
+      cases := cases.push (← pragmaCase s!"pragma{cases.size}.{ext}" text)
+  return cases
+
 def main : IO Unit := do
   let cases ← Examples.files.mapM fun (name, text, node) => do
     let src := Spec.Lexical.utf8_text text
@@ -2090,6 +2153,7 @@ def main : IO Unit := do
     ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)),
     ("jsx", .arr (← jsxCases)), ("angles", .arr (← angleCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
+    ("pragmas", .arr (← pragmaCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
     ("namedSignatures", .arr (← signatureCases .named_signature)),

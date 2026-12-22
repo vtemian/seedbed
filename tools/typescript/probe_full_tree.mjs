@@ -10,6 +10,7 @@ import { projectKind } from './kinds.mjs'
 import { moduleMarks } from './module_marks.mjs'
 import { namespaceMarks } from './namespace.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
+import { comparePragmas } from './pragma.mjs'
 import { compareTrace, jsxGoal, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { controlMarks } from './statement_marks.mjs'
@@ -24,7 +25,7 @@ assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  jsdocChecks, declarations, modules, arrows, callables, classes, jsx, angles,
+  jsdocChecks, declarations, modules, pragmas, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -48,6 +49,7 @@ function compareIndicator(file, indicator) {
   assert.deepEqual(node ? sourceView(file).span(node) : null, indicator, file.text)
 }
 
+comparePragmas(pragmas)
 for (const sample of cases) compareIndicator(compare(sample), sample.indicator)
 for (const { name, text, trees, indicator } of modules) {
   const file = parse(name, text)
@@ -3179,7 +3181,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${awaits.length} await and ${yields.length} yield cases, ${yieldChains.length} yield chains, ` +
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
   `${expressionTypes.length} expression type lists, ${declarations.length} declarations, ` +
-  `${modules.length} module indicators, ${arrows.length} arrow cases, ${callables.length} callable cases, ` +
+  `${modules.length} module indicators, ${pragmas.length} directive cases, ${arrows.length} arrow cases, ${callables.length} callable cases, ` +
   `${classes.length} class cases, ${jsx.length} JSX cases, ${angles.length} angle cases, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
