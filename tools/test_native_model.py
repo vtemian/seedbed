@@ -460,6 +460,21 @@ class ImplementationLinks(unittest.TestCase):
             for term in ("in_ok-budget.field-0", "memoized.ensures.model", "memoized.ensures.fresh"):
                 self.assertEqual(f"known.{term}" in body, not suffix)
 
+    def test_single_simple_statement_checks_the_child_before_consuming_a_newline(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.simple_single(self.root)
+        self.assertIn("singleline.Single source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        for suffix in ("-in_err-found", "-else-found", "-then-not-at", ""):
+            clause = f"simple_stmts_single-returns{suffix}-clause-model known = single_model"
+            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.borrow-parse_simple_stmt.new, known.parse_simple_stmt-found.result", body)
+            self.assertIn("known.parse_simple_stmt-found.ensures.model", body)
+            self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-not-at", ""))
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())

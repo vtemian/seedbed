@@ -1353,6 +1353,13 @@ entry and depth greater than 33, the new node takes the token's range
 and the next free ID. The memo write follows the append. If the ID
 cannot fit, the parser returns `TooLarge` and leaves the state intact.
 
+`linked/SingleLine.antt` compares `simple_stmts_single` whenever
+`PassNode.Ready` holds. The rule propagates a child error or miss.
+After a match it consumes exactly one newline, otherwise it reports
+a miss and retains the child's state. For a fresh `pass` with room
+for one node and a following newline, the memo entry ends just after
+the keyword and the returned match ends one token later.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

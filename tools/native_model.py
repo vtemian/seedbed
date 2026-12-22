@@ -1243,6 +1243,14 @@ def simple_stmt(target):
           recursive=True, evidence=evidence)
 
 
+def simple_single(target):
+    finish = dict.fromkeys(("-then-not-at", ""), "(grind default_tactic)")
+    evidence = child_call("parse_simple_stmt", finish)
+    signature = pattern_signature("simple_stmts_single").removeprefix("pub(super) ")
+    paths(target, "parser/statement", "simple_stmts_single", signature, "SingleLine", "Single",
+          "single_model", tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def lookahead_rules(target):
     for module, name, item, model, proof, branches in (
         ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
@@ -1985,7 +1993,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleNode", "Constants", "SoftWords",
+               "SimpleKeyword", "PassNode", "SingleLine", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -2042,6 +2050,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_choices.keywords(target, paths, pattern_signature, choice_evidence)
     simple_raw(target)
     simple_stmt(target)
+    simple_single(target)
     lookahead_rules(target)
     augassign(target)
     single_node(target)
