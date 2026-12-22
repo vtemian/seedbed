@@ -91,3 +91,7 @@ pub separate : {a b : ℕ → Type 0} {start stop i j : ℕ} {u v xs ys : View} 
 separate {start = start} {stop} {i} {j} {xs = xs} {ys} x y h =
     let same = split x.0 start stop y.0 i j x.1 y.1 xs ys (grind only (x.3, y.3, h)) in
     grind only (same, x.3, y.3)
+
+pub kind : (a b : Parser) (k : ℕ) (kids : View) → Builds a b k kids → (last b).kind ≡ k
+kind a b k kids rows =
+    grind only (branch k a.token.start b.end kids a.nodes, rows, with_elements)
