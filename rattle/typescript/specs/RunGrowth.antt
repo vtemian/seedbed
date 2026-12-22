@@ -23,7 +23,7 @@ from Rattle.seedbed_typescript.specs.SequenceGrowth use sequence as grow-seq
 from Rattle.seedbed_typescript.specs.AssignmentGrowth false use tail as grow-arrow
 from Rattle.seedbed_typescript.specs.BinaryGrowth false use binary as grow-precedence
 from Rattle.seedbed_typescript.specs.UnaryGrowth false use unary as grow-unary-expression
-from Rattle.seedbed_typescript.specs.ChainGrowth use member as grow-chain
+from Rattle.seedbed_typescript.specs.ChainGrowth false use member as grow-chain
 from Rattle.seedbed_typescript.specs.ModifierGrowth false use decorator as grow-decoration
 from Rattle.seedbed_typescript.specs.ModifierGrowth false use list as grow-modifiers
 from Rattle.seedbed_typescript.specs.ModifierGrowth false use flags as grow-summary
@@ -33,7 +33,7 @@ from Rattle.seedbed_typescript.specs.ModuleGrowth use publish as grow-export-sta
 from Rattle.seedbed_typescript.specs.DeclarationGrowth use namespace as grow-namespace-body
 from Rattle.seedbed_typescript.specs.ClassGrowth use declaration as grow-class
 from Rattle.seedbed_typescript.specs.ClassGrowth use decorated as grow-decorated-class
-from Rattle.seedbed_typescript.specs.BindingGrowth use binding as grow-destructure
+from Rattle.seedbed_typescript.specs.BindingGrowth false use binding as grow-destructure
 from Rattle.seedbed_typescript.specs.VariableGrowth false use variable as grow-binding-variable
 from Rattle.seedbed_typescript.specs.JumpGrowth false use declaration as grow-variable-statement
 from Rattle.seedbed_typescript.specs.VariableGrowth false use list as grow-variables

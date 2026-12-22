@@ -1,15 +1,15 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, length, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod BindingGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use enter, Step
 from Rattle.seedbed_typescript.specs.Goals use BindingPart, destructure, target, items, element, selected, initialize, property-name
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Grows, All, identity, wrap, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take
-from Rattle.seedbed_typescript.specs.PrimaryGrowth use ident
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, wrap, compose
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use ident
 use Rattle.seedbed_typescript.specs.BindingRules as r
 
 destination : (cap : ℕ) (array : Bool) (a x : Parser) → (d : r.Destination cap array a x) →
-    All (r.DestinationCalls cap {array = array} {a = a} {x = x} d) → Grows a.nodes x.nodes
+    All (r.DestinationCalls cap {array = array} {a = a} {x = x} d) → Grows a x
 destination _ true a x d _ = take 26 a x (d.0 refl).2
 destination _ false a x d next =
     let k = d.1 refl in
@@ -17,7 +17,7 @@ destination _ false a x d next =
     let key = next (property-name k.0 k.1 (Ok tt)) (refl, refl) in
     compose (compose pre key) (skip k.1 x k.4.1)
 
-end-pattern : (cap : ℕ) (a x b : Parser) → r.EndPattern cap a x b (Ok tt) → Grows a.nodes x.nodes → Grows a.nodes b.nodes
+end-pattern : (cap : ℕ) (a x b : Parser) → r.EndPattern cap a x b (Ok tt) → Grows a x → Grows a b
 end-pattern cap a x b d pre =
     let token = skip (record x { no_in = a.no_in }) d.0 d.1.1 in
     root {a = a} {b = d.0} {c = enter b} {k = cond (r.arrayMode cap a) 208 207} (compose pre token) d.2

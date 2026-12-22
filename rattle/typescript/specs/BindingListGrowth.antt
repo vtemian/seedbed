@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, close, Module, Skip
 from Rattle.seedbed_typescript.specs.Growth use Grows, Across, compose, identity
 from Rattle.seedbed_typescript.specs.TokenGrowth use skip, finish
 from Rattle.seedbed_typescript.specs.SequenceGrowth use emit, root
-from Rattle.seedbed_typescript.specs.PrimaryGrowth use ident
+from Rattle.seedbed_typescript.specs.PrimaryGrowth false use ident
 use Rattle.seedbed_typescript.specs.ModuleBindings as mb
 
 pub head : (strict : Bool) (missing : ℕ) (a b : Parser) → mb.EntityHead strict missing a b (Ok tt) → Grows a.nodes b.nodes

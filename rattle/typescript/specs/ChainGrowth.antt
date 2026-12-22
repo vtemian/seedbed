@@ -1,22 +1,22 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌&&◌, ◌≡◌, ◌⊎◌
+mod ChainGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take, finish
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Skip
 from Rattle.seedbed_typescript.specs.Goals use chain, type-arguments, probe, template
-from Rattle.seedbed_typescript.specs.Growth use Step as GoalStep, Growth, All, Grows, Across, identity, compose
-from Rattle.seedbed_typescript.specs.SequenceGrowth use root
-from Rattle.seedbed_typescript.specs.TokenGrowth use skip, take, finish
-from Rattle.seedbed_typescript.specs.StatementGrowth false use group
-from Rattle.seedbed_typescript.specs.PrimaryGrowth use primary, ident, items
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Growth, All, Grows, Across, identity, compose
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use group
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use primary, ident, items
 use Rattle.seedbed_typescript.specs.TailRules as t
 use Rattle.seedbed_typescript.specs.ChainRules as s
 
 choice : (k h applied : Bool) (a b : Parser) →
-    Growth (cond k (type-arguments a b (Ok tt)) (probe h a b (Ok applied))) → Grows a.nodes b.nodes
+    Growth (cond k (type-arguments a b (Ok tt)) (probe h a b (Ok applied))) → Grows a b
 choice true _ _ _ _ d = d
 choice false _ _ _ _ d = d
 
-angles : (cap : ℕ) (h applied : Bool) (a p : Parser) → Growth (t.TypeCall cap h applied a p) → Grows a.nodes p.nodes
+angles : (cap : ℕ) (h applied : Bool) (a p : Parser) → Growth (t.TypeCall cap h applied a p) → Grows a p
 angles _ h applied a p = choice (h && eqb a.token.kind 30) h applied a p
 
 tail : {cap : ℕ} {m : Mark} {ctor h opt : Bool} {a b : Parser} {more : Bool} →
@@ -42,7 +42,7 @@ tail {cap} {m} {h = h} {a = a} {b} (t.instantiate {p} _ _ _ _ _ _ end) next = λ
 tail {cap} {h = h} {a = a} {b} (t.stop {args = v} _ _ _ _ _) next = λ xs start pre.
     compose pre (angles cap h v a b (next (t.TypeCall cap h v a b) refl))
 
-dot : (opt : Bool) (q x : Parser) → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) → Grows q.nodes x.nodes
+dot : (opt : Bool) (q x : Parser) → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) → Grows q x
 dot false q x d _ = skip q x (d refl)
 dot true _ _ _ d = rw (d refl) identity
 
@@ -59,12 +59,12 @@ suffix {m = m} {p = p} {b} (s.non-null {q} {x} d _ l end) _ = λ xs start pre.
 suffix {p = p} (s.continued {q = q} d u) next = λ xs start pre.
     tail u next xs start (compose pre (take 29 p q d.0.0.2))
 
-heritage : (h : Bool) (a x b : Parser) → Grows a.nodes x.nodes → b ≡ cond h (close (mark a) 234 x) x → Grows a.nodes b.nodes
+heritage : (h : Bool) (a x b : Parser) → Grows a x → b ≡ cond h (close (mark a) 234 x) x → Grows a b
 heritage false _ _ _ pre eq = rw eq pre
 heritage true a x b pre eq = root {a = a} {b = x} {k = 234} pre eq
 
 steps : {cap : ℕ} {ctor h deco : Bool} {a : Parser} {full : Bool} {b : Parser} →
-    (d : s.Chain cap ctor h deco a full b (Ok tt)) → All (s.ChainCalls cap d) → Grows a.nodes b.nodes
+    (d : s.Chain cap ctor h deco a full b (Ok tt)) → All (s.ChainCalls cap d) → Grows a b
 steps {deco = deco} (s.begin d _ _ _ _) next = primary deco d next
 steps {a = a} (s.more pre d _) next = suffix d (λ g n. next g (inr n)) (track a) refl (steps pre (λ g n. next g (inl n)))
 steps {h = h} {a = a} {b = b} (s.done {p} {q} {x} pre test d eq) next =
