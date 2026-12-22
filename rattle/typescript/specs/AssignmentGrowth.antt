@@ -28,9 +28,9 @@ assignment {a = a} {b} {r = Ok _} (bare-yield {p = p} d _ end) _ =
 assignment {a = a} {b} {r = Ok _} (yielded {p = p} {q} {x} d _ star _ end) next =
     let pre = compose (skip (enter a) p d.2) (take 42 p q star) in
     root {a = a} {b = x} {c = enter b} {k = 230} (compose pre (next (operand q x (Ok tt)) refl)) end
-assignment {a = a} {b} {r = Ok _} (lambda {q = q} {async = async} _ _ _) next =
-    let pre = next (arrow-probe (enter a) q (Ok (Some async))) (inl refl) in
-    next (arrow (mark a) async q (enter b) (Ok tt)) (inr refl) (track a) refl pre
+assignment {a = a} {b} {r = Ok _} (lambda {q = q} {h = h} _ _ _) next =
+    let pre = next (arrow-probe (enter a) q (Ok (Some h))) (inl refl) in
+    next (arrow (mark a) h.0 q (enter b) (Ok tt)) (inr refl) (track a) refl pre
 assignment {a = a} {b} {r = Ok _} (plain {p = p} _ _ _ end) next =
     rw (← end) at (next (precedence 1 (enter a) p) (inr refl))
 assignment {a = a} {b} {r = Ok _} (assign {p = p} {q} {x} _ _ _ op _ end) next =

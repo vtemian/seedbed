@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Result, Option, Ok, Err, ◌≤◌, ◌≡◌, refl
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Need, arrow-probe, arrow-signature
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Need, arrow-probe, arrow-signature
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard
 from Rattle.seedbed_typescript.specs.ArrowRules use Signature, generic-error, parameter-error, returned,
@@ -41,7 +41,7 @@ attempt h d =
         (v.0, (signature h (ordinary v.0 (λ e eq. (v.3 e eq).1)) v.1).0, v.2, v.3)), d.5),
         guard (λ c. let v = d.4 c in same (ordinary v.0 (λ e eq. (v.3 e eq).1))))
 
-pub probe : {lo hi : ℕ} {a b : Parser} {r : Result (Option Bool) Diagnostic} →
+pub probe : {lo hi : ℕ} {a b : Parser} {r : Result (Option ArrowHead) Diagnostic} →
     lo ≤ hi → Clear r → (d : Probe lo a b r) →
     (u : Probe hi a b r) × Carries (ArrowProbeCalls lo d) (ArrowProbeCalls hi u)
 probe _ _ (absent test) = (absent test, none)
@@ -57,7 +57,7 @@ probe h _ (missing d test sure err) =
 probe h _ (commit d test arrow) =
     let moved = attempt h d in (commit moved.0 test arrow, moved.1)
 
-pub look : {lo hi : ℕ} {a b : Parser} {r : Result (Option Bool) Diagnostic} → lo ≤ hi →
+pub look : {lo hi : ℕ} {a b : Parser} {r : Result (Option ArrowHead) Diagnostic} → lo ≤ hi →
     Lift (arrow-probe a b r)
         (λ (d : Probe lo a b r). Need (ArrowProbeCalls lo d))
         (λ (d : Probe hi a b r). Need (ArrowProbeCalls hi d))

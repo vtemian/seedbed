@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment, arrow
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
 use Rattle.seedbed_typescript.specs.StatementRules cap as forms
 use Rattle.seedbed_typescript.specs.StatementForms as form
-from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, one, both, empty, operand, arrow-probe, rejected-infix,
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Calls, Goal, one, both, empty, operand, arrow-probe, rejected-infix,
     precedence, arrow as arrow-call, block as block-call
 
 abbrev pub Yields : Parser → Bool → Type 0
@@ -73,8 +73,8 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive assignment q x r → Finish a 230 x b r → Derive assignment a b r
     probe-error : {a b : Parser} {e : Diagnostic} → Ordinary a →
         Probe (enter a) b (Err e) → Derive assignment a b (Err e)
-    lambda : {a q b : Parser} {async : Bool} {r : Step} → Ordinary a →
-        Probe (enter a) q (Ok (Some async)) → Derive (arrow (mark a) async) q (child b r) r →
+    lambda : {a q b : Parser} {h : ArrowHead} {r : Step} → Ordinary a →
+        Probe (enter a) q (Ok (Some h)) → Derive (arrow (mark a) h.0) q (child b r) r →
         Derive assignment a b r
     infix-error : {a b : Parser} {e : Diagnostic} → Infix a → Failure 1 (enter a) b e → Derive assignment a b (Err e)
     plain : {a p b : Parser} → Head a p → ¬ (p.token.kind ≡ 58) → ¬ (Operator p) →
@@ -119,8 +119,8 @@ Assignment (depth _ _) = empty
 Assignment (bare-yield _ _ _) = empty
 Assignment (yielded {q} {x} {r} _ _ _ _ _) = one (operand q x r)
 Assignment (probe-error {a} {b} {e} _ _) = one (arrow-probe (enter a) b (Err e))
-Assignment (lambda {a} {q} {b} {async} {r} _ _ _) =
-    both (one (arrow-probe (enter a) q (Ok (Some async)))) (one (arrow-call (mark a) async q (child b r) r))
+Assignment (lambda {a} {q} {b} {h} {r} _ _ _) =
+    both (one (arrow-probe (enter a) q (Ok (Some h)))) (one (arrow-call (mark a) h.0 q (child b r) r))
 Assignment (infix-error {a} {b} {e} _ _) =
     Declined a (one (rejected-infix 1 (enter a) b e))
 Assignment (plain {a} {p} _ _ _ _) =

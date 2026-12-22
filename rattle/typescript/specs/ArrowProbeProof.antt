@@ -18,7 +18,7 @@ data Decision (a : Parser) (async sure : Bool) (x : Parser) : Bool → Parser �
         Decision a async sure x ok a (Ok None)
     missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) → (sure ≡ true) ⊎ (x.token.kind ≡ 19) →
         e ≡ issue x.token 1005 → Decision a async sure x true x (Err e)
-    accept : {b : Parser} → x.token.kind ≡ 39 → Emit 39 x b → Decision a async sure x true b (Ok (Some async))
+    accept : {b : Parser} → x.token.kind ≡ 39 → Emit 39 x b → Decision a async sure x true b (Ok (Some (arrows.head a x async sure)))
 
 decide : {a x b c : Parser} {async sure ok : Bool} {r s : ResultOfProbe} →
     Decision a async sure x ok b r → Decision a async sure x ok c s → b ≡ c × r ≡ s

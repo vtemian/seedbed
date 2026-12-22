@@ -60,8 +60,8 @@ pub(super) fn parse_expr(p: &mut Parser) -> Step
             parse_expr(p)?;
         }
         p.finish(m, YIELD_EXPRESSION);
-    } else if let Some(asynchronous) = arrow_start(p)? {
-        parse_arrow(p, m, asynchronous)?;
+    } else if let Some(head) = arrow_start(p)? {
+        parse_arrow(p, m, head.0)?;
     } else {
         parse_binary(p, 1)?;
         prove! { assign.Head args.p.old p.old };
@@ -151,7 +151,20 @@ fn definite_arrow(p: &Parser) -> bool
 }
 
 #[total]
-fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
+fn arrow_annotation(p: &Parser, count: usize) -> bool
+    ensures prediction { result ≡ arrow.annotated count p.now }
+{
+    if count >= p.nodes.len() {
+        return false;
+    }
+    if let Some(node) = p.nodes.last() {
+        return !matches!(node.kind, ASYNC_KW | TYPE_PARAMETER | PARAMETER);
+    }
+    false
+}
+
+#[total]
+fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
     ensures derivation { links.ArrowProbe p.old p.new result }
     ensures rollback { result ≡ Ok None → p.new ≡ p.old }
     ensures form { result ≡ Ok None → grammar.mark p.new ≡ grammar.mark p.old }
@@ -201,8 +214,9 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
         false
     };
     prove! { links.ArrowAttempt args.p.old p.old asynchronous definite ok };
+    let annotated = arrow_annotation(p, point.count);
     if ok && p.take(EQUALS_GREATER_THAN) {
-        return Ok(Some(asynchronous));
+        return Ok(Some((asynchronous, definite, annotated)));
     }
     if ok && (definite || p.at(OPEN_BRACE)) {
         return Err(p.fail(1005));

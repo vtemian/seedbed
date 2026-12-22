@@ -3,10 +3,11 @@ mod ArrowProbeDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
 from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead
 from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
 from Rattle.seedbed_typescript.specs.ArrowRules cap use
     Signature, generic-error, parameter-error, returned, Prefix, Compound, Definite, Angle, Attempt, AttemptCalls,
-    ResultOfProbe, absent, newline, jsx, rejected, rollback, missing, commit
+    ResultOfProbe, head, absent, newline, jsx, rejected, rollback, missing, commit
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, arrow-probe, arrow-signature
 from Rattle.seedbed_typescript.specs.ArrowPrediction cap use candidate, prefix, definite
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Annotated
@@ -57,7 +58,7 @@ signature async a cur inputs =
 
 abbrev pub Answer : Parser → Type 0
 Answer a = (b : Parser) × (r : ResultOfProbe) × Run (arrow-probe a b r) × Done cap a b (erase r) ×
-    (r ≡ Ok None → b ≡ a) × ((async : Bool) → r ≡ Ok (Some async) → a.end < b.end)
+    (r ≡ Ok None → b ≡ a) × ((h : ArrowHead) → r ≡ Ok (Some h) → a.end < b.end)
 
 decline : (a : Parser) → State a → Run (arrow-probe a a (Ok None)) → Answer a
 decline a cur d = (a, Ok None, d, frame.unchanged cap a cur, λ _. refl, λ _ bad. absurd (grind only (bad)))
@@ -77,7 +78,7 @@ finish a x async sure cur pre d calls =
           let done = (frame.emit cap 39 x b.0 now b.1).0 in
           let width = now.0.4 (grind only (arrow)) in
           let lt : a.end < b.0.end = grind only (width, ((pre.3 refl).1 cur.0).2, now.0.0, b.1.1) in
-          (b.0, Ok (Some async), node (commit d arrow b.1) calls, frame.compose a x b.0 pre done,
+          (b.0, Ok (Some (head a x async sure)), node (commit d arrow b.1) calls, frame.compose a x b.0 pre done,
               λ bad. absurd (grind only (bad)), λ _ _. lt)
       | inr miss ↦
           let choice : ((sure ≡ true) ⊎ (x.token.kind ≡ 19)) ⊎ (sure ≡ false × ¬ (x.token.kind ≡ 19)) =

@@ -5,6 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue,
 use Rattle.seedbed_typescript.specs.JumpRules cap as jump
 from Rattle.seedbed_typescript.specs.AssignmentRules cap use
     Forbidden, End, context, Ordinary, forbidden, block, expression, lambda
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, arrow, arrow-probe, operand
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
@@ -51,20 +52,20 @@ total m async a cur statements below =
               node (expression other.0 other.1 (project d.2) end) (λ _ h. rw h d.2))
     ]
 
-pub assignment : (a q : Parser) (async : Bool) → Ready cap 6 a → Ordinary a →
-    Run (arrow-probe (enter a) q (Ok (Some async))) → Done cap (enter a) q (Ok tt) → a.end < q.end →
+pub assignment : (a q : Parser) (h : ArrowHead) → Ready cap 6 a → Ordinary a →
+    Run (arrow-probe (enter a) q (Ok (Some h))) → Done cap (enter a) q (Ok tt) → a.end < q.end →
     Statements (cost cap 0 a) → Below (cost cap 0 a) → Operand a
-assignment a q async cur ordinary probe pre strict statements below =
+assignment a q h cur ordinary probe pre strict statements below =
     let depth = (pre.3 refl).0 in
     let ready : Ready cap 6 q = progressed a q cur (pre.3 refl).1 strict
         (grind only (depth)) pre.1 (grind only (strict)) in
-    let d = total (mark a) async q ready
+    let d = total (mark a) h.0 q ready
         (λ x r lt. statements x r (grind only (lt, ordinary.0, depth)))
         (λ x r lt. below x r (grind only (lt, ordinary.0, depth))) in
     let full = frame.compose (enter a) q d.0 pre d.3 in
     let out = frame.nested cap a d.0 d.1 ordinary.0 full in
     let b = frame.leave a d.0 d.1 in
-    let child : Run (arrow (mark a) async q (jump.child b d.1) d.1) =
+    let child : Run (arrow (mark a) h.0 q (jump.child b d.1) d.1) =
         rw out.1 d.2 in
     (b, d.1, node (lambda ordinary (project probe) (project child))
         (λ _ h. elim h [ | inl l ↦ rw l probe | inr r ↦ rw r child ]), out.0,

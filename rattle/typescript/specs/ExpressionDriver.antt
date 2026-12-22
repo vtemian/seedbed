@@ -74,8 +74,8 @@ ordinary : (a : Parser) → Ready cap 6 a → Ordinary a → Statements (cost ca
     method.Inputs (cost cap 0 a) → probe.Answer (enter a) → Operand a
 ordinary a cur start statements inputs (b, Err e, bad, done, _, _) =
     tail.failure a b e start.0 done (node (probe-error start (project bad)) (λ _ h. rw h bad))
-ordinary a cur start statements inputs (q, Ok (Some async), d, done, _, strict) =
-    assignment a q async cur start d done (strict async refl) statements inputs.0.0
+ordinary a cur start statements inputs (q, Ok (Some h), d, done, _, strict) =
+    assignment a q h cur start d done (strict h refl) statements inputs.0.0
 ordinary a cur start statements inputs (q, Ok None, d, done, same, _) =
     let decline : Run (arrow-probe (enter a) (enter a) (Ok None)) = rw (same refl) at d in
     let ready : Ready cap 5 (enter a) = nested a cur in

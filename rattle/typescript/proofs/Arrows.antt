@@ -5,7 +5,7 @@ use Rattle.seedbed_typescript.specs.Arrows as rule
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.SignatureFields 256 as signature
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from RattleGenerated.Prelude use inl, inr, ◌≡◌
+from RattleGenerated.Prelude use inl, inr, length, ◌≡◌
 
 pub parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
@@ -52,7 +52,9 @@ pub parser-expression-arrow_start-returns-then-take-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-take-clause-derivation-goal
 parser-expression-arrow_start-returns-then-take-clause-derivation known =
     let d = links.attempt-result known.prove-2 (grind) in
-    links.checked-arrow-probe (rule.commit d.0 (grind) (grind)) d.1
+    let eq : known.arrow_annotation-annotated.result ≡ rule.annotated (length known.args.p.old.nodes) known.if-definite.p =
+        grind in
+    rw eq (links.checked-arrow-probe (rule.commit d.0 (grind) (grind)) d.1)
 
 pub parser-expression-arrow_start-returns-then-at-2-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-at-2-clause-derivation-goal

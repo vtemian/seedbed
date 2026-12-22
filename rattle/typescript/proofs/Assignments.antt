@@ -91,7 +91,7 @@ parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation known 
 pub parser-expression-parse_expr-returns-in_err-parse_arrow-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_arrow-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_arrow-clause-run known =
-    links.assigned (rule.lambda {q = known.borrow-arrow_start.new} {async = known.in-Some.field-0}
+    links.assigned (rule.lambda {q = known.borrow-arrow_start.new} {h = known.in-Some.field-0}
         (grind) (grind) (grind))
         (grind, grind)
 
@@ -183,7 +183,7 @@ parser-expression-parse_expr-returns-clause-run known =
               tt
         ]
       | inr other ↦ elim other.after-try-arrow_start.branch [
-          | inl fn ↦ links.assigned (rule.lambda {q = other.borrow-arrow_start.new} {async = fn.in-Some.field-0}
+          | inl fn ↦ links.assigned (rule.lambda {q = other.borrow-arrow_start.new} {h = fn.in-Some.field-0}
               (grind) (grind) (grind))
               (grind, grind)
           | inr op ↦ elim op.if-take.branch [

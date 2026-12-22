@@ -5,6 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Emit, mark, c
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
 from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive, End, Finish, Operator, Invalid, Yields, More
 from Rattle.seedbed_typescript.specs.AssignmentForms use assignment
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, Assignment, arrow-probe
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance, binary
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
@@ -90,20 +91,20 @@ suffix a p b c r s (choose {q} _ l x) (choose _ u y) =
 
 data Ordinary (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
     error : {b : Parser} {e : Diagnostic} → Evidence mode (arrow-probe (enter a) b (Err e)) → Ordinary mode a b (Err e)
-    lambda : {q b : Parser} {async : Bool} {r : Step} → Evidence mode (arrow-probe (enter a) q (Ok (Some async))) →
-        Evidence mode (links.arrow (mark a) async q (child b r) r) → Ordinary mode a b r
+    lambda : {q b : Parser} {h : ArrowHead} {r : Step} → Evidence mode (arrow-probe (enter a) q (Ok (Some h))) →
+        Evidence mode (links.arrow (mark a) h.0 q (child b r) r) → Ordinary mode a b r
     decline : {b : Parser} {r : Step} → Evidence mode (arrow-probe (enter a) (enter a) (Ok None)) →
         Then (Call (binary 1)) (Suffix a) mode (enter a) b r → Ordinary mode a b r
 
 ordinary : Agrees Ordinary
 ordinary _ _ c _ _ (error l) (error {e = e} u) = grind only (l c (Err e) u)
-ordinary _ _ _ _ _ (error l) (lambda {q} {async = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
+ordinary _ _ _ _ _ (error l) (lambda {q} {h = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
 ordinary a _ _ _ _ (error l) (decline u _) = absurd (grind only (l (enter a) (Ok None) u))
 ordinary _ _ c _ _ (lambda l _) (error {e = e} u) = absurd (grind only (l c (Err e) u))
 ordinary a _ _ _ _ (lambda l _) (decline u _) = absurd (grind only (l (enter a) (Ok None) u))
 ordinary _ _ c _ _ (decline l _) (error {e = e} u) = absurd (grind only (l c (Err e) u))
-ordinary _ _ _ _ _ (decline l _) (lambda {q} {async = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
-ordinary _ b c r s (lambda {async = f} l x) (lambda {q} {async = g} u y) =
+ordinary _ _ _ _ _ (decline l _) (lambda {q} {h = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
+ordinary _ b c r s (lambda {h = f} l x) (lambda {q} {h = g} u y) =
     let eq = l q (Ok (Some g)) u in
     let same : f ≡ g = grind only (eq.1) in
     restore {b = b} {c = c} {r = r} {s = s} (x (child c s) s (rw (same, eq.0) y))
