@@ -1397,9 +1397,10 @@ def pattern_nodes(target):
               tuple(key for key in evidence if key), args, evidence=evidence)
 
 
-def choice_evidence(first, fallback, proof=None):
-    checked = proof or f"known.{first}-found.ensures.model"
-    head = f"""(known.borrow-{first}.new, known.{first}-found.result,
+def choice_evidence(first, fallback, proof=None, *, occurrence=1):
+    suffix = f"-{occurrence}" if occurrence > 1 else ""
+    checked = proof or f"known.{first}-found{suffix}.ensures.model"
+    head = f"""(known.borrow-{first}{suffix}.new, known.{first}-found{suffix}.result,
         {checked}, """
     return {
         "-in_err-found": head + """inl (known.in_err-found.field-0, grind default_tactic,
@@ -1938,7 +1939,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "KeywordStatement", "LookaheadRules", "Augassign", "SingleNode", "Constants", "SoftWords",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "LookaheadRules", "Augassign",
+               "SingleNode", "Constants", "SoftWords",
                "Wildcard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
@@ -1991,6 +1993,7 @@ def prepare(folder, result, target, *, keyword_table=False):
         keyword_lookup(target)
     keyword_rules(target)
     keyword_statement(target)
+    native_choices.keywords(target, paths, pattern_signature, choice_evidence)
     lookahead_rules(target)
     augassign(target)
     single_node(target)

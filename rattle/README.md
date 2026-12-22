@@ -1312,6 +1312,14 @@ These cases compare the result and final parser state with the
 extracted call, including depth and allocation errors. The three
 single-keyword statements also retain their node append contracts.
 
+`linked/KeywordOrder.antt` follows all eleven attempts in
+`keyword_statements`. It covers a missing token, any token for which
+all guards fail, and the five spellings `import`, `from`, `pass`,
+`break` and `continue`. At each miss the next rule receives the actual
+parser state returned by the previous call. Its token list still
+matches the original one. The first hit or error ends the search.
+The source and token list need not agree.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

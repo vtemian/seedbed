@@ -42,8 +42,8 @@ def plan(children):
     return f"depth ({term})"
 
 
-def evidence(children, choice):
-    result = {"": f"known.{children[-1]}.ensures.model"}
+def ordered(children, choice, last):
+    result = {"": last}
     for index in reversed(range(len(children) - 1)):
         child = children[index]
         cases = choice(child, "")
@@ -56,7 +56,11 @@ def evidence(children, choice):
         result = {key + suffix: term for key, term in cases.items()} | {
             key: choice(child, term)[""] for key, term in result.items()
         }
-    return descending(result)
+    return result
+
+
+def evidence(children, choice):
+    return descending(ordered(children, choice, f"known.{children[-1]}.ensures.model"))
 
 
 def descending(result):
@@ -64,6 +68,37 @@ def descending(result):
         key: f"""(grind default_tactic, λ _. (known.in_ok-budget.field-0,
         grind default_tactic, {term}))""" for key, term in result.items()
     }
+
+
+KEYWORDS = ("return", "import", "raise", "pass", "del", "yield", "assert", "break", "continue", "global", "nonlocal")
+
+
+def keyword_evidence(choice):
+    def field(n):
+        return "keyword_statement-found" + (f"-{n}" if n > 1 else "")
+
+    def contract(n):
+        tag = f"model.KeywordStatement-{KEYWORDS[n - 1]}-con"
+        branch = field(n) if n < len(KEYWORDS) else "keyword_statement"
+        frames = ", ".join(f"known.{field(j)}.ensures.frame.0" for j in range(1, n))
+        same = f"(grind only ({frames}))" if frames else "refl"
+        previous = f"-{n - 1}" if n > 2 else ""
+        state = f"known.borrow-keyword_statement{previous}.new" if n > 1 else "known.args.state.old"
+        return f"known.{branch}.ensures.model.1 {tag} refl (allowed {state} {tag} {same})"
+
+    def step(n, fallback):
+        return choice("keyword_statement", fallback, contract(n), occurrence=n)
+
+    result = ordered(range(1, len(KEYWORDS) + 1), step, contract(len(KEYWORDS)))
+    return {key: f"(λ allowed. {proof})" for key, proof in result.items()}
+
+
+def keywords(target, paths, signature, choice):
+    facts = keyword_evidence(choice)
+    name = "keyword_statements"
+    paths(target, "parser/statement", name, signature(name).removeprefix("pub(super) "),
+          "KeywordOrder", "Checked", "keywords_model", tuple(key for key in facts if key),
+          ("source.now", "state.old", "state.new", "pos", "budget"), recursive=True, evidence=facts)
 
 
 def attach(target, paths, signature, choice):

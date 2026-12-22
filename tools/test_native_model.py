@@ -387,6 +387,30 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(f"known.borrow-{first}.new" in body, suffix != "-in_err-budget")
                 self.assertEqual(f"known.{last}.ensures.model" in body, not suffix)
 
+    def test_keyword_order_routes_each_hit_and_error_through_all_earlier_misses(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_choices.keywords(self.root, native_model.paths, native_model.pattern_signature,
+                                native_model.choice_evidence)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = keywords_model "), 21)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        tags = "return import raise pass del yield assert break continue global nonlocal".split()
+        for n, tag in enumerate(tags, 1):
+            number = f"-{n}" if n > 1 else ""
+            paths = ("",) if n == len(tags) else (f"-in-Some{number}", f"-in_err-found{number}")
+            for path in paths:
+                marker = f"keyword_statements-returns{path}-clause-model known = "
+                body = proof.split(marker, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(body.count(".ensures.model.1"), n)
+                self.assertIn(f".ensures.model.1 model.KeywordStatement-{tag}-con", body)
+                if 1 < n < len(tags):
+                    self.assertIn(f"known.borrow-keyword_statement-{n}.new", body)
+                    self.assertIn(f"known.keyword_statement-found-{n}.result", body)
+        self.assertIn("known.keyword_statement.ensures.model.1 model.KeywordStatement-nonlocal-con", proof)
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())
