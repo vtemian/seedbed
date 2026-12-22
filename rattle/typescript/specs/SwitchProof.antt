@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Statements use Derive, Clause
 from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Need, Run, node, seq, LabelCalls, SelectionCalls
 from Rattle.seedbed_typescript.specs.Obligations use Advance
 from Rattle.seedbed_typescript.specs.Composition use Evidence
-from Rattle.seedbed_typescript.specs.Switch use
+from Rattle.seedbed_typescript.specs.Switch 256 use
     Phase, outer, inner, goal, start, at, after, Tail, Prefix, Invoke, fail, stuck, go, test, begin,
     closed, invalid, matched, otherwise, punct, misplaced, item, leave, agree
 use Rattle.seedbed_typescript.specs.Links as links

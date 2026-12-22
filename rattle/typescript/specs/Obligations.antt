@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ⊤, ℕ, Bool, true, false, Ok, Err, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Links use Goal, Local, Needs, Run
 from Rattle.seedbed_typescript.specs.Functional use Fixed, Rule
-use Rattle.seedbed_typescript.specs.Switch as selection
-use Rattle.seedbed_typescript.specs.PatternProof as patterns
+use Rattle.seedbed_typescript.specs.Switch 256 as selection
+use Rattle.seedbed_typescript.specs.PatternProof 256 as patterns
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.BlockAgreement as blocks
 use Rattle.seedbed_typescript.specs.SequenceProof as commas

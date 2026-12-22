@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.Obligations use Advance
 from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Signatures as sigs
-use Rattle.seedbed_typescript.specs.PatternProof as pat
+use Rattle.seedbed_typescript.specs.PatternProof 256 as pat
 use Rattle.seedbed_typescript.specs.CommaProof as comma
 use Rattle.seedbed_typescript.specs.BodyProof as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal

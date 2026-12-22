@@ -1,11 +1,13 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌<◌, ◌≤◌, ◌≡◌
+mod Switch (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, issue, mark, close
-from Rattle.seedbed_typescript.specs.Statements use Misplaced, More, InClause, CaseError, Finish
-from Rattle.seedbed_typescript.specs.Links use Goal, condition, seq, statement
-from Rattle.seedbed_typescript.specs.Functional use Rule, Property, Fixed, Linked
-from Rattle.seedbed_typescript.specs.DispatchProof use exclusive
-use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More, InClause, CaseError, Finish
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, condition, seq, statement
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Property, Fixed, Linked
+from Rattle.seedbed_typescript.specs.DispatchAt cap use exclusive
+use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
 

@@ -133,6 +133,7 @@ pub mod Functional
 pub mod SequenceAt
 pub mod SequenceProof
 pub mod PredictionProof
+pub mod DispatchAt
 pub mod DispatchProof
 pub mod BlocksAt
 pub mod BlockAgreement
