@@ -83,7 +83,7 @@ export function scannerFixtures(only) {
   }))
 }
 
-function offset(text, bytes) {
+export function offset(text, bytes) {
   assert.match(text, /^(0|[1-9][0-9]*)$/)
   const pos = Number(text)
   assert.ok(pos <= bytes.length && (pos === bytes.length || (bytes[pos] & 0xc0) !== 0x80),
@@ -206,13 +206,13 @@ export function checkCases(table, sources, alternatives, only, checkModes) {
   return files.sort((a, b) => a.path < b.path ? -1 : 1)
 }
 
-function suiteCases(suite) {
+export function suiteCases(suite, stage = 'initial') {
   const directory = join(root, 'resources', suite)
   const sources = new Map()
   for (const path of suitePaths(directory)) {
     if (path !== 'cases.tsv') sources.set(path, readFileSync(join(directory, path)))
   }
-  return { table: readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives: inventory('initial') }
+  return { table: readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives: inventory(stage) }
 }
 
 export function checkFixtures(only) {

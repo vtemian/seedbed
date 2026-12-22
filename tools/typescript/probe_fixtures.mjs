@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict'
+import { fullCases } from './full_fixtures.mjs'
 import { alternativesFor, checkCases, checkNesting, implementedChecks, limitCases, scanCases, treeCases } from './fixtures.mjs'
 import { scannerDiagnostics } from './scanner.mjs'
+
+{
+  const path = 'primary/identifier_reference__1.ts'
+  const head = 'path\tmode\talternative\tstart\tstop\n'
+  const token = path + '\tts\tidentifier_reference.name\t0\t2\n'
+  const zero = path + '\tts\tautomatic_semicolon.eof\t2\t2\n'
+  const parse = (table, only = '') => fullCases({
+    table, sources: new Map([[path, Buffer.from('π')]]),
+    alternatives: new Map([['identifier_reference.name', ['ts']], ['automatic_semicolon.eof', ['ts']],
+      ['jsx_self_closing_element.tag', ['tsx']]]),
+  }, only)
+  const valid = head + token + zero
+  assert.deepEqual(parse(valid, 'primary'), [{ path, text: 'π',
+    marks: [['identifier_reference.name', 0, 2], ['automatic_semicolon.eof', 2, 2]] }])
+  assert.throws(() => parse(valid, 'absent'))
+  for (const bad of [head + zero, valid + token, valid.replace('\tts\t', '\ttsx\t'),
+    valid.replace('0\t2', '1\t2'), valid.replace('0\t2', '2\t0'), valid.replace('0\t2', '0\t3')]) {
+    assert.throws(() => parse(bad))
+  }
+}
 
 const catalog = 'id\tmodes\towner\tbody\tedges\n' +
   'atom.a\tts\t22\tinitial\tnormal.identifier\n' +
