@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same
+from Rattle.seedbed_typescript.specs.PropertyReplay use init, name
+from Rattle.seedbed_typescript.specs.EnumRules use EnumItem, EnumPrefix, enum-open, enum-next, Enum, enum-keyword,
+    enum-name, enum-left, enum-start, enum-key, enum-value, enum-comma, enum-stalled, enum-end, EnumPrefixCalls, EnumCalls
+
+item : {lo hi : ℕ} {p q x y : Parser} → lo ≤ hi → EnumItem lo p q x y → EnumItem hi p q x y
+item h d = ((d.0.0, (name h d.0.1 tt).0), (init h d.1 tt).0, d.2)
+
+prefix : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → (d : EnumPrefix lo a p) →
+    (u : EnumPrefix hi a p) × Carries (EnumPrefixCalls lo d) (EnumPrefixCalls hi u)
+prefix _ (enum-open head intro reset) = (enum-open head intro reset, none)
+prefix h (enum-next pre d sep progress) =
+    let moved = prefix h pre in
+    (enum-next moved.0 (item h d) sep progress, join moved.1 (join (same tt) (same tt)))
+
+pub enumeration : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Enum lo m a b r) →
+    (u : Enum hi m a b r) × Carries (EnumCalls lo d) (EnumCalls hi u)
+enumeration _ _ (enum-keyword err) = (enum-keyword err, none)
+enumeration _ _ (enum-name token err) = (enum-name token err, none)
+enumeration _ _ (enum-left head err) = (enum-left head err, none)
+enumeration h _ (enum-start pre more test err) =
+    let moved = prefix h pre in (enum-start moved.0 more test err, moved.1)
+enumeration h clear (enum-key pre test err) =
+    let moved = prefix h pre in (enum-key moved.0 test (name h err clear).0, join moved.1 (same clear))
+enumeration h clear (enum-value pre key err) =
+    let moved = prefix h pre in
+    (enum-value moved.0 (key.0, (name h key.1 tt).0) (init h err clear).0, join moved.1 (join (same tt) (same clear)))
+enumeration h _ (enum-comma pre d more test err) =
+    let moved = prefix h pre in
+    (enum-comma moved.0 (item h d) more test err, join moved.1 (join (same tt) (same tt)))
+enumeration h _ (enum-stalled pre d sep stuck err) =
+    let moved = prefix h pre in
+    (enum-stalled moved.0 (item h d) sep stuck err, join moved.1 (join (same tt) (same tt)))
+enumeration h _ (enum-end pre stop right end) =
+    let moved = prefix h pre in (enum-end moved.0 stop right end, moved.1)

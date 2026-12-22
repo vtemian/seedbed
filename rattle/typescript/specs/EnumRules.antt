@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod EnumRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, close, mark, issue, Expect
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer, PropertyName
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, property-name, initialize
+
+abbrev pub EnumHead : Parser → Parser → Type 0
+EnumHead a q = (p : Parser) × Expect 94 a p (Ok tt) × ContextIdentifier p q (Ok tt)
+
+abbrev pub enumBody : Parser → Parser
+enumBody p = record p { in_async = false; generator = false; no_in = false }
+
+abbrev pub restoreEnum : Parser → Parser → Parser
+restoreEnum a p = record p { in_async = a.in_async; generator = a.generator; no_in = a.no_in }
+
+abbrev pub EnumStop : Parser → Type 0
+EnumStop p = (p.token.kind ≡ 20) ⊎ (p.token.kind ≡ 1)
+
+abbrev pub EnumStart : Parser → Type 0
+EnumStart p = let k = p.token.kind in (k ≡ 23) ⊎ (9 ≤ k × k ≤ 11) ⊎ (80 ≤ k)
+
+abbrev pub EnumKey : Parser → Parser → Type 0
+EnumKey p q = EnumStart p × PropertyName p q (Ok tt)
+
+abbrev pub EnumItem : Parser → Parser → Parser → Parser → Type 0
+EnumItem p q x y = EnumKey p q × Initializer q x (Ok tt) × y ≡ close (mark p) 307 x
+
+abbrev pub EnumSeparator : Parser → Parser → Type 0
+EnumSeparator y b = Separator y b ⊎ (EnumStop y × b ≡ y)
+
+pub data EnumPrefix (a : Parser) : Parser → Type 0 where
+    enum-open : {q x b : Parser} → EnumHead a q → Expect 19 q x (Ok tt) →
+        b ≡ enumBody x → EnumPrefix a b
+    enum-next : {p q x y b : Parser} → EnumPrefix a p → EnumItem p q x y → EnumSeparator y b →
+        p.token.start < b.token.start → EnumPrefix a b
+
+pub data Enum (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    enum-keyword : {b : Parser} {e : Diagnostic} → Expect 94 a b (Err e) → Enum m a b (Err e)
+    enum-name : {p b : Parser} {e : Diagnostic} → Expect 94 a p (Ok tt) →
+        ContextIdentifier p b (Err e) → Enum m a b (Err e)
+    enum-left : {q b : Parser} {e : Diagnostic} → EnumHead a q → Expect 19 q b (Err e) → Enum m a b (Err e)
+    enum-start : {p b : Parser} {e : Diagnostic} → EnumPrefix a p → ¬ (EnumStop p) →
+        ¬ (EnumStart p) → Reject 1132 p b e → Enum m a b (Err e)
+    enum-key : {p b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumStart p →
+        PropertyName p b (Err e) → Enum m a b (Err e)
+    enum-value : {p q b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumKey p q →
+        Initializer q b (Err e) → Enum m a b (Err e)
+    enum-comma : {p q x b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumItem p q x b →
+        ¬ (EnumStop b) → ¬ (b.token.kind ≡ 28) → e ≡ issue b.token 1357 → Enum m a b (Err e)
+    enum-stalled : {p q x y b : Parser} {e : Diagnostic} → EnumPrefix a p → EnumItem p q x y →
+        EnumSeparator y b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Enum m a b (Err e)
+    enum-end : {p q b : Parser} {r : Step} → EnumPrefix a p → EnumStop p → Expect 20 (restoreEnum a p) q r →
+        b ≡ elim r [ | Ok _ ↦ close m 267 q | Err _ ↦ q ] → Enum m a b r
+
+abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
+EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
+
+abbrev pub EnumPrefixCalls : {a b : Parser} → EnumPrefix a b → Calls
+EnumPrefixCalls (enum-open _ _ _) = empty
+EnumPrefixCalls (enum-next {p} {q} {x} pre _ _ _) =
+    both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
+
+abbrev pub EnumCalls : {m : Mark} {a b : Parser} {r : Step} → Enum m a b r → Calls
+EnumCalls (enum-keyword _) = empty
+EnumCalls (enum-name _ _) = empty
+EnumCalls (enum-left _ _) = empty
+EnumCalls (enum-start pre _ _ _) = EnumPrefixCalls pre
+EnumCalls (enum-key {p} {b} {e} pre _ _) = both (EnumPrefixCalls pre) (one (property-name p b (Err e)))
+EnumCalls (enum-value {p} {q} {b} {e} pre _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q b (Err e))
+EnumCalls (enum-comma {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
+EnumCalls (enum-stalled {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
+EnumCalls (enum-end pre _ _ _) = EnumPrefixCalls pre

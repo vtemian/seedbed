@@ -86,6 +86,7 @@ pub mod CallableRules
 pub mod HeaderRules
 pub mod Signatures
 pub mod VariableRules
+pub mod EnumRules
 pub mod Declarations
 pub mod MethodRules
 pub mod ObjectRules
@@ -253,4 +254,5 @@ pub mod MemberReplay
 pub mod ClassReplay
 pub mod SourceReplay
 pub mod ModuleReplay
+pub mod EnumReplay
 pub mod Induction

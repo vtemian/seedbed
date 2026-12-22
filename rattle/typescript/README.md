@@ -775,6 +775,10 @@ shared across limits.
 exports, reexports and export assignments. Omitting the rejected operand of
 an export assignment failed verification.
 
+[EnumReplay](specs/EnumReplay.antt) transports enum member names, initializers,
+separators and the context restored at the closing brace. Removing a successfully
+parsed key when the initializer failed broke the proof.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

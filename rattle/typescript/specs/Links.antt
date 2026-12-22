@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.EnumRules 256 use EnumItemCalls, EnumPrefixCalls, EnumCalls
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHeadCalls, AliasCalls, ImportCalls, ExportHeadCalls
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use ExportCalls
 pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeSteps, AttributeCalls, SourceExpression, SourceCalls
@@ -356,25 +357,6 @@ MappedCalls {a = a} (methods.bad-separator {z} {p} h _ _) =
     both (MappedValueCalls {a = a} h) (one (annotation true false z p (Ok tt)))
 MappedCalls {a = a} (methods.mapped-members {z} {p} h _ _ members _) =
     both (both (MappedValueCalls {a = a} h) (one (annotation true false z p (Ok tt)))) (MembersCalls members)
-
-abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
-EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
-
-abbrev pub EnumPrefixCalls : {a b : Parser} → decl.EnumPrefix a b → Calls
-EnumPrefixCalls (decl.enum-open _ _ _) = empty
-EnumPrefixCalls (decl.enum-next {p} {q} {x} pre _ _ _) =
-    both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
-
-abbrev pub EnumCalls : {m : Mark} {a b : Parser} {r : Step} → decl.Enum m a b r → Calls
-EnumCalls (decl.enum-keyword _) = empty
-EnumCalls (decl.enum-name _ _) = empty
-EnumCalls (decl.enum-left _ _) = empty
-EnumCalls (decl.enum-start pre _ _ _) = EnumPrefixCalls pre
-EnumCalls (decl.enum-key {p} {b} {e} pre _ _) = both (EnumPrefixCalls pre) (one (property-name p b (Err e)))
-EnumCalls (decl.enum-value {p} {q} {b} {e} pre _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q b (Err e))
-EnumCalls (decl.enum-comma {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
-EnumCalls (decl.enum-stalled {p} {q} {x} pre _ _ _ _) = both (EnumPrefixCalls pre) (EnumItemCalls p q x (Ok tt))
-EnumCalls (decl.enum-end pre _ _ _) = EnumPrefixCalls pre
 
 abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
 TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
