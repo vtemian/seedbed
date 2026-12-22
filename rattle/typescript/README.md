@@ -2992,11 +2992,21 @@ A successful ordinary stop restores the parser at the start of that
 suffix. Induction on the remaining depth and call rank supplies the
 recursive chain calls inside constructors, decorators and arguments.
 
+[SignatureModifierDriver](specs/SignatureModifierDriver.antt) constructs
+modifier sequences and proves that lookahead preserves the node list.
+[TypeSignatureDriver](specs/TypeSignatureDriver.antt) and
+[TypeMemberDriver](specs/TypeMemberDriver.antt) construct call, construct,
+index, accessor, method and property signatures. [TypeBodyDriver](specs/TypeBodyDriver.antt)
+checks progress at each member and requires a closing brace even at EOF.
+[TypeDeclarationDriver](specs/TypeDeclarationDriver.antt) handles interfaces
+and type aliases, including the line-break restriction after `type`.
+Reversing the alias line-break test in Rattle broke both the diagnostic
+and the name derivation.
+
 The conditional theorem `settled` derives assignment, function, JSX,
-class and chain evaluation. Its two remaining inputs cover type expressions
-and type declarations. These must cover errors as well as successes.
-The statement and required-body calls below the current induction bound
-are available when constructing them.
+class, chain and type declaration evaluation. Its remaining input covers
+type expressions, including errors. The statement and required-body calls
+below the current induction bound are available to construct it.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
