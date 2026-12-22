@@ -1,16 +1,6 @@
 accessor_signature.getter_body
 accessor_signature.setter_body
-case_block.braces
-case_clause.case
-catch_clause.bare
-catch_clause.binding
 concise_body.block
-default_clause.default
-finally_clause.finally
 property.getter
 property.method
 property.setter
-statement.switch
-statement.try
-switch_statement.switch
-try_statement.try

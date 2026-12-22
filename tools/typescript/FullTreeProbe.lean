@@ -1029,7 +1029,10 @@ private def moduleCases : IO (Array Json) := do
         "return /*🍐\n*/ x;", "throw\nx;", "throw\n;", "with (x) { debugger; }",
         "while (x) break;", "do {} while (p)x;", "for (;;) ;", "for (let x=(a in b); x; x++);",
         "for (x in xs) {}", "for (using of xs);", "for (using x of xs);",
-        "for (using of=0;;);", "for (let of xs);", "for await (const [k,v] of xs);"] do
+        "for (using of=0;;);", "for (let of xs);", "for await (const [k,v] of xs);",
+        "switch (x) {case 1: case 2: f(); break; default: default:}",
+        "try {} catch {}", "try {} catch ({x}) {throw x;} finally {}",
+        "try { import.meta; } catch (e: unknown) {}", "try {} finally { debugger; }"] do
       let src := Spec.Lexical.utf8_text text
       let .hit items stop _ := Initial.run grammar src (ranks.fuel src) .statement_list ctx 0
         | throw (IO.userError text)

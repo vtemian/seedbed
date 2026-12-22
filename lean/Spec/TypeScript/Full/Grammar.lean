@@ -7,6 +7,7 @@ import Spec.TypeScript.Full.Rules.Branch
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
+import Spec.TypeScript.Full.Rules.Control
 import Spec.TypeScript.Full.Rules.Declaration
 import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.ExportAssignment
@@ -106,6 +107,13 @@ def grammar : Grammar Value
   | .for_statement => some forStatement
   | .for_init => some forInit
   | .for_binding => some forBinding
+  | .switch_statement => some switchStatement
+  | .case_block => some caseBlock
+  | .case_clause => some caseClause
+  | .default_clause => some defaultClause
+  | .try_statement => some tryStatement
+  | .catch_clause => some catchClause
+  | .finally_clause => some finallyClause
   | .statement => some statement
   | .statement_list_item => some statementListItem
   | .statement_list => some statementList

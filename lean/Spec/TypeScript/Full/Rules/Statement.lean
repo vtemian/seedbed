@@ -34,7 +34,9 @@ def statement : Body .statement Node :=
      .tag ⟨"throw", by decide⟩ (.ref .throw_statement),
      .tag ⟨"with", by decide⟩ (.ref .with_statement),
      .tag ⟨"debugger", by decide⟩ (.ref .debugger_statement),
-     .tag ⟨"iteration", by decide⟩ (.ref .iteration_statement)]
+     .tag ⟨"iteration", by decide⟩ (.ref .iteration_statement),
+     .tag ⟨"switch", by decide⟩ (.ref .switch_statement),
+     .tag ⟨"try", by decide⟩ (.ref .try_statement)]
   choices.foldr (fun part rest => .choice part rest)
     (.tag ⟨"expression", by decide⟩ (.ref .expression_statement))
 
