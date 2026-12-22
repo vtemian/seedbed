@@ -24,6 +24,9 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | parameter_check | receiver_check | parameter_property | parameter_default
+  | accessor_check | constructor_check | method_check | generator_check | await_check
+  | class_private | heritage_check | yield_check
   | assignment_target | update_target | loop_target | operator_check | meta_check
   | private_check | super_check | rest_pattern | spread_pattern | object_check
   | variable_context
@@ -452,6 +455,27 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .parameter_check => group 69 .both
+    ["rest_last", "rest_comma", "rest_optional", "rest_initializer", "optional_initializer",
+     "required_after_optional", "binding_optional", "bodyless_default"]
+  | .receiver_check => group 69 .both ["placement", "constructor", "arrow", "accessor"]
+  | .parameter_property => group 69 .both ["owner", "name", "pattern", "rest"]
+  | .parameter_default => group 69 .both ["await", "yield"]
+  | .accessor_check => group 69 .both
+    ["type_parameters", "getter_arity", "setter_arity", "setter_return", "setter_rest",
+     "setter_optional", "setter_default", "missing_body", "abstract_body", "constructor_name"]
+  | .constructor_check => group 69 .both ["type_parameters", "return_type"]
+  | .method_check => group 69 .both
+    ["object_modifiers", "optional", "definite", "missing_body", "abstract_body",
+     "generator_name"]
+  | .generator_check => group 69 .both ["ambient", "missing_body"]
+  | .await_check => group 69 .both ["context", "static", "script"]
+  | .class_private => group 69 .both ["static_instance", "duplicate"]
+  | .heritage_check => group 69 .both
+    ["repeat_extends", "late_extends", "repeat_implements", "interface_implements",
+     "multiple_bases", "empty", "trailing_comma", "implements_name", "extends_name",
+     "invalid_import"]
+  | .yield_check => group 69 .both ["context"]
   | .assignment_target => group 68 .both ["invalid", "optional"]
   | .update_target => group 68 .both ["invalid", "optional"]
   | .loop_target => group 68 .both ["invalid", "optional"]

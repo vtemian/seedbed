@@ -101,6 +101,9 @@ abbrev resultKind : Rule → ResultKind
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check
+  | .parameter_check | .receiver_check | .parameter_property | .parameter_default
+  | .accessor_check | .constructor_check | .method_check | .generator_check | .await_check
+  | .class_private | .heritage_check | .yield_check
   | .assignment_target | .update_target | .loop_target | .operator_check | .meta_check
   | .private_check | .super_check | .rest_pattern | .spread_pattern | .object_check
   | .variable_context
