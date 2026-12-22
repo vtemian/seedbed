@@ -985,7 +985,7 @@ private def typeParameterCases : IO (Array Json) := do
 private def declarationCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["type A = intrinsic", "type B = intrinsic.X", "type C = (intrinsic)", "type type = interface;",
-    "type interface = type", "type X = ??T", "type X = function(x: number): void", "type X = [number?]",
+    "type interface = type", "type X = ??T", "type X = function(number): void", "type X = [number?]",
     "type 𐐀 /*🍐*/ <T extends U = V,> = F<T, U>;", "type X = import('m').T",
     "type Key<T extends string> = `on${Capitalize<T>}${\"\" | \"Once\"}`",
     "declare type A = intrinsic;", "export type Name = string;", "export declare type X<T,>=T",
@@ -1001,6 +1001,7 @@ private def declarationCases : IO (Array Json) := do
   let nested := ["type T = intrinsic", "type X = intrinsic.T", "type X<T extends await> = yield",
     "interface I<T> extends A<T> { x: T }", "declare type T = string;"]
   let errors := [("type T = ;", 1110), ("type T number;", 1005), ("type X = intrinsic<T>", 1005),
+    ("type X = function(x: number): void", 1005),
     ("type X = intrinsic | T", 1005), ("type X = intr\\u0069nsic", 1260), ("t\\u0079pe X = T", 1260),
     ("declare type\nX = Y", 1142), ("declare type /*π\n*/ X = Y;", 1142),
     ("interface X { p: }", 1110), ("interface I {", 1005), ("interface I extends A", 1005)]
