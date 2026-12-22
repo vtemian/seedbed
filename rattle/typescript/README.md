@@ -2656,6 +2656,12 @@ constructs the unique numeric result for any in-range start and proves
 the extra radix and legacy constraints used by the scanner. Exchanging
 the token kinds for ordinary numbers and BigInts failed verification.
 
+The public [Rattle tokenizer](src/lexer.rt) has a `computed`
+postcondition equating the complete vector to the first component of
+`RawDriver.tokenize source.now`. The [implementation proof](proofs/Lib.antt)
+uses uniqueness of the token trail. Substituting an empty input for
+the caller’s bytes in the equation broke this proof.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

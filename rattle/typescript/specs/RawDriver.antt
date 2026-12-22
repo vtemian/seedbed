@@ -59,3 +59,6 @@ look s i =
 pub safe : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
     Look s i t line → t.kind ≤ 166 × ¬ (t.code ≡ 2321)
 safe (finish _ raw _) = scanner.safe raw
+
+pub agrees : {s : List ℕ} {ts : List Token} → Exact s ts → ts ≡ (tokenize s).0
+agrees {s} d = d.1 (tokenize s).0 (tokenize s).1.0
