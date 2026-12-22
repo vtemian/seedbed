@@ -194,7 +194,8 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 An empty `pending_spec.txt` covers the current inventory, including file construction.
-Later syntax checks remain incomplete. The Rust and proof lists track their own remaining work.
+`Full.checkAlternatives_exact` and `Full.checkAlternatives_unique` account for each
+inventoried syntax check exactly once. The Rust and proof lists track their own remaining work.
 
 `Full.parseChecked` first calls `Full.parseFile`. It preserves a parse failure or
 returns the same source file on success. A later error carries its rule, alternative,
@@ -204,6 +205,20 @@ Equal keys retain preorder. `SourceFile.checkWith_minimum` proves that the resul
 comes from a reachable node and precedes or ties all other candidates.
 `Node.visits_siblings` proves that the next sibling sees its own field name
 and the original enclosing path after a subtree.
+
+`Full.Visit.reduce` uses an explicit stack and a running minimum. Each step
+consumes one node from the remaining preorder and pushes its children with
+their enclosing roles. `Full.parseCheckedStack_eq` proves that this gives
+the same result as collecting the candidates. `Full.parseChecked_outcome`
+identifies the winning check, priority and visit in the final tree, including
+the scope of any regex diagnostic. The tree consists of the root, the selected
+statements after any await reparse, and EOF.
+
+`make ts-checks` compares the two Lean algorithms on every full syntax case.
+In `tools/typescript/cases_order.mjs`, nested JSX expressions put the first
+source error inside a tag whose enclosing attributes fail earlier in preorder.
+Keep the assertion on both orders and the clean TSX case with speculative
+type argument lists, parenthesized expressions and a generic arrow.
 
 The current full checks cover directive prologues, strict and contextual names,
 control flow, active labels, loop heads, switch defaults, throw line breaks,
