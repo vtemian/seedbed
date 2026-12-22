@@ -1381,6 +1381,13 @@ reach `parse_match_stmt` with no depth left. Above one, a failed
 soft keyword test after the seven misses returns a miss and the
 original parser. The proof covers `KwPass` at every depth.
 
+`linked/BatchChoice.antt` connects `statement_batch` to both
+parsers. For a fresh `pass` and newline with room for one node
+and depth greater than 35, the compound parser misses and the
+simple parser starts at the same token in the unchanged state.
+The comparison covers the complete batch result and parser state,
+including the new node and the memo write.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

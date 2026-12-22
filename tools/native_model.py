@@ -1286,6 +1286,21 @@ def simple_batch(target):
           tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def statement_batch(target):
+    child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
+        known.borrow-parse_compound_stmt.new, known.parse_compound_stmt-found.result,
+        known.parse_compound_stmt-found.ensures.model, {}))"""
+    evidence = {
+        "-in_err-budget": "(λ _ _ deep. absurd (grind default_tactic))",
+        "-in_err-found": child.format("λ miss. absurd (grind only (miss, known.in_err-found.is))"),
+        "-in-Some": child.format("λ miss. absurd (grind only (miss, known.in_ok-found.is, known.in-Some.is))"),
+        "": child.format("λ _. known.simple_batch.ensures.model"),
+    }
+    signature = pattern_signature("statement_batch").removeprefix("pub(super) ").replace("NodeId", "Statements")
+    paths(target, "parser/statement", "statement_batch", signature, "BatchChoice", "Batch", "statement_batch_model",
+          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def lookahead_rules(target):
     for module, name, item, model, proof, branches in (
         ("definition", "parse_func_type_comment", "NodeId", "Comment", "comment_model", ()),
@@ -2039,7 +2054,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "SingleNode", "Constants", "SoftWords",
+               "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
@@ -2099,6 +2114,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     simple_stmt(target)
     simple_single(target)
     simple_batch(target)
+    statement_batch(target)
     lookahead_rules(target)
     augassign(target)
     single_node(target)

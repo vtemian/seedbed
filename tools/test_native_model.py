@@ -542,6 +542,20 @@ class ImplementationLinks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ordered calls"):
             native_model.compound_order(self.root)
 
+    def test_statement_batch_calls_the_simple_parser_only_on_a_compound_miss(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.statement_batch(self.root)
+        self.assertIn("batchchoice.Batch source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+            marker = f"statement_batch-returns{suffix}-clause-model known = statement_batch_model"
+            body = self.lib.read_text().split(marker, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_compound_stmt-found.ensures.model" in body, suffix != "-in_err-budget")
+            self.assertEqual("known.simple_batch.ensures.model" in body, not suffix)
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())
