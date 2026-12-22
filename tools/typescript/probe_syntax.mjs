@@ -14,10 +14,14 @@ import { resourceCases } from './cases_resource.mjs'
 import { parameterCases } from './cases_parameter.mjs'
 import { receiverCases } from './cases_receiver.mjs'
 import { suspensionCases } from './cases_suspension.mjs'
+import { accessorCases } from './cases_accessor.mjs'
+import { methodCases } from './cases_method.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...methodCases,
+  ...accessorCases,
   ...suspensionCases,
   ...receiverCases,
   ...parameterCases,

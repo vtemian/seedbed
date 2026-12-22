@@ -11,6 +11,8 @@ import Spec.TypeScript.Full.CheckResource
 import Spec.TypeScript.Full.CheckParameter
 import Spec.TypeScript.Full.CheckReceiver
 import Spec.TypeScript.Full.CheckSuspension
+import Spec.TypeScript.Full.CheckAccessor
+import Spec.TypeScript.Full.CheckMethod
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -24,6 +26,7 @@ def syntaxChecks : List SyntaxCheck :=
     resourceChecks ++
     parameterChecks ++
     receiverChecks ++ suspensionChecks ++
+    accessorChecks ++ methodChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=
