@@ -1,0 +1,131 @@
+use alloc::vec::Vec;
+
+use crate::error::ParseError;
+use crate::text::Span;
+use crate::token::Mode;
+use crate::trace::Trace;
+
+#[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The seven independent grammar flags determine the context on each node"
+)]
+pub struct Context {
+    pub ambient: bool,
+    pub allow_in: bool,
+    pub yield_context: bool,
+    pub await_context: bool,
+    pub decorator: bool,
+    pub allow_conditional_type: bool,
+    pub in_with_statement: bool,
+}
+
+impl Context {
+    #[must_use]
+    pub fn root() -> Self {
+        Self {
+            ambient: false,
+            allow_in: true,
+            yield_context: false,
+            await_context: false,
+            decorator: false,
+            allow_conditional_type: true,
+            in_with_statement: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct NodeId(usize);
+
+pub enum Kind {
+    Identifier,
+}
+
+pub struct Node {
+    pub span: Span,
+    pub context: Context,
+    pub kind: Kind,
+}
+
+#[derive(Clone, Copy)]
+pub struct Parsed {
+    pub id: NodeId,
+    pub span: Span,
+}
+
+pub struct Parser {
+    pub mode: Mode,
+    pub log: Trace,
+    nodes: Vec<Node>,
+}
+
+impl Parser {
+    #[must_use]
+    pub fn empty(mode: Mode) -> Self {
+        Self {
+            mode,
+            log: Trace::empty(),
+            nodes: Vec::new(),
+        }
+    }
+
+    pub fn push(&mut self, node: Node) -> Result<Parsed, ParseError> {
+        let index = self.nodes.len();
+        let Ok(_) = u32::try_from(index) else {
+            return Err(ParseError::TooLarge);
+        };
+        let span = node.span;
+        self.nodes.push(node);
+        Ok(Parsed {
+            id: NodeId(index),
+            span,
+        })
+    }
+
+    #[must_use]
+    pub fn node(&self, id: NodeId) -> Option<&Node> {
+        if id.0 < self.nodes.len() {
+            Some(&self.nodes[id.0])
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Context, Kind, Node, NodeId, Parser};
+    use crate::{Mode, Span};
+
+    #[test]
+    fn growth_preserves_earlier_spans_and_contexts() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut context = Context::root();
+        assert!(state.node(NodeId(0)).is_none());
+        let Ok(first) = state.push(Node {
+            span: Span { start: 5, stop: 6 },
+            context,
+            kind: Kind::Identifier,
+        }) else {
+            panic!("expected space for the first node")
+        };
+        context.allow_in = false;
+        context.decorator = true;
+        let Ok(second) = state.push(Node {
+            span: Span { start: 8, stop: 13 },
+            context,
+            kind: Kind::Identifier,
+        }) else {
+            panic!("expected space for the second node")
+        };
+        let a = state.node(first.id).unwrap();
+        let b = state.node(second.id).unwrap();
+        assert_eq!((a.span.start, first.span.stop), (5, 6));
+        assert_eq!((b.span.start, second.span.stop), (8, 13));
+        assert!(a.context.allow_in && !a.context.decorator);
+        assert!(!b.context.allow_in && b.context.decorator);
+        assert!(state.node(NodeId(2)).is_none());
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+}

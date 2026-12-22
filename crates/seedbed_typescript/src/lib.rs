@@ -25,6 +25,7 @@ pub use crate::parser::expression::{
     parse_conditional_expression, parse_expression,
 };
 pub use crate::parser::file::{MAX_DEPTH, parse, parse_file};
+pub use crate::parser::full;
 pub use crate::parser::head::{ArrowHead, CallHead, arrow_head, call_head};
 pub use crate::parser::jsx::{parse_jsx_attribute, parse_jsx_self_closing_element};
 pub use crate::parser::postfix::{parse_left_hand_side, parse_primary_expression};
