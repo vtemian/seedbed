@@ -1576,6 +1576,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_literal_dispatch_preserves_prefix_errors_and_both_widths(self):
+        source = self.root / "src/lexer/string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/string.rt").read_text()
+        source.write_text(original)
+        native_model.lex_string(self.root)
+        self.assertIn("stringread.Lex source.now start quote_at prefix result", source.read_text())
+        proof = self.lib.read_text()
+        for suffix in ("", "-else-literal"):
+            self.assertIn(f"lex_string-returns{suffix}-clause-model known = lex_string_model", proof)
+        self.assertEqual(proof.count("known.literal-kind.ensures.model"), 2)
+        for width in ("single", "triple"):
+            self.assertIn(f"{width}.scan_{width}.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/string", original).split(),
+                         port_runtime.erase("lexer/string", source.read_text()).split())
+
     def test_quoted_string_loops_track_reads_and_all_returns(self):
         source = self.root / "src/lexer/string.rt"
         source.parent.mkdir()

@@ -1005,6 +1005,13 @@ bytes against the original quote. If either differs, the character
 reader starts at the first byte of the attempted match. A match
 returns the offset after all three bytes.
 
+`linked/StringRead.antt` connects `lex_string` to both loops. An
+invalid prefix reports the start of the token, which can precede
+the quote. A valid prefix selects the literal kind and the two
+lookahead bytes select the width. The result retains the exact end
+offset or the scanner's error, including the opening quote offset
+for an unterminated body.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

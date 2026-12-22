@@ -1,0 +1,75 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart023 use lex-string, scan-single, scan-triple, seedbed_python-lexer-string-literal as classify
+from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal,
+    seedbed_python-lexer-string-Literal-coded as literal_code, LexError-unexpected_byte-con as unexpected
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Blanks use Native
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-literal
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.NumberTail use Op
+from Rattle.seedbed_python.specs.NumberTry use c, Answer
+from Rattle.seedbed_python.specs.Projection use lexer-string-Literal as literal, optional
+from Rattle.seedbed_python.specs.SingleQuote use Single
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.StringLoop use Input, Kind
+from Rattle.seedbed_python.specs.TripleQuote use Triple, look, pair, look_eq
+from RattleGenerated.Prelude use List, Err, Option, Some, None, true, false, cond, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev code : Coded (Maybe Literal)
+code = Option-coded ⦃cα = literal_code⦄
+
+abbrev read : Bytes → Count → Literal → Byte → Op
+read src p k a = look src p a (scan-triple src p k) (scan-single src p k)
+
+abbrev next : Bytes → Count → Count → Maybe Literal → Op
+next src i p none = returned ⦃cα = c⦄ (failure (unexpected i))
+next src i p (some k) = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) (read src p k)
+
+abbrev Choice : List ℕ → ℕ → ℕ → Native → Option Kind → Type 0
+Choice xs start q r None = r ≡ Err (rt.UnexpectedByte start)
+Choice xs start q r (Some t) = (n : ℕ) × Input xs q n × (q + 2 ≤ 18446744073709551615) ×
+    (((pair xs q n ≡ true) × Triple xs q t r) ⊎ ((pair xs q n ≡ false) × Single xs q t r))
+
+resume : (src : Bytes) (i p : Count) (o : Maybe Literal) (xs : List ℕ) (start q : ℕ) (r : Native) →
+    xs ≡ source src → start ≡ count i → q ≡ count p → Choice xs start q r (optional literal o) →
+    Answer (next src i p o) r
+resume src i p none xs start q r same initial pos h =
+    (failure (unexpected i), refl, h ∙ ap (λ j. Err (rt.UnexpectedByte j)) initial)
+resume src i p (some k) xs start q r same initial pos h =
+    let ys = same ∙ raw src in
+    let a = item byte_code byte src p (grind only (pos, h.1.0, ys)) in
+    let hit = scan-triple src p k in
+    let miss = scan-single src p k in
+    let eq = advance byte_code c _ a.0 (read src p k) a.1 ∙
+        look_eq src p a.0 hit miss xs q h.0 same pos (grind only (pos, h.1.1, ys, a.2)) h.2 in
+    elim h.3 [
+    | inl triple ↦
+        let z = triple.1 src p k same pos refl in
+        (z.0, eq ∙ ap (λ b. cond b hit miss) triple.0 ∙ z.1, z.2)
+    | inr single ↦
+        let z = single.1 src p k same pos refl in
+        (z.0, eq ∙ ap (λ b. cond b hit miss) single.0 ∙ z.1, z.2)
+    ]
+
+abbrev pub Lex : List ℕ → ℕ → ℕ → ℕ → Native → Type 0
+Lex xs start q n r = (src : Bytes) (i p : Count) (b : Byte) →
+    xs ≡ source src → start ≡ count i → q ≡ count p → n ≡ byte b → Answer (lex-string src i p b) r
+
+pub lex_string_model : (xs : List ℕ) (start q n : ℕ) (r : Native) (v : Option Kind) → Exact-literal n v →
+    (w : Option Kind) × (v ≡ w) × Choice xs start q r w → Lex xs start q n r
+unfolding Linked
+lex_string_model xs start q n r v valid h src i p b same initial pos key =
+    let a = valid b key in
+    let z = resume src i p a.0 xs start q r same initial pos (subst (Choice xs start q r) (sym h.1 ∙ a.2) h.2) in
+    (z.0, advance code c (classify b) a.0 (next src i p) a.1 ∙ z.1, z.2)
