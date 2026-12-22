@@ -1,5 +1,3 @@
-call_signature.call
-call_signature.construct
 concise_body.block
 jsdoc_function_type.reference
 jsdoc_function_type.signature
@@ -16,5 +14,3 @@ primary_type.jsdoc_function
 property.getter
 property.method
 property.setter
-type_member_terminator.comma
-type_member_terminator.semicolon

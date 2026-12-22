@@ -59,8 +59,8 @@ bitwise_or.operand	ts,tsx	30	full	bitwise_xor
 bitwise_or.or	ts,tsx	30	full	many:normal.bar,many:cut:bitwise_xor
 bitwise_xor.operand	ts,tsx	30	full	bitwise_and
 bitwise_xor.xor	ts,tsx	30	full	many:normal.caret,many:cut:bitwise_and
-call_signature.call	ts,tsx	39	pending	-
-call_signature.construct	ts,tsx	39	pending	-
+call_signature.call	ts,tsx	39	full	guard:normal.peek,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:type_member_terminator
+call_signature.construct	ts,tsx	39	full	look:normal.kwNew,look:guard:normal.peek,validate:normal.kwNew,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:type_member_terminator
 computed_name.brackets	ts,tsx	23	full	normal.leftBracket,cut:scope(allowIn):expression,cut:normal.rightBracket
 concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
@@ -367,10 +367,10 @@ optional_type.type	ts,tsx	47	full	type
 parameter.annotation	ts,tsx	39	full	validate:scope(parameterBinding):annotation
 parameter.binding	ts,tsx	39	full	validate:scope(parameterBinding):rest_parameter,validate:scope(parameterBinding):cut:validate:normal.peek,validate:scope(parameterBinding):cut:binding_name,validate:scope(parameterBinding):cut:private_name,validate:scope(parameterBinding):binding_name,validate:scope(parameterBinding):private_name
 parameter.default	ts,tsx	39	full	validate:scope(parameterBinding):initializer
-parameter.modifiers	ts,tsx	39	full	validate:validate:scope(parameterModifiers):guard:decorator_list,validate:validate:scope(parameterModifiers):guard:modifier_list,validate:validate:scope(parameterModifiers):guard:decorator_list,validate:validate:scope(parameterModifiers):guard:many:guard:normal.peek,validate:validate:scope(parameterModifiers):guard:many:modifier,validate:validate:scope(parameterModifiers):guard:suffix:modifier_list,validate:validate:normal.peek
+parameter.modifiers	ts,tsx	39	full	validate:validate:scope(parameterModifiers):decorator_list,validate:validate:scope(parameterModifiers):modifier_list,validate:validate:scope(parameterModifiers):decorator_list,validate:validate:scope(parameterModifiers):many:guard:normal.peek,validate:validate:scope(parameterModifiers):many:modifier,validate:validate:scope(parameterModifiers):suffix:modifier_list,validate:validate:scope(parameterModifiers):modifier_list,validate:validate:scope(parameterModifiers):decorator_list,validate:validate:scope(parameterModifiers):many:guard:normal.peek,validate:validate:scope(parameterModifiers):many:modifier,validate:validate:scope(parameterModifiers):suffix:modifier_list,validate:validate:normal.peek
 parameter.optional	ts,tsx	39	full	validate:scope(parameterBinding):normal.question
 parameter.this	ts,tsx	39	full	validate:this_parameter
-parameter_list.parameters	ts,tsx	39	shared	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen|normal.leftParen,cut:many:parameter,cut:many:normal.comma,cut:many:normal.question,cut:many:annotation,cut:many:initializer,cut:many:normal.comma,cut:many:normal.kwVoid,cut:many:normal.kwNull,cut:many:normal.kwTypeof,cut:many:normal.kwNew,cut:many:normal.kwTrue,cut:many:normal.kwFalse,cut:many:normal.kwImport,cut:many:normal.bar,cut:many:normal.ampersand,cut:many:normal.stringLiteral,cut:many:normal.numericLiteral,cut:many:normal.bigIntLiteral,cut:many:normal.star,cut:many:normal.bang,cut:many:normal.noSubstitutionTemplateLiteral,cut:many:normal.templateHead,cut:many:normal.less,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen,normal.leftParen,cut:parameter,cut:many:normal.comma,cut:many:parameter,cut:normal.comma,cut:validate:normal.peek,cut:normal.rightParen
+parameter_list.parameters	ts,tsx	39	shared	normal.leftParen,normal.ordinaryName,annotation,normal.rightParen|normal.leftParen,cut:many:parameter,cut:many:normal.comma,cut:many:normal.question,cut:many:scope(parameterModifiers):decorator_list,cut:many:scope(parameterModifiers):modifier_list,cut:many:scope(parameterModifiers):decorator_list,cut:many:scope(parameterModifiers):many:guard:normal.peek,cut:many:scope(parameterModifiers):many:modifier,cut:many:scope(parameterModifiers):suffix:modifier_list,cut:many:scope(parameterModifiers):modifier_list,cut:many:scope(parameterModifiers):decorator_list,cut:many:scope(parameterModifiers):many:guard:normal.peek,cut:many:scope(parameterModifiers):many:modifier,cut:many:scope(parameterModifiers):suffix:modifier_list,cut:many:normal.kwConst,cut:many:normal.kwDefault,cut:many:normal.kwExport,cut:many:normal.kwIn,cut:many:normal.question,cut:many:annotation,cut:many:initializer,cut:many:normal.comma,cut:many:normal.kwVoid,cut:many:normal.kwNull,cut:many:normal.kwTypeof,cut:many:normal.kwNew,cut:many:normal.kwTrue,cut:many:normal.kwFalse,cut:many:normal.kwImport,cut:many:normal.bar,cut:many:normal.ampersand,cut:many:normal.stringLiteral,cut:many:normal.numericLiteral,cut:many:normal.bigIntLiteral,cut:many:normal.star,cut:many:normal.bang,cut:many:normal.noSubstitutionTemplateLiteral,cut:many:normal.templateHead,cut:many:normal.less,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen,normal.leftParen,cut:parameter,cut:many:normal.comma,cut:many:parameter,cut:normal.comma,cut:validate:normal.peek,cut:normal.rightParen
 parenthesized_type.group	ts,tsx	43	full	normal.leftParen,cut:type,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightParen
 postfix_type.array	ts,tsx	45	full	many:guard:normal.leftBracket,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
 postfix_type.indexed	ts,tsx	45	full	many:guard:normal.leftBracket,many:look:normal.leftParen,many:look:many:attempt:normal.leftParen,many:look:attempt:guard:normal.peek,many:look:attempt:look:normal.minus,many:look:attempt:look:normal.numberAhead,many:look:normal.malformedToken,many:guard:normal.peek,many:look:normal.minus,many:look:normal.numberAhead,many:cut:type,many:guard:typeDelimiter.peek,many:validate:normal.peek,many:normal.rightBracket
@@ -593,8 +593,8 @@ type_close.right_shift	ts,tsx	11	lexical	-
 type_close.right_shift_assign	ts,tsx	11	lexical	-
 type_close.unsigned_right_shift	ts,tsx	11	lexical	-
 type_close.unsigned_right_shift_assign	ts,tsx	11	lexical	-
-type_member_terminator.comma	ts,tsx	49	pending	-
-type_member_terminator.semicolon	ts,tsx	49	pending	-
+type_member_terminator.comma	ts,tsx	49	full	normal.comma
+type_member_terminator.semicolon	ts,tsx	49	full	terminator
 type_open.left_shift	ts,tsx	11	lexical	-
 type_open.less	ts,tsx	11	lexical	-
 type_operator.infer	ts,tsx	45	full	infer_type
