@@ -1,0 +1,73 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, Prod-coded
+from ml.Base.Iter use Coded
+from ml.SeedbedPython.FunsPart023 use character_end
+from ml.SeedbedPython.Types use Literal-text-con as text, LexError, LexError-coded
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Blanks as blanks
+use Rattle.seedbed_python.specs.NumberTail as scan
+use Rattle.seedbed_python.specs.NumberTry as cursor
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Projection use error-LexError as error
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.ScanTry use attempt, Forward, step
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.StringCharacter use End
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, Result, Ok, Err
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Native : Type 0
+Native = Result (ℕ × Bool) rt.error-LexError
+
+abbrev pub pair : Coded (Count × Bool)
+pair = Prod-coded Count ⦃cα = index_code⦄ Bool ⦃cβ = Bool-coded⦄
+
+abbrev pub project : Count × Bool → ℕ × Bool
+project x = (count x.0, x.1)
+
+abbrev pub Op : Type 0
+Op = Run (code pair)
+
+abbrev pub Answer : Op → Native → Type 0
+Answer = Returns (code pair) (result project error)
+
+abbrev pub done : Bool → Count → Op
+done b i = returned ⦃cα = code pair⦄ (success (i, b))
+
+abbrev pub fail : LexError → Op
+fail e = returned ⦃cα = code pair⦄ (failure e)
+
+abbrev pub raise : Run LexError-coded → Op
+raise e = bind ⦃cα = LexError-coded⦄ ⦃cβ = code pair⦄ e fail
+
+abbrev pub flag : Bool → blanks.Native → Native
+flag b (Ok i) = Ok (i, b)
+flag b (Err e) = Err e
+
+abbrev pub keep : Bool → scan.Op → Op
+keep b op = attempt index_code pair op (done b)
+
+map_result : (b : Bool) (op : Op) (v : blanks.Native) →
+    Forward index_code pair count project op (done b) v → Answer op (flag b v)
+map_result b op (Ok i) h = (success (h.0, b), h.2, ap (λ j. Ok (j, b)) h.1)
+map_result b op (Err e) h = h
+
+pub kept : (b : Bool) (op : scan.Op) (v : blanks.Native) (r : Native) →
+    cursor.Answer op v → r ≡ flag b v → Answer (keep b op) r
+kept b op v r h same =
+    let a = map_result b (keep b op) v (step index_code pair count project _ op (done b) v refl h) in
+    (a.0, a.1, same ∙ a.2)
+
+abbrev pub Character : List ℕ → ℕ → Bool → Native → Type 0
+Character xs i b r = (v : blanks.Native) × End xs i rt.lexer-string-Literal.Text v × (r ≡ flag b v)
+
+pub character : (src : Bytes) (p : Count) (xs : List ℕ) (i : ℕ) (b : Bool) (r : Native) →
+    xs ≡ source src → i ≡ count p → i < length xs → Character xs i b r →
+    Answer (keep b (character_end src p text)) r
+character src p xs i b r same pos live h =
+    kept b _ h.0 r (h.1.1 live src p text same pos refl) h.2

@@ -1046,6 +1046,12 @@ Dropping the context decrements only the live count and leaves zero
 unchanged. A quote in a field or format specification reports the
 current position and preserves the entire lexer.
 
+`linked/TextEscape.antt` compares `skip_escape` on all five return
+paths. It leaves an escaped brace for the next step. Only a non-raw
+backslash followed by `N{` enters a named escape. `TextCursor` and
+`ScanTry` preserve character errors and pair each successful offset
+with its named-escape flag.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

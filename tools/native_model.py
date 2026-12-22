@@ -2408,6 +2408,31 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def skip_escape(target):
+    signature = """fn skip_escape(
+    source: &[u8],
+    pos: usize,
+    context: Context,
+    named: bool,
+) -> Result<(usize, bool), LexError>"""
+    char = """inr (grind default_tactic, inr (grind default_tactic,
+        (known.character_end-end.result, grind only (known.next.is, known.character_end-end.ensures.model),
+         grind default_tactic)))"""
+    evidence = {
+        "-then-next-len": "inl (grind default_tactic)",
+        "-then-escaped-eq125": "inl (grind default_tactic)",
+        "-then-byte_at-eq123": "inr (grind default_tactic, inl (grind default_tactic))",
+        "-in_err-end": char, "": char,
+    }
+    for path in evidence:
+        term = evidence[path]
+        if path != "-then-next-len":
+            term = f"inr (known.element-source.value, (grind default_tactic, grind default_tactic), {term})"
+        evidence[path] = f"(grind default_tactic) ({term})"
+    paths(target, "lexer/interpolated_string", "skip_escape", signature, "TextEscape", "Escape", "escape_model",
+          tuple(k for k in evidence if k), ("source.now", "pos", "context", "named"), evidence=evidence)
+
+
 def lex_string_end(target):
     signature = "fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError>"
     paths(target, "lexer/interpolated_string", "lex_string_end", signature,
@@ -2837,7 +2862,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
-               "TextStops", "QuoteEnd",
+               "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -3007,6 +3032,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lex_quoted(target)
     text_stops(target)
     lex_string_end(target)
+    skip_escape(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

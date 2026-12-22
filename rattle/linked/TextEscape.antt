@@ -1,0 +1,139 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-fea9af04348d as right, escape-end-proof_2
+from ml.SeedbedPython.FunsPart023 use skip-escape, character_end, byte_at,
+    seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context, Literal-text-con as text,
+    LexError-coded, LexError-unexpected_byte-con as unexpected
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, byte_model
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item, slice_size
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Projection use lexer-interpolated_string-Context as context
+from Rattle.seedbed_python.specs.QuoteStart use add
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.StringLoop use Input
+from Rattle.seedbed_python.specs.TextCursor use Native, pair, Op, Answer, done, keep, raise, fail, Character, character
+from Rattle.seedbed_python.specs.TextStops use Item, left
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, Ok, Err, length, [], ◌∷◌, eqb, cond, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub choose : Bool → Op → Op → Op
+choose b hit miss = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ hit miss
+
+pub choose_eq : (b : Bool) (hit miss : Op) → choose b hit miss ≡ cond b hit miss
+choose_eq true hit miss = refl
+choose_eq false hit miss = refl
+
+abbrev pub move : Count → Count → Bool → Op
+move i w b = bind ⦃cα = index_code⦄ ⦃cβ = code pair⦄ (add i w) (done b)
+
+abbrev letter : Byte
+letter = U8-of_nat 78 escape-end-proof_2
+
+abbrev test : Count → Op → Byte → Op
+test i rest x = select (code pair) x (left ∷ []) (move i two true) rest
+
+abbrev peek : Bytes → Count → Op → Count → Op
+peek src i rest j = bind ⦃cα = byte_code⦄ ⦃cβ = code pair⦄ (byte_at src j) (test i rest)
+
+abbrev look : Bytes → Count → Op → Op
+look src i rest = bind ⦃cα = index_code⦄ ⦃cβ = code pair⦄ (add i one) (peek src i rest)
+
+abbrev read : Bytes → Count → Context → Bool → Byte → Op
+read src i c b x =
+    let rest = keep b (character_end src i text) in
+    select (code pair) x (left ∷ right ∷ []) (done b i)
+        (choose c.raw rest (select (code pair) x (letter ∷ []) (look src i rest) rest))
+
+abbrev body : Bytes → Count → Context → Bool → Op
+body src i c b = bind ⦃cα = byte_code⦄ ⦃cβ = code pair⦄ (Slice-index_usize ⦃cα = byte_code⦄ src i) (read src i c b)
+
+abbrev check : Bytes → Context → Bool → Count → Op
+check src c b i =
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    ite (Nat-Leᵖ n (count i)) ⦃h = Nat-dec_le n (count i)⦄ (raise (unterminated c)) (body src i c b)
+
+abbrev pub brace : ℕ → Bool
+brace n = eqb n 123 || eqb n 125
+
+abbrev special : List ℕ → ℕ → Item → ℕ → Bool
+special xs j a n = eqb n 78 && eqb (get_or xs (j + 1) 0) 123 && cond a.raw false true
+
+abbrev Cases : List ℕ → ℕ → Item → Bool → Native → Type 0
+Cases xs j a b r = ((length xs ≤ j) × (r ≡ Err (rt.UnexpectedByte a.opening))) ⊎
+    ((n : ℕ) × Input xs j n × (((brace n ≡ true) × (r ≡ Ok (j, b))) ⊎ ((brace n ≡ false) ×
+        (((special xs j a n ≡ true) × (r ≡ Ok (j + 2, true))) ⊎ ((special xs j a n ≡ false) × Character xs j b r)))))
+
+abbrev pub Escape : List ℕ → ℕ → Item → Bool → Native → Type 0
+Escape xs q a b r = (src : Bytes) (p : Count) (c : Context) → xs ≡ source src → q ≡ count p → a ≡ context c →
+    Answer (skip-escape src p c b) r
+
+pub escape_model : (xs : List ℕ) (q : ℕ) (a : Item) (b : Bool) (r : Native) →
+    q + 3 ≤ 18446744073709551615 → Cases xs (q + 1) a b r → Escape xs q a b r
+unfolding ByteAt
+escape_model xs q a b r small h src p c same pos key =
+    let ys = same ∙ raw src in
+    let i = plus p one (grind only (pos, small)) in
+    let j = q + 1 in
+    let at : j ≡ count i.0 = grind only (pos, i.2) in
+    let start = advance index_code (code pair) _ i.0 (check src c b) i.1 in
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let len = ap length ys ∙ slice_size byte_code byte src in
+    let u = Nat-Leᵖ n (count i.0) in
+    let v = Nat-dec_le n (count i.0) in
+    let op = Aeneas-Std-Result-coded ⦃cα = code pair⦄ in
+    let bad = raise (unterminated c) in
+    let good = body src i.0 c b in
+    elim h [
+    | inl out ↦
+        let e = unexpected c.opening in
+        let eq = ite-eq_left u v ((le n (count i.0)).2.1 (grind only (len, at, out.0))) Op op bad good in
+        (failure e, start ∙ eq ∙ advance LexError-coded (code pair) _ e fail refl, grind only (out.1, key))
+    | inr hit ↦
+        let eq = ite-eq_right u v (λ w. absurd (grind only (len, at, hit.1.0, (le n (count i.0)).2.0 w))) Op op bad good in
+        let x = item byte_code byte src i.0 (grind only (ys, hit.1.0, at)) in
+        let value : hit.0 ≡ byte x.0 = grind only (ys, at, hit.1.1, x.2) in
+        let rest = keep b (character_end src i.0 text) in
+        let other = select (code pair) x.0 (letter ∷ []) (look src i.0 rest) rest in
+        let first = start ∙ eq ∙ advance byte_code (code pair) _ x.0 (read src i.0 c b) x.1 ∙
+            select_eq (code pair) x.0 (left ∷ right ∷ []) (done b i.0) (choose c.raw rest other) in
+        elim hit.2 [
+        | inl escaped ↦ (success (i.0, b), first ∙ (grind only (escaped.0, value)), grind only (at, escaped.1))
+        | inr more ↦
+            let k = plus i.0 one (grind only (at, small)) in
+            let y = byte_model xs (j + 1) (get_or xs (j + 1) 0) refl src k.0 same (grind only (at, k.2)) in
+            let look_eq = advance index_code (code pair) _ k.0 (peek src i.0 rest) k.1 ∙
+                advance byte_code (code pair) _ y.0 (test i.0 rest) y.1 ∙
+                select_eq (code pair) y.0 (left ∷ []) (move i.0 two true) rest in
+            let route : skip-escape src p c b ≡ cond (special xs j a hit.0) (move i.0 two true) rest =
+                first ∙ (grind only (value, more.0, key, choose_eq c.raw rest other,
+                    select_eq (code pair) x.0 (letter ∷ []) (look src i.0 rest) rest, look_eq, y.2)) in
+            elim more.1 [
+            | inl named ↦
+                let t = plus i.0 two (grind only (at, small)) in
+                let e : skip-escape src p c b ≡ move i.0 two true = route ∙ (grind only named.0) in
+                (success (t.0, true), e ∙ advance index_code (code pair) _ t.0 (done true) t.1,
+                    grind only (named.1, at, t.2))
+            | inr plain ↦
+                let t = character src i.0 xs j b r same at hit.1.0 plain.1 in
+                let e : skip-escape src p c b ≡ rest = route ∙ (grind only plain.0) in
+                (t.0, e ∙ t.1, t.2)
+            ]
+        ]
+    ]
