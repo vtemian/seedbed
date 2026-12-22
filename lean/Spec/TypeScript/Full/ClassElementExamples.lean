@@ -45,6 +45,10 @@ example : (match element "declare x:T;" with
 private def body (text : String) : Initial.Reply Delimited :=
   run grammar (ascii text) 64 .class_body ctx 0
 
+example : (match body "{ x y }", body "{ x:T\n() }", body "{ x @d y }" with
+    | .fail (.syntaxError 2), .fail (.syntaxError 6), .fail (.syntaxError 4) => true
+    | _, _, _ => false) = true := by decide +kernel
+
 example : (match body " { }" with
     | .hit b 4 _ => b.span == ⟨1, 4⟩ && b.items.span == ⟨2, 2⟩ && b.items.values.isEmpty
     | _ => false) = true := by decide +kernel

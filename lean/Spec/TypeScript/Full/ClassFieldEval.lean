@@ -38,11 +38,13 @@ theorem propertyDeclaration_hit (strict : ctx.flags.typeProbe = false)
       tr.marks = ⟨.property_declaration, "field", pos, stop⟩ ::
         (first.marks ++ markers.marks ++ types.marks ++ value.marks ++ last.marks) := by
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨name, ⟨question, bang⟩, ty, init, _⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
-  obtain ⟨p, first, _, hn, hr, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨⟨⟨name, ⟨question, bang⟩, ty, init, next⟩, _⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
+  obtain ⟨_, _, last, head, he, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨p, first, _, hn, hr, rfl⟩ := eval_seq_hit.mp (eval_validate_hit.mp head).1
   obtain ⟨q, markers, _, hq, ht, rfl⟩ := eval_seq_hit.mp hr
   obtain ⟨s, types, _, ha, hi, rfl⟩ := eval_seq_hit.mp ht
-  obtain ⟨u, value, last, hv, he, rfl⟩ := eval_seq_hit.mp hi
+  obtain ⟨u, value, _, hv, look, rfl⟩ := eval_seq_hit.mp hi
+  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp look
   rw [eval_opt, eval_ref] at ha
   rw [eval_opt, eval_within, eval_ref] at hv
   obtain ⟨rfl, term, ending⟩ := checkedStop_hit strict he
