@@ -17,6 +17,11 @@ def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) 
       match eval src call ctx pos a with
       | .fail _ => 0
       | .hit _ q _ => requests src call charge ctx q b
+  | _, .scopedSeq scope a b =>
+    requests src call charge ctx pos a +
+      match eval src call ctx pos a with
+      | .fail _ => 0
+      | .hit x q _ => requests src call charge (ctx.enter (scope x)) q b
   | _, .suffix allow head tail =>
     requests src call charge ctx pos head +
       match eval src call ctx pos head with
@@ -59,7 +64,8 @@ def fileRequests (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) 
 def width (len : Nat) : {α : Type} → Form Out r α → Nat
   | _, .here | _, .context => 0
   | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken | _, .tok _ _ | _, .name _ _ | _, .ref _ => 1
-  | _, .seq a b | _, .suffix _ a b | _, .choice a b => width len a + width len b
+  | _, .seq a b | _, .scopedSeq _ a b | _, .suffix _ a b | _, .choice a b =>
+    width len a + width len b
   | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a | _, .validate _ a
   | _, .look a | _, .observe a | _, .attempt a | _, .cut a => width len a
   | _, .many a | _, .through _ a => (len + 1) * width len a
@@ -80,7 +86,7 @@ theorem width_inJSDoc (len : Nat) (entry : Option Nat) {α : Type} (a : Form Out
       split
       · exact Nat.le_succ 1
       · exact Nat.le_refl _
-    case seq _ _ ia ib | suffix _ _ _ ia ib | choice _ _ ia ib =>
+    case seq _ _ ia ib | scopedSeq _ _ _ ia ib | suffix _ _ _ ia ib | choice _ _ ia ib =>
       rw [width, width, Nat.add_mul]
       exact Nat.add_le_add ia ib
     case within _ _ ih | tag _ _ ih | map _ _ ih | guard _ _ ih | validate _ _ ih
@@ -97,10 +103,10 @@ theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c 
   case peek | numberAhead | stringAhead | malformedToken | tok | name => simpa only [Nat.one_mul] using hb
   case ref s => simpa only [Nat.one_mul] using hc s ctx pos
   case within scope _ ih => exact ih (ctx.enter scope) pos
-  case seq _ _ ia ib | choice _ _ ia ib =>
+  case seq _ _ ia ib | scopedSeq _ _ _ ia ib | choice _ _ ia ib =>
     rw [Nat.add_mul]
     apply Nat.add_le_add (ia ctx pos)
-    split <;> first | exact ib ctx _ | exact Nat.zero_le _
+    split <;> first | exact ib _ _ | exact Nat.zero_le _
   case suffix _ _ _ ia ib =>
     rw [Nat.add_mul]
     apply Nat.add_le_add (ia ctx pos)

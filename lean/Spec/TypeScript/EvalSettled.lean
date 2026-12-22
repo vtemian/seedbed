@@ -57,6 +57,28 @@ theorem eval_settled {d : Ranks} {Out owner α} {g : Grammar Out} {src : Source}
         rcases Bool.or_eq_true_iff.mp he with he | he
         · exact Nat.lt_of_lt_of_le (hu.2.2 he) hv.1
         · exact Nat.lt_of_le_of_lt hu.1 (hv.2.2 he)
+  case scopedSeq scope a b ia ib =>
+    obtain ⟨hx, hy⟩ := Bool.and_eq_true_iff.mp hg
+    have hu := ia ctx hx hle hp ha
+    split
+    next reason h => rw [h] at hu; cases reason <;> exact hu
+    next value q xs h =>
+      rw [h] at hu
+      have ht : (after || advances d a) = true → entry < q := by
+        intro he
+        rcases Bool.or_eq_true_iff.mp he with he | he
+        · exact Nat.lt_of_lt_of_le (ha he) hu.1
+        · exact Nat.lt_of_le_of_lt hle (hu.2.2 he)
+      have hv := ib (ctx.enter (scope value)) hy (Nat.le_trans hle hu.1) hu.2.1 ht
+      split
+      next reason h' => rw [h'] at hv; cases reason <;> exact hv
+      next y last ys h' =>
+        rw [h'] at hv
+        refine ⟨Nat.le_trans hu.1 hv.1, hv.2.1, ?_⟩
+        intro he
+        rcases Bool.or_eq_true_iff.mp he with he | he
+        · exact Nat.lt_of_lt_of_le (hu.2.2 he) hv.1
+        · exact Nat.lt_of_le_of_lt hu.1 (hv.2.2 he)
   case suffix _ a b ia ib =>
     obtain ⟨hx, hy⟩ := Bool.and_eq_true_iff.mp hg
     have hu := ia ctx hx hle hp ha

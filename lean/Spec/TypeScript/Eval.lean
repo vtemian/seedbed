@@ -111,6 +111,13 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
       match eval src call ctx next b with
       | .fail reason => .fail reason
       | .hit y last rest => .hit (x, y) last (first.append rest)
+  | _, .scopedSeq scope a b =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason
+    | .hit x next first =>
+      match eval src call (ctx.enter (scope x)) next b with
+      | .fail reason => .fail reason
+      | .hit y last rest => .hit (x, y) last (first.append rest)
   | _, .suffix allow head tail =>
     match eval src call ctx pos head with
     | .fail reason => .fail reason

@@ -4,7 +4,7 @@ namespace Spec.TypeScript.Initial.Graph
 
 inductive Step where
   | scope (value : Scope)
-  | guard | validate | look | attempt | cut | many | through | suffix
+  | guard | validate | look | attempt | cut | many | through | suffix | scopedSeq
   deriving DecidableEq
 
 inductive Target where
@@ -52,6 +52,10 @@ def inspect (owner : Option (Alternative r)) (path : List Step) :
   | _, .seq a b | _, .choice a b => do
     let left ← inspect owner path a
     let right ← inspect owner path b
+    return left.append right
+  | _, .scopedSeq _ a b => do
+    let left ← inspect owner path a
+    let right ← inspect owner (path ++ [.scopedSeq]) b
     return left.append right
   | _, .suffix _ a b => do
     let left ← inspect owner path a

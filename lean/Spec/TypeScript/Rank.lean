@@ -14,7 +14,7 @@ def advances {Out owner} (d : Ranks) : {α : Type} → Form Out owner α → Boo
   | _, .tok _ _ | _, .name _ _ | _, .through _ _ => true
   | _, .ref r => d.strict r
   | _, .within _ a => advances d a
-  | _, .seq a b => advances d a || advances d b
+  | _, .seq a b | _, .scopedSeq _ a b => advances d a || advances d b
   | _, .suffix _ a _ => advances d a
   | _, .choice a b => advances d a && advances d b
   | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .tag _ a | _, .cut a | _, .attempt a =>
@@ -25,7 +25,8 @@ def guarded {Out owner} (d : Ranks) (g : Grammar Out) (after : Bool) : {α : Typ
   | _, .tok _ _ | _, .name _ _ => true
   | _, .ref s => (g s).isSome && (after || decide (d.rank s < d.rank owner))
   | _, .within _ a => guarded d g after a
-  | _, .seq a b | _, .suffix _ a b => guarded d g after a && guarded d g (after || advances d a) b
+  | _, .seq a b | _, .scopedSeq _ a b | _, .suffix _ a b =>
+    guarded d g after a && guarded d g (after || advances d a) b
   | _, .choice a b => guarded d g after a && guarded d g after b
   | _, .many a | _, .through _ a => advances d a && guarded d g after a
   | _, .map _ a | _, .guard _ a | _, .validate _ a | _, .tag _ a | _, .cut a | _, .attempt a

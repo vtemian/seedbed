@@ -52,11 +52,11 @@ theorem eval_inJSDoc_congr {Out : Rule → Type} {r : Rule} {α : Type}
       cases h
       have he := agrees ⟨label, path, .ref s⟩ (by simp) s rfl
       cases entry <;> exact congrFun (congrFun he ctx) p
-  | seq a b ia ib | choice a b ia ib | suffix _ a b ia ib =>
+  | seq a b ia ib | scopedSeq _ a b ia ib | choice a b ia ib | suffix _ a b ia ib =>
     rw [inspect] at h
     obtain ⟨x, y, hx, hy, rfl⟩ := append_ok h
     have ha := ia hx (fun e he => agrees e (List.mem_append_left _ he)) ctx p
-    have hb := ib hy (fun e he => agrees e (List.mem_append_right _ he)) ctx
+    have hb := ib hy (fun e he => agrees e (List.mem_append_right _ he))
     cases entry <;> simp only [Form.inJSDoc, Form.jsdoc] at ha hb ⊢ <;>
       rw [eval, eval, ha] <;> simp only [hb]
   | tag name a ih =>

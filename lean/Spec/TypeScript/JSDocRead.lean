@@ -33,6 +33,7 @@ def Form.jsdoc (entry : Nat) : {α : Type} → Form Out r α → Form Out r α
   | _, .ref s => .ref s
   | _, .within scope a => .within scope (a.jsdoc entry)
   | _, .seq a b => .seq (a.jsdoc entry) (b.jsdoc entry)
+  | _, .scopedSeq scope a b => .scopedSeq scope (a.jsdoc entry) (b.jsdoc entry)
   | _, .suffix allow a b => .suffix allow (a.jsdoc entry) (b.jsdoc entry)
   | _, .map f a => .map f (a.jsdoc entry)
   | _, .tag label a => .tag label (a.jsdoc entry)

@@ -77,6 +77,7 @@ private def stepText : Step → String
   | .many => "many"
   | .through => "through"
   | .suffix => "suffix"
+  | .scopedSeq => "scopedSeq"
 
 private def targetText : Target → String
   | .numberAhead => "normal.numberAhead"
@@ -103,6 +104,10 @@ example : sample (r := .type_argument) ⟨"type", by decide⟩ (.look (.seq (tok
 
 example : sample (r := .type_argument) ⟨"type", by decide⟩ (.look .malformedToken) =
     some ["look:normal.malformedToken"] := by decide +kernel
+
+example : sample (r := .class_element) ⟨"modifiers", by decide⟩
+    (.scopedSeq (fun (t : Token) => .classBody (t.kind == .kwExport)) (tok .kwExport) (.ref .class_body)) =
+    some ["normal.kwExport", "scopedSeq:class_body"] := by decide +kernel
 
 example : sample (r := .statement) ⟨"expression", by decide⟩
     (.seq (.peek .normal) (.look (.peek .normal))) =
