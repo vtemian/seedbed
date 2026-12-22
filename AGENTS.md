@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 475 alternatives.
+`Spec.TypeScript.Full.grammar` defines 531 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -171,18 +171,37 @@ module namepaths, prefixes and suffixes,
 intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
 return annotations, formal parameters, object types, mapped types, property, method, index,
 accessor, call and construct signatures, type member terminators, aliases, interfaces, heritage clauses,
-enums, namespaces, ambient modules, blocks and statement lists, static imports,
+enums, namespaces, ambient modules, blocks and statement lists, variable and resource
+declarations, branches, jumps, loops, switch clauses, exception handling, static imports,
 exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies` and instantiation expressions.
-Eighteen alternatives have both initial and full bodies.
+Twenty-one alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 771 alternatives across 242 rules, including the lexical rules,
+tracks 824 alternatives across 268 rules, including the lexical rules,
 the duplicate JSX attribute check, private enum names and JSDoc type restrictions.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods and accessors.
+
+The full statement grammar distinguishes `var`, `let`, `const`, `using` and `await using`.
+The required same-line binding follows `using`. A newline between `await` and `using` is legal.
+In `for (using of xs);`, `using` is the expression. In `for (using of=0;;);`, `of` is the binding.
+In `for (let of xs);`, the compiler produces an empty declaration list with `isMissingList`.
+Keep that case distinct from an ordinary empty list. `forHead_hit` locates the initializer
+boundary and `forStatement_hit` ties the resulting node kind to the separator at that byte.
+Only the declarators inherit the loop header's no-`in` context. Parentheses and the true
+branch of a conditional restore `in`.
+
+`ifStatement_nearest` rules out a following `else` when the current `if` has no else branch.
+A line break after `throw` creates an empty identifier at the end of the keyword.
+Keep this child in the raw tree and omit it from the scanner trace.
+`clauseStatements_hit` requires each switch clause to stop before the next clause or the
+closing brace. The compiler comparisons in `make ts-tree-probes` check statement derivations
+in namespace bodies for TS, TSX and declaration files. Context errors such as a misplaced
+return, duplicate defaults and multiple declarations in a for-of loop belong to later checks.
+
 The type inventory separates the initial `type.number` and `type.reference`
 from the full grammar's `type.conditional`, `type.function` and `type.constructor` entries.
 It tracks the eleven primitive keywords, signed and unsigned literal types, qualified names,

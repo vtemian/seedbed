@@ -1023,16 +1023,7 @@ private def moduleCases : IO (Array Json) := do
         "const x=1;", "let x!: T, y=1;", "var x = import.meta;",
         "export const x = 1;", "namespace N { export let x:T; }",
         "import.meta; export declare var x: T;", "declare let x: T; export {x};",
-        "using(x); using[x];", "using r = open();", "await\nusing r = open();",
-        "let\nx = 1; using\nr = open();",
-        "if (x) if (y) a(); else b();", "outer\n: { break outer; }",
-        "return /*🍐\n*/ x;", "throw\nx;", "throw\n;", "with (x) { debugger; }",
-        "while (x) break;", "do {} while (p)x;", "for (;;) ;", "for (let x=(a in b); x; x++);",
-        "for (x in xs) {}", "for (using of xs);", "for (using x of xs);",
-        "for (using of=0;;);", "for (let of xs);", "for await (const [k,v] of xs);",
-        "switch (x) {case 1: case 2: f(); break; default: default:}",
-        "try {} catch {}", "try {} catch ({x}) {throw x;} finally {}",
-        "try { import.meta; } catch (e: unknown) {}", "try {} finally { debugger; }"] do
+        "try { import.meta; } catch (e: unknown) {}"] do
       let src := Spec.Lexical.utf8_text text
       let .hit items stop _ := Initial.run grammar src (ranks.fuel src) .statement_list ctx 0
         | throw (IO.userError text)
@@ -1041,6 +1032,36 @@ private def moduleCases : IO (Array Json) := do
         ("trees", toJson (← items.values.mapM (treeJson src))),
         ("indicator", indicatorJson src items.values)])
   return cases
+
+private def statementExamples : List String :=
+  ["var x, y = 1, z;", "var ;", "let x!: T, y=1;", "let x=1,;", "const x;", "let\nx = 1;",
+   "let(x); using(x); using[x];", "using x = open(); using {p} = r;", "using\nr = open();",
+   "await using x = open();", "await\nusing x = open();", "await using\nr = open();",
+   "const [x,, ...rest]=items;", "let {x:y=1, z} = obj;", "let x\n!y;",
+   "export declare var x: T;", "export const x = 1;", "const enum E { A }",
+   "if (x) if (y) a(); else b();", "if (x) {if (y) a();} else b();", "if (p) ; else if (q) {}",
+   "outer\n: { break outer; }", "outer: while(x) {continue outer;}", "break\nlabel;",
+   "continue /*🍐\n*/ label;", "return /*🍐\n*/ x;", "return a, b;", "return",
+   "throw e;", "throw\nx;", "throw\n;", "throw /*\n*/ e;", "with (x) { debugger; }",
+   "while (x) break;", "do {} while (p)x;", "do ; while (p);", "do {} while (p)\nx;",
+   "for (;;) ;", "for (let x=(a in b); x; x++);", "for (x in xs) {}", "for (k in a, b);",
+   "for (x = p ? a in b : c;;);", "for (var a,b in xs);", "for (const x, y of xs);",
+   "for (using of xs);", "for (using x of xs);", "for (using of=0;;);",
+   "for (using of: T;;);", "for (using of;;);", "for (let of xs);", "for (let of of xs);",
+   "for await (const [k,v] of xs);", "for (await using x of values) {}",
+   "switch (x) {}", "switch (x) {case 1: case 2: f(); break; default: default:}",
+   "switch (x) {case a: switch (y) {case b: break;} case c: {} default: return}",
+   "try {} catch {}", "try {} catch ({x}) {throw x;} finally {}",
+   "try {} catch (e: unknown) {}", "try {} finally { debugger; }",
+   "try { try {} catch (e) {} } finally { return; }"]
+
+private def statementErrors : List (String × Nat) :=
+  [("let x = ;", 1109), ("if (x {}", 1005), ("throw;", 1109), ("for (x of a,b);", 1005),
+   ("for (let x!: T;;);", 1005), ("for await (x in y);", 1005), ("for (x; y) {}", 1005),
+   ("do {} while (x;", 1005), ("switch (x) {case 1 break;}", 1005), ("try {}", 1472),
+   ("try {} catch (e {}", 1005), ("try {} catch (e!: T) {}", 1005), ("try {} finally ;", 1005)]
+
+private def inNamespace (body : String) : String := "namespace N { " ++ body ++ " }"
 
 private def declarationCases : IO (Array Json) := do
   let mut cases := #[]
@@ -1136,9 +1157,11 @@ private def declarationCases : IO (Array Json) := do
     ("export * from 'm' w\\u0069th {};", 1260), ("export t\\u0079pe {T};", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("decl." ++ ext) | throw (IO.userError ext)
+    let statements := statementExamples.map (fun s => (inNamespace s, 0)) ++
+      statementErrors.map (fun (s, code) => (inNamespace s, code))
     let root := Initial.Context.forFile kind false
     for (before, after, ctx, tests) in
-        [("", "", root, plain.map (·, 0) ++ errors),
+        [("", "", root, plain.map (·, 0) ++ errors ++ statements),
          ("", "\ntype U = Y;", root, [("type X = T", 0), ("declare module 'm'", 0)]),
          ("", "\nx;", root, [("global", 0)]),
          ("", "\nassert(x);", root, [("import 'm'", 0), ("export {x} from 'm'", 0)]),

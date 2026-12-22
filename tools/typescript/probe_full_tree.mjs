@@ -933,6 +933,22 @@ function declarationKind(n) {
 }
 
 const missingDeclarations = new Set([
+  'await_using_declaration.await_using', 'break_statement.jump', 'case_block.braces', 'case_clause.case',
+  'catch_clause.bare', 'catch_clause.binding', 'continue_statement.jump', 'debugger_statement.debugger',
+  'declaration_list.await_using', 'declaration_list.const', 'declaration_list.let', 'declaration_list.using',
+  'declaration_list.var', 'default_clause.default', 'definite_assignment.bang', 'do_statement.loop',
+  'do_while_terminator.ordinary', 'do_while_terminator.same_line', 'finally_clause.finally',
+  'for_binding.declaration', 'for_init.binding', 'for_init.expression', 'for_separator.explicit',
+  'for_statement.classic', 'for_statement.head', 'for_statement.in', 'for_statement.of', 'if_statement.else',
+  'if_statement.then', 'iteration_statement.do', 'iteration_statement.for', 'iteration_statement.while',
+  'label_identifier.name', 'labelled_statement.label', 'return_statement.return', 'statement.break',
+  'statement.continue', 'statement.debugger', 'statement.if', 'statement.iteration', 'statement.label',
+  'statement.return', 'statement.switch', 'statement.throw', 'statement.try', 'statement.variable',
+  'statement.with', 'switch_statement.switch', 'throw_statement.expression', 'throw_statement.line_break',
+  'try_statement.try', 'using_declaration.using', 'variable_declaration.binding',
+  'variable_statement.await_using', 'variable_statement.const', 'variable_statement.let',
+  'variable_statement.using', 'variable_statement.var', 'while_statement.loop', 'with_statement.body',
+  1472,
   'module_export_name.name', 'module_export_name.string', 'import_specifier.value', 'import_specifier.alias',
   'import_specifier.type', 'import_specifier.type_alias', 'export_specifier.value', 'export_specifier.alias',
   'export_specifier.type', 'export_specifier.type_alias', 'named_imports.braces', 'named_exports.braces',
