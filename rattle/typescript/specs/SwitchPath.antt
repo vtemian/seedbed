@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌≡◌
+mod SwitchPath (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Direct, earlier, final-row, single, direct-split, join
+from Rattle.seedbed_typescript.specs.SwitchLabels cap use Clauses, extend, empty, Head, matched, fallback
+from Rattle.seedbed_typescript.specs.SwitchFields cap use Shape, selection-fields
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.FileFields use Body
+
+pub unpack : {s : List ℕ} {stop start end : ℕ} {cond items : View} →
+    Shape s stop (add cond 270 start end items) → Clauses s items
+unpack (selection-fields _ list) = list
+
+split : {s : List ℕ} {k start stop : ℕ} {kids items : View} →
+    Clauses s items → Direct (add nil k start stop kids) items →
+    (test body : View) × (i : ℕ) × Head k test × Body s i body stop × kids ≡ join test body
+split empty hit = elim hit [ ]
+split (extend {i = i} {test = test} {body} _ head rows) (final-row eq) =
+    (test, body, i, grind only (eq, head), grind only (eq, rows), grind only (eq))
+split (extend pre _ _) (earlier path) = split pre path
+
+exclude : {k start stop label : ℕ} {kids test : View} →
+    Statement k → Head label test → ¬ (Direct (add nil k start stop kids) test)
+exclude _ fallback hit = elim hit [ ]
+exclude ok (matched d) hit =
+    let eq = single (rw d.2.3 at hit) in
+    grind only (eq, ok, d.2.2)
+
+pub locate : {s : List ℕ} {k start stop label a b : ℕ} {kids items fields : View} →
+    Clauses s items → Direct (add nil label a b fields) items →
+    Statement k → Direct (add nil k start stop kids) fields →
+    (i : ℕ) × (body : View) × Body s i body b × Direct (add nil k start stop kids) body
+locate list row valid child =
+    let d = split list row in
+    elim (direct-split d.0 d.1 (rw d.5 at child)) [
+      | inl bad ↦ absurd (exclude valid d.3 bad)
+      | inr hit ↦ (d.2, d.1, d.4, hit)
+    ]

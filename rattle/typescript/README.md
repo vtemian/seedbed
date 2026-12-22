@@ -96,8 +96,14 @@ when a clause is omitted or the body has no braces.
 of an expression statement and the two children of a labeled statement.
 The identifier starts at the label's start, and the statement ends at
 the label's end. The statement remains reachable under any number of
-labels, including in an unbraced control body. The paths do not yet
-descend through a function, class, switch or try statement.
+labels, including in an unbraced control body.
+[SwitchFields](specs/SwitchFields.antt) constructs the discriminant and
+case block, preserving each clause's ordered list of statements. A case
+has a leading expression. A default clause has none.
+[SwitchPath](specs/SwitchPath.antt) excludes the leading expression when
+descending to a statement in a clause. Changing the case block kind to
+269 or treating a default as a case broke the derivation. The paths do
+not yet descend through a function, class or try statement.
 
 Other field roles remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

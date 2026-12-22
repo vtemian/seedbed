@@ -11,6 +11,8 @@ from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
 from Rattle.seedbed_typescript.specs.FlowFields use Arm
 from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
 use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
+use Rattle.seedbed_typescript.specs.SwitchPath as switch
+use Rattle.seedbed_typescript.specs.Fields as fields
 
 pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
     last : {v : View} → Select k first stop kids (add v k first stop kids)
@@ -18,6 +20,12 @@ pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
         Select k first stop kids (add v kind start end w)
     nested : {v w : View} {start end : ℕ} → Select k first stop kids w →
         Select k first stop kids (add v 242 start end w)
+
+direct : {k first stop : ℕ} {kids v : View} → Direct (add nil k first stop kids) v → Select k first stop kids v
+direct {k} {first} {stop} {kids} (fields.final-row {pre} eq) =
+    let row : Select k first stop kids (add pre k first stop kids) = last in
+    grind only (eq, row)
+direct (fields.earlier d) = earlier (direct d)
 
 abbrev pub Details : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Details s k first stop kids =
@@ -60,6 +68,10 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
         Reach v code a b (add pre k first stop kids) → Loop code → Reach v k first stop kids
     label : {a b k first stop : ℕ} {pre kids : View} →
         Reach v 257 a b (add pre k first stop kids) → Reach v k first stop kids
+    clause : {a b open-at end code begin finish k first stop : ℕ} {cond items rows kids : View} →
+        Reach v 256 a b (add cond 270 open-at end items) →
+        Direct (add nil code begin finish rows) items → Statement k →
+        Direct (add nil k first stop kids) rows → Reach v k first stop kids
 
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
@@ -97,6 +109,11 @@ follow rows (loop parent kind) =
 follow rows (label parent) =
     let d = follow rows parent in
     child {cap = d.1} (simple-fields.tail d.1 (d.4.3 (inr refl)))
+follow rows (clause parent row valid item) =
+    let d = follow rows parent in
+    let list = switch.unpack d.1 (d.4.4 refl) in
+    let body = switch.locate d.1 list row valid item in
+    project (lookup (direct body.3) body.2)
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =
