@@ -1,0 +1,43 @@
+import Spec.TypeScript.Full.NameEval
+import Spec.TypeScript.GraphStable
+
+namespace Spec.TypeScript.Full
+
+open Initial (Context run)
+
+def available : Rule → Bool
+  | .binding_identifier | .property_identifier | .label_identifier | .identifier_reference => true
+  | _ => false
+
+def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available
+
+theorem stage_closed : Initial.Graph.closed grammar available = true := by decide +kernel
+
+theorem run_stage_available (src : Source) (depth : Nat) (r : Rule) (h : available r = true) :
+    run stage src depth r = run grammar src depth r :=
+  Initial.Graph.run_restrict stage_closed depth h
+
+theorem run_stage (src : Source) (depth : Nat) (r : Rule) (ctx : Context) (pos : Nat) :
+    run stage src depth r ctx pos =
+      if available r then run grammar src depth r ctx pos
+      else if depth = 0 then .fail .exhausted else .fail (.pending r) := by
+  by_cases h : available r = true
+  · rw [ite_eq_left h, run_stage_available src depth r h]
+  · have off : stage r = none := by rw [stage, Initial.Graph.restrict, ite_eq_right h]
+    rw [ite_eq_right h]
+    cases depth with
+    | zero => rfl
+    | succ d => simp only [run, Initial.runFrom, off, Nat.succ_ne_zero, ↓reduceIte]
+
+private def stageProbe (a : Body .expression Unit) (depth : Nat := 1) : Initial.Reply (Option Unit) :=
+  let src := Initial.ascii "class"
+  Initial.eval src (run stage src depth) (.root .tsx) 0 (Initial.opt a)
+
+example : stageProbe (.look (.ref .binding_identifier)) = .hit none 0 {} := by decide +kernel
+example : stageProbe (.choice (.look (.ref .label_identifier)) (.look (.ref .property_identifier))) =
+    .hit (some ()) 0 {} := by decide +kernel
+example : stageProbe (.choice (.negative (.ref .class_declaration)) (.look (.ref .property_identifier))) =
+    .fail (.pending .class_declaration) := by decide +kernel
+example : stageProbe (.negative (.ref .class_declaration)) 0 = .fail .exhausted := by decide +kernel
+
+end Spec.TypeScript.Full
