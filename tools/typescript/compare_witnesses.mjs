@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { branchWitnesses } from './branch_witnesses.mjs'
 import { fullFixtures } from './full_fixtures.mjs'
 import { projectFull } from './full_tree.mjs'
 import { parse, ts } from './oracle.mjs'
@@ -22,17 +23,19 @@ function compareDirectSelfClosing({ file, tree, trace, marks }, layouts) {
 }
 
 export function compareWitnesses(files) {
-  const input = files.map(({ path, text }) => [path, ...Buffer.from(text)].join(' ') + '\n').join('')
+  const branches = branchWitnesses()
+  const cases = [...files, ...branches]
+  const input = cases.map(({ path, text }) => [path, ...Buffer.from(text)].join(' ') + '\n').join('')
   const { schema, sources, self } = JSON.parse(execFileSync('env', [
     '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
     'lake', 'env', 'lean', '--run', '../tools/typescript/FullTreeProbe.lean', 'witnesses',
   ], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 }))
   const layouts = new Map(schema)
   compareDirectSelfClosing(self, layouts)
-  assert.equal(sources.length, files.length)
+  assert.equal(sources.length, cases.length)
   const errors = []
   let count = 0
-  for (const [i, { path, text, marks }] of files.entries()) {
+  for (const [i, { path, text, marks, inspect }] of cases.entries()) {
     const source = sources[i]
     try {
       assert.equal(source.name, path)
@@ -42,12 +45,14 @@ export function compareWitnesses(files) {
         assert.ok(source.marks.some(([key, p, q]) => key === id && p === start && q === stop),
           `Missing committed ${id} at ${start}:${stop}`)
       }
-      count += marks.length
+      if (inspect) inspect(parse(path, text), source)
+      else count += marks.length
     } catch (error) {
       errors.push([path, JSON.stringify(text), (error.cause ?? error).message].join(' '))
     }
   }
   assert.equal(errors.length, 0, errors.join('\n'))
+  console.log(`Matched ${branches.length} optional grammar branches`)
   console.log(`Matched ${count} full alternative and dialect pairs in ${files.length} files`)
 }
 
