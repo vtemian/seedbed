@@ -1,6 +1,7 @@
 import Spec.TypeScript.Closed
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.Binding
+import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Expression
@@ -55,6 +56,7 @@ def grammar : Grammar Value
   | .do_while_terminator => some doWhileTerminator
   | .for_separator => some forSeparator
   | .type => some typeRule
+  | .constructor_type => some constructorType
   | .conditional_type => some conditionalType
   | .union_type => some unionType
   | .intersection_type => some intersectionType

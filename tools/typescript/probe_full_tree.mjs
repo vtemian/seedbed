@@ -614,6 +614,7 @@ const typeLiterals = new Map([...literalKinds].filter(([label]) => label !== 're
   .map(([label, kind]) => [kind, label]))
 typeLiterals.set(k.NoSubstitutionTemplateLiteral, 'template')
 const typeOperators = [k.KeyOfKeyword, k.UniqueKeyword, k.ReadonlyKeyword]
+const modifierKinds = Array.from({ length: k.Count }, (_, kind) => kind).filter(ts.isModifierKind)
 assert.deepEqual(typeOperators.map(tokenName), ['kwKeyof', 'kwUnique', 'kwReadonly'])
 const conditionalKeys = ['checkType', 'extendsType', 'trueType', 'falseType']
 assert.deepEqual(layouts.get('ConditionalType'), [conditionalKeys, conditionalKeys.map(key => [key, 'child'])])
@@ -650,6 +651,8 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
+  'type.constructor', 'constructor_type.new', 'constructor_type.abstract', 'constructorGeneric',
+  'constructorEmpty', 'constructorEscape', 'constructorAlias',
   'conditional_type.extends', 'conditionalBound', 'conditionalArms', 'conditionalBreak',
   'primary_type.this_predicate', 'type_predicate.this', 'primary_type.asserts',
   'type_or_predicate.type', 'type_or_predicate.predicate', 'type_predicate.name', 'nestedPredicate',
@@ -701,7 +704,10 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
     if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
   }
   if (code) {
-    checkFirstError(file, code, start, error)
+    const first = checkFirstError(file, code, start, error)
+    if (code === 1260 && ts.isConstructorTypeNode(ts.getTokenAtPosition(file, first.start).parent)) {
+      cover('constructorEscape')
+    }
     if (returnType) assert.equal(file.parseDiagnostics.length, 1, text)
     cover(signature ? 'signature' + code : returnType ? 'return' + code : code)
     continue
@@ -711,7 +717,7 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
   const [outer] = file.statements
   const stmt = ts.isFunctionDeclaration(outer) && outer.body ? outer.body.statements[0] : outer
   const loop = ts.isForStatement(stmt)
-  const declared = ts.isFunctionDeclaration(stmt) ? stmt.type :
+  const declared = ts.isFunctionDeclaration(stmt) || ts.isTypeAliasDeclaration(stmt) ? stmt.type :
     (loop ? stmt.initializer : stmt.declarationList).declarations[0].type
   const node = signature && !ts.isFunctionDeclaration(stmt) ? (declared.extendsType ?? declared).type : declared
   if (rollback) cover('inferRollback')
@@ -759,7 +765,8 @@ function typeGoals(file, root, mark = () => {}) {
       visit(n.type)
     } else if (ts.isRegularExpressionLiteral(n)) goals.push('regex')
     else if (ts.isToken(n)) {
-      goals.push(n.kind === k.LessThanToken || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
+      const open = n.kind === k.LessThanToken && !ts.isConstructorTypeNode(n.parent)
+      goals.push(open || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
     } else sourceChildren(file, n).forEach(visit)
   }
   visit(root)
@@ -804,7 +811,32 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
     assert.equal(start, n.end, text)
   }
+  function constructorType(n) {
+    range('type.constructor', n.pos, n.end)
+    range(n.modifiers ? 'constructor_type.abstract' : 'constructor_type.new', n.pos, n.end)
+    if (ts.isTypeAliasDeclaration(n.parent)) cover('constructorAlias')
+    const children = n.getChildren(file)
+    const keyword = children[n.modifiers ? 1 : 0]
+    if (n.modifiers) {
+      assert.deepEqual(n.modifiers.map(m => m.kind), [k.AbstractKeyword], text)
+      assert.deepEqual([n.modifiers.pos, n.modifiers.end], [n.pos, keyword.pos], text)
+    }
+    const [open, , close, arrow] = children.slice(-5)
+    assert.deepEqual([keyword.kind, open.kind, close.kind, arrow.kind],
+      [k.NewKeyword, k.OpenParenToken, k.CloseParenToken, k.EqualsGreaterThanToken], text)
+    if (n.typeParameters) {
+      cover(n.typeParameters.length ? 'constructorGeneric' : 'constructorEmpty')
+      expected.push(...typeParameterMarks(file, view, n, keyword.end, open.pos, cover))
+    } else assert.equal(keyword.end, open.pos, text)
+    assert.deepEqual([n.parameters.pos, n.parameters.end], [open.end, close.pos], text)
+    range('parameter_list.parameters', open.pos, close.end)
+    for (const p of n.parameters) expected.push(...parameterMarks(file, view, p, 0, false, cover))
+    assert.deepEqual([arrow.pos, arrow.end, n.type.end], [close.end, n.type.pos, n.end], text)
+    range('signature_return.arrow', arrow.pos, n.end)
+    expected.push(...typeMarks(file, view, n.type, cover, true))
+  }
   function visit(n) {
+    if (ts.isConstructorTypeNode(n)) return constructorType(n)
     range('type.conditional', n.pos, n.end)
     const check = ts.isConditionalTypeNode(n) ? n.checkType : n
     range('conditional_type.union', check.pos, check.end)
@@ -1017,7 +1049,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     }
   }
   if (returnType) {
-    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionTypeNode(node.parent), text)
+    assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionTypeNode(node.parent) ||
+      ts.isConstructorTypeNode(node.parent), text)
     const mask = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
     const named = ts.isTypePredicateNode(node) && !node.assertsModifier && ts.isIdentifier(node.parameterName)
     const active = named ? node.parent.flags & mask : 0
@@ -1161,7 +1194,6 @@ function parameterExpression(view, root) {
   return expected
 }
 
-const modifierKinds = Array.from({ length: k.Count }, (_, kind) => kind).filter(ts.isModifierKind)
 assert.equal(modifierKinds.length, 15)
 const missingModifiers = new Set()
 for (const kind of modifierKinds) {
@@ -1225,11 +1257,17 @@ for (const sample of typeParameters) {
   const view = sourceView(file)
   const pos = view.offset(alias.name.end)
   const close = compareDelimited(file, view, alias, pos, sample)
-  const expected = [['type_parameters.list', pos, view.offset(close.end)]]
-  if (!alias.typeParameters.length) cover('empty')
-  if (alias.typeParameters.hasTrailingComma) cover('trailing')
+  assert.deepEqual(marks, typeParameterMarks(file, view, alias, alias.name.end, close.end, cover), text)
+}
+assert.equal(missingParameters.size, 0, `Missing type parameters for ${[...missingParameters].join(', ')}`)
+
+function typeParameterMarks(file, view, owner, start, stop, cover) {
+  const { text } = file
+  const expected = [['type_parameters.list', view.offset(start), view.offset(stop)]]
+  if (!owner.typeParameters.length) cover('empty')
+  if (owner.typeParameters.hasTrailingComma) cover('trailing')
   const active = ts.NodeFlags.YieldContext | ts.NodeFlags.AwaitContext
-  for (const p of alias.typeParameters) {
+  for (const p of owner.typeParameters) {
     assert.ok(ts.isTypeParameterDeclaration(p) && ts.isIdentifier(p.name), text)
     const list = p.modifiers
     if (list) {
@@ -1257,7 +1295,7 @@ for (const sample of typeParameters) {
     } else assert.equal(p.pos, p.name.pos, text)
     if (view.raw(p.name).includes('\\') && ts.isModifierKind(ts.stringToToken(p.name.text))) cover('escapedName')
     assert.deepEqual([p.flags, p.name.flags & ~ts.NodeFlags.IdentifierHasExtendedUnicodeEscape],
-      [alias.flags, alias.flags], text)
+      [owner.flags, owner.flags], text)
     const span = [view.offset(p.name.pos), view.offset(p.name.end)]
     expected.push(['type_parameter.plain', ...span], ['identifier_reference.name', ...span])
     cover('plain')
@@ -1284,12 +1322,11 @@ for (const sample of typeParameters) {
     }
     assert.equal(end, p.end, text)
   }
-  assert.deepEqual(marks, expected, text)
+  return expected
 }
-assert.equal(missingParameters.size, 0, `Missing type parameters for ${[...missingParameters].join(', ')}`)
 
 const bindingIds = new Set([
-  'binding_name.identifier', 'binding_name.array', 'binding_name.object',
+  'binding_name.identifier', 'binding_name.array', 'binding_name.object', 'binding_identifier.name',
   'array_binding_pattern.brackets', 'object_binding_pattern.braces',
   'binding_element.item', 'binding_element.elision', 'binding_property.shorthand',
   'binding_property.renamed', 'rest_binding.dots', 'initializer.equal',
@@ -1367,7 +1404,10 @@ function parameterMarks(file, view, p, flags, direct, cover) {
     if (p.questionToken) mark('parameter.optional', p.questionToken)
   }
   if (p.type) {
-    assert.equal(p.type.flags, p.flags & ~(YieldContext | AwaitContext), text)
+    const inheritsBound = ts.isConstructorTypeNode(p.type) || ts.isInferTypeNode(p.type) ||
+      ts.isTypeOperatorNode(p.type) || ts.isUnionTypeNode(p.type) || ts.isIntersectionTypeNode(p.type)
+    const clear = YieldContext | AwaitContext | (inheritsBound ? 0 : ts.NodeFlags.DisallowConditionalTypesContext)
+    assert.equal(p.type.flags, p.flags & ~clear, text)
     const from = (p.questionToken ?? p.name).end
     if (!isThis) mark('parameter.annotation', p.type, from)
     mark('annotation.colon', p.type, from)
@@ -1443,7 +1483,11 @@ function bindingMarks(file, view, node) {
       if (n === n.parent.name && (n.parent.propertyName || ts.isArrayBindingPattern(n.parent.parent))) {
         mark('binding_name.identifier')
       }
-    } else if (n === node) mark('binding_name.identifier')
+      if (n === n.parent.name) mark('binding_identifier.name')
+    } else if (n === node) {
+      mark('binding_name.identifier')
+      mark('binding_identifier.name')
+    }
     if (!ts.isToken(n)) n.getChildren(file).forEach(visit)
   }
   visit(node)

@@ -1,8 +1,6 @@
 call_signature.call
 call_signature.construct
 concise_body.block
-constructor_type.abstract
-constructor_type.new
 decorator.at
 decorator_expression.operand
 decorator_list.decorators
@@ -24,7 +22,6 @@ primary_type.jsdoc_function
 property.getter
 property.method
 property.setter
-type.constructor
 type.function
 type_member_terminator.comma
 type_member_terminator.semicolon

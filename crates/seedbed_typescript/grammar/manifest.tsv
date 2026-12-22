@@ -72,8 +72,8 @@ conflict_marker.base	ts,tsx	7	lexical	-
 conflict_marker.end	ts,tsx	7	lexical	-
 conflict_marker.separator	ts,tsx	7	lexical	-
 conflict_marker.start	ts,tsx	7	lexical	-
-constructor_type.abstract	ts,tsx	48	pending	-
-constructor_type.new	ts,tsx	48	pending	-
+constructor_type.abstract	ts,tsx	48	full	look:normal.kwAbstract,look:normal.kwNew,validate:normal.kwAbstract,validate:normal.kwNew,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return
+constructor_type.new	ts,tsx	48	full	validate:normal.kwNew,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return
 contextual_word.abstract	ts,tsx	8	lexical	-
 contextual_word.accessor	ts,tsx	8	lexical	-
 contextual_word.any	ts,tsx	8	lexical	-
@@ -574,7 +574,7 @@ tuple_element_type.element	ts,tsx	47	full	optional_type
 tuple_element_type.rest	ts,tsx	47	full	rest_type
 tuple_type.brackets	ts,tsx	47	full	normal.leftBracket,cut:guard:normal.peek,cut:look:normal.leftParen,cut:look:many:attempt:normal.leftParen,cut:look:attempt:guard:normal.peek,cut:look:attempt:look:normal.minus,cut:look:attempt:look:normal.numberAhead,cut:look:normal.malformedToken,cut:guard:validate:normal.peek,cut:look:normal.minus,cut:look:normal.numberAhead,cut:tuple_element,cut:many:look:normal.leftParen,cut:many:look:many:attempt:normal.leftParen,cut:many:look:attempt:guard:normal.peek,cut:many:look:attempt:look:normal.minus,cut:many:look:attempt:look:normal.numberAhead,cut:many:look:normal.malformedToken,cut:many:guard:validate:normal.peek,cut:many:look:normal.minus,cut:many:look:normal.numberAhead,cut:many:tuple_element,cut:many:normal.comma,cut:many:guard:normal.peek,cut:many:look:normal.leftParen,cut:many:look:many:attempt:normal.leftParen,cut:many:look:attempt:guard:normal.peek,cut:many:look:attempt:look:normal.minus,cut:many:look:attempt:look:normal.numberAhead,cut:many:look:normal.malformedToken,cut:many:guard:validate:normal.peek,cut:many:look:normal.minus,cut:many:look:normal.numberAhead,cut:many:tuple_element,cut:many:many:look:normal.leftParen,cut:many:many:look:many:attempt:normal.leftParen,cut:many:many:look:attempt:guard:normal.peek,cut:many:many:look:attempt:look:normal.minus,cut:many:many:look:attempt:look:normal.numberAhead,cut:many:many:look:normal.malformedToken,cut:many:many:guard:validate:normal.peek,cut:many:many:look:normal.minus,cut:many:many:look:normal.numberAhead,cut:many:many:tuple_element,cut:normal.comma,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightBracket
 type.conditional	ts,tsx	43	full	scope(type):conditional_type
-type.constructor	ts,tsx	48	pending	-
+type.constructor	ts,tsx	48	full	scope(type):constructor_type
 type.function	ts,tsx	48	pending	-
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
