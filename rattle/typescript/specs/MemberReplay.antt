@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, class-member
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.MemberRules use Head, Ready, Named, Ordinary, Key, Member, invalid, semicolon,
+    modifier-error, static-block, missing, index, accessor-error, accessor, constructor, name-error, method, field, MemberCalls
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan
+from Rattle.seedbed_typescript.specs.ParameterListReplay use index as signature
+from Rattle.seedbed_typescript.specs.PropertyReplay use name
+from Rattle.seedbed_typescript.specs.MethodReplay use member as routine
+from Rattle.seedbed_typescript.specs.ElementReplay use property
+from Rattle.seedbed_typescript.specs.DerivationReplay use derive
+
+head : {lo hi : ℕ} {a : Parser} {async : Bool} {p : Parser} → lo ≤ hi → Head lo a async p → Head hi a async p
+head h d = (d.0, (scan h tt d.1).0)
+
+ready : {lo hi : ℕ} {a : Parser} {async : Bool} {p : Parser} → lo ≤ hi → Ready lo a async p → Ready hi a async p
+ready h d = (head h d.0, d.1, d.2)
+
+named : {lo hi : ℕ} {a : Parser} {async : Bool} {p q : Parser} {k : ℕ} →
+    lo ≤ hi → Named lo a async p q k → Named hi a async p q k
+named h d = (ready h d.0, d.1, d.2)
+
+ordinary : {lo hi : ℕ} {a : Parser} {async : Bool} {p : Parser} {gen : Bool} {q : Parser} →
+    lo ≤ hi → Ordinary lo a async p gen q → Ordinary hi a async p gen q
+ordinary h d = (named h d.0, d.1, d.2)
+
+key : {lo hi : ℕ} {gen : Bool} {q x : Parser} {opt : Bool} {y : Parser} →
+    lo ≤ hi → Key lo gen q x opt y → Key hi gen q x opt y
+key h d = (d.0, (name h d.1 tt).0, d.2, d.3)
+
+pub member : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Member lo a b r) →
+    (u : Member hi a b r) × Carries (MemberCalls lo d) (MemberCalls hi u)
+member _ _ (invalid test err) = (invalid test err, none)
+member _ _ (semicolon test token skip end) = (semicolon test token skip end, none)
+member h clear (modifier-error pre d) = (modifier-error pre (scan h clear d).0, same clear)
+member h clear (static-block pre test skip d end) =
+    (static-block (head h pre) test skip (derive h clear d) end, join (same tt) (same clear))
+member h _ (missing pre test stop err) = (missing (head h pre) test stop err, same tt)
+member h clear (index pre test d) =
+    let moved = signature h clear d in (index (ready h pre) test moved.0, join (same tt) moved.1)
+member h clear (accessor-error pre test err) =
+    (accessor-error (named h pre) test (name h err clear).0, join (same tt) (same clear))
+member h clear (accessor pre test n d) =
+    (accessor (named h pre) test (name h n tt).0 (routine h clear d).0,
+        join (same tt) (join (same tt) (same clear)))
+member h clear (constructor pre token skip d) =
+    (constructor (ordinary h pre) token skip (routine h clear d).0, join (same tt) (same clear))
+member h clear (name-error pre test d) =
+    (name-error (ordinary h pre) test (name h d clear).0, join (same tt) (same clear))
+member h clear (method pre n test d) =
+    (method (ordinary h pre) (key h n) test (routine h clear d).0,
+        join (same tt) (join (same tt) (same clear)))
+member h clear (field pre n test d) =
+    (field (ordinary h pre) (key h n) test (property h clear d).0,
+        join (same tt) (join (same tt) (same clear)))
+
+pub lift : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (class-member a b r)
+        (λ (d : Member lo a b r). Need (MemberCalls lo d))
+        (λ (d : Member hi a b r). Need (MemberCalls hi d))
+lift h d clear = let x = member h clear d in (x.0, read x.1)

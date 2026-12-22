@@ -754,6 +754,10 @@ initializers and decorated expressions. Its `preserved` lemma proves that
 substituting an earlier diagnostic cannot mask a modifier depth error. Adding
 2321 to the replaceable codes broke the lemma.
 
+[MemberReplay](specs/MemberReplay.antt) preserves class member choices, including
+static blocks, index signatures, constructors, accessors, methods and fields.
+Keeping only the modifier call for a static block failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

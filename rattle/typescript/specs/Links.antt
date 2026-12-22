@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.MemberRules 256 use MemberCalls
 pub from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldCalls, DecoratedCalls
 pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use PropertyStartCalls, KeyCalls, PropertyCalls
 pub from Rattle.seedbed_typescript.specs.MethodRules 256 use MethodCalls, FunctionCalls
@@ -217,31 +218,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub MemberCalls : {a b : Parser} {r : Step} → classes.Member a b r → Calls
-MemberCalls (classes.invalid _ _) = empty
-MemberCalls (classes.semicolon _ _ _ _) = empty
-MemberCalls {a} (classes.modifier-error {b} {e} _ _) = one (modifiers true a b (Err e))
-MemberCalls {a} (classes.static-block {async} {p} {q} {x} {r} _ _ _ _ _) =
-    both (one (modifiers true a p (Ok async))) (one (block (context true false q) x r))
-MemberCalls {a} (classes.missing {async} {b} _ _ _ _) = one (modifiers true a b (Ok async))
-MemberCalls {a} (classes.index {async} {p} _ _ d) =
-    both (one (modifiers true a p (Ok async))) (IndexSignatureCalls d)
-MemberCalls {a} (classes.accessor-error {async} {p} {q} {b} {e} _ _ _) =
-    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
-MemberCalls {a} (classes.accessor {async} {p} {q} {x} {b} {k} {r} _ _ _ _) =
-    both (one (modifiers true a p (Ok async)))
-        (both (one (property-name q x (Ok tt))) (one (method (mark a) k false false false false x b r)))
-MemberCalls {a} (classes.constructor {async} {p} {x} {b} {r} _ _ _ _) =
-    both (one (modifiers true a p (Ok async))) (one (method (mark a) 177 false false false false x b r))
-MemberCalls {a} (classes.name-error {async} {p} {q} {b} {e} _ _ _) =
-    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
-MemberCalls {a} (classes.method {async} {gen} {p} {q} {x} {y} {b} {r} _ _ _ _) =
-    both (one (modifiers true a p (Ok async)))
-        (both (one (property-name q x (Ok tt))) (one (method (mark a) 175 async gen false false y b r)))
-MemberCalls {a} (classes.field {async} {opt} {p} {q} {x} {y} {b} {r} _ _ _ _) =
-    both (one (modifiers true a p (Ok async)))
-        (both (one (property-name q x (Ok tt))) (one (field (mark a) q.token.kind q.token.start opt y b r)))
 
 abbrev pub ContainerCalls : {attribute spread : Bool} {a b : Parser} {r : Step} →
     jsx.Container attribute spread a b r → Calls

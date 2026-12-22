@@ -106,6 +106,7 @@ pub mod TailRules
 pub mod ChainRules
 pub mod HeritageRules
 pub mod Atoms
+pub mod MemberRules
 pub mod Classes
 pub mod Modules
 pub mod Unions
@@ -244,4 +245,5 @@ pub mod NamespaceReplay
 pub mod MethodReplay
 pub mod ObjectReplay
 pub mod ElementReplay
+pub mod MemberReplay
 pub mod Induction
