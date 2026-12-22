@@ -404,6 +404,27 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.memo_get-node.result, known.memo_get-node.ensures.model" in body, suffix != "-then-at")
 
+    def test_optional_matches_preserve_the_child_result_and_state_on_every_path(self):
+        cases = (
+            ("target", "followed_by_lookahead", "parse_t_lookahead", "Follow", "follow_model"),
+            ("lambda", "optional_kwds", "parse_lambda_kwds", "Keywords", "optional_kwds_model"),
+        )
+        for module, *_ in cases:
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.optional_matches(self.root)
+        for module, name, child, model, proof in cases:
+            path = f"src/parser/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+            source = "source.now " if module == "lambda" else ""
+            self.assertIn(f"optionalmatch.{model} {source}state.old state.new pos budget result", linked)
+            for suffix in ("-in_err-found", ""):
+                clause = f"{name}-returns{suffix}-clause-model known = {proof}"
+                body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{child}-found.result known.{child}-found.ensures.model", body)
+
     def test_lambda_param_builds_an_argument_only_on_the_name_path(self):
         for module in ("action", "lambda"):
             path = f"src/parser/{module}.rt"

@@ -1411,6 +1411,19 @@ def lookahead_rules(target):
               ("-in_err-descend", *branches), ("state.old", "state.new", "pos", "budget"))
 
 
+def optional_matches(target):
+    pair = ("state.old", "state.new", "pos", "budget")
+    for file, name, child, result, model, proof, args, recursive in (
+        ("target", "followed_by_lookahead", "parse_t_lookahead", "bool", "Follow", "follow_model", pair, False),
+        ("lambda", "optional_kwds", "parse_lambda_kwds", "(Option<NodeId>, usize)", "Keywords",
+         "optional_kwds_model", ("source.now", *pair), True),
+    ):
+        signature = pattern_signature(name).removeprefix("pub(super) ")
+        signature = signature.replace("Step<NodeId>", f"Result<{result}, ParseError>")
+        paths(target, f"parser/{file}", name, signature, "OptionalMatch", model, proof, ("-in_err-found",),
+              args, recursive=recursive, witnesses=(f"{child}-found.result", f"{child}-found.ensures.model"))
+
+
 def augassign(target):
     signature = """pub(super) fn parse_augassign(
     _source: &[u8],
@@ -2336,7 +2349,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Trace", "TextContext", "Blanks", "Stack", "Saves", "Capacity", "Indent", "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "Augassign",
+               "LookaheadRules", "OptionalMatch", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
@@ -2445,6 +2458,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_choices.attach(target, paths, pattern_signature, choice_evidence)
     lambda_param(target)
     lambda_follow(target)
+    optional_matches(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)

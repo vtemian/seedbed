@@ -1425,6 +1425,12 @@ left bracket or dot and advances exactly one token on a match.
 At zero budget both return `TooDeep` at the extracted start offset.
 Every return leaves the entire parser state unchanged.
 
+`linked/OptionalMatch.antt` checks two ways of using a child match.
+`followed_by_lookahead` returns whether `parse_t_lookahead` matched.
+The lambda parser's `optional_kwds` returns the matched node and end
+position, or no node and the original position on a miss. Both proofs
+preserve the child's returned parser state and propagate its errors.
+
 `linked/SingleNode.antt` connects `dotted_name_first` and
 `match_singleton` to the same token test and checked increment.
 On a miss both leave the parser untouched. On a hit the first

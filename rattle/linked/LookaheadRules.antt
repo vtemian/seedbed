@@ -45,13 +45,13 @@ comment_model old new i b r h src s p d same pos depth =
             bind_tc_ok Step step_code (Step × model.Parser) c (success Option-none-con)
                 (λ v. returned ⦃cα = c⦄ (v, s)), λ j. (a.2 more j, a.0 j)))
 
-abbrev found : Coded Found
+abbrev pub found : Coded Found
 found = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = PUnit-coded {0}⦄⦄
 
-abbrev view : Found → Option (rt.parser-Hit (Unit {0}))
+abbrev pub view : Found → Option (rt.parser-Hit (Unit {0}))
 view = project.optional (project.parser-Hit (λ _. tt))
 
-abbrev Native : Type 0
+abbrev pub Native : Type 0
 Native = Result (Option (rt.parser-Hit (Unit {0}))) rt.error-ParseError
 
 abbrev Next : Parser → ℕ → Type 0
