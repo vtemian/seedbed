@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Runs use bytes
+from Rattle.seedbed_typescript.specs.Ascii use space
+from Rattle.seedbed_typescript.specs.DecodeDriver use total as decode
+from Rattle.seedbed_typescript.specs.Lexeme use Space, Spaces, Wide, narrow, wide, next-line, ascii-end, unicode-end
+from Rattle.seedbed_typescript.specs.Whitespace use Exact, exact
+
+abbrev Result : List ℕ → ℕ → Type 0
+Result s start = (stop : ℕ) × Space s start stop × start ≤ stop × stop ≤ length s
+
+scan : (n : ℕ) (s : List ℕ) (start i : ℕ) → Spaces s start i → start ≤ i → i ≤ length s →
+    length s < i + n → Result s start
+scan zero _ _ _ _ _ room upper = absurd (grind only (room, upper))
+scan (suc n) s start i pre lo room upper =
+    let cases : (i < length s × 128 ≤ get_or s i 0) ⊎ (i < length s → get_or s i 0 < 128) = grind in
+    elim cases [
+      | inr end ↦ (i, ascii-end pre end, lo, room)
+      | inl high ↦
+          let d = decode s i in
+          let bound = d.4 high.0 in
+          let kinds : (i ≡ start × d.0 ≡ 133) ⊎
+              (Wide d.0 × ¬ (i ≡ start × d.0 ≡ 133)) ⊎ ¬ (Wide d.0) = grind in
+          elim kinds [
+            | inl first ↦
+                (start + d.1, next-line (grind only (first, high)) (grind only (d.2.0, first)),
+                    grind, grind only (first, bound))
+            | inr (inr stop) ↦ (i, unicode-end pre high.0 high.1 d.2.0 stop, lo, room)
+            | inr (inl more) ↦
+                let rest = bytes space s (i + d.1) in
+                scan n s start rest.0 (wide pre high.0 d.2.0 more.0 more.1 rest.1)
+                    (grind only (lo, rest.1.0.0)) (grind only (bound, rest.1.0.0, rest.1.0.1))
+                    (grind only (upper, rest.1.0.0, d.3))
+          ]
+    ]
+
+pub total : (s : List ℕ) (i : ℕ) → i ≤ length s →
+    (j : ℕ) × Exact s i j × i ≤ j × j ≤ length s
+total s i room =
+    let d = bytes space s i in
+    let r = scan (suc (length s)) s i d.0 (narrow d.1) d.1.0.0
+        (grind only (room, d.1.0.0, d.1.0.1)) (grind) in
+    (r.0, exact r.1, r.2, r.3)
