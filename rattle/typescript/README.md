@@ -223,17 +223,17 @@ receiver cases. All 254 now match in the main suite. Reversing the line
 break test or removing the tagged template exception broke the proofs.
 Leaving the row index unchanged broke the termination proof.
 
-The last full verified run below is at `b898bea4`. All 31 Rattle unit tests passed
+The last full verified run below is at `d5f51a38`. All 31 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 10,023 | 8,661 | 18,684/18,684 | 18,684/18,684 |
+| Fixtures and generated cases | 10,043 | 8,698 | 18,741/18,741 | 18,741/18,741 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 10,450 | 9,270 | 19,720/19,720 | 19,720/19,720 |
+| Total | 10,470 | 9,307 | 19,777/19,777 | 19,777/19,777 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2224,6 +2224,12 @@ and the three declaration error branches.
 
 The tokenizer agrees with the byte-level specification of token kinds,
 ranges and diagnostics. The public tokens omit cooked literal values.
+[Scanner comparisons](oracle.mjs) cover kinds and spans. The scanner
+callback stream differs from the single diagnostic stored on a token.
+For `-01`, TypeScript's scanner reports 1121 at position 0. The number
+token here stores offset 1 and the parser accounts for the minus sign.
+For `08e-`, the compiler scanner reports 1124 at 4 and then 1489 at 0.
+The Rattle token retains 1489 at 0.
 The operational grammar still differs from TypeScript on some accepted
 and rejected files. For example, in `type T = infer U\nextends A. ? X : Y;` with
 a newline before `extends`, TypeScript rolls back after recovering from
@@ -2235,14 +2241,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `b898bea4` matched 10 of 18, outside the table above.
+The verified build at `d5f51a38` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `b898bea4` matched 23 of 30, including all
+The verified build at `d5f51a38` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2252,7 +2258,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `b898bea4` matched 212 of 224 first diagnostics.
+The verified build at `d5f51a38` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -3182,19 +3188,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.338 | 19.147 | 1.172 | 20.377 | 38.648 | 286.180 |
-| 2 | 8.339 | 19.340 | 1.167 | 20.352 | 39.643 | 307.561 |
+| 1 | 8.299 | 18.889 | 1.169 | 20.063 | 38.567 | 328.739 |
+| 2 | 8.286 | 18.928 | 1.179 | 20.099 | 39.175 | 313.891 |
 
-For `b898bea4` the first run varied from 272.70 to 301.24 ms for
-TypeScript and 20.20 to 20.59 ms for Rattle checked parsing. The two
+For `d5f51a38` the first run varied from 312.00 to 343.94 ms for
+TypeScript and 19.98 to 20.20 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests are
 listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
-| tree | `e133ed157939476030359414bdb4c2fd8843539e2bc146380bab7581f3a12fb0` |
-| bench | `c7f0540d27b37acbb82aee300a3892561f58f9f4738f0b13cd53fe14b9a0c0be` |
+| tree | `b877aa73a08557d026055c1a68ac0670fdf81da5c8e4d0c94b51d1a8fba38c10` |
+| bench | `13b63634adc9b0cfc7acd77e60385eb6ff564c0d2d2ea3dc93aaacc1da9688a9` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -3269,10 +3275,12 @@ reports 17008 at the tag name, while the parser reports 1003 at the
 comma. These probes are outside the comparison table.
 
 For a missing closing angle before a JSX attribute name, the parser
-recognizes one case where the earlier diagnostic belongs to the tag.
-If a name followed by `>` remains and there is no later `<`, it reports
-17008 at the tag name. Other forms of recovery can still affect which
-diagnostic sorts first in the compiler.
+can report 17008 at the tag name if a name followed by `>` remains and
+there is no later `<`. [JsxTokens.OpenEnd](specs/JsxTokens.antt) also
+covers missing type arguments such as `<A<,>>`. Those cases account
+for four additional matches in the generic recovery suite. The main
+suite includes 20 variations of omitted arguments and 37 controls for
+the difference between a closing slash, division and block comments.
 
 These nine probes first disagreed at `c3d64a1c`. The `super`, private
 name, dot and U+FFFD examples now match in the main suite. The table preserves
