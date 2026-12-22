@@ -1446,7 +1446,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
-               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth")
+               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
+               "Dotted")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

@@ -833,6 +833,13 @@ state, best match and end. The preservation and exit lemmas consume
 the write, test and child contracts. Applying them to the native loop
 requires the recursive calls to supply those contracts.
 
+`linked/Dotted.antt` supplies the child lemmas for dotted names.
+It checks the dot before advancing to look for the following name.
+An extension that misses falls back to the first name in the state
+left by the extension. The dispatch and first-round lemmas route
+`DottedName` to that choice. The outer rule checks depth before
+consulting the cache and starts growth on an unknown entry.
+
 `tools/native_cases.py` generates 62 cases for 11 functions that select
 separators, operators, comparison tokens and literal kinds. For each
 constructor AnTT checks that the extracted computation returns the

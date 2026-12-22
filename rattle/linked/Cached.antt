@@ -32,7 +32,7 @@ abbrev pub replay : Parser → Memo → Op
 replay s m = bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄ (memo_found m)
     (λ r. returned ⦃cα = state_code step_code⦄ (r, s))
 
-abbrev select : Parser → Op → Memo → Op
+abbrev pub select : Parser → Op → Memo → Op
 select s fresh m = memo_found-match_1 (λ _. Op) m (λ _. fresh) (λ _. replay s miss) (λ _ _. replay s m)
 
 abbrev lookup : Parser → Count → Memoized → Op → Op
