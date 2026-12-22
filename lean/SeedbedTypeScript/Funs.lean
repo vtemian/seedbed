@@ -639,7 +639,7 @@ def trace.Trace.empty : Result trace.Trace := do
   ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 111:4-117:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 112:4-118:5
     Visibility: public -/
 def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
   let t ← trace.Trace.empty
@@ -896,7 +896,7 @@ def tree.Arena.push
     ok (core.result.Result.Err error.ParseError.TooLarge, self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 119:4-122:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 120:4-123:5
     Visibility: public -/
 def parser.Parser.node
   (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
@@ -6435,7 +6435,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::parser::terminal]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 44:0-65:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 45:0-66:1
     Visibility: public -/
 def parser.terminal
   (src : Slice Std.U8) (log : trace.Trace) (pos : Std.Usize)
@@ -6470,7 +6470,7 @@ def parser.terminal
     ok (core.result.Result.Err (error.ParseError.Lexical e), log)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::take]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 124:4-132:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 125:4-133:5 -/
 def parser.Parser.take
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (goal : token.Goal) (kind : token.TokenKind) :
@@ -6982,7 +6982,7 @@ def name_role.NameRole.accepts
   | name_role.NameRole.GenericType => name_role.generic_type kind
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident_as]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 134:4-145:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 135:4-146:5 -/
 def parser.Parser.ident_as
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (role : name_role.NameRole) :
@@ -7010,7 +7010,7 @@ def parser.Parser.ident_as
     ok (core.result.Result.Err (error.ParseError.Lexical e), self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 147:4-149:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 148:4-150:5
     Visibility: public -/
 def parser.Parser.ident
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize) :
@@ -7019,7 +7019,7 @@ def parser.Parser.ident
   parser.Parser.ident_as self src pos name_role.NameRole.Ordinary
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 83:4-100:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 84:4-101:5 -/
 def parser.Delimited.single
   (left : text.Span) (right : text.Span) (stop : Std.Usize)
   (item : tree.NodeId) (trailing_comma : Bool) :
@@ -7048,7 +7048,7 @@ def trace.Trace.rewind
   else ok self
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::finish]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 151:4-156:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 152:4-157:5 -/
 def parser.Parser.finish
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -7074,7 +7074,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::parser::look_same_line]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 34:0-42:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 35:0-43:1
     Visibility: public -/
 def parser.look_same_line
   (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode)
@@ -7557,7 +7557,7 @@ def parser.postfix.property
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::attempt]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 158:4-164:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 159:4-165:5 -/
 def parser.Parser.attempt
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -9303,7 +9303,7 @@ def parser.binary.Level.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::dispatch::node_result]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 18:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 21:0-26:1 -/
 def parser.dispatch.node_result
   (result : core.result.Result parser.full.Parsed error.ParseError) :
   Result (core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -9315,7 +9315,7 @@ def parser.dispatch.node_result
     ok (core.result.Result.Err (parser.dispatch.StageError.Parse error))
 
 /-- [seedbed_typescript::parser::dispatch::unavailable]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 25:0-31:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 28:0-34:1 -/
 def parser.dispatch.unavailable
   (rule : parser.rule.Rule) (depth : Std.Usize) :
   Result (core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -9326,8 +9326,207 @@ def parser.dispatch.unavailable
       error.ParseError.Exhausted))
   else ok (core.result.Result.Err (parser.dispatch.StageError.Pending rule))
 
+/-- [seedbed_typescript::parser::primary::ordinary_literal]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 133:0-151:1 -/
+def parser.primary.ordinary_literal
+  (k : token.TokenKind) (braced : Bool) :
+  Result (Option parser.full.Kind)
+  := do
+  let b ←
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k token.TokenKind.KwNull
+  if b
+  then ok (some parser.full.Kind.NullKeyword)
+  else
+    let b1 ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k
+        token.TokenKind.KwTrue
+    if b1
+    then ok (some parser.full.Kind.TrueKeyword)
+    else
+      let b2 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k
+          token.TokenKind.KwFalse
+      if b2
+      then ok (some parser.full.Kind.FalseKeyword)
+      else
+        let b3 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k
+            token.TokenKind.NumericLiteral
+        if b3
+        then ok (some parser.full.Kind.NumericLiteral)
+        else
+          let b4 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k
+              token.TokenKind.BigIntLiteral
+          if b4
+          then ok (some parser.full.Kind.BigIntLiteral)
+          else
+            let b5 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k
+                token.TokenKind.StringLiteral
+            if b5
+            then ok (some (parser.full.Kind.StringLiteral braced))
+            else ok none
+
+/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 102:4-113:5
+    Visibility: public -/
+def parser.full.Parser.push
+  (self : parser.full.Parser) (node : parser.full.Node) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  let index := alloc.vec.Vec.len self.nodes
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from index
+  match r with
+  | core.result.Result.Ok _ =>
+    let v ← alloc.vec.Vec.push self.nodes node
+    ok (core.result.Result.Ok { id := index, span := node.span },
+      { self with nodes := v })
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err error.ParseError.TooLarge, self)
+
+/-- [seedbed_typescript::parser::primary::record]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 7:0-20:1 -/
+def parser.primary.record
+  (state : parser.full.Parser) (context : parser.full.Context)
+  (item : token.Token) (kind : parser.full.Kind) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  let (r, t) ← trace.Trace.push state.log item
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    parser.full.Parser.push { state with log := t }
+      { span := item.span, context, kind }
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.full.Parsed (core.convert.FromSame error.ParseError) residual
+    ok (r1, { state with log := t })
+
+/-- [seedbed_typescript::parser::primary::parse_literal]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 153:0-185:1
+    Visibility: public -/
+def parser.primary.parse_literal
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let r ← scanner.scan src request.pos token.Goal.Normal state.mode
+    match r with
+    | core.result.Result.Ok item =>
+      let o ← parser.primary.ordinary_literal item.kind item.flags.braced
+      match o with
+      | none =>
+        let b ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind
+            token.TokenKind.Slash
+        if b
+        then
+          let r1 ← scanner.scan src request.pos token.Goal.Regex state.mode
+          match r1 with
+          | core.result.Result.Ok regex =>
+            let b1 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq regex.kind
+                token.TokenKind.Regex
+            if b1
+            then
+              parser.primary.record state request.context regex
+                parser.full.Kind.RegularExpressionLiteral
+            else ok (core.result.Result.Err error.ParseError.Miss, state)
+          | core.result.Result.Err e =>
+            ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+        else
+          let b1 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind
+              token.TokenKind.SlashAssign
+          if b1
+          then
+            let r1 ← scanner.scan src request.pos token.Goal.Regex state.mode
+            match r1 with
+            | core.result.Result.Ok regex =>
+              let b2 ←
+                token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq regex.kind
+                  token.TokenKind.Regex
+              if b2
+              then
+                parser.primary.record state request.context regex
+                  parser.full.Kind.RegularExpressionLiteral
+              else ok (core.result.Result.Err error.ParseError.Miss, state)
+            | core.result.Result.Err e =>
+              ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+          else ok (core.result.Result.Err error.ParseError.Miss, state)
+      | some kind => parser.primary.record state request.context item kind
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::primary::fixed_leaf]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 82:0-101:1 -/
+def parser.primary.fixed_leaf
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (token : token.TokenKind)
+  (kind : parser.full.Kind) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let r ← scanner.scan src request.pos token.Goal.Normal state.mode
+    match r with
+    | core.result.Result.Ok item =>
+      let b ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind token
+      if b
+      then parser.primary.record state request.context item kind
+      else ok (core.result.Result.Err error.ParseError.Miss, state)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::primary::parse_private_name]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 119:0-131:1
+    Visibility: public -/
+def parser.primary.parse_private_name
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.fixed_leaf src state request token.TokenKind.PrivateIdentifier
+    parser.full.Kind.PrivateIdentifier
+
+/-- [seedbed_typescript::parser::primary::parse_super_keyword]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 111:0-117:1
+    Visibility: public -/
+def parser.primary.parse_super_keyword
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.fixed_leaf src state request token.TokenKind.KwSuper
+    parser.full.Kind.SuperKeyword
+
+/-- [seedbed_typescript::parser::primary::parse_this_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 103:0-109:1
+    Visibility: public -/
+def parser.primary.parse_this_expression
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  parser.primary.fixed_leaf src state request token.TokenKind.KwThis
+    parser.full.Kind.ThisKeyword
+
 /-- [seedbed_typescript::parser::primary::permits_reference]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 7:0-10:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 22:0-25:1 -/
 def parser.primary.permits_reference
   (ctx : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
   let b ←
@@ -9353,26 +9552,8 @@ def parser.primary.permits_reference
       else ok false
   ok (¬ b)
 
-/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 87:4-98:5
-    Visibility: public -/
-def parser.full.Parser.push
-  (self : parser.full.Parser) (node : parser.full.Node) :
-  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
-    parser.full.Parser)
-  := do
-  let index := alloc.vec.Vec.len self.nodes
-  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from index
-  match r with
-  | core.result.Result.Ok _ =>
-    let v ← alloc.vec.Vec.push self.nodes node
-    ok (core.result.Result.Ok { id := index, span := node.span },
-      { self with nodes := v })
-  | core.result.Result.Err _ =>
-    ok (core.result.Result.Err error.ParseError.TooLarge, self)
-
 /-- [seedbed_typescript::parser::primary::name]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 12:0-39:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 27:0-48:1 -/
 def parser.primary.name
   (src : Slice Std.U8) (state : parser.full.Parser)
   (request : parser.full.Request) (role : name_role.NameRole)
@@ -9394,46 +9575,18 @@ def parser.primary.name
           let b1 ← parser.primary.permits_reference request.context item.kind
           if b1
           then
-            let (r1, t) ← trace.Trace.push state.log item
-            let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              parser.full.Parser.push { state with log := t }
-                {
-                  span := item.span,
-                  context := request.context,
-                  kind := parser.full.Kind.Identifier
-                }
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r2 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                  parser.full.Parsed (core.convert.FromSame error.ParseError)
-                  residual
-              ok (r2, { state with log := t })
+            parser.primary.record state request.context item
+              parser.full.Kind.Identifier
           else ok (core.result.Result.Err error.ParseError.Miss, state)
         else
-          let (r1, t) ← trace.Trace.push state.log item
-          let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue _ =>
-            parser.full.Parser.push { state with log := t }
-              {
-                span := item.span,
-                context := request.context,
-                kind := parser.full.Kind.Identifier
-              }
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r2 ←
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                parser.full.Parsed (core.convert.FromSame error.ParseError)
-                residual
-            ok (r2, { state with log := t })
+          parser.primary.record state request.context item
+            parser.full.Kind.Identifier
       else ok (core.result.Result.Err error.ParseError.Miss, state)
     | core.result.Result.Err e =>
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::primary::parse_label_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 65:0-71:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 74:0-80:1
     Visibility: public -/
 def parser.primary.parse_label_identifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -9444,7 +9597,7 @@ def parser.primary.parse_label_identifier
   parser.primary.name src state request name_role.NameRole.Ordinary true
 
 /-- [seedbed_typescript::parser::primary::parse_identifier_reference]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 57:0-63:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 66:0-72:1
     Visibility: public -/
 def parser.primary.parse_identifier_reference
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -9455,7 +9608,7 @@ def parser.primary.parse_identifier_reference
   parser.primary.name src state request name_role.NameRole.Ordinary true
 
 /-- [seedbed_typescript::parser::primary::parse_property_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 49:0-55:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 58:0-64:1
     Visibility: public -/
 def parser.primary.parse_property_identifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -9466,7 +9619,7 @@ def parser.primary.parse_property_identifier
   parser.primary.name src state request name_role.NameRole.Property false
 
 /-- [seedbed_typescript::parser::primary::parse_binding_identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 41:0-47:1
+    Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 50:0-56:1
     Visibility: public -/
 def parser.primary.parse_binding_identifier
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -9476,8 +9629,265 @@ def parser.primary.parse_binding_identifier
   := do
   parser.primary.name src state request name_role.NameRole.Ordinary false
 
+/-- [seedbed_typescript::parser::keyword_head::property_or_eof]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 85:0-89:1 -/
+def parser.keyword_head.property_or_eof
+  (kind : token.TokenKind) : Result Bool := do
+  let b ←
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+      token.TokenKind.PrivateIdentifier
+  if b
+  then ok true
+  else
+    let b1 ← name_role.NameRole.accepts name_role.NameRole.Property kind
+    if b1
+    then ok true
+    else
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+        token.TokenKind.Eof
+
+/-- [seedbed_typescript::parser::keyword_head::parse_identifier_or_keyword]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 61:0-83:1
+    Visibility: public -/
+def parser.keyword_head.parse_identifier_or_keyword
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let i ← request.depth - 1#usize
+    let (r, state1) ←
+      parser.primary.parse_property_identifier src state
+        { request with depth := i }
+    match r with
+    | core.result.Result.Ok _ => ok (r, state1)
+    | core.result.Result.Err pe =>
+      match pe with
+      | error.ParseError.Miss =>
+        parser.primary.fixed_leaf src state1 request
+          token.TokenKind.PrivateIdentifier parser.full.Kind.Identifier
+      | error.ParseError.Lexical _ => ok (r, state1)
+      | error.ParseError.SyntaxError _ => ok (r, state1)
+      | error.ParseError.Exhausted => ok (r, state1)
+      | error.ParseError.TooLarge => ok (r, state1)
+
+/-- [seedbed_typescript::parser::keyword_head::required_property]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 91:0-110:1 -/
+def parser.keyword_head.required_property
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  let r ← scanner.scan src request.pos token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok next =>
+    let b ← parser.keyword_head.property_or_eof next.kind
+    if b
+    then
+      let (r1, state1) ←
+        parser.keyword_head.parse_identifier_or_keyword src state request
+      let r2 ← error.cut r1 request.pos
+      ok (r2, state1)
+    else
+      ok (core.result.Result.Err (error.ParseError.SyntaxError
+        next.span.start), state)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::keyword_head::meta_tail]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 112:0-143:1 -/
+def parser.keyword_head.meta_tail
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) (first : token.Token) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  let r ← scanner.scan src first.span.stop token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok dot =>
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq dot.kind
+        token.TokenKind.Dot
+    if b
+    then
+      let (r1, t) ← trace.Trace.push state.log first
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let (r2, t1) ← trace.Trace.push t dot
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          let (r3, state1) ←
+            parser.keyword_head.required_property src { state with log := t1 }
+              { request with pos := dot.span.stop }
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            parser.full.Parser.push state1
+              {
+                span := { first.span with stop := val.span.stop },
+                context := request.context,
+                kind := (parser.full.Kind.MetaProperty first.kind val.id)
+              }
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                parser.full.Parsed (core.convert.FromSame error.ParseError)
+                residual
+            ok (r4, state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              parser.full.Parsed (core.convert.FromSame error.ParseError)
+              residual
+          ok (r3, { state with log := t1 })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.full.Parsed (core.convert.FromSame error.ParseError)
+            residual
+        ok (r2, { state with log := t })
+    else ok (core.result.Result.Err error.ParseError.Miss, state)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::keyword_head::parse_meta_property]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 145:0-166:1
+    Visibility: public -/
+def parser.keyword_head.parse_meta_property
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let r ← scanner.scan src request.pos token.Goal.Normal state.mode
+    match r with
+    | core.result.Result.Ok first =>
+      let b ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq first.kind
+          token.TokenKind.KwNew
+      if b
+      then
+        let i ← request.depth - 1#usize
+        parser.keyword_head.meta_tail src state { request with depth := i }
+          first
+      else
+        let b1 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq first.kind
+            token.TokenKind.KwImport
+        if b1
+        then
+          let i ← request.depth - 1#usize
+          parser.keyword_head.meta_tail src state { request with depth := i }
+            first
+        else ok (core.result.Result.Err error.ParseError.Miss, state)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
+/-- [seedbed_typescript::parser::keyword_head::parse_super_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 33:0-59:1
+    Visibility: public -/
+def parser.keyword_head.parse_super_expression
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let i ← request.depth - 1#usize
+    let (r, state1) ←
+      parser.primary.parse_super_keyword src state { request with depth := i }
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← scanner.scan src val.span.stop token.Goal.Normal state1.mode
+      match r1 with
+      | core.result.Result.Ok next =>
+        let b ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq next.kind
+            token.TokenKind.LeftParen
+        if b
+        then ok (core.result.Result.Ok val, state1)
+        else
+          let b1 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq next.kind
+              token.TokenKind.Dot
+          if b1
+          then ok (core.result.Result.Ok val, state1)
+          else
+            let b2 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq next.kind
+                token.TokenKind.LeftBracket
+            if b2
+            then ok (core.result.Result.Ok val, state1)
+            else
+              ok (core.result.Result.Err (error.ParseError.SyntaxError
+                val.span.stop), state1)
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (error.ParseError.Lexical e), state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.full.Parsed (core.convert.FromSame error.ParseError) residual
+      ok (r1, state1)
+
+/-- [seedbed_typescript::parser::keyword_head::parse_import_head]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword_head.rs', lines 9:0-31:1
+    Visibility: public -/
+def parser.keyword_head.parse_import_head
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (request : parser.full.Request) :
+  Result ((core.result.Result parser.full.Parsed error.ParseError) ×
+    parser.full.Parser)
+  := do
+  if request.depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let r ← scanner.scan src request.pos token.Goal.Normal state.mode
+    match r with
+    | core.result.Result.Ok item =>
+      let b ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind
+          token.TokenKind.KwImport
+      if b
+      then
+        let r1 ← scanner.scan src item.span.stop token.Goal.Normal state.mode
+        match r1 with
+        | core.result.Result.Ok next =>
+          let b1 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq next.kind
+              token.TokenKind.LeftParen
+          if b1
+          then
+            parser.primary.record state request.context item
+              parser.full.Kind.ImportKeyword
+          else
+            let b2 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq next.kind
+                token.TokenKind.Less
+            if b2
+            then
+              parser.primary.record state request.context item
+                parser.full.Kind.ImportKeyword
+            else ok (core.result.Result.Err error.ParseError.Miss, state)
+        | core.result.Result.Err e =>
+          ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+      else ok (core.result.Result.Err error.ParseError.Miss, state)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (error.ParseError.Lexical e), state)
+
 /-- [seedbed_typescript::parser::dispatch::parse_rule]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 33:0-59:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 36:0-76:1
     Visibility: public -/
 def parser.dispatch.parse_rule
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -9722,8 +10132,10 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.IdentifierOrKeyword =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ←
+        parser.keyword_head.parse_identifier_or_keyword src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.IdentifierReference =>
       let (r, state1) ←
         parser.primary.parse_identifier_reference src state request
@@ -9745,8 +10157,10 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.ImportHead =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ←
+        parser.keyword_head.parse_import_head src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.ImportSpecifier =>
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
@@ -9867,8 +10281,9 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.Literal =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ← parser.primary.parse_literal src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.LiteralType =>
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
@@ -9888,8 +10303,10 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.MetaProperty =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ←
+        parser.keyword_head.parse_meta_property src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.MethodDeclaration =>
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
@@ -9978,8 +10395,9 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.PrivateName =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ← parser.primary.parse_private_name src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.Property =>
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
@@ -10052,11 +10470,14 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.SuperExpression =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ←
+        parser.keyword_head.parse_super_expression src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.SuperKeyword =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ← parser.primary.parse_super_keyword src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.SwitchStatement =>
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
@@ -10079,8 +10500,10 @@ def parser.dispatch.parse_rule
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
     | parser.rule.NodeRule.ThisExpression =>
-      let r ← parser.dispatch.unavailable rule request.depth
-      ok (r, state)
+      let (r, state1) ←
+        parser.primary.parse_this_expression src state request
+      let r1 ← parser.dispatch.node_result r
+      ok (r1, state1)
     | parser.rule.NodeRule.ThisParameter =>
       let r ← parser.dispatch.unavailable rule request.depth
       ok (r, state)
@@ -10185,7 +10608,7 @@ def parser.dispatch.parse_rule
     ok (r, state)
 
 /-- [seedbed_typescript::parser::dispatch::parse_optional]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 61:0-72:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 78:0-89:1
     Visibility: public -/
 def parser.dispatch.parse_optional
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -10211,7 +10634,7 @@ def parser.dispatch.parse_optional
       ok (core.result.Result.Err se, state1)
 
 /-- [seedbed_typescript::parser::dispatch::parse_choice]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 74:0-85:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 91:0-102:1
     Visibility: public -/
 def parser.dispatch.parse_choice
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -10235,7 +10658,7 @@ def parser.dispatch.parse_choice
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::dispatch::parse_negative]:
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 87:0-103:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 104:0-120:1
     Visibility: public -/
 def parser.dispatch.parse_negative
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -10268,14 +10691,14 @@ def parser.dispatch.parse_negative
       ok (core.result.Result.Err se, { state1 with log := t })
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 15:9-15:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 18:9-18:14
     Visibility: public -/
 def parser.full.Context.Insts.CoreCloneClone.clone
   (self : parser.full.Context) : Result parser.full.Context := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 15:9-15:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 18:9-18:14 -/
 @[reducible]
 def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Context := {
@@ -10283,7 +10706,7 @@ def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 15:16-15:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 18:16-18:20 -/
 @[reducible]
 def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Context := {
@@ -10291,7 +10714,7 @@ def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 32:4-42:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 35:4-45:5
     Visibility: public -/
 def parser.full.Context.root : Result parser.full.Context := do
   ok
@@ -10306,14 +10729,14 @@ def parser.full.Context.root : Result parser.full.Context := do
     }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 45:9-45:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 48:9-48:14
     Visibility: public -/
 def parser.full.Request.Insts.CoreCloneClone.clone
   (self : parser.full.Request) : Result parser.full.Request := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 45:9-45:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 48:9-48:14 -/
 @[reducible]
 def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Request := {
@@ -10321,7 +10744,7 @@ def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 45:16-45:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 48:16-48:20 -/
 @[reducible]
 def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Request := {
@@ -10329,14 +10752,14 @@ def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:9-52:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:9-55:14
     Visibility: public -/
 def parser.full.NodeId.Insts.CoreCloneClone.clone
   (self : parser.full.NodeId) : Result parser.full.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:9-52:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:9-55:14 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
   parser.full.NodeId := {
@@ -10344,7 +10767,7 @@ def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:16-52:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:16-55:20 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.NodeId := {
@@ -10352,14 +10775,14 @@ def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:9-65:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 80:9-80:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:9-65:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 80:9-80:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -10367,7 +10790,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:16-65:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 80:16-80:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
@@ -10375,7 +10798,7 @@ def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 79:4-85:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 94:4-100:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
@@ -10383,7 +10806,7 @@ def parser.full.Parser.empty
   ok { mode, log := t, nodes := (alloc.vec.Vec.new parser.full.Node) }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 101:4-107:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 116:4-122:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -10560,14 +10983,14 @@ def parser.rule.ChainRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 27:9-27:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 28:9-28:14
     Visibility: public -/
 def parser.Terminal.Insts.CoreCloneClone.clone
   (self : parser.Terminal) : Result parser.Terminal := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 27:9-27:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 28:9-28:14 -/
 @[reducible]
 def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
   := {
@@ -10575,7 +10998,7 @@ def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 27:16-27:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 28:16-28:20 -/
 @[reducible]
 def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
   := {
@@ -10583,21 +11006,21 @@ def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
 }
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:9-67:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 68:9-68:14
     Visibility: public -/
 def parser.Parsed.Insts.CoreCloneClone.clone
   (self : parser.Parsed) : Result parser.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:9-67:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 68:9-68:14 -/
 @[reducible]
 def parser.Parsed.Insts.CoreCloneClone : core.clone.Clone parser.Parsed := {
   clone := parser.Parsed.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:16-67:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 68:16-68:20 -/
 @[reducible]
 def parser.Parsed.Insts.CoreMarkerCopy : core.marker.Copy parser.Parsed := {
   cloneInst := parser.Parsed.Insts.CoreCloneClone
