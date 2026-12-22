@@ -59,7 +59,8 @@ def primaryType : Body .primary_type Node :=
   let compound : Body .primary_type Node :=
     .choice (.tag ⟨"group", by decide⟩ (.ref .parenthesized_type))
       (.choice (.tag ⟨"tuple", by decide⟩ (.ref .tuple_type))
-        (.tag ⟨"object", by decide⟩ (.ref .type_literal)))
+        (.choice (.tag ⟨"mapped", by decide⟩ (.ref .mapped_type))
+          (.tag ⟨"object", by decide⟩ (.ref .type_literal))))
   let predicate : Body .primary_type Node :=
     .choice (.tag ⟨"this_predicate", by decide⟩ (.map Prod.snd
         (.seq (nextKind .kwThis) (.ref .type_predicate))))

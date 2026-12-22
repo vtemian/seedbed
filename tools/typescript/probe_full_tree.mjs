@@ -694,6 +694,9 @@ const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), ...call
   'type_operator.infer', 'infer_type.parameter', 'infer_type.constraint', 'inferBound', 'inferCheck', 'inferRollback',
   'primary_type.object', 'type_literal.braces', 'type_member_list.list', 'emptyObjectType',
   'type_member.signature', 'type_member.modifiers', 'type_member.accessor', 'type_member.index', 'type_member.named',
+  'primary_type.mapped', 'mapped_type.braces', 'mapped_type_parameter.in', 'remap.as', 'mappedMembers', 'mappedEmpty',
+  'readonly_modifier.readonly', 'readonly_modifier.plus', 'readonly_modifier.minus',
+  'optional_modifier.question', 'optional_modifier.plus', 'optional_modifier.minus',
   'primary_type.tuple', 'tuple_type.brackets', 'tuple_element.unnamed', 'tuple_element_type.element',
   'tuple_element_type.rest', 'rest_type.dots', 'optional_type.type', 'optional_type.question',
   'tuple_element.named', 'named_tuple_member.rest', 'named_tuple_member.optional', 'named_tuple_member.name',
@@ -1021,11 +1024,67 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     const token = n.getChildren(file).at(-1)
     if (token.kind === k.CommaToken) return range('type_member_terminator.comma', from, n.end)
     range('type_member_terminator.semicolon', from, n.end)
-    if (token.kind === k.SemicolonToken) return range('terminator.explicit', from, n.end)
-    assert.equal(from, n.end, text)
-    range('terminator.automatic', from, n.end)
+    terminator(token, from, n.end)
+  }
+  function terminator(token, from, end) {
+    if (token.kind === k.SemicolonToken) {
+      assert.deepEqual([token.pos, token.end], [from, end], text)
+      return range('terminator.explicit', from, end)
+    }
+    assert.equal(from, end, text)
+    range('terminator.automatic', from, end)
     const next = text[ts.skipTrivia(text, from)]
-    range(next === '}' ? 'automatic_semicolon.close_brace' : 'automatic_semicolon.line_break', from, n.end)
+    range(next === '}' ? 'automatic_semicolon.close_brace' : 'automatic_semicolon.line_break', from, end)
+  }
+  function mappedType(n) {
+    const children = n.getChildren(file)
+    let i = 0
+    function take(kind) {
+      const child = children[i++]
+      assert.equal(child.kind, kind, text)
+      return child
+    }
+    function modifier(token, rule, plain, kind) {
+      if (!token) return
+      assert.equal(take(token.kind), token, text)
+      const label = token.kind === k.PlusToken ? 'plus' : token.kind === k.MinusToken ? 'minus' : plain
+      const last = label === plain ? token : take(kind)
+      assert.equal(last.kind, kind, text)
+      range(rule + '.' + label, token.pos, last.end)
+    }
+    take(k.OpenBraceToken)
+    modifier(n.readonlyToken, 'readonly_modifier', 'readonly', k.ReadonlyKeyword)
+    const open = take(k.OpenBracketToken)
+    const p = take(k.TypeParameter)
+    assert.equal(p, n.typeParameter, text)
+    const [, keyword] = p.getChildren(file)
+    assert.deepEqual([p.pos, p.name.pos, keyword.kind, keyword.pos, keyword.end, p.end],
+      [open.end, open.end, k.InKeyword, p.name.end, p.constraint.pos, p.constraint.end], text)
+    range('mapped_type_parameter.in', p.pos, p.end)
+    range('property_identifier.name', p.name.pos, p.name.end)
+    visit(p.constraint)
+    if (n.nameType) {
+      const as = take(k.AsKeyword)
+      assert.equal(take(n.nameType.kind), n.nameType, text)
+      range('remap.as', as.pos, n.nameType.end)
+      visit(n.nameType)
+    }
+    take(k.CloseBracketToken)
+    modifier(n.questionToken, 'optional_modifier', 'question', k.QuestionToken)
+    if (n.type) {
+      const colon = take(k.ColonToken)
+      assert.equal(take(n.type.kind), n.type, text)
+      range('annotation.colon', colon.pos, n.type.end)
+      visit(n.type)
+    }
+    const from = children[i - 1].end
+    const token = children[i]
+    if (token.kind === k.SemicolonToken) i++
+    const list = take(k.SyntaxList)
+    terminator(token, from, list.pos)
+    cover(n.members.length ? 'mappedMembers' : 'mappedEmpty')
+    typeMembers(n.members, list.pos, take(k.CloseBraceToken).pos)
+    assert.equal(i, children.length, text)
   }
   function visit(n) {
     if (ts.isAccessor(n)) {
@@ -1184,6 +1243,9 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
         assert.equal(name.end, n.end, text)
         cover('assertsOnly')
       }
+    } else if (ts.isMappedTypeNode(n)) {
+      atom('mapped', 'mapped_type', 'braces')
+      mappedType(n)
     } else if (ts.isTypeLiteralNode(n)) {
       atom('object', 'type_literal', 'braces')
       const [open, , close] = n.getChildren(file)

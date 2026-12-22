@@ -11,6 +11,7 @@ import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.MappedParts
+import Spec.TypeScript.Full.Rules.MappedType
 import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.NamedSignature
 import Spec.TypeScript.Full.Rules.New
@@ -119,6 +120,7 @@ def grammar : Grammar Value
   | .type_member => some typeMember
   | .type_member_list => some typeMemberList
   | .type_literal => some typeLiteral
+  | .mapped_type => some mappedType
   | .mapped_type_parameter => some mappedTypeParameter
   | .remap => some remap
   | .readonly_modifier => some readonlyModifier
