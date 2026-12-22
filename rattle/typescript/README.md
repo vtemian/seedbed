@@ -2958,9 +2958,18 @@ and accessor names, including the case where the default already equals
 the accessor kind. Reversing the class modifier test or dropping `]`
 after an optional index name failed verification.
 
-The conditional theorem `settled` derives assignment, function and
-JSX evaluation. Its four remaining inputs cover type expressions,
-chains, classes and type declarations. These must cover errors
+[FieldDriver](specs/FieldDriver.antt) constructs field annotations,
+initializers and terminators. [MemberDriver](specs/MemberDriver.antt)
+combines those fields with index signatures, constructors, accessors,
+methods and static blocks. [ClassDriver](specs/ClassDriver.antt)
+constructs declarations and expressions, including generic headers,
+heritage and the member loop. Enabling async context in a field initializer,
+disabling it in a static block or omitting the exported-class context
+during heritage parsing each broke verification.
+
+The conditional theorem `settled` derives assignment, function, JSX
+and class evaluation. Its three remaining inputs cover type expressions,
+chains and type declarations. These must cover errors
 as well as successes. The statement and required-body calls below the
 current induction bound are available when constructing them.
 

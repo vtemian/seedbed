@@ -6,7 +6,8 @@ from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, cost, descend, smaller
 from Rattle.seedbed_typescript.specs.DispatchAt cap use
     braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
-from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, Classes, Types, narrow
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, Types, narrow
+from Rattle.seedbed_typescript.specs.ClassDriver cap use classes
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
 from Rattle.seedbed_typescript.specs.ExpressionDriver cap use expressions, methods
 from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
@@ -27,13 +28,13 @@ abbrev pub Children : ℕ → Type 0
 Children n = Statements n × Bodies n
 
 abbrev pub Other : ℕ → Type 0
-Other n = Below n × Expressions n × Chains n × Classes n × Types n
+Other n = Below n × Expressions n × Chains n × Types n
 
 additional : (n : ℕ) → Children n → Other n → Additional n
 additional n children other =
     let types = entries n other.1 in
     let inputs = methods n (children.0, types, other.2) other.0 in
-    (other.2, functions n children.0 inputs, other.3, other.4)
+    (other.2, functions n children.0 inputs, classes n children.0 inputs, other.3)
 
 bindings : {n : ℕ} → Other n → Variables n
 bindings {n} other = variables n other.0 (entries n other.1)
@@ -87,12 +88,12 @@ extend n children other =
         (inputs n (cost cap 1 a) (grind only (lt)) children other))
 
 abbrev pub Components : ℕ → Type 0
-Components n = Expressions n × Chains n × Classes n × Types n
+Components n = Expressions n × Chains n × Types n
 
 pub complete : (n : ℕ) → Children n → Components n → Other n
 complete n children d =
     let below = expressions n (children.0, entries n d.0, d.1) in
-    (below, d.0, d.1, d.2, d.3)
+    (below, d.0, d.1, d.2)
 
 abbrev pub Remaining : Type 0
 Remaining = (n : ℕ) → Children n → Components n
