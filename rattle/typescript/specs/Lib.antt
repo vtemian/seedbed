@@ -391,6 +391,7 @@ pub mod LoopBoundary
 pub mod LoopDriver
 pub mod SwitchDriver
 pub mod SpecifierDriver
+pub mod EntityDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
