@@ -1,0 +1,123 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod MappedDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, Expect, Semicolon, close
+from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use Mapping, MappedKey, MappedValue, Mapped,
+    bad-readonly, bad-left, bad-parameter, bad-remap, bad-right, bad-optional, bad-value, bad-separator,
+    mapped-members, MappingCalls, MappedKeyCalls, MappedValueCalls, MappedCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect, semi
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.MappedHeadDriver cap use modifier, Parameter, parameter
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Annotated, annotate
+from Rattle.seedbed_typescript.specs.TypeBodyDriver cap use ListRule, members
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Done cap a p (Ok tt) × Ready cap 3 p × Inputs (cost cap 8 p)
+
+after : (a p q : Parser) → Open a p → Done cap p q (Ok tt) → Open a q
+after a p q pre step =
+    (frame.compose a p q pre.0 step, frame.after p q pre.1 step (grind only (pre.1.1)),
+        narrow (cost cap 8 p) (cost cap 8 q) (grind only ((step.3 refl).0)) pre.2)
+
+abbrev pub Rule : Mark → Parser → Parser → Step → Type 0
+Rule m a b r = (d : Mapped m a b r) × ((g : Goal) → Need (MappedCalls d) g → Run g) ×
+    (r ≡ Ok tt → Root m 201 b × length a.nodes < length b.nodes)
+
+value : (m : Mark) (a z : Parser) → Open a z → (v : MappedValue a z) →
+    ((g : Goal) → Need (MappedValueCalls {a = a} v) g → Run g) → Answer cap (Rule m) a
+value m a z pre v calls =
+    let typed = annotate true z (pre.1.0, grind only (pre.1.1))
+        (λ mode p r lt. pre.2.1.0.1 mode p r (grind only (lt))) in
+    bind z (Annotated true false) typed
+        (λ b e bad tail. (b, Err e, (bad-value v (project bad.0),
+            λ g j. elim j [ | inl l ↦ calls g l | inr eq ↦ rw eq bad.0 ],
+            λ ok. absurd (grind only (ok))), frame.compose a z b pre.0 tail))
+        (λ p ann step.
+            let mid = after a z p pre step in
+            bind p Semicolon (semi cap p mid.1.0)
+                (λ b e bad tail. (b, Err e, (bad-separator v (project ann.0) bad,
+                    λ g j. elim j [ | inl l ↦ calls g l | inr eq ↦ rw eq ann.0 ],
+                    λ ok. absurd (grind only (ok))), frame.compose a p b mid.0 tail))
+                (λ q end done.
+                    let head = after a p q mid done in
+                    let children = members q (head.1.0, grind only (head.1.1))
+                        (narrow (cost cap 8 q) (cost cap 7 q) (grind only (head.1.1)) head.2) in
+                    bind q ListRule children
+                        (λ b e bad tail. (b, Err e, (mapped-members v (project ann.0) end bad.0 refl,
+                            λ g j. elim j [
+                              | inl (inl l) ↦ calls g l
+                              | inl (inr eq) ↦ rw eq ann.0
+                              | inr r ↦ bad.1 g r
+                            ], λ ok. absurd (grind only (ok))), frame.compose a q b head.0 tail))
+                        (λ x d tail.
+                            let full = frame.compose a q x head.0 tail in
+                            let row = frame.append cap m 201 x in
+                            (close m 201 x, Ok tt, (mapped-members v (project ann.0) end d.0 refl,
+                                λ g j. elim j [
+                                  | inl (inl l) ↦ calls g l
+                                  | inl (inr eq) ↦ rw eq ann.0
+                                  | inr r ↦ d.1 g r
+                                ], λ _. (row.1, grind only (full.0.2, row.2))), frame.wrap cap 201 a x m full))))
+
+key : (m : Mark) (a y : Parser) → Open a y → (h : MappedKey a y) →
+    ((g : Goal) → Need (MappedKeyCalls {a = a} h) g → Run g) → Answer cap (Rule m) a
+key m a y pre h calls =
+    bind y (Expect 24) (expect cap 24 y pre.1.0)
+        (λ b e bad tail. (b, Err e, (bad-right h bad, calls, λ ok. absurd (grind only (ok))),
+            frame.compose a y b pre.0 tail))
+        (λ q right step.
+            let mid = after a y q pre step in
+            bind q (MappedModifier 58) (modifier 58 q mid.1.0)
+                (λ b e bad tail. (b, Err e, (bad-optional h right bad, calls, λ ok. absurd (grind only (ok))),
+                    frame.compose a q b mid.0 tail))
+                (λ z optional done. value m a z (after a q z mid done) (y, q, h, right, optional) calls))
+
+remap : (m : Mark) (a x : Parser) → Open a x → (h : Mapping a x) →
+    ((g : Goal) → Need (MappingCalls {a = a} h) g → Run g) → Answer cap (Rule m) a
+remap m a x pre h calls =
+    let cases : (x.token.kind ≡ 130) ⊎ ¬ (x.token.kind ≡ 130) = grind only (pre.1.1) in
+    elim cases [
+      | inr miss ↦ key m a x pre (x, h, λ hit. absurd (miss hit), λ _. refl)
+          (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ absurd (miss r.0) ])
+      | inl hit ↦
+          let p = skip x in
+          let mid = after a x p.0 pre (frame.skip cap x p.0 pre.1.0 p.1) in
+          bind p.0 (Entry true) (mid.2.1.0.1 true p.0 mid.1 (grind only (hit)))
+              (λ b e bad tail. (b, Err e, (bad-remap h hit p.1 bad.1,
+                  λ g j. elim j [ | inl l ↦ calls g l | inr eq ↦ rw eq bad.0 ],
+                  λ ok. absurd (grind only (ok))), frame.compose a p.0 b mid.0 tail))
+              (λ y d step. key m a y (after a p.0 y mid step)
+                  (x, h, λ _. (p.0, p.1, d.1), λ bad. absurd (bad hit))
+                  (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ rw r.1 d.0 ]))
+    ]
+
+pub total : (m : Mark) (a : Parser) → a.token.kind ≡ 19 → Ready cap 0 a → Inputs (cost cap 8 a) →
+    Answer cap (Rule m) a
+total m a brace cur inputs =
+    let p = advance a cur (grind only (brace)) in
+    let first : Expect 19 a p.0 (Ok tt) = (brace, p.1) in
+    let pre : Open a p.0 = (p.2, (p.3.0, grind only (p.3.1)),
+        narrow (cost cap 8 a) (cost cap 8 p.0) (grind only ((p.2.3 refl).0)) inputs) in
+    bind p.0 (MappedModifier 148) (modifier 148 p.0 p.3.0)
+        (λ b e bad tail. (b, Err e, (bad-readonly first bad, λ _ h. absurd h,
+            λ ok. absurd (grind only (ok))), frame.compose a p.0 b p.2 tail))
+        (λ q readonly step.
+            let mid = after a p.0 q pre step in
+            bind q (Expect 23) (expect cap 23 q mid.1.0)
+                (λ b e bad tail. (b, Err e, (bad-left first readonly bad, λ _ h. absurd h,
+                    λ ok. absurd (grind only (ok))), frame.compose a q b mid.0 tail))
+                (λ t left done.
+                    let head = after a q t mid done in
+                    bind t Parameter (parameter t head.1
+                        (λ mode x r lt. head.2.1.0.1 mode x r (grind only (lt))))
+                        (λ b e bad tail. (b, Err e, (bad-parameter first readonly left bad.0, bad.1,
+                            λ ok. absurd (grind only (ok))), frame.compose a t b head.0 tail))
+                        (λ x d tail. remap m a x (after a t x head tail) (p.0, q, t, first, readonly, left, d.0) d.1)))

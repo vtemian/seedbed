@@ -480,6 +480,7 @@ pub mod OperandDriver
 pub mod TupleValueDriver
 pub mod TupleDriver
 pub mod MappedHeadDriver
+pub mod MappedDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
