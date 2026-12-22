@@ -9,10 +9,12 @@ import { dialectCases } from './cases_dialect.mjs'
 import { targetCases } from './cases_target.mjs'
 import { metaCases } from './cases_meta.mjs'
 import { patternCases } from './cases_pattern.mjs'
+import { objectCases } from './cases_object.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...objectCases,
   ...patternCases,
   ...metaCases,
   ...targetCases,

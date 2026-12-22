@@ -1,13 +1,3 @@
-object_check.bigint_name
-object_check.computed_comma
-object_check.conflict
-object_check.cover_default
-object_check.definite
-object_check.duplicate_accessor
-object_check.duplicate_data
-object_check.duplicate_method
-object_check.optional
-object_check.private_name
 variable_context.await_using
 variable_context.resource_modifiers
 variable_context.static_resource
