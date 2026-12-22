@@ -21,11 +21,21 @@ def expressionStatement : Body .expression_statement Node :=
       (.seq (.within .allowIn (.ref .expression)) (checkedStop (.ref .terminator)))))
 
 def statement : Body .statement Node :=
-  .choice (.tag ⟨"empty", by decide⟩ (.ref .empty_statement))
-    (.choice (.tag ⟨"block", by decide⟩ (.ref .block))
-      (.choice (.tag ⟨"variable", by decide⟩ (.ref .variable_statement))
-        (.choice (.tag ⟨"declaration", by decide⟩ (.ref .declaration))
-          (.tag ⟨"expression", by decide⟩ (.ref .expression_statement)))))
+  let choices : List (Body .statement Node) :=
+    [.tag ⟨"empty", by decide⟩ (.ref .empty_statement),
+     .tag ⟨"block", by decide⟩ (.ref .block),
+     .tag ⟨"variable", by decide⟩ (.ref .variable_statement),
+     .tag ⟨"declaration", by decide⟩ (.ref .declaration),
+     .tag ⟨"if", by decide⟩ (.ref .if_statement),
+     .tag ⟨"label", by decide⟩ (.ref .labelled_statement),
+     .tag ⟨"break", by decide⟩ (.ref .break_statement),
+     .tag ⟨"continue", by decide⟩ (.ref .continue_statement),
+     .tag ⟨"return", by decide⟩ (.ref .return_statement),
+     .tag ⟨"throw", by decide⟩ (.ref .throw_statement),
+     .tag ⟨"with", by decide⟩ (.ref .with_statement),
+     .tag ⟨"debugger", by decide⟩ (.ref .debugger_statement)]
+  choices.foldr (fun part rest => .choice part rest)
+    (.tag ⟨"expression", by decide⟩ (.ref .expression_statement))
 
 def statementModifier : TokenKind → Bool
   | .kwAccessor | .kwPublic | .kwPrivate | .kwProtected | .kwStatic | .kwReadonly => true

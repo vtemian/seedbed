@@ -138,7 +138,7 @@ private def fieldsJson (src : Source) (span : Span) :
 private def treeJsonAt (src : Source) (throwStop : Option Nat) : Node → IO Json
   | .mk span kind fields flags => do
     if (kind == .identifier || kind == .privateIdentifier) && span.start == span.stop &&
-        !(kind == .identifier && throwStop == some span.start) then
+        !(kind == .identifier && throwStop.any (fun stop => span.start <= stop)) then
       throw (IO.userError "Unexpected empty identifier")
     let stop := if kind == .throwStatement then some span.stop else none
     let values ← fieldsJson src span fields fun child _ => treeJsonAt src stop child
@@ -1024,7 +1024,9 @@ private def moduleCases : IO (Array Json) := do
         "export const x = 1;", "namespace N { export let x:T; }",
         "import.meta; export declare var x: T;", "declare let x: T; export {x};",
         "using(x); using[x];", "using r = open();", "await\nusing r = open();",
-        "let\nx = 1; using\nr = open();"] do
+        "let\nx = 1; using\nr = open();",
+        "if (x) if (y) a(); else b();", "outer\n: { break outer; }",
+        "return /*🍐\n*/ x;", "throw\nx;", "throw\n;", "with (x) { debugger; }"] do
       let src := Spec.Lexical.utf8_text text
       let .hit items stop _ := Initial.run grammar src (ranks.fuel src) .statement_list ctx 0
         | throw (IO.userError text)

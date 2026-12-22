@@ -237,6 +237,10 @@ function splitKinds(owner, child, from) {
 }
 
 export function sourceChildren(file, node) {
+  if (ts.isThrowStatement(node) && ts.isIdentifier(node.expression) &&
+      node.expression.pos === node.expression.end && node.expression.text === '') {
+    return node.getChildren(file).filter(child => child !== node.expression)
+  }
   if (!ts.isTypeParameterDeclaration(node) || !node.expression || !node.default) return node.getChildren(file)
   assert.equal(node.constraint, undefined)
   assert.ok(node.name.end <= node.expression.pos && node.expression.end <= node.default.pos)

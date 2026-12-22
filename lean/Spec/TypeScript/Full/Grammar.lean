@@ -3,6 +3,7 @@ import Spec.TypeScript.Full.Rules.AccessorSignature
 import Spec.TypeScript.Full.Rules.Array
 import Spec.TypeScript.Full.Rules.AttributeEntry
 import Spec.TypeScript.Full.Rules.Binding
+import Spec.TypeScript.Full.Rules.Branch
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
@@ -90,6 +91,14 @@ def grammar : Grammar Value
   | .using_declaration => some usingDeclaration
   | .await_using_declaration => some awaitUsingDeclaration
   | .variable_statement => some variableStatement
+  | .if_statement => some ifStatement
+  | .labelled_statement => some labelledStatement
+  | .break_statement => some breakStatement
+  | .continue_statement => some continueStatement
+  | .return_statement => some returnStatement
+  | .throw_statement => some throwStatement
+  | .with_statement => some withStatement
+  | .debugger_statement => some debuggerStatement
   | .statement => some statement
   | .statement_list_item => some statementListItem
   | .statement_list => some statementList
@@ -280,6 +289,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .labelled_statement => 1
     | .variable_declaration | .variable_statement => 2
     | .declaration_list => 1
     | .exported_declaration => 2
