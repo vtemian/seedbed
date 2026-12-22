@@ -1,3 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use External, ModuleName, ModuleHeading, ModuleBody, ModuleEnd
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use Module, module-depth, module-name, dotted, ambient-end
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use module-open, module-error, module-stalled, module-close
 pub from Rattle.seedbed_typescript.specs.StatementRules 256 use Derive, dispatch, specialized, ordinary, opening, append
 pub from Rattle.seedbed_typescript.specs.StatementRules 256 use closing, missing-open, missing-close, rejected, stalled
 pub from Rattle.seedbed_typescript.specs.StatementRules 256 use restricted-depth, restricted-body, missing-body, body
@@ -23,47 +26,4 @@ pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ImportFollower, 
 pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ListError, Start, Lead, Produces, NonEnum, Variables, Outcome
 pub from Rattle.seedbed_typescript.specs.JumpRules 256 use jump, JumpKind, JumpTail, HasOperand, Payload, Jump, operand-error
 pub from Rattle.seedbed_typescript.specs.JumpRules 256 use separator-error, jumped, child, Jumps, VariableStatement
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Emit, issue, mark, Expect, close, Semicolon, IdentifierName
-from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
-from RattleGenerated.Prelude use
-    ℕ, Bool, true, false, Ok, Err, inl, inr, length, cond, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 pub from Rattle.seedbed_typescript.specs.Grammar use last, Span, Root, enter
-
-abbrev pub External : ℕ → Parser → Type 0
-External k a = k ≡ 144 × a.token.kind ≡ 11
-
-abbrev pub ModuleName : ℕ → Parser → Parser → Step → Type 0
-ModuleName k a p r =
-    a.depth < 256 × ((k ≡ 25) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 162 × a.token.kind ≡ 162)) ×
-    (k ≡ 25 → IdentifierName (enter a) p r) ×
-    (External k a → Emit 11 (enter a) p × r ≡ Ok tt) ×
-    (¬ (k ≡ 25) → ¬ (External k a) → ContextIdentifier (enter a) p r)
-
-abbrev pub ModuleHeading : ℕ → Parser → Bool → Parser → Type 0
-ModuleHeading k a ambient p = ModuleName k a p (Ok tt) ×
-    ((ambient ≡ true) ↔ ((k ≡ 162) ⊎ External k a))
-
-abbrev pub ModuleBody : ℕ → Parser → Parser → Type 0
-ModuleBody k a p = (ambient : Bool) × ModuleHeading k a ambient p ×
-    (ambient ≡ true → p.token.kind ≡ 19) × (ambient ≡ false → ¬ (p.token.kind ≡ 25))
-
-abbrev pub ModuleEnd : Mark → Parser → Parser → Step → Type 0
-ModuleEnd m x b r = elim r [ | Ok _ ↦ enter b ≡ close m 268 x | Err _ ↦ b ≡ x ]
-
-pub data Module (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
-    module-depth : {b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Exhausted a b e → Module m k a b (Err e)
-    module-name : {b : Parser} {e : Diagnostic} → ModuleName k a b (Err e) → Module m k a b (Err e)
-    dotted : {p q x b : Parser} {r : Step} → ModuleHeading k a false p → Expect 25 p q (Ok tt) →
-        ModuleEnd m x b r → Module m k a b r
-    ambient-end : {p x b : Parser} {r : Step} → ModuleHeading k a true p → ¬ (p.token.kind ≡ 19) →
-        Semicolon p x r → ModuleEnd m x b r → Module m k a b r
-    module-open : {p b : Parser} {e : Diagnostic} → ModuleBody k a p → Expect 19 p b (Err e) → Module m k a b (Err e)
-    module-error : {p x b : Parser} {e : Diagnostic} → ModuleBody k a p → Derive prefix p x (Ok tt) →
-        More x → Derive statement x b (Err e) → Module m k a b (Err e)
-    module-stalled : {p x b : Parser} {e : Diagnostic} → ModuleBody k a p → Derive prefix p x (Ok tt) →
-        More x → Derive statement x b (Ok tt) → b.token.start ≤ x.token.start →
-        e ≡ issue b.token 1128 → Module m k a b (Err e)
-    module-close : {p x q b : Parser} {r : Step} → ModuleBody k a p → Derive prefix p x (Ok tt) →
-        ¬ (More x) → Expect 20 x q r →
-        (elim r [ | Ok _ ↦ enter b ≡ close m 268 (close (mark p) 269 q) | Err _ ↦ b ≡ q ]) → Module m k a b r

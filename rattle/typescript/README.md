@@ -737,6 +737,10 @@ probes, assignment targets, both arms of conditionals and the expression or
 block body of an arrow. Omitting the true arm of a conditional from the
 required calls failed verification.
 
+[NamespaceReplay](specs/NamespaceReplay.antt) transports dotted namespaces,
+ambient module endings and statement bodies, including rejection after a prefix.
+Removing the recursive call after a dot failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

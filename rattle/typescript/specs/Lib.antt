@@ -38,6 +38,7 @@ pub mod ChoiceRules
 pub mod StatementRules
 pub mod StatementSteps
 pub mod FlowSteps
+pub mod NamespaceRules
 pub mod Statements
 pub mod File
 pub mod FileProof
@@ -236,4 +237,5 @@ pub mod DerivationReplay
 pub mod StatementReplay
 pub mod FlowReplay
 pub mod AssignmentReplay
+pub mod NamespaceReplay
 pub mod Induction

@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod NamespaceRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Emit, issue, mark, Expect, close, Semicolon, IdentifierName, enter
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.StatementForms use statement, prefix
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, namespace-body, prefix as before, statement as next
+
+abbrev pub External : ℕ → Parser → Type 0
+External k a = k ≡ 144 × a.token.kind ≡ 11
+
+abbrev pub ModuleName : ℕ → Parser → Parser → Step → Type 0
+ModuleName k a p r =
+    a.depth < cap × ((k ≡ 25) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 162 × a.token.kind ≡ 162)) ×
+    (k ≡ 25 → IdentifierName (enter a) p r) ×
+    (External k a → Emit 11 (enter a) p × r ≡ Ok tt) ×
+    (¬ (k ≡ 25) → ¬ (External k a) → ContextIdentifier (enter a) p r)
+
+abbrev pub ModuleHeading : ℕ → Parser → Bool → Parser → Type 0
+ModuleHeading k a ambient p = ModuleName k a p (Ok tt) ×
+    ((ambient ≡ true) ↔ ((k ≡ 162) ⊎ External k a))
+
+abbrev pub ModuleBody : ℕ → Parser → Parser → Type 0
+ModuleBody k a p = (ambient : Bool) × ModuleHeading k a ambient p ×
+    (ambient ≡ true → p.token.kind ≡ 19) × (ambient ≡ false → ¬ (p.token.kind ≡ 25))
+
+abbrev pub ModuleEnd : Mark → Parser → Parser → Step → Type 0
+ModuleEnd m x b r = elim r [ | Ok _ ↦ enter b ≡ close m 268 x | Err _ ↦ b ≡ x ]
+
+pub data Module (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    module-depth : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → Exhausted a b e → Module m k a b (Err e)
+    module-name : {b : Parser} {e : Diagnostic} → ModuleName k a b (Err e) → Module m k a b (Err e)
+    dotted : {p q x b : Parser} {r : Step} → ModuleHeading k a false p → Expect 25 p q (Ok tt) →
+        ModuleEnd m x b r → Module m k a b r
+    ambient-end : {p x b : Parser} {r : Step} → ModuleHeading k a true p → ¬ (p.token.kind ≡ 19) →
+        Semicolon p x r → ModuleEnd m x b r → Module m k a b r
+    module-open : {p b : Parser} {e : Diagnostic} → ModuleBody k a p → Expect 19 p b (Err e) → Module m k a b (Err e)
+    module-error : {p x b : Parser} {e : Diagnostic} → ModuleBody k a p → Derive prefix p x (Ok tt) →
+        More x → Derive statement x b (Err e) → Module m k a b (Err e)
+    module-stalled : {p x b : Parser} {e : Diagnostic} → ModuleBody k a p → Derive prefix p x (Ok tt) →
+        More x → Derive statement x b (Ok tt) → b.token.start ≤ x.token.start →
+        e ≡ issue b.token 1128 → Module m k a b (Err e)
+    module-close : {p x q b : Parser} {r : Step} → ModuleBody k a p → Derive prefix p x (Ok tt) →
+        ¬ (More x) → Expect 20 x q r →
+        (elim r [ | Ok _ ↦ enter b ≡ close m 268 (close (mark p) 269 q) | Err _ ↦ b ≡ q ]) → Module m k a b r
+
+abbrev pub ModuleCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → Module m k a b r → Calls
+ModuleCalls (module-depth _ _) = empty
+ModuleCalls (module-name _) = empty
+ModuleCalls (dotted {q} {x} {r} _ _ _) = one (namespace-body (mark q) 25 q x r)
+ModuleCalls (ambient-end _ _ _ _) = empty
+ModuleCalls (module-open _ _) = empty
+ModuleCalls (module-error {p} {x} {b} {e} _ _ _ _) =
+    both (one (before p x)) (one (next false x b (Err e)))
+ModuleCalls (module-stalled {p} {x} {b} _ _ _ _ _ _) =
+    both (one (before p x)) (one (next false x b (Ok tt)))
+ModuleCalls (module-close {p} {x} _ _ _ _ _) = one (before p x)

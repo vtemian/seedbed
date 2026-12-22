@@ -97,10 +97,11 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `selection` | [FlowReplay.select](specs/FlowReplay.antt) |
 | `operand` | [AssignmentReplay.value](specs/AssignmentReplay.antt) |
 | `arrow` | [AssignmentReplay.body](specs/AssignmentReplay.antt) |
+| `namespace-body` | [NamespaceReplay.lift](specs/NamespaceReplay.antt) |
 
-**Declared** 40 of 54
+**Declared** 41 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `declaration`, `import-statement`, `export-statement`, `class`, `decorated-class`, `field`, `class-member`, `method`, `function`, `property`
 
 ## [src/ascii.rt](src/ascii.rt)
 

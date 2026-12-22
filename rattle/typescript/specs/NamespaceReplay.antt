@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, namespace-body
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.DerivationReplay use derive
+from Rattle.seedbed_typescript.specs.NamespaceRules use Module, ModuleName, ModuleHeading, ModuleBody, module-depth,
+    module-name, dotted, ambient-end, module-open, module-error, module-stalled, module-close, ModuleCalls
+
+name : {lo hi k : ℕ} {a p : Parser} {r : Step} →
+    lo ≤ hi → ModuleName lo k a p r → ModuleName hi k a p r
+name h d = (grind only (h, d.0), d.1, d.2, d.3, d.4)
+
+heading : {lo hi k : ℕ} {a p : Parser} {ambient : Bool} →
+    lo ≤ hi → ModuleHeading lo k a ambient p → ModuleHeading hi k a ambient p
+heading {k = k} {a} h d = (name {k = k} {a = a} h d.0, d.1)
+
+body : {lo hi k : ℕ} {a p : Parser} → lo ≤ hi → ModuleBody lo k a p → ModuleBody hi k a p
+body {k = k} {a} h d = (d.0, heading {k = k} {a = a} h d.1, d.2, d.3)
+
+pub transport : {lo hi : ℕ} {m : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Module lo m k a b r) →
+    (u : Module hi m k a b r) × Carries (ModuleCalls lo d) (ModuleCalls hi u)
+transport _ clear (module-depth _ err) = absurd (clear (grind only (err)))
+transport {a = a} h _ (module-name d) = (module-name (name {a = a} h d), none)
+transport {a = a} h clear (dotted d dot end) = (dotted (heading {a = a} h d) dot end, same clear)
+transport {a = a} h _ (ambient-end d test semi end) = (ambient-end (heading {a = a} h d) test semi end, none)
+transport {a = a} h _ (module-open d err) = (module-open (body {a = a} h d) err, none)
+transport {a = a} h clear (module-error d pre more err) =
+    (module-error (body {a = a} h d) (derive h tt pre) more (derive h clear err), join (same tt) (same clear))
+transport {a = a} h _ (module-stalled d pre more item stuck err) =
+    (module-stalled (body {a = a} h d) (derive h tt pre) more (derive h tt item) stuck err, join (same tt) (same tt))
+transport {a = a} h _ (module-close d pre stop right end) =
+    (module-close (body {a = a} h d) (derive h tt pre) stop right end, same tt)
+
+pub lift : {lo hi : ℕ} {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (namespace-body m k a b r)
+        (λ (d : Module lo m k a b r). Need (ModuleCalls lo d))
+        (λ (d : Module hi m k a b r). Need (ModuleCalls hi d))
+lift h d clear = let x = transport h clear d in (x.0, read x.1)
