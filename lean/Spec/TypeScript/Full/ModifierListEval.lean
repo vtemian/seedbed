@@ -7,16 +7,15 @@ open Initial
 
 variable {src : Source} {ctx : Context} {pos stop d : Nat} {xs : List Node} {tr : Derivation}
 
-structure ModifierOrder (pos stop : Nat) (xs : List Node) (tokens : List Token) : Prop where
+structure SpanOrder (pos stop : Nat) (xs : List Node) : Prop where
   progress : pos ≤ stop
-  spans : xs.map Node.span = tokens.map Token.span
   bounds : ∀ x ∈ xs, pos ≤ x.span.start ∧ x.span.start < x.span.stop ∧ x.span.stop ≤ stop
   ordered : xs.Pairwise (fun a b => a.span.stop ≤ b.span.start)
 
-theorem ModifierOrder.append {q : Nat} {ys : List Node} {first rest : List Token}
-    (left : ModifierOrder pos q xs first) (right : ModifierOrder q stop ys rest) :
-    ModifierOrder pos stop (xs ++ ys) (first ++ rest) := by
-  refine ⟨Nat.le_trans left.progress right.progress, by simp [left.spans, right.spans], ?_, ?_⟩
+theorem SpanOrder.append {q : Nat} {ys : List Node}
+    (left : SpanOrder pos q xs) (right : SpanOrder q stop ys) :
+    SpanOrder pos stop (xs ++ ys) := by
+  refine ⟨Nat.le_trans left.progress right.progress, ?_, ?_⟩
   · intro x hx
     rcases List.mem_append.mp hx with ha | hb
     · obtain ⟨h, i, j⟩ := left.bounds x ha
@@ -26,7 +25,16 @@ theorem ModifierOrder.append {q : Nat} {ys : List Node} {first rest : List Token
   · exact List.pairwise_append.mpr ⟨left.ordered, right.ordered, fun a ha b hb =>
       Nat.le_trans (left.bounds a ha).2.2 (right.bounds b hb).1⟩
 
-private theorem leading_bound {ss : List Span} {n : Nat} {s : Span}
+structure ModifierOrder (pos stop : Nat) (xs : List Node) (tokens : List Token) : Prop
+    extends SpanOrder pos stop xs where
+  spans : xs.map Node.span = tokens.map Token.span
+
+theorem ModifierOrder.append {q : Nat} {ys : List Node} {first rest : List Token}
+    (left : ModifierOrder pos q xs first) (right : ModifierOrder q stop ys rest) :
+    ModifierOrder pos stop (xs ++ ys) (first ++ rest) :=
+  ⟨left.toSpanOrder.append right.toSpanOrder, by simp [left.spans, right.spans]⟩
+
+theorem leading_bound {ss : List Span} {n : Nat} {s : Span}
     (h : Covers n pos s.stop (ss ++ [s])) : pos ≤ s.start := by
   induction ss generalizing pos with
   | nil => exact Nat.le_of_eq h.1.symm
@@ -41,14 +49,14 @@ private theorem modifier_single {x : Node}
   have valid := (scan_valid hs).1
   have ne : t.kind ≠ .eof := hk ▸ ordinary leaf hm
   have width : t.span.start < t.span.stop := by simpa [ne] using valid.2.2
-  refine ⟨valid.1.bounds.1, rfl, List.forall_mem_cons.mpr ⟨?_, by simp⟩, by simp⟩
+  refine ⟨⟨valid.1.bounds.1, List.forall_mem_cons.mpr ⟨?_, by simp⟩, by simp⟩, rfl⟩
   exact ⟨leading_bound (s := t.span) (ss := t.leading.map Trivia.span) valid.1, width, Nat.le_refl _⟩
 
 theorem nonStatic_order {r : Rule}
     (steps : Repeated (fun p => eval src (run grammar src (d + 1)) ctx p (nonStaticModifier (r := r)))
       pos xs stop tr) : xs.countP isStaticModifier = 0 ∧ ModifierOrder pos stop xs tr.tokens := by
   induction steps with
-  | stop => exact ⟨rfl, Nat.le_refl _, rfl, by simp, by simp⟩
+  | stop => exact ⟨rfl, ⟨Nat.le_refl _, by simp, by simp⟩, rfl⟩
   | @next p a q first ys last rest step _ _ ih =>
     obtain ⟨⟨t, _⟩, hp, rfl⟩ := eval_map_hit.mp step
     obtain ⟨_, _, _, hg, hc, rfl⟩ := eval_seq_hit.mp hp

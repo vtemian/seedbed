@@ -1098,6 +1098,9 @@ modifier when present. Its modifier list starts before leading trivia.
 In `@d export @e readonly x` all four entries belong to that list.
 A second `static` ends the list even across a decorator group. For example,
 the final `static` names the parameter in `static export @d readonly static`.
+`modifierGroups_hit` records the full list span and proves the list is
+nonempty. Its `GroupOrder` witness bounds each entry within the list,
+keeps successive spans disjoint and limits the whole list to one `static`.
 A modified `this` reports TS1433 at the start of the list after parsing its
 annotation. In `function f(@d this:);` the missing type gets TS1110 first.
 
