@@ -17,6 +17,7 @@ import Spec.TypeScript.Full.CheckHeritage
 import Spec.TypeScript.Full.CheckPrivate
 import Spec.TypeScript.Full.CheckField
 import Spec.TypeScript.Full.CheckDecorator
+import Spec.TypeScript.Full.CheckModifier
 import Spec.TypeScript.Full.CheckVariable
 
 namespace Spec.TypeScript.Full
@@ -33,6 +34,7 @@ def syntaxChecks : List SyntaxCheck :=
     accessorChecks ++ methodChecks ++
     heritageChecks ++ privateChecks ++
     fieldChecks ++ decoratorChecks ++
+    modifierChecks ++
     variableChecks ++ localChecks ++ dialectChecks
 
 def checkAlternatives : List (Rule × String) :=

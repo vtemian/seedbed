@@ -20,10 +20,12 @@ import { heritageCases } from './cases_heritage.mjs'
 import { privateCases } from './cases_private.mjs'
 import { fieldCases } from './cases_field.mjs'
 import { decoratorCases } from './cases_decorator.mjs'
+import { modifierCases } from './cases_modifier.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...modifierCases,
   ...decoratorCases,
   ...fieldCases,
   ...privateCases,
