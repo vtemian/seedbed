@@ -12,8 +12,8 @@ from Rattle.seedbed_python.specs.Actions use state_code, update, follow
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Early use code, flow
 from Rattle.seedbed_python.specs.Results use Returns, result
-from RattleGenerated.Prelude use Result, Ok, Err
-from std.Path use refl, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev pub Run : {A : Type 0} → Coded A → Type 0
 Run {A} a = Computation (Returned A model.ParseError × model.Parser) ⦃cα = state_code (code a)⦄
@@ -34,6 +34,17 @@ abbrev pub Passed : {X Y : Type 0} → (X → Type 0) → Result Y rt.error-Pars
     rt.parser-Parser → rt.parser-Parser → Result X rt.error-ParseError → Type 0
 Passed P out new mid (Ok x) = P x
 Passed P out new mid (Err err) = (out ≡ Err err) × (new ≡ mid)
+
+mod _ {A B : Type 0} (mid new : rt.parser-Parser) (r : Result B rt.error-ParseError)
+    (P : Option A → Type 0) where
+  abbrev pub Outcome : Result (Option A) rt.error-ParseError → Type 0
+  Outcome v = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+      ((v ≡ Ok None) × P None) ⊎ ((h : A) × (v ≡ Ok (Some h)) × P (Some h))
+
+  pub passed : (v : Result (Option A) rt.error-ParseError) → Outcome v → Passed P r new mid v
+  passed v (inl a) = subst (Passed P r new mid) (sym a.1) (a.2, a.3)
+  passed v (inr (inl a)) = subst (Passed P r new mid) (sym a.0) a.1
+  passed v (inr (inr a)) = subst (Passed P r new mid) (sym a.1) a.2
 
 mod _ {A B : Type 0} (a : Coded A) (b : Coded B) (k : A → model.Parser → Run b) where
   abbrev pub resume : (Returned A model.ParseError × model.Parser) → Run b

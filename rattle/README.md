@@ -1562,6 +1562,13 @@ a miss and retains the child's state. For a fresh `pass` with room
 for one node and a following newline, the memo entry ends just after
 the keyword and the returned match ends one token later.
 
+`linked/Gathered.antt` compares `simple_stmts_gathered` at depth
+greater than 33 when the first token and the tokens after every
+semicolon start one of the seven supported keyword statements.
+It follows the first node, the separated loop, the optional semicolon
+and the final newline test. The result includes the whole node list
+and parser state on a hit, and the final state on a miss or error.
+
 `linked/OneBatch.antt` follows a fresh `pass` and newline through
 `simple_batch` with room for one node and depth greater than 34.
 The result is `Statements::One` with the same node ID and end as

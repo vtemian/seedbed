@@ -1547,6 +1547,24 @@ def simple_single(target):
           "single_model", tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def simple_gathered(target):
+    loop = """(known.first_item.result, known.repeat_separated-sequence.result, known.borrow-repeat_separated.new,
+         known.first_item.ensures.model, known.repeat_separated-sequence.ensures.model, {}, known.end-state)"""
+    failure = "inl (known.in_err-sequence.field-0, grind default_tactic, grind default_tactic)"
+    finish = {"-in_err-sequence": loop.format(failure)}
+    seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    for suffix, case in (("-then-not-at", f"inr ({seen}, (known.no_match-then-not-at.ensures.value, refl))"),
+                         ("", f"inl ({seen}, known.matched.ensures.value)")):
+        finish[suffix] = loop.format(f"""inr (known.in_ok-sequence.field-0, grind default_tactic,
+            (known.optional-end.result, known.optional-end.ensures.model, {case}))""")
+    signature = pattern_signature("simple_stmts_gathered").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
+    evidence = {key: f"({value})" for key, value in hit_outcomes(finish).items()}
+    paths(target, "parser/statement", "simple_stmts_gathered", signature, "Gathered", "Gather", "gathered_model",
+          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence,
+          witnesses=("borrow-parse_simple_stmt.new", "parse_simple_stmt-found.result",
+                     "parse_simple_stmt-found.ensures.model", "parse_simple_stmt-found.ensures.frame.0"))
+
+
 def simple_batch(target):
     child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
         known.borrow-simple_stmts_single.new, known.simple_stmts_single-found.result,
@@ -3081,7 +3099,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "StatementList",
+               "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
@@ -3162,6 +3180,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     simple_raw(target)
     simple_stmt(target)
     simple_single(target)
+    simple_gathered(target)
     simple_batch(target)
     statement_batch(target)
     statement_lists(target)
