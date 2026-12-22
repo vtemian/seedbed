@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, Result, ◌≡◌
+mod MemberBudget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark,
+    parser-Diagnostic as Diagnostic, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Goals use field, method, class, function, class-member,
+    decoration, decorated-class, modifiers, summary, declaration
+from Rattle.seedbed_typescript.specs.RuleBudget use Result as Answer, Stable, stable
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget cap use inputs
+use Rattle.seedbed_typescript.specs.FieldDriver cap as fields
+use Rattle.seedbed_typescript.specs.MethodDriver cap as methods
+use Rattle.seedbed_typescript.specs.ClassDriver cap as classes
+use Rattle.seedbed_typescript.specs.FunctionDriver cap as functions
+use Rattle.seedbed_typescript.specs.MemberDriver cap as members
+use Rattle.seedbed_typescript.specs.DecoratorDriver cap as decorators
+use Rattle.seedbed_typescript.specs.ClassExpressionDriver cap as expressions
+use Rattle.seedbed_typescript.specs.ModifierDriver cap as mods
+use Rattle.seedbed_typescript.specs.DeclarationDriver cap as declarations
+use Rattle.seedbed_typescript.specs.VariableDriver cap as variable
+use Rattle.seedbed_typescript.specs.TypeDeclarationDriver cap as types
+
+pub data-field : (m : Mark) (k start : ℕ) (opt : Bool) (a : Parser) → Ready cap 0 a →
+    Answer cap (field m k start opt) a
+data-field m k start opt a cur =
+    let pre = (inputs (cost cap 3 a)).1.0 in
+    let d = fields.total m k start opt a cur pre.1 pre.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub routine : (m : Mark) (k : ℕ) (async gen obj exp : Bool) (a : Parser) → Ready cap 1 a →
+    Answer cap (method m k async gen obj exp) a
+routine m k async gen obj exp a cur =
+    let pre = inputs (cost cap 5 a) in
+    let d = methods.total m k async gen obj exp a cur pre.0 pre.1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub definition : (m : Mark) (expr async def exp : Bool) (a : Parser) → Ready cap 1 a →
+    Answer cap (function m expr async def exp) a
+definition m expr async def exp a cur =
+    let pre = inputs (cost cap 6 a) in
+    let d = functions.total m expr async def exp a cur pre.0 pre.1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub container : (m : Mark) (expr exp : Bool) (a : Parser) → Ready cap 1 a →
+    Answer cap (class m expr exp) a
+container m expr exp a cur =
+    let d = classes.total m expr exp a cur (inputs (cost cap 12 a)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub member : (a : Parser) → Ready cap 1 a → Answer cap class-member a
+member a cur =
+    let d = members.total a cur (inputs (cost cap 6 a)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub decorated : (a : Parser) → a.token.kind ≡ 60 → Ready cap 2 a → Answer cap decorated-class a
+decorated a head cur =
+    let d = expressions.total a head cur (inputs (cost cap 3 a)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub decorator : (a : Parser) → a.token.kind ≡ 60 → Ready cap 1 a → Answer cap decoration a
+decorator a head cur =
+    let d = decorators.total a head cur (inputs (cost cap 0 a)).1.0.2 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+clear : {A : Type 0} (r : Result A Diagnostic) → Clear (mods.erase r) → Clear r
+clear (Ok _) _ = tt
+clear (Err _) ok = ok
+
+pub flags : (member : Bool) (a : Parser) → Ready cap 1 a →
+    (b : Parser) × (r : Result Flags Diagnostic) × Stable cap (summary member a b r)
+flags member a cur =
+    let d = mods.total member a cur (inputs (cost cap 1 a)).1.0.2 in
+    (d.0, d.1, stable d.2 (clear d.1 d.3.2))
+
+pub list : (member : Bool) (a : Parser) → Ready cap 1 a →
+    (b : Parser) × (r : Result Bool Diagnostic) × Stable cap (modifiers member a b r)
+list member a cur =
+    let x = mods.total member a cur (inputs (cost cap 1 a)).1.0.2 in
+    let d = mods.listed member a x in
+    (d.0, d.1, stable d.2 (clear d.1 d.3.2))
+
+pub declared : (a : Parser) → Ready cap 6 a → Answer cap declaration a
+declared a cur =
+    let n = cost cap 13 a in
+    let p = inputs n in
+    let q = p.1.0 in
+    let d = declarations.total a cur (q.0, variable.variables n q.0 q.1, p.0,
+        (q.2, functions.functions n p.0 p.1, classes.classes n p.0 p.1, types.types n p.0 p.1)) in
+    (d.0, d.1, stable d.2 d.3.2)

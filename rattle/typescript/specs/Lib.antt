@@ -497,6 +497,7 @@ pub mod StatementBudget
 pub mod ExpressionBudget
 pub mod TypeBudget
 pub mod BindingBudget
+pub mod MemberBudget
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
