@@ -35,10 +35,16 @@ def gatherThrough {α : Type} (done : α → Bool) (step : Nat → Reply α) (po
         | .fail reason => .fail reason
         | .hit values last rest => .hit (value :: values) last (first.append rest)
 
+def numberAhead (src : Source) (pos : Nat) : Bool :=
+  match scanLeading src pos .normal with
+  | .error _ => false
+  | .ok (_, start) => (readByte src start).any (numberLead src)
+
 def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) :
     {α : Type} → Form Out owner α → Reply α
   | _, .here => .hit pos pos {}
   | _, .context => .hit ctx pos {}
+  | _, .numberAhead => if numberAhead src pos then .hit () pos {} else .fail .miss
   | _, .peek goal =>
     match scan src pos goal ctx.mode with
     | .error d => .fail (.lexical d)

@@ -317,14 +317,19 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
 }
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
 
+function checkFirstError(file, code, start, error) {
+  const [first] = file.parseDiagnostics
+  assert.equal(first?.code, code, file.text)
+  assert.equal(sourceView(file).offset(first.start), start, file.text)
+  assert.equal(error, scannerDiagnostics[code] ?? 'syntaxError', file.text)
+  return first
+}
+
 const powerHeads = ['+', '-', '!', '~', 'delete', 'typeof', 'void', 'await']
 const missingErrors = new Set([...powerHeads, 1160, 1488].flatMap(op => [op + '.ts', op + '.tsx']))
 for (const { name, text, start, code, error } of expressionErrors) {
   const file = parse(name, text)
-  const [first] = file.parseDiagnostics
-  assert.equal(first?.code, code, text)
-  assert.equal(sourceView(file).offset(first.start), start, text)
-  assert.equal(error, scannerDiagnostics[code] ?? 'syntaxError', text)
+  const first = checkFirstError(file, code, start, error)
   if (!file.isDeclarationFile) missingErrors.delete(code + name.slice(name.lastIndexOf('.')))
   if (code !== 17006) continue
   const scanner = ts.createScanner(file.languageVersion, false, file.languageVariant, text)
@@ -518,21 +523,19 @@ const referenceIds = ['primary_type.reference', 'type_reference.entity', 'entity
   'type_reference.arguments', 'type_arguments.list', 'type_argument.type',
   ...typeKeywords.filter(word => word !== 'void').map(word => 'dot.' + word)]
 const missingTypes = new Set([...typeKeywords, ...typeLiterals.values(), 'negative_number', 'negative_bigint',
-  'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, ...referenceIds]
+  'this', 'group', 'loop', 'async', 1260, 1110, 1003, 1005, 1125, 6189, 1177, 1178, ...referenceIds]
   .flatMap(label => [label + '.ts', label + '.tsx']))
-for (const { name, text, tree, trace, marks, code, start } of types) {
+for (const { name, text, tree, trace, marks, code, start, error } of types) {
   const file = parse(name, text)
-  const view = sourceView(file)
   function cover(label) {
     if (!file.isDeclarationFile) missingTypes.delete(label + name.slice(name.lastIndexOf('.')))
   }
   if (code) {
-    const [first] = file.parseDiagnostics
-    assert.equal(first?.code, code, text)
-    assert.equal(view.offset(first.start), start, text)
+    checkFirstError(file, code, start, error)
     cover(code)
     continue
   }
+  const view = sourceView(file)
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [outer] = file.statements
   const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer
@@ -620,17 +623,15 @@ const bindingIds = new Set([
   'binding_property.renamed', 'rest_binding.dots', 'initializer.equal',
 ])
 const missingBindings = new Set([...bindingIds, 'loop', 'async', 'error'].flatMap(id => [id + '.ts', id + '.tsx']))
-for (const { name, text, tree, trace, marks, code, start } of bindings) {
+for (const { name, text, tree, trace, marks, code, start, error } of bindings) {
   const file = parse(name, text)
-  const view = sourceView(file)
   const ext = name.slice(name.lastIndexOf('.'))
   if (code) {
-    const [first] = file.parseDiagnostics
-    assert.equal(first?.code, code, text)
-    assert.equal(view.offset(first.start), start, text)
+    checkFirstError(file, code, start, error)
     missingBindings.delete('error' + ext)
     continue
   }
+  const view = sourceView(file)
   assert.deepEqual(file.parseDiagnostics, [], text)
   const [outer] = file.statements
   const stmt = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] : outer

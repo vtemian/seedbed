@@ -876,8 +876,14 @@ can attach arguments only on the same line. The list in `F< >` is
 present and empty. The inner list in `F<A<B,>>` keeps the trailing
 comma. Every opening and closing angle uses the type delimiter goal.
 The argument guard runs before the nested type clears await and yield.
-Signed numeric lookahead still suppresses malformed numbers in cases
-such as `T<-0x >`. The compiler reports TS1125 after the x.
+
+`Form.numberAhead` skips ordinary trivia and tests the numeric prefix
+without committing a token. It costs one scanner request and leaves
+both cursor and trace unchanged. `numberAhead_iff` covers valid and
+malformed numeric starts. `numberAhead_scan` proves that a normal scan
+there uses the numeric reader. In `T<-0x >` the minus starts a literal
+and the error is TS1125 immediately after the x. In `T<-# >` there
+is no numeric start and the first error is TS1005 at the minus.
 
 `Full.arrayLiteral` takes its `multiLine` flag from the token immediately
 after the opening bracket. In `[x,,]` the first comma separates entries.

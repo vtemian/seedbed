@@ -12,7 +12,7 @@ theorem eval_settled {d : Ranks} {Out owner α} {g : Grammar Out} {src : Source}
     Settled src.length p (advances d e) (eval src call ctx p e) := by
   induction e generalizing ctx p after <;> rw [advances, eval] <;> rw [guarded] at hg
   case here | context => exact ⟨Nat.le_refl _, hp, by simp⟩
-  case peek => split <;> simp [Settled, hp]
+  case peek | numberAhead => split <;> simp [Settled, hp]
   case tok | name =>
     split
     · trivial

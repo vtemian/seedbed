@@ -62,6 +62,7 @@ private def stepText : Step → String
   | .suffix => "suffix"
 
 private def targetText : Target → String
+  | .numberAhead => "normal.numberAhead"
   | .peek goal => s!"{goal.name}.peek"
   | .tok goal kind => s!"{goal.name}.{kind.name}"
   | .name goal role => s!"{goal.name}.{role.label}"
@@ -77,6 +78,9 @@ private def sample {r α} (label : Spec.TypeScript.Alternative r) (body : Body r
 
 example : sample (r := .jsx_attribute) ⟨"expression", by decide⟩ (.name .jsxTag .property) =
     some ["jsxTag.propertyName"] := by decide +kernel
+
+example : sample (r := .type_argument) ⟨"type", by decide⟩ (.look (.seq (tok .minus) .numberAhead)) =
+    some ["look:normal.minus", "look:normal.numberAhead"] := by decide +kernel
 
 example : sample (r := .statement) ⟨"expression", by decide⟩
     (.seq (.peek .normal) (.look (.peek .normal))) =

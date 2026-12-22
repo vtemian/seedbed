@@ -6,7 +6,7 @@ variable {Out : Rule → Type} {g : Grammar Out} {keep : Rule → Bool} {r : Rul
 
 def Target.inside (keep : Rule → Bool) : Target → Bool
   | .ref s => keep s
-  | .peek _ | .tok _ _ | .name _ _ => true
+  | .numberAhead | .peek _ | .tok _ _ | .name _ _ => true
 
 def closedAt (g : Grammar Out) (keep : Rule → Bool) (r : Rule) : Bool :=
   match describe g r with

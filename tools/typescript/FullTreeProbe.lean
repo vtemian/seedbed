@@ -431,10 +431,13 @@ private def markedCase (name before input after : String) (code : Nat)
       unless code == 0 && stop == head.toUTF8.size do throw (IO.userError text)
       let trace := tr.tokens.map fun t => (t.goal.name, t.row)
       pure [("tree", ← treeJson src n), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
-    | .fail (.syntaxError p) => do
+    | .fail reason => do
       if code == 0 then throw (IO.userError text)
-      pure [("code", toJson code), ("start", toJson p)]
-    | _ => throw (IO.userError s!"Unexpected parser result in {text}")
+      let (start, error) ← match reason with
+        | .syntaxError p => pure (p, "syntaxError")
+        | .lexical d => pure (d.offset, d.kind.name)
+        | _ => throw (IO.userError s!"Unexpected parser result in {text}")
+      pure [("code", toJson code), ("start", toJson start), ("error", .str error)]
   return Json.mkObj (("name", .str name) :: ("text", .str text) :: fields)
 
 private def typeCases : IO (Array Json) := do
@@ -451,7 +454,11 @@ private def typeCases : IO (Array Json) := do
   let errors := [("n\\u0075mber", 1260), ("\\u{61}ny", 1260), ("+1", 1110),
                  ("F.(", 1003), ("F. ", 1003), ("F.#x", 1003), ("F.\n#y", 1003),
                  ("F.\nx is", 1003), ("F.<<T>", 1003), ("F<...>", 1110), ("F<if>", 1005),
-                 ("F<T,,U>", 1110), ("F<T,.xx>", 1005), ("F<T, class>", 1005), ("F<T   ", 1005)]
+                 ("F<T,,U>", 1110), ("F<T,.xx>", 1005), ("F<T, class>", 1005), ("F<T   ", 1005),
+                 ("-0x ", 1125), ("-1__0", 6189), ("T<-0x >", 1125), ("T<-1__0>", 6189),
+                 ("T<- /*🍐*/ 0x >", 1125), ("T<-0b2>", 1177), ("T<-0o >", 1178),
+                 ("T<-# >", 1005), ("T<- /* >", 1005), ("T<-x>", 1005), ("T<- 'abc>", 1005),
+                 ("-#", 1110), ("-/*", 1110), ("-x", 1110)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false

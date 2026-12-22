@@ -15,10 +15,8 @@ def typeArgumentLead (ctx : Initial.Context) : TokenKind → Bool
 def typeArgumentStart : Body .type_argument Unit :=
   let first : Body .type_argument Token := .validate (fun _ t =>
     if t.kind == .comma then some t.span.start else none) (.peek .normal)
-  let number : Body .type_argument Token := .guard (fun _ t =>
-    t.kind == .numericLiteral || t.kind == .bigIntLiteral) (.peek .normal)
   .choice (.map (fun _ => ()) (.guard (fun ctx t => typeArgumentLead ctx t.kind) first))
-    (.look (.seq (tok .minus) number))
+    (.look (.seq (tok .minus) .numberAhead))
 
 def typeArgument : Body .type_argument Node :=
   .tag ⟨"type", by decide⟩ (.map Prod.snd (.seq typeArgumentStart (.ref .type)))

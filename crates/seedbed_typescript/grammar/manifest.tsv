@@ -265,8 +265,8 @@ literal.string	ts,tsx	22	full	normal.stringLiteral
 literal.true	ts,tsx	22	full	normal.kwTrue
 literal_type.bigint	ts,tsx	43	full	normal.bigIntLiteral
 literal_type.false	ts,tsx	43	full	validate:normal.kwFalse
-literal_type.negative_bigint	ts,tsx	43	full	normal.minus,normal.bigIntLiteral
-literal_type.negative_number	ts,tsx	43	full	normal.minus,normal.numericLiteral
+literal_type.negative_bigint	ts,tsx	43	full	normal.minus,normal.numberAhead,normal.bigIntLiteral
+literal_type.negative_number	ts,tsx	43	full	normal.minus,normal.numberAhead,normal.numericLiteral
 literal_type.null	ts,tsx	43	full	validate:normal.kwNull
 literal_type.number	ts,tsx	43	full	normal.numericLiteral
 literal_type.string	ts,tsx	43	full	normal.stringLiteral
@@ -494,7 +494,7 @@ trivia.white_space	ts,tsx	7	lexical	-
 type.conditional	ts,tsx	43	full	scope(type):conditional_type
 type.number	ts,tsx	43	initial	scope(type):normal.kwNumber
 type.reference	ts,tsx	43	initial	scope(type):normal.genericTypeName,scope(type):look:guard:typeDelimiter.less,scope(type):type_arguments
-type_argument.type	ts,tsx	44	full	guard:validate:normal.peek,look:normal.minus,look:guard:normal.peek,type
+type_argument.type	ts,tsx	44	full	guard:validate:normal.peek,look:normal.minus,look:normal.numberAhead,type
 type_arguments.list	ts,tsx	44	shared	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater|typeDelimiter.less,cut:type_argument,cut:many:normal.comma,cut:many:type_argument,cut:normal.comma,cut:validate:typeDelimiter.peek,cut:typeDelimiter.greater
 type_arguments_in_expression.binary	ts,tsx	28	pending	-
 type_arguments_in_expression.boundary	ts,tsx	28	pending	-

@@ -12,11 +12,11 @@ def typeKeywordLeaf {r} (leaf : Leaf r) (noDot : Bool := false) : Body r Node :=
     (.validate (fun _ t => if t.flags.fixed || t.flags.braced then some t.span.start else none) token))
 
 def negativeLiteral (leaf : Leaf .literal_type) : Body .literal_type Node :=
-  .tag leaf.label (.mapWithContext (fun ctx (minus, t) =>
+  .tag leaf.label (.mapWithContext (fun ctx (minus, _, t) =>
     let number := Node.inContext ctx t.span leaf.kind (leaf.fields t)
     Node.inContext ctx ⟨minus.span.start, t.span.stop⟩ .prefixUnaryExpression
       (.token .minus (by decide) (.child number .nil)))
-    (.seq (tok .minus) (tok leaf.token)))
+    (.seq (tok .minus) (.seq .numberAhead (tok leaf.token))))
 
 def literalTypeKeywords : List (Leaf .literal_type) :=
   [⟨⟨"null", by decide⟩, .kwNull, .nullKeyword, fun _ => .nil⟩,

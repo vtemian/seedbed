@@ -26,19 +26,22 @@ def negativeTypeHit (ctx : Context) (pos : Nat) (minus t : Token) (label : Strin
 theorem run_literalType_negative (d : Nat)
     (hs : scan src pos .normal ctx.mode = .ok minus) (hm : minus.kind = .minus) :
     run grammar src (d + 1) .literal_type ctx pos =
-      match scan src minus.span.stop .normal ctx.mode with
-      | .error err => .fail (.lexical err)
-      | .ok t =>
-        if t.kind = .numericLiteral then negativeTypeHit ctx pos minus t "negative_number"
-          (Node.inContext ctx t.span .numericLiteral (.derived (.derived .nil)))
-        else if t.kind = .bigIntLiteral then negativeTypeHit ctx pos minus t "negative_bigint"
-          (Node.inContext ctx t.span .bigIntLiteral (.derived .nil))
-        else .fail .miss := by
+      if numberAhead src minus.span.stop then
+        match scan src minus.span.stop .normal ctx.mode with
+        | .error err => .fail (.lexical err)
+        | .ok t =>
+          if t.kind = .numericLiteral then negativeTypeHit ctx pos minus t "negative_number"
+            (Node.inContext ctx t.span .numericLiteral (.derived (.derived .nil)))
+          else if t.kind = .bigIntLiteral then negativeTypeHit ctx pos minus t "negative_bigint"
+            (Node.inContext ctx t.span .bigIntLiteral (.derived .nil))
+          else .fail .miss
+      else .fail .miss := by
   change eval src (run grammar src d) ctx pos literalType = _
-  cases ht : scan src minus.span.stop .normal ctx.mode <;>
+  cases ha : numberAhead src minus.span.stop <;>
     simp [literalType, literalTypeKeywords, literalTypeLeaves, leafChoices, Leaf.form,
       typeKeywordLeaf, numericLeaf, bigintLeaf, stringLeaf, negativeLiteral, eval_mapWithContext,
-      tok, eval, hs, hm, ht]
+      tok, eval, hs, hm, ha]
+  cases ht : scan src minus.span.stop .normal ctx.mode
   case error => rfl
   rename_i t
   by_cases hn : t.kind = .numericLiteral

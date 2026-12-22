@@ -8,6 +8,7 @@ inductive Step where
   deriving DecidableEq
 
 inductive Target where
+  | numberAhead
   | peek (goal : Goal)
   | tok (goal : Goal) (kind : TokenKind)
   | name (goal : Goal) (role : NameRole)
@@ -40,6 +41,7 @@ def inspect (owner : Option (Alternative r)) (path : List Step) :
     {α : Type} → Form Out r α → Except String (Info r)
   | _, .here | _, .context => .ok {}
   | _, .peek goal => edge owner path (.peek goal)
+  | _, .numberAhead => edge owner path .numberAhead
   | _, .tok goal kind => edge owner path (.tok goal kind)
   | _, .name goal role => edge owner path (.name goal role)
   | _, .ref callee => edge owner path (.ref callee)
