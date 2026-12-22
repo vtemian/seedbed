@@ -8,6 +8,7 @@ import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.Expression
+import Spec.TypeScript.Full.Rules.ImportAttributes
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
@@ -148,6 +149,8 @@ def grammar : Grammar Value
   | .template_literal_type => some templateLiteralType
   | .template_type_span => some templateTypeSpan
   | .attribute_entry => some attributeEntry
+  | .import_attributes => some importAttributes
+  | .import_type_attributes => some importTypeAttributes
   | .array_literal => some arrayLiteral
   | .array_elements => some arrayElements
   | .array_element => some arrayElement

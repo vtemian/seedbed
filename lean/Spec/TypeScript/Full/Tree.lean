@@ -51,7 +51,7 @@ inductive Kind where
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType | typePredicate | assertsKeyword
   | typeReference | qualifiedName | typeQuery
-  | importAttribute
+  | importAttribute | importAttributes
   | unionType | intersectionType
   | conditionalType | inferType | typeParameter | functionType | constructorType
   | arrayType | indexedAccessType | typeOperator
@@ -186,6 +186,7 @@ def Kind.layout : Kind → List Slot
   | .arrayLiteralExpression => [.many "elements", .flag "multiLine"]
   | .objectLiteralExpression => [.many "properties", .flag "multiLine"]
   | .importAttribute => [.child "name", .child "value"]
+  | .importAttributes => [.token "token" [.kwWith, .kwAssert], .many "elements", .flag "multiLine"]
   | .propertyAssignment =>
     [.optionalMany "modifiers", .child "name", .optional "questionToken", .optional "exclamationToken",
      .child "initializer"]

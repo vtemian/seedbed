@@ -1243,6 +1243,15 @@ stops before a line break followed by `<`. `typeQueryArguments_miss`
 proves both the shift and line break cases. The query guard leaves
 `typeof import(...)` for the pending import type production.
 
+`Full.importTypeAttributes` starts with the comma before the options
+object. The `ImportAttributes` node spans the inner braces only.
+It records the outer `with` or `assert` keyword and the line break
+flag of the first token after the inner opening brace, even when
+that token closes the list. An inner trailing comma belongs to
+`elements`. An outer trailing comma belongs only to the token trace.
+`attributePair_hit` locates the colon between the name and the
+assignment expression. A quoted name preserves its string flags.
+
 During diagnostic lookahead a missing name after a dot or `typeof`
 leaves the following separator in place. In
 `f<A extends B ? typeof X. : U>(x)` the probe can finish both branches.
