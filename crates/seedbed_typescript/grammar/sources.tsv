@@ -764,6 +764,7 @@ ts_exported_declaration_default	parser.ts#parseDeclaration	ts,tsx	56	exported_de
 ts_module_attributes_with	parser.ts#parseImportAttributes	ts,tsx	57	module_attributes.with
 ts_module_attributes_assert	parser.ts#parseImportAttributes	ts,tsx	57	module_attributes.assert
 ts_assert_clause_assert	parser.ts#parseImportAttributes	ts,tsx	57	assert_clause.assert
+ts_module_reference_type_dot	parser.ts#parseEntityName	ts,tsx	57	module_reference.type_dot
 ts_arrow_expression_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.expression
 ts_arrow_block_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.block
 tsx_duplicate_attribute	checker.ts#checkGrammarJsxElement	tsx	70	duplicate_jsx_attribute.repeated_name

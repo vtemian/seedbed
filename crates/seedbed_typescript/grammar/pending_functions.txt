@@ -260,6 +260,7 @@ module_export_name.string
 module_reference.dot
 module_reference.external
 module_reference.name
+module_reference.type_dot
 module_specifier.expression
 module_specifier.string
 multiplicative.multiply

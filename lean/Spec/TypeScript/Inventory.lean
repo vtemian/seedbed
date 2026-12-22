@@ -174,7 +174,7 @@ def Rule.alts : Rule → List Entry
   | .import_clause => group 55 .both ["ordinary", "type", "defer"]
   | .module_specifier => group 55 .both ["string", "expression"]
   | .import_declaration => group 55 .both ["side_effect", "clause", "deferred_side_effect"]
-  | .module_reference => group 57 .both ["external", "name", "dot"]
+  | .module_reference => group 57 .both ["external", "name", "dot", "type_dot"]
   | .external_module_reference => group 57 .both ["require"]
   | .import_equals_declaration => group 57 .both ["ordinary", "type"]
   | .namespace_export => group 56 .both ["star"]
