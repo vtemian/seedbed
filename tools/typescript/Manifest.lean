@@ -48,6 +48,12 @@ private def scopeLabel : Scope → String
   | .conciseArrow true => "conciseArrowAsync"
   | .classBody false => "classBodyUnexported"
   | .classBody true => "classBodyExported"
+  | .classModifiers => "classModifiers"
+  | .classMember mods =>
+    "classMember" ++ (if mods.isAsync then "Async" else "Sync") ++
+      (if mods.declared then "Declared" else "") ++ (if mods.accessor then "Accessor" else "")
+  | .classNamed => "classNamed"
+  | .objectMember => "objectMember"
   | .fieldInitializer => "fieldInitializer"
   | .staticBlock => "staticBlock"
   | .type => "type"

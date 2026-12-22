@@ -3,7 +3,7 @@ import Spec.TypeScript.Full.Rules.FunctionBody
 
 namespace Spec.TypeScript.Full
 
-open Initial (Items opt)
+open Initial (Items)
 
 def Node.valueAccessor (ctx : Initial.Context) (getter : Bool) (mods : Option (Items Node))
     (kw : Token) (name : Node) (types : Option Delimited) (args : Delimited)
@@ -18,7 +18,7 @@ def Node.valueAccessor (ctx : Initial.Context) (getter : Bool) (mods : Option (I
 def valueAccessor {r} (label : Alternative r) (getter : Bool) : Body r Node :=
   .tag label (.mapWithContext (fun ctx (mods, kw, name, types, args, ty, body, stop) =>
     Node.valueAccessor ctx getter mods kw name types args ty body stop)
-    (.seq (opt modifierGroups) (.seq (accessorLead getter)
+    (.seq memberModifiers (.seq (accessorLead getter)
       (.cut (.seq (.ref .property_name) (signatureWithBody .ordinary))))))
 
 def getAccessor : Body .get_accessor Node :=

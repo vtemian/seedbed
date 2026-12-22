@@ -51,7 +51,7 @@ def objectMember : Body .property Node :=
 
 def property : Body .property Node :=
   let defaultValue := .seq (tokenNode .equal .equalsToken .nil) propertyValue
-  .choice (.choice spreadAssignment objectMember)
+  .choice (.choice spreadAssignment (.within .objectMember objectMember))
     (.choice (shorthand ⟨"default", by decide⟩ (.map some defaultValue))
       (.choice (shorthand ⟨"shorthand", by decide⟩ (.map (fun _ => none) (.negative (tok .colon))))
         propertyAssignment))

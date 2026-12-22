@@ -2,6 +2,12 @@ import Spec.TypeScript.FileKind
 
 namespace Spec.TypeScript.Initial
 
+structure ClassMemberFlags where
+  isAsync : Bool := false
+  declared : Bool := false
+  accessor : Bool := false
+  deriving DecidableEq, Repr
+
 structure ContextFlags where
   ambient : Bool := false
   externalModule : Bool := false
@@ -14,6 +20,8 @@ structure ContextFlags where
   declarationExport : Option Bool := none
   asyncModifier : Bool := false
   permitConstModifier : Bool := false
+  stopAtStaticBlock : Bool := false
+  classMember : Option ClassMemberFlags := none
   allowReturn : Bool := false
   allowArrowReturn : Bool := true
   decorator : Bool := false

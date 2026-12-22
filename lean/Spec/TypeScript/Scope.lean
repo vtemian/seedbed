@@ -20,6 +20,7 @@ inductive Scope where
   | functionBody (kind : FunctionKind)
   | conciseArrow (isAsync : Bool)
   | classBody (exported : Bool)
+  | classModifiers | classMember (mods : ClassMemberFlags) | classNamed | objectMember
   | fieldInitializer | staticBlock
   | type | conditionalBound | conditionalArm | signatureReturn | typeProbe | jsdoc
   | disallowIn | allowIn | expression | freshAssignment | decorator | conditionalTrue
@@ -46,7 +47,12 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
       topLevel := false, allowReturn := true, allowArrowReturn := true, decorator := false }
   | .conciseArrow isAsync =>
     { f with topLevel := false, yieldContext := false, awaitContext := isAsync, allowReturn := false }
-  | .classBody exported => { f with strict := true, awaitContext := exported || f.awaitContext }
+  | .classBody exported =>
+    { f with strict := true, awaitContext := exported || f.awaitContext, classMember := none }
+  | .classModifiers => { f with permitConstModifier := true, stopAtStaticBlock := true }
+  | .classMember mods => { f with classMember := some mods }
+  | .classNamed => { f with ambient := f.ambient || f.classMember.any (·.declared) }
+  | .objectMember => { f with classMember := none }
   | .fieldInitializer => { f with yieldContext := false, awaitContext := false, allowIn := true }
   | .staticBlock => { f with yieldContext := false, awaitContext := true, allowReturn := false }
   | .type => { f with yieldContext := false, awaitContext := false }
@@ -59,7 +65,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .allowIn => { f with allowIn := true }
   | .expression => { f with decorator := false, allowArrowReturn := true }
   | .freshAssignment => { f with allowArrowReturn := true }
-  | .decorator => { f with decorator := true }
+  | .decorator => { f with decorator := true, permitConstModifier := false, stopAtStaticBlock := false }
   | .conditionalTrue => { f with allowIn := true, decorator := false, allowArrowReturn := false }
   | .strict => { f with strict := true }
   | .ambient => { f with ambient := true }
@@ -78,7 +84,7 @@ theorem Context.enter_externalModule (ctx : Context) (scope : Scope) :
 
 theorem Context.enter_ambient (ctx : Context) (scope : Scope) (h : ctx.flags.ambient = true) :
     (ctx.enter scope).flags.ambient = true := by
-  cases scope <;> first | exact h | rfl
+  cases scope <;> first | exact h | rfl | simp [Context.enter, ContextFlags.enter, h]
 
 theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.strict = true) :
     (ctx.enter scope).flags.strict = true := by
@@ -86,6 +92,15 @@ theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.stri
 
 theorem Context.enter_withStatement (ctx : Context) :
     (ctx.enter .withStatement).flags.inWithStatement = true := rfl
+
+theorem Context.enter_classMember (ctx : Context) (mods : ClassMemberFlags) :
+    let member := ctx.enter (.classMember mods)
+    member.flags.ambient = ctx.flags.ambient ∧
+    (member.enter .classNamed).flags.ambient = (ctx.flags.ambient || mods.declared) ∧
+    (member.enter .objectMember).flags.classMember = none ∧
+    (member.enter .classModifiers).flags.stopAtStaticBlock = true ∧
+    ((member.enter .classModifiers).enter .decorator).flags.stopAtStaticBlock = false :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem Context.enter_arrowReturn (ctx : Context) (isAsync : Bool) :
     let mid := ctx.enter .conditionalTrue

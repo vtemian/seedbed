@@ -5,14 +5,17 @@ namespace Spec.TypeScript.Full
 open Initial (FunctionKind Items opt)
 
 def methodModifiers (kind : FunctionKind) : Body .method_declaration (Option (Items Node)) :=
-  .guard (fun _ mods => (mods.any fun ms => ms.values.any fun m => m.kind == .asyncKeyword) ==
-    kind.isAsync) (opt modifierGroups)
+  .guard (fun ctx mods =>
+    let isAsync := match ctx.flags.classMember with
+      | some flags => flags.isAsync
+      | none => mods.any fun ms => ms.values.any fun m => m.kind == .asyncKeyword
+    isAsync == kind.isAsync) memberModifiers
 
 def methodKey (kind : FunctionKind) : Body .method_declaration (Node × Option Node × Option Node) :=
   let name : Body .method_declaration Node :=
     if kind.isGenerator then .cut (.ref .property_name) else .ref .property_name
   .seq name (.seq (opt (tokenNode .question .questionToken .nil))
-    (opt (tokenNode .bang .exclamationToken .nil)))
+    (opt (.guard (fun ctx _ => ctx.flags.classMember.isNone) (tokenNode .bang .exclamationToken .nil))))
 
 def methodStart (kind : FunctionKind) : Body .method_declaration Unit :=
   if kind.isGenerator then .map (fun _ => ()) .here

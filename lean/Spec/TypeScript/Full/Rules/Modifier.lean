@@ -55,7 +55,8 @@ def modifierFollow : TokenKind → Body .modifier Unit
   | .kwConst => .map (fun _ => ()) (.guard constFollows (.peek .normal))
   | .kwDefault => defaultFollow
   | .kwExport => exportFollow
-  | .kwStatic => following canFollowModifier
+  | .kwStatic => .map (fun _ => ()) (.guard (fun ctx t =>
+      canFollowModifier t && !(ctx.flags.stopAtStaticBlock && t.kind == .leftBrace)) (.peek .normal))
   | _ => following fun t => !t.precedingLineBreak && canFollowModifier t
 
 def modifierForm (leaf : Leaf .modifier) : Body .modifier Node :=
@@ -96,5 +97,9 @@ def modifierGroups {r} : Body r (Initial.Items Node) :=
     .map (fun (ds, rest) => ds.values ++ rest.getD []) (.seq (.ref .decorator_list) (opt keywordGroups))
   .map (fun (start, values, stop) => ⟨⟨start, stop⟩, values, false⟩)
     (.seq .here (.seq (.choice decorated keywordGroups) .here))
+
+def memberModifiers {r} : Body r (Option (Initial.Items Node)) :=
+  .choice (.map (fun _ => none) (.guard (fun ctx _ => ctx.flags.classMember.isSome) .context))
+    (opt modifierGroups)
 
 end Spec.TypeScript.Full

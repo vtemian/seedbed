@@ -26,6 +26,17 @@ example : named "set(){}" "ordinary" [.identifier, .block] := by decide +kernel
 example : named "*g(){}" "generator" [.asteriskToken, .identifier, .block] := by decide +kernel
 example : named "async m(){}" "async" [.asyncKeyword, .identifier, .block] := by decide +kernel
 
+example : (match method "m!(){}", run grammar (ascii "m!(){}") 64 .method_declaration
+    ((Initial.Context.root .ts).enter (.classMember {})) 0 with
+    | .hit n 6 _, .fail .miss => n.children.map Node.kind == [.identifier, .exclamationToken, .block]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match run grammar (ascii "*m(){}") 64 .method_declaration
+    ((Initial.Context.root .ts).enter (.classMember { isAsync := true })) 0 with
+    | .hit n 6 tr => tr.marks.head? == some ⟨.method_declaration, "async_generator", 0, 6⟩ &&
+      n.children.map Node.kind == [.asteriskToken, .identifier, .block]
+    | _ => false) = true := by decide +kernel
+
 example : (match getter "get(){}", setter "set(){}" with
     | .fail .miss, .fail .miss => true
     | _, _ => false) = true := by decide +kernel
