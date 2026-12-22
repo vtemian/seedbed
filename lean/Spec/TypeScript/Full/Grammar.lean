@@ -9,6 +9,7 @@ import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Decorator
 import Spec.TypeScript.Full.Rules.Expression
 import Spec.TypeScript.Full.Rules.ImportAttributes
+import Spec.TypeScript.Full.Rules.ImportType
 import Spec.TypeScript.Full.Rules.IndexSignature
 import Spec.TypeScript.Full.Rules.InferType
 import Spec.TypeScript.Full.Rules.JSDocType
@@ -151,6 +152,8 @@ def grammar : Grammar Value
   | .attribute_entry => some attributeEntry
   | .import_attributes => some importAttributes
   | .import_type_attributes => some importTypeAttributes
+  | .import_type_body => some importTypeBody
+  | .import_type => some importType
   | .array_literal => some arrayLiteral
   | .array_elements => some arrayElements
   | .array_element => some arrayElement
@@ -215,7 +218,7 @@ def ranks : Ranks where
     | .terminator | .super_expression | .identifier_or_keyword | .named_tuple_member => 1
     | .type_predicate | .modifier_list | .function_type | .decorator_list | .call_signature => 1
     | .type_parameter | .parameter | .type_member_terminator | .named_signature => 2
-    | .index_signature | .mapped_type_parameter => 1
+    | .index_signature | .mapped_type_parameter | .import_type => 1
     | .type_member => 3
     | .type_member_list => 4
     | .primary_expression | .property_name | .binding_name | .property_access => 1

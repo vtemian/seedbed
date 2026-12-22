@@ -51,7 +51,7 @@ inductive Kind where
   | booleanKeyword | undefinedKeyword | neverKeyword | objectKeyword
   | thisType | literalType | parenthesizedType | typePredicate | assertsKeyword
   | typeReference | qualifiedName | typeQuery
-  | importAttribute | importAttributes
+  | importType | importAttribute | importAttributes
   | unionType | intersectionType
   | conditionalType | inferType | typeParameter | functionType | constructorType
   | arrayType | indexedAccessType | typeOperator
@@ -127,6 +127,9 @@ def Kind.layout : Kind → List Slot
   | .parenthesizedType | .optionalType | .restType => [.child "type"]
   | .typeReference => [.child "typeName", .optionalMany "typeArguments"]
   | .typeQuery => [.child "exprName", .optionalMany "typeArguments"]
+  | .importType =>
+    [.child "argument", .optional "attributes", .optional "qualifier",
+     .optionalMany "typeArguments", .flag "isTypeOf"]
   | .typePredicate => [.optional "assertsModifier", .child "parameterName", .optional "type"]
   | .unionType | .intersectionType => [.many "types"]
   | .conditionalType => [.child "checkType", .child "extendsType", .child "trueType", .child "falseType"]

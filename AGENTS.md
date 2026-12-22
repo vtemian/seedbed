@@ -1240,8 +1240,14 @@ only when an ordinary scan sees a single `<` on the same line. In
 the empty list belongs to the query. A terminal dot in `typeof A.<T>`
 belongs to the name mark and leaves the name node unchanged. A query
 stops before a line break followed by `<`. `typeQueryArguments_miss`
-proves both the shift and line break cases. The query guard leaves
-`typeof import(...)` for the pending import type production.
+proves both the shift and line break cases.
+
+The query guard leaves `typeof import(...)` to `Full.importType`,
+even across a line break between the two keywords. The `ImportType`
+node records `isTypeOf` and starts at the first keyword. Its argument
+uses the full type grammar. The dotted qualifier and type arguments
+are independent. Both `import("m").A.B<T>` and `import(T)<U>` parse.
+The type arguments must start on the same line as the preceding token.
 
 `Full.importTypeAttributes` starts with the comma before the options
 object. The `ImportAttributes` node spans the inner braces only.

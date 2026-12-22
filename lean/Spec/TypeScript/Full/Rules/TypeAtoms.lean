@@ -55,6 +55,9 @@ def primaryType : Body .primary_type Node :=
   let literal : Body .primary_type Node :=
     .choice (.tag ⟨"literal", by decide⟩ (.ref .literal_type))
       (.tag ⟨"template", by decide⟩ (.ref .template_literal_type))
+  let query : Body .primary_type Node :=
+    .choice (.tag ⟨"query", by decide⟩ (.ref .type_query))
+      (.tag ⟨"import", by decide⟩ (.ref .import_type))
   let jsdoc : Body .primary_type Node :=
     .choice (.tag ⟨"all", by decide⟩ (.ref .jsdoc_all_type))
       (.choice (.tag ⟨"question", by decide⟩ (.ref .jsdoc_question_type))
@@ -73,7 +76,7 @@ def primaryType : Body .primary_type Node :=
       (.choice (.tag ⟨"keyword", by decide⟩ (.ref .keyword_type))
         (.choice predicate
           (.choice (.tag ⟨"this", by decide⟩ (.ref .this_type))
-            (.choice (.tag ⟨"query", by decide⟩ (.ref .type_query))
+            (.choice query
               (.choice jsdoc (.tag ⟨"reference", by decide⟩ reference)))))))
 
 structure TypeBracket where
