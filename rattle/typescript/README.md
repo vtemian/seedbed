@@ -2315,6 +2315,10 @@ its first child to zero failed at the relabelling lemma.
 type queries and import types, including options and generic arguments.
 Omitting the argument rows failed verification.
 
+[AtomicGrowth](specs/AtomicGrowth.antt) connects base types, including
+recursive non-null prefixes and contextual rescans. Leaving out the unary
+node inside a negative literal type broke verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the
