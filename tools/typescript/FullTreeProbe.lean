@@ -229,6 +229,13 @@ private def expressionCases : IO (Array Json) := do
            "a /*🍐*/ . /*π*/ 𐐀\n[ /*🍐*/ x /*π*/ ]", "a.\nx /*\n*/ in y",
            "import('m',opts).then(x)", "/*🍐*/ import /*π*/ ('m')[x]", "import.defer('m')",
            "import.meta.url", "import.#meta.x", "new.target", "new /*π*/ . #x[y]",
+           "f<T>", "f<T>(x)", "f<T>`s${x}`", "f<T>?.(x)", "f<T>?.[x]", "f<T>?.`s`",
+           "f<F<T>>(x)", "f<T>(x)<U>(y)", "(f<T>).x", "f<T> = x", "f<>()", "f<T,>()",
+           "f /*🍐*/ < /*π*/ T, A.B<(-1n)>,   > (x)", "f\n<T> (x)", "f<T>\n[i]",
+           "import<T>('m')", "import.defer<T>('m')", "super.x<T>()", "new super<T>()",
+           "new C<T>", "new C<T>()", "new C<T>`x`", "new new C<T>()<U>(x)", "new C<T>()<U>(x)",
+           "f<T>>x", "f<<x", "f<T> /x", "f<T>/=x/", "f<T>=x", "f<T>+x", "f<T>[x]",
+           "f<n\\u0075mber>+x", "f<T.#x>+x",
            "new C", "new C()", "new f().x(y)[i]", "new new F()", "new a.b()[x]()",
            "new super", "new super()", "new super.x()", "new super[x]",
            "new a.tag`x`(b)", "new tag`${a.b}`[y].M(b)", "new C()`x`(y)",
@@ -283,6 +290,11 @@ private def expressionErrors : IO (Array Json) := do
   let arrays := [("[...,x]", 1109), ("[.../rx/, ...]", 1109), ("[x,=]", 1137),
                  ("[x,", 1005), ("[a...x]", 1005), ("[/*π*/x;", 1005)]
   let calls := [("f(,x)", 1135), ("f(x,,)", 1135), ("f(...)", 1109), ("f(x,", 1005)]
+  let generic := [("f<T>.x", 1477), ("f /*🍐*/ <T /*π*/ > .x", 1477), ("f<T>?.x", 1477),
+                  ("f<T>.", 1003), ("f<T>?.#x", 18030), ("new C<T>?.x", 1209), ("new C<T>.x", 1477),
+                  ("f<n\\u0075mber>(x)", 1260), ("f<F<n\\u0075mber>>(x)", 1260),
+                  ("f<T.#x>(x)", 1003), ("f<,>(x)", 1110), ("f<(T>(x)", 1005),
+                  ("f<0x >(x)", 1125), ("f<-1__0>(x)", 6189), ("super<T>()", 2754)]
   let constructors := [("new ;", 1109), ("new import.meta", 1109), ("new import('m')", 1109),
                        ("new C?.x", 1209), ("new C?.()", 1209), ("new a.b /*🍐*/ ?.c()", 1209),
                        ("new a!?.b", 1209)]
@@ -302,7 +314,7 @@ private def expressionErrors : IO (Array Json) := do
                     ("`a${x}b${}`", 1109), ("`a${x", 1005),
                     ("tag`\\8${`🍐\\9`}\\8`", 1488), ("tag`\\8${}`", 1109), ("tag`${x}b", 1160)]
   for ext in ["ts", "tsx"] do
-    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ constructors ++
+    for (text, code) in powers.map (·, 17006) ++ arrays ++ calls ++ generic ++ constructors ++
         members ++ chains ++ objects ++ templates do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")

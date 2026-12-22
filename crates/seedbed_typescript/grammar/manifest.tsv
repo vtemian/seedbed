@@ -231,7 +231,7 @@ left_hand_side.call	ts,tsx	26	shared	guard:many:attempt:type_arguments,guard:man
 left_hand_side.element	ts,tsx	26	full	many:element_access
 left_hand_side.import	ts,tsx	26	full	import_head
 left_hand_side.import_meta	ts,tsx	26	full	guard:normal.peek,meta_property
-left_hand_side.instantiation	ts,tsx	28	pending	-
+left_hand_side.instantiation	ts,tsx	28	full	many:validate:type_arguments_in_expression,many:validate:look:scope(typeProbe):type_arguments_in_expression,many:validate:guard:type_arguments,many:validate:look:normal.dot,many:validate:look:property_access,many:validate:look:normal.questionDot,many:validate:look:guard:property_access
 left_hand_side.non_null	ts,tsx	27	full	many:guard:normal.bang
 left_hand_side.optional	ts,tsx	27	full	many:optional_chain
 left_hand_side.primary	ts,tsx	27	shared	guard:primary_expression|primary_expression
@@ -278,7 +278,7 @@ logical_or.nullish	ts,tsx	30	full	many:normal.nullish,many:cut:logical_and
 logical_or.operand	ts,tsx	30	full	logical_and
 logical_or.or	ts,tsx	30	full	many:normal.logicalOr,many:cut:logical_and
 member_expression.element	ts,tsx	26	full	many:element_access
-member_expression.instantiation	ts,tsx	28	pending	-
+member_expression.instantiation	ts,tsx	28	full	many:validate:type_arguments_in_expression,many:validate:look:scope(typeProbe):type_arguments_in_expression,many:validate:guard:type_arguments,many:validate:look:normal.dot,many:validate:look:property_access
 member_expression.non_null	ts,tsx	27	full	many:guard:normal.bang
 member_expression.primary	ts,tsx	26	full	primary_expression
 member_expression.property	ts,tsx	26	full	many:normal.dot,many:validate:normal.peek,many:cut:property_access

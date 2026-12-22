@@ -149,13 +149,13 @@ the defining module and the allowed assumptions.
 The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. `Spec.TypeScript.Full.grammar` defines 239 alternatives.
+three lists. `Spec.TypeScript.Full.grammar` defines 241 alternatives.
 These cover semicolons, literals, names, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
 computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
 grouping, comma expressions, assignments, conditionals, yield, type atoms,
-qualified references, nested type arguments and expression type argument lookahead.
+qualified references, nested type arguments and instantiation expressions.
 Thirteen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 561 alternatives across 150 rules, including the lexical rules and the duplicate
@@ -164,7 +164,7 @@ the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
 rule tracks all sixteen assignment tokens separately.
 The inventory includes pending alternatives for methods, accessors
-and attaching type arguments to expressions, including optional calls and tags.
+and generic optional calls and tags.
 The type inventory separates the initial `type.number` and `type.reference`
 from the full grammar's `type.conditional` entry. It tracks the eleven
 primitive keywords, signed and unsigned literal types, qualified names,
@@ -856,7 +856,7 @@ Nested templates finish their own tails before the outer scan resumes.
 of expressions and fragments under those goals. Invalid escapes survive
 in the tagged fragments. An untagged template inside a substitution
 still reports its own escape errors. A tag can follow a line break,
-another template or a call. Generic tags remain pending.
+another template, a call or a type argument list.
 
 `Full.typeRule` clears the enclosing await and yield flags. The precedence
 rules currently pass a single primary type through each level. The
@@ -971,13 +971,20 @@ closing bracket gets TS1005 after trivia. Ordinary bracket access stops
 in decorator context, leaving the bracket for the enclosing rule.
 
 `Full.memberExpression` parses the constructor after `new`. It can
-take property, index, non-null and tagged template suffixes. The first ungrouped
+take property, index, non-null, type argument and tagged template suffixes. The first ungrouped
 argument list belongs to `Full.newExpression`. In `new new F()` only
 the inner constructor has arguments. The outer list is absent, while
 the inner list is present and empty. Subsequent calls and accesses
 attach to the constructed value. The `new_expression.constructor`
 mark ends before any trivia on the opening parenthesis. A `?.` at
 that boundary reports TS1209 at the start of the token.
+
+`instantiationSuffix_hit` locates the committed list and its mark before
+the next suffix. A property immediately after an instantiation gives
+TS1477 at the opening angle in `f<T>.x` and `f<T>?.x`. Grouping the
+instantiation in `(f<T>).x` permits the property. A missing property
+name or a private name after `?.` has its own earlier diagnostic.
+In `new C<T>?.x` the constructor rule reports TS1209 first.
 
 `Full.optionalChain` starts with `?.` and one property, index, call
 or tag. Only that first node carries the question dot token. Later

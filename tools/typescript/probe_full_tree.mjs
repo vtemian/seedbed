@@ -143,6 +143,7 @@ const updateMarks = new Map([
   [k.PlusPlusToken, ['update_expression.pre_increment', 'update_expression.post_increment']],
   [k.MinusMinusToken, ['update_expression.pre_decrement', 'update_expression.post_decrement']],
 ])
+const followLabels = ['call', 'template', 'line_break', 'binary', 'boundary']
 const expressionIds = new Set([
   ...expressionMarks.values(), ...prefixMarks.values(), ...updateMarks.values(),
   'primary_expression.array', 'array_literal.brackets', 'array_elements.list',
@@ -154,6 +155,8 @@ const expressionIds = new Set([
   'primary_expression.new', 'new_expression.constructor', 'new_expression.arguments',
   'member_expression.primary', 'member_expression.property', 'member_expression.element', 'member_expression.tagged',
   'left_hand_side.non_null', 'member_expression.non_null',
+  'left_hand_side.instantiation', 'member_expression.instantiation',
+  ...['list', ...followLabels].map(label => 'type_arguments_in_expression.' + label),
   'left_hand_side.optional', 'optional_chain.start', 'optional_chain.non_null',
   'optional_chain.property', 'optional_chain.element', 'optional_chain.call', 'optional_chain.tagged',
   'optional_suffix.property', 'optional_suffix.element', 'optional_suffix.call', 'optional_suffix.tagged',
@@ -171,6 +174,20 @@ function implicitBase(node) {
   if (ts.isTaggedTemplateExpression(node)) return node.tag
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) ||
       ts.isCallExpression(node) || ts.isNonNullExpression(node)) return node.expression
+}
+
+function typeFollow(file, close, noIn) {
+  const s = ts.createScanner(file.languageVersion, true, file.languageVariant, file.text)
+  s.setTextPos(close.end)
+  const kind = s.scan()
+  if (kind === k.OpenParenToken) return 'call'
+  if (kind === k.TemplateHead || kind === k.NoSubstitutionTemplateLiteral) return 'template'
+  if (s.hasPrecedingLineBreak()) return 'line_break'
+  return ts.getBinaryOperatorPrecedence(kind) > 0 && !(noIn && kind === k.InKeyword) ? 'binary' : 'boundary'
+}
+
+function typeEnd(file, node) {
+  return node.getChildren(file).find(c => c.kind === k.GreaterThanToken).end
 }
 
 const missingExpressions = new Set([...expressionIds, 'loop', 'split'].flatMap(id => [id + '.ts', id + '.tsx']))
@@ -200,10 +217,30 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   function mark(id, start, end) {
     expected.push([id, view.offset(start), view.offset(end)])
   }
+  function visitType(n) {
+    if (ts.isQualifiedName(n.parent) && n === n.parent.right) mark('property_access.name', n.pos, n.end)
+    if (ts.isToken(n)) goals.push(n.kind === k.LessThanToken || n.kind === k.GreaterThanToken ? 'typeDelimiter' : 'normal')
+    else n.getChildren(file).forEach(visitType)
+  }
   function visit(n, index, siblings) {
     const call = ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)
     const suffix = members.has(n.parent) ? 'member_expression' : n.parent.questionDotToken ? 'optional_suffix'
       : implicitBase(n.parent) ? 'optional_chain' : 'left_hand_side'
+    if (n.parent.typeArguments) {
+      if (n.kind === k.LessThanToken) {
+        const end = typeEnd(file, n.parent)
+        const rule = ts.isNewExpression(n.parent) ? 'member_expression' : suffix
+        mark(rule + '.instantiation', n.pos, end)
+        mark('type_arguments_in_expression.list', n.pos, end)
+        goals.push('typeDelimiter')
+        return
+      }
+      if (n.kind === k.SyntaxList && n.pos === n.parent.typeArguments.pos) return visitType(n)
+      if (n.kind === k.GreaterThanToken) {
+        const label = typeFollow(file, n, n.parent.flags & ts.NodeFlags.DisallowInContext)
+        mark('type_arguments_in_expression.' + label, n.end, n.end)
+      }
+    }
     if (n.kind === k.QuestionDotToken) {
       assert.equal(n.parent.questionDotToken, n, text)
       assert.ok(n.parent.flags & ts.NodeFlags.OptionalChain, text)
@@ -249,10 +286,10 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
     }
     if (ts.isNewExpression(n)) {
       mark('primary_expression.new', n.pos, n.end)
-      mark('new_expression.constructor', n.pos, n.expression.end)
+      mark('new_expression.constructor', n.pos, n.typeArguments ? typeEnd(file, n) : n.expression.end)
       let base = n.expression
       while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base) ||
-             ts.isTaggedTemplateExpression(base) || ts.isNonNullExpression(base)) {
+             ts.isTaggedTemplateExpression(base) || ts.isNonNullExpression(base) || ts.isExpressionWithTypeArguments(base)) {
         members.add(base)
         base = ts.isTaggedTemplateExpression(base) ? base.tag : base.expression
       }
@@ -277,7 +314,7 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
       mark('property_name.computed', n.pos, n.end)
       mark('computed_name.brackets', n.pos, n.end)
     } else if (ts.isTaggedTemplateExpression(n)) {
-      assert.equal(n.template.pos, n.questionDotToken?.end ?? n.tag.end, text)
+      assert.equal(n.template.pos, n.typeArguments ? typeEnd(file, n) : n.questionDotToken?.end ?? n.tag.end, text)
       tagged.add(n.template)
     } else if (ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
       mark(tagged.has(n) ? suffix + '.tagged' : 'primary_expression.template', n.pos, n.end)
@@ -625,7 +662,7 @@ function typeMarks(file, view, node, cover = () => {}) {
   return expected
 }
 
-const missingFollows = new Set(['call', 'template', 'line_break', 'binary', 'boundary', 'miss', 1260, 1110, 1003, 1005]
+const missingFollows = new Set([...followLabels, 'miss', 1260, 1110, 1003, 1005]
   .flatMap(label => [label + '.ts', label + '.tsx']))
 const fallbackDiagnostics = new Map([
   ['f<T>>=x', [[1005, 3]]], ['f<T>>>=x', [[1005, 3]]], ['f<T> >=x', [[1109, 5]]], ['f<T>\n>x', [[1109, 5]]],
@@ -671,12 +708,9 @@ for (const { name, text, args, stop, trace, marks, start, code } of expressionTy
   compareTrace(file, trace.slice(-1), close)
   checkTypeGoals(trace.slice(0, -1), text)
   assert.equal(trace.at(-1)[0], 'normal', text)
-  const s = ts.createScanner(file.languageVersion, true, file.languageVariant, text)
-  s.setTextPos(close.end)
-  const kind = s.scan()
-  const binary = ts.getBinaryOperatorPrecedence(kind) > 0 && !(loop && kind === k.InKeyword)
-  const label = ts.isCallExpression(owner) ? 'call' : ts.isTaggedTemplateExpression(owner) ? 'template'
-    : s.hasPrecedingLineBreak() ? 'line_break' : binary ? 'binary' : 'boundary'
+  const label = typeFollow(file, close, loop)
+  assert.equal(ts.isCallExpression(owner), label === 'call', text)
+  assert.equal(ts.isTaggedTemplateExpression(owner), label === 'template', text)
   const expected = [['type_arguments_in_expression.list', pos, stop]]
   for (const arg of values) {
     expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)], ...typeMarks(file, view, arg))

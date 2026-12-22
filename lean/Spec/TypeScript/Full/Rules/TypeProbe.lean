@@ -42,4 +42,22 @@ def typeArgumentDiagnostic {r : Rule} : Body r Delimited :=
 def expressionArguments {r : Rule} : Body r Delimited :=
   .choice (.ref .type_arguments_in_expression) typeArgumentDiagnostic
 
+def followingProperty {r : Rule} (optional : Bool) : Body r Unit :=
+  let direct : Body r Unit := .look (.seq (tok .dot) (.ref .property_access))
+  if optional then
+    .choice direct (.look (.seq (tok .questionDot)
+      (.guard (fun _ n => n.kind != .privateIdentifier) (.ref .property_access))))
+  else direct
+
+def instantiationSuffix {r : Rule} (label : Alternative r) (optional : Bool) : Body r Access :=
+  .tag label (.map (fun (args, _) => .instantiation args.items)
+    (.validate (fun _ (args, property) => if property.isSome then some args.span.start else none)
+      (.seq expressionArguments (Initial.opt (followingProperty optional)))))
+
+def accessSuffix : Body .left_hand_side Suffix :=
+  takenSuffix (.choice (.map (fun args => .call args.items) callSuffix)
+    (.choice (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
+      ⟨"tagged", by decide⟩ ⟨"non_null", by decide⟩)
+      (instantiationSuffix ⟨"instantiation", by decide⟩ true)))
+
 end Spec.TypeScript.Full

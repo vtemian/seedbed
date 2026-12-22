@@ -1,12 +1,13 @@
-import Spec.TypeScript.Full.Rules.Call
+import Spec.TypeScript.Full.Rules.TypeProbe
 
 namespace Spec.TypeScript.Full
 
 open Initial (opt tok)
 
 def constructorSuffix : Body .member_expression Suffix :=
-  takenSuffix (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
+  takenSuffix (.choice (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
     ⟨"tagged", by decide⟩ ⟨"non_null", by decide⟩)
+    (instantiationSuffix ⟨"instantiation", by decide⟩ false))
 
 def memberExpression : Body .member_expression Node :=
   .mapWithContext (fun ctx (head, xs) => xs.foldl (Suffix.apply ctx) head)

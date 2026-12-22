@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.Rules.Call
+import Spec.TypeScript.Full.Rules.TypeProbe
 
 namespace Spec.TypeScript.Full
 

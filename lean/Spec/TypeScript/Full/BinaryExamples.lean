@@ -3,7 +3,8 @@ import Spec.TypeScript.Full.Grammar
 namespace Spec.TypeScript.Full.BinaryExamples
 
 private def parse (text : String) (allowIn : Bool := true) : Initial.Reply Node :=
-  Initial.run grammar (Initial.ascii text) 24 .logical_or ⟨.ts, { allowIn }⟩ 0
+  let src := Initial.ascii text
+  Initial.run grammar src (ranks.fuel src) .logical_or ⟨.ts, { allowIn }⟩ 0
 
 private def operatorSpan : Node → Option (Kind × Span)
   | .mk span .binaryExpression (.child _ (.child op (.child _ .nil))) _ => some (op.kind, span)

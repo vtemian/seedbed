@@ -100,9 +100,4 @@ def memberSuffix {r} (property element tagged nonNull : Alternative r) : Body r 
   .choice (propertySuffix property) (.choice (elementSuffix element)
     (.choice (taggedSuffix tagged) (nonNullSuffix nonNull)))
 
-def accessSuffix : Body .left_hand_side Suffix :=
-  takenSuffix (.choice (.map (fun args => .call args.items) callSuffix)
-    (memberSuffix ⟨"property", by decide⟩ ⟨"element", by decide⟩
-      ⟨"tagged", by decide⟩ ⟨"non_null", by decide⟩))
-
 end Spec.TypeScript.Full
