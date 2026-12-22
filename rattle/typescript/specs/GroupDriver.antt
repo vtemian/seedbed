@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌<◌, ◌≤◌, ◌≡◌
+mod GroupDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group, bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.ConditionRules cap use left-error, tested
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, seq, condition, GroupCalls, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below, within, Answer
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev pub inner : Parser → Parser
+inner a = record a { no_in = false }
+
+abbrev pub restore : Parser → Parser → Parser
+restore a b = record b { no_in = a.no_in }
+
+abbrev pub Result : ℕ → Parser → Type 0
+Result k a = (b : Parser) × (r : Step) × (d : Group k a b r) ×
+    ((g : Goal) → Need (GroupCalls d) g → Run g) × Done cap a b r ×
+    (r ≡ Ok tt → 1 < k → a.end < b.end)
+
+finish : (k : ℕ) (a x : Parser) → Run (seq true (inner a) x (Ok tt)) →
+    Done cap a (restore a x) (Ok tt) → Ready cap 6 a →
+    token.Answer cap (Expect k) (restore a x) → Result k a
+finish k a x pre d cur (b, r, end, done) =
+    let p = restore a x in
+    let progress : r ≡ Ok tt → 1 < k → a.end < b.end = λ ok positive.
+        let hit : Expect k p b (Ok tt) = rw ok at end in
+        let move = (d.3 refl).1 cur.0.0 in
+        let strict = consumes p b hit.1 move.0 (grind only (positive, hit.0)) in
+        grind only (move.2, strict) in
+    (b, r, grouped (project pre) end, λ _ eq. rw eq pre, frame.compose a p b d done, progress)
+
+after : (k : ℕ) (a : Parser) → Ready cap 6 a → Answer (inner a) → Result k a
+after k a _ (b, Err e, bad, d, _) =
+    (b, Err e, bad-sequence (project bad), λ _ eq. rw eq bad, d, λ ok. absurd (grind only (ok)))
+after k a cur (x, Ok _, pre, d, _) =
+    let p = restore a x in
+    let next : Ready cap 6 p = frame.after a p cur d (grind) in
+    finish k a x pre d cur (token.expect cap k p next.0)
+
+pub group : (k : ℕ) (a : Parser) → Ready cap 6 a → Below (cost cap 2 a) → Result k a
+group k a cur evaluate =
+    after k a cur (within (cost cap 2 a) (inner a) cur (grind) evaluate)
+
+abbrev pub Test : Parser → Type 0
+Test a = (b : Parser) × (r : Step) × Run (condition a b r) × Done cap a b r ×
+    (r ≡ Ok tt → a.end < b.end)
+
+start : (a : Parser) → Ready cap 6 a → Below (cost cap 3 a) →
+    token.Answer cap (Expect 21) a → Test a
+start a _ _ (b, Err e, bad, d) =
+    (b, Err e, node (left-error bad) (λ _ h. absurd h), d, λ ok. absurd (grind only (ok)))
+start a cur evaluate (q, Ok _, hit, d) =
+    let room : Ready cap 6 q = frame.after a q cur d (grind) in
+    let result = group 22 q room
+        (λ p ready lower. evaluate p ready (grind only (lower, (d.3 refl).0))) in
+    (result.0, result.1, node (tested hit result.2) result.3,
+        frame.compose a q result.0 d result.4, λ ok.
+            grind only (((d.3 refl).1 cur.0.0).2, result.5 ok (grind)))
+
+pub test : (a : Parser) → Ready cap 6 a → Below (cost cap 3 a) → Test a
+test a cur evaluate = start a cur evaluate (token.expect cap 21 a cur.0)

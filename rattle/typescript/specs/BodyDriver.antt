@@ -8,8 +8,9 @@ from Rattle.seedbed_typescript.specs.DispatchAt cap use
     Target, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
 from Rattle.seedbed_typescript.specs.DispatchDriver cap use Bodies
 from Rattle.seedbed_typescript.specs.Routes cap use Route, Body
-from Rattle.seedbed_typescript.specs.JumpDriver cap use Expressions, total
-from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.JumpDriver cap use total
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below, within
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
 from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, semi
@@ -39,7 +40,7 @@ variable p cur (x, Ok _, pre, done) =
     finish p x pre done (semi cap x next.0)
 
 abbrev pub Request : Target → Parser → Type 0
-Request jump p = Expressions p
+Request jump p = Below (cost cap 2 p)
 Request introduced p = Head p → Ready cap 1 p → ListResult p
 Request braced _ = ⊥
 Request flow p = Body flow p
@@ -54,7 +55,10 @@ abbrev pub Inputs : Parser → Type 0
 Inputs p = (i : Target) → Route i p → Ready cap 6 p → Request i p
 
 pub bodies : (p : Parser) → Inputs p → Bodies p
-bodies p evaluate jump k cur = total p cur (evaluate jump k cur)
+bodies p evaluate jump k cur =
+    total p cur (λ q _ _ ready smaller.
+        let d = within (cost cap 2 p) q ready (grind only (smaller)) (evaluate jump k cur) in
+        (d.0, d.1, d.2, d.3))
 bodies p evaluate introduced k cur = variable p cur (evaluate introduced k cur k.1 (cur.0, grind only (cur.1)))
 bodies p _ braced k _ = absurd k
 bodies p evaluate flow k cur = evaluate flow k cur

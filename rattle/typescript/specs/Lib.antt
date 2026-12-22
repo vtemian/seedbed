@@ -380,6 +380,8 @@ pub mod DispatchDriver
 pub mod TerminalDriver
 pub mod JumpDriver
 pub mod BodyDriver
+pub mod SequenceDriver
+pub mod GroupDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
