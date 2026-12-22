@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, property
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same, guard
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan
+from Rattle.seedbed_typescript.specs.MethodReplay use member
+from Rattle.seedbed_typescript.specs.AssignmentReplay use derive
+from Rattle.seedbed_typescript.specs.PropertyReplay use name
+from Rattle.seedbed_typescript.specs.ObjectRules use Prefix, Ordinary, Key, Field, Property, spread, modifier-error,
+    accessor-error, accessor, name-error, method, shorthand, missing-colon, value, PropertyCalls
+
+prefix : {lo hi : ℕ} {a : Parser} {async : Bool} {k : ℕ} {x : Parser} →
+    lo ≤ hi → Prefix lo a async k x → Prefix hi a async k x
+prefix h d = (d.0, d.1, (scan h tt d.2).0, d.3)
+
+ordinary : {lo hi : ℕ} {a : Parser} {async gen : Bool} {p : Parser} →
+    lo ≤ hi → Ordinary lo a async gen p → Ordinary hi a async gen p
+ordinary {a = a} h d = (d.0, prefix {a = a} h d.1, d.2, d.3)
+
+key : {lo hi : ℕ} {a : Parser} {async gen short : Bool} {x : Parser} →
+    lo ≤ hi → Key lo a async gen short x → Key hi a async gen short x
+key {a = a} h d = (d.0, d.1, d.2, ordinary {a = a} h d.3, d.4, (name h d.5 tt).0, d.6, d.7)
+
+field : {lo hi : ℕ} {a : Parser} {short : Bool} {x : Parser} →
+    lo ≤ hi → Field lo a short x → Field hi a short x
+field {a = a} h d = (d.0, key {a = a} h d.1, d.2)
+
+pub item : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Property lo a b r) →
+    (u : Property hi a b r) × Carries (PropertyCalls lo d) (PropertyCalls hi u)
+unfolding prefix ordinary key field
+item h clear (spread token skip d end) = (spread token skip (derive h clear d) end, same clear)
+item h clear (modifier-error test d) = (modifier-error test (scan h clear d).0, same clear)
+item {a = a} h clear (accessor-error pre test err) =
+    (accessor-error (prefix {a = a} h pre) test (name h err clear).0, join (same tt) (same clear))
+item {a = a} h clear (accessor pre test n d end) =
+    (accessor (prefix {a = a} h pre) test (name h n tt).0 (member h clear d).0 end,
+        join (same tt) (join (same tt) (same clear)))
+item {a = a} h clear (name-error pre err) =
+    (name-error (ordinary {a = a} h pre) (name h err clear).0, join (same tt) (same clear))
+item {a = a} h clear (method pre test d end) =
+    (method (key {a = a} h pre) test (member h clear d).0 end, join (join (same tt) (same tt)) (same clear))
+item {a = a} h clear (shorthand pre test init stop end) =
+    (shorthand (field {a = a} h pre) test (λ k. let d = init k in (d.0, d.1, derive h clear d.2)) stop end,
+        join (join (same tt) (same tt)) (guard (λ _. same clear)))
+item {a = a} h _ (missing-colon pre err) = (missing-colon (field {a = a} h pre) err, join (same tt) (same tt))
+item {a = a} h clear (value pre colon d end) =
+    (value (field {a = a} h pre) colon (derive h clear d) end, join (join (same tt) (same tt)) (same clear))
+
+pub lift : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (property a b r)
+        (λ (d : Property lo a b r). Need (PropertyCalls lo d))
+        (λ (d : Property hi a b r). Need (PropertyCalls hi d))
+lift h d clear = let x = item h clear d in (x.0, read x.1)

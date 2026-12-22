@@ -100,10 +100,11 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `namespace-body` | [NamespaceReplay.lift](specs/NamespaceReplay.antt) |
 | `method` | [MethodReplay.lift](specs/MethodReplay.antt) |
 | `function` | [MethodReplay.routine](specs/MethodReplay.antt) |
+| `property` | [ObjectReplay.lift](specs/ObjectReplay.antt) |
 
-**Declared** 43 of 54
+**Declared** 44 of 54
 
-**Pending** `typed`, `constraint-body`, `jsx-element`, `declaration`, `import-statement`, `export-statement`, `class`, `decorated-class`, `field`, `class-member`, `property`
+**Pending** `typed`, `constraint-body`, `jsx-element`, `declaration`, `import-statement`, `export-statement`, `class`, `decorated-class`, `field`, `class-member`
 
 ## [src/ascii.rt](src/ascii.rt)
 

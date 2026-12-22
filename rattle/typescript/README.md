@@ -745,6 +745,10 @@ Removing the recursive call after a dot failed verification.
 to bodies, overload endings and errors. A method requires a block derivation
 only at an opening brace. Making that call unconditional failed verification.
 
+[ObjectReplay](specs/ObjectReplay.antt) transports spreads, accessors,
+methods, shorthand and ordinary object properties. The shorthand initializer
+requires an equals sign. Making its operand call unconditional failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

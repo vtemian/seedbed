@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use PropertyStartCalls, KeyCalls, PropertyCalls
 pub from Rattle.seedbed_typescript.specs.MethodRules 256 use MethodCalls, FunctionCalls
 pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use ModuleCalls
 pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use Body, Declined, Assignment
@@ -215,30 +216,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev PropertyStartCalls : {a : Parser} {async : Bool} {kind : ℕ} {p : Parser} →
-    methods.Prefix a async kind p → Calls
-PropertyStartCalls {a} {async} head = one (modifiers false (record a { no_in = false }) head.1 (Ok async))
-
-abbrev KeyCalls : {a : Parser} {async gen short : Bool} {x : Parser} → methods.Key a async gen short x → Calls
-KeyCalls {a} key = both (PropertyStartCalls {a = a} key.3.1) (one (property-name key.0 key.1 (Ok tt)))
-
-abbrev pub PropertyCalls : {a b : Parser} {r : Step} → methods.Property a b r → Calls
-PropertyCalls (methods.spread {p} {x} {r} _ _ _ _) = one (operand p x r)
-PropertyCalls {a} (methods.modifier-error {b} {e} _ _) = one (modifiers false (record a { no_in = false }) b (Err e))
-PropertyCalls {a} (methods.accessor-error {p} {b} {e} head _ _) =
-    both (PropertyStartCalls {a = a} head) (one (property-name p b (Err e)))
-PropertyCalls {a} (methods.accessor {p} {q} {x} {k} {r} head _ _ _ _) =
-    both (PropertyStartCalls {a = a} head)
-        (both (one (property-name p q (Ok tt))) (one (method (mark a) k false false true false q x r)))
-PropertyCalls {a} (methods.name-error {p} {b} {e} head _) =
-    both (PropertyStartCalls {a = a} head.1) (one (property-name p b (Err e)))
-PropertyCalls {a} (methods.method {p} {x} {async} {gen} {r} key _ _ _) =
-    both (KeyCalls {a = a} key) (one (method (mark a) 175 async gen true false p x r))
-PropertyCalls {a} (methods.shorthand {p} {x} {r} item _ init _ _) =
-    both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (init h).0 x r)))
-PropertyCalls {a} (methods.missing-colon item _) = KeyCalls {a = a} item.1
-PropertyCalls {a} (methods.value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand q x r))
 
 abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
     methods.ClassField m k start opt a b r → Calls
