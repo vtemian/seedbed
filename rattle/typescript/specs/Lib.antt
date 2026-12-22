@@ -120,6 +120,7 @@ pub mod AtomStart
 pub mod ItemRules
 pub mod PrimaryRules
 pub mod TailRules
+pub mod OptionalChain
 pub mod AccessName
 pub mod ChainRules
 pub mod HeritageRules
