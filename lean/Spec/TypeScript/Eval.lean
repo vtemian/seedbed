@@ -40,6 +40,14 @@ def numberAhead (src : Source) (pos : Nat) : Bool :=
   | .error _ => false
   | .ok (_, start) => (readByte src start).any (numberLead src)
 
+def stringAhead (src : Source) (pos : Nat) : Option (List Nat) :=
+  match scanLeading src pos .normal with
+  | .error _ => none
+  | .ok (_, start) =>
+    match stringLiteral src start with
+    | .ok (some s) => some s.value
+    | _ => none
+
 def recognizedTokenError (src : Source) (start : Nat) : DiagnosticKind → Bool
   | .unexpectedByte => src[start]? == some 35
   | .invalidPosition | .invalidUtf8 | .nonTextFile => false
@@ -68,6 +76,10 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
   | _, .here => .hit pos pos {}
   | _, .context => .hit ctx pos {}
   | _, .numberAhead => if numberAhead src pos then .hit () pos {} else .fail .miss
+  | _, .stringAhead =>
+    match stringAhead src pos with
+    | some units => .hit units pos {}
+    | none => .fail .miss
   | _, .malformedToken =>
     match malformedToken src pos ctx.mode with
     | some kind => .hit kind pos {}

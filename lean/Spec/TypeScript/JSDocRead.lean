@@ -26,6 +26,7 @@ def Form.jsdoc (entry : Nat) : {α : Type} → Form Out r α → Form Out r α
   | _, .context => .context
   | _, .peek g => .observe (jsdocToken entry g (.peek g))
   | _, .numberAhead => jsdocProbe entry .numberAhead
+  | _, .stringAhead => jsdocProbe entry .stringAhead
   | _, .malformedToken => jsdocProbe entry .malformedToken
   | _, .tok g k => jsdocToken entry g (.tok g k)
   | _, .name g role => jsdocToken entry g (.name g role)

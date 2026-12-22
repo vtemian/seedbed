@@ -9,7 +9,7 @@ variable {Out : Rule → Type} {r : Rule}
 def requests (src : Source) (call : Call Out) (charge : Charge) (ctx : Context) (pos : Nat) :
     {α : Type} → Form Out r α → Nat
   | _, .here | _, .context => 0
-  | _, .peek _ | _, .numberAhead | _, .malformedToken | _, .tok _ _ | _, .name _ _ => 1
+  | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken | _, .tok _ _ | _, .name _ _ => 1
   | _, .ref s => charge s ctx pos
   | _, .within scope a => requests src call charge (ctx.enter scope) pos a
   | _, .seq a b =>
@@ -58,7 +58,7 @@ def fileRequests (g : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) 
 
 def width (len : Nat) : {α : Type} → Form Out r α → Nat
   | _, .here | _, .context => 0
-  | _, .peek _ | _, .numberAhead | _, .malformedToken | _, .tok _ _ | _, .name _ _ | _, .ref _ => 1
+  | _, .peek _ | _, .numberAhead | _, .stringAhead | _, .malformedToken | _, .tok _ _ | _, .name _ _ | _, .ref _ => 1
   | _, .seq a b | _, .suffix _ a b | _, .choice a b => width len a + width len b
   | _, .within _ a | _, .tag _ a | _, .map _ a | _, .guard _ a | _, .validate _ a
   | _, .look a | _, .observe a | _, .attempt a | _, .cut a => width len a
@@ -73,7 +73,7 @@ theorem width_inJSDoc (len : Nat) (entry : Option Nat) {α : Type} (a : Form Out
   | some p =>
     change width len (a.jsdoc p) ≤ width len a * 2
     induction a <;> rw [Form.jsdoc]
-    case here | context | numberAhead | malformedToken => exact Nat.le_refl _
+    case here | context | numberAhead | stringAhead | malformedToken => exact Nat.le_refl _
     case ref => exact Nat.le_succ 1
     case peek | tok | name =>
       unfold jsdocToken
@@ -94,7 +94,7 @@ theorem requests_bound {charge : Charge} {b : Nat} (hb : 1 ≤ b) (hc : ∀ s c 
     requests src call charge ctx pos a ≤ width src.length a * b := by
   induction a generalizing ctx pos <;> rw [requests, width]
   case here | context => exact Nat.zero_le _
-  case peek | numberAhead | malformedToken | tok | name => simpa only [Nat.one_mul] using hb
+  case peek | numberAhead | stringAhead | malformedToken | tok | name => simpa only [Nat.one_mul] using hb
   case ref s => simpa only [Nat.one_mul] using hc s ctx pos
   case within scope _ ih => exact ih (ctx.enter scope) pos
   case seq _ _ ia ib | choice _ _ ia ib =>

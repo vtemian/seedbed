@@ -80,6 +80,7 @@ private def stepText : Step → String
 
 private def targetText : Target → String
   | .numberAhead => "normal.numberAhead"
+  | .stringAhead => "normal.stringAhead"
   | .malformedToken => "normal.malformedToken"
   | .peek goal => s!"{goal.name}.peek"
   | .tok goal kind => s!"{goal.name}.{kind.name}"

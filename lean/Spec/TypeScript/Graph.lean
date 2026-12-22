@@ -9,6 +9,7 @@ inductive Step where
 
 inductive Target where
   | numberAhead
+  | stringAhead
   | malformedToken
   | peek (goal : Goal)
   | tok (goal : Goal) (kind : TokenKind)
@@ -43,6 +44,7 @@ def inspect (owner : Option (Alternative r)) (path : List Step) :
   | _, .here | _, .context => .ok {}
   | _, .peek goal => edge owner path (.peek goal)
   | _, .numberAhead => edge owner path .numberAhead
+  | _, .stringAhead => edge owner path .stringAhead
   | _, .malformedToken => edge owner path .malformedToken
   | _, .tok goal kind => edge owner path (.tok goal kind)
   | _, .name goal role => edge owner path (.name goal role)
