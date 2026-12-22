@@ -92,7 +92,7 @@ abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
 abbrev resultKind : Rule → ResultKind
   | .file | .array_elements | .property_list | .modifier_list | .decorator_list | .type_member_list => .items
-  | .statement_list => .items
+  | .statement_list | .jsx_children => .items
   | .terminator | .automatic_semicolon | .do_while_terminator | .for_separator
   | .type_member_terminator => .terminator
   | .parenthesized_head | .generic_arrow_head | .class_body
@@ -156,6 +156,9 @@ abbrev resultKind : Rule → ResultKind
   | .class_declaration | .class_expression | .class_element | .constructor_declaration
   | .property_declaration | .auto_accessor | .static_block | .semicolon_element
   | .jsx_tag_name | .jsx_member_name | .jsx_namespaced_name | .jsx_attribute_name
+  | .jsx_opening_element | .jsx_closing_element | .jsx_attributes | .jsx_attribute_value
+  | .jsx_spread_attribute | .jsx_expression | .jsx_spread_child | .jsx_child | .jsx_element
+  | .jsx_fragment | .jsx_opening_fragment | .jsx_closing_fragment
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

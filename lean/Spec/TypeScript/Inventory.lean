@@ -82,6 +82,10 @@ inductive Rule where
   | class_declaration | class_expression | class_body | class_element | constructor_declaration
   | property_declaration | auto_accessor | static_block | semicolon_element
   | jsx_tag_name | jsx_member_name | jsx_namespaced_name | jsx_attribute_name
+  | jsx_children
+  | jsx_opening_element | jsx_closing_element | jsx_attributes | jsx_attribute_value
+  | jsx_spread_attribute | jsx_expression | jsx_spread_child | jsx_child | jsx_element
+  | jsx_fragment | jsx_opening_fragment | jsx_closing_fragment
   deriving DecidableEq
 
 inductive Modes where
@@ -326,10 +330,11 @@ def Rule.alts : Rule → List Entry
   | .exponentiation_expression => group 29 .both ["unary", "power"]
   | .unary_expression =>
       group 29 .both ["update", "plus", "minus", "tilde", "not", "delete", "typeof", "void", "await"] ++
-      group 29 .ts ["assertion"]
+      group 29 .ts ["assertion"] ++ group 65 .tsx ["jsx"]
   | .await_expression => group 29 .both ["operand"]
   | .update_expression => group 29 .both
-      ["operand", "pre_increment", "pre_decrement", "post_increment", "post_decrement"]
+      ["operand", "pre_increment", "pre_decrement", "post_increment", "post_decrement"] ++
+      group 65 .tsx ["jsx"]
   | .left_hand_side =>
       group 27 .both ["primary", "non_null", "optional"] ++
       group 26 .both ["property", "call", "super", "element", "import", "import_meta"] ++
@@ -386,7 +391,20 @@ def Rule.alts : Rule → List Entry
   | .jsx_member_name => group 60 .tsx ["dot"]
   | .jsx_namespaced_name => group 60 .tsx ["colon"]
   | .jsx_attribute_name => group 60 .tsx ["identifier", "namespace"]
-  | .jsx_attribute => group 62 .tsx ["expression"]
+  | .jsx_opening_element => group 61 .tsx ["head", "open", "self_closing"]
+  | .jsx_closing_element => group 61 .tsx ["tag"]
+  | .jsx_attributes => group 62 .tsx ["list"]
+  | .jsx_attribute_value => group 62 .tsx ["string", "expression", "element", "fragment"]
+  | .jsx_spread_attribute => group 62 .tsx ["spread"]
+  | .jsx_expression => group 63 .tsx ["container"]
+  | .jsx_spread_child => group 63 .tsx ["spread"]
+  | .jsx_child => group 63 .tsx ["text", "whitespace", "expression", "spread", "element", "fragment"]
+  | .jsx_element => group 64 .tsx ["tag"]
+  | .jsx_fragment => group 64 .tsx ["fragment"]
+  | .jsx_opening_fragment => group 64 .tsx ["open"]
+  | .jsx_closing_fragment => group 64 .tsx ["close"]
+  | .jsx_children => group 63 .tsx ["list"]
+  | .jsx_attribute => group 62 .tsx ["expression", "name", "value"]
   | .type_assertion => group 29 .ts ["angle"]
   | .type_parameter => group 44 .both ["plain", "constrained", "modifiers", "expression", "default"]
   | .type_parameters => group 44 .both ["list"]

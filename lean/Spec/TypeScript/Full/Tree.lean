@@ -78,7 +78,8 @@ inductive Kind where
   | propertySignature | methodSignature | indexSignature
   | getAccessor | setAccessor | typeLiteral | mappedType
   | jsxElement | jsxSelfClosingElement | jsxOpeningElement | jsxClosingElement | jsxAttributes | jsxText
-  | jsxNamespacedName
+  | jsxNamespacedName | jsxAttribute | jsxSpreadAttribute | jsxExpression
+  | jsxFragment | jsxOpeningFragment | jsxClosingFragment
   | parenthesizedExpression | binaryExpression | conditionalExpression | colonToken
   | prefixUnaryExpression | postfixUnaryExpression | typeAssertionExpression
   | asExpression | satisfiesExpression
@@ -311,6 +312,11 @@ def Kind.layout : Kind → List Slot
     [.child "tagName", .optionalMany "typeArguments", .child "attributes"]
   | .jsxClosingElement => [.child "tagName"]
   | .jsxNamespacedName => [.child "namespace", .child "name"]
+  | .jsxAttribute => [.child "name", .optional "initializer"]
+  | .jsxSpreadAttribute => [.child "expression"]
+  | .jsxExpression => [.optional "dotDotDotToken", .optional "expression"]
+  | .jsxFragment => [.child "openingFragment", .many "children", .child "closingFragment"]
+  | .jsxOpeningFragment | .jsxClosingFragment => []
   | .jsxAttributes => [.many "properties"]
   | .jsxText => [.derived "text" .spelling, .flag "containsOnlyTriviaWhiteSpaces"]
 
