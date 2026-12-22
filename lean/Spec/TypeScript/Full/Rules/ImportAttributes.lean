@@ -4,7 +4,7 @@ namespace Spec.TypeScript.Full
 
 open Initial (Enclosed Items opt tok)
 
-def attributeBlock : Body .import_attributes (Enclosed (Token × Items Node)) :=
+def attributeBlock {r} : Body r (Enclosed (Token × Items Node)) :=
   .delimited (requiredRight .leftBrace)
     (.seq (.peek .normal) (.commaItems (.ref .attribute_entry) true true))
     (typeClose .rightBrace (requiredRight .rightBrace))

@@ -19,6 +19,7 @@ import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.MappedParts
 import Spec.TypeScript.Full.Rules.MappedType
 import Spec.TypeScript.Full.Rules.Modifier
+import Spec.TypeScript.Full.Rules.ModuleAttributes
 import Spec.TypeScript.Full.Rules.NamedSignature
 import Spec.TypeScript.Full.Rules.New
 import Spec.TypeScript.Full.Rules.Object
@@ -95,6 +96,9 @@ def grammar : Grammar Value
   | .export_specifier => some exportSpecifier
   | .named_imports => some namedImports
   | .named_exports => some namedExports
+  | .module_specifier => some moduleSpecifier
+  | .module_attributes => some moduleAttributes
+  | .assert_clause => some assertClause
   | .declaration => some declaration
   | .type_alias_declaration => some typeAliasDeclaration
   | .type_alias_body => some typeAliasBody
@@ -249,7 +253,8 @@ def ranks : Ranks where
     | .type => 10
     | .type_argument | .optional_type | .type_or_predicate | .template_type_span => 11
     | .type_alias_body => 11
-    | .global_augmentation => 1
+    | .global_augmentation | .module_attributes => 1
+    | .module_specifier => 19
     | .module_export_name => 2
     | .import_specifier | .export_specifier => 3
     | .module_declaration | .enum_member => 2
