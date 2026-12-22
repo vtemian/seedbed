@@ -296,6 +296,10 @@ pub mod TokenGrowth
 pub mod AssignmentGrowth
 pub mod StatementGrowth
 pub mod FlowGrowth
+pub mod SwitchGrowth
+pub mod LoopGrowth
+pub mod JumpGrowth
+pub mod DispatchGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure

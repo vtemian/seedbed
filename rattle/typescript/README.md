@@ -2242,6 +2242,12 @@ required statements to block construction. [FlowGrowth](specs/FlowGrowth.antt)
 covers control flow and handlers. Starting a catch clause after its binding
 broke the proof that the clause includes the binding and the block.
 
+[DispatchGrowth](specs/DispatchGrowth.antt) selects the successful child
+in both statement modes. [LoopGrowth](specs/LoopGrowth.antt) separates the
+initializer, test and increment at the two semicolons. [SwitchGrowth](specs/SwitchGrowth.antt)
+keeps distinct marks for the case block and the current clause. Using the block
+mark to finish a clause failed verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

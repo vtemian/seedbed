@@ -135,12 +135,19 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `block` | [StatementGrowth.braces](specs/StatementGrowth.antt) |
 | `control` | [FlowGrowth.flow](specs/FlowGrowth.antt) |
 | `handler` | [FlowGrowth.exception](specs/FlowGrowth.antt) |
+| `cases` | [SwitchGrowth.list](specs/SwitchGrowth.antt) |
+| `clause` | [SwitchGrowth.branch](specs/SwitchGrowth.antt) |
+| `selection` | [SwitchGrowth.switch](specs/SwitchGrowth.antt) |
+| `iteration` | [LoopGrowth.loop](specs/LoopGrowth.antt) |
+| `jump` | [JumpGrowth.transfer](specs/JumpGrowth.antt) |
+| `variable-statement` | [JumpGrowth.declaration](specs/JumpGrowth.antt) |
+| `statement` | [DispatchGrowth.dispatch](specs/DispatchGrowth.antt) |
 
-**Declared** 11 of 53
+**Declared** 18 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `iteration`, `jump`, `selection`, `cases`, `clause`, `statement`
+**Pending** `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`
 
 ## [src/ascii.rt](src/ascii.rt)
 
