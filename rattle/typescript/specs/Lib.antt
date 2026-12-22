@@ -394,6 +394,7 @@ pub mod SpecifierDriver
 pub mod EntityDriver
 pub mod BindingsDriver
 pub mod AttributeDriver
+pub mod SourceDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
