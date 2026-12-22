@@ -357,6 +357,7 @@ pub mod HexDriver
 pub mod EscapeDriver
 pub mod QuoteEscape
 pub mod QuoteDriver
+pub mod LetterDriver
 pub mod RawDriver
 pub mod ActionResult
 pub mod FileFailure
