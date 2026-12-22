@@ -999,6 +999,14 @@ The parameter's rest token, question token and initializer stay absent.
 In `function(this:T, new:U, V)` the first two names are identifiers,
 and the last parameter contains only the type `V`.
 
+`Full.firstJSDocIssue` checks the parsed tree in preorder.
+In ordinary TypeScript a JSDoc-only type gets TS8020. A dot before
+type reference arguments in `F.<T>` gets the same code at the dot.
+A prefix `?` or `!` gets TS17020 and a postfix one gets TS17019.
+The optional tuple member in `[number?]` is legal. The tree comparison
+checks the first such diagnostic after parsing. Unresolved names
+have no effect on this check.
+
 `Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
 In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
 In `(keyof T)[K]` the index applies to the whole parenthesized type.

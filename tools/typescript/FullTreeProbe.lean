@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Spec.TypeScript.Full.Checks
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.TreeExamples
@@ -1260,6 +1261,28 @@ private def typeCases : IO (Array Json) := do
           Initial.run grammar src (ranks.fuel src) .type ctx)
   return cases
 
+private def jsdocCheckCases : IO (Array Json) := do
+  let mut cases := #[]
+  let before := "let x:"
+  let inputs := ["*", "(?)", "function(number):void", "function(...number):void",
+                 "?number", "number?", "!number", "number!", "Array.<number>", "F /*🍐*/ .<T>",
+                 "[number?]", "F<T>", "function", "number"]
+  for ext in ["ts", "tsx"] do
+    let mode : Mode := if ext == "tsx" then .tsx else .ts
+    for input in inputs do
+      let text := before ++ input ++ ";"
+      let src := Spec.Lexical.utf8_text text
+      let .hit tree stop _ := Initial.run grammar src (ranks.fuel src) .type (.root mode) before.toUTF8.size
+        | throw (IO.userError s!"Expected type in {text}")
+      unless stop == before.toUTF8.size + input.toUTF8.size do
+        throw (IO.userError s!"Incomplete type in {text}")
+      let issue : Json := match firstJSDocIssue src mode tree with
+        | none => .null
+        | some (alt, span) => .arr #[.str alt.val, toJson span.start, toJson span.stop]
+      cases := cases.push (Json.mkObj [("name", .str s!"jsdocCheck{cases.size}.{ext}"),
+        ("text", .str text), ("tree", ← treeJson src tree), ("issue", issue)])
+  return cases
+
 private def typeStarts : IO (Array Json) := do
   let mut cases := #[]
   let words := wordTable.flatMap fun w => [w.text, "(" ++ w.text ++ ")"]
@@ -1621,6 +1644,7 @@ def main : IO Unit := do
     ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
+    ("jsdocChecks", .arr (← jsdocCheckCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
     ("namedSignatures", .arr (← signatureCases .named_signature)),

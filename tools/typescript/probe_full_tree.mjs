@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { projectKind } from './kinds.mjs'
-import { parse, ts } from './oracle.mjs'
+import { diagnostics, parse, ts } from './oracle.mjs'
 import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { syntaxKeys } from './tree.mjs'
@@ -14,6 +14,7 @@ const output = execFileSync('env', [
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
+  jsdocChecks,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -803,6 +804,26 @@ for (const { name, text, tree, trace, marks, code, start, error, rollback, retur
   assert.deepEqual(marks, expected, text)
 }
 assert.equal(missingTypes.size, 0, `Missing types for ${[...missingTypes].join(', ')}`)
+
+const jsdocCodes = new Map([
+  ['documentation_only', 8020], ['prefix', 17020], ['postfix', 17019], ['dotted_arguments', 8020],
+])
+const jsdocDiagnostics = new Set(jsdocCodes.values())
+const missingJSDoc = new Set([...jsdocCodes.keys(), 'clean'].flatMap(id => [id + '.ts', id + '.tsx']))
+for (const { name, text, tree, issue } of jsdocChecks) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const node = file.statements[0].declarationList.declarations[0].type
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  const { syntactic, later } = diagnostics(file)
+  assert.deepEqual(syntactic, [], text)
+  const first = later.find(d => jsdocDiagnostics.has(d.code))
+  const actual = first ? [first.code, ...sourceView(file).diagnostic(first)] : null
+  const expected = issue ? [jsdocCodes.get(issue[0]), issue[1], issue[2]] : null
+  assert.deepEqual(actual, expected, text)
+  missingJSDoc.delete((issue?.[0] ?? 'clean') + name.slice(name.lastIndexOf('.')))
+}
+assert.equal(missingJSDoc.size, 0, `Missing JSDoc checks for ${[...missingJSDoc].join(', ')}`)
 
 function signatureMember(n) {
   return ts.isCallSignatureDeclaration(n) || ts.isConstructSignatureDeclaration(n) || ts.isMethodSignature(n) || ts.isAccessor(n)
@@ -2344,5 +2365,5 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${expressionTypes.length} expression type lists, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
-  `checked ${expressionErrors.length} expression errors, ` +
+  `checked ${jsdocChecks.length} JSDoc cases and ${expressionErrors.length} expression errors, ` +
   `rejected ${mutations} mutations`)
