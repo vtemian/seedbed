@@ -33,7 +33,7 @@ def statementModifier : TokenKind → Bool
 def statementListStart : Body .statement_list_item Unit :=
   let word : Body .statement_list_item Token := .name .normal .property
   let pair := Initial.Form.seq (.guard (fun _ t => statementModifier t.kind) word)
-    (.guard (fun _ t => !t.precedingLineBreak) word)
+    (.guard (fun _ t => !t.precedingLineBreak && propertyWord t) (.peek .normal))
   .choice (.negative pair) declarationStart
 
 def statementListItem : Body .statement_list_item Node :=

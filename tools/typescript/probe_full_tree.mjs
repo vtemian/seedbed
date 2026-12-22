@@ -1428,7 +1428,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     const children = n.getChildren(file)
     const keyword = children[n.modifiers ? 1 : 0]
     if (ts.isEnumDeclaration(n)) return enumMarks(n, keyword)
-    if (ts.isModuleDeclaration(n)) return namespaceMarks(file, n, keyword, range, terminator, block)
+    if (ts.isModuleDeclaration(n)) return namespaceMarks(file, n, keyword, range, terminator, block, identifierOrKeyword)
     if (moduleStatement(n)) {
       const expression = expr => expected.push(...parameterExpression(view, expr, true))
       return moduleMarks(file, n, keyword, range, terminator, identifierOrKeyword, expression, attributes)

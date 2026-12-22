@@ -5,7 +5,7 @@ const k = ts.SyntaxKind
 const { Namespace, NestedNamespace, GlobalAugmentation } = ts.NodeFlags
 const moduleFlags = Namespace | NestedNamespace | GlobalAugmentation
 
-export function namespaceMarks(file, n, keyword, range, terminator, block) {
+export function namespaceMarks(file, n, keyword, range, terminator, block, identifierOrKeyword) {
   const { text } = file
   const global = keyword === n.name
   const quoted = ts.isStringLiteral(n.name)
@@ -42,7 +42,7 @@ export function namespaceMarks(file, n, keyword, range, terminator, block) {
     assert.deepEqual([dot.kind, dot.pos, dot.end], [k.DotToken, part.name.end, next.pos], text)
     assert.deepEqual([next.name.pos, next.end], [next.pos, n.end], text)
     range('namespace_segment.dot', dot.pos, next.name.end)
-    range('property_identifier.name', next.name.pos, next.name.end)
+    identifierOrKeyword(next.name)
     part = next
   }
   assert.ok(ts.isModuleBlock(part.body), text)

@@ -15,10 +15,10 @@ def Node.namespaceSegment (ctx : Initial.Context) (isNamespace : Bool) (name bod
 
 def namespaceSegment : Body .namespace_segment Node :=
   let check : Body .namespace_segment Token := .validate (fun _ t =>
-    if t.kind == .eof || Initial.NameRole.property.accepts t.kind then none else some t.span.start)
+    if t.kind == .eof || propertyWord t then none else some t.span.start)
     (.peek .normal)
   .tag ⟨"dot", by decide⟩ (.map (fun (_, _, name) => name)
-    (.seq (tok .dot) (.seq check (.cut (.ref .property_identifier)))))
+    (.seq (tok .dot) (.seq check (.cut (.ref .identifier_or_keyword)))))
 
 def namespacePart (label : Alternative .namespace_body) (keyword : TokenKind) :
     Body .namespace_body Node :=

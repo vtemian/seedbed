@@ -9,24 +9,42 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {tr : Derivation} {value : Node}
 
 theorem namespaceSegment_hit
-    (hit : run grammar src (d + 2) .namespace_segment ctx pos = .hit value stop tr) :
+    (hit : run grammar src (d + 3) .namespace_segment ctx pos = .hit value stop tr) :
     ∃ dot word, scan src pos .normal ctx.mode = .ok dot ∧ dot.kind = .dot ∧
       scan src dot.span.stop .normal ctx.mode = .ok word ∧
-      NameRole.property.accepts word.kind = true ∧ stop = word.span.stop ∧
+      propertyWord word = true ∧ stop = word.span.stop ∧
       value = Node.inContext ctx word.span .identifier (.derived .nil) ∧
-      tr = ⟨[dot, word], [⟨.namespace_segment, "dot", pos, stop⟩,
-        ⟨.property_identifier, "name", dot.span.stop, stop⟩]⟩ := by
-  change eval src (run grammar src (d + 1)) ctx pos namespaceSegment = _ at hit
+      tr = ⟨[dot, word], ⟨.namespace_segment, "dot", pos, stop⟩ ::
+        (if word.kind = .privateIdentifier then [⟨.identifier_or_keyword, "hash", dot.span.stop, stop⟩]
+         else [⟨.identifier_or_keyword, "name", dot.span.stop, stop⟩,
+           ⟨.property_identifier, "name", dot.span.stop, stop⟩])⟩ := by
+  change eval src (run grammar src (d + 2)) ctx pos namespaceSegment = _ at hit
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
   obtain ⟨⟨dot, word, name⟩, h, rfl⟩ := eval_map_hit.mp hm
   obtain ⟨_, _, _, hd, ht, rfl⟩ := eval_seq_hit.mp h
   obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hd
-  obtain ⟨_, _, _, hp, hc, rfl⟩ := eval_seq_hit.mp ht
+  obtain ⟨_, _, suffix, hp, hc, rfl⟩ := eval_seq_hit.mp ht
   obtain ⟨hw, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hp).1
-  rw [eval_cut_hit, eval_ref, run_property_identifier, hw, nameReply] at hc
-  split at hc
-  next ok => cases hc; exact ⟨dot, word, hs, hk, hw, ok, rfl, rfl, rfl⟩
-  · contradiction
+  rw [eval_cut_hit, eval_ref] at hc
+  change eval src (run grammar src (d + 1)) ctx dot.span.stop identifierOrKeyword =
+    .hit name stop suffix at hc
+  rw [identifierOrKeyword, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
+    run_property_identifier, hw, nameReply] at hc
+  by_cases ok : NameRole.property.accepts word.kind = true
+  · have notHash : word.kind ≠ .privateIdentifier := by
+      intro eq
+      rw [eq] at ok
+      exact (by decide +kernel : NameRole.property.accepts .privateIdentifier ≠ true) ok
+    simp only [if_pos ok, markReply, choiceReply] at hc
+    cases hc
+    exact ⟨dot, word, hs, hk, hw, by simp [propertyWord, ok], rfl, rfl, by rw [if_neg notHash]; rfl⟩
+  · simp only [if_neg ok, markReply, choiceReply] at hc
+    obtain ⟨_, _, hash, rfl⟩ := eval_tag_hit.mp hc
+    obtain ⟨_, read, rfl⟩ := eval_mapWithContext_hit.mp hash
+    obtain ⟨scanned, kind, rfl, rfl⟩ := normalToken_hit read
+    rw [hw] at scanned
+    cases scanned
+    exact ⟨dot, _, hs, hk, hw, by simp [propertyWord, kind], rfl, rfl, by rw [if_pos kind]; rfl⟩
 
 def NamespaceChain (ctx : Context) (ns : Bool) (block : Node) : List Node → Node → Prop
   | [], n => n = block

@@ -18,6 +18,13 @@ example : (match parse "namespace A. B.default {}" with
       tr.marks.contains ⟨.module_block, "braces", 22, 25⟩
     | _ => false) = true := by decide +kernel
 
+example : (match parse "namespace A.#b {}" with
+    | .hit n 17 tr =>
+      (n.preorder.filter (fun x => x.kind == .identifier)).map Node.span == [⟨10, 11⟩, ⟨12, 14⟩] &&
+      tr.marks.contains ⟨.namespace_segment, "dot", 11, 14⟩ &&
+      tr.marks.contains ⟨.identifier_or_keyword, "hash", 12, 14⟩
+    | _ => false) = true := by decide +kernel
+
 example : (match parse "module M{export const enum E{A=1,}}" with
     | .hit n 35 tr =>
       !n.flags.namespaceKeyword &&
