@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { jumpCases } from './cases_jumps.mjs'
+import { strictCases } from './cases_strict.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
-const pairs = [...jumpCases]
+const pairs = [...strictCases, ...jumpCases]
 const cases = []
 for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
   let range = selected
@@ -39,7 +40,10 @@ for (const [i, { id, code, name, text, range }] of cases.entries()) {
     assert.deepEqual(spans, range ? [range] : [])
     const result = JSON.parse(results[i])
     assert.notEqual(result, 'parse error')
-    assert.deepEqual(result.first, range && [id, range])
+    if (range && id === 'directives.directive_statement') {
+      assert.equal(result.first[0], 'directives.non_simple_parameter')
+      assert.deepEqual(result.all.filter(([key]) => key === id), [[id, range]])
+    } else assert.deepEqual(result.first, range && [id, range])
   } catch (error) {
     errors.push([id, code, name, text, error.message].join(' '))
   }
