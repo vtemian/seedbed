@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, declaration
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan, flags
+from Rattle.seedbed_typescript.specs.TypeDeclarationReplay use declaration as typed
+from Rattle.seedbed_typescript.specs.EnumReplay use enumeration
+from Rattle.seedbed_typescript.specs.VariableReplay use list
+from Rattle.seedbed_typescript.specs.DispatchRules use Modifiers, Dispatch, DispatchCalls, bad-modifiers,
+    decl-export, decl-import, decl-function, decl-class, decl-type, decl-enum, decl-module,
+    missing-module, bad-list, decl-list, missing-declaration
+
+prefix : {lo hi : ℕ} {a p : Parser} {f : Flags} → lo ≤ hi → Modifiers lo a p f → Modifiers hi a p f
+prefix {a = a} {p} {f} h d = (flags {member = false} {a = a} {b = p} {r = Ok f} h d tt).0
+
+route : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Dispatch lo a b r) →
+    (u : Dispatch hi a b r) × Carries (DispatchCalls lo d) (DispatchCalls hi u)
+route h clear (bad-modifiers err) = (bad-modifiers (scan h clear err).0, same clear)
+route {a = a} h clear (decl-export {p} {f = f} d test) =
+    (decl-export (prefix {a = a} {p = p} {f = f} h d) test, join (same tt) (same clear))
+route {a = a} h clear (decl-import {p} {f = f} d test) =
+    (decl-import (prefix {a = a} {p = p} {f = f} h d) test, join (same tt) (same clear))
+route {a = a} h clear (decl-function {p} {f = f} d test) =
+    (decl-function (prefix {a = a} {p = p} {f = f} h d) test, join (same tt) (same clear))
+route {a = a} h clear (decl-class {p} {f = f} d test) =
+    (decl-class (prefix {a = a} {p = p} {f = f} h d) test, join (same tt) (same clear))
+route {a = a} h clear (decl-module {p} {f = f} d test) =
+    (decl-module (prefix {a = a} {p = p} {f = f} h d) test, join (same tt) (same clear))
+route {a = a} h clear (decl-type {p} {f = f} d test ty) =
+    let moved = typed h clear ty in
+    (decl-type (prefix {a = a} {p = p} {f = f} h d) test moved.0, join (same tt) moved.1)
+route {a = a} h clear (decl-enum {p} {f = f} d test item) =
+    let moved = enumeration h clear item in
+    (decl-enum (prefix {a = a} {p = p} {f = f} h d) test moved.0, join (same tt) moved.1)
+route {a = a} h _ (missing-module {p} {f = f} d test skip dec semi err) =
+    (missing-module (prefix {a = a} {p = p} {f = f} h d) test skip dec semi err, same tt)
+route {a = a} h clear (bad-list {p} {f = f} d test err) =
+    (bad-list (prefix {a = a} {p = p} {f = f} h d) test (list h clear err).0, join (same tt) (same clear))
+route {a = a} h _ (decl-list {p} {f = f} d test items semi end) =
+    (decl-list (prefix {a = a} {p = p} {f = f} h d) test (list h tt items).0 semi end, join (same tt) (same tt))
+route {a = a} h _ (missing-declaration {p} {f} d test err) =
+    (missing-declaration (prefix {a = a} {p = p} {f = f} h d) test err, same tt)
+
+pub lift : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (declaration a b r)
+        (λ (d : Dispatch lo a b r). Need (DispatchCalls lo d))
+        (λ (d : Dispatch hi a b r). Need (DispatchCalls hi d))
+lift h d clear = let x = route h clear d in (x.0, read x.1)

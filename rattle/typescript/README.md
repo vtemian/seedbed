@@ -787,6 +787,10 @@ Keeping the prefix alone on a rejected member failed verification.
 annotations through the remaining type members. Type aliases retain their generic parameters and
 right-hand side. Interfaces retain both the heritage list and the body, including a failed member.
 
+[DispatchReplay](specs/DispatchReplay.antt) preserves the modifier summary and the chosen declaration.
+It transports the type and enum derivations inline and retains the calls to the selected module,
+function, class or variable rules. Dropping the calls after a type declaration's modifiers broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

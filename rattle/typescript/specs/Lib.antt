@@ -101,6 +101,7 @@ pub mod Arrows
 pub mod AssignmentForms
 pub mod AssignmentRules
 pub mod Assignments
+pub mod DispatchRules
 pub mod Links
 pub mod AtomStart
 pub mod ItemRules
@@ -259,4 +260,5 @@ pub mod ModuleReplay
 pub mod EnumReplay
 pub mod TypeMemberReplay
 pub mod TypeDeclarationReplay
+pub mod DispatchReplay
 pub mod Induction
