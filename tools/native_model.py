@@ -543,6 +543,20 @@ def arena(target):
 
 
 def actions(target):
+    ranged = """pub(super) fn add_with_range(
+    state: &mut Parser,
+    kind: NodeKind,
+    range: TextRange,
+) -> Result<NodeId, ParseError>"""
+    paths(target, "parser/action", "add_with_range", ranged, "Actions", "Ranged", "ranged_model", (),
+          ("state.old", "state.new", "kind", "range"), witnesses=("borrow-push.new", "push.ensures.model"))
+    literal = """pub(super) fn add_literal(
+    state: &mut Parser,
+    literal: Literal,
+    unicode: Option<Literal>,
+) -> Result<NodeId, ParseError>"""
+    paths(target, "parser/action", "add_literal", literal, "Actions", "Literal", "literal_model", (),
+          ("state.old", "state.new", "literal", "unicode"), evidence="known.add_with_range.ensures.model")
     args = ("state.old", "state.new", "kind", "start", "end")
     add = """pub(super) fn add_node(
     state: &mut Parser,

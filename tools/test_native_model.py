@@ -2109,7 +2109,13 @@ class ImplementationLinks(unittest.TestCase):
         linked = self.source.read_text()
         for action in ("Add", "Finish"):
             self.assertIn(f"actions.{action} state.old state.new kind start end result", linked)
+        self.assertIn("actions.Ranged state.old state.new kind range result", linked)
+        self.assertIn("actions.Literal state.old state.new literal unicode result", linked)
         proof = self.lib.read_text()
+        self.assertIn("ranged_model known.args.state.old known.args.state.new known.args.kind known.args.range "
+                      "_ known.borrow-push.new known.push.ensures.model", proof)
+        self.assertIn("literal_model known.args.state.old known.args.state.new known.args.literal known.args.unicode "
+                      "_ known.add_with_range.ensures.model", proof)
         self.assertIn("known.node_range-range.ensures.model known.push.ensures.model", proof)
         self.assertEqual(proof.count("known.add_node-node.result known.add_node-node.ensures.model"), 2)
         self.assertIn("parser-action-finish-returns-in_err-node-clause-model-goal", proof)

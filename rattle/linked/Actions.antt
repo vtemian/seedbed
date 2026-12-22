@@ -8,7 +8,8 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-R
 from ml.Base.Data use Prod-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-some-con
-from ml.SeedbedPython.FunsPart001 use add-node, node-range, Tree-push, matched, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart001 use add-node, node-range, Tree-push, matched, seedbed_python-parser-action-finish as finish,
+    add_with_range, add-literal
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -33,6 +34,37 @@ pub follow : {A B : Type 0} (a : Coded A) (b : Coded B)
     bind ⦃cα = a⦄ ⦃cβ = b⦄ op k ≡ returned ⦃cα = b⦄ y
 follow a b op x k y eq rest = advance a b op x k eq ∙ rest
 
+unfoldable pub Ranged : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → rt.text-TextRange → Native → Type 0
+Ranged old new kind range r = (s : model.Parser) (k : model.NodeKind) (span : model.TextRange) →
+    old ≡ project.parser-Parser s → kind ≡ project.tree-NodeKind k → range ≡ project.text-TextRange span →
+    Returns (state_code id_code) (update output) (add_with_range s k span) (r, new)
+
+pub ranged_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (range : rt.text-TextRange)
+    (r : Native) (tree : rt.tree-Tree) → Push old.arena tree (record { kind = kind; range = range }) r →
+    new ≡ record old { arena = tree } → Ranged old new kind range r
+unfolding Ranged Push
+ranged_model old new kind range r tree push state s k span same tag eq =
+    let x : model.seedbed_python-tree-Node = record { kind = k; range = span } in
+    let b = push s.arena x (λ t. (same t).arena) (λ t. record { kind = tag t; range = eq t }) in
+    let y : IdResult × model.Parser = (b.0.0, record s { arena = b.0.1 }) in
+    let final : new ≡ project.parser-Parser y.1 =
+        state ∙ (λ t. record (same t) { arena = (b.2 t).1 }) in
+    (y, advance tree_code (state_code id_code) (Tree-push s.arena x) b.0 _ b.1, λ t. ((b.2 t).0, final t))
+
+unfoldable pub Literal : rt.parser-Parser → rt.parser-Parser → rt.tree-Literal → Option rt.tree-Literal → Native → Type 0
+Literal old new value unicode r =
+    (s : model.Parser) (v : model.seedbed_python-tree-Literal) (u : Maybe model.seedbed_python-tree-Literal) →
+    old ≡ project.parser-Parser s → value ≡ project.tree-Literal v → unicode ≡ project.optional project.tree-Literal u →
+    Returns (state_code id_code) (update output) (add-literal s v u) (r, new)
+
+pub literal_model : (old new : rt.parser-Parser) (value : rt.tree-Literal) (unicode : Option rt.tree-Literal)
+    (r : Native) → Ranged old new (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant value unicode)) value.range r →
+    Literal old new value unicode r
+unfolding Literal Ranged
+literal_model old new value unicode r add s v u same val marker =
+    add s (model.NodeKind-Expr-con (model.Expr-Constant-con v u)) v.range same
+        (λ j. rt.tree-NodeKind.Expr (rt.tree-Expr.Constant (val j) (marker j))) (λ j. (val j).range)
+
 unfoldable pub Add : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → ℕ → ℕ → Native → Type 0
 Add old new kind start end r =
     (s : model.Parser) (k : model.NodeKind) (p e : Count) →
@@ -43,18 +75,12 @@ pub add_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (start en
     (range : rt.text-TextRange) (tree : rt.tree-Tree) → Range old start end range →
     Push old.arena tree (record { kind = kind; range = range }) r →
     new ≡ record old { arena = tree } → Add old new kind start end r
-unfolding Add Range Push
+unfolding Add Range Ranged
 add_model old new kind start end r range tree span push state s k p e same tag i j =
     let a = span s p e same i j in
-    let x : model.seedbed_python-tree-Node = record { kind = k; range = a.0 } in
-    let b = push s.arena x (λ t. (same t).arena) (λ t. record { kind = tag t; range = a.2 t }) in
-    let y : IdResult × model.Parser = (b.0.0, record s { arena = b.0.1 }) in
-    let path : add-node s k p e ≡ returned ⦃cα = state_code id_code⦄ y =
-        follow model.TextRange-coded (state_code id_code) (node-range s p e) a.0 _ y a.1
-            (advance tree_code (state_code id_code) (Tree-push s.arena x) b.0 _ b.1) in
-    let final : new ≡ project.parser-Parser y.1 =
-        state ∙ (λ t. record (same t) { arena = (b.2 t).1 }) in
-    (y, path, λ t. ((b.2 t).0, final t))
+    let b = ranged_model old new kind range r tree push state s k a.0 same tag a.2 in
+    (b.0, follow model.TextRange-coded (state_code id_code) (node-range s p e) a.0
+        (add_with_range s k) b.0 a.1 b.1, b.2)
 
 abbrev pub Match : Type 0
 Match = Maybe (model.seedbed_python-parser-Hit Word)

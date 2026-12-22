@@ -1762,6 +1762,12 @@ returned ID or error and the entire parser state. The proof of
 `finish` follows that result through `?`. A match has the new ID and
 the requested end position. An error keeps its original value.
 
+The same insertion proof checks `add_with_range` for a caller-supplied
+range. `add_literal` uses the range of the literal itself. Its
+`Constant` node carries the literal and the optional Unicode marker
+separately. The comparison includes both ranges, both literal kinds
+when a marker is present, and the parser state on allocation failure.
+
 `linked/Steps.antt` proves how `?` carries the updated parser through
 success and failure. `linked/FileTail.antt` applies it to the two
 `add_list` calls and `finish` at the end of `parse_file`. Given the
