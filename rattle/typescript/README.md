@@ -2263,6 +2263,11 @@ extends the same forest across call and member suffixes before
 [UnaryGrowth](specs/UnaryGrowth.antt) handles prefix and postfix operators.
 Omitting the optional chaining token broke the suffix proof.
 
+[TemplateGrowth](specs/TemplateGrowth.antt) wraps each substitution with
+the following rescanned token. It covers tagged and untagged expressions
+and provides the corresponding lemma for template literal types. Starting
+a span after the substitution failed verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

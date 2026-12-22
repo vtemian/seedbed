@@ -305,6 +305,7 @@ pub mod ProbeGrowth
 pub mod PrimaryGrowth
 pub mod ChainGrowth
 pub mod UnaryGrowth
+pub mod TemplateGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure
