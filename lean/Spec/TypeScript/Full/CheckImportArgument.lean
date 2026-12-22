@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckAmbientModule
 
 namespace Spec.TypeScript.Full
 
-private def importTarget (src : Source) : Node → Bool
+def importTarget (src : Source) : Node → Bool
   | .mk _ .importKeyword _ _ => true
   | .mk _ .metaProperty (.token .kwImport _ (.child name .nil)) _ =>
     name.identifierIs src "defer"

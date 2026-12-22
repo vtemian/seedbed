@@ -37,10 +37,12 @@ import { ambientModuleCases } from './cases_ambientModule.mjs'
 import { namespaceCases } from './cases_namespace.mjs'
 import { importClauseCases } from './cases_importClause.mjs'
 import { importArgumentCases } from './cases_importArgument.mjs'
+import { attributeCases } from './cases_attribute.mjs'
 import { diagnostics, parse } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
 const pairs = [
+  ...attributeCases,
   ...importArgumentCases,
   ...importClauseCases,
   ...namespaceCases,

@@ -1,7 +1,0 @@
-attribute_check.count
-attribute_check.key
-attribute_check.mode
-attribute_check.obsolete
-attribute_check.string
-attribute_check.type_only
-attribute_check.value_only
