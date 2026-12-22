@@ -72,6 +72,25 @@ function jsxName(node) {
   return owner?.tagName === name || (owner?.kind === k.JsxAttribute && owner.name === name)
 }
 
+export function jsxGoal(node) {
+  const p = node.parent
+  if (!p) return
+  if (node.kind === k.JsxText || node.kind === k.LessThanSlashToken) return 'jsxChild'
+  if ((ts.isIdentifier(node) || node.kind === k.ThisKeyword) && jsxName(node)) return 'jsxTag'
+  if (ts.isStringLiteral(node) && ts.isJsxAttribute(p)) return 'jsxAttribute'
+  const opening = ts.isJsxOpeningElement(p) || ts.isJsxOpeningFragment(p)
+  const self = ts.isJsxSelfClosingElement(p)
+  if (node.kind === k.GreaterThanToken && node.end === p.end &&
+      (opening || self || ts.isJsxClosingElement(p) || ts.isJsxClosingFragment(p))) return 'jsxTag'
+  if (node.pos === p.pos && ((node.kind === k.LessThanToken && (opening || self)) ||
+      (node.kind === k.OpenBraceToken && ts.isJsxExpression(p)))) {
+    const owner = opening ? p.parent.parent : p.parent
+    if (ts.isJsxAttribute(owner)) return 'jsxAttribute'
+    if (ts.isJsxElement(owner) || ts.isJsxFragment(owner)) return 'jsxChild'
+    return 'normal'
+  }
+}
+
 export function identifierToken(node, raw) {
   assert.ok(ts.isIdentifier(node) || ts.isPrivateIdentifier(node))
   assert.equal(typeof node.text, 'string', 'Identifier text')
@@ -237,6 +256,18 @@ function splitKinds(owner, child, from) {
 }
 
 export function sourceChildren(file, node) {
+  if (ts.isJsxClosingElement(node) || ts.isJsxClosingFragment(node)) {
+    const children = node.getChildren(file)
+    const [left, slash] = children
+    if (left.kind === k.LessThanSlashToken) return children
+    const start = node.pos
+    assert.deepEqual([left.kind, left.pos, left.end, slash.kind, slash.pos, slash.end],
+      [k.LessThanToken, start, start + 1, k.SlashToken, start + 1, start + 2])
+    assert.equal(file.text.slice(start, slash.end), '</')
+    const pair = Object.assign(Object.create(Object.getPrototypeOf(left)), left,
+      { kind: k.LessThanSlashToken, end: slash.end })
+    return [pair, ...children.slice(2)]
+  }
   if (ts.isThrowStatement(node) && ts.isIdentifier(node.expression) &&
       node.expression.pos === node.expression.end && node.expression.text === '') {
     return node.getChildren(file).filter(child => child !== node.expression)
@@ -297,7 +328,8 @@ export function compareTrace(file, trace, root = file) {
     }
     if (ts.isToken(node)) {
       const leaf = ts.isIdentifier(node) || ts.isPrivateIdentifier(node)
-        ? identifierToken(node, view.raw(node)) : node.kind
+        ? identifierToken(node, view.raw(node))
+        : node.kind === k.JsxText && node.containsOnlyTriviaWhiteSpaces ? k.JsxTextAllWhiteSpaces : node.kind
       consume(node.getFullStart(), tokenName(leaf), view.span(node))
       return
     }

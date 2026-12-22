@@ -14,6 +14,25 @@ function utf16Units(value) {
   return Array.from({ length: value.length }, (_, i) => value.charCodeAt(i))
 }
 
+function checkJsxLiteral(file, node, raw) {
+  const s = ts.createScanner(file.languageVersion, true, file.languageVariant, file.text)
+  s.setScriptKind(file.scriptKind)
+  s.setOnError(({ code }) => assert.fail(`Unexpected JSX diagnostic TS${code}`))
+  s.setTextPos(node.pos)
+  if (ts.isStringLiteral(node)) {
+    assert.equal(s.scanJsxAttributeValue(), node.kind)
+    assert.equal(s.getTokenStart(), node.getStart(file, false))
+    assert.equal(node.hasExtendedUnicodeEscape, Boolean(s.getTokenFlags() & ts.TokenFlags.ExtendedUnicodeEscape))
+  } else {
+    const kind = node.containsOnlyTriviaWhiteSpaces ? ts.SyntaxKind.JsxTextAllWhiteSpaces : ts.SyntaxKind.JsxText
+    assert.equal(s.scanJsxToken(), kind)
+    assert.equal(s.getTokenStart(), node.pos)
+  }
+  assert.equal(s.getTokenEnd(), node.end)
+  assert.equal(s.getTokenText(), raw)
+  assert.equal(s.getTokenValue(), node.text)
+}
+
 function checkTemplate(file, view, node) {
   const k = ts.SyntaxKind
   const f = ts.TokenFlags
@@ -188,12 +207,14 @@ export function projectFull(file, schema, root = file) {
       if (literalKinds.has(role)) {
         assert.equal(kind, literalKinds.get(role))
         assert.equal(name, 'text')
-        checkLiteral(node, kind, raw)
+        if (role === 'string' && ts.isJsxAttribute(node.parent)) checkJsxLiteral(file, node, raw)
+        else checkLiteral(node, kind, raw)
         if (role !== 'string') return raw
         return [raw, utf16Units(value)]
       }
       assert.equal(role, 'spelling', `${kind}.${name} role`)
       assert.equal(name, 'text')
+      if (ts.isJsxText(node)) checkJsxLiteral(file, node, raw)
       assert.equal(node.text, raw, `${kind} spelling`)
       return raw
     }

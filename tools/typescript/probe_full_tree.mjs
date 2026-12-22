@@ -5,11 +5,12 @@ import { text as readText } from 'node:stream/consumers'
 import { projectFlags, projectFull } from './full_tree.mjs'
 import { heritageInstantiation, heritageMarks } from './heritage.mjs'
 import { jsdocTrace } from './jsdoc_trace.mjs'
+import { jsxMarks } from './jsx.mjs'
 import { projectKind } from './kinds.mjs'
 import { moduleMarks } from './module_marks.mjs'
 import { namespaceMarks } from './namespace.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
-import { compareTrace, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
+import { compareTrace, jsxGoal, scannerDiagnostics, scannerOracle, sourceChildren, tokenName } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { controlMarks } from './statement_marks.mjs'
 import { syntaxKeys } from './tree.mjs'
@@ -23,7 +24,7 @@ assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
   schema, cases, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
-  jsdocChecks, declarations, modules, arrows, callables, classes,
+  jsdocChecks, declarations, modules, arrows, callables, classes, jsx,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists,
@@ -1135,6 +1136,38 @@ for (const { name, text, tree, trace, marks, code, start, error, nested, miss } 
 assert.equal(missingCallables.size, 0, `Missing callables for ${[...missingCallables].join(', ')}`)
 assert.equal(missingClasses.size, 0, `Missing classes for ${[...missingClasses].join(', ')}`)
 
+const missingJsx = new Set([
+  'jsx_tag_name.identifier', 'jsx_tag_name.this', 'jsx_tag_name.namespace', 'jsx_tag_name.member',
+  'jsx_member_name.dot', 'jsx_namespaced_name.colon', 'jsx_attribute_name.identifier',
+  'jsx_attribute_name.namespace', 'jsx_opening_element.head', 'jsx_opening_element.open',
+  'jsx_opening_element.self_closing', 'jsx_closing_element.tag', 'jsx_attributes.list',
+  'jsx_attribute.name', 'jsx_attribute.value', 'jsx_attribute_value.string', 'jsx_attribute_value.expression',
+  'jsx_attribute_value.element', 'jsx_attribute_value.fragment', 'jsx_spread_attribute.spread',
+  'jsx_expression.container', 'jsx_spread_child.spread', 'jsx_child.text', 'jsx_child.whitespace',
+  'jsx_child.expression', 'jsx_child.spread', 'jsx_child.element', 'jsx_child.fragment',
+  'jsx_element.tag', 'jsx_fragment.fragment', 'jsx_opening_fragment.open', 'jsx_closing_fragment.close',
+  'jsx_children.list', 'update_expression.jsx', 'unary_expression.jsx',
+])
+for (const { name, text, tree, trace, marks, nested } of jsx) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  assert.equal(file.statements.length, 1, text)
+  const [outer] = file.statements
+  const stmt = nested ? outer.body.statements[0] : outer
+  const n = stmt.declarationList.declarations[0].initializer
+  assert.deepEqual(projectFull(file, layouts, n), tree, text)
+  compareTrace(file, trace, n)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
+  const expected = typeMarks(file, sourceView(file), n, undefined, 'assignment')
+  assert.deepEqual(marks, expected, text)
+  for (const [id] of expected) missingJsx.delete(id)
+}
+assert.equal(missingJsx.size, 0, `Missing JSX for ${[...missingJsx].join(', ')}`)
+
+function jsxRoot(n) {
+  return ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
+}
+
 function typeGoals(file, root, mark = () => {}) {
   const goals = []
   function visit(n, index, children) {
@@ -1148,7 +1181,9 @@ function typeGoals(file, root, mark = () => {}) {
       mark('left_hand_side.property', n.parent.expression.end, n.end)
       mark(ts.isPrivateIdentifier(n) ? 'property_access.private' : 'property_access.name', n.pos, n.end)
     }
-    if (ts.isJSDocNamepathType(n)) goals.push('jsdocNamepath')
+    const goal = ts.isToken(n) ? jsxGoal(n) : undefined
+    if (goal) goals.push(goal)
+    else if (ts.isJSDocNamepathType(n)) goals.push('jsdocNamepath')
     else if (ts.isJSDocAllType(n) || ts.isJSDocUnknownType(n)) goals.push('typeDelimiter')
     else if (ts.isJSDocNullableType(n) && n.postfix === false) {
       goals.push('typeDelimiter')
@@ -1543,6 +1578,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
     parameterExpression(view, n, assignmentOnly || 'expression', callable, expected)
   }
   function callable(n) {
+    if (jsxRoot(n)) return jsxMarks(file, n, range, expression, visit)
     if (ts.isArrowFunction(n)) return arrow(n)
     if (ts.isClassExpression(n)) return classDefinition(n)
     if (ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
@@ -2219,15 +2255,21 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
   function mark(n, ...ids) {
     for (const id of ids) expected.push([id, view.offset(n.pos), view.offset(n.end)])
   }
-  function unary(n) {
+  function unary(n, operand = false) {
+    if (jsxRoot(n)) {
+      if (operand) mark(n, 'unary_expression.jsx')
+      else mark(n, 'unary_expression.update', 'update_expression.jsx')
+      return callable(n)
+    }
     if (ts.isPrefixUnaryExpression(n) && prefixMarks.has(n.operator)) {
       mark(n, prefixMarks.get(n.operator))
-      return unary(n.operand)
+      return unary(n.operand, true)
     }
-    if (ts.isAwaitExpression(n) || ts.isDeleteExpression(n)) {
+    if (ts.isAwaitExpression(n) || ts.isDeleteExpression(n) || ts.isVoidExpression(n) || ts.isTypeOfExpression(n)) {
       if (ts.isAwaitExpression(n)) mark(n, 'unary_expression.await', 'await_expression.operand')
-      else mark(n, 'unary_expression.delete')
-      return unary(n.expression)
+      else mark(n, ts.isDeleteExpression(n) ? 'unary_expression.delete' :
+        ts.isVoidExpression(n) ? 'unary_expression.void' : 'unary_expression.typeof')
+      return unary(n.expression, true)
     }
     if (ts.isPostfixUnaryExpression(n)) {
       mark(n, 'unary_expression.update')
@@ -2291,6 +2333,13 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
       expected.push(['new_expression.constructor', view.offset(base.pos), view.offset(base.expression.end)])
       leftHandSide(base.expression, 'member_expression')
       if (base.arguments) argumentsList(base, 'new_expression.arguments')
+    } else if (ts.isTemplateExpression(base)) {
+      mark(base, 'primary_expression.template', 'template_expression.substituted')
+      for (const { expression: value, literal } of base.templateSpans) {
+        mark(value, 'template_span.expression')
+        expression(value)
+        mark(literal, literal.kind === k.TemplateTail ? 'template_span.tail' : 'template_span.middle')
+      }
     } else if (ts.isFunctionExpression(base) || ts.isClassExpression(base)) {
       mark(base, ts.isClassExpression(base) ? 'primary_expression.class' : 'primary_expression.function')
       callable(base)
@@ -3080,7 +3129,7 @@ console.log(`Matched ${cases.length} Lean trees, ${literals.length} literals, ${
   `${typeStarts.length} type starts, ${typeCases.length} type cases, ${typeParameters.length} type parameter lists, ` +
   `${expressionTypes.length} expression type lists, ${declarations.length} declarations, ` +
   `${modules.length} module indicators, ${arrows.length} arrow cases, ${callables.length} callable cases, ` +
-  `${classes.length} class cases, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
+  `${classes.length} class cases, ${jsx.length} JSX cases, ${signatures.length} signatures, ${modifiers.length} modifiers, ` +
   `${decorators.length} decorators, ${decoratorLists.length} decorator lists, ${parameterCases.length} parameters, ` +
   `${parameterLists.length} parameter lists, ${bindings.length} bindings and ${contexts.length} contexts, ` +
   `checked ${jsdocChecks.length} JSDoc cases and ${expressionErrors.length} expression errors, ` +

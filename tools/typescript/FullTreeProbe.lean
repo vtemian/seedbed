@@ -64,7 +64,7 @@ private def spelling (src : Source) (span : Span) : IO String := do
   let some raw := String.fromUTF8? bytes | throw (IO.userError "Invalid UTF-8 spelling")
   return raw
 
-private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json := do
+private def derivedJson (src : Source) (span : Span) (inAttribute : Bool) (value : Derived) : IO Json := do
   let template : IO TemplateLiteral := do
     let some t := replayTemplateLiteral src span | throw (IO.userError "Invalid template fragment")
     return t
@@ -79,6 +79,12 @@ private def derivedJson (src : Source) (span : Span) (value : Derived) : IO Json
     let some _ := replayBigInt src span | throw (IO.userError "Invalid BigInt literal span")
     return .str (← spelling src span)
   | .string =>
+    if inAttribute && src[span.start - 1]? == some 61 then
+      let .ok (some found) := jsxAttributeString src span.start
+        | throw (IO.userError "Invalid JSX attribute string")
+      unless found == span do throw (IO.userError "Invalid JSX attribute span")
+      let raw ← spelling src span
+      return toJson (raw, raw.toList.dropLast.tail.flatMap (fun c => utf16 c.toNat))
     let some s := replayStringLiteral src span | throw (IO.userError "Invalid string literal span")
     return toJson (← spelling src span, s.value)
   | .templateText => return toJson (← spelling src span, (← template).value src)
@@ -101,53 +107,54 @@ private def itemsJson (xs : Items Node) (visit : (x : Node) → x ∈ xs.values 
   return .mkObj [("span", rangeJson xs.span), ("values", toJson values),
     ("trailingComma", toJson xs.trailingComma)]
 
-private def fieldsJson (src : Source) (span : Span) :
+private def fieldsJson (render : Derived → IO Json) :
     {layout : List Slot} → (fs : Fields Node layout) →
     ((x : Node) → x ∈ fs.children → IO Json) → IO (List (String × Json))
   | _, .nil, _ => pure []
   | .child name :: _, .child x rest, visit => do
     let v ← visit x (by simp [Fields.children])
-    let tail ← fieldsJson src span rest fun y h => visit y (by simp [Fields.children, h])
+    let tail ← fieldsJson render rest fun y h => visit y (by simp [Fields.children, h])
     return (name, v) :: tail
   | .optional name :: _, .optional none rest, visit => do
-    return (name, .null) :: (← fieldsJson src span rest visit)
+    return (name, .null) :: (← fieldsJson render rest visit)
   | .optional name :: _, .optional (some x) rest, visit => do
     let v ← visit x (by simp [Fields.children])
-    let tail ← fieldsJson src span rest fun y h => visit y (by simp [Fields.children, h])
+    let tail ← fieldsJson render rest fun y h => visit y (by simp [Fields.children, h])
     return (name, v) :: tail
   | .many name :: _, .many xs rest, visit => do
     let v ← itemsJson xs fun x h => visit x (by simp [Fields.children, h])
-    let tail ← fieldsJson src span rest fun y h => visit y (by simp [Fields.children, h])
+    let tail ← fieldsJson render rest fun y h => visit y (by simp [Fields.children, h])
     return (name, v) :: tail
   | .optionalMany name :: _, .optionalMany none rest, visit => do
-    return (name, .null) :: (← fieldsJson src span rest visit)
+    return (name, .null) :: (← fieldsJson render rest visit)
   | .optionalMany name :: _, .optionalMany (some xs) rest, visit => do
     let v ← itemsJson xs fun x h => visit x (by simp [Fields.children, h])
-    let tail ← fieldsJson src span rest fun y h => visit y (by simp [Fields.children, h])
+    let tail ← fieldsJson render rest fun y h => visit y (by simp [Fields.children, h])
     return (name, v) :: tail
   | .token name _ :: _, .token k _ rest, visit => do
-    return (name, .str k.name) :: (← fieldsJson src span rest visit)
+    return (name, .str k.name) :: (← fieldsJson render rest visit)
   | .optionalToken name _ :: _, .optionalToken k _ rest, visit => do
-    return (name, toJson (k.map TokenKind.name)) :: (← fieldsJson src span rest visit)
+    return (name, toJson (k.map TokenKind.name)) :: (← fieldsJson render rest visit)
   | .flag name :: _, .flag b rest, visit => do
     let value : Json := if name == "isExportEquals" && !b then .null else .bool b
-    return (name, value) :: (← fieldsJson src span rest visit)
+    return (name, value) :: (← fieldsJson render rest visit)
   | .derived name value :: _, .derived rest, visit => do
-    return (name, ← derivedJson src span value) :: (← fieldsJson src span rest visit)
+    return (name, ← render value) :: (← fieldsJson render rest visit)
 
-private def treeJsonAt (src : Source) (throwStop : Option Nat) : Node → IO Json
+private def treeJsonAt (src : Source) (throwStop : Option Nat) (inAttribute : Bool) : Node → IO Json
   | .mk span kind fields flags => do
     if (kind == .identifier || kind == .privateIdentifier) && span.start == span.stop &&
         !(kind == .identifier && throwStop.any (fun stop => span.start <= stop)) then
       throw (IO.userError "Unexpected empty identifier")
     let stop := if kind == .throwStatement then some span.stop else none
-    let values ← fieldsJson src span fields fun child _ => treeJsonAt src stop child
+    let values ← fieldsJson (derivedJson src span inAttribute) fields fun child _ =>
+      treeJsonAt src stop (kind == .jsxAttribute) child
     return .mkObj [("kind", .str kind.name), ("span", rangeJson span),
       ("flags", flagsJson flags), ("fields", toJson values)]
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
 
-private def treeJson (src : Source) : Node → IO Json := treeJsonAt src none
+private def treeJson (src : Source) : Node → IO Json := treeJsonAt src none false
 
 private def operatorText (op : BinaryOp) : IO String := do
   let raw := (ordinaryPunctuators.lookup op.token).map fun bytes =>
@@ -936,6 +943,32 @@ private def classCases : IO (Array Json) := do
           let run := Initial.run grammar src (ranks.fuel src)
           if value then run .assignment_expression ctx else run .declaration ctx
         cases := cases.push (row.setObjVal! "nested" (toJson (before.startsWith outer)))
+  return cases
+
+private def jsxCases : IO (Array Json) := do
+  let mut cases := #[]
+  let plain := ["<A/>", "<my-tag data-id='🍐' hidden />", "<UI.Form.Input/>", "<this/>",
+    "<this.C></this.C>", "<this:path this/>", "<svg:path xml:lang=\"en\"/>",
+    "<default class for/>", "<𐐀 /*🍐*/ . A></𐐀.A>", "<ns:name></ns : name>",
+    "<C<A<B>> value={v} />", "<C<T>></C>", "<T>x</T>", "<T extends/>", "<T extends={x}/>",
+    "<A p p/>", "<A p={}/>", "<A p='' q={/*🍐*/}/>", "<A p=\"a\r\n🍐 &amp; b\"/>",
+    "<A raw='\\u{41}' cooked= '\\u{41}' body={'\\u{41}'}/>", "<A {...x,y}/>",
+    "<A {...props} p={v} {...more}/>", "<A p=<B/> q=<><C/></> r=<D></D>/>",
+    "<A>{}</A>", "<A>  </A>", "<A>\n \t<B/>\r\n</A>", "<A>π &amp;\n🍐{x} !</A>",
+    "<A>{/* only */}{...xs}</A>", "<A>{{pattern:/a/g}}</A>", "<A><A/></A>",
+    "<><A/><B/></>", "<A><>text</></A>", "<A/>===x", "<A>=</A>", "<A><B/>=</A>",
+    "!<A/>", "ok ? <A/> : <B/>", "<C value={<D/>}>{x ? <A/> : <B/>}</C>",
+    "`before${<A><B/></A>}after`", "<T extends {}>(x: T) => <C<T> value={x}/>",
+    "async <T,>(x: T) => <>{x}</>"]
+  let inner := ["await <A/>", "<A p={await x}>{yield y}</A>", "<>{...await xs}<B/></>"]
+  let root := Initial.Context.forFile .tsx false
+  for (before, after, ctx, nested, tests) in
+      [("let g =", ";", root, false, plain),
+       ("async function* outer(){let g =", ";}", root.enter (.functionBody .asyncGenerator), true, inner)] do
+    for input in tests do
+      let row ← markedCase s!"jsx{cases.size}.tsx" before input after 0 fun src =>
+        Initial.run grammar src (ranks.fuel src) .assignment_expression ctx
+      cases := cases.push (row.setObjVal! "nested" (toJson nested))
   return cases
 
 private def inferConstraints : List (String × Nat) :=
@@ -2006,7 +2039,7 @@ def main : IO Unit := do
     ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
     ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
     ("jsdocChecks", .arr (← jsdocCheckCases)), ("arrows", .arr (← arrowCases)),
-    ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)),
+    ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)), ("jsx", .arr (← jsxCases)),
     ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
     ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
     ("callSignatures", .arr (← signatureCases .call_signature)),
