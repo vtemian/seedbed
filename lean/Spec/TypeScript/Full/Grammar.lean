@@ -33,6 +33,7 @@ import Spec.TypeScript.Full.Rules.Iteration
 import Spec.TypeScript.Full.Rules.JSDocFunction
 import Spec.TypeScript.Full.Rules.JSDocParameter
 import Spec.TypeScript.Full.Rules.JSDocType
+import Spec.TypeScript.Full.Rules.JsxName
 import Spec.TypeScript.Full.Rules.MappedParts
 import Spec.TypeScript.Full.Rules.MappedType
 import Spec.TypeScript.Full.Rules.Method
@@ -298,6 +299,10 @@ def grammar : Grammar Value
   | .member_expression => some memberExpression
   | .new_expression => some newExpression
   | .property_name => some propertyName
+  | .jsx_tag_name => some jsxTagName
+  | .jsx_member_name => some jsxMemberName
+  | .jsx_namespaced_name => some jsxNamespacedName
+  | .jsx_attribute_name => some jsxAttributeName
   | .left_hand_side => some leftHandSide
   | .update_expression => some updateExpression
   | .await_expression => some awaitExpression
@@ -338,6 +343,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 21
+    | .jsx_tag_name | .jsx_attribute_name => 1
     | .class_expression => 2
     | .class_element => 4
     | .property_declaration => 2

@@ -1,8 +1,0 @@
-jsx_attribute_name.identifier
-jsx_attribute_name.namespace
-jsx_member_name.dot
-jsx_namespaced_name.colon
-jsx_tag_name.identifier
-jsx_tag_name.member
-jsx_tag_name.namespace
-jsx_tag_name.this
