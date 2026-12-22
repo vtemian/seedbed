@@ -1,6 +1,6 @@
 export const orderCases = [
   ['duplicate_jsx_attribute.repeated_name', 17001, '<A x={<B p p/>} y={}/>', [11, 12],
-    '<A x={<B p/>} p/>', ['tsx']],
+    'f<T>+x; (x); '.repeat(12) + '<T,>(x:T)=><C<T>/>; <A x={<B p/>} p/>', ['tsx']],
   ['jsx_check.empty_attribute', 17000, '<A x={<B p={}/>} y y/>', '{}',
     '<A x={<B p={1}/>} y/>', ['tsx']],
   ['jsx_check.comma_expression', 18007, '<A x={u,v} y y/>', 'u,v',

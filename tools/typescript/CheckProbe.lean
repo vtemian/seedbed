@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import Spec.TypeScript.Full.Checked
+import Spec.TypeScript.Full.CheckStack
 
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
@@ -13,7 +13,7 @@ private def result (src : Source) (kind : FileKind) : Json :=
   | .ok file =>
     let found := candidates syntaxChecks file.env file.tree
     .mkObj [("first", toJson ((firstIssue found).map issueJson)),
-      ("all", toJson (found.map issueJson))]
+      ("stack", toJson (file.stackCheck.map issueJson)), ("all", toJson (found.map issueJson))]
 
 def main : IO Unit := do
   for line in ← (← IO.getStdin).lines do

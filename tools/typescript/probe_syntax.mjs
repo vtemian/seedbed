@@ -134,6 +134,9 @@ const results = execFileSync('env', [
   'lake', 'env', 'lean', '--run', '../tools/typescript/CheckProbe.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8' }).trimEnd().split('\n')
 assert.equal(results.length, cases.length)
+const reversed = new Set(orderCases.filter(([id]) => id.startsWith('jsx_check.') ||
+  id.startsWith('duplicate_jsx_attribute.')).map(([, , bad]) => bad))
+assert.ok(reversed.size > 0)
 const errors = []
 for (const [i, { id, code, name, text, range, expected, suppressed }] of cases.entries()) {
   try {
@@ -146,6 +149,10 @@ for (const [i, { id, code, name, text, range, expected, suppressed }] of cases.e
     assert.deepEqual(spans, range && !suppressed ? expected : [])
     const result = JSON.parse(results[i])
     assert.notEqual(result, 'parse error')
+    assert.deepEqual(result.stack, result.first)
+    if (reversed.delete(text)) {
+      assert.ok(result.all[0][1][0] > result.first[1][0], 'Expected later outer issue before inner issue')
+    }
     if (expected?.length > 1 && !suppressed) {
       assert.deepEqual(result.all.filter(([key]) => key === id).map(([, span]) => span), expected)
     }
@@ -158,4 +165,5 @@ for (const [i, { id, code, name, text, range, expected, suppressed }] of cases.e
   }
 }
 assert.equal(errors.length, 0, errors.join('\n'))
+assert.deepEqual([...reversed], [])
 console.log(`Matched ${modes.size} checks on ${pairs.length} pairs in ${size} files and ${cases.length - size} suppression probes`)
