@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use PatternItem, DestinationCalls, BindingCalls
 pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use InitCalls, NameCalls
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use DecoratorCalls, DecoratorStep, ModifierPrefixCalls, ModifierCalls
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use SummaryCalls, ModifiedCalls
@@ -477,37 +478,6 @@ SelectionCalls (forms.statement-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _ _)
     both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
 SelectionCalls (forms.clause-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _) = one (clause g c k a p)
 SelectionCalls (forms.case-close {g} {m} {a} {p} _ _ _ _) = one (cases g a p)
-
-abbrev PatternItem : Parser → Parser → Parser → Step → Calls
-PatternItem a p x r =
-    both (one (destructure sigs.items a p (Ok tt))) (one (destructure (sigs.element (sigs.arrayMode a)) p x r))
-
-abbrev DestinationCalls : {array : Bool} {a x : Parser} → sigs.Destination array a x → Calls
-DestinationCalls {array} dest = provided (array ≡ false) (λ obj.
-    let key = dest.1 obj in one (property-name key.0 key.1 (Ok tt)))
-
-abbrev pub BindingCalls : {part : sigs.BindingPart} {a b : Parser} {r : Step} → sigs.Binding part a b r → Calls
-BindingCalls (sigs.simple _ _) = empty
-BindingCalls (sigs.depth-error _ _ _) = empty
-BindingCalls (sigs.opened _ _ _ _) = empty
-BindingCalls (sigs.another {a} {p} {x} _ _ _ _ _) = PatternItem a p x (Ok tt)
-BindingCalls (sigs.stopped {a} {p} _ _ _) = one (destructure sigs.items a p (Ok tt))
-BindingCalls (sigs.last-item {a} {p} {x} _ _ _ _ _) = PatternItem a p x (Ok tt)
-BindingCalls (sigs.stalled-item {a} {p} {x} _ _ _ _ _ _) = PatternItem a p x (Ok tt)
-BindingCalls (sigs.item-error {a} {p} {b} {e} _ _ _) = PatternItem a p b (Err e)
-BindingCalls (sigs.invalid-element _ _) = empty
-BindingCalls (sigs.omitted _ _ _) = empty
-BindingCalls (sigs.key-error {p} {b} {e} _ _ _) = one (property-name p b (Err e))
-BindingCalls (sigs.colon-error {p} {q} _ _ _ _) = one (property-name p q (Ok tt))
-BindingCalls (sigs.nested-error {x} {b} {e} dest _) =
-    both (DestinationCalls dest) (one (destructure sigs.target x b (Err e)))
-BindingCalls (sigs.nested {x} {b} dest _) =
-    both (DestinationCalls dest) (one (destructure sigs.target x b (Ok tt)))
-BindingCalls (sigs.shorthand {p} {b} _ _ _) = one (property-name p b (Ok tt))
-BindingCalls (sigs.initializer-error {array} {a} {x} {b} {e} _ _) =
-    both (one (destructure (sigs.selected array) a x (Ok tt))) (one (initialize x b (Err e)))
-BindingCalls (sigs.initialized {array} {a} {x} {y} _ _ _) =
-    both (one (destructure (sigs.selected array) a x (Ok tt))) (one (initialize x y (Ok tt)))
 
 abbrev pub VariableCalls : {allow : Bool} {a b : Parser} {r : Step} → decl.Variable allow a b r → Calls
 VariableCalls (decl.private-name _ _) = empty

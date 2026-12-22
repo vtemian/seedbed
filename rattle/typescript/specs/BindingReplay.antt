@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, destructure, BindingPart
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard
+from Rattle.seedbed_typescript.specs.BindingRules use Binding, Target, Destination, simple, depth-error, opened, another,
+    stopped, last-item, stalled-item, item-error, invalid-element, omitted, key-error, colon-error, nested-error, nested,
+    shorthand, initializer-error, initialized, BindingCalls
+from Rattle.seedbed_typescript.specs.PropertyReplay use init, name
+from Rattle.seedbed_typescript.specs.PredictionReplay use bound
+
+destination : {lo hi : ℕ} {array : Bool} {a x : Parser} → lo ≤ hi →
+    Destination lo array a x → Destination hi array a x
+destination h d =
+    (d.0, λ obj. let k = d.1 obj in (k.0, k.1, (k.2.0, (name h k.2.1 tt).0), k.3, k.4))
+
+pub binding : {lo hi : ℕ} {part : BindingPart} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Binding lo part a b r) →
+    (u : Binding hi part a b r) × Carries (BindingCalls lo d) (BindingCalls hi u)
+unfolding destination
+binding _ _ (simple test id) = (simple test id, none)
+binding _ clear (depth-error _ _ (_, limit)) = absurd (clear (grind only (limit)))
+binding h _ (opened test room skip reset) = (opened test (grind only (h, room)) skip reset, none)
+binding h _ (another pre more d sep advance) =
+    (another (binding h tt pre).0 more (binding h tt d).0 sep advance, join (same tt) (same tt))
+binding h _ (stopped pre test end) = (stopped (binding h tt pre).0 test end, same tt)
+binding h _ (last-item pre more d final end) =
+    (last-item (binding h tt pre).0 more (binding h tt d).0 final end, join (same tt) (same tt))
+binding h _ (stalled-item pre more d sep stuck e) =
+    (stalled-item (binding h tt pre).0 more (binding h tt d).0 sep stuck e, join (same tt) (same tt))
+binding h clear (item-error pre more d) =
+    (item-error (binding h tt pre).0 more (binding h clear d).0, join (same tt) (same clear))
+binding _ _ (invalid-element test err) = (invalid-element test err, none)
+binding _ _ (omitted arr k end) = (omitted arr k end, none)
+binding h clear (key-error obj spread d) = (key-error obj spread (name h d clear).0, same clear)
+binding h _ (colon-error obj key test err) = (colon-error obj (key.0, (name h key.1 tt).0) test err, same tt)
+binding h clear (nested-error {array} {a} {x} dest d) =
+    (nested-error (destination {array = array} {a = a} {x = x} h dest) (binding h clear d).0,
+        join (guard (λ _. same tt)) (same clear))
+binding h _ (nested {array} {a} {x} dest d) =
+    (nested (destination {array = array} {a = a} {x = x} h dest) (binding h tt d).0,
+        join (guard (λ _. same tt)) (same tt))
+binding h _ (shorthand obj key test) = (shorthand obj (key.0, (name h key.1 tt).0) test, same tt)
+binding h clear (initializer-error {x = x} {b} pre d) =
+    (initializer-error (binding h tt pre).0 (init {a = x} {b = b} h d clear).0, join (same tt) (same clear))
+binding h _ (initialized {x = x} {y} pre d end) =
+    (initialized {y = y} (binding h tt pre).0 (init {a = x} {b = y} h d tt).0 end, join (same tt) (same tt))
+
+pub lift : {lo hi : ℕ} {part : BindingPart} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (destructure part a b r)
+        (λ (d : Binding lo part a b r). Need (BindingCalls lo d))
+        (λ (d : Binding hi part a b r). Need (BindingCalls hi d))
+lift h d clear = let x = binding h clear d in (x.0, read x.1)
+
+pub target : {lo hi : ℕ} {p x : Parser} {r : Step} → lo ≤ hi → Clear r → Target lo p x r → Target hi p x r
+target {p = p} {x} {r} h clear d =
+    (d.0, d.1, (binding h clear d.2).0, λ test. bound {a = p} {b = x} {r = r} h (d.3 test), d.4)

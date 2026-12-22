@@ -647,6 +647,11 @@ a successful modifier summary broke the proof.
 An initializer only invokes the operand parser after `=`. Making this
 call unconditional broke replay.
 
+[BindingReplay](specs/BindingReplay.antt) covers every phase of
+`destructure`, from opening the pattern through selecting a binding
+and parsing its default. On an object binding a nested target can fail
+after a successful key. Losing that key call broke replay.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
