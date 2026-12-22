@@ -48,6 +48,6 @@ theorem Node.visits_siblings (path : List Ancestor) {n left right : Node}
     right.childRoles.flatMap (fun e => e.2.visits (⟨right, e.1⟩ :: ⟨n, b⟩ :: path)) ++
       ys.flatMap walk, ?_⟩
   rw [visits_eq path n, h, List.flatMap_append, List.flatMap_cons, List.flatMap_cons]
-  simp only [walk, visits_eq (⟨n, b⟩ :: path) right, List.cons_append, List.append_assoc]
+  simp only [walk, visits_eq (⟨n, b⟩ :: path) right, List.cons_append]
 
 end Spec.TypeScript.Full
