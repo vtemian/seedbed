@@ -8,6 +8,9 @@ import Spec.TypeScript.Full.Rules.Binding
 import Spec.TypeScript.Full.Rules.Branch
 import Spec.TypeScript.Full.Rules.CallableType
 import Spec.TypeScript.Full.Rules.Chain
+import Spec.TypeScript.Full.Rules.ClassConstructor
+import Spec.TypeScript.Full.Rules.ClassField
+import Spec.TypeScript.Full.Rules.ClassStatic
 import Spec.TypeScript.Full.Rules.ConditionalType
 import Spec.TypeScript.Full.Rules.Control
 import Spec.TypeScript.Full.Rules.Declaration
@@ -131,6 +134,11 @@ def grammar : Grammar Value
   | .method_declaration => some methodDeclaration
   | .get_accessor => some getAccessor
   | .set_accessor => some setAccessor
+  | .constructor_declaration => some constructorDeclaration
+  | .property_declaration => some propertyDeclaration
+  | .auto_accessor => some autoAccessor
+  | .static_block => some staticBlock
+  | .semicolon_element => some semicolonElement
   | .module_block => some moduleBlock
   | .module_declaration => some moduleDeclaration
   | .namespace_body => some namespaceBody
@@ -324,6 +332,8 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .property_declaration => 2
+    | .auto_accessor => 3
     | .method_declaration | .get_accessor | .set_accessor => 2
     | .function_body => 1
     | .arrow_function => 2
