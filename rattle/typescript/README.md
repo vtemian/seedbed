@@ -885,7 +885,7 @@ These counts are separate from functions, rule contracts and tests.
 Marking assignment as proved without a corresponding induction step
 failed verification.
 
-[BodyProof](specs/BodyProof.antt) handles the cycle between required
+[BodyAt](specs/BodyAt.antt) handles the cycle between required
 bodies and labelled statements. A misplaced token selects a diagnostic
 or a restricted expression depending on the keyword and available depth.
 A label parses a body after the colon. The proof compares the full
@@ -953,7 +953,7 @@ implication would allow the ordinary type branch at the same token.
 The same comparison applies between the spread and optional markers
 of a JSDoc parameter value.
 
-[ArgumentProof](specs/ArgumentProof.antt) shows that the lookahead
+[ArgumentsAt](specs/ArgumentsAt.antt) shows that the lookahead
 through opening parentheses has a unique stopping token. A minus sign
 then requires a numeric or bigint literal. This decides whether to
 continue a type argument list and helps distinguish invalid JSDoc

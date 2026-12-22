@@ -1,0 +1,119 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod BodyAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, enter, mark, close
+from Rattle.seedbed_typescript.specs.Derivations cap use node, seq, statement
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Linked, Fixed, Property
+from Rattle.seedbed_typescript.specs.StatementRules cap use restricted-depth, restricted-body, missing-body, body, expression-error, labeled, standalone-declare, bad-name, bare
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.DispatchAt cap use exclusive, restore
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+pub required : (a b : Parser) (r : Step) → Advance (links.required a b r)
+required _ _ _ (restricted-depth _ _ _ x) _ _ _ _ (node (restricted-depth _ _ _ y) _) = grind only (x, y)
+required _ _ _ (restricted-depth _ _ full _) _ _ _ _ (node (restricted-body _ _ lt _) _) =
+    absurd (grind only (lt, full))
+required _ _ _ (restricted-depth _ k _ _) _ _ _ _ (node (missing-body _ other _) _) = absurd (other k)
+required a _ _ (restricted-depth x _ _ _) _ _ _ _ (node (body y _) _) = absurd (exclusive {a = a} x y)
+required _ _ _ (restricted-body _ _ lt _) _ _ _ _ (node (restricted-depth _ _ full _) _) =
+    absurd (grind only (lt, full))
+required a b r (restricted-body _ _ _ _) next _ c s (node (restricted-body _ _ _ _) other) =
+    restore {b = b} {c = c} {r = r} {s = s}
+        (next (links.expression (enter a) (child b r) r) refl (child c s) s (other _ refl))
+required _ _ _ (restricted-body _ k _ _) _ _ _ _ (node (missing-body _ other _) _) = absurd (other k)
+required a _ _ (restricted-body x _ _ _) _ _ _ _ (node (body y _) _) = absurd (exclusive {a = a} x y)
+required _ _ _ (missing-body _ other _) _ _ _ _ (node (restricted-depth _ k _ _) _) = absurd (other k)
+required _ _ _ (missing-body _ other _) _ _ _ _ (node (restricted-body _ k _ _) _) = absurd (other k)
+required _ _ _ (missing-body _ _ x) _ _ _ _ (node (missing-body _ _ y) _) = grind only (x, y)
+required a _ _ (missing-body x _ _) _ _ _ _ (node (body y _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (body y _) _ _ _ _ (node (restricted-depth x _ _ _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (body y _) _ _ _ _ (node (restricted-body x _ _ _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (body y _) _ _ _ _ (node (missing-body x _ _) _) = absurd (exclusive {a = a} x y)
+required a b r (body _ _) next _ c s (node (body _ _) other) =
+    next (statement false a b r) refl c s (other _ refl)
+
+pub finish : (m : Mark) (k : ℕ) {x y b c : Parser} {r s : Step} →
+    Finish m k x b r → Finish m k y c s → x ≡ y × r ≡ s → b ≡ c × r ≡ s
+finish _ _ left right equal = grind only (equal, left, right)
+
+data Tail (nested : Property) (a p : Parser) : Parser → Step → Type 0 where
+    label : {q x b : Parser} {r : Step} → LabelHead p → Skip p q → nested q x r →
+        Finish (mark a) 257 x b r → Tail nested a p b r
+    special : {b : Parser} → UnterminatedName p → a.token.kind ≡ 138 →
+        b ≡ close (mark a) 245 p → Tail nested a p b (Ok tt)
+    invalid : {e : Diagnostic} → UnterminatedName p → ¬ (a.token.kind ≡ 138) →
+        e ≡ nameError a.token.kind a.token.start p → Tail nested a p p (Err e)
+    plain : {x b : Parser} {r : Step} → ¬ (LabelHead p) → ¬ (UnterminatedName p) →
+        Semicolon p x r → Finish (mark a) 245 x b r → Tail nested a p b r
+
+after : {a p b c : Parser} {r s : Step} →
+    Tail (Fixed links.required) a p b r → Tail (Linked links.required) a p c s → b ≡ c × r ≡ s
+after {a} {p} {b} {c} {r} {s} (label {x = x} _ l run root) (label {x = y} _ t other eq) =
+    finish (mark a) 257 {x = x} {y = y} {b = b} {c = c} {r = r} {s = s} root eq
+        (run y s (rw (move.skip {a = p} l t) other))
+after (label k _ _ _) (special u _ _) = absurd (u.5 k.1)
+after (label k _ _ _) (invalid u _ _) = absurd (u.5 k.1)
+after (label k _ _ _) (plain absent _ _ _) = absurd (absent k)
+after (special u _ _) (label k _ _ _) = absurd (u.5 k.1)
+after (special _ _ l) (special _ _ r) = grind only (l, r)
+after (special _ h _) (invalid _ absent _) = absurd (absent h)
+after (special u _ _) (plain _ absent _ _) = absurd (absent u)
+after (invalid u _ _) (label k _ _ _) = absurd (u.5 k.1)
+after (invalid _ absent _) (special _ h _) = absurd (absent h)
+after (invalid _ _ l) (invalid _ _ r) = grind only (l, r)
+after (invalid u _ _) (plain _ absent _ _) = absurd (absent u)
+after (plain absent _ _ _) (label k _ _ _) = absurd (absent k)
+after (plain _ absent _ _) (special u _ _) = absurd (absent u)
+after (plain _ absent _ _) (invalid u _ _) = absurd (absent u)
+after {a} {p} {b} {c} {r} {s} (plain {x} _ _ l root) (plain {x = y} _ _ t eq) =
+    finish (mark a) 245 {x = x} {y = y} {b = b} {c = c} {r = r} {s = s} root eq
+        (terminal.semi p x y r s l t)
+
+abbrev start : Parser → Parser
+start a = record a { no_in = false }
+
+data Plan (evaluate nested : Property) (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → evaluate (start a) b (Err e) → Plan evaluate nested a b (Err e)
+    tested : {x p b : Parser} {r : Step} → evaluate (start a) x (Ok tt) → p ≡ record x { no_in = a.no_in } →
+        Tail nested a p b r → Plan evaluate nested a b r
+
+linked : {a b : Parser} {r : Step} → Linked links.expression a b r →
+    Plan (Linked (seq true)) (Linked links.required) a b r
+linked (node (expression-error _) next) = failed (next _ refl)
+linked (node (labeled ev k l _ root) next) =
+    tested (next _ (inl refl)) ev.3 (label k l (next _ (inr refl)) root)
+linked (node (standalone-declare ev u h root) next) = tested (next _ refl) ev.3 (special u h root)
+linked (node (bad-name ev u h eq) next) = tested (next _ refl) ev.3 (invalid u h eq)
+linked (node (bare ev h l semi root) next) = tested (next _ refl) ev.3 (plain h l semi root)
+
+compare : {a b c : Parser} {r s : Step} →
+    Plan (Fixed (seq true)) (Fixed links.required) a b r →
+    Plan (Linked (seq true)) (Linked links.required) a c s → b ≡ c × r ≡ s
+compare {c = c} {s = s} (failed l) (failed t) = l c s t
+compare (failed l) (tested {x} t _ _) = absurd (grind only (l x (Ok tt) t))
+compare {c = c} {s = s} (tested l _ _) (failed t) = absurd (grind only (l c s t))
+compare {c = c} {s = s} (tested {p = p} l eq x) (tested {x = z} {p = q} t same y) =
+    let state : p ≡ q = grind only (l z (Ok tt) t, eq, same) in
+    after {c = c} {s = s} x (rw state y)
+
+determined : {a b : Parser} {r : Step} →
+    Plan (Fixed (seq true)) (Fixed links.required) a b r → Fixed links.expression a b r
+determined left _ _ other = compare left (linked other)
+
+pub expression : (a b : Parser) (r : Step) → Advance (links.expression a b r)
+expression a b r (expression-error _) next _ =
+    determined (failed (next (seq true (start a) b r) refl))
+expression a _ r (labeled {q = q} {x} ev k l _ root) next _ =
+    determined (tested (next (seq true (start a) ev.0 (Ok tt)) (inl refl)) ev.3
+        (label k l (next (links.required q x r) (inr refl)) root))
+expression a _ _ (standalone-declare ev u h root) next _ =
+    determined (tested (next (seq true (start a) ev.0 (Ok tt)) refl) ev.3 (special u h root))
+expression a _ _ (bad-name ev u h eq) next _ =
+    determined (tested (next (seq true (start a) ev.0 (Ok tt)) refl) ev.3 (invalid u h eq))
+expression a _ _ (bare ev h l semi root) next _ =
+    determined (tested (next (seq true (start a) ev.0 (Ok tt)) refl) ev.3 (plain h l semi root))

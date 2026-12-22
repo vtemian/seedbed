@@ -3,7 +3,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Expect, Semicolon, Ident, IdentifierName, Property, Module, MemberEnd
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Name
 from Rattle.seedbed_typescript.specs.Modules use AttributeName, EntityHead, EntityRight, AfterDot
-from Rattle.seedbed_typescript.specs.Types use MappedModifier, SameLine, PathScan, DocPath, path-empty, path-space, path-ok
+from Rattle.seedbed_typescript.specs.Types use MappedModifier, SameLine, PathScan
+from Rattle.seedbed_typescript.specs.DocRules use DocPath, path-empty, path-space, path-ok
 from Rattle.seedbed_typescript.specs.Methods use FieldEnd
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop, AttributeEnd
 from native.List use get_or
@@ -187,7 +188,7 @@ path {a} {b} {c} x y =
     move.skip {a = record x.0 { token = record x.0.token { end = x.1 } }} {b = b} {c = c} x.5
         (grind only (same, end, y.5))
 
-pub doc-path : Unique DocPath
+pub doc-path : {cap : ℕ} → Unique (DocPath cap)
 doc-path a _ _ _ _ (path-empty _ x _ l) (path-empty _ y _ r) = grind only (move.skip {a = a} x y, l, r)
 doc-path a _ _ _ _ (path-empty _ x stop _) (path-space _ y _ _) = absurd (grind only (move.skip {a = a} x y.2, stop, y.3))
 doc-path a _ _ _ _ (path-empty _ x stop _) (path-ok _ y _ _) = absurd (grind only (move.skip {a = a} x y.2, stop, y.3))

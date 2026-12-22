@@ -142,6 +142,7 @@ pub mod PatternProof
 pub mod Switch
 pub mod ObligationsAt
 pub mod Obligations
+pub mod BodyAt
 pub mod BodyProof
 pub mod CompositionAt
 pub mod Composition
@@ -151,6 +152,7 @@ pub mod BindingProof
 pub mod VariableProof
 pub mod VariableListProof
 pub mod ReturnProof
+pub mod ArgumentsAt
 pub mod ArgumentProof
 pub mod ProbeProof
 pub mod LoopProof
