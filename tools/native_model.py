@@ -1239,6 +1239,16 @@ def compound_guards(target):
               ("-then-not-at",), MEMO_ARGS[:-1], recursive=True)
 
 
+def compound_order(target):
+    arms = tuple(f"compound_{arm}" for arm in COMPOUND)
+    source = (target / "src/parser/statement.rt").read_text()
+    name = "parse_compound_stmt"
+    native_choices.check_body(port_runtime.erase("parser/statement", source), name, (*arms, "parse_match_stmt"))
+    evidence = native_choices.compound_evidence(arms)
+    paths(target, "parser/statement", name, pattern_signature(name), "CompoundOrder", "Checked", "compound_model",
+          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def simple_raw(target):
     evidence = dict.fromkeys(("", "-in_err-found", "-in_err-found-2", "-in_err-found-3",
                               "-in-Some", "-in-Some-2", "-in-Some-3"),
@@ -2030,7 +2040,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Trivia", "Code", "LexStep", "TokenLoop", "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "LookaheadRules", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "SingleNode", "Constants", "SoftWords",
-               "Wildcard", "MatchStart", "CompoundGuard", "NameActions", "Capture", "ChildNode", "PatternNodes", "Choices",
+               "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
+               "PatternNodes", "Choices",
                "FloatMark", "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
@@ -2095,6 +2106,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     wildcard(target)
     match_start(target)
     compound_guards(target)
+    compound_order(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)

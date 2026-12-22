@@ -519,6 +519,29 @@ class ImplementationLinks(unittest.TestCase):
             for suffix in ("-then-not-at", ""):
                 self.assertIn(f"compound_{arm}-returns{suffix}-clause-model known = {arm}_guard", self.lib.read_text())
 
+    def test_compound_order_checks_all_exits_and_the_final_match_statement(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.compound_guards(self.root)
+        native_model.compound_order(self.root)
+        self.assertIn("compoundorder.Checked source.now state.old state.new pos budget result", source.read_text())
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        proof = self.lib.read_text()
+        final = proof.split("parse_compound_stmt-returns-clause-model known = compound_model", 1)[1]
+        self.assertIn("known.parse_match_stmt.ensures.model", final)
+        for i, arm in enumerate(native_model.COMPOUND, 1):
+            term = f"known.compound_{arm}-found.ensures.model"
+            self.assertIn(term, final)
+            for path in ("in_err-found", "in-Some"):
+                suffix = f"-{i}" if i > 1 else ""
+                marker = f"parse_compound_stmt-returns-{path}{suffix}-clause-model known = compound_model"
+                self.assertIn(term, proof.split(marker, 1)[1].split("\n\n", 1)[0])
+        source.write_text(original.replace("parse_match_stmt(source,", "compound_if(source,"))
+        with self.assertRaisesRegex(ValueError, "ordered calls"):
+            native_model.compound_order(self.root)
+
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]
         source = port_runtime.erase(file, (native_model.link.RATTLE / f"src/{file}.rt").read_text())

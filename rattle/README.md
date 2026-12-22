@@ -1374,6 +1374,13 @@ prefixes where applicable. When none of a guard's tokens match,
 the native and extracted helpers return a miss without changing
 the parser, even at depth zero. The caller spends depth separately.
 
+`linked/CompoundOrder.antt` follows `parse_compound_stmt` through
+these seven guards and the final `match` test. Depth zero always
+returns the recursion error. At depth one, seven failed guards
+reach `parse_match_stmt` with no depth left. Above one, a failed
+soft keyword test after the seven misses returns a miss and the
+original parser. The proof covers `KwPass` at every depth.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

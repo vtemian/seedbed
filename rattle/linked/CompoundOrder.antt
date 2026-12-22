@@ -1,0 +1,53 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
+from ml.SeedbedPython.FunsPart023 use compound_function_def, compound_try, parse-match_stmt
+from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
+    parse_compound_stmt
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Exact
+use Rattle.seedbed_python.specs.CompoundGuard as guard
+from Rattle.seedbed_python.specs.MatchStart use Missing
+from Rattle.seedbed_python.specs.Ordered use Plan, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Wildcard use Miss
+from RattleGenerated.Prelude use List, Err
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Skipped : Parser → ℕ → Type 0
+Skipped old i = guard.start_function_def.1 old i × guard.start_if.1 old i × guard.start_class_def.1 old i ×
+    guard.start_with.1 old i × guard.start_for.1 old i × guard.start_try.1 old i × guard.start_while.1 old i
+
+abbrev pub Ready : List ℕ → Parser → ℕ → ℕ → Type 0
+Ready xs old i d = (0 < d → Skipped old i) × (1 < d → Missing xs old i)
+
+pub on_pass : (xs : List ℕ) (old : Parser) (i d : ℕ) → Has old.tokens i rt.KwPass → Ready xs old i d
+on_pass xs old i d seen = grind only seen
+
+abbrev search : Plan
+search =
+    let loops = alt compound_while (leaf parse-match_stmt) in
+    let handlers = alt compound_try loops in
+    let iter = alt compound_for handlers in
+    let context = alt compound_with iter in
+    let classes = alt compound_class_def context in
+    let branches = alt compound_if classes in
+    alt compound_function_def branches
+
+abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Checked xs old new i d r = Ready xs old i d →
+    Exact parse_compound_stmt xs old new i d r × (1 < d → Miss old new r)
+
+pub compound_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → Skipped old i → (1 < d → Missing xs old i) →
+      (n : ℕ) × (n + 1 ≡ d) × search.1 xs old new i n r × (0 < n → Miss old new r)) →
+    Checked xs old new i d r
+compound_model xs old new i d r h ready =
+    let checked = λ (deep : 0 < d). h.1 deep (ready.0 deep) ready.1 in
+    (prove parse_compound_stmt (depth search) (λ k src s p d. parse_compound_stmt-eq_def src s p d k)
+        xs old new i d r (h.0, λ deep. let a = checked deep in (a.0, a.1, a.2)),
+      λ more. let a = checked (grind only more) in a.3 (grind only (a.1, more)))

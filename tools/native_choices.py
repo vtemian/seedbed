@@ -93,6 +93,38 @@ def keyword_evidence(choice):
     return {key: f"(λ allowed. {proof}) (grind default_tactic)" for key, proof in result.items()}
 
 
+def compound_evidence(arms):
+    evidence = {"-in_err-budget": "(grind default_tactic)"}
+    frames = []
+    prefix = "(grind default_tactic, λ deep skip missing."
+    calls = []
+    for i, fn in enumerate(arms):
+        test = f"skip.{i}"
+        if frames:
+            test = f"(grind only ({test}, {', '.join(frames)}))"
+        branch = f"known.{fn}-found.ensures"
+        call = f"{branch}.model {test}"
+        suffix = f"-{i + 1}" if i else ""
+        hit = "" if i == 0 else "-found" if i == 1 else f"-found-{i}"
+        for key, facts in (("-in_err-found", f"known.in_err-found{suffix}.is"),
+                           ("-in-Some", f"known.in_ok-found{suffix}.is, known.in-Some{hit}.is")):
+            evidence[key + suffix] = f"{prefix}\n        absurd (grind only (({call}).1.0, {facts})))"
+        calls.append(f"let a{i} = {call} in")
+        frames.append(f"{branch}.frame.0")
+    calls.append("let last = known.parse_match_stmt.ensures.model (λ room. "
+                 f"grind only (missing (grind default_tactic), {', '.join(frames)})) in")
+    proof = "last.0"
+    for i, fn in reversed(list(enumerate(arms))):
+        proof = f"(known.borrow-{fn}.new, known.{fn}-found.result, a{i}.0, inr (inr (a{i}.1.0,\n        {proof})))"
+    states = ", ".join(f"a{i}.1.1" for i in range(len(arms)))
+    lets = "\n        ".join(calls)
+    evidence[""] = f"""{prefix}
+        {lets}
+        (known.in_ok-budget.field-0, grind default_tactic, {proof},
+         λ room. grind only (last.1 room, {states})))"""
+    return evidence
+
+
 def keywords(target, paths, signature, choice):
     facts = keyword_evidence(choice)
     name = "keyword_statements"
