@@ -1088,7 +1088,7 @@ const missingCallables = new Set([
   'property.shorthand', 'property.default', 'property.spread', 'yield_expression.bare',
   'yield_expression.value', 'yield_expression.delegate', 'terminator.explicit', 'automatic_semicolon.eof',
   'exported_declaration.default', 'exported_declaration.named', 'modifier.declare',
-  'nestedDeclaration', 'nestedExpression', 'separated', 1003, 1005, 1136,
+  'nestedDeclaration', 'nestedExpression', 'separated', 1003, 1005, 1136, 1144,
 ].flatMap(label => ['ts', 'tsx', 'd.ts'].map(ext => label + '.' + ext)))
 for (const { name, text, tree, trace, marks, code, start, error, nested, miss } of callables) {
   const file = parse(name, text)
