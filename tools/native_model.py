@@ -2408,6 +2408,36 @@ def newlines(target):
                      "line_end_width.ensures.model", "push.ensures.model"))
 
 
+def field_changes(target):
+    file = "lexer/interpolated_string"
+    args = ("state.old", "state.new", "context")
+    signature = "(state: &mut Lexer, context: Context) -> Result<(), LexError>"
+    enter = """(inr (grind only known.if-fields-ge3.is, known.borrow-open.new,
+        known.open.result, known.open.ensures.model,"""
+    paths(target, file, "open_field", "fn open_field" + signature, "FieldChange", "Enter", "enter_model",
+          ("-then-fields-ge3", "-in_err-open"), args, recursive=True,
+          evidence={
+              "-then-fields-ge3": "(inl (grind only known.if-fields-ge3.is, known.end-state, refl))",
+              "-in_err-open": enter + """
+        inl (known.in_err-open.field-0, known.in_err-open.is, known.end-state, refl)))""",
+              "": enter + """
+        inr (grind only known.in_ok-open.is, refl, (known.with_part.result,
+            grind only (known.fields.is, known.with_part.ensures.model), known.replace_top.ensures.model))))""",
+          })
+    paths(target, file, "close_field", "fn close_field" + signature, "FieldChange", "Leave", "leave_model",
+          ("-in_err-close", "-then-fields-le1"), args, recursive=True,
+          witnesses=("borrow-close.new", "close.result", "close.ensures.model"),
+          evidence={
+              "-in_err-close": "(inl (known.in_err-close.field-0, known.in_err-close.is, known.end-state, refl))",
+              "-then-fields-le1": """(inr (grind only known.in_ok-close.is, refl,
+        inl (grind only known.if-fields-le1.is,
+            (known.with_part.result, known.with_part.ensures.model, known.replace_top.ensures.model))))""",
+              "": """(inr (grind only known.in_ok-close.is, refl,
+        inr (grind only known.if-fields-le1.is, (known.with_part-2.result,
+            grind only (known.fields.is, known.with_part-2.ensures.model), known.replace_top-2.ensures.model))))""",
+          })
+
+
 def brackets(target):
     paths(target, "lexer", "closes_last_open", "fn closes_last_open(state: &Lexer, closing: u8) -> bool",
           "BracketMatch", "Match", "bracket_match", ("-then-depth-len",), ("state.now", "closing"))
@@ -2614,7 +2644,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "OneBatch", "BatchChoice", "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
-               "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "Colon", "Exclamation", "OperatorScan",
+               "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "Colon", "Exclamation", "OperatorScan",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
@@ -2774,6 +2804,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lex_exclamation(target)
     lex_colon(target)
     brackets(target)
+    field_changes(target)
     lex_operator(target)
     lex_token(target)
     lex_code(target)

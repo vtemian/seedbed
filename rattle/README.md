@@ -1297,6 +1297,13 @@ field count and part while preserving the original string opener.
 the end of the array leaves the entire lexer unchanged. The error
 from `unterminated` points to the opening byte.
 
+`linked/FieldChange.antt` connects `open_field` and `close_field` to
+the bracket stack. The fourth nested field fails before a brace is
+emitted. Bracket errors propagate with the state returned by the
+bracket operation. A successful close restores text at the outermost
+level or resumes the surrounding format specification, recording the
+depth after the pop.
+
 `linked/TextContext.antt` follows the native call to `top` and the
 conditional call to `outside_field`. Both implementations select code
 for an empty stack or a replacement field. Text, format specifications

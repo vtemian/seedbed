@@ -1576,6 +1576,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
                          port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
 
+    def test_nested_fields_propagate_bracket_errors_before_changing_context(self):
+        source = self.root / "src/lexer/interpolated_string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/interpolated_string.rt").read_text()
+        source.write_text(original)
+        native_model.field_changes(self.root)
+        proof = self.lib.read_text()
+        for name, operation, limit in (("open", "Enter", "ge3"), ("close", "Leave", "le1")):
+            self.assertIn(f"fieldchange.{operation} state.old state.new context result", source.read_text())
+            for suffix in ("", f"-in_err-{name}", f"-then-fields-{limit}"):
+                self.assertIn(f"{name}_field-returns{suffix}-clause-model known", proof)
+            self.assertIn(f"known.{name}.ensures.model", proof)
+        for number in ("", "-2"):
+            self.assertIn(f"known.with_part{number}.ensures.model", proof)
+            self.assertIn(f"known.replace_top{number}.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer/interpolated_string", original).split(),
+                         port_runtime.erase("lexer/interpolated_string", source.read_text()).split())
+
     def test_bracket_stack_tracks_expected_closers_and_both_failures(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
