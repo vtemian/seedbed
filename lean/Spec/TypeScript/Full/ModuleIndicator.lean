@@ -46,7 +46,8 @@ theorem explicitModule_importEquals (span : Span) (mods : Option (Initial.Items 
       (.optionalMany mods (.child name (.flag typed (.child target .nil)))) flags).explicitModule = true ↔
       (∃ ms, mods = some ms ∧ ∃ n ∈ ms.values, n.kind = .exportKeyword) ∨
         target.kind = .externalModuleReference := by
-  cases mods <;> simp [Node.explicitModule, hasExportModifier]
+  change (hasExportModifier mods || target.kind == .externalModuleReference) = true ↔ _
+  cases mods <;> simp [hasExportModifier]
 
 variable {src : Source} {explicit : Node → Bool} {statements : List Node} {node : Node}
 
