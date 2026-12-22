@@ -423,6 +423,7 @@ pub mod GenericDriver
 pub mod MethodDriver
 pub mod FunctionDriver
 pub mod BinaryDriver
+pub mod UnaryStartDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
