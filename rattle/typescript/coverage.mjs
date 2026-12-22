@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { agreement, growth, inventory, replay } from './rules.mjs'
+import { agreement, budgets, growth, inventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -51,6 +51,7 @@ if (counts[2] || counts[3]) throw Error('Every library function must be total')
 const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
 const goals = agreement()
+const limits = budgets(Object.values(goals).flat())
 const { steps, pending } = replay(Object.values(goals).flat())
 const forests = growth(Object.values(goals).flat())
 const rows = [
@@ -84,6 +85,16 @@ const report = [
   ...rows.map(([group, names]) => '| ' + group + ' | ' + names.length + ' |'),
   '| All | ' + rows.flatMap(([, names]) => names).length + ' |', '',
   ...rows.flatMap(([group, names]) => ['**' + group + '** — ' + (names.map(quote).join(', ') || 'None'), '']),
+  '## Sufficient depth for grammar calls', '',
+  'The [budget theorem](specs/ProductionBudget.antt) constructs a stable result for each',
+  'complete call from its stated entry conditions. Intermediate prefixes retain a given',
+  'ordinary derivation at larger limits. This inventory counts theorem cases. It separates',
+  'the two sequence modes, two annotation modes and four destructuring modes. Binary',
+  'success and failure are two cases of the same evaluation.', '',
+  '| Case | Count |', '| --- | ---: |',
+  '| Stable answer | ' + limits.answers.length + ' |',
+  '| Prefix replay | ' + limits.prefixes.length + ' |', '',
+  '**Prefix cases** — ' + limits.prefixes.map(quote).join(', '), '',
   '## Replay at larger depth budgets', '',
   'Each public [Lift](specs/Replay.antt) declaration below concerns one ordinary result',
   'and its child calls. The inventory reads signatures in registered replay modules.',

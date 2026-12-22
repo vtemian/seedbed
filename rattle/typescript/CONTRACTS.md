@@ -49,6 +49,21 @@ the proof terms. The two sequence modes count as one constructor.
 
 **Trivial conclusion** — None
 
+## Sufficient depth for grammar calls
+
+The [budget theorem](specs/ProductionBudget.antt) constructs a stable result for each
+complete call from its stated entry conditions. Intermediate prefixes retain a given
+ordinary derivation at larger limits. This inventory counts theorem cases. It separates
+the two sequence modes, two annotation modes and four destructuring modes. Binary
+success and failure are two cases of the same evaluation.
+
+| Case | Count |
+| --- | ---: |
+| Stable answer | 53 |
+| Prefix replay | 6 |
+
+**Prefix cases** — `seq false`, `destructure g.items`, `destructure (g.selected array)`, `cases`, `clause`, `prefix`
+
 ## Replay at larger depth budgets
 
 Each public [Lift](specs/Replay.antt) declaration below concerns one ordinary result

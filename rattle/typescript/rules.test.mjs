@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { agreement, growth, declared, inventory, replay } from './rules.mjs'
+import { agreement, budgets, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -87,6 +87,22 @@ test('the induction inventory requires every linked goal and step', () => {
   assert.throws(() => agreement(links, proof.replace('step (links.seq', 'step (links.extra')), /Unknown agreement/)
   assert.throws(() => agreement(links, proof.replace(/^step .*prefix.*$/m, '')), /Missing induction/)
   assert.throws(() => agreement(links, proof + 'step (links.prefix _ _) = f'), /Duplicate induction/)
+})
+
+test('budget sufficiency separates complete calls, prefix modes and missing proofs', () => {
+  const names = Object.values(agreement()).flat()
+  const source = readFileSync('specs/ProductionBudget.antt', 'utf8')
+  const scan = (text, lib = 'pub mod ProductionBudget') =>
+    budgets(names, path => path === 'specs/Lib.antt' ? lib : text)
+  const { answers, prefixes } = scan(source)
+  assert.ok(answers.includes('seq true') && answers.includes('destructure g.target'))
+  assert.ok(prefixes.includes('seq false') && prefixes.includes('destructure g.items'))
+  assert.throws(() => scan(source, ''), /Unregistered/)
+  assert.throws(() => scan(source.replace(/^complete .*annotation flag true.*$/m, '')), /Missing budget/)
+  assert.throws(() => scan(source.replace('Answer cap g.block a', '⊤')), /Review budget result/)
+  assert.throws(() => scan(source.replace('Prefix (g.seq false', 'Prefix (g.seq true')), /Review budget prefix/)
+  assert.throws(() => scan(source.replace('Sufficient (g.seq true', 'Sufficient (g.seq false')), /budget/)
+  assert.throws(() => scan(source + 'complete (g.prefix a b) = f'), /Unexpected budget proof/)
 })
 
 test('budget replay counts public steps separately from fixed-budget agreement', () => {

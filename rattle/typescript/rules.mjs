@@ -128,6 +128,47 @@ export function agreement(
   return groups
 }
 
+export function budgets(names, load = read) {
+  if (!/^pub mod ProductionBudget$/m.test(load('specs/Lib.antt'))) throw Error('Unregistered ProductionBudget')
+  const source = load('specs/ProductionBudget.antt').replace(/\n +/g, ' ')
+  if (!/^pub complete : \(goal : Goal\) → Sufficient goal$/m.test(source)) throw Error('Missing budget theorem')
+  const modes = {
+    seq: ['true', 'false'],
+    annotation: ['flag true', 'flag false'],
+    destructure: ['g.target', '(g.element array)', 'g.items', '(g.selected array)']
+  }
+  const prefixes = new Set(['seq false', 'destructure g.items', 'destructure (g.selected array)',
+    'cases', 'clause', 'prefix'])
+  const missing = new Set(names.flatMap(name => modes[name]?.map(m => name + ' ' + m) ?? [name]))
+  const clauses = new Set()
+  const result = { answers: [], prefixes: [] }
+  for (const line of source.split('\n')) {
+    if (!/^(Sufficient|complete) /.test(line)) continue
+    const match = /^(Sufficient|complete) (\(g\.([\w-]+) (.+?)\)) = (.+)$/.exec(line)
+    if (!match) throw Error('Review budget clause ' + line)
+    const [, kind, pattern, name, args, body] = match
+    if (kind === 'complete') {
+      if (!clauses.delete(pattern)) throw Error('Unexpected budget proof ' + pattern)
+      continue
+    }
+    const mode = modes[name]?.find(m => args.startsWith(m + ' '))
+    const key = mode ? name + ' ' + mode : name
+    if (!missing.delete(key)) throw Error('Unexpected budget pattern ' + pattern)
+    clauses.add(pattern)
+    if (prefixes.has(key)) {
+      if (body !== 'Prefix ' + pattern) throw Error('Review budget prefix ' + pattern)
+      result.prefixes.push(key)
+    } else {
+      if (!/(^| → )Start a → (Answer cap |.* × Stable cap )/.test(body)) {
+        throw Error('Review budget result ' + pattern)
+      }
+      result.answers.push(key)
+    }
+  }
+  if (missing.size || clauses.size) throw Error('Missing budget cases ' + [...missing, ...clauses].join(', '))
+  return result
+}
+
 export function replay(names, load = read) {
   const pending = new Set(names)
   const steps = new Map()
