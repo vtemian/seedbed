@@ -24,6 +24,8 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | directives | strict_names | control_flow | labels | loop_head | switch | throw
+  | variable_list | variable_binding | jsx_check | angle_check
   | terminator | automatic_semicolon | do_while_terminator | for_separator
   | literal
   | identifier_reference | binding_identifier | label_identifier | property_identifier | private_name
@@ -447,6 +449,26 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .directives => group 67 .both ["non_simple_parameter", "directive_statement"]
+  | .strict_names => group 67 .both
+    ["reserved", "contextual", "restricted", "with_statement", "delete_identifier",
+     "labelled_declaration"]
+  | .control_flow => group 67 .both
+    ["unbound_break", "unbound_continue", "cross_function", "return_outside", "static_return",
+     "setter_value"]
+  | .labels => group 67 .both ["duplicate", "break_target", "continue_target"]
+  | .loop_head => group 67 .both
+    ["multiple_declarations", "initializer", "annotation", "async_name", "await_context",
+     "static_await", "destructured_in"]
+  | .switch => group 67 .both ["duplicate_default"]
+  | .throw => group 67 .both ["line_break"]
+  | .variable_list => group 68 .both
+    ["empty", "trailing_comma", "resource_in", "ambient_resource", "case_resource"]
+  | .variable_binding => group 68 .both
+    ["missing_initializer", "destructuring", "resource_pattern", "definite_initializer",
+     "definite_type", "definite_context", "let_name"]
+  | .jsx_check => group 70 .tsx ["empty_attribute", "comma_expression"]
+  | .angle_check => group 70 .ts ["assertion", "arrow"]
   | .pragma => group 59 .both ["reference", "amd_module", "amd_dependency"]
   | .reference_directive => group 59 .both ["no_default_lib", "types", "lib", "path", "invalid"]
   | .amd_directive => group 59 .both ["module", "dependency"]

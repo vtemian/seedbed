@@ -100,7 +100,9 @@ abbrev resultKind : Rule → ResultKind
   | .type_arguments_in_expression | .jsdoc_parameters | .index_parameters => .delimited
   | .optional_suffix => .access
   | .optional_chain => .chain
-  | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check => .check
+  | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check
+  | .directives | .strict_names | .control_flow | .labels | .loop_head | .switch | .throw
+  | .variable_list | .variable_binding | .jsx_check | .angle_check => .check
   | .pragma | .reference_directive | .amd_directive
   | .external_module_indicator | .reparse_module | .source_file => .file
   | .source_character | .utf8_sequence | .conflict_marker
