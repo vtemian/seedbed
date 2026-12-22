@@ -814,6 +814,15 @@ same branch, then checks the exact answer and unchanged parser state.
 An `Unknown` entry runs a new parse or starts the growth loop.
 The growth proof below covers that case for `DottedName` and `Attr`.
 
+`linked/ColdMemo.antt` covers an `Unknown` entry for `SimpleStmt`
+when `SimpleKeyword.Covered` holds. An initial table satisfies the
+lookup condition at every position. The proof follows the native
+dispatch into `simple_stmt_raw`. An error returns the child's state
+immediately. A match or miss passes through `remember`. Both paths
+compare the entire final state with the extracted result. For `pass`,
+the proof retains the node append and the subsequent memo write as
+separate steps so callers can recover the node's range and ID.
+
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening

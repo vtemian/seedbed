@@ -1,0 +1,84 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Proofs.Parser.Memoised use memoized-eq_def
+from ml.Proofs.Parser.SimpleStmt use simple_stmt_dispatch_eq
+from ml.SeedbedPython.FunsPart001 use remember
+from ml.SeedbedPython.FunsPart024 use memo_dispatch, memoized
+from ml.SeedbedPython.Types use Memoized-simple_stmt-con as simple, Memo-unknown-con as unknown,
+    seedbed_python-parser-Memo-coded as memo_code
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Cached use select
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Rule
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dotted use empty
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordOrder use OnPass
+from Rattle.seedbed_python.specs.Memo use Reads, Writes, recorded, Initial, initial_reads_unknown
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Remember use Remember
+from Rattle.seedbed_python.specs.SimpleKeyword use Raw, Covered
+from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
+from RattleGenerated.Prelude use Ok, Option, List
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Cold : Parser → ℕ → Tag → Type 0
+Cold old i name = (e : rt.parser-Memo) → Reads old.memo i name e → e ≡ rt.Unknown
+
+pub initial : (old : Parser) (n i : ℕ) (name : Tag) → Initial n old.memo → Cold old i name
+initial old n i name start e = initial_reads_unknown n old.memo i name e start
+
+abbrev pub run : Rule
+run src s p d = memoized src s p d simple
+
+abbrev dispatch : Rule
+dispatch src s p d = memo_dispatch src s p d simple
+
+abbrev pub Dispatch : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Dispatch xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Covered old i d →
+    Exact dispatch xs old new i d r × OnPass old new i d r
+
+pub cold_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep) →
+    (name ≡ rt.parser-Memoized.SimpleStmt → Raw xs old new i d r) → Dispatch xs old new i d name r
+cold_dispatch xs old new i d name r h tag covered =
+    let raw = h tag covered in
+    ((λ src s p depth bytes same pos budget.
+        let a = raw.0 src s p depth bytes same pos budget in
+        (a.0, simple_stmt_dispatch_eq src s p depth ∙ a.1, a.2)), raw.1)
+
+abbrev Saved : Parser → Parser → ℕ → Tag → NativeStep → Option Hit → Type 0
+Saved mid new i name r v =
+    Remember mid new i name v r × (r ≡ Ok v) × Writes mid new i name (recorded v)
+
+abbrev pub Effect : Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Effect old new i d name r = (mid : Parser) × (v : NativeStep) × OnPass old mid i d v ×
+    Passed (Saved mid new i name r) r new mid v
+
+abbrev pub Fresh : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Fresh xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Cold old i name → Covered old i d →
+    Exact run xs old new i d r × Effect old new i d name r
+
+pub cold_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e → Reads old.memo i name e →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+      Passed (Saved mid new i name r) r new mid v) → Fresh xs old new i d name r
+cold_model xs old new i d name r e read observed h tag cold covered =
+    let fresh = cold e observed in
+    let a = h fresh in
+    let b = a.2 tag covered in
+    ((λ src s p depth bytes same pos budget.
+        let item = read s p simple same pos tag in
+        let init = item.1 ∙ ap (returned ⦃cα = memo_code⦄) (empty item.0 (sym item.2 ∙ fresh)) in
+        let op = dispatch src s p depth in
+        let start = memoized-eq_def src s p depth simple ∙ advance memo_code (state_code step_code) _
+            unknown (select s (attempt match_code match_code (λ v t. remember t p simple v) op)) init in
+        let child = b.0 src s p depth bytes same pos budget in
+        let done = chain match_code match_code (λ v t. remember t p simple v) hit hit a.0 new r
+            (Saved a.0 new i name r) op a.1 child a.3 (λ v t state saved. saved.0 t p simple v state pos tag refl) in
+        (done.0, start ∙ done.1, done.2)), (a.0, a.1, b.1, a.3))

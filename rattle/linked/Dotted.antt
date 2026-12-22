@@ -127,7 +127,7 @@ round_model xs old new i d name r h src s p depth _ attribute bytes st pos budge
 abbrev pub Left : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
 Left xs old new i d name r = cached.Left xs old new i d name r × Model left_recursive xs old new i d name r
 
-empty : (m : Memo) → entry m ≡ rt.Unknown → m ≡ unknown
+pub empty : (m : Memo) → entry m ≡ rt.Unknown → m ≡ unknown
 empty unknown h = refl
 empty Memo-no_match-con h = absurd (grind only h)
 empty (Memo-matched-con _ _) h = absurd (grind only h)

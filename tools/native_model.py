@@ -185,7 +185,8 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False, result="result"):
+def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False,
+                 result="result", label="model"):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -213,14 +214,15 @@ def ensure_model(target, file, signature, specs, model, args, *, owner=None, rec
     marker = "    total_if {" if recursive else "{\n"
     index = text.index("\n" + indent + marker, text.index(anchor))
     params = args if unit else (*args, result)
-    clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(params)} }}"
+    clause = f"\n{indent}    ensures {label} {{ {alias}.{model} {' '.join(params)} }}"
     source.write_text(text[:index] + clause + text[index:])
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
           reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None, proof_module=None,
-          result="result"):
-    ensure_model(target, file, signature, specs, model, args, owner=owner, recursive=recursive, unit=unit, result=result)
+          result="result", label="model"):
+    ensure_model(target, file, signature, specs, model, args, owner=owner, recursive=recursive, unit=unit,
+                 result=result, label=label)
     if owner:
         function = f"impl-{owner}-{function}"
     module = f"Rattle.seedbed_python.specs.{proof_module or specs}"
@@ -233,7 +235,7 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     facts = " ".join(f"known.{w}" for w in witnesses)
     for branch in (*branches, ""):
         returns = f"{file.replace('/', '-')}-{function}-returns{branch}"
-        goal = f"{returns}-clause-model"
+        goal = f"{returns}-clause-{label}"
         term = evidence[branch] if isinstance(evidence, dict) else evidence
         last = f"({returns} known)" if reuse else term or "(grind default_tactic)"
         arguments = f"{facts} {last}" if facts else last
@@ -320,6 +322,22 @@ def cached_calls(target):
           ("-in_err-found",), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"))
 
 
+def cold_calls(target):
+    evidence = {
+        "-in_err-found": """(λ fresh. (known.borrow-memo_dispatch.new, Err known.in_err-found.field-0,
+          grind only (known.in_err-found.is, known.memo_dispatch-found.ensures.fresh), grind default_tactic))""",
+        "": """(λ fresh. elim known.after-match-memo_get.branch [
+          | inl way ↦ (way.borrow-memo_dispatch.new, Ok way.in_ok-found.field-0,
+              grind only (way.in_ok-found.is, way.memo_dispatch-found.ensures.fresh),
+              grind only (way.value-is, way.remember.ensures))
+          | inr way ↦ absurd (grind only (fresh, way.after-match-memo_get-2.branch))
+        ])""",
+    }
+    paths(target, "parser", "memoized", memo_signature("memoized"), "ColdMemo", "Fresh", "cold_model",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="fresh", evidence=evidence,
+          witnesses=("memo_get.result", "memo_get.ensures.model", "memo_get.ensures.value"))
+
+
 def growth_loop(target):
     ensure_model(target, "parser", memo_signature("grow"), "Growth", "Grow", MEMO_ARGS, recursive=True)
     module = "Rattle.seedbed_python.specs.Growth"
@@ -374,6 +392,16 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def dispatch_proof(arms, rule, child):
+    cases = []
+    for arm in arms:
+        if f"Memoized::{rule}" in arm:
+            cases.append(f"grind only (way.value-is, way.{child}.ensures.model)")
+        else:
+            cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
+    return f"λ tag. {native_rules.branches(cases, 'rule')}"
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -392,13 +420,11 @@ def dotted_names(target):
         proofs = []
         for rule, raw in (("DottedName", "dotted_name_raw"), ("Attr", "attr_raw")):
             child = "memo_dispatch" if fn == "first_round" else raw
-            cases = []
-            for arm in arms:
-                if f"Memoized::{rule}" in arm:
-                    cases.append(f"grind only (way.value-is, way.{child}.ensures.model)")
-                else:
-                    cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
-            proofs.append(f"λ tag. {native_rules.branches(cases, 'rule')}")
+            proofs.append(dispatch_proof(arms, rule, child))
+        if fn == "memo_dispatch":
+            simple = dispatch_proof(arms, "SimpleStmt", "simple_stmt_raw")
+            paths(target, "parser", fn, signature, "ColdMemo", "Dispatch", "cold_dispatch", (), MEMO_ARGS,
+                  recursive=True, label="fresh", evidence=f"({simple})")
         paths(target, "parser", fn, signature, "Growth", model, f"{model.lower()}_model", (), MEMO_ARGS,
               recursive=True, proof_module="Dotted", evidence=f"({', '.join(proofs)})")
     tail = {
@@ -1957,7 +1983,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
+               "Dotted", "ColdMemo", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
     for module in modules:
@@ -1974,6 +2000,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     memo_access(target)
     cached_calls(target)
     dotted_names(target)
+    cold_calls(target)
     attributes(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",

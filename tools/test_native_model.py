@@ -149,6 +149,27 @@ class ImplementationLinks(unittest.TestCase):
                    "left_recursive", "grow", "memo_get"):
             self.assertIn(f".{fn}.ensures.model", proof)
 
+    def test_cold_simple_statement_records_the_dispatch_and_only_saves_on_success(self):
+        for file in ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt"):
+            (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
+        native_model.cached_calls(self.root)
+        native_model.dotted_names(self.root)
+        native_model.cold_calls(self.root)
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        linked = (self.root / "src/parser.rt").read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+        for model in ("Dispatch", "Fresh"):
+            self.assertIn(f"ensures fresh {{ coldmemo.{model} source.now state.old state.new pos budget rule result }}",
+                          linked)
+        proof = self.lib.read_text()
+        self.assertIn("way.simple_stmt_raw.ensures.model", proof)
+        for suffix in ("-in_err-found", ""):
+            clause = f"parser-memoized-returns{suffix}-clause-fresh known = cold_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.memo_get.ensures.model known.memo_get.ensures.value", body)
+            self.assertIn("memo_dispatch-found.ensures.fresh", body)
+            self.assertEqual("way.remember.ensures" in body, suffix == "")
+
     def test_attributes_use_cached_recursion_and_only_read_a_name_after_a_dot(self):
         source = self.root / "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()
