@@ -91,6 +91,8 @@ pub mod LoopRules
 pub mod Loops
 pub mod ArrowRules
 pub mod Arrows
+pub mod AssignmentForms
+pub mod AssignmentRules
 pub mod Assignments
 pub mod Links
 pub mod AtomStart
@@ -233,4 +235,5 @@ pub mod ChoiceReplay
 pub mod DerivationReplay
 pub mod StatementReplay
 pub mod FlowReplay
+pub mod AssignmentReplay
 pub mod Induction

@@ -1,3 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use Body, Declined, Assignment
 pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ControlCalls, ProtectedCalls, HandledCalls, HandlerCalls, CasesCalls
 pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ClauseCalls, IterationCalls, SelectionCalls
 pub from Rattle.seedbed_typescript.specs.StatementSteps 256 use Evaluation, Required, Prefix, Block
@@ -212,41 +213,6 @@ Local (statement file a b r) = forms.Outcome file a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch file (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
-
-abbrev pub Body : {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
-    assign.Derive (assign.arrow m async) a b r → Goal → Type 0
-Body (assign.forbidden _ _) _ = ⊥
-Body (assign.block {a} {x} {async} {r} _ _ _) g =
-    g ≡ block (record (assign.context async a) { no_in = false }) x r
-Body (assign.expression {a} {x} {async} {r} _ _ _ _) g =
-    g ≡ operand (assign.context async a) x r
-
-abbrev Declined : Parser → Calls → Calls
-Declined a calls = both (one (arrow-probe (enter a) (enter a) (Ok None))) calls
-
-abbrev pub Assignment : {a b : Parser} {r : Step} →
-    assign.Derive assign.assignment a b r → Calls
-Assignment (assign.depth _ _) = empty
-Assignment (assign.bare-yield _ _ _) = empty
-Assignment (assign.yielded {q} {x} {r} _ _ _ _ _) = one (operand q x r)
-Assignment (assign.probe-error {a} {b} {e} _ _) = one (arrow-probe (enter a) b (Err e))
-Assignment (assign.lambda {a} {q} {b} {async} {r} _ _ _) =
-    both (one (arrow-probe (enter a) q (Ok (Some async)))) (one (arrow (mark a) async q (forms.child b r) r))
-Assignment (assign.infix-error {a} {b} {e} _ _) =
-    Declined a (one (rejected-infix 1 (enter a) b e))
-Assignment (assign.plain {a} {p} _ _ _ _) =
-    Declined a (one (precedence 1 (enter a) p))
-Assignment (assign.invalid {a} {p} _ _ _ _) =
-    Declined a (one (precedence 1 (enter a) p))
-Assignment (assign.assign {a} {p} {q} {x} {r} _ _ _ _ _ _) =
-    Declined a (both (one (precedence 1 (enter a) p)) (one (operand q x r)))
-Assignment (assign.true-error {a} {p} {q} {b} {e} _ _) =
-    Declined a (both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) b (Err e))))
-Assignment (assign.missing-colon {a} {p} {q} {x} _ _ _ _) =
-    Declined a (both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) x (Ok tt))))
-Assignment (assign.conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
-    Declined a (both (one (precedence 1 (enter a) p))
-            (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r))))
 
 abbrev pub MethodCalls : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
     methods.Method m k async gen obj exported a b r → Calls

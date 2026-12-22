@@ -732,6 +732,11 @@ switches, cases and individual clauses to their child goals. These proofs use
 the same transported statement derivation. Dropping the final block from the
 `finally` path failed verification.
 
+[AssignmentReplay](specs/AssignmentReplay.antt) transports yields, arrow
+probes, assignment targets, both arms of conditionals and the expression or
+block body of an arrow. Omitting the true arm of a conditional from the
+required calls failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening
