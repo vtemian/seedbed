@@ -486,6 +486,7 @@ pub mod DocFunctionDriver
 pub mod ReferenceSourceDriver
 pub mod ReferenceDriver
 pub mod NamedDriver
+pub mod TypeGroupDriver
 pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
