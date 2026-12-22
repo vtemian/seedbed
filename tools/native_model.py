@@ -825,6 +825,19 @@ def number_groups(target):
           "NumberGroups", "Scan", "scan_groups_model", ("-then-not-in_radix",), args)
 
 
+def number_words(target):
+    word = "(source: &[u8], pos: usize, word: &[u8]) -> bool"
+    args = ("source.now", "pos", "word.now")
+    paths(target, "lexer/number", "starts_with", "fn starts_with" + word, "NumberWords", "Starts", "starts_with_model",
+          ("-then-sub-len", "-then-source-word"), args)
+    paths(target, "lexer/number", "word_at", "fn word_at" + word, "NumberWords", "At", "word_at_model",
+          ("-then-not-starts_with",), args)
+    paths(target, "lexer/number", "keyword_follows", "fn keyword_follows(source: &[u8], pos: usize) -> bool",
+          "NumberWords", "Follows", "follows_model", (), ("source.now", "pos"))
+    paths(target, "lexer/number", "end_of_number", "fn end_of_number(source: &[u8], end: usize) -> Result<usize, LexError>",
+          "NumberWords", "End", "end_of_number_model", (), ("source.now", "end"))
+
+
 def xid_selection(target):
     for role in ("start", "continue"):
         function = f"xid_{role}"
@@ -2402,7 +2415,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "OperatorScan", "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
@@ -2519,6 +2532,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_check.checked_pass(target, paths)
     byte_tests(target)
     number_groups(target)
+    number_words(target)
     native_bytes.attach(target, paths)
     native_bytes.operators(target, paths)
     utf8_bytes(target)

@@ -390,6 +390,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("slash_no_default_then-found.ensures.model model.seedbed_python-parser-lambda-Follow-comma-con", last)
         self.assertIn("slash_no_default_then.ensures.model model.Follow-colon-con", last)
 
+    def test_number_boundaries_check_word_and_prefix_exits_separately(self):
+        source = self.root / "src/lexer/number.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/number.rt").read_text()
+        source.write_text(original)
+        native_model.number_words(self.root)
+        linked = source.read_text()
+        proof = self.lib.read_text()
+        for name, contract, args, suffixes in (
+            ("starts_with", "Starts", "pos word.now", ("-then-sub-len", "-then-source-word")),
+            ("word_at", "At", "pos word.now", ("-then-not-starts_with",)),
+            ("keyword_follows", "Follows", "pos", ()),
+            ("end_of_number", "End", "end", ()),
+        ):
+            self.assertIn(f"ensures model {{ numberwords.{contract} source.now {args} result }}", linked)
+            for suffix in (*suffixes, ""):
+                self.assertIn(f"lexer-number-{name}-returns{suffix}-clause-model known =", proof)
+        self.assertIn("numbers.Delimiter source.now end ⊎ numbers.Keyword source.now end", linked)
+        self.assertEqual(port_runtime.erase("lexer/number", original).split(),
+                         port_runtime.erase("lexer/number", linked).split())
+
     def test_grouped_digits_cover_each_radix_and_the_failed_separator(self):
         source = self.root / "src/lexer/number.rt"
         source.parent.mkdir()

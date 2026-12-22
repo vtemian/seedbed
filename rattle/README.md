@@ -927,6 +927,12 @@ position through EOF. An underscore extends a group only when the
 next byte is a digit in that base. Otherwise both versions of
 `scan_groups` report `UnexpectedByte` at the underscore.
 
+`linked/NumberWords.antt` checks the four calls that decide whether a
+number may end at a given offset through EOF. The prefixes `if`, `in`
+and `is` suffice on their own. The words `and`, `else`, `for`, `not`
+and `or` also need a boundary. For example, `1ifx` may end before
+`ifx`, while `1andx` reports `UnexpectedByte` at byte one.
+
 `linked/ByteCases.antt` handles functions with a single byte input by
 checking the extracted computation directly. For each of the 256 byte
 values, `tools/native_bytes.py` supplies a candidate result. AnTT checks
