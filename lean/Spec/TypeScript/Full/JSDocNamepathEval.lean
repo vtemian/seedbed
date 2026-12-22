@@ -13,6 +13,10 @@ theorem jsdocModule_hit (strict : ctx.flags.typeProbe = false)
     scan src pos .normal ctx.mode = .ok kw ∧ kw.kind = .kwModule ∧ kw.flags = .plain ∧
       stop = pos ∧ tr = {} := by
   obtain ⟨hg, hv⟩ := eval_validate_hit.mp hit
+  have plain : kw.flags = .plain := by
+    cases he : kw.flags with
+    | mk fixed braced =>
+      cases fixed <;> cases braced <;> simp [he, strict] at hv <;> rfl
   rw [eval] at hg
   split at hg
   · contradiction
@@ -21,10 +25,7 @@ theorem jsdocModule_hit (strict : ctx.flags.typeProbe = false)
     next hk =>
       cases hg
       obtain ⟨hs, rfl, rfl⟩ := peek_hit_iff.mp hu
-      refine ⟨hs, by simpa using hk, ?_, rfl, rfl⟩
-      cases he : u.flags with
-      | mk fixed braced =>
-        cases fixed <;> cases braced <;> simp [he, strict] at hv <;> rfl
+      exact ⟨hs, by simpa using hk, plain, rfl, rfl⟩
     · contradiction
 
 theorem jsdocPathBoundary_result :
@@ -59,12 +60,20 @@ private theorem jsdocPathSuffix_hit {tail : Option Unit}
     rw [jsdocPathBoundary_result] at hb
     split at hb
     · contradiction
-    next next hs =>
+    next token hs =>
       split at hb
       next hl =>
         cases hb
-        exact ⟨by simpa [Derivation.append] using hh, fun _ => ⟨next, hs, hl⟩⟩
+        exact ⟨by simpa [Derivation.append] using hh, fun _ => ⟨token, hs, hl⟩⟩
       · contradiction
+
+private theorem jsdocPathToken_hit
+    (hit : eval (owner := .jsdoc_namepath_type) src call ctx pos (.tok .jsdocNamepath .jsdocNamepath) =
+      .hit t stop tr) :
+    scan src pos .jsdocNamepath ctx.mode = .ok t ∧ t.kind = .jsdocNamepath ∧
+      stop = t.span.stop ∧ tr = { tokens := [t] } := by
+  rw [eval] at hit
+  split at hit <;> grind
 
 theorem jsdocNamepathType_hit {value : Node} (strict : ctx.flags.typeProbe = false)
     (hit : eval src call ctx pos jsdocNamepathType = .hit value stop tr) :
@@ -79,14 +88,7 @@ theorem jsdocNamepathType_hit {value : Node} (strict : ctx.flags.typeProbe = fal
   obtain ⟨hh, boundary⟩ := jsdocPathSuffix_hit hp
   obtain ⟨_, _, _, hk, ht, rfl⟩ := eval_seq_hit.mp hh
   obtain ⟨hs, kind, plain, rfl, rfl⟩ := jsdocModule_hit strict hk
-  rw [eval] at ht
-  split at ht
-  · contradiction
-  next path hp =>
-    split at ht
-    next h =>
-      cases ht
-      exact ⟨kw, path, hs, kind, plain, hp, h.1, (scan_valid hp).2.1, rfl, boundary, rfl, rfl, rfl⟩
-    · contradiction
+  obtain ⟨hts, htk, rfl, rfl⟩ := jsdocPathToken_hit ht
+  exact ⟨kw, t, hs, kind, plain, hts, htk, (scan_valid hts).2.1, rfl, boundary, rfl, rfl, rfl⟩
 
 end Spec.TypeScript.Full

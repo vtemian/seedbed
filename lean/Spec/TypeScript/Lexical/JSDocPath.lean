@@ -59,10 +59,10 @@ theorem jsdocPathStep_valid (h : jsdocPathStep src pos state = .ok (some (next, 
     exact PathName.unit_valid he
   · split at h
     · contradiction
-    · contradiction
+    · cases h
     next value q hs =>
       split at h
-      · contradiction
+      · cases h
       · cases h
         obtain ⟨hl, hh, _⟩ := sourceCharacter_bounds hs
         exact ⟨hl, hh⟩
@@ -129,13 +129,15 @@ theorem jsdocPathRun_valid (hp : pos ≤ src.length) (h : jsdocPathRun src pos s
   obtain ⟨s, hs, he⟩ := jsdocPathRun_ok.mp h
   refine ⟨(hs.bounds hp).1, (hs.bounds hp).2, ?_⟩
   unfold jsdocPathStep at he
-  split at he <;> try contradiction
+  split at he
+  · contradiction
+  · cases he
   split at he
   · contradiction
   next hf => exact .inl hf
   next v q hv =>
     split at he
     next hm => exact .inr ⟨v, q, hv, by simpa [jsdocPathStop, or_assoc] using hm⟩
-    · contradiction
+    · cases he
 
 end Spec.TypeScript
