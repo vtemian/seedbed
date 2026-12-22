@@ -60,6 +60,7 @@ compareRows(rows)
 if (!process.env.ONLY) {
   await import('./probe_number_keys.mjs')
   await import('./probe_regex_properties.mjs')
+  await import('./probe_regex_patterns.mjs')
   await import('./probe_syntax.mjs')
 }
 console.log(`Compared Rust, Lean and TypeScript on ${count} check fixtures and ${files.length - count} suppression probes`)
