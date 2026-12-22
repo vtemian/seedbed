@@ -2338,6 +2338,14 @@ a greater-than operator. Extending an equals suffix by two bytes instead
 of one broke the rescan bound. These lemmas still need to be propagated
 through the recursive grammar.
 
+For ordinary lookahead, the invariant records a scan from the preceding
+end. The `agree` lemma identifies its kind and both offsets with any
+independent scan at that byte. The exception list covers all kinds a split
+opening angle or rescanned closing angle can produce, including the
+unknown kind for a mismatched input byte. Every kind above EOF has positive width.
+Consuming one strictly increases the preceding end. These properties
+apply to successful steps with a valid starting cursor.
+
 [Tracking](specs/Tracking.antt) pairs the rows with a cursor at each
 boundary. [Transitions](specs/Transitions.antt) proves the same primitives
 for two obligations. The first is forest growth, and the second adds
