@@ -106,13 +106,12 @@ Output xs old new r v = ReadsBlanks xs old.pos v × Ending xs old new r v
 
 ending : (xs : List ℕ) (old new : State) (r : checked.Native) (src : Bytes) (s : model.Lexer)
     (v : Returned Count model.LexError) → xs ≡ source src → old ≡ project.lexer-Lexer s →
-    Ready xs old.pos old.context_levels →
     Output xs old new r (blanks.view v) → answer (check index_code s (tail src s) v) new r
 unfolding trivia.Token
-ending xs old new r src s (failure e) same state ready h =
+ending xs old new r src s (failure e) same state h =
     exact code view _ (r, new) ((failure e, s), reject index_code s (tail src s) e,
         λ j. (h.1.1 j, (h.1.0 ∙ state) j))
-ending xs old new r src s (success i) same state ready h =
+ending xs old new r src s (success i) same state h =
     let x = count i in
     let y = count (end src) in
     let len = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
@@ -124,8 +123,7 @@ ending xs old new r src s (success i) same state ready h =
       | inl more ↦
           let eq = first ∙ ite-eq_left (Nat-Ltᵖ x y) (Nat-dec_lt x y) (to_lt x y (grind only (more.0, len)))
               Op c (lex_token src t) (returned ⦃cα = code⦄ (success Unit-unit, t)) in
-          let b = ready x h.0 more.0 in
-          λ z path. more.1.0 b.0 b.1 b.2 src t same at z (sym eq ∙ path)
+          λ z path. more.1.0 src t same at z (sym eq ∙ path)
       | inr stop ↦
           let eq = first ∙ ite-eq_right (Nat-Ltᵖ x y) (Nat-dec_lt x y)
               (λ p. absurd (grind only (stop.0, len, from_lt x y p)))
@@ -137,13 +135,13 @@ abbrev Remainder : List ℕ → State → State → checked.Native → Type 0
 Remainder xs old new r = (v : blanks.Native) × blanks.Scan xs old.pos v × Output xs old new r v
 
 resume : (xs : List ℕ) (old new : State) (r : checked.Native) (src : Bytes) (s : model.Lexer) →
-    xs ≡ source src → old ≡ project.lexer-Lexer s → Ready xs old.pos old.context_levels →
+    xs ≡ source src → old ≡ project.lexer-Lexer s →
     Remainder xs old new r → answer (rest src s) new r
 unfolding blanks.Scan
-resume xs old new r src s same state ready h =
+resume xs old new r src s same state h =
     let a = h.1 src s.pos same (ap (λ (w : State). w.pos) state) in
     let eq = advance (result_code index_code) code (scan_blanks src s.pos) a.0 (check index_code s (tail src s)) a.1 in
-    let b = ending xs old new r src s a.0 same state ready (subst (Output xs old new r) a.2 h.2) in
+    let b = ending xs old new r src s a.0 same state (subst (Output xs old new r) a.2 h.2) in
     λ z path. b z (sym eq ∙ path)
 
 abbrev after : Bytes → Pair → Op
@@ -178,12 +176,12 @@ Cases xs old new r =
     ((mid : State) × Prefix xs old mid × Remainder xs (clear mid) new r)
 
 unfoldable pub Lex : List ℕ → State → State → checked.Native → Type 0
-Lex xs old new r = Fits old → Covered xs old → (src : Bytes) (s : model.Lexer) →
+Lex xs old new r = Fits old → (src : Bytes) (s : model.Lexer) →
     xs ≡ source src → old ≡ project.lexer-Lexer s → answer (lex_code src s) new r
 
 compare : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Lex xs old new r
 unfolding Lex start.Lex
-compare xs old new r h fits ready src s same state z path =
+compare xs old new r h fits src s same state z path =
     let a = before src s in
     let b = rest src (reset s) in
     let eq : lex_code src s ≡ cond (active old) a b = choose src s s.at_line_start refl ∙
@@ -201,7 +199,6 @@ compare xs old new r h fits ready src s same state z path =
           (λ i. ((bad.3 ∙ ap Err e.2) i, (hit i).1)) ∙ ap view out
       | inr good ↦
           let mid = good.0 in
-          let can = ready mid good.1 in
           elim good.1 [
             | inl run ↦
                 let q = enter run.0 in
@@ -209,10 +206,10 @@ compare xs old new r h fits ready src s same state z path =
                 let u = passed q.0.0 (λ i. (hit i).0) in
                 let k : PUnit {0} → Op = λ _. rest src (reset q.0.1) in
                 let next = ap (check (PUnit-coded {0}) q.0.1 k) u.1 ∙ proceed (PUnit-coded {0}) q.0.1 k u.0 in
-                resume xs (clear mid) new r src (reset q.0.1) same (λ j. clear (hit j).1) can good.2 z (sym next ∙ q.2)
+                resume xs (clear mid) new r src (reset q.0.1) same (λ j. clear (hit j).1) good.2 z (sym next ∙ q.2)
             | inr skip ↦
                 let p = eq ∙ ap (λ t. cond t a b) skip.0 in
-                resume xs (clear mid) new r src (reset s) same (ap clear (skip.1 ∙ state)) can good.2 z (sym p ∙ path)
+                resume xs (clear mid) new r src (reset s) same (ap clear (skip.1 ∙ state)) good.2 z (sym p ∙ path)
           ]
     ]
 

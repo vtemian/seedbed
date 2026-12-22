@@ -1025,6 +1025,14 @@ for every byte. An interpolation passes the mode and raw flag to
 proof that a successful scan emits one token of the chosen kind and
 a failed scan preserves the state and error.
 
+`linked/Trivia.antt` compares `lex_token` for every first byte in
+every string context. A bare quote passes a zero prefix. For a
+prefix letter, `linked/AsciiName.antt` passes the accumulated flags
+and quote offset from `scan_prefix` or resumes the identifier scan.
+`lex_code` uses that agreement after indentation and blanks. Only
+the separate proof that the context stack stays unchanged needs a
+restriction on the next token.
+
 `linked/Dispatch.antt` separates the first byte read in the extracted
 `lex_token` from the code that handles the byte. The generated
 `DispatchTable` proof checks the selected computation for all 256

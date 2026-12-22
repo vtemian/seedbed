@@ -64,7 +64,7 @@ lex_step_model xs old new r v text h =
         let route = absent a.0 (sym ready.0 ∙ a.1) in
         elim h [
           | inl other ↦ absurd (grind only (other.1, text.0, ready.0))
-          | inr run ↦ run.1.0 fits ready.1 src s same state z (sym (ap (select src s) route) ∙ a.3)
+          | inr run ↦ run.1.0 fits src s same state z (sym (ap (select src s) route) ∙ a.3)
         ]), (λ plain. elim h [
           | inl other ↦ absurd (grind only (other.1, text.0, plain))
           | inr run ↦ run.1.1

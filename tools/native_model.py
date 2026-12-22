@@ -2686,8 +2686,12 @@ def lex_token(target):
     branches = tuple(evidence)
     evidence["-then-is_quote"] = """(inr (inr (grind only known.in_default.is,
         grind only known.after-if-byte-ge97.branch,
-        λ _ plain. absurd (plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value
-            (grind only (known.byte_at.ensures.value, known.is_quote.ensures.value, known.if-is_quote.is))))))"""
+        λ _. inr ((λ plain. plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value
+            (grind only (known.byte_at.ensures.value, known.is_quote.ensures.value, known.if-is_quote.is))),
+            known.prefix_letter.result, known.prefix_letter.ensures.model,
+            (known.if-prefix_letter-ne0.is, known.scan_prefix-quote_at.result, known.scan_prefix-quote_at.ensures.model,
+             known.byte_at.result, known.byte_at.ensures.model, grind only (known.is_quote.ensures.model, known.if-is_quote.is)),
+            known.lex_quoted-then-is_quote.ensures.model))))"""
     evidence["-in_err-end-2"] = """(inr (inr (grind only known.in_default.is, λ _.
         (grind only (known.starts_name.ensures.model, known.if-starts_name.is),
          known.lex_name-end.result, known.lex_name-end.ensures.model,
@@ -2700,7 +2704,7 @@ def lex_token(target):
             | inr other ↦ elim other [
                 | inl line ↦ inr (inl (grind only line.in_10.is, refl, line.lex_newline.ensures.model))
                 | inr names ↦ inr (inr (elim names [
-                    | inl word ↦ (grind only word.in_default.is, grind only word.after-if-byte-ge97.branch, λ _ _.
+                    | inl word ↦ (grind only word.in_default.is, grind only word.after-if-byte-ge97.branch, λ _. inl
                         (word.prefix_letter.result, word.prefix_letter.ensures.model,
                          elim word.if-prefix_letter-ne0.branch [
                            | inl scan ↦ inr (scan.if-prefix_letter-ne0.is, scan.scan_prefix-quote_at.result,
@@ -2741,7 +2745,9 @@ def lex_token(target):
           | inr rest ↦ absurd (grind only (first, rest))
         ]""",
     }
-    evidence = {k: f"({operators.get(k, 'grind default_tactic')}) ({numbers.get(k, 'grind default_tactic')}) {v}"
+    quotes = {"-in_34": "λ _. known.lex_quoted.ensures.model", "": "grind only known.after-if-byte-ge48.branch"}
+    evidence = {k: f"({operators.get(k, 'grind default_tactic')}) ({numbers.get(k, 'grind default_tactic')}) "
+                   f"({quotes.get(k, 'grind default_tactic')}) {v}"
                 for k, v in evidence.items()}
     paths(target, "lexer", "lex_token", "fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
           "Trivia", "Checked", "token_model", branches, ("source.now", "state.old", "state.new"),

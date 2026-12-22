@@ -2299,7 +2299,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
-    def test_token_dispatch_links_trivia_names_numbers_and_ordinary_operators(self):
+    def test_token_dispatch_links_trivia_names_numbers_quotes_and_operators(self):
         lexer = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
         lexer.write_text(original)
@@ -2330,6 +2330,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("name.keyword-then-starts_name.ensures.model", proof)
         self.assertIn("name.emit-then-starts_name.ensures.model", proof)
         self.assertIn("plain known.scan_prefix-quote_at.result known.scan_prefix-quote_at.ensures.value", proof)
+        self.assertIn("known.lex_quoted.ensures.model", proof)
+        self.assertIn("known.lex_quoted-then-is_quote.ensures.model", proof)
+        self.assertIn("known.scan_prefix-quote_at.ensures.model", proof)
+        self.assertIn("known.is_quote.ensures.model", proof)
         self.assertIn("word.prefix_letter.ensures.model", proof)
         self.assertIn("scan.scan_prefix-quote_at.ensures.model", proof)
         self.assertIn("scan.byte_at.ensures.model", proof)
