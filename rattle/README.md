@@ -2051,6 +2051,12 @@ for an ordinary replacement field. For a debug field it advances once
 when the index is in bounds. Both the initial bounds test and the
 lookup after that advance can give zero.
 
+`linked/Continuation.antt` follows `field_text_end` from these boundaries
+through `continuation_end`. The loop records the byte after the last
+backslash outside a comment. A hash starts a comment, and either CR or
+LF ends it. The proof compares the cursor, saved position and comment
+flag at each iteration and checks both stopping conditions.
+
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
 range to the vector and advances the cursor by two tokens. Any other

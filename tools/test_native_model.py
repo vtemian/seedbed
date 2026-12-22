@@ -987,6 +987,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("stop_start_model known.args.state.now known.args.index known.args.debug"), 2)
         self.assertIn("last_token_end_model known.args.state.now known.args.end", proof)
 
+    def test_field_text_preserves_the_cursor_last_backslash_and_comment_state(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        path = self.root / "proofs/Invariants.antt"
+        path.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.continuation(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+        self.assertIn("continuation.Scan source.now from to found result", linked)
+        self.assertIn("continuation.Field source.now state.now value_end debug result", linked)
+        self.assertIn("now.index now.found now.in_comment", path.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("begin_scan known.args.source.now known.args.from known.args.to known.args.found", proof)
+        self.assertIn("known.loop-index.index known.loop-index.found known.loop-index.in_comment", proof)
+        self.assertIn("known.next_found-found.ensures.model", proof)
+        self.assertIn("known.next_in_comment-in_comment.ensures.model", proof)
+        self.assertIn("known.stop_start.ensures.model known.continuation_end.ensures.model", proof)
+
     def test_dotted_alias_reads_the_node_range_only_after_a_hit(self):
         for name in ("parser/action", "parser/import"):
             path = f"src/{name}.rt"
