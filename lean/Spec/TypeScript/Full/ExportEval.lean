@@ -39,9 +39,9 @@ theorem exportSource_hit {source : ExportSource} (strict : ctx.flags.typeProbe =
       tr = ⟨kw :: (first.tokens ++ last.tokens), first.marks ++ last.marks⟩ := by
   obtain ⟨⟨_, _⟩, hp, rfl⟩ := eval_map_hit.mp hit
   obtain ⟨q, _, last, hf, ha, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨⟨_, _⟩, pair, rfl⟩ := eval_map_hit.mp hf
+  obtain ⟨⟨kw, _⟩, pair, rfl⟩ := eval_map_hit.mp hf
   obtain ⟨_, _, first, hm, hc, rfl⟩ := eval_seq_hit.mp pair
-  obtain ⟨⟨_, kw⟩, head, rfl⟩ := eval_map_hit.mp hm
+  obtain ⟨⟨_, _⟩, head, rfl⟩ := eval_map_hit.mp hm
   obtain ⟨_, _, _, hd, hk, rfl⟩ := eval_seq_hit.mp head
   obtain ⟨_, _, rfl, rfl⟩ := signatureDelimiter_hit hd
   obtain ⟨hs, kind, _, rfl, rfl⟩ := typeKeyword_hit strict hk
