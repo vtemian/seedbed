@@ -189,6 +189,8 @@ and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
 tracks 1250 alternatives across 372 rules, including lexical and file operations
 and 334 later syntax checks.
+See the [specification coverage report](plans/2026-12-23-typescript-specification.md)
+for counts by group, phase boundaries and the grammar certificates.
 The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
