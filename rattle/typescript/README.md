@@ -2831,6 +2831,16 @@ a target, optional definite assignment marker, annotation and initializer.
 AnTT rejected resetting the generator flag on return from a type and
 using a question mark in place of an exclamation mark.
 
+[ReturnDriver](specs/ReturnDriver.antt) constructs ordinary return
+annotations, type predicates and assertion signatures, including the
+`this` subject. [ParameterDriver](specs/ParameterDriver.antt) evaluates
+receivers and rest or ordinary parameters from the modifier, binding,
+annotation and initializer results.
+[ParameterListDriver](specs/ParameterListDriver.antt) constructs the
+parenthesized and bracketed lists and index signatures. Using an
+identifier leaf for `asserts this`, moving the modified receiver error
+past the modifiers or swapping the closing delimiters broke verification.
+
 The conditional theorem `settled` now covers all statement branches.
 Its hypotheses are evaluators for smaller assignment expressions, type
 expressions, expression chains, functions, classes and type declarations.
