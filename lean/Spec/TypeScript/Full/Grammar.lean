@@ -30,6 +30,7 @@ import Spec.TypeScript.Full.Rules.JSDocParameter
 import Spec.TypeScript.Full.Rules.JSDocType
 import Spec.TypeScript.Full.Rules.MappedParts
 import Spec.TypeScript.Full.Rules.MappedType
+import Spec.TypeScript.Full.Rules.Method
 import Spec.TypeScript.Full.Rules.Modifier
 import Spec.TypeScript.Full.Rules.ModuleAttributes
 import Spec.TypeScript.Full.Rules.NamedSignature
@@ -49,6 +50,7 @@ import Spec.TypeScript.Full.Rules.TypePredicate
 import Spec.TypeScript.Full.Rules.TypeProbe
 import Spec.TypeScript.Full.Rules.TypeQuery
 import Spec.TypeScript.Full.Rules.TypeReference
+import Spec.TypeScript.Full.Rules.ValueAccessor
 import Spec.TypeScript.Full.Rules.Variable
 import Spec.TypeScript.Full.Rules.Yield
 import Spec.TypeScript.Progress
@@ -126,6 +128,9 @@ def grammar : Grammar Value
   | .function_body => some functionBody
   | .function_declaration => some functionDeclaration
   | .function_expression => some functionExpression
+  | .method_declaration => some methodDeclaration
+  | .get_accessor => some getAccessor
+  | .set_accessor => some setAccessor
   | .module_block => some moduleBlock
   | .module_declaration => some moduleDeclaration
   | .namespace_body => some namespaceBody
@@ -319,6 +324,7 @@ def ranks : Ranks where
     | .type_alias_body => 11
     | .global_augmentation | .module_attributes => 1
     | .module_specifier => 19
+    | .method_declaration | .get_accessor | .set_accessor => 2
     | .function_body => 1
     | .arrow_function => 2
     | .concise_body => 18

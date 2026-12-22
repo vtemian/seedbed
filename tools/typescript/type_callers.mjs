@@ -40,9 +40,9 @@ parseFunctionExpression function_expression.ordinary parseTypeParameters() parse
 parseVariableDeclaration variable_declaration.binding parseTypeAnnotation()
 parseFunctionDeclaration function_declaration.ordinary parseTypeParameters() parseReturnType()
 tryParseConstructorDeclaration 42 parseTypeParameters() parseReturnType()
-parseMethodDeclaration 40 parseTypeParameters() parseReturnType()
+parseMethodDeclaration method_declaration.ordinary parseTypeParameters() parseReturnType()
 parsePropertyDeclaration 42 parseTypeAnnotation()
-parseAccessorDeclaration accessor_signature.getter parseTypeParameters() parseReturnType()
+parseAccessorDeclaration accessor_signature.getter,get_accessor.getter,set_accessor.setter parseTypeParameters() parseReturnType()
 parseClassDeclarationOrExpression 41 parseTypeParameters()
 parseExpressionWithTypeArguments heritage_element.base tryParseTypeArguments()
 tryParseTypeArguments type_arguments.list parseType

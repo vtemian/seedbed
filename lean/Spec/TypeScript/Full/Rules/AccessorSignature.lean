@@ -8,11 +8,14 @@ def literalPropertyToken {r} : Body r Token :=
   .choice (.choice (.name .normal .property) (tok .privateIdentifier))
     (.choice (tok .stringLiteral) (.choice (tok .numericLiteral) (tok .bigIntLiteral)))
 
-def accessorKeyword (getter : Bool) : Body .accessor_signature Token :=
+def accessorLead {r} (getter : Bool) : Body r Token :=
   let word := if getter then TokenKind.kwGet else .kwSet
-  let ahead : Body .accessor_signature Unit := .look
+  let ahead : Body r Unit := .look
     (.seq (tok word) (.choice (tok .leftBracket) literalPropertyToken))
   .map Prod.snd (.seq ahead (typeKeyword word))
+
+def accessorKeyword (getter : Bool) : Body .accessor_signature Token :=
+  accessorLead getter
 
 def accessorStop : Body .accessor_signature Nat :=
   .map Prod.snd (.seq (.validate (fun _ t =>
