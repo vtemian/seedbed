@@ -24,6 +24,8 @@ inductive Rule where
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
+  | regex_pattern | regex_flag | regex_group | regex_escape | regex_class
+  | regex_property
   | import_clause_check | import_argument | attribute_check
   | ambient_check | ambient_module_check | module_placement | namespace_check
   | angle_list | generic_parameter | tuple_check | type_context | index_check
@@ -461,6 +463,19 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .regex_pattern => group 71 .both ["expected", "unexpected", "minimum", "order", "repeat"]
+  | .regex_flag => group 72 .both ["unknown", "duplicate", "conflict", "toggle", "minus"]
+  | .regex_group => group 72 .both
+    ["name", "duplicate_name", "reference", "unknown_name", "unknown_index", "no_capture"]
+  | .regex_escape => group 72 .both
+    ["control", "identity", "octal", "class_octal", "class_decimal", "unicode", "hex", "end",
+     "scalar", "brace"]
+  | .regex_class => group 73 .both
+    ["endpoint", "reversed", "complement", "mixed", "operand", "string_atom", "string_brace",
+     "reserved"]
+  | .regex_property => group 73 .both
+    ["name_missing", "name_invalid", "value_missing", "value_invalid", "lone_missing",
+     "strings", "lone_invalid", "mode", "braces"]
   | .import_clause_check => group 70 .both
     ["type_default", "defer_default", "defer_named", "type_import", "type_export", "type_alias",
      "string_export", "declare"]

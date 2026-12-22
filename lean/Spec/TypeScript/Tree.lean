@@ -101,6 +101,8 @@ abbrev resultKind : Rule → ResultKind
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check
+  | .regex_pattern | .regex_flag | .regex_group | .regex_escape | .regex_class
+  | .regex_property
   | .import_clause_check | .import_argument | .attribute_check
   | .ambient_check | .ambient_module_check | .module_placement | .namespace_check
   | .angle_list | .generic_parameter | .tuple_check | .type_context | .index_check
