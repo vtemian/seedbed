@@ -1,6 +1,7 @@
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.PragmaFile
+import Spec.TypeScript.Full.SourceFile
 
 namespace Spec.TypeScript.Full
 
@@ -46,6 +47,19 @@ private def indicatorLabel (src : Source) : Option (Alternative .external_module
     guard (node.isImportMeta src)
     return ⟨"import_meta", by decide⟩
 
+private def reparseLabel (src : Source) : Option (Alternative .reparse_module) := do
+  let .ok file := parseFile src .ts | none
+  guard (needsReparse file.first)
+  let step ← file.selected.items.head?
+  match step.pass with
+  | .first => return ⟨"retain", by decide⟩
+  | .reparse => return ⟨"replace", by decide⟩
+
+private def fileLabel (src : Source) : Option (Alternative .source_file) := do
+  let .ok file := parseFile src .ts | none
+  if needsReparse file.first then return ⟨"reparsed", by decide⟩
+  return ⟨"single", by decide⟩
+
 private def amdModule := "/// <amd-module name='a'/>"
 private def amdDependency := "/// <amd-dependency path='b'/>"
 
@@ -58,7 +72,10 @@ def fileBodies : List FileBody :=
       by decide +kernel⟩,
    ⟨.amd_directive, amdLabel, [amdModule, amdDependency], by decide +kernel⟩,
    ⟨.external_module_indicator, indicatorLabel,
-      ["export {};", "import.meta;", "import('a');"], by decide +kernel⟩]
+      ["export {};", "import.meta;", "import('a');"], by decide +kernel⟩,
+   ⟨.reparse_module, reparseLabel,
+      ["x;await(x);export {};", "await(x);export {};"], by decide +kernel⟩,
+   ⟨.source_file, fileLabel, ["await(x);", "await(x);export {};"], by decide +kernel⟩]
 
 def fileAlternatives : List (Rule × String) :=
   fileBodies.flatMap fun b => b.rule.choices.map fun a => (b.rule, a.val)
