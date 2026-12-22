@@ -1,4 +1,5 @@
 rule	result
+accessor_signature	node
 additive	node
 annotation	node
 argument	node
@@ -57,6 +58,8 @@ identifier_part	lexical
 identifier_reference	node
 identifier_start	lexical
 import_head	node
+index_parameters	delimited
+index_signature	node
 infer_type	node
 initializer	node
 intersection_type	node
@@ -87,12 +90,15 @@ literal	node
 literal_type	node
 logical_and	node
 logical_or	node
+mapped_type	node
+mapped_type_parameter	node
 member_expression	node
 meta_property	node
 modifier	node
 modifier_list	items
 multi_line_comment	lexical
 multiplicative	node
+named_signature	node
 named_tuple_member	node
 new_expression	node
 no_substitution_template	lexical
@@ -102,6 +108,7 @@ object_literal	node
 octal_integer	lexical
 optional_chain	chain
 optional_chain_punctuator	lexical
+optional_modifier	node
 optional_suffix	access
 optional_type	node
 parameter	node
@@ -119,12 +126,14 @@ property_list	items
 property_name	node
 punctuator	lexical
 qualified_name	node
+readonly_modifier	node
 regexp_body	lexical
 regexp_class	lexical
 regexp_escape	lexical
 regexp_flags	lexical
 regexp_literal	lexical
 relational	node
+remap	node
 rest_binding	node
 rest_parameter	node
 rest_type	node
@@ -161,6 +170,9 @@ type_arguments	delimited
 type_arguments_in_expression	delimited
 type_assertion	node
 type_close	lexical
+type_literal	node
+type_member	node
+type_member_list	items
 type_member_terminator	terminator
 type_open	lexical
 type_operator	node

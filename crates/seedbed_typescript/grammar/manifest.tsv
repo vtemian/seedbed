@@ -1,4 +1,8 @@
 id	modes	owner	body	edges
+accessor_signature.getter	ts,tsx	49	full	look:normal.kwGet,look:normal.leftBracket,look:normal.propertyName,look:normal.stringLiteral,look:normal.numericLiteral,look:normal.bigIntLiteral,validate:normal.kwGet,cut:property_name,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:guard:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:normal.peek,cut:validate:type_member_terminator
+accessor_signature.getter_body	ts,tsx	40	pending	-
+accessor_signature.setter	ts,tsx	49	full	look:normal.kwSet,look:normal.leftBracket,look:normal.propertyName,look:normal.stringLiteral,look:normal.numericLiteral,look:normal.bigIntLiteral,validate:normal.kwSet,cut:property_name,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:guard:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:normal.peek,cut:validate:type_member_terminator
+accessor_signature.setter_body	ts,tsx	40	pending	-
 additive.minus	ts,tsx	30	full	many:normal.minus,many:cut:multiplicative
 additive.operand	ts,tsx	30	full	multiplicative
 additive.plus	ts,tsx	30	full	many:normal.plus,many:cut:multiplicative
@@ -165,6 +169,8 @@ identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
 import_head.angle	ts,tsx	22	full	normal.kwImport,guard:normal.peek
 import_head.arguments	ts,tsx	22	full	normal.kwImport,guard:normal.peek
+index_parameters.brackets	ts,tsx	49	full	normal.leftBracket,cut:scope(indexParameters):parameter,cut:scope(indexParameters):many:normal.comma,cut:scope(indexParameters):many:parameter,cut:scope(indexParameters):normal.comma,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightBracket
+index_signature.brackets	ts,tsx	49	full	look:normal.leftBracket,look:normal.ellipsis,look:normal.rightBracket,look:guard:normal.propertyName,look:guard:normal.ordinaryName,look:guard:normal.propertyName,look:guard:normal.ordinaryName,look:normal.colon,look:normal.comma,look:normal.question,look:normal.colon,look:normal.comma,look:normal.rightBracket,cut:index_parameters,cut:annotation,cut:validate:normal.peek,cut:validate:type_member_terminator
 infer_type.constraint	ts,tsx	46	full	guard:look:guard:normal.kwExtends,guard:look:scope(typeProbe):guard:typeDelimiter.peek,guard:look:scope(typeProbe):scope(conditionalBound):type,guard:look:normal.question,validate:normal.kwExtends,cut:guard:typeDelimiter.peek,cut:scope(conditionalBound):type,guard:normal.peek
 infer_type.parameter	ts,tsx	46	full	validate:normal.kwInfer,cut:validate:normal.peek,cut:identifier_reference,cut:private_name
 initializer.equal	ts,tsx	24	full	normal.equal,cut:guard:normal.peek,cut:assignment_expression,cut:validate:normal.peek
@@ -304,6 +310,8 @@ logical_and.operand	ts,tsx	30	full	bitwise_or
 logical_or.nullish	ts,tsx	30	full	many:normal.nullish,many:cut:logical_and
 logical_or.operand	ts,tsx	30	full	logical_and
 logical_or.or	ts,tsx	30	full	many:normal.logicalOr,many:cut:logical_and
+mapped_type.braces	ts,tsx	50	full	look:normal.leftBrace,look:normal.plus,look:normal.minus,look:normal.kwReadonly,look:normal.kwReadonly,look:normal.leftBracket,look:guard:normal.ordinaryName,look:normal.kwIn,normal.leftBrace,cut:readonly_modifier,cut:validate:normal.peek,cut:normal.leftBracket,cut:cut:mapped_type_parameter,cut:cut:remap,cut:cut:guard:typeDelimiter.peek,cut:cut:validate:normal.peek,cut:cut:normal.rightBracket,cut:optional_modifier,cut:annotation,cut:validate:normal.peek,cut:validate:terminator,cut:type_member_list,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightBrace
+mapped_type_parameter.in	ts,tsx	50	full	property_identifier,cut:validate:normal.peek,cut:validate:normal.kwIn,cut:type
 member_expression.element	ts,tsx	26	full	many:element_access
 member_expression.instantiation	ts,tsx	28	full	many:validate:type_arguments_in_expression,many:validate:look:scope(typeProbe):type_arguments_in_expression,many:validate:guard:type_arguments,many:validate:look:normal.dot,many:validate:look:property_access
 member_expression.non_null	ts,tsx	27	full	many:guard:normal.bang
@@ -333,6 +341,10 @@ multiplicative.divide	ts,tsx	30	shared	many:normal.slash,many:cut:left_hand_side
 multiplicative.multiply	ts,tsx	30	full	many:normal.star,many:cut:exponentiation_expression
 multiplicative.operand	ts,tsx	30	shared	left_hand_side|exponentiation_expression
 multiplicative.remainder	ts,tsx	30	full	many:normal.percent,many:cut:exponentiation_expression
+named_signature.method	ts,tsx	49	full	guard:normal.peek,cut:type_parameters,cut:validate:normal.peek,cut:scope(parametersOrdinary):parameter_list,cut:validate:normal.peek,cut:signature_return,cut:validate:normal.peek,cut:validate:type_member_terminator
+named_signature.name	ts,tsx	49	full	property_name
+named_signature.optional	ts,tsx	49	full	normal.question
+named_signature.property	ts,tsx	49	full	annotation,initializer,validate:normal.peek,validate:type_member_terminator
 named_tuple_member.name	ts,tsx	47	full	property_identifier,normal.colon,cut:guard:normal.peek,cut:tuple_element_type
 named_tuple_member.optional	ts,tsx	47	full	property_identifier,normal.question,normal.colon,cut:guard:normal.peek,cut:tuple_element_type
 named_tuple_member.rest	ts,tsx	47	full	normal.ellipsis
@@ -356,6 +368,9 @@ optional_chain.property	ts,tsx	27	full	many:normal.dot,many:validate:validate:no
 optional_chain.start	ts,tsx	27	full	normal.questionDot,cut:optional_suffix
 optional_chain.tagged	ts,tsx	27	full	many:tagged_template,many:type_arguments_in_expression,many:look:scope(typeProbe):type_arguments_in_expression,many:guard:type_arguments,many:tagged_template
 optional_chain_punctuator.question_dot	ts,tsx	11	lexical	-
+optional_modifier.minus	ts,tsx	50	full	normal.minus,cut:validate:normal.peek,cut:validate:normal.question
+optional_modifier.plus	ts,tsx	50	full	normal.plus,cut:validate:normal.peek,cut:validate:normal.question
+optional_modifier.question	ts,tsx	50	full	normal.question
 optional_suffix.call	ts,tsx	27	full	arguments
 optional_suffix.element	ts,tsx	27	full	element_access
 optional_suffix.generic_call	ts,tsx	28	full	type_arguments_in_expression,look:scope(typeProbe):type_arguments_in_expression,guard:type_arguments,validate:normal.peek,cut:arguments
@@ -400,6 +415,8 @@ primary_type.group	ts,tsx	43	full	parenthesized_type
 primary_type.jsdoc_function	ts,tsx	52	pending	-
 primary_type.keyword	ts,tsx	43	full	keyword_type
 primary_type.literal	ts,tsx	43	full	literal_type
+primary_type.mapped	ts,tsx	50	full	mapped_type
+primary_type.object	ts,tsx	49	full	type_literal
 primary_type.query	ts,tsx	45	full	type_query
 primary_type.question	ts,tsx	52	full	jsdoc_question_type
 primary_type.reference	ts,tsx	43	full	guard:typeDelimiter.peek,normal.dot,type_reference,guard:normal.peek,type_arguments,guard:normal.peek,type_arguments,validate:normal.peek,cut:type_reference
@@ -485,6 +502,9 @@ punctuator.tilde	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift_assign	ts,tsx	11	lexical	-
 qualified_name.dot	ts,tsx	43	full	normal.dot,guard:normal.peek,validate:guard:normal.peek,validate:validate:normal.peek,validate:cut:property_access
+readonly_modifier.minus	ts,tsx	50	full	normal.minus,cut:validate:normal.peek,cut:validate:normal.kwReadonly
+readonly_modifier.plus	ts,tsx	50	full	normal.plus,cut:validate:normal.peek,cut:validate:normal.kwReadonly
+readonly_modifier.readonly	ts,tsx	50	full	validate:normal.kwReadonly
 regexp_body.sequence	ts,tsx	12	lexical	-
 regexp_class.brackets	ts,tsx	12	lexical	-
 regexp_escape.character	ts,tsx	12	lexical	-
@@ -509,6 +529,7 @@ relational.less	ts,tsx	30	full	many:normal.less,many:cut:shift
 relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
 relational.satisfies	ts,tsx	30	full	many:validate:guard:normal.kwSatisfies,many:cut:type
+remap.as	ts,tsx	50	full	validate:normal.kwAs,cut:type
 rest_binding.dots	ts,tsx	24	full	normal.ellipsis
 rest_parameter.dots	ts,tsx	39	full	normal.ellipsis
 rest_type.dots	ts,tsx	47	full	normal.ellipsis,cut:guard:normal.peek,cut:type
@@ -593,6 +614,13 @@ type_close.right_shift	ts,tsx	11	lexical	-
 type_close.right_shift_assign	ts,tsx	11	lexical	-
 type_close.unsigned_right_shift	ts,tsx	11	lexical	-
 type_close.unsigned_right_shift_assign	ts,tsx	11	lexical	-
+type_literal.braces	ts,tsx	49	full	normal.leftBrace,cut:type_member_list,cut:guard:typeDelimiter.peek,cut:validate:normal.peek,cut:normal.rightBrace
+type_member.accessor	ts,tsx	49	full	accessor_signature
+type_member.index	ts,tsx	49	full	index_signature
+type_member.modifiers	ts,tsx	49	full	modifier_list
+type_member.named	ts,tsx	49	full	named_signature
+type_member.signature	ts,tsx	49	full	call_signature
+type_member_list.list	ts,tsx	49	full	many:look:guard:normal.peek,many:look:guard:many:guard:normal.propertyName,many:look:guard:normal.propertyName,many:look:guard:normal.stringLiteral,many:look:guard:normal.numericLiteral,many:look:guard:normal.bigIntLiteral,many:look:guard:normal.peek,many:type_member
 type_member_terminator.comma	ts,tsx	49	full	normal.comma
 type_member_terminator.semicolon	ts,tsx	49	full	terminator
 type_open.left_shift	ts,tsx	11	lexical	-

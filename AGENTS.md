@@ -158,7 +158,7 @@ The initial parser inventory tracks 37 alternatives across 21 rules. Lean define
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions and constrained type parameters are defined only in the full specification.
 Block arrow bodies remain pending in all three lists.
-`Spec.TypeScript.Full.grammar` defines 349 alternatives.
+`Spec.TypeScript.Full.grammar` defines 375 alternatives.
 These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
 primary expression atoms, ordinary and tagged templates, arrays, objects,
 spreads, calls, constructors, property and element access, optional chains, dynamic imports,
@@ -167,11 +167,12 @@ grouping, comma expressions, assignments, conditionals, yield, type atoms,
 qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
 array and indexed access types, named and unnamed tuples, JSDoc-style type prefixes and suffixes,
 intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
-return annotations, formal parameters, call and construct signatures, type member terminators,
+return annotations, formal parameters, object types, mapped types, property, method, index,
+accessor, call and construct signatures, type member terminators,
 angle assertions, `as`, `satisfies` and instantiation expressions.
 Seventeen alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 651 alternatives across 180 rules, including the lexical rules and the duplicate
+tracks 679 alternatives across 192 rules, including the lexical rules and the duplicate
 JSX attribute check. The operator inventory names both the operand and
 the suffixes at each binary level. Keep each suffix pending until its
 grammar consumes the operator and its right operand. The `assignment_operator`
@@ -1347,6 +1348,14 @@ that consumed it. The list itself never has a trailing comma flag.
 The lookahead for a member permits `x?: T = value` and stops before
 `x = value`. A modifier list can precede a named, index or accessor
 signature. Call and construct signatures take precedence over names.
+
+`Full.mappedAhead` selects a mapped type before a type literal when
+it sees a signed `readonly` or a bracketed name followed by `in`,
+with or without `readonly`. A signed modifier stores the sign as a node.
+Its mark includes the following keyword or question mark. The binder
+ends at its constraint, before any `as` remap. A mapped value takes an
+ordinary semicolon or automatic insertion. A comma there is a syntax
+error. Additional members stay in the tree for later checks.
 
 In `f<(T,U>(x)` the probe starts a function type and strict replay
 reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
