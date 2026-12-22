@@ -576,7 +576,8 @@ def repeat_separated(target):
     for ending, proof in (
         ("init", f"begin_repeat {inputs}"),
         ("preserved", f"""keep_repeat {inputs} {call}
-    known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is (grind default_tactic)"""),
+    known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is (grind default_tactic)
+    (grind only (known.ranges-loop-found.sequence-items-facts.0, known.wide_words.address_space))"""),
     ):
         goal = f"parser-repeat_separated-loop-found-{ending}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
@@ -1367,10 +1368,7 @@ def dotted_alias(target):
 
 
 def import_names(target):
-    loop = """let pr = known.parse_import_from_as_name-found.ensures.progress known.in-Some.field-0
-            (grind default_tactic) in
-        (known.first_item-start.result, known.repeat_separated-sequence.result,
-         (elim pr.0 [ inl a ↦ grind only a | inr b ↦ grind only b ]),
+    loop = """(known.first_item-start.result, known.repeat_separated-sequence.result,
          known.first_item-start.ensures.model, known.repeat_separated-sequence.ensures.model, (grind default_tactic))"""
     call = child_call("parse_import_from_as_name", dict.fromkeys(("-in_err-sequence", ""), loop))
     evidence = {"-in_err-budget": "(grind default_tactic)"}

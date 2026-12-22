@@ -280,6 +280,7 @@ class ImplementationLinks(unittest.TestCase):
                           ("returns-clause-model", "known.after-match-found-2.branch")):
             body = proof.split(f"parser-repeat_separated-{path} known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-found.invariant.1 known.separated_item-found.ensures.model", body)
+            self.assertEqual("known.ranges-loop-found.sequence-items-facts.0" in body, path == "loop-found-preserved")
             self.assertIn(key, body)
 
     def test_lambda_param_builds_an_argument_only_on_the_name_path(self):
@@ -343,7 +344,7 @@ class ImplementationLinks(unittest.TestCase):
             for fact in ("node_text_range-range", "alias_after"):
                 self.assertEqual(f"known.{fact}.ensures.model" in body, not suffix)
 
-    def test_import_list_requires_an_advancing_first_item_before_repetition(self):
+    def test_import_list_passes_the_first_item_to_repetition_without_a_progress_assumption(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
         source.write_text(original)
@@ -355,8 +356,8 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"parse_import_from_as_names-returns{suffix}-clause-model known = names_model"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.parse_import_from_as_name-found.ensures.model" in body, suffix != "-in_err-budget")
-            for fact in ("parse_import_from_as_name-found.ensures.progress", "first_item-start.ensures.model",
-                         "repeat_separated-sequence.ensures.model"):
+            self.assertNotIn(".ensures.progress", body)
+            for fact in ("first_item-start.ensures.model", "repeat_separated-sequence.ensures.model"):
                 self.assertEqual(f"known.{fact}" in body, suffix in ("-in_err-sequence", ""))
 
     def test_import_alias_uses_the_second_name_range_only_after_a_complete_as_clause(self):

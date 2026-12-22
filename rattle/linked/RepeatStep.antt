@@ -1,15 +1,12 @@
-from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ◌≤◌, ◌<◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
     Vec-push
 from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
     Aeneas-Std-bind as bind, bind_tc_ok
-from ml.Aeneas.Std.Scalar.Core use UScalar-h_bounds, UScalarTy-Usize-con, UScalarTy-num_bits,
-    Usize-max, Usize-max_def, Usize-num_bits_def
+from ml.Aeneas.Std.Scalar.Core use Usize-max
 from ml.Base.Iter use Coded
-from ml.Base.Nat use Nat-pow, Nat-sub
-from ml.Base.NatLaws use Nat-sub_native
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con, Option-some-con, ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart023 use repeat_separated_loop
@@ -31,15 +28,6 @@ from Rattle.seedbed_python.specs.Storage use Count, count
 from RattleGenerated.Prelude use length
 from std.List use List, [], ◌∷◌, ◌++◌
 from std.Path use refl, ◌∙◌, ◌≡◌
-
-count_le : (x : Count) → count x ≤ Usize-max
-count_le x =
-    let t = UScalarTy-Usize-con in
-    let n = Nat-pow 2 (UScalarTy-num_bits t) in
-    let h = from_lt (count x) n (UScalar-h_bounds t x).out in
-    let m : Usize-max ≡ n - 1 = Usize-max_def ∙ (λ i. Nat-sub (Nat-pow 2 (Usize-num_bits_def i)) 1) ∙
-        Nat-sub_native n 1 in
-    grind only (h, m)
 
 abbrev ids : Vec Word → List rt.tree-NodeId
 ids = vector word_code project.tree-NodeId
@@ -96,12 +84,12 @@ mod _ (src : Bytes) (s : model.Parser) (d : Count) (k : model.Separated) (q : mo
           (λ p. absurd (grind only (le, from_lt i j p))) Run computation (push h) stop
 
   pub grow : (h : Found) → called (success (Option-some-con h)) →
-      length (ids q.items) ≤ count q.end → count q.end < count h.end →
+      length (ids q.items) < Usize-max → count q.end < count h.end →
       (v : Vec Word) × (ids q.items ++ [ project.tree-NodeId h.value ] ≡ ids v) × (start ≡ resume h v)
   grow h eq small more =
       let i = count q.end in
       let j = count h.end in
       let a = append_room word_code project.tree-NodeId q.items h.value
-          (grind only (small, more, vector_size word_code project.tree-NodeId q.items, count_le h.end)) in
+          (grind only (small, vector_size word_code project.tree-NodeId q.items)) in
       (a.0, a.2, found h eq ∙ ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j more)
           Run computation (push h) stop ∙ advance vec_code run_code _ a.0 (resume h) a.1)

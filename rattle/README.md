@@ -1335,23 +1335,22 @@ The successful separator test currently has a child proof for
 `linked/RepeatStep.antt` proves one iteration of the extracted loop
 for all twelve variants. An error, a miss and a hit that does not
 advance all retain the parser state returned by the child. An advancing
-hit appends exactly one node and resumes at its end. If the sequence
-length is bounded by the current position, the larger end fits in a
-machine word and leaves room for that append.
+hit appends exactly one node and resumes at its end. The native
+vector's length limit leaves room for that append.
 
 `linked/Repeat.antt` connects the native `repeat_separated` loop to
 that equation. The invariant relates the original call to the remaining
-computation at the current parser and sequence. It keeps both the
-existing frame condition and the length bound through each push.
-For `CommaImportFromAsName` and any initial sequence whose length is
-at most its end, the loop returns the same sequence or error and the
-same parser state as the extracted function. Other variants still
-need proofs of their children in `Separated.antt`.
+computation at the current parser and sequence. For
+`CommaImportFromAsName` the loop returns the same sequence or error
+and the same parser state as the extracted function for any initial
+sequence. Its length can exceed its end position. The end must still
+increase on each iteration that continues. Other variants still need
+proofs of their children in `Separated.antt`.
 
 `linked/ImportNames.antt` proves `parse_import_from_as_names` for
-arbitrary input. The first name consumes at least one token, so the
-singleton sequence satisfies the loop's length bound. The proof
-compares the whole list of node IDs and the final token position.
+arbitrary input. The proof passes the first name to the loop in a
+singleton sequence and compares the whole list of node IDs and
+the final token position.
 It also covers depth exhaustion, a missing first name and errors
 from either the first name or a later item.
 

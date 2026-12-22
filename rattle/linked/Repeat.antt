@@ -6,11 +6,12 @@ from ml.Proofs.Parser.Repeat use repeat_separated-eq_def
 from ml.SeedbedPython.FunsPart022 use repeat_separated
 from ml.SeedbedPython.FunsPart023 use repeat_separated_loop
 from ml.SeedbedPython.FunsPart024 use separated_item
-from native.List use length, length-append
+from native.List use length
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, Step, step, NativeStep
+from Rattle.seedbed_python.specs.Arena use max64
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Found, Hit
 from Rattle.seedbed_python.specs.RepeatStep use failed, missed, stalled, grow
@@ -20,7 +21,7 @@ from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
 from RattleGenerated.Prelude use Result, Ok, Err, Some, None
 from std.List use List, [], ◌∷◌, ◌++◌
-from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
@@ -30,9 +31,6 @@ Seq = rt.parser-Sequence
 
 abbrev Answer : Type 0
 Answer = Result Seq rt.error-ParseError
-
-abbrev Bounded : Seq → Type 0
-Bounded q = length q.items ≤ q.end
 
 pub recover : (r : Step) (h : Hit) → Ok (Some h) ≡ step r →
     (z : Found) × (r ≡ success (Option-some-con z)) × (h ≡ project.parser-Hit project.tree-NodeId z)
@@ -60,36 +58,35 @@ finish src s d k q t out new (success (Option-some-con z)) eq same h =
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : rt.parser-Separated) (seed : Seq) where
   abbrev ForInputs : (Bytes → model.Parser → Count → model.Separated → model.Sequence → Type 0) → Type 0
   ForInputs P = (src : Bytes) (s : model.Parser) (depth : Count) (k : model.Separated) (q : model.Sequence) →
-      Supported k → Bounded seed → xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth →
+      Supported k → xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth →
       w ≡ project.parser-Separated k → seed ≡ project.parser-Sequence q → P src s depth k q
 
   abbrev pub Track : Parser → Seq → Type 0
   Track mid current = ForInputs (λ src s depth k q.
       (u : model.Parser) × (v : model.Sequence) × (mid ≡ project.parser-Parser u) ×
-      (current ≡ project.parser-Sequence v) × Bounded current ×
+      (current ≡ project.parser-Sequence v) ×
       (repeat_separated src s depth k q ≡ repeat_separated_loop src u depth k v))
 
   pub begin_repeat : Track old seed
-  begin_repeat src s depth k q _ small _ same _ _ start =
-      (s, q, same, start, small, repeat_separated-eq_def src s depth k q)
+  begin_repeat src s depth k q _ _ same _ _ start =
+      (s, q, same, start, repeat_separated-eq_def src s depth k q)
 
   pub keep_repeat : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
       Item xs mid new current.end d w found → (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
-      current.end < h.end → items ≡ current.items ++ [ h.value ] →
+      current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
       Track new (record { items = items; end = h.end })
-  keep_repeat mid current new found track item h items ok more pushed src s depth k q tag small bytes same budget kind start =
-      let tr = track src s depth k q tag small bytes same budget kind start in
+  keep_repeat mid current new found track item h items ok more pushed room src s depth k q tag bytes same budget kind start =
+      let tr = track src s depth k q tag bytes same budget kind start in
       let a = item k kind (λ _ _ _. tag) src tr.0 tr.1.end depth bytes tr.2 (λ i. (tr.3 i).end) budget in
       let z = recover a.0.0 h (sym ok ∙ (λ i. (a.2 i).0)) in
       let progress : count tr.1.end < count z.0.end =
           subst (λ P. P) (λ i. (tr.3 i).end < (z.2 i).end) more in
       let b = grow src tr.0 depth k tr.1 a.0.1 z.0
           (a.1 ∙ (λ i. returned ⦃cα = state_code step_code⦄ (z.1 i, a.0.1)))
-          (subst Bounded tr.3 tr.4) progress in
+          (grind only (room, tr.3, max64)) progress in
       let inserted = pushed ∙ (λ i. (tr.3 i).items ++ [ (z.2 i).value ]) ∙ b.1 in
-      let size = ap length pushed ∙ length-append current.items [ h.value ] in
       (a.0.1, record { items = b.0; end = z.0.end }, (λ i. (a.2 i).1),
-        (λ i. record { items = inserted i; end = (z.2 i).end }), grind only (tr.4, size, more), tr.5 ∙ b.2)
+        (λ i. record { items = inserted i; end = (z.2 i).end }), tr.4 ∙ b.2)
 
   abbrev pub Repeat : Parser → Answer → Type 0
   Repeat new out = ForInputs (λ src s depth k q. Agrees model.Sequence-coded project.parser-Sequence
@@ -98,10 +95,10 @@ mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : rt.parser-Separated) (seed :
   pub end_repeat : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
       Track mid current → Item xs mid after current.end d w found → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
-  end_repeat new out mid current after found track item final exit src s depth k q tag small bytes same budget kind start =
-      let tr = track src s depth k q tag small bytes same budget kind start in
+  end_repeat new out mid current after found track item final exit src s depth k q tag bytes same budget kind start =
+      let tr = track src s depth k q tag bytes same budget kind start in
       let a = item k kind (λ _ _ _. tag) src tr.0 tr.1.end depth bytes tr.2 (λ i. (tr.3 i).end) budget in
       let eq = sym exit.1 ∙ (λ i. (a.2 i).0) in
       let b = finish src tr.0 depth k tr.1 a.0.1 out new a.0.0 a.1 (final ∙ (λ i. (a.2 i).1))
           (subst (λ P. P) (λ i. Exit (tr.3 i) (eq i) out) exit.2) in
-      (b.0, tr.5 ∙ b.1, b.2)
+      (b.0, tr.4 ∙ b.1, b.2)
