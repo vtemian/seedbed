@@ -1,0 +1,17 @@
+amd_directive.dependency
+amd_directive.module
+external_module_indicator.explicit
+external_module_indicator.import_meta
+external_module_indicator.script
+pragma.amd_dependency
+pragma.amd_module
+pragma.reference
+reference_directive.invalid
+reference_directive.lib
+reference_directive.no_default_lib
+reference_directive.path
+reference_directive.types
+reparse_module.replace
+reparse_module.retain
+source_file.reparsed
+source_file.single

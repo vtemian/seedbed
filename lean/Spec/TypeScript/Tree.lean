@@ -76,7 +76,7 @@ structure Chain (α : Type) where
   rest : List (AccessStep α)
 
 inductive ResultKind where
-  | node | items | delimited | terminator | access | chain | lexical | check
+  | node | items | delimited | terminator | access | chain | lexical | check | file
   deriving DecidableEq, Repr
 
 abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
@@ -86,7 +86,7 @@ abbrev ResultKind.interpret (node delimited : Type) : ResultKind → Type
   | .terminator => Terminator
   | .access => AccessAction node
   | .chain => Chain node
-  | .lexical | .check => Empty
+  | .lexical | .check | .file => Empty
 
 abbrev ResultKind.denote := ResultKind.interpret Node Delimited
 
@@ -101,6 +101,8 @@ abbrev resultKind : Rule → ResultKind
   | .optional_suffix => .access
   | .optional_chain => .chain
   | .duplicate_jsx_attribute | .jsdoc_type_check | .enum_member_check => .check
+  | .pragma | .reference_directive | .amd_directive
+  | .external_module_indicator | .reparse_module | .source_file => .file
   | .source_character | .utf8_sequence | .conflict_marker
   | .white_space | .line_terminator | .line_terminator_sequence => .lexical
   | .source_start | .single_line_comment | .multi_line_comment | .trivia => .lexical

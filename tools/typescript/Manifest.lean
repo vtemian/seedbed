@@ -23,6 +23,7 @@ def resultText : ResultKind → String
   | .chain => "chain"
   | .lexical => "lexical"
   | .check => "check"
+  | .file => "file"
 
 private def functionSuffix : FunctionKind → String
   | .ordinary => "Ordinary"

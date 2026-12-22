@@ -86,6 +86,8 @@ inductive Rule where
   | jsx_opening_element | jsx_closing_element | jsx_attributes | jsx_attribute_value
   | jsx_spread_attribute | jsx_expression | jsx_spread_child | jsx_child | jsx_element
   | jsx_fragment | jsx_opening_fragment | jsx_closing_fragment
+  | pragma | reference_directive | amd_directive
+  | external_module_indicator | reparse_module | source_file
   deriving DecidableEq
 
 inductive Modes where
@@ -445,6 +447,12 @@ def Rule.alts : Rule → List Entry
   | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
   | .jsdoc_type_check => group 70 .both ["documentation_only", "prefix", "postfix", "dotted_arguments"]
   | .enum_member_check => group 68 .both ["private_name"]
+  | .pragma => group 59 .both ["reference", "amd_module", "amd_dependency"]
+  | .reference_directive => group 59 .both ["no_default_lib", "types", "lib", "path", "invalid"]
+  | .amd_directive => group 59 .both ["module", "dependency"]
+  | .external_module_indicator => group 59 .both ["explicit", "import_meta", "script"]
+  | .reparse_module => group 59 .both ["retain", "replace"]
+  | .source_file => group 59 .both ["single", "reparsed"]
 
 theorem Rule.valid (r : Rule) :
     r.alts.isEmpty = false ∧ (r.alts.map Entry.label).Nodup := by

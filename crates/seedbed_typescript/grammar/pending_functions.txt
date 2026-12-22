@@ -6,6 +6,8 @@ additive.minus
 additive.operand
 additive.plus
 ambient_module.quoted
+amd_directive.dependency
+amd_directive.module
 argument.assignment
 argument.spread
 arguments.parentheses
@@ -141,6 +143,9 @@ exported_declaration.default
 exported_declaration.named
 expression.comma
 expression_statement.value
+external_module_indicator.explicit
+external_module_indicator.import_meta
+external_module_indicator.script
 external_module_reference.require
 finally_clause.finally
 for_binding.declaration
@@ -423,6 +428,9 @@ postfix_type.indexed
 postfix_type.non_nullable
 postfix_type.nullable
 postfix_type.primary
+pragma.amd_dependency
+pragma.amd_module
+pragma.reference
 primary_expression.array
 primary_expression.class
 primary_expression.function
@@ -474,6 +482,11 @@ qualified_name.dot
 readonly_modifier.minus
 readonly_modifier.plus
 readonly_modifier.readonly
+reference_directive.invalid
+reference_directive.lib
+reference_directive.no_default_lib
+reference_directive.path
+reference_directive.types
 relational.after_divide
 relational.after_left_shift
 relational.after_minus
@@ -493,6 +506,8 @@ relational.less_equal
 relational.operand
 relational.satisfies
 remap.as
+reparse_module.replace
+reparse_module.retain
 rest_binding.dots
 rest_parameter.dots
 rest_type.dots
@@ -505,6 +520,8 @@ shift.unsigned_right
 signature_return.arrow
 signature_return.colon
 single_parameter.identifier
+source_file.reparsed
+source_file.single
 spread_element.dots
 statement.block
 statement.break
