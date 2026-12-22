@@ -327,6 +327,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.in_ok-budget.field-0", body)
         self.assertIn("known.parse_lambda_param_no_default.ensures.model", body)
 
+    def test_skip_dots_tracks_position_and_level_through_checked_add(self):
+        source = self.root / "src/parser/import.rt"
+        original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()
+        source.write_text(original)
+        invariants = self.lib.with_name("Invariants.antt")
+        invariants.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.skip_dots(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/import", original).split(), port_runtime.erase("parser/import", linked).split())
+        self.assertIn("ensures model { skipdots.Skip state.now pos count result }", linked)
+        self.assertIn("TrackDots now.args.state.now now.args.pos now.args.count now.at_pos now.dots;", invariants.read_text())
+        proof = self.lib.read_text()
+        for key in ("loop-state-init", "loop-state-preserved", "returns-else-at-clause-model",
+                    "returns-in-None-clause-model"):
+            self.assertIn(f"parser-import-skip_dots-{key} known =", proof)
+        self.assertEqual(proof.count("known.target-width, known.wide_words.address_space"), 2)
+        self.assertEqual(proof.count("way.at-else-at.ensures.value"), 2)
+
     def test_import_level_links_the_conversion_and_its_overflow_exit(self):
         source = self.root / "src/parser/import.rt"
         original = (native_model.link.RATTLE / "src/parser/import.rt").read_text()

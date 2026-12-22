@@ -1454,6 +1454,46 @@ def import_targets(target):
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def skip_dots(target):
+    signature = "fn skip_dots(state: &Parser, pos: usize, count: usize) -> Result<(usize, usize), ParseError>"
+    ensure_model(target, "parser/import", signature, "SkipDots", "Skip", ("state.now", "pos", "count"))
+    module = "Rattle.seedbed_python.specs.SkipDots"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-import-skip_dots = record {
+  loop-state = λ _. Unit {0};"""
+    new = """parser-import-skip_dots = record {
+  loop-state = λ now. TrackDots now.args.state.now now.args.pos now.args.count now.at_pos now.dots;"""
+    file.write_text(f"from {module} use Track as TrackDots\n" + link.replace_once(file.read_text(), old, new))
+    inputs = "known.args.state.now known.args.pos known.args.count"
+    track = f"{inputs}\n    known.loop-state.at_pos known.loop-state.dots known.loop-state.invariant"
+    step = f"""{track}
+    known.if-at.width (elim known.if-at.branch [
+      | inl way ↦ inl (grind only (known.at.ensures.value, way.if-at.is), way.width-is)
+      | inr way ↦ inr (grind only (known.at.ensures.value, way.if-at.is),
+          grind only (way.at-else-at.ensures.value, way.if-at-else-at.is), way.width-is)
+    ])"""
+    proofs = {
+        "loop-state-init": f"begin_dots {inputs}",
+        "loop-state-preserved": f"""keep_dots {step} known.at_pos.result known.in-Some.field-0
+    (known.at_pos.is, grind only (known.checked_add.ensures.value, known.in-Some.is),
+        grind only (known.checked_add.ensures.value, known.in-Some.is, known.target-width, known.wide_words.address_space))""",
+        "returns-else-at-clause-model": f"end_dots {track} (grind default_tactic) (grind default_tactic)",
+        "returns-in-None-clause-model": f"""too_many {step}
+    (grind only (known.checked_add.ensures.value, known.in-None.is, known.target-width, known.wide_words.address_space))""",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_dots, keep_dots, end_dots, too_many\n{needs}")
+    for ending, proof in proofs.items():
+        goal = f"parser-import-skip_dots-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def import_level(target):
     paths(target, "parser/import", "level_of", "fn level_of(count: usize) -> Result<u32, ParseError>",
           "ImportLevel", "Read", "level_model", ("-else-try_from",), ("count",))
@@ -1642,7 +1682,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "RepeatStep", "Repeat", "ImportNames", "LambdaParam", "LambdaFollow", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "NodeText", "DottedAlias", "ImportStatement", "ListToken", "ImportStar", "ImportTargets",
-               "ImportLevel")
+               "ImportLevel", "SkipDots")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -1709,6 +1749,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     import_star(target)
     import_targets(target)
     import_level(target)
+    skip_dots(target)
     lambda_param(target)
     lambda_follow(target)
     rule_values(target)

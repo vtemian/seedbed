@@ -1376,6 +1376,12 @@ closing parenthesis. A plain list followed by a comma gives a miss.
 Each alternative starts at the same token position in the parser
 state left by the preceding miss. Errors stop the search.
 
+`linked/SkipDots.antt` compares the native loop with Rust's `skip_dots`
+for every starting token position and count. A dot adds one level
+and an ellipsis adds three. Both advance by one token. The first
+other token remains unconsumed. If adding the width would overflow
+a 64-bit count, both implementations return `TooLarge`.
+
 `linked/ImportLevel.antt` verifies the conversion of a relative
 import's dot count to a level. The native `level_of` preserves every
 count through 4,294,967,295 and returns `TooLarge` above that limit.

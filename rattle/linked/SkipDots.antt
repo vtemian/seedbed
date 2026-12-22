@@ -1,0 +1,151 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.CheckedOps.Add use Usize-checked_add as add, Usize-checked_add-bv_spec as spec,
+    Usize-checked_add-bv_spec-match_1 as inspect
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max, Usize-bv
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Prod-coded, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, Andᵖ, ≡ᵖ_elim, ∧ᵖ_left, ∧ᵖ_right
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use le_of_ble, Nat-add_native
+from ml.Base.Prop use El, Ω
+from ml.Init.Data.BitVec.BasicAux use BitVec-add
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    Nat-Leᵖ, Nat-Ltᵖ, Nat-ble-eq_true_of_le, BitVec, System-Platform-num_bits
+from ml.SeedbedPython.FunsPart001 use skip_dots, skip_dots_loop as loop, closed-07836c1086ad as one,
+    closed-e44edb300cb7 as three, memo_put-match_1
+from ml.SeedbedPython.FunsPart023 use skip_dots_loop-eq_def as loop_eq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result, Returns
+from Rattle.seedbed_python.specs.Setup use from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, chosen, rejected
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Result, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Sum : ℕ → Maybe Count → Type 0
+Sum n v = (n < 18446744073709551616 → (z : Count) × (v ≡ some z) × (count z ≡ n)) ×
+    (¬ (n < 18446744073709551616) → v ≡ none)
+
+checked : (x y : Count) (v : Maybe Count) →
+    let n = Nat-add (count x) (count y) in
+    let bits = System-Platform-num_bits in
+    El (inspect (λ _. Ω) v (λ z. Andᵖ (Nat-Leᵖ n Usize-max) (Andᵖ (Eqᵖ ℕ (count z) n)
+        (Eqᵖ (BitVec bits) (Usize-bv z) (BitVec-add {n = bits} (Usize-bv x) (Usize-bv y)))))
+        (λ _. Nat-Ltᵖ Usize-max n)) → Sum (count x + count y) v
+checked x y none h =
+    let large = from_lt Usize-max (Nat-add (count x) (count y)) h in
+    (λ fit. absurd (grind only (large, fit, max64, Nat-add_native (count x) (count y))), λ _. refl)
+checked x y (some z) h =
+    let n = Nat-add (count x) (count y) in
+    let bound = le_of_ble n Usize-max (Nat-ble-eq_true_of_le n Usize-max (record { out = ∧ᵖ_left _ _ h })) in
+    let value = ≡ᵖ_elim ℕ ℕ_coded (count z) n (∧ᵖ_left _ _ (∧ᵖ_right _ _ h)) in
+    let eq = Nat-add_native (count x) (count y) in
+    (λ _. (z, refl, grind only (value, eq)), λ bad. absurd (bad (grind only (bound, eq, max64))))
+
+abbrev pub pair : Coded (Count × Count)
+pair = Prod-coded Count ⦃cα = index_code⦄ Count ⦃cβ = index_code⦄
+
+abbrev pub view : Count × Count → ℕ × ℕ
+view a = (count a.0, count a.1)
+
+abbrev Op : Type 0
+Op = Run (code pair)
+
+abbrev Native : Type 0
+Native = Result (ℕ × ℕ) rt.error-ParseError
+
+abbrev pub Skip : rt.parser-Parser → ℕ → ℕ → Native → Type 0
+Skip state i d r = (s : model.Parser) (p c : Count) →
+    state ≡ project.parser-Parser s → i ≡ count p → d ≡ count c →
+    Returns (code pair) (result view project.error-ParseError) (skip_dots s p c) r
+
+abbrev pub Track : rt.parser-Parser → ℕ → ℕ → ℕ → ℕ → Type 0
+Track state i d j n = (s : model.Parser) (p c : Count) →
+    state ≡ project.parser-Parser s → i ≡ count p → d ≡ count c →
+    (q x : Count) × (j ≡ count q) × (n ≡ count x) × (skip_dots s p c ≡ loop s q x)
+
+abbrev Width : rt.parser-Parser → ℕ → ℕ → Type 0
+Width state j w = (Has state.tokens j rt.token-TokenKind.Dot × (w ≡ 1)) ⊎
+    (¬ Has state.tokens j rt.token-TokenKind.Dot × Has state.tokens j rt.token-TokenKind.Ellipsis × (w ≡ 3))
+
+abbrev dot : model.TokenKind
+dot = model.TokenKind-dot-con
+
+abbrev ellipsis : model.TokenKind
+ellipsis = model.TokenKind-ellipsis-con
+
+abbrev overflow : Op
+overflow = returned ⦃cα = code pair⦄ (failure model.ParseError-too_large-con)
+
+mod _ (s : model.Parser) (q x : Count) where
+  abbrev stop : Op
+  stop = returned ⦃cα = code pair⦄ (success (q, x))
+
+  abbrev next : Maybe Count → Op
+  next v = memo_put-match_1 (λ _. Op) v (λ _. overflow) (λ z. bind ⦃cα = index_code⦄ ⦃cβ = code pair⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} q one) (λ t. loop s t z))
+
+  abbrev attempt : Count → Op
+  attempt w = let a = Option-coded ⦃cα = index_code⦄ in
+      bind ⦃cα = a⦄ ⦃cβ = code pair⦄ (returned ⦃cα = a⦄ (add x w)) next
+
+  abbrev rest : Op
+  rest = choose (code pair) s q ellipsis (attempt three) stop
+
+  read : (w : ℕ) → Width (project.parser-Parser s) (count q) w →
+      (k : model.TokenKind) × Seen s q k × (y : Count) × (w ≡ count y) × (loop s q x ≡ next (add x y))
+  read w h =
+      let end = λ (y : Count). advance (Option-coded ⦃cα = index_code⦄) (code pair)
+          _ (add x y) next refl in
+      elim h [
+        | inl a ↦ (dot, a.0, one, a.1,
+            loop_eq s q x ∙ chosen (code pair) s q dot (attempt one) rest a.0 ∙ end one)
+        | inr b ↦ (ellipsis, b.1, three, b.2,
+            loop_eq s q x ∙ rejected (code pair) s q dot (attempt one) rest b.0 ∙
+            chosen (code pair) s q ellipsis (attempt three) stop b.1 ∙ end three)
+      ]
+
+  finish : ¬ Seen s q dot → ¬ Seen s q ellipsis → loop s q x ≡ stop
+  finish a b = loop_eq s q x ∙ rejected (code pair) s q dot (attempt one) rest a ∙
+      rejected (code pair) s q ellipsis (attempt three) stop b
+
+pub begin_dots : (state : rt.parser-Parser) (i d : ℕ) → Track state i d i d
+begin_dots state i d s p c same pos dots = (p, c, pos, dots, refl)
+
+mod _ (state : rt.parser-Parser) (i d j n : ℕ) (track : Track state i d j n) where
+  pub end_dots : ¬ Has state.tokens j rt.token-TokenKind.Dot →
+      ¬ Has state.tokens j rt.token-TokenKind.Ellipsis → Skip state i d (Ok (j, n))
+  end_dots a b s p c same pos dots =
+      let r = track s p c same pos dots in
+      (success (r.0, r.1), r.4 ∙ finish s r.0 r.1 (grind only (a, same, r.2)) (grind only (b, same, r.2)),
+          λ k. Ok (r.2 k, r.3 k))
+
+  mod _ (w : ℕ) (width : Width state j w) where
+    pub too_many : ¬ (n + w < 18446744073709551616) → Skip state i d (Err rt.error-ParseError.TooLarge)
+    too_many bad s p c same pos dots =
+        let r = track s p c same pos dots in
+        let a = read s r.0 r.1 w (subst (λ P. P) (λ k. Width (same k) (r.2 k) w) width) in
+        let eq = (checked r.1 a.2 _ (spec r.1 a.2)).1 (grind only (bad, r.3, a.3)) in
+        (failure model.ParseError-too_large-con, r.4 ∙ a.4 ∙ ap (next s r.0 r.1) eq, refl)
+
+    pub keep_dots : (t z : ℕ) → (t ≡ j + 1) × (z ≡ n + w) × (n + w < 18446744073709551616) →
+        Track state i d t z
+    keep_dots t z h s p c same pos dots =
+        let r = track s p c same pos dots in
+        let a = read s r.0 r.1 w (subst (λ P. P) (λ k. Width (same k) (r.2 k) w) width) in
+        let b = (checked r.1 a.2 _ (spec r.1 a.2)).0 (grind only (h.2, r.3, a.3)) in
+        let u = consume s r.0 a.0 a.1 in
+        (u.0, b.0, grind only (u.2, r.2, h.0), grind only (b.2, r.3, a.3, h.1),
+            r.4 ∙ a.4 ∙ ap (next s r.0 r.1) b.1 ∙
+            advance index_code (code pair) _ u.0 (λ v. loop s v b.0) u.1)

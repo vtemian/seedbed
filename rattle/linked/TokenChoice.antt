@@ -7,14 +7,15 @@ from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use follow
-from Rattle.seedbed_python.specs.Lookahead use Test, probe, done
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Lookahead use Test, probe, done, settle
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.Trace use Run
 from std.Bool use true≢false
 from std.Logic use ◌↔◌
-from std.Path use refl, sym, ◌≡◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev pub Seen : model.Parser → Count → model.TokenKind → Type 0
 Seen s p k = Has (project.parser-Parser s).tokens (count p) (project.token-TokenKind k)
@@ -25,6 +26,11 @@ mod _ {A : Type 0} (a : Coded A) (op : Run Bool-coded) (yes no : Run a) where
 
   abbrev pub decide : Run a
   decide = bind ⦃cα = Bool-coded⦄ ⦃cβ = a⦄ op branch
+
+  pub resolve : {P : Type 0} → Test op P → (v : Bool) → ((v ≡ true) ↔ P) → decide ≡ branch v
+  resolve t v iff =
+      let r = settle t v iff in
+      advance Bool-coded a op v branch (r.1 ∙ ap done (sym r.2))
 
   mod _ {X : Type 0} (view : A → X) (x : X) (P : Type 0) where
     selected : (b : Bool) → op ≡ done b → ((b ≡ true) ↔ P) →
@@ -42,6 +48,13 @@ mod _ {A : Type 0} (a : Coded A) (op : Run Bool-coded) (yes no : Run a) where
 mod _ {A : Type 0} (a : Coded A) (s : model.Parser) (p : Count) (k : model.TokenKind) (yes no : Run a) where
   abbrev pub choose : Run a
   choose = decide a (at s p k) yes no
+
+  pub chosen : Seen s p k → choose ≡ yes
+  chosen h = resolve a (at s p k) yes no (probe s p k) true (λ _. h, λ _. refl)
+
+  pub rejected : ¬ Seen s p k → choose ≡ no
+  rejected h = resolve a (at s p k) yes no (probe s p k) false
+      (λ eq. absurd (true≢false (sym eq)), λ seen. absurd (h seen))
 
   pub pick : {X : Type 0} (view : A → X) (x : X) → (Seen s p k → Returns a view yes x) →
       (¬ Seen s p k → Returns a view no x) → Returns a view choose x
