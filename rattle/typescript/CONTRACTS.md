@@ -158,12 +158,15 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `initialize` | [PropertyGrowth.initializer](specs/PropertyGrowth.antt) |
 | `property-name` | [PropertyGrowth.name](specs/PropertyGrowth.antt) |
 | `property` | [PropertyGrowth.item](specs/PropertyGrowth.antt) |
+| `annotation` | [AnnotationGrowth.annotate](specs/AnnotationGrowth.antt) |
+| `doc-value` | [DocGrowth.value](specs/DocGrowth.antt) |
+| `doc-parameter` | [DocGrowth.parameter](specs/DocGrowth.antt) |
 
-**Declared** 34 of 53
+**Declared** 37 of 53
 
 **Trivial** `rejected-infix`
 
-**Pending** `doc-value`, `doc-parameter`, `type-parameters`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `declaration`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `field`, `class-member`, `method`, `function`
+**Pending** `type-parameters`, `parameter`, `parameters`, `typed`, `constraint-body`, `declaration`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variables`, `field`, `class-member`, `method`, `function`
 
 ## [src/ascii.rt](src/ascii.rt)
 

@@ -2278,6 +2278,11 @@ sequence for both modifier summaries. [PropertyGrowth](specs/PropertyGrowth.antt
 includes computed keys, object methods and shorthand initializers. Omitting
 the optional and definite assignment suffixes broke its key proof.
 
+[AnnotationGrowth](specs/AnnotationGrowth.antt) handles predicates, assertion
+signatures and intrinsic aliases. [DocGrowth](specs/DocGrowth.antt) covers
+JSDoc function arguments and results. Moving the optional parameter’s start
+past its type broke verification.
+
 [ForestCheck](specs/ForestCheck.antt) proves the invariant for checking a
 child interval backwards. If every earlier node has a valid layout,
 removing the rightmost child preserves and reflects validity of the

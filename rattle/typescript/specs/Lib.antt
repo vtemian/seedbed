@@ -311,6 +311,8 @@ pub mod SourceGrowth
 pub mod ModuleGrowth
 pub mod ModifierGrowth
 pub mod PropertyGrowth
+pub mod AnnotationGrowth
+pub mod DocGrowth
 pub mod RunReplay
 pub mod FileReplay
 pub mod FileFailure
