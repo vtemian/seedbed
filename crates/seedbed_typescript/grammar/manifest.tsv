@@ -398,9 +398,10 @@ module_declaration.global	ts,tsx	54	full	global_augmentation
 module_declaration.named	ts,tsx	54	full	namespace_body
 module_export_name.name	ts,tsx	56	full	identifier_or_keyword
 module_export_name.string	ts,tsx	56	full	normal.stringLiteral
-module_reference.dot	ts,tsx	57	full	many:normal.dot,many:validate:normal.peek,many:validate:validate:private_name,many:validate:validate:normal.peek,many:validate:cut:identifier_reference,many:validate:suffix:normal.peek
+module_reference.dot	ts,tsx	57	full	many:normal.dot,many:guard:look:normal.less,many:validate:normal.peek,many:validate:validate:private_name,many:validate:validate:normal.peek,many:validate:cut:identifier_reference,many:validate:suffix:normal.peek
 module_reference.external	ts,tsx	57	full	external_module_reference
 module_reference.name	ts,tsx	57	full	validate:normal.peek,cut:identifier_reference
+module_reference.type_dot	ts,tsx	57	full	normal.dot,guard:normal.peek
 module_specifier.expression	ts,tsx	55	full	expression
 module_specifier.string	ts,tsx	55	full	normal.stringLiteral
 multi_line_comment.block	ts,tsx	7	lexical	-
