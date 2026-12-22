@@ -137,6 +137,11 @@ abbrev resultKind : Rule → ResultKind
   | .enum_declaration | .enum_member
   | .module_declaration | .namespace_body | .namespace_segment | .module_block | .ambient_module
   | .global_augmentation
+  | .module_export_name | .import_specifier | .export_specifier | .named_imports | .named_exports
+  | .namespace_import | .named_bindings | .import_clause | .module_specifier | .import_declaration
+  | .module_reference | .external_module_reference | .import_equals_declaration | .namespace_export
+  | .export_clause | .export_declaration | .export_default | .export_assignment
+  | .namespace_export_declaration | .exported_declaration | .module_attributes | .assert_clause
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative
   | .update_expression | .unary_expression | .await_expression | .exponentiation_expression

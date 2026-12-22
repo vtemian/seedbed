@@ -64,6 +64,11 @@ inductive Rule where
   | enum_declaration | enum_member
   | module_declaration | namespace_body | namespace_segment | module_block | ambient_module
   | global_augmentation
+  | module_export_name | import_specifier | export_specifier | named_imports | named_exports
+  | namespace_import | named_bindings | import_clause | module_specifier | import_declaration
+  | module_reference | external_module_reference | import_equals_declaration | namespace_export
+  | export_clause | export_declaration | export_default | export_assignment
+  | namespace_export_declaration | exported_declaration | module_attributes | assert_clause
   deriving DecidableEq
 
 inductive Modes where
@@ -159,6 +164,28 @@ def Rule.alts : Rule → List Entry
   | .module_block => group 54 .both ["braces"]
   | .ambient_module => group 54 .both ["quoted"]
   | .global_augmentation => group 54 .both ["global"]
+  | .module_export_name => group 56 .both ["name", "string"]
+  | .import_specifier => group 55 .both ["value", "alias", "type", "type_alias"]
+  | .export_specifier => group 56 .both ["value", "alias", "type", "type_alias"]
+  | .named_imports => group 55 .both ["braces"]
+  | .named_exports => group 56 .both ["braces"]
+  | .namespace_import => group 55 .both ["star"]
+  | .named_bindings => group 55 .both ["namespace", "named"]
+  | .import_clause => group 55 .both ["ordinary", "type", "defer"]
+  | .module_specifier => group 55 .both ["string", "expression"]
+  | .import_declaration => group 55 .both ["side_effect", "clause", "deferred_side_effect"]
+  | .module_reference => group 57 .both ["external", "name", "dot"]
+  | .external_module_reference => group 57 .both ["require"]
+  | .import_equals_declaration => group 57 .both ["ordinary", "type"]
+  | .namespace_export => group 56 .both ["star"]
+  | .export_clause => group 56 .both ["named", "namespace"]
+  | .export_declaration => group 56 .both ["star", "named", "namespace"]
+  | .export_default => group 56 .both ["expression"]
+  | .export_assignment => group 57 .both ["equals"]
+  | .namespace_export_declaration => group 57 .both ["namespace"]
+  | .exported_declaration => group 56 .both ["named", "default"]
+  | .module_attributes => group 57 .both ["with", "assert"]
+  | .assert_clause => group 57 .both ["assert"]
   | .variable_statement => group 35 .both ["const"]
   | .annotation => group 43 .both ["colon"]
   | .type => group 43 .both ["number", "reference", "conditional"] ++ group 48 .both ["function", "constructor"]
