@@ -36,9 +36,9 @@ def jsxPairIssue (src : Source) (ctx : Context) (head : Node) (ending : JsxTail)
     if jsxNamesMatch src head.jsxName closing.jsxName then none
     else match ctx.flags.jsxEntry with
       | .child parent =>
-        if parent == closing.jsxName.jsxKey src then some head.jsxName.span.start
-        else some closing.jsxName.span.start
-      | _ => some closing.jsxName.span.start
+        if parent == closing.jsxName.jsxKey src then some (head.span.start + 1)
+        else some (closing.span.start + 2)
+      | _ => some (closing.span.start + 2)
 
 def Node.jsxPair (ctx : Context) (head : Node) (ending : JsxTail) : Node :=
   match ending with
@@ -55,11 +55,11 @@ def jsxElement : Body .jsx_element Node :=
 
 def jsxFragment : Body .jsx_fragment Node :=
   let children : Body .jsx_fragment (Items Node) := .within (.jsx (.child [])) (.ref .jsx_children)
-  .tag ⟨"fragment", by decide⟩ (.mapWithContext (fun ctx (head, items, ending) =>
+  .tag ⟨"fragment", by decide⟩ (.mapWithContext (fun ctx (_, head, items, ending) =>
     let closing := ending.getD head
     Node.inContext ctx ⟨head.span.start, closing.span.stop⟩ .jsxFragment
       (.child head (.many items (.child closing .nil))))
-    (.validate (fun _ (head, _, closing) => if closing.isNone then some head.span.start else none)
-      (.seq (.ref .jsx_opening_fragment) (.seq children (opt (.ref .jsx_closing_fragment))))))
+    (.validate (fun _ (start, _, _, closing) => if closing.isNone then some start else none)
+      (.seq .here (.seq (.ref .jsx_opening_fragment) (.seq children (opt (.ref .jsx_closing_fragment)))))))
 
 end Spec.TypeScript.Full

@@ -50,9 +50,12 @@ theorem jsxFragment_hit (hit : eval src call ctx pos jsxFragment = .hit value st
         (.child opening (.many children (.child closing .nil))) ∧
       value.children = opening :: (children.values ++ [closing]) := by
   obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨opening, items, ending⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
+  obtain ⟨⟨_, opening, items, ending⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
   obtain ⟨hs, valid⟩ := eval_validate_hit.mp hp
-  obtain ⟨p, first, _, ho, tail, rfl⟩ := eval_seq_hit.mp hs
+  obtain ⟨_, _, _, here, pair, rfl⟩ := eval_seq_hit.mp hs
+  rw [eval_here] at here
+  cases here
+  obtain ⟨p, first, _, ho, tail, rfl⟩ := eval_seq_hit.mp pair
   obtain ⟨q, inner, last, hi, he, rfl⟩ := eval_seq_hit.mp tail
   cases ending with
   | none => simp at valid

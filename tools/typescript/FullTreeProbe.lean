@@ -975,6 +975,7 @@ private def jsxCases : IO (Array Json) := do
     ("<A>🍐}</A>", 1381), ("<A>🍐></A>", 1382), ("<A></A<T>>", 1005),
     ("<UI.A></UI.B>", 17002), ("<A></a>", 17002), ("<A><B></A>", 17008), ("<A></>", 1003),
     ("<></A>", 17015), ("<A>", 17008), ("<A>🍐{x}tail", 17008), ("<>text", 17014),
+    ("<A p=  <>text", 17014), ("<A></  b>", 17002), ("<A><  B></A>", 17008), ("<  A>", 17008),
     ("<A/><B/>", 2657), ("<A/>\n/*🍐*/<B/>", 2657), ("<></><B/>", 2657)]
   for (input, code) in invalid do
     cases := cases.push (← markedCase s!"jsx{cases.size}.tsx" "let g =" input "" code fun src =>
