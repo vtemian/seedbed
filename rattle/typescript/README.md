@@ -779,6 +779,10 @@ an export assignment failed verification.
 separators and the context restored at the closing brace. Removing a successfully
 parsed key when the initializer failed broke the proof.
 
+[TypeMemberReplay](specs/TypeMemberReplay.antt) transports type signatures,
+accessor bodies, properties and member lists for object types and interfaces.
+Keeping the prefix alone on a rejected member failed verification.
+
 [Depth.linked](specs/Depth.antt) proves a family of forced exhaustion
 results. Suppose the current token is a clean opening brace at byte
 `i`, there is no pending diagnostic, and `n` more consecutive opening

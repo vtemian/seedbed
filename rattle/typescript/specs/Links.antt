@@ -1,3 +1,5 @@
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use SignatureCalls, TypeMemberCalls, MemberPrefixCalls, MembersCalls
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use TypeBodyCalls
 pub from Rattle.seedbed_typescript.specs.EnumRules 256 use EnumItemCalls, EnumPrefixCalls, EnumCalls
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHeadCalls, AliasCalls, ImportCalls, ExportHeadCalls
 pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use ExportCalls
@@ -288,50 +290,6 @@ JsxElementCalls (jsx.bad-attributes {x} name attrs) = both (TagArguments name.1 
 JsxElementCalls (jsx.self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (jsx.bad-head h _) = HeadCalls h
 JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
-
-abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
-SignatureCalls {a} (methods.signature-generic {b} {e} _) = one (type-parameters true a b (Err e))
-SignatureCalls {a} (methods.signature-parameter {q} {b} {e} _ _) =
-    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (context false false q) b (Err e)))
-SignatureCalls {a} (methods.signature-arrow {p} h _ _ _) =
-    both (one (type-parameters true a h.0 (Ok tt))) (one (parameters false true (context false false h.0) p (Ok tt)))
-SignatureCalls {a} (methods.signature-return {p} {b} {e} h) =
-    SignatureHeader a h.0.0 (context false false h.0.0) p (sigs.restore a p) b (Err e)
-SignatureCalls {a} (methods.signature-body {p} {x} {y} {r} h _ _ _) =
-    both (SignatureHeader a h.0.0 (context false false h.0.0) p (sigs.restore a p) x (Ok tt))
-        (one (block (context false false x) y r))
-SignatureCalls {a} (methods.signature-end {p} {x} h _ _) =
-    SignatureHeader a h.0.0 (context false false h.0.0) p (sigs.restore a p) x (Ok tt)
-
-abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → methods.TypeMember a b r → Calls
-TypeMemberCalls (methods.bad-start _ _) = empty
-TypeMemberCalls (methods.call-signature _ _ sig) = SignatureCalls sig
-TypeMemberCalls (methods.construct-signature _ _ _ _ _ sig) = SignatureCalls sig
-TypeMemberCalls (methods.index-signature _ _ d) = IndexSignatureCalls d
-TypeMemberCalls (methods.bad-key {q} {b} {e} _ _) = one (property-name q b (Err e))
-TypeMemberCalls (methods.accessor-signature {q} {x} _ _ _ sig) =
-    both (one (property-name q x (Ok tt))) (SignatureCalls sig)
-TypeMemberCalls (methods.method-signature {q} {x} _ _ sig) =
-    both (one (property-name q x (Ok tt))) (SignatureCalls sig)
-TypeMemberCalls (methods.bad-annotation {q} {x} {y} {b} {e} _ _) =
-    both (one (property-name q x (Ok tt))) (one (annotation true false y b (Err e)))
-TypeMemberCalls (methods.bad-initializer {q} {x} {y} {z} {b} {e} _ _ _) =
-    both (one (property-name q x (Ok tt))) (both (one (annotation true false y z (Ok tt))) (one (initialize z b (Err e))))
-TypeMemberCalls (methods.property-signature {q} {x} {y} {z} {t} _ _ _ _) =
-    both (one (property-name q x (Ok tt))) (both (one (annotation true false y z (Ok tt))) (one (initialize z t (Ok tt))))
-
-abbrev pub MemberPrefixCalls : {a b : Parser} → methods.MemberPrefix a b → Calls
-MemberPrefixCalls methods.no-members = empty
-MemberPrefixCalls (methods.next-member pre _ member _) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
-
-abbrev pub MembersCalls : {a b : Parser} {r : Step} → methods.Members a b r → Calls
-MembersCalls (methods.rejected-member pre _ member) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
-MembersCalls (methods.stalled-member pre _ member _ _) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
-MembersCalls (methods.close-members pre _ _) = MemberPrefixCalls pre
-
-abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → methods.TypeBody a b r → Calls
-TypeBodyCalls (methods.missing-open _) = empty
-TypeBodyCalls (methods.opened _ members) = MembersCalls members
 
 abbrev pub MappingCalls : {a x : Parser} → methods.Mapping a x → Calls
 MappingCalls d = MappedParameterCalls d.6

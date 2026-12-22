@@ -1,0 +1,98 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same
+from Rattle.seedbed_typescript.specs.DerivationReplay use derive
+from Rattle.seedbed_typescript.specs.ParameterListReplay use list, index
+from Rattle.seedbed_typescript.specs.GenericReplay use generics
+from Rattle.seedbed_typescript.specs.PropertyReplay use init, name
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
+from Rattle.seedbed_typescript.specs.TypeMembers use Params, Annotated, TypeSignature, signature-generic,
+    signature-parameter, signature-arrow, signature-return, signature-body, signature-end, MemberKey, PropertyKey,
+    TypeMember, bad-start, call-signature, construct-signature, index-signature, bad-key, accessor-signature,
+    method-signature, bad-annotation, bad-initializer, property-signature, MemberPrefix, no-members, next-member,
+    Members, rejected-member, stalled-member, close-members, TypeBody, missing-open, opened,
+    SignatureCalls, TypeMemberCalls, MemberPrefixCalls, MembersCalls, TypeBodyCalls
+
+params : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → Params lo a p → Params hi a p
+params h d = (d.0, generics h tt d.1, (list h tt d.2).0)
+
+annotated : {lo hi k : ℕ} {a p x : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Annotated lo k a p x r → Annotated hi k a p x r
+annotated h clear d = (params h d.0, d.1, (annotation {mode = true} {returned = true} h d.2 clear).0)
+
+pub signature : {lo hi : ℕ} {m : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TypeSignature lo m k a b r) →
+    (u : TypeSignature hi m k a b r) × Carries (SignatureCalls lo d) (SignatureCalls hi u)
+unfolding params annotated
+signature h clear (signature-generic d) = (signature-generic (generics h clear d), same clear)
+signature h clear (signature-parameter pre d) =
+    (signature-parameter (generics h tt pre) (list h clear d).0, join (same tt) (same clear))
+signature h _ (signature-arrow d test token err) =
+    (signature-arrow (params h d) test token err, join (same tt) (same tt))
+signature h clear (signature-return d) =
+    (signature-return (annotated h clear d), join (same tt) (join (same tt) (same clear)))
+signature h clear (signature-body d test block end) =
+    (signature-body (annotated h tt d) test (derive h clear block) end,
+        join (join (same tt) (join (same tt) (same tt))) (same clear))
+signature h _ (signature-end d test end) =
+    (signature-end (annotated h tt d) test end, join (same tt) (join (same tt) (same tt)))
+
+key : {lo hi : ℕ} {a q x y : Parser} → lo ≤ hi → MemberKey lo a q x y → MemberKey hi a q x y
+key h d = (d.0, (name h d.1 tt).0, d.2)
+
+property : {lo hi : ℕ} {a q x y : Parser} → lo ≤ hi → PropertyKey lo a q x y → PropertyKey hi a q x y
+property {a = a} h d = (key {a = a} h d.0, d.1)
+
+pub member : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TypeMember lo a b r) →
+    (u : TypeMember hi a b r) × Carries (TypeMemberCalls lo d) (TypeMemberCalls hi u)
+member _ _ (bad-start test err) = (bad-start test err, none)
+member h clear (call-signature start test d) =
+    let moved = signature h clear d in (call-signature start test moved.0, moved.1)
+member h clear (construct-signature start token look test skip d) =
+    let moved = signature h clear d in (construct-signature start token look test skip moved.0, moved.1)
+member h clear (index-signature pre test d) =
+    let moved = index h clear d in (index-signature pre test moved.0, moved.1)
+member h clear (bad-key pre err) = (bad-key pre (name h err clear).0, same clear)
+member h clear (accessor-signature pre kind n d) =
+    let moved = signature h clear d in
+    (accessor-signature pre kind (name h n tt).0 moved.0, join (same tt) moved.1)
+member {a = a} h clear (method-signature pre test d) =
+    let moved = signature h clear d in
+    (method-signature (key {a = a} h pre) test moved.0, join (same tt) moved.1)
+member {a = a} h clear (bad-annotation pre err) =
+    (bad-annotation (property {a = a} h pre) (annotation {mode = true} {returned = false} h err clear).0,
+        join (same tt) (same clear))
+member {a = a} h clear (bad-initializer pre ty err) =
+    (bad-initializer (property {a = a} h pre) (annotation {mode = true} {returned = false} h ty tt).0 (init h err clear).0,
+        join (same tt) (join (same tt) (same clear)))
+member {a = a} h _ (property-signature pre ty value end) =
+    (property-signature (property {a = a} h pre) (annotation {mode = true} {returned = false} h ty tt).0
+        (init h value tt).0 end, join (same tt) (join (same tt) (same tt)))
+
+prefix : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → (d : MemberPrefix lo a p) →
+    (u : MemberPrefix hi a p) × Carries (MemberPrefixCalls lo d) (MemberPrefixCalls hi u)
+prefix _ no-members = (no-members, none)
+prefix h (next-member pre more d advance) =
+    let before = prefix h pre in let moved = member h tt d in
+    (next-member before.0 more moved.0 advance, join before.1 moved.1)
+
+pub members : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Members lo a b r) →
+    (u : Members hi a b r) × Carries (MembersCalls lo d) (MembersCalls hi u)
+members h clear (rejected-member pre more err) =
+    let before = prefix h pre in let moved = member h clear err in
+    (rejected-member before.0 more moved.0, join before.1 moved.1)
+members h _ (stalled-member pre more d stuck err) =
+    let before = prefix h pre in let moved = member h tt d in
+    (stalled-member before.0 more moved.0 stuck err, join before.1 moved.1)
+members h _ (close-members pre stop right) =
+    let before = prefix h pre in (close-members before.0 stop right, before.1)
+
+pub body : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TypeBody lo a b r) →
+    (u : TypeBody hi a b r) × Carries (TypeBodyCalls lo d) (TypeBodyCalls hi u)
+body _ _ (missing-open err) = (missing-open err, none)
+body h clear (opened intro d) = let moved = members h clear d in (opened intro moved.0, moved.1)
