@@ -14,7 +14,7 @@ def attributePair (label : Alternative .attribute_entry) (name : Body .attribute
     Node.inContext ctx ⟨key.span.start, value.span.stop⟩ .importAttribute
       (.child key (.child value .nil)))
     (.seq name (.cut (.seq (requiredRight .colon)
-      (.choice (.ref .assignment_expression) missingExpression)))))
+      (.within .freshAssignment (.choice (.ref .assignment_expression) missingExpression))))))
 
 def attributeEntry : Body .attribute_entry Node :=
   .choice (attributePair ⟨"name", by decide⟩ (.ref .identifier_or_keyword))

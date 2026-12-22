@@ -83,7 +83,8 @@ def forTail : Body .for_statement (ForTail × Node) :=
     .map (fun (_, expr) => .keys expr) (.seq (typeKeyword .kwIn) statementOperand)
   let values : Body .for_statement ForTail :=
     .map (fun (_, expr) => .values expr) (.seq (typeKeyword .kwOf)
-      (.within .allowIn (.choice (.ref .assignment_expression) missingExpression)))
+      (.within .allowIn (.within .freshAssignment
+        (.choice (.ref .assignment_expression) missingExpression))))
   .choice (forPart ⟨"classic", by decide⟩ classicTail)
     (.choice (forPart ⟨"in", by decide⟩ keys) (forPart ⟨"of", by decide⟩ values))
 

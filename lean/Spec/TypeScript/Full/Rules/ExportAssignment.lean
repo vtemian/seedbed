@@ -12,7 +12,8 @@ def exportValue {r} (label : Alternative r) (equals : Bool) : Body r Node :=
     Node.inContext ctx ⟨kw.span.start, stop⟩ .exportAssignment
       (.optionalMany none (.flag equals (.child expr .nil))))
     (.seq (typeKeyword .kwExport) (.within .exportBody (.seq marker
-      (.seq (.choice (.ref .assignment_expression) missingExpression) (checkedStop (.ref .terminator)))))))
+      (.seq (.within .freshAssignment (.choice (.ref .assignment_expression) missingExpression))
+        (checkedStop (.ref .terminator)))))))
 
 def exportDefault : Body .export_default Node :=
   exportValue ⟨"expression", by decide⟩ false

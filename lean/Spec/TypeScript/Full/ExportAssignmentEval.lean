@@ -36,7 +36,8 @@ theorem exportValue_hit {label : Alternative r} {equals : Bool} {node : Node}
       marker.kind = (if equals then .equal else .kwDefault) ∧
       (equals = false → eval (owner := r) src call (ctx.enter .exportBody) marker.span.stop
         (.look defaultFollow) = .fail .miss) ∧
-      call .assignment_expression (ctx.enter .exportBody) marker.span.stop = .hit expr q body ∧
+      call .assignment_expression ((ctx.enter .exportBody).enter .freshAssignment) marker.span.stop =
+        .hit expr q body ∧
       call .terminator (ctx.enter .exportBody) q = .hit term stop last ∧
       node = Node.inContext ctx ⟨kw.span.start, stop⟩ .exportAssignment
         (.optionalMany none (.flag equals (.child expr .nil))) ∧
@@ -53,7 +54,7 @@ theorem exportValue_hit {label : Alternative r} {equals : Bool} {node : Node}
   obtain ⟨scanMarker, token, disjoint, rfl, rfl⟩ := exportMarker_hit equals localStrict hmarker
   obtain ⟨q, body, last, hc, he, rfl⟩ := eval_seq_hit.mp hr
   obtain ⟨rfl, term, ending⟩ := checkedStop_hit localStrict he
-  rw [eval] at hc
+  rw [eval_within, eval] at hc
   split at hc
   · have impossible := (eval_validate_hit.mp hc).2
     cases impossible

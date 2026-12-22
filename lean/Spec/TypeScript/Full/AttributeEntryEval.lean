@@ -29,7 +29,7 @@ theorem attributePair_hit {label : Alternative .attribute_entry} {name : Body .a
     (hit : eval src call ctx pos (attributePair label name) = .hit value stop tr) :
     ∃ key colon expr q first last, eval src call ctx pos name = .hit key q first ∧
       scan src q .normal ctx.mode = .ok colon ∧ colon.kind = .colon ∧
-      call .assignment_expression ctx colon.span.stop = .hit expr stop last ∧
+      call .assignment_expression (ctx.enter .freshAssignment) colon.span.stop = .hit expr stop last ∧
       value = Node.inContext ctx ⟨key.span.start, expr.span.stop⟩ .importAttribute
         (.child key (.child expr .nil)) ∧
       value.children = [key, expr] ∧ value.flags = .ofContext ctx ∧
@@ -40,6 +40,7 @@ theorem attributePair_hit {label : Alternative .attribute_entry} {name : Body .a
   obtain ⟨q, first, _, hn, hc, rfl⟩ := eval_seq_hit.mp hp
   obtain ⟨_, _, last, ht, hv, rfl⟩ := eval_seq_hit.mp (eval_cut_hit.mp hc)
   obtain ⟨hs, hk, rfl, rfl⟩ := requiredRight_hit ht
+  rw [eval_within] at hv
   exact ⟨key, colon, expr, q, first, last, hn, hs, hk, attributeValue_hit.mp hv, rfl, rfl, rfl, rfl⟩
 
 theorem attributeEntry_hit (hit : eval src call ctx pos attributeEntry = .hit value stop tr) :
