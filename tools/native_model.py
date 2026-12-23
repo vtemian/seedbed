@@ -566,6 +566,33 @@ def lambda_expression(target):
           ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1], recursive=True, evidence=expression_depth(full), label="full")
 
 
+def star_entry(target):
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::StarExpression") != 1:
+        raise ValueError("unexpected star expression dispatch")
+    child = dispatch_proof(arms, "StarExpression", "star_expression_raw", "star")
+    paths(target, "parser", "memo_dispatch", header, "StarEntry", "Dispatch", "dispatch_star", (), MEMO_ARGS,
+          recursive=True, label="star", evidence=f"({child})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "StarEntry", "Lookup", "lookup_star",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="star", evidence=memo_evidence("star"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    paths(target, "parser/expression", "parse_star_expression", pattern_signature("parse_star_expression"), "StarEntry",
+          "Entry", "parse_star", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="star",
+          evidence=expression_depth(depth_evidence("memoized", "known.memoized.ensures.star f refl")))
+    star = native_nodes.evidence("starred", {}, child_call, choice_evidence, proof="operand f")
+    choice = choice_evidence("starred", "(known.parse_expression.ensures.expr f)", "known.starred-found.ensures.star f")
+    for name, result, proof, facts in (("starred", "Starred", "starred_node", star),
+                                       ("star_expression_raw", "Raw", "star_expr_choice", choice)):
+        header = pattern_signature(name)
+        if name == "starred":
+            header = "fn starred(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/expression", name, header, "StarEntry", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="star",
+              evidence=expression_depth(facts))
+
+
 def expression_entry(target):
     header = memo_signature("memo_dispatch")
     block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
@@ -944,7 +971,8 @@ def separated_item(target):
                 way.parse_simple_stmt.ensures.model.2)""",
     }
     indexed = {"CommaExpression": "way.parse_expression.ensures.expr",
-               "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice"}
+               "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice",
+               "CommaStarExpression": "way.parse_star_expression.ensures.star"}
     if len(arms) != 12 or not (children.keys() | indexed.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
@@ -3827,7 +3855,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
-               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "IndexedItems",
+               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
@@ -3922,6 +3950,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     conditional(target)
     lambda_expression(target)
     expression_entry(target)
+    star_entry(target)
     native_atoms.guards(target, paths, MEMO_ARGS[:-1])
     atoms(target)
     primary_entry(target)

@@ -12,6 +12,7 @@ from Rattle.seedbed_python.specs.Repeat use separated, Trace, begin, keep, stop,
 from Rattle.seedbed_python.specs.Separated use Selected, run_item, next
 from Rattle.seedbed_python.specs.SingleNode use Cases
 from Rattle.seedbed_python.specs.SliceChoice use Alternative, Item as Slice
+from Rattle.seedbed_python.specs.StarEntry use Entry, Enabled
 from RattleGenerated.Prelude use Result, Ok, Some
 from native.List use length
 from std.List use List, [], ◌∷◌, ◌++◌
@@ -32,14 +33,17 @@ Answer = Result Seq rt.error-ParseError
 pub data Rule : model.Separated → Type 0 where
   slices : Rule model.Separated-comma_slice_or_starred-con
   expressions : Rule model.Separated-comma_expression-con
+  stars : Rule model.Separated-comma_star_expression-con
 
 abbrev pub Input : (k : model.Separated) → Rule k → ℕ → Domain
 Input _ slices = Slice
 Input _ expressions = roll
+Input _ stars = Enabled
 
 abbrev Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Chosen rt.parser-Separated.CommaSliceOrStarred = Alternative
 Chosen rt.parser-Separated.CommaExpression = Expression
+Chosen rt.parser-Separated.CommaStarExpression = Entry
 Chosen _ = λ _ _ _ _ _ _. Unit {0}
 
 invoke : (k : model.Separated) (u : Rule k) (n : ℕ) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
@@ -47,6 +51,7 @@ invoke : (k : model.Separated) (u : Rule k) (n : ℕ) (xs : List ℕ) (old new :
     Exact (λ src s p b. next k src s b p) xs old new i d r
 invoke _ slices n xs old new i d r h = h n
 invoke _ expressions n xs old new i d r h = h n
+invoke _ stars n xs old new i d r h = h n
 
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
 Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) (n : ℕ) →

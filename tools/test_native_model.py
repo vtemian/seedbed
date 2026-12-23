@@ -191,6 +191,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.parse_lambda_params-found.ensures.ordered", proof)
         self.assertIn("known.parse_expression-found.ensures.expr f", proof)
 
+    def test_starred_entry_uses_bitwise_or_before_retrying_expression(self):
+        for path in ("src/parser.rt", "src/parser/expression.rt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.star_entry(self.root)
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.star_expression_raw.ensures.star", proof)
+        self.assertIn("known.memoized.ensures.star f refl", proof)
+        self.assertEqual(proof.count("known.parse_bitwise_or-found.ensures.operand f"), 3)
+        self.assertEqual(proof.count("known.starred-found.ensures.star f"), 3)
+        self.assertEqual(proof.count("known.parse_expression.ensures.expr f"), 1)
+
     def test_expression_shortcut_uses_the_primary_result_only_at_a_boundary(self):
         for name in ("parser", "parser/expression"):
             path = f"src/{name}.rt"
@@ -572,6 +588,7 @@ class ImplementationLinks(unittest.TestCase):
         indexed = proof.split("separated_item-returns-clause-items known =", 1)[1]
         self.assertIn("way.slice_or_starred.ensures.slice", indexed)
         self.assertIn("way.parse_expression.ensures.expr", indexed)
+        self.assertIn("way.parse_star_expression.ensures.star", indexed)
         self.assertEqual(indexed.count("way.value-is"), 12)
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)

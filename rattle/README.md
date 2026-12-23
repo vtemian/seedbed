@@ -929,6 +929,11 @@ the preceding parser's final state. The singleton proof checks
 the comma before allocating its element list and includes that
 comma in the final node range.
 
+`linked/StarEntry.antt` follows a fresh star expression through
+memo dispatch, including the bitwise operand after a star and
+the ordinary expression retry after a miss. The separated loop
+uses this proof for every comma followed by another star expression.
+
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches
 the target allocation and named expression node. Generator elements

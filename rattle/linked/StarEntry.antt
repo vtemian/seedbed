@@ -1,0 +1,84 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
+from ml.Proofs.Parser.TotalA use starred-eq_def, star-expression-raw-eq_def, parse-star-expression-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-star-expression, parse-expression
+from ml.SeedbedPython.FunsPart024 use parse-bitwise_or, starred, star-expression-raw
+from ml.SeedbedPython.Types use Memoized-star_expression-con as key, Memoized-bitwise_or-con as bits, TokenKind-star-con
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BuildNode use prefix, star
+from Rattle.seedbed_python.specs.ColdMemo use Saved
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, alt, leaf
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.OperandMemo use Enabled as Operand
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.Steps use Passed
+from RattleGenerated.Prelude use List, Ok, ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev labelled : ℕ → Plan word_code project.tree-NodeId
+labelled n = prefix parse-bitwise_or (Operand bits n) star TokenKind-star-con
+
+abbrev pub Starred : Evidence
+Starred = Indexed starred labelled
+
+pub starred_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths starred labelled xs old new i d r → Starred xs old new i d r
+starred_node = via starred labelled (λ n j src s p b. starred-eq_def src s p b j)
+
+abbrev raw : ℕ → Plan word_code project.tree-NodeId
+raw n = alt word_code project.tree-NodeId starred (labelled n).1
+    (leaf word_code project.tree-NodeId parse-expression (roll n))
+
+abbrev pub Raw : Evidence
+Raw = Indexed star-expression-raw raw
+
+pub star_expr_choice : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths star-expression-raw raw xs old new i d r → Raw xs old new i d r
+star_expr_choice = via star-expression-raw raw (λ n j src s p b. star-expression-raw-eq_def src s p b j)
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Dispatch : memo.Contract
+Dispatch xs old new i d name r = (n : ℕ) → memo.Dispatch key (raw n).1 xs old new i d name r
+
+pub dispatch_star : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+    (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
+    Dispatch xs old new i d name r
+dispatch_star xs old new i d name r h n =
+    memo.dispatch key (raw n).1 star-expression-raw (λ j src s p b. memo_dispatch-eq_def src s p b key j)
+        xs old new i d name r (λ eq. h eq n)
+
+abbrev pub Lookup : memo.Contract
+Lookup xs old new i d name r = (n : ℕ) → memo.Lookup key (raw n).1 xs old new i d name r
+
+pub lookup_star : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_star xs old new i d name r e read saved h n =
+    memo.lookup key (raw n).1 xs old new i d name r e read saved (λ fresh.
+        let a = h fresh in (a.0, a.1, a.2 n, a.3))
+
+abbrev pub Enabled : ℕ → Domain
+Enabled n = memo.Enabled key (raw n).1
+
+abbrev pub Entry : Evidence
+Entry xs old new i d r = (n : ℕ) → memo.Parse key (raw n).1 parse-star-expression xs old new i d r
+
+pub parse_star : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (memo.entry key (raw n).1).2 xs old new i d r) → Entry xs old new i d r
+parse_star xs old new i d r h n =
+    memo.parse key (raw n).1 parse-star-expression (λ j src s p b. parse-star-expression-eq_def src s p b j)
+        xs old new i d r (h n)
