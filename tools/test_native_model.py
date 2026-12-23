@@ -592,6 +592,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
                          port_runtime.erase("parser/parameter", source.read_text()).split())
 
+    def test_function_header_tracks_async_start_name_and_type_parameters(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.function_header(self.root)
+        proof = self.lib.read_text()
+        prefix = "parser-definition-function_with_decorators-returns"
+        for path in ("-then-not-at", "-in_err-found", ""):
+            body = proof.split(f"{prefix}{path}-clause-action known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.if-is_async.branch", body)
+            self.assertEqual("known.parse_type_params-found.ensures.parameters" in body, path != "-then-not-at")
+            self.assertEqual("known.function_parameters.ensures.action level" in body, not path)
+            self.assertEqual("known.element-value.is" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_function_parameters_keep_the_empty_position_and_require_both_parentheses(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()

@@ -1123,6 +1123,12 @@ function header. A miss permits empty parentheses and records the
 position immediately after the opening parenthesis. The function
 tail runs only after a closing parenthesis.
 
+`linked/FunctionHeader.antt` compares the header of a decorated
+or undecorated function. An initial `async` advances the keyword
+test without changing the start of the definition. The name
+range, type parameters and decorator list reach the same
+parameter parser for both forms.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

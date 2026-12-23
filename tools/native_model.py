@@ -1011,6 +1011,35 @@ def parameter_names(target):
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
 
 
+def function_header(target):
+    header = pattern_signature("function_with_decorators").removeprefix("pub(super) ").replace(
+        ") ->", "    decorators: &[NodeId],\n) ->")
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.FunctionHeader use pack_header\n" + lib.read_text())
+    cursor = """known.at-is_async.result known.if-is_async.def known.at-is_async.ensures.value
+        (elim known.if-is_async.branch [
+          | inl way ↦ grind default_tactic
+          | inr way ↦ grind default_tactic
+        ]) """
+    first = """(known.borrow-parse_type_params.new, known.parse_type_params-found.result,
+        known.parse_type_params-found.ensures.parameters, """
+    error = first + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))"
+    success = first + """inr (known.in_ok-found.field-0, known.in_ok-found.is,
+        (known.match-found.value-field-0, known.match-found.value-field-1,
+         elim known.match-found.branch [
+           | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+           | inr way ↦ grind default_tactic
+         ], λ types params. pack_header (layers.lines level) t types v p known.element-value.value
+            (grind only (known.element-value.is, known.deref.ensures.value, token)) params dec start
+            (known.function_parameters.ensures.action level))))"""
+    cases = {"-then-not-at": cursor + "(λ v dec p start. (grind default_tactic))"}
+    for path, tail in (("-in_err-found", error), ("", success)):
+        cases[path] = cursor + f"(λ v dec p start. ((λ _ t token. {tail}), grind default_tactic))"
+    paths(target, "parser/definition", "function_with_decorators", header, "FunctionHeader", "Parse",
+          "function_header_model", tuple(k for k in cases if k), (*MEMO_ARGS[:-1], "decorators.now"),
+          recursive=True, label="action", domain="lines", evidence=cases)
+
+
 def function_parameters(target):
     header = """fn function_parameters(
     source: &[u8],
@@ -6298,7 +6327,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash",
+               "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6435,6 +6465,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     function_finish(target)
     function_tail(target)
     function_parameters(target)
+    function_header(target)
     parameter_names(target)
     parameter_follow(target)
     parameter_defaults(target)
