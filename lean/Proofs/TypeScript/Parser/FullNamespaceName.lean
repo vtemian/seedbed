@@ -26,8 +26,8 @@ theorem allowed_name_eq (ctx : Initial.Context) (x : token.Token) (exporting : B
     show specTokenKind .Eof = .eof by rfl]
   cases exporting
   · cases Initial.NameRole.ordinary.accepts (specToken x).kind <;>
-      cases ctx.permitsReference (specToken x).kind <;> rfl
-  · cases Full.propertyWord (specToken x) <;> cases ((specToken x).kind == .stringLiteral) <;> rfl
+      cases ctx.permitsReference (specToken x).kind <;> simp
+  · cases Full.propertyWord (specToken x) <;> cases ((specToken x).kind == .stringLiteral) <;> simp
 
 private theorem cut_name_spec {src : Source} {s : full.Parser} {answer : Initial.Reply Full.Node}
     {m : Result (core.result.Result full.Parsed error.ParseError × full.Parser)}
@@ -42,6 +42,7 @@ private theorem cut_name_spec {src : Source} {s : full.Parser} {answer : Initial
     full.NodePost src s p.2 p.1 answer)
   · apply WP.spec_bind h
     rintro ⟨r, out⟩ post
+    change ok (out, r) ⦃ p => full.NodePost src s p.2 p.1 answer ⦄
     rw [WP.spec_ok]
     exact post
   rintro ⟨out, r⟩ ⟨ext, post⟩

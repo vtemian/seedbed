@@ -107,7 +107,7 @@ theorem namespace_word_spec (src : Slice U8) (s : full.Parser) (q : full.Request
         simp only [Std.bind_ok]
         have ext' := ext.trans (full.Extends.append_log (s := { s with log := l }) hv' secondLog)
         apply WP.spec_bind (namespace_name_spec src { s with log := l' }
-          { q with pos := kw.span.stop, depth := i } exporting ctx hm hc hv' h32)
+          ⟨kw.span.stop, i, full.project ctx⟩ exporting ctx hm rfl hv' h32)
         rintro ⟨r, t⟩ ⟨extendsState, post⟩
         have grow := ext'.trans extendsState
         cases r with
@@ -129,7 +129,7 @@ theorem namespace_word_spec (src : Slice U8) (s : full.Parser) (q : full.Request
             rel ⟨span, progress.2⟩ grow h32 q.pos.val exporting traceEq
           simp [show (specToken kw).span.stop = kw.span.stop.val by rfl]
           rw [hit]
-          cases exporting <;> exact publish
+          cases exporting <;> simpa using publish
 
 theorem parse_namespace_import_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
