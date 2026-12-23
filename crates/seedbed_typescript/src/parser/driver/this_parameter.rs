@@ -1,6 +1,6 @@
-use super::{Frame, Reply, Step, failed, pending, publish};
+use super::{Frame, Reply, Step, cursor, failed, pending, publish};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
@@ -42,7 +42,10 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 
 pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     let (ty, stop) = match reply {
-        Ok(Value::Node(ty)) => (Some(ty.id), ty.span.stop),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(ty) => (Some(ty.node.id), ty.stop),
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => (None, head.name.stop),
         Err(StageError::Pending(target)) => return pending(state, head.saved, target),
         other => return Step::Done(other),

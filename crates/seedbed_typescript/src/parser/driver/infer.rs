@@ -1,4 +1,6 @@
-use super::{Frame, Reply, Step, TypeFrame, annotation, arrow_probe, failed, pending, publish};
+use super::{
+    Frame, Reply, Step, TypeFrame, annotation, arrow_probe, cursor, failed, pending, publish,
+};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
@@ -64,8 +66,8 @@ fn outer_question(ctx: Context, kind: TokenKind) -> bool {
     ctx.allow_conditional_type && kind == TokenKind::Question
 }
 
-fn finish(src: &[u8], state: &mut Parser, head: Head, value: Parsed) -> Step {
-    let next = match scan(src, value.span.stop, Goal::Normal, state.mode) {
+fn finish(src: &[u8], state: &mut Parser, head: Head, value: cursor::Read) -> Step {
+    let next = match scan(src, value.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
@@ -73,7 +75,7 @@ fn finish(src: &[u8], state: &mut Parser, head: Head, value: Parsed) -> Step {
         state.log.rewind(head.mark);
         return bare(state, head);
     }
-    emit(state, head, Some(value.id), value.span.stop)
+    emit(state, head, Some(value.node.id), value.stop)
 }
 
 fn operand(q: Request) -> Request {
@@ -97,7 +99,15 @@ fn target(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
         };
         if annotation::boundary(t.kind) {
             return match annotation::missing(state, q) {
-                Step::Done(Ok(Value::Node(n))) => finish(src, state, head, n),
+                Step::Done(Ok(Value::Node(n))) => finish(
+                    src,
+                    state,
+                    head,
+                    cursor::Read {
+                        node: n,
+                        stop: n.span.stop,
+                    },
+                ),
                 other @ (Step::Call(..) | Step::Done(_)) => other,
             };
         }
@@ -263,10 +273,13 @@ pub(super) fn resume(
 ) -> Step {
     match phase {
         Phase::Review(kw) => match reply {
-            Ok(Value::Node(n)) => {
-                let discard = question(src, state.mode, n.span.stop);
-                reviewed(src, state, head, kw, discard)
-            }
+            Ok(x) => match cursor::unpack(&x) {
+                Some(n) => {
+                    let discard = question(src, state.mode, n.stop);
+                    reviewed(src, state, head, kw, discard)
+                }
+                None => Step::Done(Ok(x)),
+            },
             Err(StageError::Parse(
                 ParseError::Miss | ParseError::Lexical(_) | ParseError::SyntaxError { .. },
             )) => reviewed(src, state, head, kw, false),
@@ -274,7 +287,10 @@ pub(super) fn resume(
             other => Step::Done(other),
         },
         Phase::Constraint(pos) => match reply {
-            Ok(Value::Node(n)) => finish(src, state, head, n),
+            Ok(x) => match cursor::unpack(&x) {
+                Some(n) => finish(src, state, head, n),
+                None => Step::Done(Ok(x)),
+            },
             Err(StageError::Pending(target)) => pending(state, head.saved, target),
             Err(StageError::Parse(ParseError::Miss)) => {
                 failed(ParseError::SyntaxError { offset: pos })

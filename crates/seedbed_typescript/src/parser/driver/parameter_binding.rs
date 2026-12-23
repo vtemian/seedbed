@@ -1,5 +1,5 @@
 use super::parameter::Front;
-use super::{Frame, Reply, Step, failed, pending, publish};
+use super::{Frame, Reply, Step, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
@@ -168,10 +168,13 @@ pub(super) fn after_private(src: &[u8], state: &mut Parser, head: Prefix, reply:
 
 pub(super) fn after_annotation(state: &mut Parser, mut head: Head, reply: Reply) -> Step {
     let ty = match reply {
-        Ok(Value::Node(ty)) => {
-            head.q.pos = ty.span.stop;
-            Some(ty)
-        }
+        Ok(x) => match cursor::unpack(&x) {
+            Some(ty) => {
+                head.q.pos = ty.stop;
+                Some(ty.node)
+            }
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => None,
         Err(StageError::Pending(target)) => return pending(state, head.front.saved, target),
         other => return Step::Done(other),
@@ -222,7 +225,10 @@ fn wrap(
 
 pub(super) fn finish(state: &mut Parser, head: Head, ty: Option<Parsed>, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(init)) => wrap(state, head, ty, Some(init), init.span.stop),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(init) => wrap(state, head, ty, Some(init.node), init.stop),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             let stop = head.q.pos;
             wrap(state, head, ty, None, stop)

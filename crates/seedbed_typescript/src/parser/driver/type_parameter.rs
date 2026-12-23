@@ -1,10 +1,11 @@
 use super::type_parameter_name::{Lead, read};
 use super::{
-    Frame, Reply, Step, TypeFrame, failed, missing_expression, pending, power, publish, type_ahead,
+    Frame, Reply, Step, TypeFrame, cursor, failed, missing_expression, pending, power, publish,
+    type_ahead,
 };
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::full::{Kind, Node, NodeId, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
@@ -82,18 +83,18 @@ fn tail(
     }
 }
 
-fn accept(src: &[u8], state: &mut Parser, head: Head, phase: &Phase, value: Parsed) -> Step {
-    let stop = value.span.stop;
+fn accept(src: &[u8], state: &mut Parser, head: Head, phase: &Phase, value: cursor::Read) -> Step {
+    let stop = value.stop;
     match phase {
         Phase::Constraint => match scan(src, stop, Goal::Normal, state.mode) {
-            Ok(t) => tail(state, head, (Some(value.id), None), stop, t),
+            Ok(t) => tail(state, head, (Some(value.node.id), None), stop, t),
             Err(e) => failed(ParseError::Lexical(e)),
         },
         Phase::Default(constraint, expression) => emit(
             state,
             head,
             (*constraint, *expression),
-            Some(value.id),
+            Some(value.node.id),
             stop,
         ),
     }
@@ -107,7 +108,10 @@ pub(super) fn finish_type(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(n)) => accept(src, state, head, &marker.0, n),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(n) => accept(src, state, head, &marker.0, n),
+            None => Step::Done(Ok(x)),
+        },
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: marker.1 })

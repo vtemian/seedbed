@@ -47,9 +47,10 @@ pub(super) fn publish(state: &mut Parser, node: Node, stop: usize) -> Step {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{enter, probe_incremental, resume};
     use super::{Node, Parser, Step, Value, carry, done, publish, unpack};
-    use crate::full::{Context, Kind, StageError};
-    use crate::{Mode, ParseError, Span};
+    use crate::full::{Context, Kind, Request, StageError};
+    use crate::{Mode, NodeRule, ParseError, Rule, Span};
 
     #[test]
     fn only_a_gap_requires_a_separate_position() {
@@ -76,6 +77,51 @@ mod tests {
             );
         }
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    fn with_gap(text: &str, rule: NodeRule, state: &mut Parser) -> Step {
+        let q = Request {
+            pos: 0,
+            depth: 64,
+            context: Context::root(),
+        };
+        let src = text.as_bytes();
+        let mut step = enter(src, state, q, Rule::Node(rule));
+        let mut seen = false;
+        while let Step::Call(target, child, frame) = step {
+            let reply = probe_incremental(src, state, child, target);
+            let next = match reply {
+                Ok(Value::Node(n)) if src.get(n.span.stop..n.span.stop + 2) == Some(b" ~") => {
+                    seen = true;
+                    Ok(Value::At(n, n.span.stop + 2))
+                }
+                other => other,
+            };
+            step = resume(src, state, frame, next);
+        }
+        assert!(seen);
+        step
+    }
+
+    #[test]
+    fn typed_parameters_use_the_consumed_stop_for_their_own_range() {
+        for (text, rule) in [
+            ("T = number ~", NodeRule::TypeParameter),
+            ("this: number ~", NodeRule::ThisParameter),
+            ("x: number ~", NodeRule::Parameter),
+            ("x = y ~", NodeRule::Parameter),
+            ("infer V extends number ~", NodeRule::InferType),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let Step::Done(Ok(Value::Node(n))) = with_gap(text, rule, &mut s) else {
+                panic!("expected a completed parameter in {text}")
+            };
+            assert_eq!(n.span.stop, text.len(), "{text}");
+            assert_eq!(
+                s.log.token(s.log.checkpoint() - 1).unwrap().span.stop,
+                text.len() - 2
+            );
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use super::groups::{self, Head as Groups};
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, comma, failed, pending};
+use super::{Frame, Reply, Step, comma, cursor, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Parser, Request};
@@ -199,13 +199,16 @@ pub(super) fn resume(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(item)) => match action {
-            Action::Parameter => match list::comma(src, state, head, item) {
-                Ok(after) => next(after),
-                Err(e) => failed(e),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(item) => match action {
+                Action::Parameter => match list::comma(src, state, head, item.node) {
+                    Ok(after) => next(after),
+                    Err(e) => failed(e),
+                },
+                Action::Annotation(_) => initializer(head, item.stop),
+                Action::Initializer(_) => separator(src, state, head, item.stop),
             },
-            Action::Annotation(_) => initializer(head, item.span.stop),
-            Action::Initializer(_) => separator(src, state, head, item.span.stop),
+            None => Step::Done(Ok(x)),
         },
         Err(StageError::Parse(ParseError::Miss)) => match action {
             Action::Parameter => missing(src, state, head),
