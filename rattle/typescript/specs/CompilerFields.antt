@@ -357,6 +357,15 @@ pub data Layout : ℕ → View → Type 0 where
     parenthesized-expression : {slot-expression : View} →
         One ts.Expression slot-expression →
         Layout 218 slot-expression
+    function-expression : {slot-asteriskToken slot-body slot-modifiers slot-name slot-parameters slot-type slot-typeParameters : View} →
+        Optional AsteriskToken slot-asteriskToken →
+        One FunctionBody slot-body →
+        Many Modifier slot-modifiers →
+        Optional Identifier slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 219 (join slot-modifiers (join slot-asteriskToken (join slot-name (join slot-typeParameters (join slot-parameters (join slot-type slot-body))))))
     arrow-function : {slot-body slot-equalsGreaterThanToken slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
         One ConciseBody slot-body →
         One EqualsGreaterThanToken slot-equalsGreaterThanToken →
@@ -406,6 +415,13 @@ pub data Layout : ℕ → View → Type 0 where
     spread-element : {slot-expression : View} →
         One ts.Expression slot-expression →
         Layout 231 slot-expression
+    class-expression : {slot-heritageClauses slot-members slot-modifiers slot-name slot-typeParameters : View} →
+        Many HeritageClause slot-heritageClauses →
+        Many ts.ClassElement slot-members →
+        Many ModifierLike slot-modifiers →
+        Optional Identifier slot-name →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 232 (join slot-modifiers (join slot-name (join slot-typeParameters (join slot-heritageClauses slot-members))))
     expression-with-type-arguments : {slot-expression slot-typeArguments : View} →
         One ts.Left slot-expression →
         Many ts.TypeNode slot-typeArguments →

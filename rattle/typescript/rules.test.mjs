@@ -504,7 +504,7 @@ test('type children follow every compiler type node from predicates to imports',
 
 test('expression children retain compiler order, type and optionality', () => {
   const layouts = expressionFields()
-  assert.equal(layouts.size, 27)
+  assert.equal(layouts.size, 29)
   const fields = name => layouts.get(ts.SyntaxKind[name]).fields
     .map(({ key, type, optional, array }) => key + (optional ? '?' : '') + ':' + type + (array ? '[]' : ''))
   assert.deepEqual(fields('MetaProperty'), ['name:Identifier'])
@@ -530,6 +530,15 @@ test('expression children retain compiler order, type and optionality', () => {
   assert.deepEqual(fields('PrefixUnaryExpression'), ['operand:UnaryExpression'])
   assert.deepEqual(fields('PostfixUnaryExpression'), ['operand:LeftHandSideExpression'])
   assert.deepEqual(fields('TypeAssertionExpression'), ['type:TypeNode', 'expression:UnaryExpression'])
+  assert.deepEqual(fields('FunctionExpression'), [
+    'modifiers?:Modifier[]', 'asteriskToken?:AsteriskToken', 'name?:Identifier',
+    'typeParameters?:TypeParameterDeclaration[]', 'parameters:ParameterDeclaration[]',
+    'type?:TypeNode', 'body:FunctionBody'
+  ])
+  assert.deepEqual(fields('ClassExpression'), [
+    'modifiers?:ModifierLike[]', 'name?:Identifier', 'typeParameters?:TypeParameterDeclaration[]',
+    'heritageClauses?:HeritageClause[]', 'members:ClassElement[]'
+  ])
   assert.deepEqual(fields('ArrowFunction'), [
     'modifiers?:Modifier[]', 'typeParameters?:TypeParameterDeclaration[]', 'parameters:ParameterDeclaration[]',
     'type?:TypeNode', 'equalsGreaterThanToken:EqualsGreaterThanToken', 'body:ConciseBody'

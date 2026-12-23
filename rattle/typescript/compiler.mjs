@@ -566,7 +566,7 @@ export function expressionFields(visit = ts.forEachChild) {
     ts.SyntaxKind.TaggedTemplateExpression, ts.SyntaxKind.ExpressionWithTypeArguments,
     ts.SyntaxKind.MetaProperty, ts.SyntaxKind.ParenthesizedExpression, ts.SyntaxKind.ArrayLiteralExpression,
     ts.SyntaxKind.ObjectLiteralExpression, ts.SyntaxKind.SpreadElement, ts.SyntaxKind.TemplateExpression,
-    ts.SyntaxKind.TemplateSpan
+    ts.SyntaxKind.TemplateSpan, ts.SyntaxKind.FunctionExpression, ts.SyntaxKind.ClassExpression
   ])
   return nodeFields(kind => kinds.has(kind), visit)
 }
