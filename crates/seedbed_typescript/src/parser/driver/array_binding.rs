@@ -1,8 +1,8 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, array, failed, publish};
+use super::{Frame, Reply, Step, array, cursor, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
+use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -54,8 +54,22 @@ fn append(head: Head, item: Parsed, stop: usize, trailing: bool, owner: Owner) -
     }
 }
 
-fn separator(src: &[u8], state: &mut Parser, head: Head, item: Parsed, owner: Owner) -> Step {
-    let offset = item.span.stop;
+fn omitted(state: &Parser, id: NodeId) -> bool {
+    match state.node(id) {
+        Some(n) => matches!(n.kind, Kind::OmittedExpression),
+        None => false,
+    }
+}
+
+fn separator(
+    src: &[u8],
+    state: &mut Parser,
+    head: Head,
+    entry: cursor::Read,
+    owner: Owner,
+) -> Step {
+    let item = entry.node;
+    let offset = entry.stop;
     let next = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -107,8 +121,23 @@ pub(super) fn after_element(
     owner: Owner,
 ) -> Step {
     match reply {
-        Ok(Value::At(item, stop)) => append(head, item, stop, true, owner),
-        Ok(Value::Node(item)) => separator(src, state, head, item, owner),
+        Ok(Value::At(item, stop)) => {
+            if omitted(state, item.id) {
+                append(head, item, stop, true, owner)
+            } else {
+                separator(src, state, head, cursor::Read { node: item, stop }, owner)
+            }
+        }
+        Ok(Value::Node(item)) => separator(
+            src,
+            state,
+            head,
+            cursor::Read {
+                node: item,
+                stop: item.span.stop,
+            },
+            owner,
+        ),
         Err(StageError::Parse(ParseError::Miss)) => match owner {
             Owner::Binding => close(src, state, head),
             Owner::Elements => Step::Done(Ok(Value::Items(head.items))),

@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, elision, failed, publish};
+use super::{Frame, Reply, Step, cursor, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -112,7 +112,10 @@ fn wrap(state: &mut Parser, head: Head, init: Option<Parsed>) -> Step {
 
 pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(value)) => wrap(state, head, Some(value)),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => cursor::carry(wrap(state, head, Some(item.node)), item.stop),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => wrap(state, head, None),
         Err(StageError::Pending(rule)) => {
             state.log.rewind(head.saved);

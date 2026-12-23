@@ -1,5 +1,5 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, elision, failed, publish};
+use super::{Frame, Reply, Step, cursor, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
@@ -64,17 +64,23 @@ pub(super) fn spread(src: &[u8], state: &mut Parser, inner: Request, form: Sprea
 
 pub(super) fn after_spread(state: &mut Parser, head: Spread, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(child)) => publish(
-            state,
-            Node {
-                span: Span {
-                    start: head.dots.start,
-                    stop: child.span.stop,
+        Ok(value) => {
+            let Some(child) = cursor::unpack(&value) else {
+                return Step::Done(Ok(value));
+            };
+            cursor::publish(
+                state,
+                Node {
+                    span: Span {
+                        start: head.dots.start,
+                        stop: child.node.span.stop,
+                    },
+                    context: head.context,
+                    kind: spread_kind(head.form, child.node.id),
                 },
-                context: head.context,
-                kind: spread_kind(head.form, child.id),
-            },
-        ),
+                child.stop,
+            )
+        }
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.dots.stop,
         }),

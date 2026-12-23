@@ -142,6 +142,50 @@ mod tests {
     }
 
     #[test]
+    fn wrappers_carry_the_gap_beyond_their_own_tree_end() {
+        for (text, rule) in [
+            ("...x ~", NodeRule::Property),
+            ("...x ~", NodeRule::SpreadElement),
+            ("k: x ~", NodeRule::AttributeEntry),
+            ("x = y ~", NodeRule::BindingElement),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let Step::Done(Ok(Value::At(n, stop))) = with_gap(text, rule, &mut s) else {
+                panic!("expected a separate cursor in {text}")
+            };
+            assert_eq!(stop, text.len());
+            assert_eq!(n.span.stop, stop - 2);
+            assert_eq!(s.node(n.id).unwrap().span.stop, n.span.stop);
+        }
+    }
+
+    #[test]
+    fn a_gap_between_real_elisions_still_requires_a_comma() {
+        let mut s = Parser::empty(Mode::Tsx);
+        let rule = NodeRule::ArrayBindingPattern;
+        let Step::Done(Ok(Value::Node(n))) = with_gap("[,x ~,,]", rule, &mut s) else {
+            panic!("expected an array pattern")
+        };
+        let Kind::ArrayBindingPattern(items) = &s.node(n.id).unwrap().kind else {
+            panic!("expected an array pattern")
+        };
+        assert_eq!(items.values.len(), 3);
+        assert!(items.trailing_comma);
+        for (i, id) in items.values.iter().enumerate() {
+            let child = s.node(*id).unwrap();
+            assert_eq!(matches!(child.kind, Kind::OmittedExpression), i != 1);
+        }
+        assert_eq!(s.log.checkpoint(), 6);
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            with_gap("[x ~y]", rule, &mut s),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 4
+            })))
+        ));
+    }
+
+    #[test]
     fn carrying_a_cursor_preserves_errors_and_existing_cursors() {
         let failure = Step::Done(Err(StageError::Parse(ParseError::TooLarge)));
         assert!(matches!(

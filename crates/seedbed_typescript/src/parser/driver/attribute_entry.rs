@@ -1,7 +1,7 @@
 use super::import_token::{Mode, take};
-use super::{Frame, Reply, Step, TypeFrame, failed, missing_expression, pending, publish};
+use super::{Frame, Reply, Step, TypeFrame, cursor, failed, missing_expression, pending};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::keyword_head::parse_identifier_or_keyword;
 use crate::parser::named::export_string;
@@ -53,17 +53,23 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
 
 pub(super) fn finish(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(value)) => publish(
-            state,
-            Node {
-                span: Span {
-                    start: head.key.span.start,
-                    stop: value.span.stop,
+        Ok(value) => {
+            let Some(item) = cursor::unpack(&value) else {
+                return Step::Done(Ok(value));
+            };
+            cursor::publish(
+                state,
+                Node {
+                    span: Span {
+                        start: head.key.span.start,
+                        stop: item.node.span.stop,
+                    },
+                    context: head.context,
+                    kind: Kind::ImportAttribute(head.key.id, item.node.id),
                 },
-                context: head.context,
-                kind: Kind::ImportAttribute(head.key.id, value.id),
-            },
-        ),
+                item.stop,
+            )
+        }
         Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, head.pos),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         other => Step::Done(other),
