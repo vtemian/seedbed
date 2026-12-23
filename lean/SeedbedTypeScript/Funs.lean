@@ -17496,7 +17496,7 @@ def parser.driver.list.append
     }
 
 /-- [seedbed_typescript::parser::driver::angle::hole]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 61:0-79:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 61:0-74:1 -/
 def parser.driver.angle.hole
   (state : parser.full.Parser) (head : parser.driver.list.Head)
   (comma : token.Token) :
@@ -17510,19 +17510,30 @@ def parser.driver.angle.hole
         context := head.context,
         kind := parser.full.Kind.MissingTypeReference
       }
-  match r with
-  | core.result.Result.Ok item =>
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
     let (r1, t) ← trace.Trace.push state1.log comma
-    match r1 with
-    | core.result.Result.Ok _ =>
-      let h ← parser.driver.list.append head item comma.span.stop true
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let h ← parser.driver.list.append head val comma.span.stop true
       ok (core.result.Result.Ok h, { state1 with log := t })
-    | core.result.Result.Err e =>
-      ok (core.result.Result.Err e, { state1 with log := t })
-  | core.result.Result.Err e => ok (core.result.Result.Err e, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.driver.list.Head (core.convert.FromSame error.ParseError)
+          residual
+      ok (r2, { state1 with log := t })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.driver.list.Head (core.convert.FromSame error.ParseError)
+        residual
+    ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::angle::next]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 82:4-97:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 77:4-92:5 -/
 @[rust_loop]
 def parser.driver.angle.next_loop
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -17558,7 +17569,7 @@ def parser.driver.angle.next_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::angle::next]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 81:0-98:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 76:0-93:1 -/
 @[reducible]
 def parser.driver.angle.next
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -17588,7 +17599,7 @@ def parser.driver.list.begin
     }
 
 /-- [seedbed_typescript::parser::driver::angle::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 100:0-114:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 95:0-109:1 -/
 def parser.driver.angle.start
   (src : Slice Std.U8) (state : parser.full.Parser)
   (inner : parser.full.Request) (site : parser.driver.angle.Site) :
@@ -17618,7 +17629,7 @@ def parser.driver.angle.start
     parser.driver.angle.rejected state site saved (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::angle::excludes]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 116:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 111:0-124:1 -/
 def parser.driver.angle.excludes (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok false
@@ -17782,7 +17793,7 @@ def parser.driver.angle.excludes (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::angle::direct]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 131:0-136:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 126:0-131:1 -/
 def parser.driver.angle.direct (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok false
@@ -18474,7 +18485,7 @@ def parser.driver.yield_expression.expression_start
     | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::angle::allowed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 138:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 133:0-150:1 -/
 def parser.driver.angle.allowed
   (src : Slice Std.U8) (mode : token.Mode) (allow_in : Bool) (pos : Std.Usize)
   :
@@ -18506,7 +18517,7 @@ def parser.driver.angle.allowed
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::angle::close_goal]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 157:0-162:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 152:0-157:1 -/
 def parser.driver.angle.close_goal
   (site : parser.driver.angle.Site) : Result token.Goal := do
   match site with
@@ -18514,7 +18525,7 @@ def parser.driver.angle.close_goal
   | parser.driver.angle.Site.Expression => ok token.Goal.Normal
 
 /-- [seedbed_typescript::parser::driver::angle::commit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 164:0-173:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 159:0-168:1 -/
 def parser.driver.angle.commit
   (state : parser.full.Parser) (head : parser.driver.list.Head)
   (right : token.Token) :
@@ -18531,7 +18542,7 @@ def parser.driver.angle.commit
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::angle::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 175:0-200:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 170:0-195:1 -/
 def parser.driver.angle.finish
   (src : Slice Std.U8) (state : parser.full.Parser)
   (site : parser.driver.angle.Site) (head : parser.driver.list.Head) :
@@ -18621,7 +18632,7 @@ def parser.driver.list.comma
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- [seedbed_typescript::parser::driver::angle::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 202:0-227:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 197:0-222:1 -/
 def parser.driver.angle.after_item
   (src : Slice Std.U8) (state : parser.full.Parser)
   (site : parser.driver.angle.Site) (head : parser.driver.list.Head)
