@@ -51,13 +51,13 @@ theorem constraintRoute_some (select : constraintRoute src ctx pos = .ok (some t
       startsExpressionAt src ctx t = true := by
   unfold constraintRoute at select
   split at select
-  · split at select <;> contradiction
+  · split at select <;> cases select
   next first hs =>
     split at select
-    · contradiction
+    · cases select
     next ht =>
       split at select
       next he => cases select; exact ⟨hs, by simpa using ht, he⟩
-      · contradiction
+      · cases select
 
 end Spec.TypeScript.Full

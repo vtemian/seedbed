@@ -35,7 +35,7 @@ theorem malformedToken_none (hs : scan src pos .normal ctx.mode = .ok t) :
   cases h : malformedToken src pos ctx.mode with
   | none => rfl
   | some k =>
-    obtain ⟨_, _, _, he, _⟩ := (malformedToken_iff (lo.trans hi)).mp h
+    obtain ⟨_, _, _, he, _⟩ := (malformedToken_iff (Nat.le_trans lo hi)).mp h
     rw [hs] at he
     contradiction
 

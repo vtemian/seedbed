@@ -54,9 +54,8 @@ theorem typeParamTail_eq {src : Source} {ctx : Context} {pos d : Nat} {extra : R
   | ok keyword =>
     by_cases hk : keyword.kind = .kwExtends
     case neg =>
-      by_cases eq : keyword.kind = .equal <;>
-        simp only [ite_eq_right hk, bindReply, parameterDefaultReply, hs,
-          finishTypeParameter, eq, ↓reduceIte] <;> rfl
+      simp only [ite_eq_right hk, bindReply, parameterDefaultReply, hs, finishTypeParameter]
+      by_cases eq : keyword.kind = .equal <;> simp only [eq, ↓reduceIte] <;> rfl
     simp only [ite_eq_left hk, typeParamConstraint]
     split
     · rfl
@@ -73,10 +72,9 @@ theorem typeParamTail_eq {src : Source} {ctx : Context} {pos d : Nat} {extra : R
           cases next : scan src stop .normal ctx.mode with
           | error => rfl
           | ok t =>
-            split
-            · rfl
-            by_cases eq : t.kind = .equal <;>
-              simp only [bindReply, parameterDefaultReply, next, finishTypeParameter, eq,
-                ↓reduceIte] <;> rfl
+            by_cases hp : t.kind = .power ∧ allowsPower ctx.mode first.kind = false
+            · simp only [ite_eq_left hp]; rfl
+            simp only [ite_eq_right hp, bindReply, parameterDefaultReply, next, finishTypeParameter]
+            by_cases eq : t.kind = .equal <;> simp only [eq, ↓reduceIte] <;> rfl
 
 end Spec.TypeScript.Full

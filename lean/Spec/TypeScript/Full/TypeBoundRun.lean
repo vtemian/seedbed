@@ -46,16 +46,16 @@ private theorem route_type (route : constraintRoute src ctx pos = .ok none) :
   next e hs =>
     rw [typeAhead_error hs]
     split at route
-    next h => exact .inl (if_pos h)
+    next h => exact .inl (ite_eq_left h)
     · contradiction
   next t hs =>
     rw [typeAhead_result hs, expressionStart_result hs]
     split at route
-    next h => exact .inl (if_pos h)
+    next h => exact .inl (ite_eq_left h)
     next h =>
       split at route
-      · contradiction
-      next he => exact .inr ⟨if_neg h, if_neg he⟩
+      · cases route
+      next he => exact .inr ⟨ite_eq_right h, ite_eq_right he⟩
 
 private theorem bound_type (off : extra .type = false)
     (hk : eval src (run (incremental extra) src d) ctx pos

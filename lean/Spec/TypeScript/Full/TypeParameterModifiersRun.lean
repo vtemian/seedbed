@@ -37,11 +37,13 @@ theorem eval_typeModifiers (d : Nat) :
   | ok first =>
     by_cases accept : typeModifierLead ctx first = true
     case neg =>
+      simp only [typeModifiersReply, hs, ite_eq_right accept]
       unfold typeModifierLead at accept
-      simp only [eval, hs, typeModifiersReply, typeModifierLead, ite_eq_right accept,
+      simp only [eval, hs, ite_eq_right accept,
         markReply, optReply]
+    simp only [typeModifiersReply, hs, ite_eq_left accept]
     unfold typeModifierLead at accept
-    simp only [eval, hs, typeModifiersReply, typeModifierLead, ite_eq_left accept,
+    simp only [eval, hs, ite_eq_left accept,
       incremental_modifier_list]
     cases run grammar src d .modifier_list (ctx.enter .typeParameterModifiers) pos with
     | fail why => cases why <;> rfl
@@ -74,7 +76,7 @@ theorem typeModifiersReply_some
       split at hit
       next valid =>
         cases hit
-        exact ⟨⟨first, hm⟩, t, hs, valid⟩
+        exact ⟨⟨first, rfl⟩, t, hs, valid⟩
       · contradiction
 
 theorem typeModifiersReply_none (hit : typeModifiersReply src ctx pos d = .hit none stop tr) :
