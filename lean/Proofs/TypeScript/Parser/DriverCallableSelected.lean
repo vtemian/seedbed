@@ -84,7 +84,7 @@ theorem Looking.speculative_spec (h : Looking src s t lead ctx)
     rw [show why = .pending (rule.decode target) from agree]
     rfl
   | Parse reason =>
-    rw [speculative]
+    simp only [speculative]
     apply WP.spec_bind h.rewind
     rintro log ⟨ext, tokens, _⟩
     cases reason

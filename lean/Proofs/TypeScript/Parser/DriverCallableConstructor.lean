@@ -83,9 +83,7 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     | Ok kw =>
       have scan : Initial.scan (specSource src) first.span.stop.val .normal ctx.mode =
           .ok (specToken kw) := hn.symm
-      simp only [specScan, kind_ne, Std.bind_ok,
-        show (specToken kw).kind = specTokenKind kw.kind by rfl,
-        show specTokenKind .KwNew = .kwNew by rfl]
+      simp only [specScan, show (specToken kw).kind = specTokenKind kw.kind by rfl]
       by_cases newKey : specTokenKind kw.kind = .kwNew
       case neg =>
         simp only [ite_eq_right newKey, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]

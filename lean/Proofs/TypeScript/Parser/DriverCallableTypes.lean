@@ -101,11 +101,13 @@ theorem function_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     refine ⟨?_, ?_, ?_⟩
     · intro why ne
       cases why <;> first | rfl | contradiction
-    · exact lookMiss
+    · simp [head, after_types]
+      exact lookMiss
     intro u span items v stop tr more rel _ seen
     have mode := hm.trans (congrArg specMode more.1.symm)
     have valid := Head.Valid.generic (lead := lead) hc rel
     rw [rel.cursor]
+    simp [head, after_types]
     exact prefixed_spec src s u ⟨lead, .Function, span.start, span.stop, some items⟩ ctx
       .function (some v) span.stop tr mode h h32 ih rfl more valid rfl seen
   rw [Full.run_incremental_function_type _ rfl, Full.functionTypeReply]
@@ -143,6 +145,7 @@ theorem constructor_types_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
       have mode := hm.trans (congrArg specMode more.1.symm)
       have valid : head.Valid (specSource src) u ctx origin none kw.span.stop.val :=
         Head.Valid.construct (lead := lead) hc (site.grow more.2.2.1) rfl rfl hs lo
+      simp [head, after_types]
       exact prefixed_spec src s u head ctx origin none kw.span.stop
         ⟨modifier.toList ++ [specToken kw], []⟩ mode h h32 ih rfl (ext.trans more) valid rfl
         (by simp [tokens, ht])
@@ -155,6 +158,7 @@ theorem constructor_types_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
         (Option.map_eq_some_iff.mpr ⟨v.items, rel.inner.2, rfl⟩) rfl hs
         (lo.trans (progress.1.le.trans rel.cursor.le))
     rw [rel.cursor]
+    simp [head, after_types]
     exact prefixed_spec src s u next ctx origin (some v) span.stop
       ⟨modifier.toList ++ specToken kw :: tr.tokens, tr.marks⟩ mode h h32 ih rfl (ext.trans more)
       valid rfl (by simp [seen, ht])

@@ -19,8 +19,7 @@ private theorem binding_eq (h : Looking src s t lead ctx) (base : Usize)
     @full.names.inspect_spec full.names.inspect_total base good)
   simp only [resume, probe, checked, suffix_eq src t.mode ctx n.span.stop h.mode,
     Std.bind_ok, Full.completeParameterName_eq]
-  cases ctx.flags.typeProbe <;> cases v.completeNames <;>
-    cases Full.functionSuffixAhead (specSource src) ctx n.span.stop.val <;> rfl
+  cases ctx.flags.typeProbe <;> cases v.completeNames <;> simp
 
 private theorem Looking.binding_error (h : Looking src s t lead ctx) (base : Usize)
     {e : dispatch.StageError} {why : Initial.Failure} (agree : StageFailure e why) :
