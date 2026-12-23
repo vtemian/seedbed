@@ -41,6 +41,8 @@ theorem updateJsxAhead_iff (hs : scan src pos .normal ctx.mode = .ok t) :
     (ctx.mode = .tsx ∧ t.kind = .less ∧ updateJsxAhead src ctx t.span.stop = true) ↔
       enabled .update_expression ⟨"jsx", by decide⟩ ctx = true ∧ jsxAheadTokens src ctx pos = true := by
   simp [enabled, Rule.alts, group, jsxAheadTokens, hs, updateJsxAhead]
+  intro _ _
+  rfl
 
 private theorem eval_updateStart (hs : scan src pos .normal ctx.mode = .ok t)
     (off : extra .jsx_fragment = false) :

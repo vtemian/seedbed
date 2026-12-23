@@ -17,10 +17,11 @@ def prefixResult (ctx : Context) (r : Rule) (label : String) (kind : TokenKind)
       ⟨t :: tr.tokens, ⟨r, label, pos, stop⟩ :: tr.marks⟩
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
-  {r : Rule} {label : String} {kind : TokenKind}
-  {h : kind ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang]}
+  {r : Rule} {label : String}
 
-theorem prefixResult_choice (child rest : Reply Node) :
+theorem prefixResult_choice {kind : TokenKind}
+    {h : kind ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang]}
+    (child rest : Reply Node) :
     choiceReply (prefixResult ctx r label kind h pos t child) rest =
       prefixResult ctx r label kind h pos t child := by
   cases child with
