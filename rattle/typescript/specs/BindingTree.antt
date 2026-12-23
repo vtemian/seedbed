@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod BindingTree (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step, Emit
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, BindingPart, destructure, target, items, selected, element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, agree, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.BindingRules cap use Binding, BindingCalls, EndPattern,
+    simple, opened, another, stopped, last-item, arrayMode
+use Rattle.seedbed_typescript.specs.BindingAgreement cap as names
+use Rattle.seedbed_typescript.specs.BindingFields cap as fields
+use Rattle.seedbed_typescript.specs.BindingRows cap as rows
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning = rows.Name
+
+abbrev pub Element : Bool → Parser → Parser → Type 0
+Element array a b = Ready a → (v : View) × fields.Element a.source.now array a.end b.end v ×
+    rows.Checked v × Output a b v
+
+abbrev Part : BindingPart → Parser → Parser → Type 0
+Part target = Meaning
+Part items = rows.Row
+Part (element _) = rows.Row
+Part (selected _) = rows.Selection
+
+abbrev Nested : Calls → Type 0
+Nested calls = (part : BindingPart) (a b : Parser) →
+    Need calls (destructure part a b (Ok tt)) → Part part a b
+
+append : (a p x : Parser) → Run (destructure items a p (Ok tt)) → rows.Row a p → rows.Row p x → rows.Row a x
+append a p x pre list elem cur =
+    let l = list cur in
+    let r = elem (advance a p cur (run pre)) in
+    (join l.0 r.0, rows.pair l.1 r.1, merge a p x l.2 r.2)
+
+allowed : (array : Bool) → (cond {A = ℕ} array 208 207 ≡ 207) ⊎ (cond {A = ℕ} array 208 207 ≡ 208)
+allowed true = inr refl
+allowed false = inl refl
+
+closed : (a x b : Parser) → Run (destructure target a b (Ok tt)) → rows.Row a x →
+    EndPattern a x b (Ok tt) → Meaning a b
+closed a x b d row end cur =
+    let k : ℕ = cond (arrayMode a) 208 207 in
+    let final = record x { no_in = a.no_in } in
+    let pre = row cur in
+    let children = before a final end.0 {v = pre.0} pre.2 end.1.1 in
+    let v = add nil k a.token.start b.end pre.0 in
+    let out : Output a b v = finish a end.0 (enter b) k children end.2 in
+    let check = names.certified {a = a} {b = b} (fields.derive d) cur in
+    let eq = agree a b {x = check.0} {y = v} check.2 out in
+    let layout : Layout k pre.0 = grind only (check.1.4, eq, allowed (arrayMode a), check.1.6) in
+    (v, rw (← eq) check.1, rows.pattern (allowed (arrayMode a)) layout pre.1, out)
+
+success : {part : BindingPart} {a b : Parser} → (d : Binding part a b (Ok tt)) →
+    Children (BindingCalls d) → Nested (BindingCalls d) → Part part a b
+success {part = selected array} d next ih = rows.select d next (ih target)
+success {part = element array} d next ih = rows.item d next (ih (selected array))
+success {a = a} {b} (simple miss d) _ _ =
+    let h = d miss in
+    let visible : ¬ (a.token.kind ≡ 81) = λ k. absurd (grind only ((h.0 k).0)) in
+    let name = h.2 visible (λ k. absurd (grind only ((h.1 k).0))) in
+    let op : Emit 80 a b = grind only (name.1, visible) in
+    λ _. (add nil 80 a.token.start a.token.end nil,
+        (80, a.token.start, a.token.end, nil, refl, inl refl, inl (refl, refl)), rows.identifier, leaf 80 a b op)
+success {a = a} (opened _ _ op end) _ _ =
+    λ _. (nil, rows.empty, grind only (end, op.1, vacant a.nodes))
+success {a = a} {b} (another {p = p} {x} _ _ _ sep _) next ih =
+    let row = append a p x (next (destructure items a p (Ok tt)) (inl refl))
+        (ih items a p (inl refl)) (ih (element (arrayMode a)) p x (inr refl)) in
+    λ cur. let pre = row cur in (pre.0, pre.1, before a x b pre.2 sep.1)
+success {a = a} {b} (stopped {p = p} list h end) next ih =
+    closed a p b (node (stopped list h end) next) (ih items a p refl) end
+success {a = a} {b} (last-item {p = p} {x} list h item j end) next ih =
+    let row = append a p x (next (destructure items a p (Ok tt)) (inl refl))
+        (ih items a p (inl refl)) (ih (element (arrayMode a)) p x (inr refl)) in
+    closed a x b (node (last-item list h item j end) next) row end
+
+pub derive : {part : BindingPart} {a b : Parser} → Run (destructure part a b (Ok tt)) → Part part a b
+derive (node d next) =
+    success d next (λ part x y h. derive (next (destructure part x y (Ok tt)) h))
+
+pub name : {a b : Parser} {r : Step} → Run (destructure target a b r) → r ≡ Ok tt → Meaning a b
+name {r = Err _} _ ok = absurd (grind only (ok))
+name {r = Ok _} d _ = derive d
+
+pub item : {array : Bool} {a b : Parser} {r : Step} → Run (destructure (element array) a b r) →
+    r ≡ Ok tt → Element array a b
+item {r = Err _} _ ok _ = absurd (grind only (ok))
+item {a = a} {b} {r = Ok _} d _ cur =
+    let shape = fields.item d cur in
+    let row = derive d cur in
+    let eq = agree a b {x = shape.0} {y = row.0} shape.2 row.2 in
+    (row.0, rw (← eq) shape.1, row.1, row.2)

@@ -642,6 +642,7 @@ pub mod TupleAgreement
 pub mod ParameterAgreement
 pub mod SignatureRows
 pub mod BindingRows
+pub mod BindingTree
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement

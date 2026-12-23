@@ -1,9 +1,9 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.BindingTree as binding_tree };
 ghost { use Rattle.seedbed_typescript.specs.KeyAgreement as key_schema };
 ghost { use Rattle.seedbed_typescript.specs.SignatureRows as param_rows };
 ghost { use Rattle.seedbed_typescript.specs.ParameterAgreement as param_schema };
-ghost { use Rattle.seedbed_typescript.specs.BindingAgreement as binding_schema };
 ghost { use Rattle.seedbed_typescript.specs.ParameterGuard as param_guard };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -474,7 +474,7 @@ pub(super) fn initializer(p: &mut Parser) -> Step
 pub(super) fn parse_binding(p: &mut Parser) -> Step
     ensures derivation { links.Binding sigs.target p.old p.new result }
     ensures fields { result ≡ Ok tt → binding_fields.Meaning 256 p.old p.new }
-    ensures compiler { result ≡ Ok tt → binding_schema.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → binding_tree.Meaning 256 p.old p.new }
     ensures start { sigs.BindingName p.old p.new result }
     ensures pattern { predict.Pattern p.old → predict.Bound p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
@@ -542,6 +542,7 @@ fn element_start(array: bool, k: usize) -> bool
 #[total]
 fn binding_element(p: &mut Parser, array: bool) -> Step
     ensures derivation { links.Binding (sigs.element array) p.old p.new result }
+    ensures compiler { result ≡ Ok tt → binding_tree.Element 256 array p.old p.new }
     ensures start { sigs.ElementHead array p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

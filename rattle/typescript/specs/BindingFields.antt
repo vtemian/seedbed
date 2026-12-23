@@ -36,7 +36,7 @@ pub data Shape (s : List ℕ) (i start stop : ℕ) : View → Type 0 where
 abbrev Item : Bool → Parser → Parser → Type 0
 Item array p x = (v : View) × Element p.source.now array p.end x.end v × Output p x v
 
-item : {array : Bool} {p x : Parser} → Run (destructure (element array) p x (Ok tt)) →
+pub item : {array : Bool} {p x : Parser} → Run (destructure (element array) p x (Ok tt)) →
     Ready p → Item array p x
 item {p = p} (node (omitted arr comma end) _) cur =
     (add nil 233 p.end p.end nil, rw end (hole arr (token p 28 (grind) cur.0 comma)),

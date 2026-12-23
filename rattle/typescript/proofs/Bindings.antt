@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Bindings {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
-use Rattle.seedbed_typescript.specs.BindingAgreement 256 as binding
+use Rattle.seedbed_typescript.specs.BindingTree 256 as binding-tree
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.BindingFields 256 as names
 use Rattle.seedbed_typescript.specs.Links as links
@@ -139,12 +139,20 @@ parser-declaration-parse_binding-returns-clause-fields known =
 
 pub parser-declaration-parse_binding-returns-then-not-at-clause-compiler :
     needs.parser-declaration-parse_binding-returns-then-not-at-clause-compiler-goal
-parser-declaration-parse_binding-returns-then-not-at-clause-compiler known = λ ok.
-    binding.certified {a = known.args.p.old} {b = known.args.p.new}
-        (parser-declaration-parse_binding-returns-then-not-at-clause-fields known ok)
+parser-declaration-parse_binding-returns-then-not-at-clause-compiler known =
+    binding-tree.name (parser-declaration-parse_binding-returns-then-not-at-clause-derivation known).1
 
 pub parser-declaration-parse_binding-returns-clause-compiler :
     needs.parser-declaration-parse_binding-returns-clause-compiler-goal
-parser-declaration-parse_binding-returns-clause-compiler known = λ ok.
-    binding.certified {a = known.args.p.old} {b = known.args.p.new}
-        (parser-declaration-parse_binding-returns-clause-fields known ok)
+parser-declaration-parse_binding-returns-clause-compiler known =
+    binding-tree.name (parser-declaration-parse_binding-returns-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-then-at-clause-compiler :
+    needs.parser-declaration-binding_element-returns-then-at-clause-compiler-goal
+parser-declaration-binding_element-returns-then-at-clause-compiler known =
+    binding-tree.item (parser-declaration-binding_element-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-clause-compiler :
+    needs.parser-declaration-binding_element-returns-clause-compiler-goal
+parser-declaration-binding_element-returns-clause-compiler known =
+    binding-tree.item (parser-declaration-binding_element-returns-clause-derivation known).1
