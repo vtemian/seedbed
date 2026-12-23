@@ -17,11 +17,13 @@ private theorem observed_probe {start : Nat} {generic : Bool} {item : ScanResult
   cases item with
   | error => rfl
   | ok left =>
-    unfold arrowProbeReply
-    split
-    · cases (if generic then genericArrowAt src ctx left.span.stop
+    simp only [arrowProbeReply]
+    by_cases valid : left.kind = (if generic then .less else .leftParen)
+    · simp only [ite_eq_left valid]
+      cases (if generic then genericArrowAt src ctx left.span.stop
         else parenArrowAt src ctx left.span.stop) <;> rfl
-    · rfl
+    · simp only [ite_eq_right valid]
+      rfl
 
 private theorem eval_asyncProbe (probe : Body .arrow_function ArrowDecision) :
     eval src call ctx pos (.observe (.map (fun (_, _, decision) => decision)

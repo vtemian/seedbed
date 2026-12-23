@@ -51,6 +51,7 @@ theorem eval_parenArrowDecision {r : Rule} {src : Source} {call : Call Value} {c
       case neg =>
         simp [parenArrowDecision, tok, Form.mapWithContext, eval, hs, hl, hf, empty, name,
           arrowProbeReply, parenArrowAt]
+        cases first.kind <;> rfl
       rcases arrowFollowing_cases r src call ctx first.span.stop .question (by decide) with
         ⟨_, h, read⟩ | ⟨_, _, _, _, h, read⟩ <;>
           simp [parenArrowDecision, tok, Form.mapWithContext, eval, hs, hl, hf, empty, name,

@@ -37,7 +37,9 @@ theorem delimitedHeadIssue_committed :
   split
   · cases scan src pos .normal ctx.mode with
     | error => intro h; cases h
-    | ok kw => split <;> intro h <;> cases h
+    | ok kw =>
+      dsimp only
+      split <;> intro h <;> cases h
   · intro h; cases h
 
 theorem arrowProbe_opener {item : ScanResult}

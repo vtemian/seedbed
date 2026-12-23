@@ -26,8 +26,8 @@ private theorem eval_block_committed (hs : scan src pos .normal ctx.mode = .ok t
   have ne : t.kind ≠ .eof := by rw [brace]; decide
   dsimp only [block]
   rw [eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval,
-    Form.delimited, eval, eval, tok, eval, hs, ite_eq_left (And.intro brace ne)]
-  dsimp only
+    Form.delimited, eval, eval, tok, eval, hs]
+  simp only [ite_eq_left (And.intro brace ne)]
   rw [eval, eval_cut]
   cases eval (owner := .block) src call ctx t.span.stop
       (.seq (.peek .normal) (.ref .statement_list)) with
