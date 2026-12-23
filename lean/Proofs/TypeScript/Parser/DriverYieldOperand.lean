@@ -21,10 +21,10 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
         (Full.yieldFinish ctx q.pos.val (specToken keyword) (star.map specToken)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
             .assignment_expression (ctx.enter .freshAssignment) cursor.val)))
-      (.Call (.Node .AssignmentExpression) { q with pos := cursor }
+      (.Call (.Node .AssignmentExpression) (q.freshAt cursor)
         (.YieldOperand ⟨s.log.live, keyword.span.start, q.context, op⟩)) t := by
   intro cursor op
-  let child := { q with pos := cursor }
+  let child := q.freshAt cursor
   have mode : (ctx.enter .freshAssignment).mode = specMode t.mode :=
     (Initial.Context.enter_mode _ _).trans (hm.trans (congrArg specMode ext.1.symm))
   have frame : (⟨s.log.live, keyword.span.start, q.context, op⟩ : Head) =
@@ -40,7 +40,8 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       exact ⟨first.1.trans after.1, after.2⟩
   rw [frame]
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t child (.Node .AssignmentExpression) (ctx.enter .freshAssignment) rfl mode hc ext.2.1)
+    (ih t child (.Node .AssignmentExpression) (ctx.enter .freshAssignment) rfl mode
+      (q.freshAt_project cursor hc) ext.2.1)
   intro r u post
   unfold resume
   refine finish_spec (ctx := ctx) (pos := q.pos.val) (depth := q.depth.val + 1)

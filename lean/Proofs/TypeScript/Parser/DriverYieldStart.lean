@@ -101,7 +101,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         show specTokenKind .Star = .star by rfl]
       by_cases star : specTokenKind next.kind = .star
       case neg =>
-        simp only [ite_eq_right star, Operand.pos, Std.bind_ok, WP.spec_ok]
+        simp only [ite_eq_right star, Operand.pos, full.Request.fresh_assignment_eq,
+          Std.bind_ok, WP.spec_ok]
         exact call_operand src s t q ctx keyword none hm hc h h32 ih ext ht hk
           (by intro x hx; cases hx)
       simp only [ite_eq_left star]
@@ -110,7 +111,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
         exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from hv))⟩
-      simp only [Operand.pos, Std.bind_ok, WP.spec_ok]
+      simp only [Operand.pos, full.Request.fresh_assignment_eq, Std.bind_ok, WP.spec_ok]
       have grow := ext.trans (full.Extends.append_log (s := t) hv' ht')
       exact call_operand src s { s with log := log' } q ctx keyword (some next)
         hm hc h h32 ih grow (by simp [ht', ht]) hk (by rintro x eq; cases eq; exact hn.symm)

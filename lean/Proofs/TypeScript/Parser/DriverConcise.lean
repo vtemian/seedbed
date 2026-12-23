@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.concise
 open Spec.TypeScript
 
 private theorem project_block (ctx : Initial.Context) :
-    { full.project ctx with yield_context := false, decorator := false } =
+    { full.project ctx with yield_context := false, allow_arrow_return := true, decorator := false } =
       full.project (Full.conciseBlockContext ctx) := by
   cases active : ctx.flags.awaitContext <;>
     simp only [Full.conciseBlockContext, full.project, active, Bool.false_eq_true, ↓reduceIte] <;>
@@ -39,7 +39,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_right brace, ↓reduceIte, WP.spec_ok]
       exact Delivers.forward (ih s q (.Node .AssignmentExpression) ctx rfl hm hc h)
     simp only [ite_eq_left brace, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-    let child := { q with context := { q.context with yield_context := false, decorator := false } }
+    let child := { q with context :=
+      { q.context with yield_context := false, allow_arrow_return := true, decorator := false } }
     have project : child.context = full.project (Full.conciseBlockContext ctx) := by
       simp only [child, hc]
       exact project_block ctx

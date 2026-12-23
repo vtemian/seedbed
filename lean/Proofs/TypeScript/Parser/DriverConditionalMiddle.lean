@@ -95,10 +95,10 @@ theorem call_middle (src : Slice U8) (s t : full.Parser) (q : full.Request)
           .assignment_expression ctx))))
       (.Call (.Node .AssignmentExpression)
         { q with pos := question.span.stop, context :=
-          { q.context with allow_in := true, decorator := false } }
+          { q.context with allow_in := true, allow_arrow_return := false, decorator := false } }
         (.ConditionalTrue ⟨s.log.live, q, test, question⟩)) t := by
   let child := { q with pos := question.span.stop, context :=
-    { q.context with allow_in := true, decorator := false } }
+    { q.context with allow_in := true, allow_arrow_return := false, decorator := false } }
   have context : child.context = full.project (ctx.enter .conditionalTrue) := by
     simp only [child, hc]
     rfl

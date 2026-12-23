@@ -79,12 +79,14 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
-    let child := { q with pos := equal.span.stop }
+    simp only [full.Request.fresh_assignment_eq, Std.bind_ok]
+    let child := q.freshAt equal.span.stop
     let t := { s with log }
     have ext := full.Extends.append_log (s := s) hv ht
     have mode : (ctx.enter .freshAssignment).mode = specMode t.mode :=
       (Initial.Context.enter_mode _ _).trans hm
-    have context : child.context = full.project (ctx.enter .freshAssignment) := hc
+    have context : child.context = full.project (ctx.enter .freshAssignment) :=
+      q.freshAt_project equal.span.stop hc
     refine initializer_target_spec src s t child (ctx.enter .freshAssignment) q.pos.val equal
       (Full.recoverExpression (specSource src) (ctx.enter .freshAssignment) equal.span.stop.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val

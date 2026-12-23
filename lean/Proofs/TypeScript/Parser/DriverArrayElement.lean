@@ -19,13 +19,14 @@ private theorem after_keep {src : Slice U8} {s : full.Parser} {q : full.Request}
 private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner : Rule)
     (ctx other : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (mode : other.mode = specMode s.mode)
-    (context : q.context = full.project other) (h : s.log.Valid) (ih : Children src q.depth.val) :
+    (context : (q.freshAt q.pos).context = full.project other)
+    (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s (Full.spreadChoice owner q.pos.val
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
         .spread_element ctx q.pos.val)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
         .assignment_expression other q.pos.val)))
-      (.Call (.Node .SpreadElement) q (.AfterSpread q)) s := by
+      (.Call (.Node .SpreadElement) q (.AfterSpread (q.freshAt q.pos))) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .SpreadElement) ctx rfl hm hc h)
   intro r t post
   change dispatch.StagePost (NodeValue (specSource src)) s r t
@@ -36,7 +37,8 @@ private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request
     obtain ⟨ext, tokens, failed⟩ := post
     rw [resume, WP.spec_ok, Full.spreadChoice, failed]
     apply Delivers.call (Nat.lt_succ_self _)
-      (ih t q (.Node .AssignmentExpression) other rfl (by rw [ext.1, mode]) context ext.2.1)
+      (ih t (q.freshAt q.pos) (.Node .AssignmentExpression) other rfl
+        (by rw [ext.1, mode]) context ext.2.1)
     intro r out answer
     rw [resume, WP.spec_ok]
     apply Delivers.done
@@ -52,12 +54,13 @@ theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .argument ctx q.pos.val)) next s ⦄ := by
   let inner := (ctx.enter .allowIn).enter .expression
-  let child := {q with context := {q.context with allow_in := true, decorator := false}}
+  let child := { q with context :=
+    { q.context with allow_in := true, allow_arrow_return := true, decorator := false } }
   have project : child.context = full.project inner := by
     simp only [child, hc]
     rfl
   rw [Full.run_incremental_argument _ rfl]
-  simp only [argument, choice, WP.spec_ok]
+  simp only [argument, choice, full.Request.fresh_assignment_eq, Std.bind_ok, WP.spec_ok]
   exact choice_spec src s child .argument inner inner hm project hm project h ih
 
 private theorem element_post {src : Source} {s t : full.Parser} {r : Reply}
@@ -101,9 +104,10 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       show specTokenKind .Comma = .comma by rfl]
     by_cases comma : specTokenKind token.kind = .comma
     case neg =>
-      simp only [ite_eq_right comma, ↓reduceIte, choice, Std.bind_ok, WP.spec_ok]
+      simp only [ite_eq_right comma, ↓reduceIte, choice, full.Request.fresh_assignment_eq,
+        Std.bind_ok, WP.spec_ok]
       apply Delivers.mono (choice_spec src s q .array_element ctx (ctx.enter .freshAssignment)
-        hm hc hm hc h ih)
+        hm hc hm (q.freshAt_project q.pos hc) h ih)
       intro r t post
       refine element_post ?_ post
       intro v stop tr hit

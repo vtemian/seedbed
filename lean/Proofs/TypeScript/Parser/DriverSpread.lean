@@ -111,12 +111,12 @@ private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Requ
       (f.target.finish ctx q.pos.val (specToken dots)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           .assignment_expression (ctx.enter .freshAssignment) dots.span.stop.val)))
-      (.Call (.Node .AssignmentExpression) { q with pos := dots.span.stop }
+      (.Call (.Node .AssignmentExpression) (q.freshAt dots.span.stop)
         (.SpreadOperand ⟨f, s.log.live, dots.span, q.context⟩)) t := by
   have mode := hm.trans (congrArg specMode ext.1.symm)
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t { q with pos := dots.span.stop } (.Node .AssignmentExpression)
-      (ctx.enter .freshAssignment) rfl mode hc ext.2.1)
+    (ih t (q.freshAt dots.span.stop) (.Node .AssignmentExpression)
+      (ctx.enter .freshAssignment) rfl mode (q.freshAt_project dots.span.stop hc) ext.2.1)
   intro r u post
   change dispatch.StagePost (NodeValue (specSource src)) t r u
     (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
@@ -182,7 +182,7 @@ theorem spread_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : S
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
-    simp only [WP.spec_ok]
+    simp only [full.Request.fresh_assignment_eq, Std.bind_ok, WP.spec_ok]
     exact call_operand src s { s with log } q f ctx dots hm hc h h32 ih
       (full.Extends.append_log hv ht) ht hi.symm
 
