@@ -484,8 +484,6 @@ module_block.braces
 module_declaration.ambient
 module_declaration.global
 module_declaration.named
-module_export_name.name
-module_export_name.string
 module_placement.assignment
 module_placement.default
 module_placement.export
@@ -525,7 +523,6 @@ namespace_check.script
 namespace_export.star
 namespace_export_declaration.namespace
 namespace_import.star
-namespace_segment.dot
 new_expression.arguments
 new_expression.constructor
 object_binding_pattern.braces
@@ -645,8 +642,6 @@ property.method
 property.setter
 property.shorthand
 property.spread
-property_access.name
-property_access.private
 property_declaration.field
 property_list.list
 property_name.bigint
@@ -748,7 +743,6 @@ shift.left
 shift.unsigned_right
 signature_return.arrow
 signature_return.colon
-single_parameter.identifier
 source_file.reparsed
 source_file.single
 spread_element.dots

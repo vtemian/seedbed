@@ -9,6 +9,10 @@ import Proofs.TypeScript.Parser.FullAssignmentOp
 import Proofs.TypeScript.Parser.FullAutomatic
 import Proofs.TypeScript.Parser.FullTerminator
 import Proofs.TypeScript.Parser.FullTermSites
+import Proofs.TypeScript.Parser.FullExportName
+import Proofs.TypeScript.Parser.FullSegment
+import Proofs.TypeScript.Parser.FullSingleParam
+import Proofs.TypeScript.Parser.FullAccessName
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -122,6 +126,10 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .terminator => liftTerminator (terminator.parse_terminator src s q)
   | .do_while_terminator => liftTerminator (terminator.parse_do_while_terminator src s q)
   | .type_member_terminator => liftTerminator (terminator.parse_type_member_terminator src s q)
+  | .module_export_name => liftNode (named.parse_module_export_name src s q)
+  | .namespace_segment => liftNode (named.parse_namespace_segment src s q)
+  | .single_parameter => liftNode (named.parse_single_parameter src s q)
+  | .property_access => liftNode (named.parse_property_access src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -160,6 +168,10 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftTerminator_spec (terminator.parse_terminator_spec src s q ctx hm h)
   · exact liftTerminator_spec (terminator.parse_do_while_terminator_spec src s q ctx hm h)
   · exact liftTerminator_spec (terminator.parse_type_member_terminator_spec src s q ctx hm h)
+  · exact liftNode_spec (named.parse_module_export_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named.parse_namespace_segment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named.parse_single_parameter_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named.parse_property_access_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
