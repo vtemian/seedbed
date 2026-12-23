@@ -409,8 +409,9 @@ layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
 layout for all 30 ordinary statement kinds, 29 expression-related
-kinds including template spans, 24 dedicated type-node kinds and 13 JSX
-kinds including text and fragment delimiters.
+kinds including template spans, 24 dedicated type-node kinds, 13 JSX
+kinds including text and fragment delimiters, and nine kinds for
+parameters, bindings, decorators and variable declarations.
 [The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
 the visited members from `typescript.d.ts` with the compiler's type checker.
@@ -484,13 +485,49 @@ categories. The separate expression proofs also classify the roots inside
 groups, arguments and substitutions without recursively checking all
 their children.
 
-The public [statement result](specs/StatementPath.antt) includes this
-recursive proof for every expression statement reached on a stated path.
-[NestedFields](specs/NestedFields.antt) also classifies statements inside
-retained blocks and switch clauses and identifies the encoded view for
-each retained binary parse. These latter facts use a path through the
-derivation and evidence that the final rows preserve the call's output.
-A rolled-back speculative attempt need not appear in the final tree.
+The public [statement result](specs/StatementPath.antt) includes the
+recursive operand proof for expression statements and the expression
+children of `return` and `throw` on a stated path. It distinguishes a
+bare return and the zero-width identifier after a line break following
+`throw`. For variable statements [VariableAgreement](specs/VariableAgreement.antt)
+checks the declaration list and each declaration, including its binding
+name, optional exclamation token, type and initializer.
+
+[ParameterGuard](specs/ParameterGuard.antt) relates each parameter
+derivation to the compiler's receiver, rest, binding and optional token
+tests. A failed name check distinguishes private identifiers, reserved
+words and missing names. A diagnostic already on a token takes priority.
+[ArrowGuard](specs/ArrowGuard.antt) lifts the check through a parameter
+list, including its last attempted element. A speculative signature
+failure restores the original parser unless the failure is depth
+exhaustion. A definite signature propagates the failure. This describes
+the Rattle decision. The compiler can recover a malformed parameter and
+commit to an arrow after Rattle has rolled back.
+
+[SignatureRows](specs/SignatureRows.antt) checks parameter fields in
+order. [GenericAgreement](specs/GenericAgreement.antt) does the same for
+type parameters. When a constraint parses as an expression,
+[GenericTailAgreement](specs/GenericTailAgreement.antt) proves that the
+copied expression follows the default type in the emitted tree.
+[BindingTree](specs/BindingTree.antt) recurses through destructuring
+patterns, including holes in arrays and shorthand and renamed properties
+in objects. [BindingRows](specs/BindingRows.antt) checks each element's
+rest token, key, nested binding and initializer. A shorthand identifier
+occurs once. [DecoratorAgreement](specs/DecoratorAgreement.antt)
+identifies a single left-hand-side expression and its chain. Swapping the
+rest token and key or requiring a bare identifier for the decorator
+operand broke the corresponding proof.
+
+[NestedFields](specs/NestedFields.antt) classifies statements in retained
+blocks and switch clauses. In both public file results a path to a
+successful binary, unary, assignment, sequence, JSX, decorator, binding
+or parameter-list call identifies its emitted rows. This includes type
+parameter lists. Assignments, sequences, binding patterns and both kinds
+of parameter list require a valid entry cursor and preceding forest.
+The proof identifies those same rows in the returned tree when later
+actions preserve them. A rolled-back speculative attempt need not appear
+in the final tree. Calls that bypass the list rules, such as a single
+unparenthesized arrow parameter, are outside the list theorem.
 
 The schema describes the flattened children that appear in the dump.
 An absent array and an empty array both contribute zero rows. The
