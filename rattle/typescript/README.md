@@ -298,7 +298,12 @@ operator after subtracting its precedence. Zero denotes a nonoperator.
 Rattle checks `precedence` and `next_min` against those tables. Lowering
 the rank of exponentiation broke the first contract. The recursive tree
 proof uses the generated ranks and right operand rule on both sides
-of a binary node. Assignment nodes require a compiler assignment operator.
+of a binary node. [AssignmentRules](specs/AssignmentRules.antt) requires
+both a compiler assignment operator and a left-hand-side expression.
+[Assignments](proofs/Assignments.antt) proves that the implementation's
+test gives this answer after a successful binary parse. The
+[tree proof](specs/AssignmentFields.antt) requires this category on the
+actual left child. Comma expressions have their own construction.
 
 [BinaryFields](specs/BinaryFields.antt) gives `parse_binary` a recursive
 tree postcondition on every success. Each infix node has the left operand,
@@ -313,6 +318,15 @@ followed by a recursively interpreted operand. Reversing those children
 failed verification. The JSX case constrains its root kind
 and span.
 
+[PowerAgreement](specs/PowerAgreement.antt) relates the two exponentiation
+guards to the compiler's `isUpdateExpression` switch. A successful outer
+unary parse at `**` must have started with an update expression head in
+the current dialect. One guard checks the outer prefix, including angle
+assertions. The other catches `await` even when parsed as an identifier
+with optional suffixes. The proof gives both directions for each guard
+on its branch. Changing the excluded keyword from `await` to `async`
+in the generated predicate broke both proofs.
+
 [ChainFields](specs/ChainFields.antt) follows the receiver recursively
 through ordinary and decorated left-hand-side expressions. Properties
 end with an identifier or private name. Indexing keeps one grouped
@@ -325,8 +339,11 @@ leaves, meta-properties, groups, arrays, objects and templates at the
 base of a chain. [CallFields](specs/CallFields.antt) preserves the
 order of the members of each object. Each member has one of the six
 [object property kinds](specs/ObjectFields.antt) and spans the tokens
-consumed by the property rule. Function and class expressions still have
-only a root classification here.
+consumed by the property rule. [FunctionExpression](specs/FunctionExpression.antt)
+requires a final block in a function expression, with the same end as
+the enclosing function. This holds without a cursor or initial forest
+invariant. Substituting an empty statement for the block broke the proof.
+Function headers and class expression children remain open here.
 
 A `new` node has a constructor target followed by type arguments and
 value arguments. Swapping the two lists failed verification. The target
@@ -391,11 +408,16 @@ statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
-layout for all 30 ordinary statement kinds and six expression kinds. [The generator](generate.mjs)
+layout for all 30 ordinary statement kinds and 27 expression-related
+kinds, including template spans. [The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
 the visited members from `typescript.d.ts` with the compiler's type checker.
 This recovers order, single versus array, optionality and inherited
-fields such as the body of a `do` loop. Evidence arguments use field names
+fields such as the body of a `do` loop. It resolves generic base fields
+on the concrete type, including object literal properties. The compiler
+visits `questionDotToken` on `new` and tagged templates even though those
+interfaces omit it. The generated layout requires absence for `new` and
+allows an optional token on the tag. Evidence arguments use field names
 in alphabetical order. Only the resulting tree uses visitor order.
 
 [StatementAgreement.prove](specs/StatementAgreement.antt) requires that
@@ -424,8 +446,18 @@ assignment, comma, conditional, yield and arrow expressions. The actual
 `parse_expr` and `parse_sequence` contracts require it on success given
 the cursor and forest invariant. It covers the order of the arrow's
 modifiers, type parameters, parameters, return type, arrow token and body.
-It reaches unary expressions through the existing grammar for their
-children. The independent compiler layouts stop there.
+[UnaryAgreement](specs/UnaryAgreement.antt) continues through prefixes,
+updates and assertions. [ChainAgreement](specs/ChainAgreement.antt) checks
+receivers, constructor targets and heritage expressions. Exchanging the
+type and value argument slots of a call broke the proof.
+[ElementAgreement](specs/ElementAgreement.antt) checks value lists and
+the single expression in each spread. [PrimaryAgreement](specs/PrimaryAgreement.antt)
+covers groups, collections and meta-properties. [TemplateAgreement](specs/TemplateAgreement.antt)
+checks each substitution and its following literal through the tail.
+The compiler layouts still leave function and class expressions and JSX
+at their root categories. They classify type arguments and the expressions
+inside groups, arguments and substitutions without recursively checking
+all their children.
 
 The public [statement result](specs/StatementPath.antt) includes this
 recursive proof for every expression statement reached on a stated path.
@@ -670,21 +702,29 @@ inside a speculative decorator survives only when the parser commits to
 that path. Replacing the enclosing context with the inner one in the
 specification broke both success and failure proofs.
 
-The last full verified run below is at `ec7d1454`. All 74 Rattle unit tests passed
+The last full verified run below is at `76b54cca`. All 76 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,541 | 9,301 | 20,842/20,842 | 20,842/20,842 |
+| Fixtures and generated cases | 11,565 | 9,340 | 20,905/20,905 | 20,905/20,905 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 11,968 | 9,910 | 21,878/21,878 | 21,878/21,878 |
+| Total | 11,992 | 9,949 | 21,941/21,941 | 21,941/21,941 |
+
+The main set includes 63 exponentiation cases. They cover nested prefixes,
+type constraints, assertion syntax, JSX and contextual `await`. Examples
+include `!!x ** y`, `-<T>x ** y`, `<T>-x ** y`, `-<X/> ** y`,
+`type T<A extends ~-x ** y> = A;`, `await++ ** y` and the accepted
+`(await.x) ** y` and `++x ** !!y`. A separate comparison of 14 sources
+in both dialects found eight erroneous acceptances and six incorrect
+diagnostics at `ec7d1454`. All 28 comparisons matched at `76b54cca`.
 
 The main set includes 266 module context cases. Run them with
 `node oracle.mjs tree module-await ../bazel-bin/typescript/tree`.
-The previous build matched 224 of the original 228. The verified build
+Before the module retry change, 224 of the original 228 matched. The verified build
 matched those 228 and 38 additional cases, including `await /x/;` and
 `await!x;` followed by an export, in both TS and TSX.
 
@@ -1243,7 +1283,8 @@ failed `extends` and `implements` clauses. A base only needs another
 type-argument call when it has no instantiation node yet and the next
 token is `<`. Removing the token test broke replay.
 
-[UnaryReplay](specs/UnaryReplay.antt) proves the step for `unary-expression`.
+[UnaryReplay](specs/UnaryReplay.antt) proves the step for `unary-in`.
+Recursive operands disable the outer exponentiation check.
 It preserves TSX and left-hand-side dispatch, type assertions, updates,
 recursive operands and the exponentiation diagnostic. An operand failure
 still depends on the type parsed in an assertion. Dropping the calls
@@ -2729,12 +2770,12 @@ TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. At `ec7d1454` all six raw scans and
+to compare six additional cases. At `76b54cca` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
 expression in `await(p); export {};`.
 
 Run `node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree`
-for four additional cases outside the table. At `ec7d1454` all four raw
+for four additional cases outside the table. At `76b54cca` all four raw
 scans matched and all four tree or first diagnostic comparisons differed.
 For `await {}; export {};`, TypeScript returns the export twice with the
 same byte range 10..20. This parser emits one export. Duplicating the
@@ -2748,14 +2789,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `ec7d1454` matched 10 of 18, outside the table above.
+The verified build at `76b54cca` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `ec7d1454` matched 23 of 30, including all
+The verified build at `76b54cca` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2765,7 +2806,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `ec7d1454` matched 216 of 224 first diagnostics.
+The verified build at `76b54cca` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -3751,19 +3792,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 9.580 | 21.882 | 1.277 | 22.916 | 43.019 | 345.566 |
-| 2 | 9.352 | 21.378 | 1.263 | 22.584 | 40.460 | 326.426 |
+| 1 | 8.687 | 20.343 | 1.186 | 21.019 | 38.731 | 312.647 |
+| 2 | 8.739 | 20.301 | 1.174 | 21.278 | 39.474 | 300.006 |
 
-For `ec7d1454` the first run varied from 315.37 to 494.37 ms for
-TypeScript and 21.93 to 29.90 ms for Rattle checked parsing. The two
+For `76b54cca` the first run varied from 298.251 to 326.894 ms for
+TypeScript and 20.789 to 21.743 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `73dfa52647d82f44b2e5b9d5d33bb00bd6eb65e67b6819d9296cd6f15d17b4fd` |
-| tree | `4d997c0b19f18e0440296d679f7d144c42adf1b44017df1a4e36443b50c0d9a1` |
-| bench | `16aa7e232bc789b2888b89e78631215ba60d92e74a14beb4d5e80e93389d32e1` |
+| tree | `e97038c04fff43d706892f452f472052b46ab7ac687e3bb27098c6a8872769eb` |
+| bench | `41bfa2ab7534c8006d64d93655baf9f225336bf80795d7293f0d4bbd2c735156` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
