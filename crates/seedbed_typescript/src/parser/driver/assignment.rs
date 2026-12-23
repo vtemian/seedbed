@@ -242,15 +242,13 @@ mod tests {
 
     #[test]
     fn pending_inside_the_right_operand_rewinds_the_chain() {
-        let src = b"p a=b+=!<{[K in T]: U}>c";
+        let src = b"p a=b+=!<{[K in T]: U; get x(){}}>c";
         let mut state = Parser::empty(Mode::Ts);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(0), name).is_ok());
         assert!(matches!(
             probe_incremental(src, &mut state, request(1), ASSIGNMENT),
-            Err(StageError::Pending(Rule::Node(
-                NodeRule::MappedTypeParameter
-            )))
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);

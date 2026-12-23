@@ -803,17 +803,17 @@ mod tests {
     fn pending_suffixes_restore_the_preexisting_prefix() {
         for (text, rule, expected) in [
             (
-                "p f.x[yield].y<{[K in T]: U}>",
+                "p f.x[yield].y<{[K in T]: U; get x(){}}>",
                 MEMBER,
-                NodeRule::MappedTypeParameter,
+                NodeRule::Block,
             ),
             ("p f.x![x=>{}]", MEMBER, NodeRule::Block),
             ("p f.x`a${x=>{}}`", LEFT, NodeRule::Block),
             ("p f(yield).y(x=>{})", LEFT, NodeRule::Block),
             (
-                "p f(yield)<number, {[K in T]: U}>",
+                "p f(yield)<number, {[K in T]: U; get x(){}}>",
                 LEFT,
-                NodeRule::MappedTypeParameter,
+                NodeRule::Block,
             ),
         ] {
             let src = text.as_bytes();

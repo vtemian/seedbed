@@ -756,21 +756,19 @@ mod tests {
     #[test]
     fn pending_assertions_restore_the_prefix_across_binary_levels() {
         for src in [
-            "p x as {[K in T]: U}",
-            "p x>=y satisfies {[K in T]: U}",
-            "p a==b && x>y as {[K in T]: U}",
+            "p x as {[K in T]: U; get x(){}}",
+            "p x>=y satisfies {[K in T]: U; get x(){}}",
+            "p a==b && x>y as {[K in T]: U; get x(){}}",
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
-            let mut q = request(24);
+            let mut q = request(64);
             q.pos = 1;
             let rule = Rule::Node(NodeRule::LogicalOr);
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(
-                    NodeRule::MappedTypeParameter
-                )))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());

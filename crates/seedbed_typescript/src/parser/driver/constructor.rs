@@ -298,7 +298,7 @@ mod tests {
     fn pending_members_and_arguments_rewind_the_keyword() {
         for (text, expected) in [
             ("p new class {}", NodeRule::ClassExpression),
-            ("p new C<{[K in T]: U}>", NodeRule::MappedTypeParameter),
+            ("p new C<{[K in T]: U; get x(){}}>", NodeRule::Block),
             ("p new C.x(x=>{})", NodeRule::Block),
             ("p new C({})", NodeRule::GetAccessor),
         ] {
@@ -306,7 +306,7 @@ mod tests {
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(32);
+            let mut q = request(64);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, NEW)

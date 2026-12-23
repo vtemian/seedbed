@@ -547,10 +547,13 @@ mod tests {
             Err(StageError::Parse(ParseError::Exhausted))
         ));
         assert!(matches!(
-            probe_incremental(b"<{[K in T]: U}>", &mut state, request(16), ASSERTION),
-            Err(StageError::Pending(Rule::Node(
-                NodeRule::MappedTypeParameter
-            )))
+            probe_incremental(
+                b"<{[K in T]: U; get x(){}}>",
+                &mut state,
+                request(64),
+                ASSERTION
+            ),
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert!(matches!(
             probe_incremental(b"<<T>", &mut state, request(1), ASSERTION),
@@ -715,16 +718,14 @@ mod tests {
     #[test]
     fn pending_prefix_operands_restore_the_incoming_log() {
         let mut state = Parser::empty(Mode::Ts);
-        let src = b"p typeof !<{[K in T]: U}>x";
+        let src = b"p typeof !<{[K in T]: U; get x(){}}>x";
         let name = Rule::Node(NodeRule::IdentifierReference);
         let _ = parsed(src, &mut state, request(1), name);
         let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, UNARY),
-            Err(StageError::Pending(Rule::Node(
-                NodeRule::MappedTypeParameter
-            )))
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
