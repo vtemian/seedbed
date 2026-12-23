@@ -649,6 +649,7 @@ pub mod ElementAgreement
 pub mod PrimaryAgreement
 pub mod ChainAgreement
 pub mod HeritageAgreement
+pub mod EnumAgreement
 pub mod DecoratorAgreement
 pub mod UnaryAgreement
 pub mod BinaryAgreement

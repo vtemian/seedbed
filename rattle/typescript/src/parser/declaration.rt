@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.EnumAgreement as enum_fields };
 ghost { use Rattle.seedbed_typescript.specs.HeritageAgreement as checked_bases };
 ghost { use Rattle.seedbed_typescript.specs.DecoratorAgreement as decorators };
 ghost { use Rattle.seedbed_typescript.specs.BindingTree as binding_tree };
@@ -112,6 +113,7 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn enumeration(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Enum mark p.old p.new result }
+    ensures compiler { result ≡ Ok tt → enum_fields.Meaning 256 mark p.old p.new }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 267 p.new }

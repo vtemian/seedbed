@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
 use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
 use Rattle.seedbed_typescript.specs.Declarations as rule
 use Rattle.seedbed_typescript.specs.VariableFields 256 as variables
@@ -696,3 +697,9 @@ pub parser-statement-parse_variables-returns-clause-compiler :
 parser-statement-parse_variables-returns-clause-compiler known = λ ok.
     var-fields.group {loop = known.args.in_for} {a = known.args.p.old} {b = known.args.p.new}
         (parser-statement-parse_variables-returns-clause-fields known ok)
+
+pub parser-declaration-enumeration-returns-clause-compiler :
+    needs.parser-declaration-enumeration-returns-clause-compiler-goal
+parser-declaration-enumeration-returns-clause-compiler known =
+    let d = parser-declaration-enumeration-returns-clause-derivation known in
+    λ _. enum-fields.derive d.0 (links.supply (links.EnumCalls d.0) d.1)

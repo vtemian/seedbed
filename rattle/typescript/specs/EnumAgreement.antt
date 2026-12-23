@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, List, Ok, inl, refl, ◌≡◌
+mod EnumAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use close
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output, before
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.CompilerFields use Optional, Layout
+from Rattle.seedbed_typescript.specs.VariableAgreement cap use initializer
+from Rattle.seedbed_typescript.specs.KindAgreement use expression
+from Rattle.seedbed_typescript.specs.EnumRules cap use Enum, EnumCalls, enum-end, restoreEnum
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.KeyFields cap as names
+use Rattle.seedbed_typescript.specs.KeyAgreement cap as keys
+use Rattle.seedbed_typescript.specs.EnumFields cap as fields
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+
+pub key : {s : List ℕ} {i start stop : ℕ} {v : View} → names.Key s i start stop v → keys.Key v
+key (names.simple _ _) = keys.simple (grind) (grind)
+key (names.bracket {pos = pos} {end} _ _ d _) =
+    keys.bracket (schema.computed-property-name (pos, end, (d.0, d.1, (expression d.0).1 (inl d.2), d.3)))
+
+pub data Checked : View → Type 0 where
+    head : {i j : ℕ} → Checked (add nil 80 i j nil)
+    snoc : {pre name value : View} {i j : ℕ} → Checked pre → keys.Key name → Optional ts.Expression value →
+        Layout 307 (join name value) → Checked (add pre 307 i j (join name value))
+
+pub rows : {s : List ℕ} {i j : ℕ} {v : View} → fields.Rows s i j v → Checked v
+rows (fields.head _ _ _ _) = head
+rows (fields.snoc pre d _) =
+    let name = key d.3 in
+    let value = initializer d.4 in
+    let layout = schema.enum-member {slot-initializer = d.2} {slot-name = d.1} value (keys.one name) in
+    rw d.5 (snoc {name = d.1} {value = d.2} (rows pre) name value layout)
+
+abbrev pub Meaning : Mark → Parser → Parser → Type 0
+Meaning m a b = Ready a → (q : Parser) × (v : View) × Checked v × Output a q v × b ≡ close m 267 q
+
+pub derive : {m : Mark} {a b : Parser} → (d : Enum m a b (Ok tt)) → Children (EnumCalls d) → Meaning m a b
+derive {a = a} (enum-end {p} {q} d _ op end) next cur =
+    let part = fields.prefix d next cur in
+    (q, part.0, rows part.1, before a (restoreEnum a p) q {v = part.0} part.2 op.1, end)

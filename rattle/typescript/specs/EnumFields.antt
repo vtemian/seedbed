@@ -45,7 +45,7 @@ separator y b (inl sep) cur =
         grind only (sep.1.1), grind only (sep.1.1))
 separator y b (inr last) cur = (inr (grind only (last.1)), rw last.1 cur, grind only (last.1), grind only (last.1))
 
-prefix : {a b : Parser} → (d : EnumPrefix a b) →
+pub prefix : {a b : Parser} → (d : EnumPrefix a b) →
     ((g : Goal) → Need (EnumPrefixCalls d) g → Run g) → Ready a → Parts a b
 unfolding join
 prefix {a} {b} (enum-open {q} {x} d op end) _ cur =
