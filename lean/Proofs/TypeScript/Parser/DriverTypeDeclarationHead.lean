@@ -94,7 +94,7 @@ theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword
         have ext : full.Extends s t := full.Extends.append_log hv ht
         simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
         apply WP.spec_bind (primary.parse_identifier_reference_spec src t
-          {q with pos := x.span.stop} ctx hm hc hv h32)
+          {q with pos := x.span.stop, context := full.project ctx} ctx hm rfl hv h32)
         rintro ⟨r, out⟩ ⟨more, post⟩
         have grow := ext.trans more
         cases r with
