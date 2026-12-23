@@ -16,6 +16,21 @@ class WrapperCalls(unittest.TestCase):
         self.assertEqual(limits["parse_compound_stmt"], 0)
         self.assertIsNone(limits["parse_star_pattern"])
 
+    def test_memoized_rules_keep_the_exact_tag_and_call(self):
+        calls = wrappers.memo_bodies(native_model.link.RATTLE)
+        self.assertEqual(len(calls), 11)
+        self.assertEqual({name for name, (_, op) in calls.items() if op == "left_recursive"},
+                         {"parse_t_primary", "parse_primary"})
+        group = {name: calls[name] for name in ("parse_bitwise_or", "parse_t_primary")}
+        index = {"expression.parse_bitwise_or": ("F", "bitwise", True),
+                 "target.parse_t_primary": ("F", "target", False),
+                 "target.parse_t_primary.eq_def": ("P", "target-eq", False)}
+        code = wrappers.memo_specs(group, index)
+        self.assertIn("caller source0.bitwise memoized model.Memoized-bitwise_or-con refl", code)
+        self.assertIn("caller source0.target left_recursive model.Memoized-t_primary-con", code)
+        self.assertIn("source1.target-eq src s p d k", code)
+        self.assertIn("Ready old i d model.Memoized-t_primary-con → Exact", code)
+
     def test_children_need_a_unique_definition_or_local_match(self):
         index = {"lambda.star_parameters": (), "parameter.star_parameters": ()}
         self.assertEqual(wrappers.resolve(index, "lambda", "star_parameters"), "lambda.star_parameters")

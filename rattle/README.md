@@ -836,6 +836,16 @@ For a fresh `pass`,
 the proof retains the node append and the subsequent memo write as
 separate steps so callers can recover the node's range and ID.
 
+The generated `MemoCalls` proofs compare the eleven other memoized
+rule entries in expressions, patterns, strings and targets. They prove
+depth exhaustion with no table condition. At positive depth, `Ready`
+requires a saved match or miss, or a rule in `Growth.Supported`.
+The two primary rules use `left_recursive`, and the other nine use
+`memoized`. Both expose the same pair of guarantees. For a supported
+fresh call, `resolve_call` also follows dispatch errors, matches and
+misses through the ordinary cache protocol. The eleven rules still
+need their fresh dispatch proofs.
+
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening

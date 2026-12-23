@@ -107,18 +107,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         self.assertIn("#[inline(always)]\nfn memoized(", linked)
         self.assertIn("#[inline]\nfn left_recursive(", linked)
-        self.assertEqual(linked.count("use Rattle.seedbed_python.specs.Cached as cached"), 1)
+        self.assertEqual(linked.count("use Rattle.seedbed_python.specs.ColdMemo as coldmemo"), 1)
         self.assertIn("ensures model { stopgrowth.Stop state.now rule pos end result }", linked)
         for suffix in ("-then-end-pos", ""):
             clause = f"parser-stop_growth-returns{suffix}-clause-model known = stop_model"
             self.assertIn(clause + " known.args.state.now known.args.rule known.args.pos known.args.end _",
                           self.lib.read_text())
-        self.assertIn("cached.Simple source.now state.old state.new pos budget rule result", linked)
+        self.assertIn("coldmemo.Lookup source.now state.old state.new pos budget rule result", linked)
         for suffix in ("-in_err-found", ""):
-            clause = f"parser-memoized-returns{suffix}-clause-model known = simple"
+            clause = f"parser-memoized-returns{suffix}-clause-model known = lookup_model"
             self.assertIn(clause + " known.args.source.now known.args.state.old known.args.state.new known.args.pos "
                           "known.args.budget known.args.rule _ known.memo_get.result known.memo_get.ensures.model",
                           self.lib.read_text())
+            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("memo_dispatch-found.ensures.model", body)
+            self.assertEqual("way.remember.ensures" in body, suffix == "")
 
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")

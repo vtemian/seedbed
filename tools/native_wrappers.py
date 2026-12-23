@@ -151,6 +151,75 @@ def evidence(children, bounds, choice):
     return native_choices.descending(branches)
 
 
+MEMO = {
+    "expression": ("star_expression", "expression", "disjunction", "bitwise_or", "primary"),
+    "target": ("star_target", "target_with_star_atom", "t_primary", "del_target"),
+    "string": ("strings",),
+    "pattern": ("closed_pattern",),
+}
+
+
+def memo_bodies(target):
+    calls = {}
+    for module, names in MEMO.items():
+        file = f"parser/{module}"
+        source = port_runtime.erase(file, (target / f"src/{file}.rt").read_text())
+        for tag in names:
+            name = f"parse_{tag}"
+            op = "left_recursive" if tag in {"primary", "t_primary"} else "memoized"
+            native = tag.title().replace("_", "")
+            native_choices.check_body(source, name, [op], extra=f", Memoized::{native}")
+            calls[name] = module, op
+    return calls
+
+
+def memo_specs(calls, index):
+    imports = {}
+    blocks = []
+
+    def symbol(key):
+        module, name, _ = index[key]
+        alias = imports.setdefault(module, f"source{len(imports)}")
+        return f"{alias}.{name}"
+
+    for name, (module, op) in calls.items():
+        key = f"{module}.{name}"
+        function = symbol(key)
+        eq = "refl" if index[key][2] else f"(λ k src s p d. {symbol(key + '.eq_def')} src s p d k)"
+        tag = f"model.Memoized-{name.removeprefix('parse_')}-con"
+        blocks.append(f"""
+abbrev pub {name} : Evidence
+{name} xs old new i d r = Ready old i d {tag} → Exact {function} xs old new i d r
+
+pub {name}_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Complete {op} xs old new i n (project.parser-Memoized {tag}) r) →
+    {name} xs old new i d r
+{name}_model = caller {function} {op} {tag} {eq}
+""")
+    header = """from Prim.Native.Nat use ℕ
+use ml.SeedbedPython.Types as model
+from ml.SeedbedPython.FunsPart024 use memoized, left_recursive
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Exact, Depth
+from Rattle.seedbed_python.specs.ColdMemo use Complete, Ready, caller
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from RattleGenerated.Prelude use List
+from std.Path use refl
+"""
+    return header + "".join(f"use ml.{m} as {a}\n" for m, a in imports.items()) + "".join(blocks)
+
+
+def memo_calls(target, draft, paths, signature, depth):
+    calls = memo_bodies(target)
+    index = declarations(draft, {name: (module, []) for name, (module, _) in calls.items()})
+    (target / "specs/MemoCalls.antt").write_text(memo_specs(calls, index))
+    for name, (module, op) in calls.items():
+        paths(target, f"parser/{module}", name, signature(name), "MemoCalls", name, name + "_model",
+              ("-in_err-budget",), ARGUMENTS, recursive=True, evidence=depth(op), label="lookup")
+
+
 def attach(target, draft, paths, signature, choice):
     rules = bodies(target)
     bounds = limits(rules)

@@ -20,7 +20,7 @@ def words(source):
     return [word for word, _, _ in port_runtime.tokens(source)]
 
 
-def check_body(source, name, children):
+def check_body(source, name, children, *, extra=""):
     head = f"fn {name}("
     if source.count(head) != 1:
         raise ValueError(f"expected exactly one definition of {name}")
@@ -30,7 +30,7 @@ def check_body(source, name, children):
     for child in children[:-1]:
         expected.extend(words(f"""let found = {child}(source, state, pos, budget)?;
             if let Some(hit) = found {{ return Ok(Some(hit)); }}"""))
-    expected.extend(words(f"{children[-1]}(source, state, pos, budget)"))
+    expected.extend(words(f"{children[-1]}(source, state, pos, budget{extra})"))
     if words(body[:end - 1]) != expected:
         raise ValueError(f"{name} does not match the ordered calls to {', '.join(children)}")
 

@@ -321,8 +321,9 @@ def memo_signature(function):
 def cached_calls(target):
     paths(target, "parser", "stop_growth", "fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool",
           "StopGrowth", "Stop", "stop_model", ("-then-end-pos",), ("state.now", "rule", "pos", "end"))
-    paths(target, "parser", "memoized", memo_signature("memoized"), "Cached", "Simple", "simple",
-          ("-in_err-found",), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"))
+    paths(target, "parser", "memoized", memo_signature("memoized"), "ColdMemo", "Lookup", "lookup_model",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, evidence=memo_evidence("model"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
 
 
 def cached_argument(target):
@@ -334,7 +335,7 @@ def cached_argument(target):
           evidence={"-then-at": "(grind default_tactic)", "-else-memo_get": read, "-then-at-2": read, "": read})
 
 
-def cold_calls(target):
+def memo_evidence(label):
     evidence = {
         "-in_err-found": """(λ fresh. (known.borrow-memo_dispatch.new, Err known.in_err-found.field-0,
           grind only (known.in_err-found.is, known.memo_dispatch-found.ensures.fresh), grind default_tactic))""",
@@ -345,9 +346,14 @@ def cold_calls(target):
           | inr way ↦ absurd (grind only (fresh, way.after-match-memo_get-2.branch))
         ])""",
     }
+    return {branch: f"(grind default_tactic) {proof.replace('ensures.fresh', 'ensures.' + label)}"
+            for branch, proof in evidence.items()}
+
+
+def cold_calls(target):
     paths(target, "parser", "memoized", memo_signature("memoized"), "ColdMemo", "Fresh", "cold_model",
           ("-in_err-found",), MEMO_ARGS, recursive=True, label="fresh",
-          evidence={branch: f"(grind default_tactic) {proof}" for branch, proof in evidence.items()},
+          evidence=memo_evidence("fresh"),
           witnesses=("memo_get.result", "memo_get.ensures.model", "memo_get.ensures.value"))
 
 
@@ -1578,7 +1584,7 @@ def simple_raw(target):
 
 
 def simple_stmt(target):
-    evidence = depth_evidence("memoized", "(known.memoized.ensures.model, known.memoized.ensures.fresh)")
+    evidence = depth_evidence("memoized", "(known.memoized.ensures.model.0, known.memoized.ensures.fresh)")
     paths(target, "parser/statement", "parse_simple_stmt", pattern_signature("parse_simple_stmt"),
           "PassNode", "Parse", "parse_simple_model", ("-in_err-budget",), MEMO_ARGS[:-1],
           recursive=True, evidence=evidence)
@@ -3195,7 +3201,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "RuleCalls"))
+                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -3301,6 +3307,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     relative_import(target)
     native_choices.attach(target, paths, pattern_signature, choice_evidence)
     native_wrappers.attach(target, draft, paths, pattern_signature, choice_evidence)
+    native_wrappers.memo_calls(target, draft, paths, pattern_signature, depth_evidence)
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
