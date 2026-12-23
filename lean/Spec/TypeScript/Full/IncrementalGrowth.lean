@@ -44,7 +44,8 @@ def Fills (g g' : Grammar Out) : Prop := ∀ r body, g r = some body → g' r = 
 theorem Fills.runFrom_stable (h : Fills g g') (src : Source) (depth : Nat) (entry : Option Nat)
     (r : Rule) (ctx : Context) (pos : Nat) :
     PendingStable (runFrom g src depth entry r ctx pos) (runFrom g' src depth entry r ctx pos) :=
-  pendingException.mp (runFrom_stableExcept (g := g) (g' := g') h
+  pendingException.mp (runFrom_stableExcept (allow := fun e => ∃ r, e = .pending r)
+    (g := g) (g' := g') h
     (fun r _ => .inl ⟨r, rfl⟩) src depth 0 (.inl rfl) entry r ctx pos)
 
 theorem Fills.run_stable (h : Fills g g') (src : Source) (depth : Nat) (r : Rule)

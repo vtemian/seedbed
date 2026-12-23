@@ -34,7 +34,8 @@ theorem runFrom_stable {Out} (grammar : Grammar Out) (src : Source) (depth extra
     (entry : Option Nat) (r : Rule) (ctx : Context) (pos : Nat) :
     Stable (runFrom grammar src depth entry r ctx pos)
       (runFrom grammar src (depth + extra) entry r ctx pos) :=
-  depthException.mp (runFrom_stableExcept (g := grammar) (g' := grammar)
+  depthException.mp (runFrom_stableExcept (allow := (· = .exhausted))
+    (g := grammar) (g' := grammar)
     (fun _ _ h => h) (fun _ h => .inr h) src depth extra (.inr rfl) entry r ctx pos)
 
 theorem run_stable {Out} (grammar : Grammar Out) (src : Source) (depth extra : Nat)
