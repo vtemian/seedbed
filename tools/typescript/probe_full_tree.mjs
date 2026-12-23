@@ -50,6 +50,7 @@ const {
   driverPostfixTypes,
   driverTypeOperators,
   driverCallables,
+  driverTypeEntries,
   driverTypeSeries,
   driverInfers,
   driverPrimaryTypes,
@@ -5610,6 +5611,104 @@ for (const row of driverTypeOperators) {
     const start = marks.findIndex(([id]) => id.startsWith('type_operator.'))
     assert.ok(start >= 0, text)
     templateValue(file, row, node, marks.slice(start), typeGoals(file, node))
+  }
+}
+
+function conditionalHoles(file, row) {
+  const { text, name, rule, pos } = row
+  const end = text.indexOf('extends') + 'extends'.length
+  const stop = sourceView(file).offset(end)
+  const fixed = parse(name, text.slice(0, end) + ' T ? U : V;')
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const node = fixed.statements[0].type
+  const tree = projectFull(fixed, layouts, node)
+  tree.span[1] = stop
+  const slots = Object.fromEntries(tree.fields)
+  for (const field of ['extendsType', 'trueType', 'falseType']) {
+    const hole = slots[field]
+    hole.span = [stop, stop]
+    hole.flags = tree.flags
+    const id = Object.fromEntries(hole.fields).typeName
+    id.flags = tree.flags
+    id.span = [stop, stop]
+    id.fields = [['escapedText', ['', '']]]
+  }
+  const all = typeMarks(fixed, sourceView(fixed), node)
+  const cut = all.findIndex(([id]) => id === 'conditional_type.extends')
+  assert.ok(cut > 0, text)
+  const marks = all.slice(rule === 'type' ? 0 : 1, cut + 1)
+  marks.at(-1)[2] = stop
+  if (rule === 'type') marks[0][2] = stop
+  const scan = scannerOracle(file, sourceView(file))
+  const trace = [pos, slots.checkType.span[1]].map(p => ['normal', scan(p, 'normal')])
+  assert.equal(scan(stop, 'normal').split('\t')[0], 'comma', text)
+  return { tree, trace, marks }
+}
+
+const typeEntryCoverage = new Map()
+for (const row of driverTypeEntries) {
+  const { name, text, context, rule, input, pos, code, target, full, shallow, seven, eight } = row
+  const key = name.split('.').at(-1) + '/' + rule
+  if (!typeEntryCoverage.has(key)) typeEntryCoverage.set(key, new Set())
+  const seen = typeEntryCoverage.get(key)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  if (rule === 'type' && input === 'number') {
+    assert.deepEqual(seven, exhausted, text)
+    assert.deepEqual(eight, full, text)
+    rustRule(file, 'type_seven', pos, seven.tree, seven.trace, context)
+    rustRule(file, 'type_eight', pos, eight.tree, eight.trace, context)
+    seen.add('exactDepth')
+  }
+  const dotted = input === 'number.member'
+  if (dotted) assert.equal(target, 'type_query', text)
+  compareDriverResult(file, row, rule, context, dotted && { pending: target })
+  seen.add(context)
+  seen.add(code || target)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+  } else if (target === 'holes') {
+    assert.deepEqual(full, conditionalHoles(file, row), text)
+  } else if (target === 'escape') {
+    const span = view.span(file.statements[0].type)
+    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.diagnostic(d)]), [[1260, span]], text)
+    const fixed = parse(name, text.replace(input, 'number'))
+    const node = fixed.statements[0].type
+    const tree = { ...projectFull(fixed, layouts, node), span }
+    const marks = typeMarks(fixed, sourceView(fixed), node).slice(rule === 'type' ? 0 : 1)
+      .map(([id]) => [id, pos, span[1]])
+    assert.deepEqual(full, { tree, marks, trace: [['normal', scannerOracle(file, view)(pos, 'normal')]] }, text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    let node = file.statements[0].type
+    if (context === 'asyncGenerator') {
+      node = file.statements[0].body.statements[0].declarationList.declarations[0].type
+      assert.equal(full.tree.flags.yieldContext || full.tree.flags.awaitContext, false, text)
+    }
+    if (context === 'ordinaryBound') {
+      node = node.extendsType
+      assert.equal(full.tree.flags.disallowConditionalTypes, true, text)
+    }
+    const marks = typeMarks(file, view, node, id => seen.add(id), false, context === 'typeProbe')
+    if (rule === 'conditional_type') assert.equal(marks.shift()[0], 'type.conditional', text)
+    templateValue(file, row, node, marks, typeGoals(file, node))
+    if (dotted) seen.add('dotted')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const rule of ['type', 'conditional_type']) {
+    const key = ext + '/' + rule
+    const seen = typeEntryCoverage.get(key)
+    const extra = rule === 'type' ? ['type.function', 'type.constructor', 'asyncGenerator', 'exactDepth'] : []
+    for (const label of ['conditional_type.union', 'conditional_type.extends', 'conditionalArms', 'conditionalBreak',
+      'inferBound', 'inferCheck', 'infer_type.constraint', 'postfix_type.array', 'postfix_type.indexed',
+      'ordinaryBound', 'holes', 'escape', 'dotted', 1005, 1010, 1260, ...extra, ...typeKeywords]) {
+      assert.ok(seen?.has(label), key + ' ' + label)
+    }
   }
 }
 

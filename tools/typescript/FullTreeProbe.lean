@@ -3550,6 +3550,58 @@ private def driverInferCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverTypeEntryCases : IO (Array Json) := do
+  let words := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean",
+    "undefined", "never", "object", "void"]
+  let mixed := ["42", "-12n", "number[][]", "number[string]", "number[] | string & boolean",
+    "(number extends string ? 1 : 0)[]", "number extends boolean\n? 1 : 0",
+    "number extends string ? boolean extends void ? 1 : 2 : object extends symbol ? 3 : 4",
+    "number extends infer U extends string ? 1 : 0",
+    "number extends infer U extends (string extends boolean ? 1 : 0) ? 2 : 3",
+    "infer U extends number ? 1 : 0", "infer U extends number", "infer U\nextends number"]
+  let references := "type_query"
+  let ordinary := (words ++ mixed).map (·, 0, "") ++ [("number.member", 0, references),
+    ("number extends string", 1005, ""), ("number extends string ? 1 /*π*/ 2", 1005, ""),
+    ("number ext\\u0065nds string ? 1 : 2", 1260, ""), ("n\\u0075mber", 1260, ""),
+    ("number extends /*", 1010, "")]
+  let functions := ["() => number", "new () => string", "abstract new() => number[]",
+    "(x: number) => string", "<T,>(arg: string) => number"].map (·, 0, "")
+  let probes := [("number extends", 0, "holes"), ("n\\u0075mber", 0, "escape"),
+    ("number extends infer U extends string ? 1 : 0", 0, "")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for rule in [Rule.type, .conditional_type] do
+      let all := if rule == .type then ordinary ++ functions else ordinary
+      let nested := if rule == .type then
+          [("asyncGenerator", root.enter (.functionBody .asyncGenerator), "async function* f(){let x:",
+            ";}", [("infer yield", 0, ""), ("number extends infer await ? 1 : 0", 0, "")])]
+        else []
+      for (context, ctx, before, suffix, inputs) in [
+          ("ordinary", root, "type F =", ";", all),
+          ("typeProbe", root.enter .typeProbe, "type F =", ";", probes),
+          ("ordinaryBound", root.enter .conditionalBound, "type F = number extends", " ? 1 : 0;",
+            [("infer U extends string", 0, ""), ("keyof number[]", 0, "")])] ++ nested do
+        let pos := before.toUTF8.size
+        for (input, code, target) in inputs do
+          let after := if input.endsWith "/*" then "" else if target == "holes" then " /*π*/ ," else suffix
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            if rule == .type then driverNodeReply src (Initial.run g src d .type ctx pos)
+              none ctx.flags.typeProbe
+            else driverNodeReply src (Initial.run g src d .conditional_type ctx pos)
+              none ctx.flags.typeProbe
+          let depth := fun d => if rule == .type && input == "number" then read (incremental driverRules) d
+            else pure Json.null
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTypeEntry{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("target", .str target),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+            ("shallow", ← read (incremental driverRules) 1), ("seven", ← depth 7), ("eight", ← depth 8)])
+  return cases
+
 private def driverCallableCases : IO (Array Json) := do
   let functions := ["() => number", "(...args) => void", "(readonly x) => number",
     "(π?) => number", "([x,,y], {z})=>void"].map (·, 0, "hit") ++
@@ -4135,6 +4187,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverPostfixTypes", driverPostfixTypeCases)],
   [("driverTypeOperators", driverTypeOperatorCases)],
   [("driverCallables", driverCallableCases)],
+  [("driverTypeEntries", driverTypeEntryCases)],
   [("driverTypeSeries", driverTypeSeriesCases)],
   [("driverInfers", driverInferCases)],
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
