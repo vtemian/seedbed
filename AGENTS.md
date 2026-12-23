@@ -1133,6 +1133,15 @@ second tag identifier. With no colon, `jsx_attribute_name` retries the
 simple identifier and records only that token. Both parts of a namespaced
 name and plain attributes treat `this` as an identifier.
 
+The `break_statement` and `continue_statement` readers try a label only
+when the next token cannot end the statement. A line break inside a block
+comment can end it. The `debugger_statement` reader goes straight to the
+terminator. All three share the terminator check with `export as namespace`
+declarations. The latter can miss until `export as` matches. Only after the
+three keywords match does the reader add them to the trace.
+Direct error probes compare the kind and UTF-8 byte offset with Lean and
+check the specified parse diagnostic against the compiler.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
