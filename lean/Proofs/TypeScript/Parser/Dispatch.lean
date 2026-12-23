@@ -34,6 +34,7 @@ def StagePost {A B : Type} (rel : full.Parser → A → B → Nat → Prop) (s :
 def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (stop : Nat) : Prop :=
   match v with
   | .Node p => ∃ n : Full.Node, HEq x n ∧ full.NodeRel src out p n stop
+  | .At p cursor => ∃ n : Full.Node, HEq x n ∧ full.AtRel src out (p, cursor) n stop
   | .Terminator p => ∃ t : Initial.Terminator, HEq x t ∧ terminator.TermRel out p t stop
 
 private abbrev ParsedResult (A : Type) := core.result.Result A error.ParseError
@@ -68,6 +69,7 @@ private theorem liftResult_spec {A B : Type} {src : Source} {s : full.Parser}
     exact ⟨ext, n, stop, tr, hit, embed out p n stop relation, tokens⟩
 
 private abbrev liftNode := liftResult node_result
+private abbrev liftAt := liftResult at_result
 private abbrev liftTerminator := liftResult terminator_result
 
 private theorem liftNode_spec {src : Source} {s : full.Parser}
@@ -75,6 +77,13 @@ private theorem liftNode_spec {src : Source} {s : full.Parser}
     {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.NodePost src s r out answer ⦄) :
     liftNode m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
   liftResult_spec .Node (fun _ => rfl) (fun _ => rfl)
+    (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
+
+private theorem liftAt_spec {src : Source} {s : full.Parser}
+    {m : Result (ParsedResult (full.Parsed × Usize) × full.Parser)}
+    {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.AtPost src s r out answer ⦄) :
+    liftAt m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
+  liftResult_spec (fun p => .At p.1 p.2) (fun p => by cases p; rfl) (fun _ => rfl)
     (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
 
 private theorem liftTerminator_spec {src : Source} {s : full.Parser}

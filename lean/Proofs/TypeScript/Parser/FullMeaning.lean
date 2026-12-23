@@ -45,7 +45,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
     | .DotDotDotToken => some (.mk span .dotDotDotToken .nil flags)
     | .ExclamationToken => some (.mk span .exclamationToken .nil flags)
+    | .QuestionToken => some (.mk span .questionToken .nil flags)
+    | .ReadonlyKeyword => some (.mk span .readonlyKeyword .nil flags)
+    | .PlusToken => some (.mk span .plusToken .nil flags)
+    | .MinusToken => some (.mk span .minusToken .nil flags)
     | .JsDocAllType => some (.mk span .jSDocAllType .nil flags)
+    | .JsDocNamepathType => some (.mk span .jSDocNamepathType (.derived .nil) flags)
     | .Operator key =>
       (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>
         .mk span op.kind (by cases op <;> exact .nil) flags

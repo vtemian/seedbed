@@ -42,6 +42,11 @@ def NodeRel (src : Source) (out : Parser) (p : Parsed) (v : Full.Node) (stop : N
 
 abbrev NodePost (src : Source) := Post (NodeRel src)
 
+def AtRel (src : Source) (out : Parser) (p : Parsed × Usize) (v : Full.Node) (stop : Nat) : Prop :=
+  stop = p.2.val ∧ NodeRel src out p.1 v p.1.span.stop.val
+
+abbrev AtPost (src : Source) := Post (AtRel src)
+
 theorem NodeRel.grow {src : Source} {s out : Parser} {p : Parsed} {v : Full.Node} {stop : Nat}
     (h : NodeRel src s p v stop) (hp : Extends s out) : NodeRel src out p v stop :=
   ⟨h.1, h.2.1, h.2.2.grow hp.2.2.1⟩
