@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverPending
 import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.IncrementalGrowth
@@ -77,9 +78,10 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
       (.Call (.Node .SignatureReturn) { lead.q with pos }
         (.Types (.DocResult lead items pos))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (h.children t { lead.q with pos } (.Node .SignatureReturn) ctx rfl h.mode h.context h.ext.2.1)
+    (h.children.cursorNode (q := { lead.q with pos }) (ctx := ctx) .SignatureReturn rfl
+      h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
     (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
       .signature_return ctx pos.val) at post
   obtain ⟨more, reply⟩ := post
@@ -99,15 +101,16 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨v, _, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
+    obtain ⟨v, _, tr, hit, rel, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .signature_return) rfl h.hi hit
-    rw [hit, rel.1]
-    simp only [resume, resume_type, after_result]
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val) (some p.id) =
-        some (some v) := by
-      exact Option.map_eq_some_iff.mpr ⟨_, rel.2.2, rfl⟩
-    exact finish_spec h u p.span.stop (some p.id) (some v) tr more resolved
-      (rel.1 ▸ progress.1.le) (rel.1 ▸ progress.2) tokens
+    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel progress.1.le
+    rw [hit, read.end_eq]
+    simp only [resume, resume_type, after_result, unpacked, Std.bind_ok]
+    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+        (some item.node.id) = some (some v) :=
+      Option.map_eq_some_iff.mpr ⟨v, read.node_rel.2.2, rfl⟩
+    exact finish_spec h u item.stop (some item.node.id) (some v) tr more resolved
+      (read.lo.trans read.gap) read.bound tokens
 
 theorem result_spec (h : Returning src s t lead ctx kw items ps body pos) :
     result src t lead items pos ⦃ next out => Delivers src (lead.q.depth.val + 1)
