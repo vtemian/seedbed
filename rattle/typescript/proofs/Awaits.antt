@@ -73,9 +73,9 @@ pub parser-reparse-returns-clause-run :
     needs.parser-reparse-returns-clause-run-goal
 parser-reparse-returns-clause-run known =
     driver.scheduled {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
-        {b = known.args.first} {p = known.if-is_empty.value.0}
-        {r = known.args.status} {t = known.if-is_empty.value.1} {entries = known.args.entries.now}
-        known.requires.0 known.requires.1 (grind with_elements)
+        {p = known.if-is_empty.value.0} {t = known.if-is_empty.value.1}
+        {entries = known.args.entries.now} {flag = known.args.exhausted}
+        known.requires.1 (grind with_elements)
 
 pub parser-awaits-name_role-returns-in_170-clause-role :
     needs.parser-awaits-name_role-returns-in_170-clause-role-goal

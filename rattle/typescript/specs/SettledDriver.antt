@@ -18,7 +18,7 @@ from Rattle.seedbed_typescript.specs.FileBudget use Finite, finite
 from Rattle.seedbed_typescript.specs.FileReplay use parse
 from Rattle.seedbed_typescript.specs.File use Output
 use Rattle.seedbed_typescript.specs.FileDriver as driver
-from Rattle.seedbed_typescript.specs.FileChoice use install
+from Rattle.seedbed_typescript.specs.FileChoice use configure, probe
 
 abbrev pub Statements : ℕ → List ℕ → Type 0
 Statements cap s =
@@ -91,8 +91,9 @@ preview cap s tsx room evaluate =
     let origin = init.1 in
     let ready = init.2 in
     let local : Statements cap a.source.now = rw origin.0 evaluate in
-    let rows = driver.preview cap s tsx a origin (evaluate-file {a = a} local ready) in
-    (install a rows.0, rows.1, ready)
+    let rows = driver.preview cap s tsx a origin (evaluate-file {a = a} local ready)
+        (evaluate-file {a = probe a} local ready) in
+    (configure a rows.0 rows.1, rows.2, ready)
 
 pub answer : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) {state : Type 0} →
     Statements cap s → Start cap s tsx a state → Ready cap 7 a →

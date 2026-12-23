@@ -85,14 +85,5 @@ configure p entries flag = record p {
     schedule = record { now = entries }; left = length entries; reparsing = flag
 }
 
-abbrev pub install : Parser → List Entry → Parser
-install p entries = configure p entries false
-
 abbrev pub probe : Parser → Parser
 probe p = configure p [] true
-
-abbrev pub seed : Parser → Parser
-seed p = install p []
-
-pub reset : (p : Parser) (entries : List Entry) → seed (install p entries) ≡ seed p
-reset _ _ = refl

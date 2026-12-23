@@ -728,17 +728,17 @@ fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, b
 
 #[total]
 fn reparse<'a>(
-    source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)],
+    source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)], exhausted: bool,
 ) -> (Parser<'a>, Step)
     requires {
-        program.Attempt source.now tsx [] false first status ×
-        selection.Choice source.now first.nodes status entries.now ×
+        program.Attempt source.now tsx [] exhausted first status ×
+        program.Route source.now tsx entries.now exhausted ×
         program.Finished source.now first status
     }
     ensures run { program.Scheduled source.now tsx result.0 result.1 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries, false) }
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries, exhausted) }
 }
 
 #[total]
@@ -783,8 +783,8 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }
 {
-    let (first, status, entries) = preview(source, tsx);
-    let (p, result) = reparse(source, tsx, first, status, &entries);
+    let (first, status, entries, exhausted) = prepare(source, tsx);
+    let (p, result) = reparse(source, tsx, first, status, &entries, exhausted);
     report(p, result)
 }
 
@@ -808,8 +808,24 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, preview, reparse,
+        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
     };
+
+    #[test]
+    fn ambiguous_await_depends_on_a_later_module_indicator() {
+        let Ok(module) = parse(b"await /x/; await!x; export {};", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(module[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(module[5].kind, AWAIT_EXPRESSION);
+        assert!(parse(b"if (ok) await /a/.test(s); const x = await!p; export {};", true).is_ok());
+        assert!(parse(b"await /x/; import.meta;", false).is_ok());
+        assert!(parse(b"await!x; /* export {}; */", true).is_err());
+        assert!(parse(b"await /x/; namespace N { export const x = 1; }", false).is_err());
+        assert!(parse(b"await /=/; export {};", false).is_err());
+        assert!(parse(b"await /x/; export {}; await();", true).is_err());
+    }
 
     #[test]
     fn retry_requires_a_clean_module() {
@@ -866,16 +882,16 @@ mod tests {
     #[test]
     fn reparse_can_join_statements_or_reject_a_call() {
         let join = b"await\nx; export {};";
-        let (first, status, plan) = preview(join, false);
+        let (first, status, plan, exhausted) = prepare(join, false);
         assert!(status.is_ok());
-        let (p, next) = reparse(join, false, first, status, &plan);
+        let (p, next) = reparse(join, false, first, status, &plan, exhausted);
         assert!(next.is_ok());
         assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
         assert_eq!(p.nodes[1].end, 7);
         let invalid = b"await(); export {};";
-        let (first, status, plan) = preview(invalid, true);
+        let (first, status, plan, exhausted) = prepare(invalid, true);
         assert!(status.is_ok());
-        let (_, second) = reparse(invalid, true, first, status, &plan);
+        let (_, second) = reparse(invalid, true, first, status, &plan, exhausted);
         let Err(d) = second else {
             assert!(false);
             return;

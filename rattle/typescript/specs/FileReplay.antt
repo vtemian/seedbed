@@ -1,9 +1,9 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], Ok, Err, inl, inr, refl, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked, Selected, Preview, Attempt, Route
-from Rattle.seedbed_typescript.specs.FileAgreement use same-file, attempts
-from Rattle.seedbed_typescript.specs.FileChoice use seed, Retry, Response
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked, Selected, Attempt, Route
+from Rattle.seedbed_typescript.specs.FileAgreement use attempts
+from Rattle.seedbed_typescript.specs.FileChoice use Retry, Response
 from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.File use Output, Report
 from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
@@ -56,20 +56,14 @@ route {lo} {s = s} {tsx} {entries} {flag} {b} {r} h clear final (p, t, first, in
     (p, t, attempt h (ordinary-retry {r = t} eligible) first,
         inr (eligible, q, u, attempt h ok trial, answer))
 
-pub preview : {lo hi : ℕ} {s : List ℕ} {a b : Parser} {r : Step} →
-    lo ≤ hi → Clear r → File lo a b r → Preview lo s a → Preview hi s a
-preview {a = a} h _ _ (x, Ok _, first, choice, left, flag) =
-    (x, Ok tt, file {a = seed a} {b = x} {r = Ok tt} h tt first, choice, left, flag)
-preview {lo} {a = a} {b} {r} h clear d (x, Err e, first, choice, left, flag) =
-    let fixed : seed a ≡ a = grind only (choice, left, flag) in
-    let same = same-file lo {a = seed a} {b = x} {c = b} {r = Err e} {s = r} first (rw fixed d) in
-    let safe = refusal {e = e} clear (grind only (same.1)) in
-    (x, Err e, file {a = seed a} {b = x} {r = Err e} h safe first, choice, left, flag)
-
 pub selected : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → File lo a b r → Selected lo s tsx a → Selected hi s tsx a
-selected h clear d x =
-    (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, preview h clear d x.12)
+selected {lo} {s = s} {a = a} {b} {r} h clear d x =
+    let final : Attempt lo s a.tsx a.schedule.now a.reparsing b r =
+        (a, (x.0, refl, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (refl, x.12.1, refl)), d) in
+    let raised = route {s = s} {tsx = a.tsx} {entries = a.schedule.now} {flag = a.reparsing}
+        {b = b} {r = r} h clear final x.12.0 in
+    (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (raised, x.12.1))
 
 pub ordinary : {b : Parser} {r : Step} {out : Output} → Report b r out → Clear out → Clear r
 ordinary {r = Ok _} _ _ = tt

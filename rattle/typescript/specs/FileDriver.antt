@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, advance, scanned, issue, depth-limit
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found, empty as blank
-from Rattle.seedbed_typescript.specs.LookProof use significant, unique
+from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point, initial, ending
 from Rattle.seedbed_typescript.specs.Goals use statement
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.FileRules use Start, Initial, Seed, Selected, Attempt, Route, Started, Scheduled, Prefix, empty, snoc, End, File, Pending, Report, Parse
 from Rattle.seedbed_typescript.specs.FileAgreement use exact
 from Rattle.seedbed_typescript.specs.FileAction use origin as encoded, clean
-from Rattle.seedbed_typescript.specs.FileChoice use Choice, seed, install, choose as plan, probe, retry, checked, exhausted as limit, pick, configure
+from Rattle.seedbed_typescript.specs.FileChoice use choose as plan, probe, retry, checked, exhausted as limit, pick, configure
 from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.FileProof use Exact
 from Rattle.seedbed_typescript.specs.File use Output
@@ -115,34 +115,25 @@ route cap s tsx a o evaluate trial =
           (selection.0, limit t.1, (d.0, d.1, first, inr (eligible, t.0, t.1, attempt, (selection.1, refl))))
     ]
 
-pub selected : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} {entries : List Entry} →
-    Seed cap s tsx a → File cap a b r → Choice s b.nodes r entries → Selected cap s tsx (install a entries)
-selected {a = a} {b} {r} o run choice =
-    let same : seed a ≡ a = grind only (o.12) in
+pub selected : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a : Parser} {entries : List Entry} {flag : Bool} →
+    Started cap s tsx entries flag a → Route cap s tsx entries flag → Selected cap s tsx a
+selected o decision =
     (o.0, o.1, o.2, o.3, o.4, o.5, o.6, o.7, o.8, o.9, o.10, o.11,
-        (b, r, rw same run, choice, refl, refl))
+        (rw (o.1, o.12.0, o.12.2) decision, grind only (o.12)))
 
-transport : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a c : Parser} →
-    a ≡ c → Selected cap s tsx a → Selected cap s tsx c
-transport eq d = rw eq at d
-
-pub scheduled : {cap : ℕ} {s : List ℕ} {tsx : Bool} {b p : Parser} {r t : Step} {entries : List Entry} →
-    Attempt cap s tsx [] false b r → Choice s b.nodes r entries →
-    Attempt cap s tsx entries false p t → Scheduled cap s tsx p t
-scheduled {cap} {s} {tsx} {b} {r = r} {entries = entries} (a, o, first) choice (c, fresh, second) =
-    let same : install a entries ≡ c = grind only (o, fresh, unique o.3 fresh.3) in
-    let input = selected {cap = cap} {s = s} {tsx = tsx} {a = a} {b = b} {r = r}
-        {entries = entries} o first choice in
-    (c, transport {cap = cap} {s = s} {tsx = tsx} same input, second)
+pub scheduled : {cap : ℕ} {s : List ℕ} {tsx : Bool} {p : Parser} {t : Step} {entries : List Entry} {flag : Bool} →
+    Route cap s tsx entries flag → Attempt cap s tsx entries flag p t → Scheduled cap s tsx p t
+scheduled {cap} {s} {tsx} {entries = entries} {flag} decision (a, o, run) =
+    (a, selected {cap = cap} {s = s} {tsx = tsx} {a = a} {entries = entries} {flag = flag} o decision, run)
 
 pub preview : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
-    Seed cap s tsx a → Statements cap a →
-    (entries : List Entry) × Selected cap s tsx (install a entries)
-preview cap s tsx a o evaluate =
-    let d = file cap s tsx a o evaluate in
-    let entries = plan s d.0.nodes d.1
-        (λ ok. encoded {cap = cap} {s = s} {tsx = tsx} {a = a} {b = d.0} o (rw ok at d.2)) in
-    (entries.0, selected {cap = cap} {s = s} {tsx = tsx} {a = a} {b = d.0} {r = d.1} o d.2 entries.1)
+    Seed cap s tsx a → Statements cap a → Statements cap (probe a) →
+    (entries : List Entry) × (flag : Bool) × Selected cap s tsx (configure a entries flag)
+preview cap s tsx a o evaluate trial =
+    let d = route cap s tsx a o evaluate trial in
+    let input = configured {cap = cap} {s = s} {tsx = tsx} {a = a} o d.0 d.1 in
+    (d.0, d.1, selected {cap = cap} {s = s} {tsx = tsx} {a = configure a d.0 d.1}
+        {entries = d.0} {flag = d.1} input d.2)
 
 choose : (cap : ℕ) (b : Parser) (r : Step) (p : Option Diagnostic) →
     Pending cap b r ≡ p → (out : Output) × Report cap b r out
@@ -179,5 +170,6 @@ base s tsx t line look =
     let a = start s tsx t line in
     let blocked : (p : Parser) → (b : Parser) × (r : Step) × Run 0 (statement true (activate p) b r) =
         λ p. (activate p, Err (depth-limit p), exhausted 0 true (activate p) (grind)) in
-    let rows = preview 0 s tsx a (begin 0 s tsx t line look) (λ p _ _ _ _. blocked p) in
-    parse 0 s tsx (install a rows.0) rows.1 (λ p _ _ _ _. blocked p)
+    let rows = preview 0 s tsx a (begin 0 s tsx t line look)
+        (λ p _ _ _ _. blocked p) (λ p _ _ _ _. blocked p) in
+    parse 0 s tsx (configure a rows.0 rows.1) rows.2 (λ p _ _ _ _. blocked p)
