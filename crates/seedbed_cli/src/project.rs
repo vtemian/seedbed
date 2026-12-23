@@ -105,6 +105,9 @@ pub(crate) fn analyse(
     };
     let selection = project.select(&files, paths)?;
     let partial = !paths.is_empty() && !project.covers_every_root(&selection.named);
+    if !partial && files.is_empty() {
+        return Err(no_python_file(root, &config));
+    }
     if partial {
         files.retain(|file| selection.wanted.contains(&file.path));
     }
@@ -129,6 +132,15 @@ pub(crate) fn analyse(
         known,
         folders: selection.folders,
     })
+}
+
+fn no_python_file(root: &Path, config: &Config) -> Failure {
+    let why = if seedbed_project::hidden_by_ignores(root, config) {
+        ": ignore files hide them"
+    } else {
+        ""
+    };
+    Failure::new(&format!("no Python file found{why}"))
 }
 
 fn canonical(path: &Path, shown: &Path) -> Result<PathBuf, Failure> {

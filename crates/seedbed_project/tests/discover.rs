@@ -135,6 +135,7 @@ mod tests {
             "outer",
             &[
                 (".gitignore", "*.py\n"),
+                ("inner/.git/HEAD", ""),
                 ("inner/.git/info/exclude", "excluded.py\n"),
                 ("inner/.ignore", "ignored.py\n"),
                 ("inner/apps/excluded.py", ""),
@@ -340,5 +341,75 @@ mod tests {
             ["apps/a.py"]
         );
         fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[test]
+    fn braces_in_an_ignore_file_are_literal() {
+        let folder = project(
+            "braces",
+            &[
+                (
+                    ".gitignore",
+                    "{m,a}.py\nx{y/\n*{*\n[{]k.py\n[[:digit:]{]{n}.py\n\\{e}.py\n[x{.py\n",
+                ),
+                ("{m,a}.py", ""),
+                ("m.py", ""),
+                ("a.py", ""),
+                ("x{y/z.py", ""),
+                ("o{p.py", ""),
+                ("{k.py", ""),
+                ("1{n}.py", ""),
+                ("{e}.py", ""),
+                ("[x{.py", ""),
+            ],
+        );
+        assert_eq!(paths(&folder, "source = [\".\"]\n"), ["a.py", "m.py"]);
+    }
+
+    #[test]
+    fn braces_in_exclude_are_literal() {
+        let folder = project(
+            "exclude_braces",
+            &[("{m,a}.py", ""), ("m.py", ""), ("x{y/z.py", "")],
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "source = [\".\"]\nexclude = [\"{m,a}.py\", \"x{y/\"]\n"
+            ),
+            ["m.py"]
+        );
+    }
+
+    #[test]
+    fn a_git_folder_without_head_is_not_a_repository() {
+        let folder = project(
+            "empty_git",
+            &[
+                (".git/HEAD", ""),
+                (".gitignore", "dropped.py\n"),
+                ("service/.git/info/exclude", ""),
+                ("service/apps/a.py", ""),
+                ("service/apps/dropped.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(&folder.join("service"), "source = [\"apps\"]\n"),
+            ["apps/a.py"]
+        );
+    }
+
+    #[test]
+    fn a_last_line_that_ends_in_a_carriage_return_loses_it() {
+        let folder = project(
+            "carriage_return",
+            &[
+                (".gitignore", "one.py\r\ntwo.py\r"),
+                ("one.py", ""),
+                ("two.py", ""),
+                ("three.py", ""),
+            ],
+        );
+        assert_eq!(paths(&folder, "source = [\".\"]\n"), ["three.py"]);
     }
 }

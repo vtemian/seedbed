@@ -837,6 +837,8 @@ fn is_control(kind: &NodeKind) -> bool {
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
   function, so that an allow entry can name it. `push_range` reports a range that is not a node, and
   `push_range_named` such a range with a subject, for example inside a quoted annotation.
+- A project check takes `ProjectDiagnostics`, which has every method of `Diagnostics` and also
+  `push_path`; file and refused checks cannot call it.
 - `push_path` reports on a path relative to the project that is not a parsed file, such as a config
   file or a template, at a line and column or at line 0 for the whole file. No role exempts such a
   path; if it names a file of the run, that file's role applies as to any finding. Allow entries by
@@ -865,39 +867,59 @@ and expects nothing in an exempt one.
 asks for. `tools/rules/check_rules.py` compares it with what `seedbed list` prints. A rule with a row is
 registered and has fixtures, or its name is in `pending.txt`; a registered rule has a row with the
 same origin and is not in `pending.txt`. Names only leave `pending.txt`: the batch that registers a
-rule removes it.
+rule removes it. The script compares both files with their versions at `HEAD`: a name of the
+committed inventory must stay in `inventory.tsv`, and only a rule with a new inventory row may be
+added to `pending.txt`.
 
 ### References
 
 `tools/rules/corpus.tsv` pins the commits of sisif, kos, helmut and the seedbed skill.
-`tools/rules/corpus.py` exports them with `git archive` into `target/rules-corpus/`, again when the
-commit or the config changes, and never writes in the repositories. Files that are not Python and
-hold a NUL byte are exported empty. The projects have no `[tool.seedbed]` table of their own, so
+`tools/rules/corpus.py` exports them with `git archive` into `target/rules-corpus/` and never writes
+in the repositories. It exports again when the commit, the config, `corpus.py` or any exported file
+changes: the stamp beside each tree holds a digest of them. Files that are not Python and hold a NUL
+byte are exported empty. The projects have no `[tool.seedbed]` table of their own, so
 `tools/rules/projects/<project>.toml` is appended to the exported `pyproject.toml`.
 
 `tools/rules/references.tsv` names the script each house rule replaces and the exported tree it is
-read from. `tools/rules/diff_house.py` runs that script on the files seedbed checked, without those
-in an exempt role, and compares path, line and message. It prints a line for every difference and
-fails on one that nobody explained. Files that seedbed refuses are listed apart, with whether
-CPython accepts them. A new house rule needs a row in `references.tsv`.
+read from. `tools/rules/diff_house.py` gives that script every file seedbed checked, drops the
+findings of both sides in the rule's exempt roles, and compares path, line and message. It prints a
+line for every difference and fails on one that nobody explained. A rule with no script has a row
+with `none` as its tree and the reason in the `module` column: the run lists it as not compared. A
+new house rule needs one of the two rows, and a registered rule without a row fails the run after
+the others are compared.
+
+The run also fails when a tree has no file compared, or when a `.py` or `.pyi` file is left out of
+discovery, refused by seedbed or unreadable by the reference without a row in
+`tools/rules/expected_files.tsv` (tree, kind, path, error), and when a listed file is present and no
+longer behaves that way. The wanted files are the tracked ones of a pinned tree and, for the standard
+library, every file of the folder outside `site-packages`, hidden folders included. The default
+folder is that of the `python3.14` on `PATH`, which may hold no `test/` folder (655 files for the
+pinned 3.14.10); the run prints the folder and version it read. The full comparison needs
+`SEEDBED_STDLIB` naming a full library (1871 files for 3.14.7).
 
 A difference is a bug to fix, or it is meant. A meant one has a predicate in
 `tools/rules/expected.py` and an entry of the same name in `crates/seedbed_rules/differences.md`,
-which describes the format. Never narrow the corpus or a fixture to hide a difference.
+which describes the format. A predicate that explains nothing in any tree fails the run, also with
+`ONLY` for that rule, so one that matches only in the full standard library needs `SEEDBED_STDLIB`.
+So do predicates of a rule that is not registered. Never narrow the corpus or a fixture to hide a
+difference.
 
 ### Command line
 
 `seedbed check [path...]`, `survey`, `baseline`, `list` and `explain <rule>`; `seedbed --help` lists the
 flags. The exit code is 0 without new findings, 1 with findings and 2 when seedbed could not run (a bad
-flag, a broken config, an unreadable file). Text from the project on the error stream has its control
-characters escaped.
+flag, a broken config, an unreadable file, or a full run that finds no Python file; the message says
+when ignore files hide them). Named paths that are all skipped exit 0. Text from the project in text
+rows and on the error stream has its control characters, line and paragraph separators and
+bidirectional controls escaped.
 
 seedbed reads regular files only. A `pyproject.toml`, `.gitignore`, source file given to the runner
 or baseline that is a symbolic link or not a regular file is never opened: it is an error with exit
 code 2. The walk does not follow links, so a linked source file is left out.
 
 The walk honours the `.gitignore` files of the folders it visits and, when the project is inside a git
-repository, those from the folder that holds `.git` down to the project. Their patterns apply to
+repository, those from the folder that holds `.git` (a file, or a folder with `HEAD`) down to the
+project. In them and in `exclude`, braces are literal, as in git. Their patterns apply to
 what is inside the project, so a project that is itself in an ignored folder is still read. Nothing
 above the repository, no global ignore file and no `.git/info/exclude` is read.
 

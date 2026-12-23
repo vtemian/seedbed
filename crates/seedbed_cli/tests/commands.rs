@@ -439,4 +439,43 @@ mod tests {
             assert!(err(&output).contains(path), "{}", err(&output));
         }
     }
+
+    #[test]
+    fn a_full_run_that_finds_no_python_file_is_an_error() {
+        let folder = project(
+            "hidden_by_repository",
+            &[
+                (".git/HEAD", ""),
+                (".gitignore", "*\n"),
+                ("proj/pyproject.toml", "[tool.seedbed]\nsource = [\".\"]\n"),
+                ("proj/apps/a.py", ONE),
+            ],
+        );
+        let proj = folder.join("proj");
+        for arguments in [&["check"][..], &["check", "."], &["survey"], &["baseline"]] {
+            refused(
+                &proj,
+                arguments,
+                "no Python file found: ignore files hide them",
+            );
+        }
+        skipped(
+            &proj,
+            &["check", "apps/a.py"],
+            "seedbed: skipped `apps/a.py`: not a file of this project",
+        );
+        fs::write(folder.join(".gitignore"), "*.py\n").expect("writable");
+        refused(
+            &proj,
+            &["check"],
+            "no Python file found: ignore files hide them",
+        );
+        let folder = project(
+            "no_python",
+            &[("pyproject.toml", CONFIG), ("apps/notes.txt", "")],
+        );
+        let output = seedbed(&folder, &["check"]);
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(err(&output), "seedbed: no Python file found\n");
+    }
 }

@@ -11,7 +11,8 @@ mod tests {
     use seedbed_python_ast::Position;
     use seedbed_python_semantic::Place;
     use seedbed_rules::{
-        Check, Diagnostics, FileContext, Origin, ProjectContext, Report, Rule, Runner, all,
+        Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Report, Rule,
+        Runner, all,
     };
 
     const FUNCTIONS: Rule = rule("functions", &[], Check::File(functions));
@@ -51,7 +52,7 @@ mod tests {
         }
     }
 
-    fn files(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn files(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             let message = format!("one of {}", project.files.len());
             found.push(file, file.ast.root(), message);
@@ -84,7 +85,7 @@ mod tests {
         }
     }
 
-    fn project_calls(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn project_calls(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             calls(file, found);
         }
@@ -105,7 +106,7 @@ mod tests {
         found.push_range_named(&file.place, range, "x", "quoted".to_owned());
     }
 
-    fn paths(_project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn paths(_project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for path in ["a.py", "b.py", "c.toml"] {
             let position = Position { line: 1, column: 1 };
             found.push_path(path, position, "named".to_owned());

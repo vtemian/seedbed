@@ -24,6 +24,11 @@ no-suppressions	sisif	.	scripts.check.check_noqa
 one-liners	sisif	.	scripts.check.check_one_liners
 private-names	skill	scripts	seedbed.check_private_names
 process-starts	sisif	.	scripts.check.check_tool_calls
+shared-fan-in	sisif	.	scripts.check.check_shared_fan_in
 short-functions	sisif	.	scripts.check.check_short_funcs
 sql-text	skill	scripts	seedbed.check_sql_text
 untyped-collections	helmut	.	tools.check_untyped_records
+banned-imports	none	.	it replaces ruff TID251, which is not a house script
+import-contracts	none	.	it replaces import-linter, which is not a house script
+syntax-error	none	.	it replaces no script, and the run lists every file seedbed refuses
+unused	none	.	it replaces vulture, which is not a house script

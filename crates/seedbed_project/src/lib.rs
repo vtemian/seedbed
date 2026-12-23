@@ -9,7 +9,7 @@ mod role;
 
 pub use allow::{AllowEntry, Allowances};
 pub use config::{Config, Contract, ContractKind, Owners, PythonVersion};
-pub use discover::{SourceFile, discover};
+pub use discover::{SourceFile, discover, hidden_by_ignores};
 pub use error::ProjectError;
 pub use files::{read_file, read_text};
 pub use module::{Module, ModuleRoots};

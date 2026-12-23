@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn an_exclude_pattern_that_excludes_nothing_is_refused() {
-        for pattern in ["", "#vendor", "!vendor", "a{b"] {
+        for pattern in ["", "#vendor", "!vendor"] {
             assert_eq!(
                 refusal(&seedbed(&format!("exclude = [\"{pattern}\"]\n"))),
                 format!(

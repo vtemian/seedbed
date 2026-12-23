@@ -128,7 +128,7 @@ impl Report {
         let guessed = || {
             entry
                 .key
-                .rsplit_once("::")
+                .split_once("::")
                 .map_or(entry.key, |(path, _)| path)
         };
         known.map_or_else(guessed, String::as_str).to_owned()
@@ -401,7 +401,7 @@ impl Runner<'_> {
         };
         self.collect(|check, found| {
             if let Check::Project(check) = check {
-                check(&project, found);
+                found.as_project(|found| check(&project, found));
             }
         })
     }

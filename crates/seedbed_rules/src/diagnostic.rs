@@ -1,3 +1,6 @@
+use std::mem::take;
+use std::ops::{Deref, DerefMut};
+
 use seedbed_python::{NodeId, TextRange};
 use seedbed_python_ast::Position;
 
@@ -24,6 +27,38 @@ pub struct Diagnostics {
     found: Vec<Diagnostic>,
 }
 
+pub struct ProjectDiagnostics(Diagnostics);
+
+impl Deref for ProjectDiagnostics {
+    type Target = Diagnostics;
+
+    fn deref(&self) -> &Diagnostics {
+        &self.0
+    }
+}
+
+impl DerefMut for ProjectDiagnostics {
+    fn deref_mut(&mut self) -> &mut Diagnostics {
+        &mut self.0
+    }
+}
+
+impl ProjectDiagnostics {
+    pub fn push_path(&mut self, path: &str, position: Position, message: String) {
+        let rule = self.0.rule.name;
+        self.0.found.push(Diagnostic {
+            rule,
+            path: PathId(usize::MAX),
+            range: TextRange { start: 0, end: 0 },
+            position,
+            message,
+            subject: None,
+            fault: false,
+            named: Some(path.to_owned()),
+        });
+    }
+}
+
 impl Diagnostics {
     pub(crate) fn of<F: FnOnce(&mut Self)>(rule: &'static Rule, check: F) -> Vec<Diagnostic> {
         let mut diagnostics = Self {
@@ -32,6 +67,15 @@ impl Diagnostics {
         };
         check(&mut diagnostics);
         diagnostics.found
+    }
+
+    pub(crate) fn as_project<F: FnOnce(&mut ProjectDiagnostics)>(&mut self, check: F) {
+        let mut project = ProjectDiagnostics(Self {
+            rule: self.rule,
+            found: take(&mut self.found),
+        });
+        check(&mut project);
+        self.found = project.0.found;
     }
 
     pub fn push(&mut self, file: &FileContext<'_>, node: NodeId, message: String) {
@@ -60,19 +104,6 @@ impl Diagnostics {
         if let Some(pushed) = self.found.get_mut(found) {
             pushed.subject = Some(subject.to_owned());
         }
-    }
-
-    pub fn push_path(&mut self, path: &str, position: Position, message: String) {
-        self.found.push(Diagnostic {
-            rule: self.rule.name,
-            path: PathId(usize::MAX),
-            range: TextRange { start: 0, end: 0 },
-            position,
-            message,
-            subject: None,
-            fault: false,
-            named: Some(path.to_owned()),
-        });
     }
 
     pub fn push_range(&mut self, place: &Place<'_>, range: TextRange, message: String) {

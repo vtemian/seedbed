@@ -5,7 +5,8 @@ mod tests {
 
     use seedbed_project::{Config, ProjectError, Role, SourceFile};
     use seedbed_rules::{
-        Check, Diagnostics, FileContext, Origin, ProjectContext, Report, Rule, Runner,
+        Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Report, Rule,
+        Runner,
     };
 
     const FUNCTIONS: Rule = rule("functions", &[], Check::File(functions));
@@ -30,7 +31,7 @@ mod tests {
         }
     }
 
-    fn whole(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn whole(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             functions(file, found);
         }
@@ -118,13 +119,21 @@ mod tests {
     #[test]
     fn a_stale_entry_is_a_finding_of_its_rule_at_line_zero() {
         let root = project("stale", &[("b.py", "def g(): pass\n")]);
-        let tables = table("functions", &[("b.py::f", "x"), ("a/gone.py::f", "x")]);
+        let tables = table(
+            "functions",
+            &[
+                ("b.py::f", "x"),
+                ("a/gone.py::f", "x"),
+                ("src/gone.py::C::m", "x"),
+            ],
+        );
         assert_eq!(
             run(&root, &tables, &[&FUNCTIONS], true),
             [
                 "a/gone.py:0:0: functions: allow entry `a/gone.py::f` matches no finding; delete it",
                 "b.py:0:0: functions: allow entry `b.py::f` matches no finding; delete it",
                 "b.py:1:1: functions: function g",
+                "src/gone.py:0:0: functions: allow entry `src/gone.py::C::m` matches no finding; delete it",
             ]
         );
     }

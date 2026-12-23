@@ -1,6 +1,6 @@
 use seedbed_project::Role;
 
-use crate::diagnostic::Diagnostics;
+use crate::diagnostic::{Diagnostics, ProjectDiagnostics};
 use crate::run::{FileContext, ProjectContext, RefusedFile};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,7 +13,7 @@ pub enum Origin {
 #[derive(Clone, Copy)]
 pub enum Check {
     File(fn(&FileContext<'_>, &mut Diagnostics)),
-    Project(fn(&ProjectContext<'_>, &mut Diagnostics)),
+    Project(fn(&ProjectContext<'_>, &mut ProjectDiagnostics)),
     Refused(fn(&RefusedFile<'_>, &mut Diagnostics)),
 }
 

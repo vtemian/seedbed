@@ -7,7 +7,7 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
 use crate::config::Config;
 use crate::error::ProjectError;
-use crate::ignores::Ignores;
+use crate::ignores::{Ignores, literal_braces};
 use crate::role::{Role, roots};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +46,19 @@ impl Selection {
 }
 
 pub fn discover(project: &Path, config: &Config) -> Result<Vec<SourceFile>, ProjectError> {
+    walk(project, config, Ignores::default())
+}
+
+#[must_use]
+pub fn hidden_by_ignores(project: &Path, config: &Config) -> bool {
+    walk(project, config, Ignores::disregarded()).is_ok_and(|files| !files.is_empty())
+}
+
+fn walk(
+    project: &Path,
+    config: &Config,
+    mut ignores: Ignores,
+) -> Result<Vec<SourceFile>, ProjectError> {
     for (root, _) in roots(config) {
         check_root(project, root)?;
     }
@@ -53,7 +66,6 @@ pub fn discover(project: &Path, config: &Config) -> Result<Vec<SourceFile>, Proj
     let selection = Selection::new(config)?;
     let mut unreached: BTreeSet<&str> = roots(config).map(|(root, _)| root).collect();
     unreached.retain(|root| !root_path(root).as_os_str().is_empty());
-    let mut ignores = Ignores::default();
     let above = ignores.above(project)?;
     let mut waiting = vec![(project.clone(), above)];
     let mut files = Vec::new();
@@ -156,7 +168,7 @@ fn walk_error(error: &ignore::Error) -> ProjectError {
 fn matcher(patterns: &[String]) -> Result<Gitignore, ignore::Error> {
     let mut builder = GitignoreBuilder::new("");
     for pattern in patterns {
-        builder.add_line(None, pattern)?;
+        builder.add_line(None, &literal_braces(pattern))?;
     }
     builder.build()
 }

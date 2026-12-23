@@ -13,13 +13,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from corpus import CORPUS, HERE, ROOT, STDLIB, export, pinned, projects, standard_library, tracked
+from corpus import CORPUS, HERE, ROOT, STDLIB, Library, export, pinned, projects, standard_library, tracked
 from expected import EXPECTED, Difference
 
 SEEDBED = ROOT / "target" / "debug" / "seedbed"
 LISTING = ROOT / "target" / "debug" / "examples" / "corpus"
 DIFFERENCES = ROOT / "crates" / "seedbed_rules" / "differences.md"
+SKIPS = HERE / "expected_files.tsv"
 SYNTAX_ERROR = "syntax-error"
+NO_REFERENCE = "none"
 HEADING = re.compile(r"^(##|###) (\S+)$", re.MULTILINE)
 
 Row = tuple[str, int, str]
@@ -33,7 +35,7 @@ class Tree:
     exempt: dict[str, frozenset[str]]
     found: dict[str, list[Row]]
     refused: list[Row]
-    missed: list[str]
+    wanted: list[str]
 
 
 @dataclass(frozen=True)
@@ -44,9 +46,21 @@ class Reference:
 
 @dataclass(frozen=True)
 class Result:
+    rule: str
+    tree: str
     lines: list[str]
     summary: str
     unexplained: int
+    explained: frozenset[str]
+    unread: frozenset[str]
+
+
+@dataclass(frozen=True, order=True)
+class Skip:
+    tree: str
+    kind: str
+    path: str
+    detail: str
 
 
 def output(command: list[str], folder: Path) -> str:
@@ -56,7 +70,7 @@ def output(command: list[str], folder: Path) -> str:
     return done.stdout
 
 
-def load(name: str, root: Path, wanted: list[str] | None) -> Tree:
+def load(name: str, root: Path, wanted: list[str]) -> Tree:
     roles: dict[str, str] = {}
     exempt: dict[str, frozenset[str]] = {}
     for line in output([str(LISTING), str(root)], root).splitlines():
@@ -69,21 +83,31 @@ def load(name: str, root: Path, wanted: list[str] | None) -> Tree:
     for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines():
         row = json.loads(line)
         found[row["rule"]].append((row["path"], row["line"], row["message"]))
-    missed = sorted(set(wanted or roles) - set(roles))
-    return Tree(name, root, roles, exempt, found, found.pop(SYNTAX_ERROR), missed)
+    return Tree(name, root, roles, exempt, found, found.pop(SYNTAX_ERROR), wanted)
 
 
-def trees() -> list[Tree]:
+def trees(library: Library) -> list[Tree]:
     loaded = [load(row.name, export(row), tracked(row)) for row in projects()]
-    return [*loaded, load(STDLIB, standard_library(), None)]
+    return [*loaded, load(STDLIB, library.root, library.files)]
 
 
-def references() -> dict[str, Reference]:
+@dataclass(frozen=True)
+class References:
+    scripts: dict[str, Reference]
+    absent: dict[str, str]
+
+
+def references() -> References:
     for row in pinned():
         export(row)
     with (HERE / "references.tsv").open(newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t"))
-    return {row["rule"]: Reference(CORPUS / row["tree"] / row["folder"], row["module"]) for row in rows}
+    scripts = {
+        row["rule"]: Reference(CORPUS / row["tree"] / row["folder"], row["module"])
+        for row in rows
+        if row["tree"] != NO_REFERENCE
+    }
+    return References(scripts, {row["rule"]: row["module"] for row in rows if row["tree"] == NO_REFERENCE})
 
 
 def python_reads(path: Path) -> bool:
@@ -94,13 +118,53 @@ def python_reads(path: Path) -> bool:
     return True
 
 
-def describe(tree: Tree) -> list[str]:
-    lines = [f"{tree.name}: {len(tree.roles)} files read, {len(tree.missed)} left out, {len(tree.refused)} refused"]
-    lines += [f"{tree.name}: left out: {path}" for path in tree.missed]
+def skips(tree: Tree, unread: frozenset[str]) -> set[Skip]:
+    left = {Skip(tree.name, "left-out", path, "") for path in set(tree.wanted) - set(tree.roles)}
+    refused = {Skip(tree.name, "refused", path, message) for path, _, message in tree.refused}
+    return left | refused | {Skip(tree.name, "unreadable", path, "") for path in unread}
+
+
+def compared(tree: Tree, unread: frozenset[str]) -> int:
+    return len(set(tree.roles) - {path for path, _, _ in tree.refused} - unread)
+
+
+def describe(tree: Tree, unread: frozenset[str]) -> list[str]:
+    missed = sorted(set(tree.wanted) - set(tree.roles))
+    lines = [
+        f"{tree.name}: {compared(tree, unread)} files compared, {len(missed)} left out, "
+        f"{len(tree.refused)} refused, {len(unread)} unreadable by the reference"
+    ]
+    lines += [f"{tree.name}: left out: {path}" for path in missed]
     for path, line, message in tree.refused:
         python = "accepts" if python_reads(tree.root / path) else "refuses"
         lines.append(f"{tree.name}: refused: {path}:{line}: {message} (python {python} it)")
     return lines
+
+
+def listed() -> set[Skip]:
+    with SKIPS.open(newline="") as file:
+        rows = csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE)
+        return {Skip(row["tree"], row["kind"], row["path"], row["detail"]) for row in rows}
+
+
+def told(skip: Skip) -> str:
+    detail = f": {skip.detail}" if skip.detail else ""
+    return f"{skip.tree}: {skip.kind}: {skip.path}{detail}"
+
+
+def unaccounted(loaded: list[Tree], unread: dict[str, frozenset[str]]) -> list[str]:
+    shown = SKIPS.relative_to(ROOT)
+    wanted = {tree.name: set(tree.wanted) for tree in loaded}
+    actual = {skip for tree in loaded for skip in skips(tree, unread[tree.name])}
+    expected = listed()
+    faults = [f"{tree.name}: no file was compared" for tree in loaded if not compared(tree, unread[tree.name])]
+    faults += [f"{told(skip)}: not listed in {shown}" for skip in sorted(actual - expected)]
+    for skip in sorted(expected - actual):
+        if skip.tree not in wanted:
+            faults.append(f"{told(skip)}: {shown} names a tree that does not exist")
+        elif skip.path in wanted[skip.tree]:
+            faults.append(f"{told(skip)}: listed in {shown} and no longer happens")
+    return faults
 
 
 def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], set[str]]:
@@ -126,10 +190,11 @@ def explanation(rule: str, difference: Difference) -> str | None:
 
 def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     refused = {path for path, _, _ in tree.refused}
+    files = [path for path in tree.roles if path not in refused]
+    answered, unread = ask(reference, tree, files)
     skipped = tree.exempt[rule]
-    files = [path for path, role in tree.roles.items() if role not in skipped and path not in refused]
-    theirs, unread = ask(reference, tree, files)
-    ours = [row for row in tree.found[rule] if row[0] not in unread]
+    theirs = [row for row in answered if tree.roles.get(row[0]) not in skipped]
+    ours = [row for row in tree.found[rule] if row[0] not in unread and tree.roles.get(row[0]) not in skipped]
     sides = {"seedbed": Counter(ours) - Counter(theirs), "reference": Counter(theirs) - Counter(ours)}
     explained: Counter[str] = Counter()
     lines = [f"{rule}: {tree.name}: the reference cannot read {path}" for path in sorted(unread)]
@@ -144,10 +209,26 @@ def compare(rule: str, reference: Reference, tree: Tree) -> Result:
             lines.append(f"{rule}: {tree.name}: only {side}: {path}:{line}: {message}")
     classes = "".join(f", {count} {name}" for name, count in sorted(explained.items()))
     summary = (
-        f"{rule}: {tree.name}: {len(files)} files, seedbed {len(ours)}, reference {len(theirs)}, "
+        f"{rule}: {tree.name}: {len(files) - len(unread)} files, seedbed {len(ours)}, reference {len(theirs)}, "
         f"{unexplained} unexplained, {explained.total()} explained{classes}"
     )
-    return Result(lines, summary, unexplained)
+    return Result(rule, tree.name, lines, summary, unexplained, frozenset(explained), frozenset(unread))
+
+
+def idle(rules: list[str], registered: list[str], results: list[Result], library: Library) -> list[str]:
+    shown = "tools/rules/expected.py"
+    faults = [
+        f"{shown}: `{rule}` has predicates and is not a registered rule"
+        for rule in sorted(set(EXPECTED) - set(registered))
+    ]
+    used = {(result.rule, name) for result in results for name in result.explained}
+    return faults + [
+        f"{shown}: `{name}` of `{rule}` explains no difference in any tree. If it matches only in the full "
+        f"standard library, set SEEDBED_STDLIB to one (this run read {library.source}); otherwise remove it"
+        for rule in rules
+        for name in EXPECTED.get(rule, {})
+        if (rule, name) not in used
+    ]
 
 
 def undocumented() -> list[str]:
@@ -165,15 +246,18 @@ def undocumented() -> list[str]:
     return lines
 
 
-def chosen(only: str | None, tree: Tree, known: dict[str, Reference]) -> list[str]:
-    registered = sorted(tree.found)
+def chosen(only: str | None, registered: list[str]) -> list[str]:
     if only is not None and only not in registered:
-        raise SystemExit(f"no registered rule with a reference is named `{only}`: {', '.join(registered)}")
-    rules = registered if only is None else [only]
-    for rule in rules:
-        if rule not in known:
-            raise SystemExit(f"tools/rules/references.tsv: `{rule}` has no reference")
-    return rules
+        raise SystemExit(f"no registered rule is named `{only}`: {', '.join(registered)}")
+    return registered if only is None else [only]
+
+
+def unreferenced(rules: list[str], known: References) -> list[str]:
+    return [
+        f"tools/rules/references.tsv: `{rule}` has no row: name its script, or `{NO_REFERENCE}` and the reason"
+        for rule in rules
+        if rule not in known.scripts and rule not in known.absent
+    ]
 
 
 def main() -> int:
@@ -182,17 +266,31 @@ def main() -> int:
     only = parser.parse_args().only
     faults = undocumented()
     known = references()
-    loaded = trees()
-    rules = chosen(only, loaded[0], known)
-    pairs = [(rule, known[rule], tree) for rule in rules for tree in loaded]
+    library = standard_library()
+    loaded = trees(library)
+    registered = sorted(loaded[0].exempt)
+    rules = chosen(only, registered)
+    faults += unreferenced(rules, known)
+    pairs = [(rule, known.scripts[rule], tree) for rule in rules if rule in known.scripts for tree in loaded]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = list(pool.map(lambda pair: compare(*pair), pairs))
-    for line in [*faults, *(line for tree in loaded for line in describe(tree))]:
+    unread = {
+        tree.name: frozenset().union(*(result.unread for result in results if result.tree == tree.name))
+        for tree in loaded
+    }
+    faults += unaccounted(loaded, unread) + idle(rules, registered, results, library)
+    print(f"{STDLIB}: Python {library.version} from {library.source}")
+    for line in [line for tree in loaded for line in describe(tree, unread[tree.name])]:
         print(line)
     for line in [line for result in results for line in result.lines]:
         print(line)
     for result in results:
         print(result.summary)
+    for rule in rules:
+        if rule in known.absent:
+            print(f"{rule}: not compared: {known.absent[rule]}")
+    for fault in faults:
+        print(fault)
     return 1 if faults or any(result.unexplained for result in results) else 0
 
 

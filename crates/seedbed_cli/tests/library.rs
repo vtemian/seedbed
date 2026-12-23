@@ -8,7 +8,9 @@ mod tests {
     use seedbed_cli::{Session, Status, execute};
     use seedbed_project::{ModuleRoots, Role};
     use seedbed_python_ast::Position;
-    use seedbed_rules::{Check, Diagnostics, FileContext, Origin, ProjectContext, Rule};
+    use seedbed_rules::{
+        Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Rule,
+    };
 
     const AWKWARD: &str = "say \"é😀\" \\ tab\there\nnext\r\u{8}\u{c}\u{1}\u{1f}\u{7f}";
     const FUNCTIONS: Rule = rule("functions", Origin::Ruff("F999"), Check::File(functions));
@@ -34,7 +36,7 @@ mod tests {
         }
     }
 
-    fn whole(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn whole(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             functions(file, found);
         }
@@ -365,7 +367,7 @@ mod tests {
         check: Check::Project(outside),
     };
 
-    fn outside(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn outside(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         let roots = ModuleRoots::new(project.root, project.config);
         let modules: Vec<String> = project
             .files
@@ -447,5 +449,22 @@ mod tests {
         let fixed = ran(&root, &[], &["check", "a.py"]);
         assert_eq!(fixed.status, Status::Findings);
         assert_eq!(fixed.out, format!("a.py:0:0: syntax-error: {fault}\n"));
+    }
+
+    const SEPARATORS: &str = "a\u{2028}b\u{2029}c\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}\u{200e}\u{200f}\u{61c}d";
+    const SEPARATING: Rule = rule("separating", Origin::House, Check::File(separating));
+
+    fn separating(file: &FileContext<'_>, found: &mut Diagnostics) {
+        found.push(file, file.ast.root(), SEPARATORS.to_owned());
+    }
+
+    #[test]
+    fn line_separators_and_bidirectional_controls_are_escaped() {
+        let root = project("separators", "", &[("a.py", "x = 1\n")]);
+        let checked = ran(&root, &[&SEPARATING], &["check"]);
+        assert_eq!(
+            checked.out,
+            "a.py:1:1: separating: a\\u{2028}b\\u{2029}c\\u{202a}\\u{202b}\\u{202c}\\u{202d}\\u{202e}\\u{2066}\\u{2067}\\u{2068}\\u{2069}\\u{200e}\\u{200f}\\u{61c}d\n"
+        );
     }
 }

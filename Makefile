@@ -71,9 +71,9 @@ rules-tools:
 	.tools/rules-venv/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: --requirement tools/rules/requirements.txt
 
 rules-corpus:
-	cargo test --quiet --locked --package seedbed_python_ast --test reachable -- --ignored
 	cargo build --quiet --locked --package seedbed_cli --bin seedbed --example corpus
 	$(PYTHON) tools/rules/diff_house.py $(if $(ONLY),--only $(ONLY))
+	cargo test --quiet --locked --package seedbed_python_ast --test reachable -- --ignored
 
 release: toolchain
 	$(PYTHON) tools/pgo/build.py

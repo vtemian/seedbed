@@ -63,6 +63,33 @@ def check_written(row: Row, rules: dict[str, str], waiting: set[str]) -> list[st
     return rows + check_fixtures(row)
 
 
+def git(*arguments: str) -> subprocess.CompletedProcess[str]:
+    done = subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, text=True)
+    if done.returncode not in (0, 1):
+        raise SystemExit(f"git {' '.join(arguments)}: exit {done.returncode}\n{done.stderr}")
+    return done
+
+
+def committed(path: Path) -> list[str] | None:
+    if git("rev-parse", "--verify", "--quiet", "HEAD").returncode:
+        return None
+    if not git("ls-tree", "--name-only", "HEAD", "--", shown(path)).stdout:
+        return None
+    return [line for line in git("show", f"HEAD:{shown(path)}").stdout.splitlines() if line.strip()]
+
+
+def check_history(names: list[str], waiting: list[str]) -> list[str]:
+    before = committed(INVENTORY)
+    if before is None:
+        return []
+    known = {line.split("\t")[0] for line in before[1:]}
+    listed = committed(PENDING)
+    added = set() if listed is None else (set(waiting) - set(listed)) & known
+    gone = [f"{shown(INVENTORY)}: `{name}` was in the inventory at HEAD and is gone" for name in known - set(names)]
+    back = [f"{shown(PENDING)}: `{name}` was not pending at HEAD: names only leave this file" for name in added]
+    return sorted(gone) + sorted(back)
+
+
 def check_fixtures(row: Row) -> list[str]:
     folder = RULES / "resources" / row.group / row.name
     return [
@@ -78,6 +105,7 @@ def main() -> int:
     rules = registered()
     names = [row.name for row in rows]
     faults += check_repeated(names, INVENTORY) + check_repeated(waiting, PENDING)
+    faults += check_history(names, waiting)
     for row in rows:
         faults += check_written(row, rules, set(waiting))
     faults += [f"{shown(PENDING)}: `{name}` is not in the inventory" for name in waiting if name not in names]

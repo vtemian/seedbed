@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
 import sysconfig
 import tarfile
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -18,6 +21,7 @@ STDLIB = "stdlib"
 STDLIB_CONFIG = '[tool.seedbed]\nsource = ["."]\n'
 PYTHON = (".py", ".pyi")
 SNIFFED = 8000
+RELEASE = re.compile(r'#define PY_VERSION\s+"([^"]+)"')
 
 
 @dataclass(frozen=True)
@@ -71,11 +75,24 @@ def extract(row: Pinned, folder: Path) -> None:
         raise SystemExit(f"{row.name}: git archive of {row.treeish} in {row.repository} failed")
 
 
+def digest(folder: Path) -> str:
+    total = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        linked = path.is_symlink()
+        if linked or not path.is_dir():
+            content = os.fsencode(path.readlink()) if linked else path.read_bytes()
+            total.update(f"{path.relative_to(folder).as_posix()}\0{linked}\0".encode())
+            total.update(hashlib.sha256(content).digest())
+    return total.hexdigest()
+
+
+@cache
 def export(row: Pinned) -> Path:
     folder = CORPUS / row.name
     stamp = CORPUS / f"{row.name}.stamp"
-    wanted = f"{row.treeish}\n{row.config}"
-    if folder.is_dir() and stamp.is_file() and stamp.read_text() == wanted:
+    exporter = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    wanted = f"{exporter}\n{row.treeish}\n{row.config}"
+    if folder.is_dir() and stamp.is_file() and stamp.read_text() == f"{wanted}\n{digest(folder)}":
         return folder
     if not row.repository.is_dir():
         raise SystemExit(f"{row.name}: no repository at {row.repository}")
@@ -86,22 +103,50 @@ def export(row: Pinned) -> Path:
     if row.config:
         with (folder / "pyproject.toml").open("a") as file:
             file.write(f"\n{row.config}")
-    stamp.write_text(wanted)
+    stamp.write_text(f"{wanted}\n{digest(folder)}")
     return folder
 
 
-def standard_library() -> Path:
-    source = Path(os.environ.get("SEEDBED_STDLIB") or sysconfig.get_path("stdlib"))
+@dataclass(frozen=True)
+class Library:
+    source: Path
+    version: str
+    root: Path
+    files: list[str]
+
+
+def unlistable(error: OSError) -> None:
+    raise error
+
+
+def library_files(source: Path) -> list[str]:
+    found: list[str] = []
+    for folder, inner, names in os.walk(source, onerror=unlistable):
+        inner[:] = [name for name in inner if name != "site-packages"]
+        found += [(Path(folder) / name).relative_to(source).as_posix() for name in names if name.endswith(PYTHON)]
+    return sorted(found)
+
+
+def library_version(source: Path) -> str:
+    header = source.parent.parent / "include" / source.name / "patchlevel.h"
+    found = RELEASE.search(header.read_text()) if header.is_file() else None
+    return found.group(1) if found else "unknown"
+
+
+def standard_library() -> Library:
+    source = Path(os.environ.get("SEEDBED_STDLIB") or sysconfig.get_path("stdlib")).resolve()
+    if not source.is_dir():
+        raise SystemExit(f"SEEDBED_STDLIB: {source} is not a folder")
+    files = library_files(source)
+    if not files:
+        raise SystemExit(f"SEEDBED_STDLIB: {source} holds no .py or .pyi file outside site-packages")
     folder = CORPUS / STDLIB
     shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    for path in source.rglob("*.py"):
-        inside = path.relative_to(source)
-        if "site-packages" not in inside.parts:
-            (folder / inside).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, folder / inside)
+    for inside in files:
+        (folder / inside).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / inside, folder / inside)
     (folder / "pyproject.toml").write_text(STDLIB_CONFIG)
-    return folder
+    return Library(source, library_version(source), folder, files)
 
 
 def projects() -> list[Pinned]:
