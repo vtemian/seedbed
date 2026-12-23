@@ -2072,7 +2072,7 @@ parser left by the `else` attempt. The proof requires the header and
 `while` enabled. The first six guards must miss. A `while` keyword
 calls the statement parser at the current position. Only a miss
 reaches the `match` test, using the parser returned by the loop
-attempt. The nested block conditions come from `BatchStream.Input`.
+attempt. The nested block conditions come from `Nesting.lines`.
 
 `linked/Blocks.antt` compares `parse_block` at every depth.
 After a newline and indent, the statement loop starts two tokens
@@ -2781,6 +2781,15 @@ both outcomes through the EOF test and both list allocations
 before constructing the module. At depth 67 or greater the file
 comparison covers all three outcomes, including the final parser
 state on a miss or error, under the same token conditions.
+
+`linked/Nesting.antt` indexes the compound statement condition.
+At zero, `CompoundOrder.Ready` covers the depth limit and missed
+guards. At a successor, `CompoundEntry.Input` can accept a `while`
+whose body and optional `else` use the preceding index. Each sibling
+gets the same index. The index is a proof parameter independent of
+the parser's depth budget. The file and its diagnostic retry can use
+different indices. Each still needs the named expression and simple
+statement conditions on the paths that call those parsers.
 
 `linked/StreamFile.antt` applies the same EOF and allocation proofs
 to the wider statement loop. Public `parse` needs the loop condition

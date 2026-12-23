@@ -196,7 +196,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False,
-                 result="result", label="model"):
+                 result="result", label="model", domain=None):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -220,25 +220,37 @@ def ensure_model(target, file, signature, specs, model, args, *, owner=None, rec
             if attribute + "\n" + anchor in text:
                 anchor = attribute + "\n" + anchor
                 break
-    text = link.replace_once(text, anchor, anchor if start.rstrip() in text else start + anchor)
+    imports = [start]
+    if domain:
+        imports.append("ghost { use Rattle.seedbed_python.specs.Nesting as layers };\n\n")
+    add = "".join(line for line in imports if line.rstrip() not in text)
+    text = link.replace_once(text, anchor, add + anchor)
     marker = "    total_if {" if recursive else "{\n"
     index = text.index("\n" + indent + marker, text.index(anchor))
     params = args if unit else (*args, result)
-    clause = f"\n{indent}    ensures {label} {{ {alias}.{model} {' '.join(params)} }}"
+    contract = f"{alias}.{model}"
+    if domain:
+        contract = f"(level : ℕ) → {contract} (layers.{domain} level)"
+    clause = f"\n{indent}    ensures {label} {{ {contract} {' '.join(params)} }}"
     source.write_text(text[:index] + clause + text[index:])
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
           reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None, proof_module=None,
-          result="result", label="model"):
+          result="result", label="model", domain=None):
     ensure_model(target, file, signature, specs, model, args, owner=owner, recursive=recursive, unit=unit,
-                 result=result, label=label)
+                 result=result, label=label, domain=domain)
     if owner:
         function = f"impl-{owner}-{function}"
     module = f"Rattle.seedbed_python.specs.{proof_module or specs}"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
+    if domain:
+        use = "use Rattle.seedbed_python.specs.Nesting as layers\n"
+        if use not in text:
+            text = link.replace_once(text, needs, use + needs)
+        proof = f"λ level. {proof} (layers.{domain} level)"
     inputs = " ".join(f"known.args.{arg}" for arg in args)
     if not unit:
         inputs += " _"
@@ -1424,9 +1436,9 @@ def statement_line(target):
         evidence[suffix] = f"(λ _. (known.in_ok-budget.field-0, grind default_tactic, {batch.format('keywords', term)}))"
     paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Keywords",
           "keyword_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="keywords", evidence=evidence)
-    action = native_choices.descending({k: batch.format("action", term) for k, term in exits.items()})
-    paths(target, "parser/statement", "parse_statements", signature, "BatchStream", "Statements",
-          "stream_model", branches, MEMO_ARGS[:-1], recursive=True, label="action", evidence=action)
+    action = native_choices.descending({k: batch.format("action level", term) for k, term in exits.items()})
+    paths(target, "parser/statement", "parse_statements", signature, "BatchStream", "Stream",
+          "stream_under", branches, MEMO_ARGS[:-1], recursive=True, label="action", evidence=action, domain="compound")
 
 
 def repeat_line(target):
@@ -1439,7 +1451,8 @@ def repeat_line(target):
     args = ("source.now", "state.old", "budget", "sequence", "state.new")
     ensure_model(target, "parser/statement", signature, "PassLoop", "Repeat", args, recursive=True, label="line")
     ensure_model(target, "parser/statement", signature, "BatchLoop", "Repeat", args, recursive=True, label="keywords")
-    ensure_model(target, "parser/statement", signature, "BatchStream", "Repeat", args, recursive=True, label="action")
+    ensure_model(target, "parser/statement", signature, "BatchStream", "Comparison", args, recursive=True,
+                 label="action", domain="compound")
     streams = "Rattle.seedbed_python.specs.BatchStream"
     module = "Rattle.seedbed_python.specs.PassLoop"
     batches = "Rattle.seedbed_python.specs.BatchLoop"
@@ -1448,9 +1461,11 @@ def repeat_line(target):
     stronger = anchor[:-1] + """ ×
       TrackLine now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
       TrackBatches now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
-      TrackStream now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence;"""
+      ((level : ℕ) → TrackStream (layers.compound level) now.args.source.now now.args.state.old
+          now.args.budget now.args.sequence now.state.old now.sequence);"""
     file.write_text(f"from {module} use Track as TrackLine\nfrom {batches} use Track as TrackBatches\n" +
-                    f"from {streams} use Track as TrackStream\n" +
+                    "use Rattle.seedbed_python.specs.Nesting as layers\n" +
+                    f"from {streams} use Invariant as TrackStream\n" +
                     link.replace_once(file.read_text(), anchor, stronger))
     inputs = "known.args.source.now known.args.state.old known.args.budget known.args.sequence"
     current = """known.loop-state.state
@@ -1462,7 +1477,10 @@ def repeat_line(target):
     child = call.format(current=current, index=2, label="model")
     group = call.format(current=current, index=3, label="keywords")
     early = f"early_line {inputs} known.args.state.new _\n    {child}"
-    stream = call.format(current=current, index=4, label="action")
+    stream = f"""{current}
+    known.borrow-statement_batch.new known.statement_batch-found.result (known.loop-state.invariant.4 level)
+    (grind only (known.ends_statements.ensures.value, known.if-ends_statements.is))
+    (known.statement_batch-found.ensures.action level)"""
     appended = """known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic) known.if-end-end.is
     (elim known.match-value.branch [
       | inl way ↦ (batch_types.parser-statement-Statements.One way.in-One.field-0, way.in-One.is,
@@ -1473,7 +1491,7 @@ def repeat_line(target):
     ])"""
     proofs = {
         "loop-state-init": f"""(grind default_tactic, grind default_tactic, begin_line {inputs},
-    begin_batches {inputs}, begin_stream {inputs})""",
+    begin_batches {inputs}, λ level. begin_under (layers.compound level) {inputs})""",
         "loop-state-preserved": f"""(grind default_tactic, grind default_tactic, keep_line {inputs}
     {child}
     known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic)
@@ -1482,7 +1500,7 @@ def repeat_line(target):
       | inr way ↦ absurd (grind only (one, way.in-Many.is))
     ]), keep_batches {inputs}
     {group} known.statement_batch-found.ensures.frame.0
-    {appended}, keep_stream {inputs}
+    {appended}, λ level. keep_under (layers.compound level) {inputs}
     {stream}
     {appended})""",
         "returns-then-ends_statements-clause-line": f"""end_line {inputs} known.args.state.new _
@@ -1491,10 +1509,15 @@ def repeat_line(target):
         "returns-clause-line": f"{early} (grind only (known.in_ok-found.is, known.after-match-found-2.branch))",
     }
     for label, name, index, proof in (("keywords", "batches", 3, group + " known.end-state"),
-                                      ("action", "stream", 4, stream)):
-        failed = f"early_{name} {inputs} known.args.state.new _\n    {proof}"
-        proofs[f"returns-then-ends_statements-clause-{label}"] = f"""end_{name} {inputs} known.args.state.new _
-    {current} known.loop-state.invariant.{index} (grind default_tactic) (grind default_tactic)"""
+                                      ("action", "under", 4, stream)):
+        prefix = "λ level. " if label == "action" else ""
+        args = f"(layers.compound level) {inputs}" if label == "action" else inputs
+        track = f"known.loop-state.invariant.{index}"
+        if label == "action":
+            track = f"({track} level)"
+        failed = f"{prefix}early_{name} {args} known.args.state.new _\n    {proof}"
+        proofs[f"returns-then-ends_statements-clause-{label}"] = f"""{prefix}end_{name} {args} known.args.state.new _
+    {current} {track} (grind default_tactic) (grind default_tactic)"""
         proofs[f"returns-in_err-found-clause-{label}"] = f"""{failed}
     (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))"""
         proofs[f"returns-clause-{label}"] = f"""{failed}
@@ -1506,7 +1529,7 @@ def repeat_line(target):
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"from {module} use begin_line, keep_line, early_line, end_line\n"
     imports += f"from {batches} use begin_batches, keep_batches, early_batches, end_batches\n"
-    imports += f"from {streams} use begin_stream, keep_stream, early_stream, end_stream\n"
+    imports += f"from {streams} use begin_under, keep_under, early_under, end_under\n"
     imports += "use Rattle.seedbed_python.types as batch_types\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in proofs.items():
@@ -2269,7 +2292,7 @@ def compound_guards(target):
 def branch_ending(name, occurrence=2):
     suffix = f"-{occurrence}"
     call = f"""(known.borrow-parse_else_block.new, known.parse_else_block-found.result,
-            known.parse_else_block-found.ensures.action, """
+            known.parse_else_block-found.ensures.action level, """
     error = f"in_err-found{suffix}"
     return {
         "-" + error: call + f"""inl (known.{error}.field-0, known.{error}.is, refl, known.end-state))""",
@@ -2286,14 +2309,14 @@ def branch_ending(name, occurrence=2):
 def compound_entry(target):
     header = "fn compound_while(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
     paths(target, "parser/statement", "compound_while", header, "CompoundEntry", "LoopTest", "enter_while",
-          ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", evidence={
+          ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence={
               "-then-not-at": "(grind default_tactic)",
-              "": "((λ _. known.parse_while_stmt.ensures.action), grind default_tactic)",
+              "": "((λ _. known.parse_while_stmt.ensures.action level), grind default_tactic)",
           })
 
     def arm(name, tail):
         field = f"known.{name}-found.ensures"
-        proof = f"{field}.action" if name == "compound_while" else f"(λ skip. ({field}.model skip).0)"
+        proof = f"{field}.action level" if name == "compound_while" else f"(λ skip. ({field}.model skip).0)"
         return choice_evidence(name, tail, proof)
 
     rules = (*[f"compound_{name}" for name in COMPOUND], "parse_match_stmt")
@@ -2301,16 +2324,16 @@ def compound_entry(target):
     branches = native_choices.descending(native_choices.ordered(rules, arm, last))
     paths(target, "parser/statement", "parse_compound_stmt", pattern_signature("parse_compound_stmt"),
           "CompoundEntry", "Compound", "enter_compound", tuple(k for k in branches if k),
-          MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+          MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
 
 
 def while_loop(target):
     tail = {k: f"(λ head same. {v})" for k, v in branch_ending("while").items()}
-    cases = child_call("branch", tail, "known.branch-found.ensures.action")
+    cases = child_call("branch", tail, "known.branch-found.ensures.action level")
     branches = native_choices.descending({k: f"(λ p pos. {v})" for k, v in cases.items()})
     paths(target, "parser/compound", "parse_while_stmt", pattern_signature("parse_while_stmt"),
           "WhileLoop", "Parse", "while_model", tuple(k for k in branches if k),
-          MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+          MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
 
 
 def else_block(target):
@@ -2322,10 +2345,10 @@ def else_block(target):
         "-in_err-after": forced + """inl (known.in_err-after.field-0,
         grind default_tactic, grind default_tactic, grind default_tactic)))""",
         "": forced + """inr (known.in_ok-after.field-0, grind default_tactic, grind default_tactic,
-        grind default_tactic, known.parse_block.ensures.action)))""",
+        grind default_tactic, known.parse_block.ensures.action level)))""",
     })
     paths(target, "parser/compound", "parse_else_block", signature, "ElseBlock", "Parse", "else_block_model",
-          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
 
 
 def branch_header(target):
@@ -2336,29 +2359,29 @@ def branch_header(target):
         if suffix == "-else-found":
             suffix = "-else-found-2"
         tail[suffix] = f"""(λ test same. inl (grind default_tactic, (known.args.state.new,
-            known.parse_block-found.result, known.parse_block-found.ensures.action, {term})))"""
+            known.parse_block-found.result, known.parse_block-found.ensures.action level, {term})))"""
     head = child_call("parse_named_expression", tail, "known.parse_named_expression-found.ensures.named")
     branches = {"-then-not-at": "(λ k tag. inr (grind default_tactic))"}
     branches.update({s: f"(λ k tag. inl (grind default_tactic, {c}))" for s, c in head.items()})
-    paths(target, "parser/compound", "branch", signature, "Branch", "Header", "branch_model",
+    paths(target, "parser/compound", "branch", signature, "Branch", "Check", "branch_model",
           tuple(k for k in branches if k), MEMO_ARGS[:-1] + ("keyword",),
-          recursive=True, label="action", evidence=branches)
+          recursive=True, label="action", domain="lines", evidence=branches)
 
 
 def blocks(target):
     indented = pattern_signature("block_indented").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
     finish = {"-then-not-at-2": "inr (grind default_tactic)", "": "inl (grind default_tactic)"}
-    child = child_call("parse_statements", finish, "known.parse_statements-found.ensures.action")
+    child = child_call("parse_statements", finish, "known.parse_statements-found.ensures.action level")
     cases = {"-then-not-at": "(grind default_tactic)"}
     cases.update({k: f"((λ _. {v}), grind default_tactic)" for k, v in child.items()})
-    paths(target, "parser/compound", "block_indented", indented, "Blocks", "Body", "indented_model",
-          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=cases)
+    paths(target, "parser/compound", "block_indented", indented, "Blocks", "Indented", "indented_model",
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=cases)
     signature = pattern_signature("parse_block").replace("NodeId", "Vec<NodeId>")
     choices = choice_evidence("block_indented", "known.parse_simple_stmts.ensures.action",
-                              "known.block_indented-found.ensures.action")
+                              "known.block_indented-found.ensures.action level")
     branches = native_choices.descending(choices)
-    paths(target, "parser/compound", "parse_block", signature, "Blocks", "Parse", "block_model",
-          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+    paths(target, "parser/compound", "parse_block", signature, "Blocks", "Block", "block_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
 
 
 def compound_order(target):
@@ -2477,8 +2500,11 @@ def batch_action(target, signature, name, first, contract, fallback):
         key: f"(known.borrow-{first}.new, known.{first}-found.result, {contract}, {term})"
         for key, term in cases.items()
     })
-    paths(target, "parser/statement", name + "_batch", signature, "BatchEntry", name.title(), name + "_action",
-          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches, label="action")
+    model, proof, domain = (("Under", "statement_under", "compound") if name == "statement" else
+                            ("Simple", "simple_action", None))
+    paths(target, "parser/statement", name + "_batch", signature, "BatchEntry", model, proof,
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches,
+          label="action", domain=domain)
 
 
 def simple_batch(target):
@@ -2527,10 +2553,16 @@ def statement_lists(target):
               model.lower() + "_keywords_model", (), MEMO_ARGS[:-1], recursive=True,
               witnesses=(child + ".result", child + ".ensures.keywords"),
               evidence="known.statement_list.ensures.model", label="keywords")
-        paths(target, "parser/statement", fn, signature, "BatchEntry", model + "List",
-              model.lower() + "_nodes", (), MEMO_ARGS[:-1], recursive=True,
-              witnesses=(child + ".result", child + ".ensures.action"),
-              evidence="known.statement_list.ensures.model", label="action")
+        if fn == "parse_statement":
+            paths(target, "parser/statement", fn, signature, "BatchEntry", "NodeListFor",
+                  "nodes_under", (), MEMO_ARGS[:-1], recursive=True, label="action", domain="compound",
+                  evidence="known.statement_batch.result (known.statement_batch.ensures.action level) "
+                           "known.statement_list.ensures.model")
+        else:
+            paths(target, "parser/statement", fn, signature, "BatchEntry", "SimpleList",
+                  "simple_nodes", (), MEMO_ARGS[:-1], recursive=True, label="action",
+                  witnesses=(child + ".result", child + ".ensures.action"),
+                  evidence="known.statement_list.ensures.model")
 
 
 def statement_batch(target):
@@ -2549,7 +2581,9 @@ def statement_batch(target):
         paths(target, "parser/statement", "statement_batch", signature, "BatchChoice", model, proof,
               tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label=label)
     batch_action(target, signature, "statement", "parse_compound_stmt",
-                 "(λ ready. (known.parse_compound_stmt-found.ensures.model ready).0)",
+                 """layers.select known.args.source.now known.args.state.old known.borrow-parse_compound_stmt.new
+          known.args.pos known.in_ok-budget.field-0 known.parse_compound_stmt-found.result
+          known.parse_compound_stmt-found.ensures.model known.parse_compound_stmt-found.ensures.action level""",
                  {"": "known.simple_batch.ensures.action"})
 
 
@@ -4950,7 +4984,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "CompoundEntry",
+               "ElseBlock", "WhileLoop", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",

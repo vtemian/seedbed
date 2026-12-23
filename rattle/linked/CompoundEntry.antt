@@ -11,7 +11,6 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, step, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.BatchStream use Input as Lines
 from Rattle.seedbed_python.specs.ChildNode use Rule
 use Rattle.seedbed_python.specs.CompoundGuard as guard
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, prove
@@ -48,13 +47,13 @@ mod _ (k : model.TokenKind) (P : Domain) where
 abbrev While : Domain → Domain
 While L = Need model.TokenKind-kw_while-con (Loop L)
 
-abbrev pub LoopTest : Evidence
-LoopTest = Claim word_code project.tree-NodeId compound_while (While Lines)
+abbrev pub LoopTest : Domain → Evidence
+LoopTest L = Claim word_code project.tree-NodeId compound_while (While L)
 
-pub enter_while : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Has old.tokens i rt.KwWhile → Claim word_code project.tree-NodeId parse_while_stmt (Loop Lines) xs old new i d r) ×
-    (¬ Has old.tokens i rt.KwWhile → Miss old new r) → LoopTest xs old new i d r
-enter_while = guarded model.TokenKind-kw_while-con (Loop Lines) parse_while_stmt compound_while compound_while_eq
+pub enter_while : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.KwWhile → Claim word_code project.tree-NodeId parse_while_stmt (Loop L) xs old new i d r) ×
+    (¬ Has old.tokens i rt.KwWhile → Miss old new r) → LoopTest L xs old new i d r
+enter_while L = guarded model.TokenKind-kw_while-con (Loop L) parse_while_stmt compound_while compound_while_eq
 
 abbrev skip : (Parser → ℕ → Type 0) → Domain
 skip test xs old i d = test old i
@@ -74,10 +73,10 @@ plan L =
 abbrev pub Input : Domain → Domain
 Input L = (plan L).1
 
-abbrev pub Compound : Evidence
-Compound = Claim word_code project.tree-NodeId parse_compound_stmt (Input Lines)
+abbrev pub Compound : Domain → Evidence
+Compound L = Claim word_code project.tree-NodeId parse_compound_stmt (Input L)
 
-pub enter_compound : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (plan Lines).2 xs old new i d r → Compound xs old new i d r
-enter_compound = prove word_code project.tree-NodeId parse_compound_stmt (plan Lines)
+pub enter_compound : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plan L).2 xs old new i d r → Compound L xs old new i d r
+enter_compound L = prove word_code project.tree-NodeId parse_compound_stmt (plan L)
     (λ j src s p b. parse_compound_stmt-eq_def src s p b j)

@@ -11,7 +11,6 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code
-from Rattle.seedbed_python.specs.BatchStream use Input as Lines
 from Rattle.seedbed_python.specs.Blocks use Input as Block
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Computation use advance
@@ -76,9 +75,9 @@ plan L = depth vector values (prefix vector values model.TokenKind-kw_else-con
 abbrev pub Input : Domain → Domain
 Input L = (plan L).1
 
-abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Parse = Claim vector values parse_else_block (Input Lines)
+abbrev pub Parse : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Parse L = Claim vector values parse_else_block (Input L)
 
-pub else_block_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (plan Lines).2 xs old new i d r → Parse xs old new i d r
-else_block_model = prove vector values parse_else_block (plan Lines) (λ j src s p b. parse_else_block-eq_def src s p b j)
+pub else_block_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (plan L).2 xs old new i d r → Parse L xs old new i d r
+else_block_model L = prove vector values parse_else_block (plan L) (λ j src s p b. parse_else_block-eq_def src s p b j)

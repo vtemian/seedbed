@@ -8,7 +8,6 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.BatchStream use Input as Lines
 from Rattle.seedbed_python.specs.Blocks use Input as Block
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values
@@ -41,12 +40,9 @@ abbrev pub Check : Domain → List ℕ → Parser → Parser → ℕ → ℕ →
 Check L xs old new i d t r = (k : model.TokenKind) → t ≡ project.token-TokenKind k →
     Claim model.Branch-coded project.parser-compound-Branch (rule k) (plan L k).1 xs old new i d r
 
-abbrev pub Header : List ℕ → Parser → Parser → ℕ → ℕ → rt.token-TokenKind → Out → Type 0
-Header = Check Lines
-
-pub branch_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (t : rt.token-TokenKind) (r : Out) →
-    ((k : model.TokenKind) → t ≡ project.token-TokenKind k → (plan Lines k).2 xs old new i d r) →
-    Header xs old new i d t r
-branch_model xs old new i d t r h k tag =
-    prove model.Branch-coded project.parser-compound-Branch (rule k) (plan Lines k)
+pub branch_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (t : rt.token-TokenKind) (r : Out) →
+    ((k : model.TokenKind) → t ≡ project.token-TokenKind k → (plan L k).2 xs old new i d r) →
+    Check L xs old new i d t r
+branch_model L xs old new i d t r h k tag =
+    prove model.Branch-coded project.parser-compound-Branch (rule k) (plan L k)
         (λ j src s p b. branch-eq_def src s p b k j) xs old new i d r (h k tag)

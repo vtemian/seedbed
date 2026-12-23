@@ -12,7 +12,6 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Exact
 from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.BatchStream use Input as Lines
 use Rattle.seedbed_python.specs.Branch as header
 from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.ElseBlock use Input as Else
@@ -95,10 +94,10 @@ plan L = depth word_code project.tree-NodeId (start word_code project.tree-NodeI
 abbrev pub Input : Domain → Domain
 Input L = (plan L).1
 
-abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
-Parse = Claim word_code project.tree-NodeId parse_while_stmt (Input Lines)
+abbrev pub Parse : Domain → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse L = Claim word_code project.tree-NodeId parse_while_stmt (Input L)
 
-pub while_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (plan Lines).2 xs old new i d r → Parse xs old new i d r
-while_model = prove word_code project.tree-NodeId parse_while_stmt (plan Lines)
+pub while_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plan L).2 xs old new i d r → Parse L xs old new i d r
+while_model L = prove word_code project.tree-NodeId parse_while_stmt (plan L)
     (λ j src s p b. parse_while_stmt-eq_def src s p b j)

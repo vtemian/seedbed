@@ -1971,7 +1971,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("known.parse_while_stmt.ensures.action", proof)
         for path in ("-in_err-budget", "-in-Some-6", "-in_err-found-7", "-in-Some-7", ""):
-            key = f"parse_compound_stmt-returns{path}-clause-action known = enter_compound"
+            key = f"parse_compound_stmt-returns{path}-clause-action known = λ level. enter_compound (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.compound_while-found.ensures.action" in body,
                              path not in ("-in_err-budget", "-in-Some-6"))
@@ -1986,7 +1986,7 @@ class ImplementationLinks(unittest.TestCase):
         native_model.while_loop(self.root)
         proof = self.lib.read_text()
         for path in ("-in_err-budget", "-in_err-found", "-else-found", "-in_err-found-2", ""):
-            key = f"parse_while_stmt-returns{path}-clause-action known = while_model"
+            key = f"parse_while_stmt-returns{path}-clause-action known = λ level. while_model (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.branch-found.ensures.action" in body, path != "-in_err-budget")
             self.assertEqual("known.parse_else_block-found.ensures.action" in body, path in ("-in_err-found-2", ""))
@@ -2002,7 +2002,7 @@ class ImplementationLinks(unittest.TestCase):
         native_model.else_block(self.root)
         proof = self.lib.read_text()
         for path in ("-in_err-budget", "-then-not-at", "-in_err-after", ""):
-            key = f"parse_else_block-returns{path}-clause-action known = else_block_model"
+            key = f"parse_else_block-returns{path}-clause-action known = λ level. else_block_model (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.forced-after.ensures.model" in body, path in ("-in_err-after", ""))
             self.assertEqual("known.parse_block.ensures.action" in body, not path)
@@ -2017,7 +2017,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2",
                      "-in_err-found-2", "-else-found-2", ""):
-            key = f"branch-returns{path}-clause-action known = branch_model"
+            key = f"branch-returns{path}-clause-action known = λ level. branch_model (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.parse_named_expression-found.ensures.named" in body, path != "-then-not-at")
             self.assertEqual("known.parse_block-found.ensures.action" in body,
@@ -2032,11 +2032,11 @@ class ImplementationLinks(unittest.TestCase):
         native_model.blocks(self.root)
         proof = self.lib.read_text()
         for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2", ""):
-            key = f"block_indented-returns{path}-clause-action known = indented_model"
+            key = f"block_indented-returns{path}-clause-action known = λ level. indented_model (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.parse_statements-found.ensures.action" in body, path != "-then-not-at")
+            self.assertEqual("known.parse_statements-found.ensures.action level" in body, path != "-then-not-at")
         for path in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
-            key = f"parse_block-returns{path}-clause-action known = block_model"
+            key = f"parse_block-returns{path}-clause-action known = λ level. block_model (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.block_indented-found.ensures.action" in body, path != "-in_err-budget")
             self.assertEqual("known.parse_simple_stmts.ensures.action" in body, not path)
@@ -2099,7 +2099,10 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(f"{fn}-returns-clause-keywords known = ", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"known.{batch}.result known.{batch}.ensures.keywords known.statement_list.ensures.model", body)
             body = proof.split(f"{fn}-returns-clause-action known = ", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"known.{batch}.result known.{batch}.ensures.action known.statement_list.ensures.model", body)
+            fact = f"known.{batch}.ensures.action"
+            if fn == "parse_statement":
+                fact = f"({fact} level)"
+            self.assertIn(f"known.{batch}.result {fact} known.statement_list.ensures.model", body)
 
     def test_statement_batch_calls_the_simple_parser_only_on_a_compound_miss(self):
         source = self.root / "src/parser/statement.rt"
@@ -2117,9 +2120,10 @@ class ImplementationLinks(unittest.TestCase):
             marker = f"statement_batch-returns{suffix}-clause-keywords known = keyword_choice_model"
             body = self.lib.read_text().split(marker, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.simple_batch.ensures.keywords" in body, not suffix)
-            key = f"statement_batch-returns{suffix}-clause-action known = statement_action"
+            key = f"statement_batch-returns{suffix}-clause-action known = λ level. statement_under (layers.compound level)"
             action = self.lib.read_text().split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.parse_compound_stmt-found.ensures.model" in action, suffix != "-in_err-budget")
+            self.assertEqual("known.parse_compound_stmt-found.ensures.action level" in action, suffix != "-in_err-budget")
             self.assertEqual("known.simple_batch.ensures.action" in action, not suffix)
 
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
@@ -4407,14 +4411,15 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("= end_batches known.args.source.now", proof)
         self.assertEqual(proof.count("= early_batches known.args.source.now"), 2)
         self.assertEqual(proof.count("known.statement_batch-found.ensures.keywords known.end-state"), 2)
-        self.assertIn("TrackStream now.args.source.now", frames.read_text())
-        self.assertIn("ensures action { batchstream.Repeat source.now state.old budget sequence state.new result }",
+        self.assertIn("TrackStream (layers.compound level) now.args.source.now", frames.read_text())
+        self.assertIn("ensures action { (level : ℕ) → batchstream.Comparison (layers.compound level) "
+                      "source.now state.old budget sequence state.new result }",
                       source.read_text())
-        self.assertEqual(proof.count("known.statement_batch-found.ensures.action"), 3)
-        self.assertEqual(proof.count("known.loop-state.invariant.4"), 4)
+        self.assertEqual(proof.count("known.statement_batch-found.ensures.action level"), 3)
+        self.assertEqual(proof.count("known.loop-state.invariant.4 level"), 4)
         self.assertEqual(proof.count("way.seq_extend-items.ensures.model"), 2)
-        self.assertEqual(proof.count("= early_stream known.args.source.now"), 2)
-        self.assertIn("= end_stream known.args.source.now", proof)
+        self.assertEqual(proof.count("= λ level. early_under (layers.compound level) known.args.source.now"), 2)
+        self.assertIn("= λ level. end_under (layers.compound level) known.args.source.now", proof)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
@@ -4436,9 +4441,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.line"), 3)
         self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.keywords"), 3)
         for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
-            key = f"parse_statements-returns{suffix}-clause-action known = stream_model"
+            key = f"parse_statements-returns{suffix}-clause-action known = λ level. stream_under (layers.compound level)"
             action = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.repeat_statement-sequence.ensures.action" in action, suffix != "-in_err-budget")
+            self.assertEqual("known.repeat_statement-sequence.ensures.action level" in action, suffix != "-in_err-budget")
         self.assertIn("passstatements.Keywords source.now state.old state.new pos budget result", source.read_text())
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())

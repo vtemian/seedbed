@@ -12,7 +12,6 @@ from Rattle.seedbed_python.specs.Actions use Match, match_code, NativeStep
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
-from Rattle.seedbed_python.specs.CompoundOrder use Ready
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, leaf, depth, prove
@@ -116,10 +115,6 @@ pub statement_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ
 statement_under P = prove model.Statements-coded project.parser-statement-Statements statement_batch (statement P)
     (λ j src s p b. statement_batch-eq_def src s p b j)
 
-pub statement_action : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (statement Ready).2 xs old new i d r → Under Ready xs old new i d r
-statement_action = statement_under Ready
-
 abbrev pub SimpleInput : Domain
 SimpleInput = simple.1
 
@@ -136,13 +131,3 @@ NodeListFor P = Claim vector values parse-statement (Input P)
 pub nodes_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
     Under P xs old new i d v → Convert v r → NodeListFor P xs old new i d r
 nodes_under P xs old new i d r v h conv ready = compose statement_batch xs old new i d v r conv (h ready)
-
-abbrev pub Statement : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Statement = Under Ready
-
-abbrev pub StatementList : List ℕ → Parser → Parser → ℕ → ℕ → nodes.Out → Type 0
-StatementList = NodeListFor Ready
-
-pub statement_nodes : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
-    Statement xs old new i d v → Convert v r → StatementList xs old new i d r
-statement_nodes = nodes_under Ready

@@ -17,7 +17,6 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids
 from Rattle.seedbed_python.specs.Actions use state_code, update, follow
 from Rattle.seedbed_python.specs.BatchEntry use SimpleInput
-from Rattle.seedbed_python.specs.BatchStream use Input as Lines
 from Rattle.seedbed_python.specs.Constants use offset
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Extend use code as vector
@@ -66,10 +65,10 @@ mod _ (L : Domain) where
   abbrev pub Indented : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
   Indented = Claim vector values block_indented Need
 
-  pub indented : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+  pub indented_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
       (Start old i → (mid : Parser) × (v : Out) × Claim vector values parse-statements L xs old mid (i + 2) d v ×
           Outcome mid new r (After mid new r) v) × (¬ Start old i → Miss old new r) → Indented xs old new i d r
-  indented xs old new i d r h ready src s p b bytes same pos budget =
+  indented_model xs old new i d r h ready src s p b bytes same pos budget =
       let c = state_code (code lists) in
       let child = λ (e : Count). attempt lists lists resume (parse-statements src s e b) in
       let body = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) child in
@@ -105,21 +104,6 @@ mod _ (L : Domain) where
   abbrev pub Block : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
   Block = Claim vector values parse-block Input
 
-  pub block : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+  pub block_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
       plan.2 xs old new i d r → Block xs old new i d r
-  block = prove vector values parse-block plan (λ j src s p b. parse-block-eq_def src s p b j)
-
-abbrev pub Body : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Body = Indented Lines
-
-abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Parse = Block Lines
-
-pub indented_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (Start old i → (mid : Parser) × (v : Out) × Claim vector values parse-statements Lines xs old mid (i + 2) d v ×
-        Outcome mid new r (After mid new r) v) × (¬ Start old i → Miss old new r) → Body xs old new i d r
-indented_model = indented Lines
-
-pub block_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (plan Lines).2 xs old new i d r → Parse xs old new i d r
-block_model = block Lines
+  block_model = prove vector values parse-block plan (λ j src s p b. parse-block-eq_def src s p b j)

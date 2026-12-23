@@ -1,0 +1,26 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.SeedbedPython.FunsPart024 use parse_compound_stmt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStream use Enabled
+from Rattle.seedbed_python.specs.CompoundEntry use Input
+from Rattle.seedbed_python.specs.CompoundOrder use Ready, Checked
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from RattleGenerated.Prelude use List
+
+abbrev pub compound : ℕ → Domain
+compound zero = Ready
+compound (suc n) = Input (Enabled (compound n))
+
+abbrev pub lines : ℕ → Domain
+lines n = Enabled (compound n)
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev Call : Domain → Type 0
+  Call P = Claim word_code project.tree-NodeId parse_compound_stmt P xs old new i d r
+
+  pub select : Checked xs old new i d r → ((n : ℕ) → Call (Input (lines n))) → (n : ℕ) → Call (compound n)
+  select base step zero ready = (base ready).0
+  select base step (suc n) ready = step n ready

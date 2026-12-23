@@ -2,10 +2,9 @@ from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
 from ml.SeedbedPython.FunsPart024 use statement_batch, parse-statements
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
-from Rattle.seedbed_python.specs.BatchEntry use Input as Required, Statement, Under
+from Rattle.seedbed_python.specs.BatchEntry use Input as Required, Under
 from Rattle.seedbed_python.specs.BatchLoop use stopped
 from Rattle.seedbed_python.specs.BatchStep use Seq, Answer, Compare, Added, After, iteration
-from Rattle.seedbed_python.specs.CompoundOrder use Ready
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
@@ -77,44 +76,3 @@ stream_under P xs old new i d r h ready =
         let a = h.1 deep in
         let child = subst (λ items. Comparison P xs old a.0 (record { items = items; end = i }) new a.4) a.3 a.5 in
         (a.0, a.1, a.4, child (ready a.0 a.1), result i new r a.4 a.6))
-
-abbrev pub Rest : Domain
-Rest = Remaining Ready
-
-abbrev pub Input : Domain
-Input = Enabled Ready
-
-abbrev pub Statements : List ℕ → Parser → Parser → ℕ → ℕ → ListOut → Type 0
-Statements = Stream Ready
-
-mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
-  abbrev pub Track : Parser → Seq → Type 0
-  Track = Invariant Ready xs old d seed
-
-  abbrev pub Repeat : Parser → Answer → Type 0
-  Repeat = Comparison Ready xs old d seed
-
-  pub begin_stream : Track old seed
-  begin_stream = begin_under Ready xs old d seed
-
-  pub keep_stream : (mid : Parser) (q : Seq) (after : Parser) (v : Out) → Track mid q → ¬ Stops mid q.end d →
-      Statement xs mid after q.end d v → (h : Batch) (items : Nodes) → v ≡ Ok (Some h) → q.end < h.end →
-      ((x : rt.parser-statement-Statements) × (h.value ≡ x) × Added q.items x items) →
-      Track after (record { items = items; end = h.end })
-  keep_stream = keep_under Ready xs old d seed
-
-  pub end_stream : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) → Track mid q → Stops mid q.end d →
-      (new ≡ mid) × (out ≡ Ok q) → Repeat new out
-  end_stream = end_under Ready xs old d seed
-
-  pub early_stream : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Out) →
-      Track mid q → ¬ Stops mid q.end d → Statement xs mid after q.end d v →
-      Outcome after new out (After xs d q after new out) v → Repeat new out
-  early_stream = early_under Ready xs old d seed
-
-pub stream_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : ListOut) →
-    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
-    (0 < d → (n : ℕ) × (n + 1 ≡ d) × (items : Nodes) × (items ≡ []) × (v : Answer) ×
-        Repeat xs old n (record { items = items; end = i }) new v × ResultOf i new r v) →
-    Statements xs old new i d r
-stream_model = stream_under Ready
