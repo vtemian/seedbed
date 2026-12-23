@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod VariableFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use binding-variable, destructure, target, annotation, initialize
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.InitialFields cap use annotation-field, value-field
+from Rattle.seedbed_typescript.specs.PropertyFields cap use Pair
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.specs.VariableRules cap use Definite, declared
+use Rattle.seedbed_typescript.specs.BindingFields cap as names
+
+pub data Mark (s : List ℕ) (allow : Bool) (i : ℕ) : ℕ → View → Type 0 where
+    absent : Mark s allow i i nil
+    bang : {start stop : ℕ} → allow ≡ true → Observed s i start stop 54 →
+        Mark s allow i stop (add nil 54 start stop nil)
+
+abbrev pub Shape : List ℕ → Bool → ℕ → ℕ → ℕ → View → Type 0
+Shape s allow i start stop kids =
+    (p q : ℕ) × (name mark ty init : View) × names.Shape s i start p name × Mark s allow p q mark ×
+    Pair s q stop ty init × kids ≡ join (join name mark) (join ty init)
+
+marked : (allow : Bool) (a p q : Parser) → Definite allow a p q → Ready p →
+    (row : View) × Mark p.source.now allow p.end q.end row × Output p q row × Ready q × p.source.now ≡ q.source.now
+marked allow a p q d cur =
+    let permit = allow ≡ true × ¬ (Pattern a) × p.line ≡ false in
+    let choice : (permit × p.token.kind ≡ 54) ⊎ q ≡ p =
+        let cases : permit ⊎ ¬ permit = grind in
+        elim cases [
+          | inl h ↦
+              let token : (p.token.kind ≡ 54) ⊎ ¬ (p.token.kind ≡ 54) = grind in
+              elim token [ | inl t ↦ inl (h, t) | inr n ↦ inr ((d.0 h).1 n) ]
+          | inr n ↦ inr (d.1 n)
+        ] in
+    elim choice [
+      | inr same ↦ (nil, rw same absent, grind only (same, vacant p.nodes), rw same cur, grind only (same))
+      | inl hit ↦
+          let op = (d.0 hit.0).0 hit.1 in
+          let seen = ordinary cur.0 (grind only (hit.1)) in
+          let moved = emit {a = p} {b = q} {k = 54} op in
+          (add nil 54 p.token.start q.end nil, bang hit.0.0 (grind only (op.1, seen, hit.1)),
+              grind only (op.1, leaf 54 p q op), advance p q cur moved, (moved.1 cur.0).3)
+    ]
+
+abbrev pub Meaning : Bool → Parser → Parser → Type 0
+Meaning allow a b = Ready a →
+    (kids : View) × Shape a.source.now allow a.end a.token.start b.end kids × Builds a b 261 kids
+
+pub derive : {allow : Bool} {a b : Parser} {r : Step} →
+    Run (binding-variable allow a b r) → r ≡ Ok tt → Meaning allow a b
+derive {r = Err _} _ ok _ = absurd (grind only (ok))
+derive {allow} {a} {b} {r = Ok _} (node (declared {q} {x} {y} d _ _ end) calls) _ cur =
+    let p = d.0 in
+    let target-run = calls (destructure target a p (Ok tt)) (inl refl) in
+    let name = names.derive target-run cur in
+    let step = run target-run in
+    let mark = marked allow a p q d.3 (advance a p cur step) in
+    let ty-run = calls (annotation true false q x (Ok tt)) (inr (inl refl)) in
+    let init-run = calls (initialize x y (Ok tt)) (inr (inr refl)) in
+    let ty = annotation-field ty-run refl mark.3 in
+    let move = run ty-run in
+    let init = value-field init-run refl (advance q x mark.3 move) in
+    let source = (step.1 cur.0).3 in
+    let pair : Pair a.source.now q.end b.end ty.0 init.0 =
+        (x.end, grind only (source, mark.4, ty.1), grind only (source, mark.4, (move.1 mark.3.0).3, init.1, end)) in
+    let rows = merge a q y (merge a p q name.2 mark.2) (merge q x y ty.2 init.2) in
+    (join (join name.0 mark.0) (join ty.0 init.0),
+        (p.end, q.end, name.0, mark.0, ty.0, init.0, name.1, grind only (source, mark.1), pair, refl),
+        finish a y b 261 rows end)

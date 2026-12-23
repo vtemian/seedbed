@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Declarations as rule
+use Rattle.seedbed_typescript.specs.VariableFields 256 as variables
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Links as links
@@ -59,6 +60,11 @@ pub parser-statement-parse_variable-returns-clause-run :
 parser-statement-parse_variable-returns-clause-run known =
     links.checked-variable (rule.declared {q = known.after-if-allow.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} (known.borrow-parse_binding.new, grind, grind, grind) (grind) (grind) (grind)) (grind, (grind, grind))
+
+pub parser-statement-parse_variable-returns-clause-fields :
+    needs.parser-statement-parse_variable-returns-clause-fields-goal
+parser-statement-parse_variable-returns-clause-fields known =
+    variables.derive (parser-statement-parse_variable-returns-clause-run known)
 
 pub parser-statement-parse_variable-returns-clause-derivation :
     needs.parser-statement-parse_variable-returns-clause-derivation-goal

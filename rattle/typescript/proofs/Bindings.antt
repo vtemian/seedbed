@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Bindings {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.BindingFields 256 as names
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr
@@ -124,3 +125,13 @@ pub parser-declaration-binding_element-returns-clause-derivation :
     needs.parser-declaration-binding_element-returns-clause-derivation-goal
 parser-declaration-binding_element-returns-clause-derivation known =
     links.checked-binding (rule.initialized {x = known.if-array-3.p} {y = known.borrow-initializer.new} known.prove.0 (grind) (grind)) (known.prove.1, grind)
+
+pub parser-declaration-parse_binding-returns-then-not-at-clause-fields :
+    needs.parser-declaration-parse_binding-returns-then-not-at-clause-fields-goal
+parser-declaration-parse_binding-returns-then-not-at-clause-fields known =
+    names.success (parser-declaration-parse_binding-returns-then-not-at-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-clause-fields :
+    needs.parser-declaration-parse_binding-returns-clause-fields-goal
+parser-declaration-parse_binding-returns-clause-fields known =
+    names.success (parser-declaration-parse_binding-returns-clause-derivation known).1

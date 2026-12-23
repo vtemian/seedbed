@@ -1,7 +1,7 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, cond, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, List, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod BindingFields (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use enter, Emit
+from Rattle.seedbed_typescript.specs.Grammar use enter, Emit, Step
 from Rattle.seedbed_typescript.specs.Goals use destructure, target, items, element
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
@@ -70,9 +70,10 @@ series {a} {p = b} (node (another {p = p} {x} _ _ _ sep _) sub) cur =
         grind only (pre.4, (move.1 pre.3.0).3, sep.1.1))
 
 abbrev pub Meaning : Parser → Parser → Type 0
-Meaning a b = (v : View) × Shape a.source.now a.end a.token.start b.end v × Output a b v
+Meaning a b = Ready a → (v : View) × Shape a.source.now a.end a.token.start b.end v × Output a b v
 
-finish-pattern : (comma : Bool) (a x b : Parser) → Rows comma a x → EndPattern a x b (Ok tt) → Meaning a b
+finish-pattern : (comma : Bool) (a x b : Parser) → Rows comma a x → EndPattern a x b (Ok tt) →
+    (v : View) × Shape a.source.now a.end a.token.start b.end v × Output a b v
 finish-pattern comma a x b pre end =
     let k = cond (arrayMode a) 208 207 in
     let final = record x { no_in = a.no_in } in
@@ -82,7 +83,7 @@ finish-pattern comma a x b pre end =
         pattern pre.1 (grind only (brace, pre.4, end.1.1.1, end.2)),
         finish a end.0 (enter b) k rows end.2)
 
-pub derive : {a b : Parser} → Run (destructure target a b (Ok tt)) → Ready a → Meaning a b
+pub derive : {a b : Parser} → Run (destructure target a b (Ok tt)) → Meaning a b
 derive {a} {b} (node (simple miss d) _) cur =
     let h = d miss in
     let visible : ¬ (a.token.kind ≡ 81) = λ k. absurd (grind only ((h.0 k).0)) in
@@ -101,3 +102,8 @@ derive {a} {b} (node (last-item {p = p} {x} _ _ _ _ end) sub) cur =
     let move = run child in
     finish-pattern false a x b (join pre.0 row.0, last pre.1 (rw pre.4 row.1), merge a p x pre.2 row.2,
         advance p x pre.3 move, grind only (pre.4, (move.1 pre.3.0).3)) end
+
+pub success : {a b : Parser} {r : Step} →
+    Run (destructure target a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok _ = absurd (grind only (ok))
+success {r = Ok _} d _ cur = derive d cur
