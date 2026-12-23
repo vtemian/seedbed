@@ -2061,6 +2061,13 @@ check and `else` test. A missing keyword leaves the parser unchanged.
 After the keyword, `forced` either returns the exact syntax error or
 consumes the colon. Only the latter path needs the block condition.
 
+`linked/WhileLoop.antt` keeps the original statement position while
+`parse_while_stmt` reads the header and optional `else` block. On a
+miss, `finish_while` receives an empty list and the end of the header.
+On a hit it receives the returned body and end. Both calls use the
+parser left by the `else` attempt. The proof requires the header and
+`else` conditions only on the paths that reach them.
+
 `linked/Blocks.antt` compares `parse_block` at every depth.
 After a newline and indent, the statement loop starts two tokens
 past the original position. A successful body must end at a dedent,

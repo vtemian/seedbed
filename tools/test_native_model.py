@@ -1961,6 +1961,22 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_while_statement_preserves_the_header_and_both_else_outcomes(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.while_loop(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-in_err-found", "-else-found", "-in_err-found-2", ""):
+            key = f"parse_while_stmt-returns{path}-clause-action known = while_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.branch-found.ensures.action" in body, path != "-in_err-budget")
+            self.assertEqual("known.parse_else_block-found.ensures.action" in body, path in ("-in_err-found-2", ""))
+            for finish in ("way.finish_while", "way.finish_while-in-None"):
+                self.assertEqual(finish + ".ensures.model" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_else_block_requires_a_colon_before_dispatching_to_the_block(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

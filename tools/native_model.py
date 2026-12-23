@@ -2266,6 +2266,32 @@ def compound_guards(target):
               ("-then-not-at",), MEMO_ARGS[:-1], recursive=True)
 
 
+def branch_ending(name, occurrence=2):
+    suffix = f"-{occurrence}"
+    call = f"""(known.borrow-parse_else_block.new, known.parse_else_block-found.result,
+            known.parse_else_block-found.ensures.action, """
+    error = f"in_err-found{suffix}"
+    return {
+        "-" + error: call + f"""inl (known.{error}.field-0, known.{error}.is, refl, known.end-state))""",
+        "": call + f"""inr (elim known.match-found{suffix}.branch [
+              | inl way ↦ inr (way.in-Some-found.field-0, grind default_tactic,
+                  grind only (pos, same, way.value-is, way.deref.ensures.value, way.finish_{name}.ensures.model))
+              | inr way ↦ inl (grind default_tactic,
+                  grind only (pos, same, way.value-is, way.new.ensures.value, way.deref-in-None.ensures.value,
+                      way.finish_{name}-in-None.ensures.model))
+            ]))""",
+    }
+
+
+def while_loop(target):
+    tail = {k: f"(λ head same. {v})" for k, v in branch_ending("while").items()}
+    cases = child_call("branch", tail, "known.branch-found.ensures.action")
+    branches = native_choices.descending({k: f"(λ p pos. {v})" for k, v in cases.items()})
+    paths(target, "parser/compound", "parse_while_stmt", pattern_signature("parse_while_stmt"),
+          "WhileLoop", "Parse", "while_model", tuple(k for k in branches if k),
+          MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+
 def else_block(target):
     signature = pattern_signature("parse_else_block").replace("NodeId", "Vec<NodeId>")
     forced = """inl (grind default_tactic, (known.forced-after.result,
@@ -4902,7 +4928,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
-               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch", "ElseBlock",
+               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch", "ElseBlock", "WhileLoop",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5032,6 +5058,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     blocks(target)
     branch_header(target)
     else_block(target)
+    while_loop(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)
