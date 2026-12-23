@@ -21,7 +21,7 @@ from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
 use Rattle.seedbed_python.specs.CheckPass as pass
-from Rattle.seedbed_python.specs.CheckedEmpty use Checked
+from Rattle.seedbed_python.specs.CheckedEmpty use Checked, Simple
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 use Rattle.seedbed_python.specs.CommentLines as lines
 from Rattle.seedbed_python.specs.Declaration use Ready
@@ -29,9 +29,10 @@ from Rattle.seedbed_python.specs.Inputs use view, values
 from Rattle.seedbed_python.specs.Lexical use Correct, expected, realize
 from Rattle.seedbed_python.specs.ParserInput use Has, filtered, eof
 from Rattle.seedbed_python.specs.PassParse use Checked as CheckedPass
+from Rattle.seedbed_python.specs.PassNode use Basic
 from Rattle.seedbed_python.specs.Quiet use Empty
 from Rattle.seedbed_python.specs.Results use Returns, result
-from Rattle.seedbed_python.specs.Separated use Starts
+from Rattle.seedbed_python.specs.Separated use Starts, Bare as OneWord
 from Rattle.seedbed_python.specs.Setup use to_lt
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -397,7 +398,9 @@ CheckedKeywords xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
         (raw_parse src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Syntax src v t ×
         (batch.Allowed ts (result project.tree-Tree project.error-ParseError t) →
             (out ≡ result project.tree-Tree project.error-ParseError t) ×
-            (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Agrees src v t))
+            (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Agrees src v t) ×
+        (Basic (filtered ts) → Simple (filtered ts) →
+            batch.Allowed ts (result project.tree-Tree project.error-ParseError t)))
 
 pub checked_keyword_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
     2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → Lines (filtered ts) 0 →
@@ -410,8 +413,27 @@ checked_keyword_file xs r h ts room spec covered =
     let agrees = file h.1 v (grind only (room, h.2)) a.3 in
     (a.0, spec, v, a.3, a.4, λ out checked.
         let p = checked covered h.1 (slice v) h.2 (a.4 ∙ ap view (sym path)) in
-        (p.0, p.1, matches p.0 p.1, λ allowed.
-            let b = p.2 allowed in (b.0, b.1, agrees p.0 b.1)))
+        (p.0, p.1, matches p.0 p.1, (λ allowed.
+            let b = p.2 allowed in (b.0, b.1, agrees p.0 b.1)), p.3))
+
+abbrev pub BasicFile : List ℕ → Native → Bytes → Stream → Type 0
+BasicFile xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
+    (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) ×
+    ((out : parser.Native) → batch.Checked xs ts out →
+        (t : Returned parser.Tree model.ParseError) ×
+        (raw_parse src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Syntax src v t ×
+        (out ≡ result project.tree-Tree project.error-ParseError t) ×
+        (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Agrees src v t)
+
+pub basic_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → Lines (filtered ts) 0 →
+    Basic (filtered ts) → Simple (filtered ts) → BasicFile xs r h.1 ts
+basic_file xs r h ts room spec covered basic simple =
+    let a = checked_keyword_file xs r h ts room spec covered in
+    (a.0, a.1, a.2, a.3, a.4, λ out checked.
+        let p = a.5 out checked in
+        let b = p.3 (p.4 basic simple) in
+        (p.0, p.1, p.2, b.0, b.1, b.2))
 
 abbrev Edges : Stream → Type 0
 Edges [] = Unit {0}
@@ -445,3 +467,43 @@ pub two_statements : (r : Native) → (h : Public (two 59) r) → KeywordFile (t
 unfolding Nat-bitwise filter_map
 two_statements r h = keyword_file (two 59) r h (pair rt.Semi) (grind only max64) refl
     (covers (pair rt.Semi) (inl (inl refl)) (grind))
+
+abbrev Words : Stream → Type 0
+Words [] = Unit {0}
+Words (t ∷ ts) = (Starts (t ∷ ts) 0 → OneWord (t ∷ ts) 0) × Words ts
+
+basic : (ts : Stream) → Words ts → Basic ts
+basic [] _ i = λ h. absurd (grind only h)
+basic (t ∷ ts) h zero = h.0
+basic (t ∷ ts) h (suc i) = basic ts h.1 i
+
+pub checked_lines : (r : Native) → (h : Public (two 10) r) → BasicFile (two 10) r h.1 (pair rt.Newline)
+unfolding Nat-bitwise filter_map
+checked_lines r h = basic_file (two 10) r h (pair rt.Newline) (grind only max64) refl
+    (covers (pair rt.Newline) (inl (inl refl)) (grind)) (basic (pair rt.Newline) (grind)) (grind)
+
+pub checked_group : (r : Native) → (h : Public (two 59) r) → BasicFile (two 59) r h.1 (pair rt.Semi)
+unfolding Nat-bitwise filter_map
+checked_group r h = basic_file (two 59) r h (pair rt.Semi) (grind only max64) refl
+    (covers (pair rt.Semi) (inl (inl refl)) (grind)) (basic (pair rt.Semi) (grind)) (grind)
+
+abbrev mixed : List ℕ
+mixed = 98 ∷ 114 ∷ 101 ∷ 97 ∷ 107 ∷ 59 ∷ 99 ∷ 111 ∷ 110 ∷ 116 ∷ 105 ∷ 110 ∷ 117 ∷ 101 ∷ 10 ∷ []
+
+abbrev mixed_tokens : Stream
+mixed_tokens =
+    record { kind = rt.KwBreak; range = record { start = 0; end = 5 } } ∷ delimiter rt.Semi 5 ∷
+    record { kind = rt.KwContinue; range = record { start = 6; end = 14 } } ∷ closing 14 15
+
+pub checked_mixed : (r : Native) → (h : Public mixed r) → BasicFile mixed r h.1 mixed_tokens
+unfolding Nat-bitwise filter_map
+checked_mixed r h = basic_file mixed r h mixed_tokens (grind only max64) refl
+    (covers mixed_tokens (grind) (grind)) (basic mixed_tokens (grind)) (grind)
+
+abbrev missing_separator : Stream
+missing_separator = keyword ∷ record { kind = rt.KwPass; range = record { start = 5; end = 9 } } ∷ closing 9 10
+
+pub checked_adjacent : (r : Native) → (h : Public (two 32) r) → BasicFile (two 32) r h.1 missing_separator
+unfolding Nat-bitwise filter_map
+checked_adjacent r h = basic_file (two 32) r h missing_separator (grind only max64) refl
+    (covers missing_separator (inl (inl refl)) (grind)) (basic missing_separator (grind)) (grind)

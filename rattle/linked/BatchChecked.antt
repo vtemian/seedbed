@@ -10,12 +10,14 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.BatchLoop use Lines
-from Rattle.seedbed_python.specs.BatchParse use Parse
+from Rattle.seedbed_python.specs.BatchParse use Parse, Formed
 from Rattle.seedbed_python.specs.ByteTests use source as raw
 from Rattle.seedbed_python.specs.CheckEmpty use Passed
+from Rattle.seedbed_python.specs.CheckedEmpty use Simple, trivia
 from Rattle.seedbed_python.specs.Early use Native, Tree, Tokens, tree, code, flow, propagate, residual
 from Rattle.seedbed_python.specs.Inputs use view, source
 from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.PassNode use Basic
 from Rattle.seedbed_python.specs.Quiet use Quiet, Flat
 use Rattle.seedbed_python.specs.QuietTokens as tokens
 use Rattle.seedbed_python.specs.QuietFuture as future
@@ -77,13 +79,19 @@ finish xs out src ts same (success t) eq h allowed =
             (follow (code u) c _ (success Unit-unit) _ _ (ok.1 src ts t same refl)
               (follow (flow u) c _ (ControlFlow-continue-con Unit-unit) _ _ refl refl))))
 
+allowed : (xs : Stream) (r : Native) → Formed xs r → Basic (filtered xs) → Simple (filtered xs) → Allowed xs r
+allowed xs (Err _) _ _ _ = tt
+allowed xs (Ok a) formed basic simple = (trivia xs simple, formed basic a refl)
+
 abbrev pub Checked : List ℕ → Stream → Native → Type 0
 Checked bytes xs out = Lines (filtered xs) 0 → (src : Bytes) (ts : Tokens) →
     bytes ≡ raw src → xs ≡ view (source ts) → (v : Returned Tree model.ParseError) ×
-    (parse src ts ≡ returned ⦃cα = code tree⦄ v) × Agrees xs out src ts v
+    (parse src ts ≡ returned ⦃cα = code tree⦄ v) × Agrees xs out src ts v ×
+    (Basic (filtered xs) → Simple (filtered xs) → Allowed xs (result project.tree-Tree project.error-ParseError v))
 
 pub checked_batches : (bytes : List ℕ) (xs : Stream) (out r : Native) →
     Parse bytes xs r → After xs out r → Checked bytes xs out
 checked_batches bytes xs out r parser call lines src ts text same =
     let p = parser lines src ts text same in
-    (p.0, p.1, finish xs out src ts same p.0 p.1 (subst (After xs out) p.2 call))
+    (p.0, p.1, finish xs out src ts same p.0 p.1 (subst (After xs out) p.2 call),
+        λ basic simple. subst (Allowed xs) p.2 (allowed xs r p.3 basic simple))

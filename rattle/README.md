@@ -2215,6 +2215,20 @@ the native and extracted checkers both accept and return the original
 tree. The conditions apply to the intermediate parse result, before
 the checker runs.
 
+`Whole.basic_file` derives both conditions from the source and its
+specified tokens. In addition to the line and semicolon conditions,
+the significant tokens must be plain and every occurrence of one
+of the seven supported keywords must be `pass`, `break` or `continue`.
+No assumption about the returned tree is needed. The theorem relates
+the public checked result to the same extracted result as `parse` and
+transfers both `FileAgrees` and `CheckedAgrees`. It allows resource
+failure on the same terms as the Rust proofs.
+
+The examples `checked_lines`, `checked_group`, `checked_mixed` and
+`checked_adjacent` start with the bytes of `pass\npass\n`, `pass;pass\n`,
+`break;continue\n` and `pass pass\n`. They prove agreement for these
+inputs. They do not assert a particular success or diagnostic.
+
 `linked/PassLoop.antt` checks the native loop for a fresh `pass` and
 newline followed by a dedent or end marker, with budget at least 65
 and room for one more node and one more sequence item. The invariant
