@@ -604,6 +604,7 @@ pub mod LoopAgreement
 pub mod DeclarationAgreement
 pub mod SignatureAgreement
 pub mod ExpressionAgreement
+pub mod ChainAgreement
 pub mod UnaryAgreement
 pub mod BinaryAgreement
 pub mod OperandAgreement

@@ -47,12 +47,12 @@ arrow_signature	composition	derivation=Links.ArrowSignature	ArrowProbeDriver.sig
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	ArrowBodyDriver.total
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=BinaryAgreement.Meaning	BinaryDriver.total
 parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning	UnaryDriver.total
-parse_left	composition	derivation=Links.Chain	DecoratorDriver.left
-parse_heritage	composition	derivation=Links.Base	HeritageBaseDriver.total
+parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left
+parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning	HeritageBaseDriver.total
 type_args	composition	derivation=Types.Speculate,run=Links.Run	ProbeDriver.total
 parse_tail	composition	derivation=Links.Tail	TailDriver.total
 chain_name	terminal	transition=Atoms.Read	AccessNameProof.total
-parse_chain	composition	derivation=Links.Chain	ChainDriver.total
+parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	ChainDriver.total
 grouped	composition	derivation=Links.Group	GroupDriver.group
 items	composition	derivation=Links.Items	ItemsDriver.total
 parse_property	composition	derivation=Links.Property	ObjectDriver.total

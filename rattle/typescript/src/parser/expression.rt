@@ -12,6 +12,7 @@ ghost { use Rattle.seedbed_typescript.specs.CallFields as call_fields };
 ghost { use Rattle.seedbed_typescript.specs.ObjectFields as object_fields };
 ghost { use Rattle.seedbed_typescript.specs.GroupedFields as grouped_fields };
 ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
+ghost { use Rattle.seedbed_typescript.specs.ChainAgreement as chain_schema };
 ghost { use Rattle.seedbed_typescript.specs.ChainFields as chain_fields };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.ArrowReturn as returned };
@@ -521,6 +522,7 @@ fn parse_unary(p: &mut Parser) -> Step
 pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
     ensures derivation { links.Chain false false decorated p.old p.new result }
     ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → chain_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Left p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -532,6 +534,7 @@ pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
 pub(super) fn parse_heritage(p: &mut Parser) -> Step
     ensures derivation { links.Base p.old p.new result }
     ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → chain_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 234 p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -781,6 +784,7 @@ fn chain_name(p: &mut Parser, lo: usize, optional: bool) -> Step
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
     ensures target { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_fields.New 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_schema.Target 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → (constructor ≡ false → expr.Builds expr.Left p.old p.new) ×
           (heritage ≡ true → forms.Root (grammar.mark p.old) 234 p.new)

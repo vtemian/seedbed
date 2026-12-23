@@ -10,7 +10,7 @@ use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
 use Rattle.seedbed_typescript.specs.UnaryFields cap as fields
-use Rattle.seedbed_typescript.specs.ChainFields cap as chain
+use Rattle.seedbed_typescript.specs.ChainAgreement cap as chain
 
 pub data Shape : ℕ → ℕ → View → Type 0 where
     base : {i j : ℕ} {v : View} → chain.Shape i j v → Shape i j v
@@ -40,11 +40,11 @@ operator {k = k} lo hi d =
     ]
 
 pub prove : {i j : ℕ} {v : View} → fields.Shape i j v → Shape i j v
-prove (fields.base d) = base d
+prove (fields.base d) = base (chain.prove d)
 prove (fields.tag jsx) = tag jsx
-prove (fields.post {i} {x} d) = post d (schema.postfix-unary-expression (i, x, roots.chain d))
+prove (fields.post {i} {x} d) = post (chain.prove d) (schema.postfix-unary-expression (i, x, roots.chain d))
 prove (fields.update {x = x} {j} d) =
-    prefix (base d) (grind) (grind) (schema.prefix-unary-expression (x, j, roots.unary (fields.base d)))
+    prefix (base (chain.prove d)) (grind) (grind) (schema.prefix-unary-expression (x, j, roots.unary (fields.base d)))
 prove (fields.prefix {x = x} {j} lo hi d) =
     prefix (prove d) lo hi (operator lo hi (x, j, roots.unary d))
 prove (fields.assertion {l = l} {r} {x} {j} {t} {kids} ty d) =

@@ -73,6 +73,9 @@ test('covered rules identify actual contracts', () => {
       ? line.replace(',compiler=OperandAgreement.Meaning', '') : line).join('\n')
     assert.throws(() => inventory(changed), new RegExp('Unlisted grammar clause ' + name + ' compiler'))
   }
+  assert.throws(() => inventory(table.replace('derivation=Links.Chain,compiler=ChainAgreement.Meaning', 'derivation=Links.Chain')), /Unlisted grammar clause parse_left compiler/)
+  assert.throws(() => inventory(table.replace('derivation=Links.Base,compiler=ChainAgreement.Meaning', 'derivation=Links.Base')), /Unlisted grammar clause parse_heritage compiler/)
+  assert.throws(() => inventory(table.replace('derivation=Links.Chain,compiler=ChainAgreement.Target', 'derivation=Links.Chain')), /Unlisted grammar clause parse_chain compiler/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)

@@ -661,3 +661,29 @@ pub parser-expression-parse_chain-returns-clause-target :
 parser-expression-parse_chain-returns-clause-target known = λ _ ctor heritage.
     let d = parser-expression-parse_chain-returns-clause-derivation known in
     chain-fields.constructor (rw ctor at (rw heritage at d.1))
+
+use Rattle.seedbed_typescript.specs.ChainAgreement 256 as schema
+
+pub parser-expression-parse_left-returns-clause-compiler :
+    needs.parser-expression-parse_left-returns-clause-compiler-goal
+parser-expression-parse_left-returns-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_left-returns-clause-fields known ok)
+
+pub parser-expression-parse_heritage-returns-clause-compiler :
+    needs.parser-expression-parse_heritage-returns-clause-compiler-goal
+parser-expression-parse_heritage-returns-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_heritage-returns-clause-fields known ok)
+
+pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-compiler :
+    needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-compiler-goal
+parser-expression-parse_heritage-returns-then-kind-eq234-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields known ok)
+
+pub parser-expression-parse_chain-returns-clause-compiler :
+    needs.parser-expression-parse_chain-returns-clause-compiler-goal
+parser-expression-parse_chain-returns-clause-compiler known = λ ok ctor heritage.
+    schema.constructor {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_chain-returns-clause-target known ok ctor heritage)
