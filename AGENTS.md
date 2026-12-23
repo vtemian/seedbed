@@ -1114,6 +1114,14 @@ Only the rescan under the `jsdocNamepath` goal enters the trace.
 An extended namepath requires an immediate token boundary. Leading trivia
 on the next token or a lexical error there fails this check at the path end.
 
+JSX fragments use the entry context for the opening angle and the child
+goal for the closing `</`. Both read `>` under the tag goal. An opening
+angle can start an element instead, so a missing `>` commits only after
+`</`. In a JSX name the colon is ordinary punctuation. It requires a
+second tag identifier. With no colon, `jsx_attribute_name` retries the
+simple identifier and records only that token. Both parts of a namespaced
+name and plain attributes treat `this` as an identifier.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
