@@ -131,8 +131,9 @@ theorem CursorValue.value {src : Source} {pos : Nat} {out : full.Parser} {x : Va
   · exact ⟨v, HEq.rfl, rel⟩
   · exact atValue.value
 
-def EntryRel (src : Source) (_pos : Nat) :
+def EntryRel (src : Source) (pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
+  | .attribute_entry => CursorValue src pos
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
   | .optional_suffix => AccessValue src
@@ -163,6 +164,7 @@ theorem EntryRel.value {src : Source} {pos : Nat} {owner : Rule} {out : full.Par
     | exact AccessValue.value h
     | exact ChainValue.value h
     | exact ElementValue.value h
+    | exact CursorValue.value h
     | exact result_value h
 
 theorem StagePost.value {src : Source} {pos : Nat} {owner : Rule} {s out : full.Parser} {reply}

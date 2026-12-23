@@ -42,7 +42,7 @@ private theorem quoted_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
     quoted src t q s.log.live ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.attributePairReply (specSource src) ctx q.pos.val
+      (cursorPost src q.pos.val s (Full.attributePairReply (specSource src) ctx q.pos.val
         (expression src ctx q.depth.val) "string" (Full.attributeText (specSource src) ctx
           q.pos.val))) k u ⦄ := by
   unfold quoted Full.attributePairReply
@@ -62,8 +62,17 @@ private theorem quoted_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     all_goals rw [post]; rfl
   | Ok p =>
     obtain ⟨key, _, tr, hit, rel, seen⟩ := post
+    have advance : q.pos.val ≤ p.span.stop.val := by
+      unfold Full.attributeText at hit
+      split at hit
+      · contradiction
+      next item scan =>
+        split at hit
+        · cases hit
+          exact (Initial.scan_valid scan).1.1.bounds.1.trans rel.1.le
+        · contradiction
     rw [hit, rel.1, Full.import_bind_hit]
-    apply WP.spec_mono (colon_spec src s u q ctx p key tr hm hc h h32 ih more
+    apply WP.spec_mono (colon_spec src s u q ctx p key tr hm hc h h32 ih more advance
       ⟨rfl, rel.2⟩ seen)
     rintro ⟨next, out⟩ result
     exact result.tagged _ _ _
@@ -72,7 +81,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (cursorPost src q.pos.val s (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .attribute_entry ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_attribute_entry _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
@@ -96,7 +105,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     obtain ⟨key, _, tr, hit, rel, seen⟩ := post
     rw [hit, rel.1, Full.attributeEntry_named]
     apply WP.spec_mono (colon_spec src s t q ctx p key tr hm hc h h32 ih ext
-      ⟨rfl, rel.2⟩ seen)
+      ((Initial.run_hit_le hit).trans rel.1.le) ⟨rfl, rel.2⟩ seen)
     rintro ⟨next, out⟩ result
     exact result.tagged _ _ _
 

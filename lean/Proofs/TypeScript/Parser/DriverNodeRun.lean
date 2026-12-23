@@ -26,6 +26,7 @@ def nodeLike : rule.NodeRule → Bool
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .AttributeEntry => false
   | k => nodeLike k
 
 theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
