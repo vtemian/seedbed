@@ -109,14 +109,18 @@ impl Index {
         self.entries.iter().map(|entry| entry.id)
     }
 
+    pub(crate) fn position_of(&self, id: NodeId) -> Option<usize> {
+        self.positions.get(position(id.0)).copied().flatten()
+    }
+
     pub(crate) fn entry(&self, id: NodeId) -> Option<&Entry> {
-        let at = (*self.positions.get(position(id.0))?)?;
-        self.entries.get(at)
+        self.entries.get(self.position_of(id)?)
     }
 
     pub(crate) fn children(&self, parent: NodeId) -> impl Iterator<Item = NodeId> + '_ {
-        let place = self.positions.get(position(parent.0)).copied().flatten();
-        let (mut next, end) = place.map_or((0, 0), |at| (at + 1, self.entries[at].end));
+        let (mut next, end) = self
+            .position_of(parent)
+            .map_or((0, 0), |at| (at + 1, self.entries[at].end));
         std::iter::from_fn(move || {
             if next >= end {
                 return None;
