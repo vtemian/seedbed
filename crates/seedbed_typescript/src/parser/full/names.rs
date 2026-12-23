@@ -1,4 +1,4 @@
-use super::{Access, Items, Kind as K, Node, NodeId, Parser};
+use super::{Access, FunctionFields, Items, Kind as K, Node, NodeId, Parser};
 use alloc::vec::Vec;
 
 #[derive(Clone, Copy)]
@@ -266,6 +266,19 @@ fn arrow(t: &Table, kind: &K) -> Status {
     Status::Missing
 }
 
+fn function_status(t: &Table, fields: &FunctionFields, body: Status) -> Status {
+    join(
+        t.optional(fields.name),
+        join(
+            t.optional_items(&fields.types),
+            join(
+                t.items(&fields.parameters),
+                join(t.optional(fields.result), body),
+            ),
+        ),
+    )
+}
+
 fn callable(t: &Table, kind: &K) -> Status {
     if let K::FunctionType {
         type_parameters,
@@ -507,6 +520,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConstructSignature(..)
         | K::GetAccessor(..)
         | K::SetAccessor(..) => signature(t, &n.kind),
+        K::FunctionDeclaration(fields, body) => function_status(t, fields, t.optional(*body)),
+        K::FunctionExpression(_, _, fields, body) => function_status(t, fields, t.child(*body)),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::InterfaceDeclaration(..)
         | K::TypeAliasDeclaration(..)

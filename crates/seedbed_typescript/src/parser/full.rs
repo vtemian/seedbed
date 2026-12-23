@@ -183,6 +183,14 @@ pub enum DeclarationKind {
     AwaitUsing,
 }
 
+pub struct FunctionFields {
+    pub star: Option<Span>,
+    pub name: Option<NodeId>,
+    pub types: Option<Items>,
+    pub parameters: Items,
+    pub result: Option<NodeId>,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -319,6 +327,8 @@ pub enum Kind {
     GetAccessor(NodeId, Option<Items>, Items, Option<NodeId>, Option<NodeId>),
     SetAccessor(NodeId, Option<Items>, Items, Option<NodeId>, Option<NodeId>),
     TypeAliasDeclaration(NodeId, Option<Items>, NodeId),
+    FunctionDeclaration(FunctionFields, Option<NodeId>),
+    FunctionExpression(usize, Option<Span>, FunctionFields, NodeId),
     FunctionType {
         type_parameters: Option<Items>,
         parameters: Items,

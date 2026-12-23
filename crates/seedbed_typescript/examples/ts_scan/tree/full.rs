@@ -1469,6 +1469,53 @@ fn callable_fields(
     }
 }
 
+fn function_token(kind: &str, span: Span, ctx: full::Context) -> String {
+    let flags = flags(ctx, false, None);
+    let Span { start, stop } = span;
+    format!(r#"{{"kind":"{kind}","span":[{start},{stop}],"flags":{flags},"fields":[]}}"#)
+}
+
+fn function_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let mut ctx = node.context;
+    let (label, mods, fields, body) = match &node.kind {
+        full::Kind::FunctionDeclaration(fields, body) => {
+            ("FunctionDeclaration", "null".to_owned(), fields, *body)
+        }
+        full::Kind::FunctionExpression(pos, modifier, fields, body) => {
+            ctx.decorator = false;
+            let mods = if let Some(span) = modifier {
+                let stop = span.stop;
+                let kw = function_token("AsyncKeyword", *span, ctx);
+                format!(r#"{{"span":[{pos},{stop}],"values":[{kw}],"trailingComma":false}}"#)
+            } else {
+                "null".to_owned()
+            };
+            ("FunctionExpression", mods, fields, Some(*body))
+        }
+        _ => return Err(io::Error::other("expected a function")),
+    };
+    let star = match fields.star {
+        Some(span) => function_token("AsteriskToken", span, ctx),
+        None => "null".to_owned(),
+    };
+    let name = optional_node(src, state, fields.name)?;
+    let types = match &fields.types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let params = items_json(src, state, &fields.parameters)?;
+    let result = optional_node(src, state, fields.result)?;
+    let body = optional_node(src, state, body)?;
+    let fields = format!(
+        r#"["modifiers",{mods}],["asteriskToken",{star}],["name",{name}],["typeParameters",{types}],["parameters",{params}],["type",{result}],["body",{body}],["typeArguments",null]"#
+    );
+    Ok((label, fields))
+}
+
 fn arrow_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1942,6 +1989,9 @@ fn node_fields(
         full::Kind::TypeAliasDeclaration(..) | full::Kind::InterfaceDeclaration(..)
         | full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..)
         | full::Kind::HeritageClause(..) => declaration_fields(src, state, &node.kind),
+        full::Kind::FunctionDeclaration(..) | full::Kind::FunctionExpression(..) => {
+            function_fields(src, state, node)
+        }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind),
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind),
         full::Kind::ParenthesizedType(_) | full::Kind::OptionalType(_)
