@@ -207,7 +207,7 @@ mod tests {
     }
 
     #[test]
-    fn test_without_a_question_is_returned_unchanged() {
+    fn condition_without_a_question_is_returned_unchanged() {
         let mut state = Parser::empty(Mode::Ts);
         let src = b"x + y = z";
         let Ok(Value::Node(item)) = probe_incremental(src, &mut state, request(32), CONDITIONAL)
@@ -238,43 +238,46 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn children_share_depth_and_both_delimiters_cut_a_miss() {
-        for first in [true, false] {
-            let src = b"x?y:z";
-            let mut state = Parser::empty(Mode::Ts);
-            let Step::Call(Rule::Node(NodeRule::LogicalOr), test, frame) =
-                enter(src, &mut state, request(7), CONDITIONAL)
-            else {
-                panic!("expected a logical expression")
-            };
-            assert_eq!(test.depth, 6);
-            let value = probe_incremental(src, &mut state, test, NAME);
-            let Step::Call(Rule::Node(NodeRule::AssignmentExpression), yes, frame) =
+    fn check_branch_miss(first: bool) {
+        let src = b"x?y:z";
+        let mut state = Parser::empty(Mode::Ts);
+        let Step::Call(Rule::Node(NodeRule::LogicalOr), test, frame) =
+            enter(src, &mut state, request(7), CONDITIONAL)
+        else {
+            panic!("expected a logical expression")
+        };
+        assert_eq!(test.depth, 6);
+        let value = probe_incremental(src, &mut state, test, NAME);
+        let Step::Call(Rule::Node(NodeRule::AssignmentExpression), yes, frame) =
+            resume(src, &mut state, frame, value)
+        else {
+            panic!("expected the middle arm")
+        };
+        assert_eq!((yes.pos, yes.depth), (2, 6));
+        let (frame, offset) = if first {
+            (frame, 2)
+        } else {
+            let value = probe_incremental(src, &mut state, yes, NAME);
+            let Step::Call(Rule::Node(NodeRule::AssignmentExpression), no, frame) =
                 resume(src, &mut state, frame, value)
             else {
-                panic!("expected the middle arm")
+                panic!("expected the final arm")
             };
-            assert_eq!((yes.pos, yes.depth), (2, 6));
-            let (frame, offset) = if first {
-                (frame, 2)
-            } else {
-                let value = probe_incremental(src, &mut state, yes, NAME);
-                let Step::Call(Rule::Node(NodeRule::AssignmentExpression), no, frame) =
-                    resume(src, &mut state, frame, value)
-                else {
-                    panic!("expected the final arm")
-                };
-                assert_eq!((no.pos, no.depth), (4, 6));
-                (frame, 4)
-            };
-            let miss = Err(StageError::Parse(ParseError::Miss));
-            assert!(matches!(
-                resume(src, &mut state, frame, miss),
-                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset: p })))
-                    if p == offset
-            ));
-        }
+            assert_eq!((no.pos, no.depth), (4, 6));
+            (frame, 4)
+        };
+        let miss = Err(StageError::Parse(ParseError::Miss));
+        assert!(matches!(
+            resume(src, &mut state, frame, miss),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset: p })))
+                if p == offset
+        ));
+    }
+
+    #[test]
+    fn children_share_depth_and_both_delimiters_cut_a_miss() {
+        check_branch_miss(true);
+        check_branch_miss(false);
     }
 
     #[test]
