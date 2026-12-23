@@ -1283,6 +1283,24 @@ fn accessor_fields(
     Ok((label, fields))
 }
 
+fn alias_fields(
+    src: &[u8],
+    state: &full::Parser,
+    ident: full::NodeId,
+    types: Option<&full::Items>,
+    body: full::NodeId,
+) -> io::Result<(&'static str, String)> {
+    let name = node_by_id(src, state, ident)?;
+    let types = match types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let ty = node_by_id(src, state, body)?;
+    let fields =
+        format!(r#"["modifiers",null],["name",{name}],["typeParameters",{types}],["type",{ty}]"#);
+    Ok(("TypeAliasDeclaration", fields))
+}
+
 fn callable_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1574,6 +1592,9 @@ fn node_fields(
         full::Kind::CallSignature(..) | full::Kind::ConstructSignature(..) => {
             anonymous_signature_fields(src, state, &node.kind)?
         }
+        full::Kind::TypeAliasDeclaration(id, ref types, body) => {
+            alias_fields(src, state, id, types.as_ref(), body)?
+        }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::ParenthesizedType(_)
@@ -1703,6 +1724,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "mapped_type" => NodeRule::MappedType,
         "mapped_type_parameter" => NodeRule::MappedTypeParameter,
         "remap" => NodeRule::Remap,
+        "type_alias_declaration" => NodeRule::TypeAliasDeclaration,
         "type_alias_body" => NodeRule::TypeAliasBody,
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
@@ -2023,6 +2045,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ImportType
                 | NodeRule::TypePredicate
                 | NodeRule::AssertsPredicate
+                | NodeRule::TypeAliasDeclaration
                 | NodeRule::TypeAliasBody
                 | NodeRule::FunctionType
                 | NodeRule::TypeOperator

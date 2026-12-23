@@ -425,6 +425,11 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .SetAccessor key types parameters ty body =>
       (resolveAccessor src t key types parameters ty body).map fun fields =>
         .mk span .setAccessor fields flags
+    | .TypeAliasDeclaration ident params body =>
+      (resolve t ident).bind fun key =>
+        (resolveOptionalItems src t params).bind fun types =>
+          (resolve t body).map fun ty => .mk span .typeAliasDeclaration
+            (.optionalMany none (.child key (.optionalMany types (.child ty .nil)))) flags
     | .FunctionType typeParameters parameters result =>
       (resolveFunctionType src t typeParameters parameters result).map fun fields =>
         .mk span .functionType fields flags

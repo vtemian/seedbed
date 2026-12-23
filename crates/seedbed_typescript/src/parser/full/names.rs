@@ -464,6 +464,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConstructSignature(..)
         | K::GetAccessor(..)
         | K::SetAccessor(..) => signature(t, &n.kind),
+        K::TypeAliasDeclaration(ident, types, body) => join(
+            t.child(*ident),
+            join(t.optional_items(types), t.child(*body)),
+        ),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
         | K::Parameter { .. }

@@ -277,6 +277,7 @@ pub enum Kind {
     ConstructSignature(Option<Items>, Items, Option<NodeId>),
     GetAccessor(NodeId, Option<Items>, Items, Option<NodeId>, Option<NodeId>),
     SetAccessor(NodeId, Option<Items>, Items, Option<NodeId>, Option<NodeId>),
+    TypeAliasDeclaration(NodeId, Option<Items>, NodeId),
     FunctionType {
         type_parameters: Option<Items>,
         parameters: Items,

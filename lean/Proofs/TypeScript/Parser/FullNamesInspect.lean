@@ -148,6 +148,14 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child hk).combine
         ((h.optionalItems ht).combine ((h.items hp).combine ((h.optional hr).combine (h.optional hb))))
+    case TypeAliasDeclaration =>
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using!
+        (h.child hi).combine ((h.optionalItems hp).combine (h.child hb))
     case FunctionType =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.functionType hf
