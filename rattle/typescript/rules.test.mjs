@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -341,6 +341,33 @@ test('primary tokens follow rescans, guarded branches and fallthrough', () => {
   const source = fn.getText().replace('reScanSlashToken()', 'scan()')
   const changed = ts.createSourceFile('primary.js', source, ts.ScriptTarget.Latest, true)
   assert.throws(() => primaryCases(changed.statements[0]), /primary guard/)
+})
+
+test('compiler list stops include EOF, fallthrough, inverted tests and lookahead', () => {
+  const parser = parserFunctions()
+  const cases = listCases(parser)
+  const k = ts.SyntaxKind
+  assert.equal(cases.size, 26)
+  assert.deepEqual(cases.get('SourceElements'), { id: 0, tokens: [k.EndOfFileToken] })
+  assert.deepEqual(cases.get('SwitchClauses'), {
+    id: 2, tokens: [k.EndOfFileToken, k.CloseBraceToken], starts: [k.CaseKeyword, k.DefaultKeyword]
+  })
+  assert.deepEqual(cases.get('SwitchClauseStatements').tokens, [1, 20, 84, 90])
+  assert.deepEqual(cases.get('TupleElementTypes').tokens, cases.get('ArrayBindingElements').tokens)
+  assert.deepEqual(cases.get('VariableDeclarations'), { id: 8, tokens: [1, 20, 27, 39, 103, 165], line: true })
+  assert.deepEqual(cases.get('JsxChildren'), { id: 14, tokens: [1], pair: [30, 44] })
+  assert.deepEqual(cases.get('TypeArguments'), { id: 20, tokens: [1], except: k.CommaToken })
+  const replace = (key, before, after) => {
+    const source = parser.get(key).getText().replace(before, after)
+    assert.notEqual(source, parser.get(key).getText())
+    const fn = ts.createSourceFile('changed.js', source, ts.ScriptTarget.Latest, true).statements[0]
+    return new Map(parser).set(key, fn)
+  }
+  const changed = replace('isListTerminator', ' || token() === 90 /* DefaultKeyword */', '')
+  assert.deepEqual(listCases(changed).get('SwitchClauseStatements').tokens, [1, 20, 84])
+  assert.throws(() => listCases(replace('isListTerminator', '!== 28', '=== 28')), /list token comparison/)
+  assert.throws(() => listCases(replace('canParseSemicolon', 'hasPrecedingLineBreak', 'unknown')), /line break/)
+  assert.throws(() => listCases(replace('isListElement2', 'case 26 /* Count */', 'case 27 /* Count */')), /Incomplete parsing contexts/)
 })
 
 test('statement dispatch follows compiler cases, arguments and fallthrough', () => {

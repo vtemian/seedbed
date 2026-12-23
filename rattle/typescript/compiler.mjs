@@ -173,6 +173,107 @@ function tokenSwitch(node, dispatch = 'token()', fallback = true) {
   return arms
 }
 
+function contextNames(dispatch) {
+  const names = new Map()
+  for (const clause of dispatch.caseBlock.clauses) {
+    if (ts.isDefaultClause(clause)) continue
+    const name = /^\s*\/\* (\w+) \*\/\s*:$/.exec(
+      clause.getSourceFile().text.slice(clause.expression.end, clause.statements.pos))?.[1]
+    const id = Number(clause.expression.text)
+    if (!name || names.has(id)) throw Error('Expected named parsing context ' + id)
+    names.set(id, name)
+  }
+  return names
+}
+
+function singleReturn(body) {
+  if (body.length !== 1 || !ts.isReturnStatement(body[0])) throw Error('Expected list predicate return')
+  return body[0].expression
+}
+
+function testToken(node, lhs = 'token()', op = ts.SyntaxKind.EqualsEqualsEqualsToken) {
+  if (!ts.isBinaryExpression(node) || node.left.getText() !== lhs ||
+      node.operatorToken.kind !== op || !ts.isNumericLiteral(node.right) ||
+      Number(node.right.text) > ts.SyntaxKind.LastToken) throw Error('Expected list token comparison')
+  return Number(node.right.text)
+}
+
+function tokenAlternatives(node, lhs) {
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+    return [...tokenAlternatives(node.left, lhs), ...tokenAlternatives(node.right, lhs)]
+  }
+  return [testToken(node, lhs)]
+}
+
+function trueGuard(stmt) {
+  if (!ts.isIfStatement(stmt) || stmt.elseStatement || !ts.isBlock(stmt.thenStatement) ||
+      singleReturn(stmt.thenStatement.statements).kind !== ts.SyntaxKind.TrueKeyword) {
+    throw Error('Expected list guard returning true')
+  }
+  return stmt.expression
+}
+
+function variableStop(parser) {
+  const [semi, keyword, arrow, fallback, ...extra] = parser.get('isVariableDeclaratorListTerminator').body.statements
+  const [explicit, implicit, ...other] = parser.get('canParseSemicolon').body.statements
+  if (extra.length || other.length || trueGuard(semi).getText() !== 'canParseSemicolon()' ||
+      trueGuard(keyword).getText() !== 'isInOrOfKeyword(token())' ||
+      singleReturn([fallback]).kind !== ts.SyntaxKind.FalseKeyword) throw Error('Unexpected declarator stop')
+  const test = singleReturn([implicit])
+  if (!ts.isBinaryExpression(test) || test.operatorToken.kind !== ts.SyntaxKind.BarBarToken ||
+      test.right.getText() !== 'scanner2.hasPrecedingLineBreak()') throw Error('Missing line break condition')
+  const words = singleReturn(parser.get('isInOrOfKeyword').body.statements)
+  return [testToken(trueGuard(explicit)), ...tokenAlternatives(test.left),
+    ...tokenAlternatives(words, 't'), testToken(trueGuard(arrow))]
+}
+
+function stopTest(parser, name, test) {
+  if (name === 'VariableDeclarations') {
+    if (test.getText() !== 'isVariableDeclaratorListTerminator()') throw Error('Expected variable list test')
+    return { tokens: variableStop(parser), line: true }
+  }
+  if (name === 'JsxChildren') {
+    if (!ts.isBinaryExpression(test) || test.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken ||
+        test.right.getText() !== 'lookAhead(nextTokenIsSlash)') throw Error('Expected JSX lookahead')
+    const slash = singleReturn(parser.get('nextTokenIsSlash').body.statements)
+    return { tokens: [], pair: [testToken(test.left), testToken(slash, 'nextToken()')] }
+  }
+  if (name === 'TypeArguments') {
+    return { tokens: [], except: testToken(test, 'token()', ts.SyntaxKind.ExclamationEqualsEqualsToken) }
+  }
+  if (test.kind === ts.SyntaxKind.FalseKeyword) return { tokens: [] }
+  return { tokens: tokenAlternatives(test) }
+}
+
+export function listCases(parser) {
+  const [cached, reuse, starts, ...other] = parser.get('isListElement2').body.statements
+  if (cached.getText() !== 'const node = currentNode(parsingContext2);' ||
+      trueGuard(reuse).getText() !== 'node' || other.length) throw Error('Unexpected element context')
+  const startArms = tokenSwitch(starts, 'parsingContext2')
+  const names = contextNames(starts)
+  const count = names.size - 1
+  if (names.get(count) !== 'Count' || count !== 26) throw Error('Incomplete parsing contexts')
+  const [first, stops, ...extra] = parser.get('isListTerminator').body.statements
+  const eof = testToken(trueGuard(first))
+  if (extra.length || eof !== ts.SyntaxKind.EndOfFileToken) throw Error('Expected list EOF guard')
+  const stopArms = tokenSwitch(stops, 'kind')
+  for (const [id, name] of contextNames(stops)) {
+    if (names.get(id) !== name || id === count) throw Error('Inconsistent list context ' + name)
+  }
+  if (singleReturn(stopArms.get(null)).kind !== ts.SyntaxKind.FalseKeyword) throw Error('Unexpected list default')
+  const cases = new Map()
+  for (let id = 0; id < count; id++) {
+    const name = names.get(id)
+    if (!name || cases.has(name)) throw Error('Invalid list context ' + id)
+    const stop = stopTest(parser, name, singleReturn(stopArms.get(id) ?? stopArms.get(null)))
+    const tokens = [...new Set([eof, ...stop.tokens])].sort((a, b) => a - b)
+    const entry = { id, ...stop, tokens }
+    if (name === 'SwitchClauses') entry.starts = tokenAlternatives(singleReturn(startArms.get(id)))
+    cases.set(name, entry)
+  }
+  return cases
+}
+
 function typeRoots(token, action) {
   const k = ts.SyntaxKind
   if (ts.isBlock(action)) {
