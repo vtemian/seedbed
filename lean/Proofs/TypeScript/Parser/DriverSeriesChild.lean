@@ -6,26 +6,26 @@ namespace seedbed_typescript.parser.driver.type_series
 open Spec.TypeScript
 
 variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
-  {depth : Nat} {pos : Usize} {done : NReply → NReply}
+  {depth start : Nat} {pos : Usize} {done : NReply → NReply}
 
-theorem Ready.launch (h : Ready src s t head ctx depth pos done) (k : rule.NodeRule)
-    (phase : Phase) (plain : plainNode k = true) (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
+theorem Ready.launch (h : Ready src s t head ctx depth start pos done) (k : rule.NodeRule)
+    (phase : Phase) (plain : nodeLike k = true) (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
     (result : NReply → NReply) (error : ∀ why, why ≠ .miss → result (.fail why) = .fail why)
     (miss : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens →
-      retry src u head phase ⦃ next out => Goal src s depth (done (result (.fail .miss))) next out ⦄)
-    (hit : ∀ (u : full.Parser) (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation),
-      full.Extends t u → full.NodeRel (specSource src) u item v item.span.stop.val →
-      pos.val ≤ item.span.stop.val →
+      retry src u head phase ⦃ next out => Goal src s depth start (done (result (.fail .miss))) next out ⦄)
+    (hit : ∀ (u : full.Parser) (item : cursor.Read) (v : Full.Node) (tr : Initial.Derivation),
+      full.Extends t u → item.Valid (specSource src) pos.val u v item.stop.val →
+      pos.val ≤ item.stop.val →
       u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
       accept src u head phase item ⦃ next out =>
-        Goal src s depth (done (result (.hit v item.span.stop.val tr))) next out ⦄) :
-    Goal src s depth (done (result (nodeRun (specSource src) depth k ctx pos.val)))
+        Goal src s depth start (done (result (.hit v item.stop.val tr))) next out ⦄) :
+    Goal src s depth start (done (result (nodeRun (specSource src) depth k ctx pos.val)))
       (ask head pos k phase) t := by
   have ih : Children src (child head pos).depth.val := h.level.symm ▸ h.children
   apply Delivers.call (Nat.lt_succ_of_le h.level.le)
-    (ih.node (q := child head pos) k plain h.mode h.context h.ext.2.1)
+    (ih.cursorNode (q := child head pos) k plain h.mode h.context h.ext.2.1)
   intro answer u post
-  change dispatch.StagePost (NodeValue (specSource src)) t answer u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t answer u
     (nodeRun (specSource src) head.list.depth.val k ctx pos.val) at post
   rw [h.level] at post
   obtain ⟨more, reply⟩ := post
@@ -36,7 +36,7 @@ theorem Ready.launch (h : Ready src s t head ctx depth pos done) (k : rule.NodeR
     cases err with
     | Pending target =>
       simp only [resume, h.saved]
-      apply pending_spec h.valid grow
+      apply cursor_pending_spec h.valid grow
       rw [reply.2, error _ (by simp), h.failure]
     | Parse e =>
       cases e
@@ -50,14 +50,17 @@ theorem Ready.launch (h : Ready src s t head ctx depth pos done) (k : rule.NodeR
       case TooLarge => exact reply
       all_goals rw [reply, error _ (by simp), h.failure]; rfl
   | Ok x =>
-    obtain ⟨v, _, tr, answer, ⟨item, rfl, rel⟩, seen⟩ := reply
+    obtain ⟨v, _, tr, answer, ok, seen⟩ := reply
     have progress := nodeProgress k strict h.bound answer
-    rw [rel.1] at progress
-    rw [answer, rel.1]
-    exact hit u item v tr more ⟨rfl, rel.2⟩ progress.1.le seen
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec ok progress.1.le
+    rw [valid.end_eq] at progress
+    rw [answer, valid.end_eq]
+    simp only [resume, unpacked, Std.bind_ok]
+    exact hit u item v tr more ⟨rfl, valid.node_rel, valid.lo, valid.gap, valid.bound⟩
+      progress.1.le seen
 
-theorem Ready.member_spec (h : Ready src s t head ctx depth pos done) :
-    Goal src s depth (done (Initial.cutReply pos.val
+theorem Ready.member_spec (h : Ready src s t head ctx depth start pos done) :
+    Goal src s depth start (done (Initial.cutReply pos.val
       (head.level.spec.read (calls src depth) ctx pos.val)))
       (ask head pos head.level.child (.Member pos)) t := by
   rw [read_eq]

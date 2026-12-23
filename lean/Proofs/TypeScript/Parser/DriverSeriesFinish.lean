@@ -27,36 +27,38 @@ private theorem wrap_spec (src : Source) (s : full.Parser) (level : Level) (xs :
   cases level <;> simp only [wrap, Std.bind_ok] <;> exact proof
 
 theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
-    (depth start : Nat) (prior : List Full.Node) (item : full.Parsed) (v : Full.Node)
+    (depth start : Nat) (prior : List Full.Node) (item : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (wide : U32.max < Usize.max)
     (hc : head.list.context = full.project ctx) (ext : full.Extends s t)
     (valid : head.list.Valid (specSource src) t
       ⟨⟨start, head.list.items.span.stop.val⟩, prior, false⟩)
-    (lo : ∀ a, head.start = some a → a.val ≤ item.span.stop.val)
-    (rel : full.NodeRel (specSource src) t item v item.span.stop.val)
-    (lt : head.list.items.span.stop.val < item.span.stop.val)
+    (lo : ∀ a, head.start = some a → a.val ≤ item.stop.val)
+    (rel : item.Valid (specSource src) start t v item.stop.val)
+    (lt : head.list.items.span.stop.val < item.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    finish t head item ⦃ next u => Goal src s depth (Initial.prependReply first
-      (.hit (head.level.spec.complete ctx start (head.start.map (·.val)) prior v item.span.stop.val)
-        item.span.stop.val {})) next u ⦄ := by
-  have hi := rel.2.2.bounds.2
-  rw [rel.2.1] at hi
+    finish t head item ⦃ next u => Goal src s depth start (Initial.prependReply first
+      (.hit (head.level.spec.complete ctx start (head.start.map (·.val)) prior v item.stop.val)
+        item.stop.val {})) next u ⦄ := by
+  have hi := rel.bound
   cases anchor : head.start with
   | none =>
-    simp only [finish, anchor, WP.spec_ok]
+    simp only [finish, anchor]
+    apply WP.spec_bind rel.done_spec
+    rintro next ⟨x, rfl, result⟩
+    rw [WP.spec_ok]
     apply Delivers.done
-    refine ⟨ext, v, _, first.append {}, rfl, ⟨item, rfl, rel⟩, ?_⟩
+    refine ⟨ext, v, _, first.append {}, rfl, result, ?_⟩
     simp [ht, Initial.Derivation.append]
   | some left =>
     simp only [finish, anchor]
-    step with list.append_spec src t head.list item item.span.stop false valid rel.2.2 lt hi
+    step with list.append_spec src t head.list item.node item.stop false valid rel.node_rel.2.2 lt hi
       as ⟨xs, _, _, _, context, _, ok⟩
-    apply WP.spec_mono (wrap_spec (specSource src) t head.level xs ctx left item.span.stop
+    apply WP.spec_mono (wrap_spec (specSource src) t head.level xs ctx left item.stop
       start (prior ++ [v]) ext.2.1 wide (context.trans hc) (lo left anchor) hi ok)
     rintro ⟨next, u⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
     · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
     apply Delivers.done
-    refine ⟨ext.trans grow, _, _, first.append {}, rfl, ⟨p, rfl, built⟩, ?_⟩
+    refine ⟨ext.trans grow, _, _, first.append {}, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
     simp [same, ht, Initial.Derivation.append]
 
 end seedbed_typescript.parser.driver.type_series

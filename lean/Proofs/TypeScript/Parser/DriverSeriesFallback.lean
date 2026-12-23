@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.type_series
 open Spec.TypeScript
 
 variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
-  {depth : Nat} {pos : Usize} {done : NReply → NReply}
+  {depth start : Nat} {pos : Usize} {done : NReply → NReply}
 
 abbrev alternative (src : Slice U8) (head : Head) (ctx : Initial.Context) (depth : Nat)
     (pos : Usize) : NReply :=
   Full.constituentReply (specSource src) ctx pos.val head.level.spec
     (head.level.spec.read (calls src depth) ctx pos.val)
 
-theorem Ready.fallback_spec (h : Ready src s t head ctx depth pos done) :
-    fallback src t head pos ⦃ next u => Goal src s depth (done (Initial.cutReply pos.val
+theorem Ready.fallback_spec (h : Ready src s t head ctx depth start pos done) :
+    fallback src t head pos ⦃ next u => Goal src s depth start (done (Initial.cutReply pos.val
       (alternative src head ctx depth pos))) next u ⦄ := by
   have probe : head.list.context.type_probe = ctx.flags.typeProbe := by rw [h.context]; rfl
   unfold fallback alternative Full.constituentReply
@@ -48,7 +48,8 @@ theorem Ready.fallback_spec (h : Ready src s t head ctx depth pos done) :
         · erw [WP.spec_ok]
           exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
         have stop : pos.val = p.span.stop.val := built.1
-        have next := h.next u p (Full.Node.missingType ctx pos.val) {} more ⟨rfl, built.2⟩
+        have next := h.next u ⟨p, p.span.stop⟩ (Full.Node.missingType ctx pos.val) {} more
+          (cursor.Read.Valid.node ⟨rfl, built.2⟩ stop.le)
           stop.le (by simp [same])
         rw [← stop] at next
         exact next
@@ -56,14 +57,14 @@ theorem Ready.fallback_spec (h : Ready src s t head ctx depth pos done) :
 def tryCallable (ctx : Initial.Context) (pos : Nat) (other value : NReply) : NReply :=
   Initial.cutReply pos (Initial.choiceReply (Full.TypeSeries.checked ctx pos value) other)
 
-theorem Ready.callable (h : Ready src s t head ctx depth pos done)
-    (k : rule.NodeRule) (phase : Phase) (plain : plainNode k = true)
+theorem Ready.callable (h : Ready src s t head ctx depth start pos done)
+    (k : rule.NodeRule) (phase : Phase) (plain : nodeLike k = true)
     (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
     (shape : phase = .Function pos ∨ phase = .Constructor pos) (other : NReply)
-    (miss : ∀ u, Ready src s u head ctx depth pos done →
-      retry src u head phase ⦃ next out => Goal src s depth
+    (miss : ∀ u, Ready src s u head ctx depth start pos done →
+      retry src u head phase ⦃ next out => Goal src s depth start
         (done (Initial.cutReply pos.val other)) next out ⦄) :
-    Goal src s depth (done (tryCallable ctx pos.val other
+    Goal src s depth start (done (tryCallable ctx pos.val other
       (nodeRun (specSource src) depth k ctx pos.val))) (ask head pos k phase) t := by
   apply h.launch k phase plain strict (tryCallable ctx pos.val other)
   · intro why ne
