@@ -54,13 +54,13 @@ def Tail.node (tail : Tail) (result : full.Parsed) : full.Node :=
 
 theorem publish_result_eq (state : full.Parser) (input : Tail) (result : full.Parsed) :
     publish_result state input result = publish state (input.node result) := by
-  cases h : input.head.origin <;> simp only [publish_result, Tail.node, h] <;> rfl
+  cases h : input.head.origin <;> simp only [publish_result, Tail.node, h, Std.bind_ok] <;> rfl
 
 theorem Tail.Valid.span (h : Tail.Valid src s ctx tail origin types ps)
     (rel : full.NodeRel src s p v p.span.stop.val) :
     (origin.build ctx tail.head.lead.q.pos.val types ps v).span = specSpan (tail.node p).span := by
   have start := h.start
-  change _ = ⟨tail.head.start.val, p.span.stop.val⟩
+  change _ = (⟨tail.head.start.val, p.span.stop.val⟩ : Span)
   rw [start]
   cases origin <;> simp only [Full.CallableOrigin.build, Full.Node.functionType,
     Full.Node.constructorType, firstByte, rel.2.1] <;> rfl

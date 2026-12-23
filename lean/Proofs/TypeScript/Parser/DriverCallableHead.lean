@@ -73,6 +73,7 @@ private theorem Head.Valid.aligned_eq (h : head.Valid src s ctx origin types cur
   cases hk : head.origin <;> rw [hk] at site <;> cases origin
   case Function.function =>
     simp only [Head.aligned, hk, typePresence h.typeParameters, Full.CallableOrigin.afterPrefix]
+    rfl
   case Constructor.construct =>
     simp only [Head.aligned, hk, Full.CallableOrigin.afterPrefix, ↓reduceIte]
   all_goals exact False.elim site
@@ -102,6 +103,7 @@ theorem after_parameters_ok (src : Slice U8) (s : full.Parser) (head : Head)
       result src s ⟨head.aligned span, items⟩ span.stop := by
   cases head with
   | mk lead site start anchor values =>
-    cases site <;> cases values <;> rfl
+    cases site <;> cases values <;>
+      simp [after_parameters, Head.aligned, core.option.Option.is_none]
 
 end seedbed_typescript.parser.driver.callable

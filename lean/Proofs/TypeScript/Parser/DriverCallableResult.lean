@@ -25,7 +25,7 @@ private theorem Returning.push (h : Returning src s t tail ctx origin types ps c
       (first.append {tokens := [specToken x]}) x.span.stop := by
   have bounds := (Initial.scan_valid (t := specToken x) hs).1.1.bounds
   exact ⟨h.mode, h.log, h.width, h.children, h.saved, h.ext.trans (full.Extends.append_log hv ht),
-    h.valid, h.anchor, h.lo.trans bounds.1, bounds.2,
+    h.valid.grow (List.prefix_refl _), h.anchor, h.lo.trans bounds.1, bounds.2,
     by simp [ht, h.tokens, Initial.Derivation.append]⟩
 
 theorem result_spec (h : Returning src s t tail ctx origin types ps cursor first pos) :

@@ -63,7 +63,7 @@ theorem Returning.probe_operand_spec (h : Returning src s t tail ctx origin type
       apply WP.spec_bind (annotation.missing_spec (specSource src) t child
         (ctx.enter .signatureReturn) rfl h.ext.2.1 h.width h.hi)
       rintro ⟨next, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
-      · simp only [WP.spec_ok]
+      · erw [WP.spec_ok]
         exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
       have stop : pos.val = p.span.stop.val := built.1
       have final := h.publish anchor p (Full.Node.missingType (ctx.enter .signatureReturn) pos.val)
