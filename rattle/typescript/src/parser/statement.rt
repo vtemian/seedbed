@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
 ghost { use Rattle.seedbed_typescript.specs.LoopAction as loopAction };
 ghost { use Rattle.seedbed_typescript.specs.VariableFields as variable_fields };
 ghost { use Rattle.seedbed_typescript.specs.VariableListFields as variable_lists };
@@ -771,6 +772,7 @@ fn parse_module_specifier(p: &mut Parser) -> Step
 #[total]
 fn parse_module_source(p: &mut Parser) -> Step
     ensures derivation { links.ModuleSource p.old p.new result }
+    ensures fields { result ≡ Ok tt → source_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

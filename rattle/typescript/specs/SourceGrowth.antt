@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.Goals use seq, operand
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, Across, All, identity, compose
 use Rattle.seedbed_typescript.specs.SourceRules as s
 
-key : (cap : ℕ) (p q : Parser) → s.AttributeKey cap p q → Grows p q
+pub key : (cap : ℕ) (p q : Parser) → s.AttributeKey cap p q → Grows p q
 key cap p q d =
     let name : Grows p d.0 = elim d.2 [
       | inl h ↦ emit {a = p} {b = d.0} {k = 11} h.1
@@ -20,7 +20,7 @@ delimiter : (cap : ℕ) (more : Bool) (x b : Parser) → s.Delimiter cap x more 
 delimiter _ _ x b (inl d) = skip x b d.2
 delimiter _ _ _ _ (inr d) = rw d.2 identity
 
-prefix : {cap : ℕ} {a : Parser} {more : Bool} {b : Parser} → (d : s.Prefix cap a more b) →
+pub prefix : {cap : ℕ} {a : Parser} {more : Bool} {b : Parser} → (d : s.Prefix cap a more b) →
     All (s.AttributeSteps cap d) → Grows a b
 prefix {a = a} {b = b} (s.first token) _ = skip a b token.1
 prefix {cap} {more = more} {b} (s.append {p} {q} {x} pre d _) next =
