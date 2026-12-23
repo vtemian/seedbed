@@ -1203,8 +1203,9 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::Decorator
                 | NodeRule::DecoratorExpression
                 | NodeRule::Statement
-        ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList)
-            | Rule::Chain(ChainRule::OptionalChain)
+        ) | Rule::Items(
+            ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList
+        ) | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(Arguments | TypeArguments | TypeArgumentsInExpression)
     )
 }

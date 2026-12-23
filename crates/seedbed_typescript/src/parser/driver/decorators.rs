@@ -82,7 +82,10 @@ mod tests {
         }
         assert_eq!(state.log.checkpoint(), 6);
         for index in [0, 2] {
-            assert!(matches!(state.log.token(index).unwrap().kind, TokenKind::At));
+            assert!(matches!(
+                state.log.token(index).unwrap().kind,
+                TokenKind::At
+            ));
         }
         assert_eq!(state.log.token(5).unwrap().span.stop, 14);
     }

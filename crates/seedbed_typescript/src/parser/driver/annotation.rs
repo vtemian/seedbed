@@ -92,7 +92,16 @@ mod tests {
 
     #[test]
     fn probe_holes_are_empty_and_leave_the_boundary_for_the_caller() {
-        for text in [" :>", " : /*t*/ >>=", " :,", " :)", " :]", " ::", " :=", " :=>"] {
+        for text in [
+            " :>",
+            " : /*t*/ >>=",
+            " :,",
+            " :)",
+            " :]",
+            " ::",
+            " :=",
+            " :=>",
+        ] {
             let mut state = Parser::empty(Mode::Tsx);
             let Ok(Value::Node(ty)) =
                 probe_incremental(text.as_bytes(), &mut state, request(1, true), ANNOTATION)

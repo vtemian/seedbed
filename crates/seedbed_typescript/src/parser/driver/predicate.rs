@@ -59,11 +59,16 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 1);
         let miss = Err(StageError::Parse(ParseError::Miss));
         if predicate {
-            assert!(matches!(target, Rule::Node(NodeRule::TypePredicate)), "{text}");
+            assert!(
+                matches!(target, Rule::Node(NodeRule::TypePredicate)),
+                "{text}"
+            );
             assert!(matches!(frame, Frame::Cut(1, 1)));
             assert!(matches!(
                 resume(src, &mut state, frame, miss),
-                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset: 1 })))
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                    offset: 1
+                })))
             ));
         } else {
             assert!(matches!(target, Rule::Node(NodeRule::Type)), "{text}");
@@ -77,7 +82,12 @@ mod tests {
 
     #[test]
     fn only_a_reference_and_same_line_is_commit_to_a_predicate() {
-        for text in ["p x is T", "p π /*a*/ is", "p asserts is T", r"p x \u0069s T"] {
+        for text in [
+            "p x is T",
+            "p π /*a*/ is",
+            "p asserts is T",
+            r"p x \u0069s T",
+        ] {
             check(text, Mode::Tsx, Context::root(), true);
         }
         for text in [

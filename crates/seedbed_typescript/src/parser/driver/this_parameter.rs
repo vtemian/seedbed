@@ -33,7 +33,11 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     if let Err(e) = state.log.push(kw) {
         return failed(e);
     }
-    Step::Call(Rule::Node(NodeRule::Annotation), child, Frame::ThisType(head))
+    Step::Call(
+        Rule::Node(NodeRule::Annotation),
+        child,
+        Frame::ThisType(head),
+    )
 }
 
 pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
@@ -97,7 +101,10 @@ mod tests {
                 matches!(node.kind, Kind::ThisParameter { name_stop, ty: None } if name_stop == stop)
             );
             assert_eq!(state.log.checkpoint(), 1);
-            assert!(matches!(state.log.token(0).unwrap().kind, TokenKind::KwThis));
+            assert!(matches!(
+                state.log.token(0).unwrap().kind,
+                TokenKind::KwThis
+            ));
         }
     }
 

@@ -136,7 +136,9 @@ mod tests {
                 let error = StageError::Parse(ParseError::Miss);
                 assert!(matches!(
                     resume(src, &mut state, frame, Err(error)),
-                    Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset: 4 })))
+                    Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                        offset: 4
+                    })))
                 ));
                 assert_eq!(state.log.checkpoint(), 2);
                 assert!(matches!(state.log.token(1).unwrap().kind, TokenKind::Arrow));

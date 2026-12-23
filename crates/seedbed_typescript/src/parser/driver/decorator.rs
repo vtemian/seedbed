@@ -66,7 +66,9 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
                 kind: Kind::Decorator(child.id),
             },
         ),
-        Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, head.marker.stop),
+        Err(StageError::Parse(ParseError::Miss)) => {
+            missing_expression(src, state, head.marker.stop)
+        }
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         other => Step::Done(other),
     }
