@@ -62,7 +62,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           exact close_delivers (first := first) mode' hc h32 grow (valid.grow more)
             (by rw [reply.1]; exact ht)
         all_goals
-          simp only [resume, after_property, Std.bind_ok, WP.spec_ok]
+          simp only [resume, after_property, WP.spec_ok]
           apply Delivers.done
           refine ⟨grow, ?_⟩
         case TooLarge => exact reply
@@ -74,9 +74,9 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
         ⟨rfl, span, means⟩
       rw [hit]
       simp only [resume, after_property, separator]
-      apply WP.spec_bind (list.comma_spec src u head item ctx mode' grow.2.1
-        (valid.grow more) rel (cursor ▸ step.1))
-      rintro ⟨result, out⟩ ⟨advanced, post⟩
+      step with list.comma_spec src u head item ctx mode' grow.2.1
+        (valid.grow more) rel (cursor ▸ step.1) as ⟨result, out, answer⟩
+      obtain ⟨advanced, post⟩ := answer
       have ext' := grow.trans advanced
       cases result with
       | Err e =>
