@@ -63,6 +63,8 @@ enum Frame {
     Retry(Request, Next),
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
+    ConstructorMember(constructor::Head),
+    ConstructorArguments(constructor::Head, Parsed),
     ArrayBinding(list::Head),
     ArrayElements(list::Head),
     ArrayLiteral(array::Literal),
@@ -120,6 +122,11 @@ enum Step {
 
 fn failed(error: ParseError) -> Step {
     Step::Done(Err(StageError::Parse(error)))
+}
+
+fn pending(state: &mut Parser, saved: usize, target: Rule) -> Step {
+    state.log.rewind(saved);
+    Step::Done(Err(StageError::Pending(target)))
 }
 
 fn publish(state: &mut Parser, node: Node) -> Step {
@@ -405,6 +412,10 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
         Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
+        Frame::ConstructorMember(head) => constructor::after_member(src, state, head, reply),
+        Frame::ConstructorArguments(head, ctor) => {
+            constructor::after_arguments(state, head, ctor, reply)
+        }
         Frame::ArrayBinding(head) => {
             array_binding::after_element(src, state, head, reply, Owner::Binding)
         }
