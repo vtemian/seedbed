@@ -641,6 +641,7 @@ pub mod ReferenceAgreement
 pub mod TupleAgreement
 pub mod ParameterAgreement
 pub mod SignatureRows
+pub mod BindingRows
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement
