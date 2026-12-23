@@ -32,8 +32,10 @@ pub(crate) fn roots(config: &Config) -> impl Iterator<Item = (&str, Role)> {
         .flat_map(|(roots, role)| roots.iter().map(move |root| (root.as_str(), role)))
 }
 
-pub(crate) fn contains(root: &str, path: &str) -> bool {
+#[must_use]
+pub fn contains(root: &str, path: &str) -> bool {
     root == "."
+        || root.is_empty()
         || path
             .strip_prefix(root)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))

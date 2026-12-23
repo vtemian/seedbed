@@ -149,6 +149,7 @@ pub(crate) fn timings(analysis: &Analysis, total: Duration) -> String {
         ("discover", analysis.discover, "wall"),
         ("read", timings.read, summed.as_str()),
         ("parse", timings.parse, &summed),
+        ("analyse", timings.analyse, &summed),
         ("rules", timings.rules, &summed),
         ("total", total, "wall"),
     ];

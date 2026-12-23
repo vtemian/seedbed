@@ -4,6 +4,7 @@ use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::process;
 
+use seedbed_project::read_text;
 use seedbed_rules::{Check, Diagnostic, Report, Rule};
 
 use crate::failure::Failure;
@@ -155,7 +156,7 @@ fn summed<'counts>(counts: impl Iterator<Item = &'counts u64>) -> u64 {
 }
 
 fn failure(reason: &str) -> Failure {
-    Failure(format!("{FOLDER}/{FILE}: {reason}"))
+    Failure::new(&format!("{FOLDER}/{FILE}: {reason}"))
 }
 
 fn is_link(path: &Path) -> Result<bool, Failure> {
@@ -194,7 +195,7 @@ fn contained_folder(root: &Path) -> Result<PathBuf, Failure> {
 }
 
 pub(crate) fn read(root: &Path, rules: &[&Rule]) -> Result<Baseline, Failure> {
-    let text = match fs::read_to_string(contained_folder(root)?.join(FILE)) {
+    let text = match read_text(&contained_folder(root)?.join(FILE)) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Baseline::default()),
         Err(error) => return Err(failure(&error.to_string())),

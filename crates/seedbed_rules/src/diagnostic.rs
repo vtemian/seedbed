@@ -15,6 +15,8 @@ pub struct Diagnostic {
     pub position: Position,
     pub message: String,
     pub subject: Option<String>,
+    pub fault: bool,
+    pub(crate) named: Option<String>,
 }
 
 pub struct Diagnostics {
@@ -43,11 +45,34 @@ impl Diagnostics {
         subject: &str,
         message: String,
     ) {
+        self.push_range_named(&file.place, file.ast.range(node), subject, message);
+    }
+
+    pub fn push_range_named(
+        &mut self,
+        place: &Place<'_>,
+        range: TextRange,
+        subject: &str,
+        message: String,
+    ) {
         let found = self.found.len();
-        self.push(file, node, message);
+        self.push_range(place, range, message);
         if let Some(pushed) = self.found.get_mut(found) {
             pushed.subject = Some(subject.to_owned());
         }
+    }
+
+    pub fn push_path(&mut self, path: &str, position: Position, message: String) {
+        self.found.push(Diagnostic {
+            rule: self.rule.name,
+            path: PathId(usize::MAX),
+            range: TextRange { start: 0, end: 0 },
+            position,
+            message,
+            subject: None,
+            fault: false,
+            named: Some(path.to_owned()),
+        });
     }
 
     pub fn push_range(&mut self, place: &Place<'_>, range: TextRange, message: String) {
@@ -61,6 +86,8 @@ impl Diagnostics {
             position: place.lines.position(range.start),
             message,
             subject: None,
+            fault: false,
+            named: None,
         });
     }
 }

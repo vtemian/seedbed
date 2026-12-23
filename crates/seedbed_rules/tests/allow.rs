@@ -170,10 +170,7 @@ mod tests {
             table("functions", &[("a.py::f", "x")]) + &table("whole", &[("b.py::no", "x")]);
         assert_eq!(
             run(&root, &tables, &[&FUNCTIONS, &WHOLE], true),
-            [
-                "b.py:1:1: functions: function g",
-                "b.py:1:1: whole: function g"
-            ]
+            ["b.py:1:1: functions: function g"]
         );
     }
 

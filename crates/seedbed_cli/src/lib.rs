@@ -71,7 +71,9 @@ pub fn execute(session: Session<'_>, extra_rules: &[&'static Rule]) -> Status {
 
 fn write(to: &mut dyn Write, text: &str) -> Result<(), Failure> {
     match to.write_all(text.as_bytes()).and_then(|()| to.flush()) {
-        Err(error) if error.kind() != ErrorKind::BrokenPipe => Err(Failure(error.to_string())),
+        Err(error) if error.kind() != ErrorKind::BrokenPipe => {
+            Err(Failure::new(&error.to_string()))
+        }
         Ok(()) | Err(_) => Ok(()),
     }
 }

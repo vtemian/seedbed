@@ -5,6 +5,7 @@ pub struct Timings {
     pub workers: usize,
     pub read: Duration,
     pub parse: Duration,
+    pub analyse: Duration,
     pub rules: Duration,
 }
 
@@ -12,6 +13,7 @@ impl Timings {
     pub(crate) fn add(&mut self, file: &Self) {
         self.read += file.read;
         self.parse += file.parse;
+        self.analyse += file.analyse;
         self.rules += file.rules;
     }
 }

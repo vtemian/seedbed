@@ -352,10 +352,13 @@ mod tests {
         assert_eq!(output.stdout, plain.stdout);
         let rows = timed(&folder, &["check", "--timings"]);
         let stages: Vec<&str> = rows.iter().map(|(stage, _, _)| stage.as_str()).collect();
-        assert_eq!(stages, ["discover", "read", "parse", "rules", "total"]);
+        assert_eq!(
+            stages,
+            ["discover", "read", "parse", "analyse", "rules", "total"]
+        );
         let labels: Vec<&str> = rows.iter().map(|(_, _, label)| label.as_str()).collect();
-        assert_eq!((labels[0], labels[4]), ("wall", "wall"));
-        for label in &labels[1..4] {
+        assert_eq!((labels[0], labels[5]), ("wall", "wall"));
+        for label in &labels[1..5] {
             let workers = label
                 .strip_prefix("summed over ")
                 .and_then(|rest| rest.split_once(' '))
@@ -365,8 +368,9 @@ mod tests {
                 "{label}"
             );
         }
-        assert!(rows[4].1 >= rows[0].1, "{rows:?}");
+        assert!(rows[5].1 >= rows[0].1, "{rows:?}");
         assert!(rows[2].1 > 0, "{rows:?}");
+        assert!(rows[3].1 > 0, "{rows:?}");
         refused(
             &folder,
             &["survey", "--timings"],
@@ -392,6 +396,47 @@ mod tests {
             let output = child.wait_with_output().expect("the binary ends");
             assert_eq!(output.status.code(), Some(expected), "{arguments:?}");
             assert!(!err(&output).contains("panic"), "{}", err(&output));
+        }
+    }
+
+    fn ended(folder: &Path, arguments: &[&str]) -> Output {
+        let mut child = command(folder, arguments)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the binary runs");
+        for _ in 0..1000 {
+            if child.try_wait().expect("the binary is waited on").is_some() {
+                return child.wait_with_output().expect("the binary ends");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        child.kill().expect("the binary is stopped");
+        panic!("seedbed {arguments:?} blocks");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_of_the_project_that_is_not_regular_is_never_opened() {
+        for path in ["pyproject.toml", "seedbed/baseline.json", ".gitignore"] {
+            let folder = apps("fifo");
+            fs::create_dir_all(folder.join("seedbed")).expect("writable");
+            if folder.join(path).exists() {
+                fs::remove_file(folder.join(path)).expect("removable");
+            }
+            let made = Command::new("mkfifo")
+                .arg(folder.join(path))
+                .status()
+                .expect("mkfifo runs");
+            assert!(made.success());
+            let output = ended(&folder.join("apps"), &["check"]);
+            assert_eq!(output.status.code(), Some(2), "{path}: {}", err(&output));
+            assert!(
+                err(&output).contains("not a regular file"),
+                "{}",
+                err(&output)
+            );
+            assert!(err(&output).contains(path), "{}", err(&output));
         }
     }
 }

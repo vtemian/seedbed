@@ -737,7 +737,9 @@ names:
   subclass in the project.
 - D6: the only dependencies are `toml` and `ignore`. Threads come from `std::thread::scope`.
 - D7: a project writes its own rule in Rust, in a small crate that uses `seedbed_rules` and
-  `seedbed_cli` as libraries and builds its own binary. No DSL now.
+  `seedbed_cli` as libraries and builds its own binary. Its rules also name types of
+  `seedbed_project`, `seedbed_python`, `seedbed_python_ast` and `seedbed_python_semantic`, so it
+  depends on those it names. No DSL now.
 - D8: `ruff format`, `mypy` and import sorting (`I001`, `I002`) are out of the plan.
 - D9: a file's role comes from its path, and the roles exempt from a rule are part of its
   declaration. No per-file ignores.
@@ -824,15 +826,27 @@ fn is_control(kind: &NodeKind) -> bool {
   `file.ast.nodes()`. `every_rule_survives_a_tree_fifty_thousand_nodes_deep` in `tests/run.rs`
   runs every registered rule on such a tree.
 - `Check::File` sees one file, `Check::Project` all of them after the last file is read, and
-  `Check::Refused` a file that does not parse. A partial run (`seedbed check <path>`) skips the
-  project rules.
+  `Check::Refused` a file that does not parse. Project rules need every file: a partial run
+  (`seedbed check <path>`) skips them, and so does a run in which a file is refused. Such a run says
+  so on the error stream, keeps their baseline counts and does not report their allow entries as
+  stale. `baseline` does not record them then.
+- A `ProjectContext` holds the parsed `files`, the `config` and the project's `root`, from which
+  `ModuleRoots::new(root, config)` names modules.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
   the check does not test the role.
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
-  function, so that an allow entry can name it. `push_range` reports a range that is not a node.
+  function, so that an allow entry can name it. `push_range` reports a range that is not a node, and
+  `push_range_named` such a range with a subject, for example inside a quoted annotation.
+- `push_path` reports on a path relative to the project that is not a parsed file, such as a config
+  file or a template, at a line and column or at line 0 for the whole file. No role exempts such a
+  path; if it names a file of the run, that file's role applies as to any finding. Allow entries by
+  path and the baseline apply.
 - An allow entry is `"<path>" = "<reason>"` or `"<path>::<subject>" = "<reason>"` under
-  `[tool.seedbed.allow.<rule>]`. The second form excuses only findings pushed with that subject. An
-  entry without a reason, or one that excuses nothing in a full run, is itself a finding.
+  `[tool.seedbed.allow.<rule>]`. The first form excuses the findings of that rule in that file that
+  were pushed without a subject, the second those pushed with that subject, and neither excuses the
+  other's. An entry without a reason, or one that excuses nothing in a full run, is itself a finding.
+- The findings of a refused file cannot be allowed or recorded. An entry under
+  `[tool.seedbed.allow.syntax-error]` excuses nothing and is itself a finding.
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
   of a function belong to that function, although they run outside it. Where code runs is a
   question for `seedbed_python_semantic`.
@@ -875,12 +889,22 @@ which describes the format. Never narrow the corpus or a fixture to hide a diffe
 
 `seedbed check [path...]`, `survey`, `baseline`, `list` and `explain <rule>`; `seedbed --help` lists the
 flags. The exit code is 0 without new findings, 1 with findings and 2 when seedbed could not run (a bad
-flag, a broken config, an unreadable file).
+flag, a broken config, an unreadable file). Text from the project on the error stream has its control
+characters escaped.
+
+seedbed reads regular files only. A `pyproject.toml`, `.gitignore`, source file given to the runner
+or baseline that is a symbolic link or not a regular file is never opened: it is an error with exit
+code 2. The walk does not follow links, so a linked source file is left out.
+
+The walk honours the `.gitignore` files of the folders it visits and, when the project is inside a git
+repository, those from the folder that holds `.git` down to the project. Their patterns apply to
+what is inside the project, so a project that is itself in an ignored folder is still read. Nothing
+above the repository, no global ignore file and no `.git/info/exclude` is read.
 
 `seedbed check --timings` prints integer microseconds on the error stream. `discover` (the config and
-the walk) and `total` are wall time. `read`, `parse` (tokenize, parse, check and the `Ast` index) and
-`rules` are summed over the workers, so together they exceed `total`. There is no line for the
-semantic stage until a rule run builds it.
+the walk) and `total` are wall time. `read`, `parse` (tokenize, parse, check and the `Ast` index),
+`analyse` (the semantic model, with annotations deferred when the lowest `requires-python` version is
+3.14 or later) and `rules` are summed over the workers, so together they exceed `total`.
 
 ## Rules for every crate
 

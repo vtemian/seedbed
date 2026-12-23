@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::{self, FileType};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use ignore::{DirEntry, WalkBuilder};
 
 use crate::config::Config;
 use crate::error::ProjectError;
+use crate::ignores::Ignores;
 use crate::role::{Role, roots};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,29 +17,27 @@ pub struct SourceFile {
 }
 
 struct Selection {
-    project: PathBuf,
     roots: Vec<PathBuf>,
     exclude: Gitignore,
 }
 
 impl Selection {
-    fn new(project: &Path, config: &Config) -> Result<Self, ProjectError> {
+    fn new(config: &Config) -> Result<Self, ProjectError> {
         Ok(Self {
-            project: project.to_path_buf(),
             roots: roots(config).map(|(root, _)| root_path(root)).collect(),
             exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
         })
     }
 
-    fn keeps(&self, entry: &DirEntry) -> bool {
-        let path = relative(&self.project, entry.path());
+    fn keeps(&self, path: &Path, is_folder: bool) -> bool {
         let leads_to_a_root = self.roots.iter().any(|root| root.starts_with(path));
         let inside_a_root = self.roots.iter().any(|root| path.starts_with(root));
-        let hidden = entry.file_name().as_encoded_bytes().starts_with(b".");
+        let hidden = path
+            .file_name()
+            .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
         if !leads_to_a_root && (!inside_a_root || hidden) {
             return false;
         }
-        let is_folder = entry.file_type().is_some_and(|kind| kind.is_dir());
         !self
             .exclude
             .matched_path_or_any_parents(path, is_folder)
@@ -51,24 +49,31 @@ pub fn discover(project: &Path, config: &Config) -> Result<Vec<SourceFile>, Proj
     for (root, _) in roots(config) {
         check_root(project, root)?;
     }
-    let project = &fs::canonicalize(project).map_err(|error| ProjectError::Unreadable {
-        path: project.to_path_buf(),
-        reason: error.to_string(),
-    })?;
-    let selection = Selection::new(project, config)?;
+    let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
+    let selection = Selection::new(config)?;
     let mut unreached: BTreeSet<&str> = roots(config).map(|(root, _)| root).collect();
+    unreached.retain(|root| !root_path(root).as_os_str().is_empty());
+    let mut ignores = Ignores::default();
+    let above = ignores.above(project)?;
+    let mut waiting = vec![(project.clone(), above)];
     let mut files = Vec::new();
-    for entry in walker(project, selection).build() {
-        let entry = entry.map_err(|error| walk_error(&error))?;
-        let path = relative(project, entry.path());
-        let Some(kind) = entry.file_type() else {
-            continue;
-        };
-        if kind.is_dir() || kind.is_file() {
+    while let Some((folder, above)) = waiting.pop() {
+        let layer = ignores.enter(&folder, above)?;
+        for (full, kind) in entries(&folder)? {
+            let path = relative(project, &full);
+            let is_folder = kind.is_dir();
+            let skipped = !(is_folder || kind.is_file())
+                || !selection.keeps(path, is_folder)
+                || ignores.ignores(layer, &full, is_folder);
+            if skipped {
+                continue;
+            }
             unreached.retain(|root| root_path(root) != path);
-        }
-        if kind.is_file() && is_python(path) {
-            files.extend(source_file(config, path)?);
+            if is_folder {
+                waiting.push((full, layer));
+            } else if is_python(path) {
+                files.extend(source_file(config, path)?);
+            }
         }
     }
     if let Some(root) = unreached.first() {
@@ -80,15 +85,21 @@ pub fn discover(project: &Path, config: &Config) -> Result<Vec<SourceFile>, Proj
     Ok(files)
 }
 
-fn walker(project: &Path, selection: Selection) -> WalkBuilder {
-    let mut builder = WalkBuilder::new(project);
-    builder
-        .standard_filters(false)
-        .git_ignore(true)
-        .require_git(false)
-        .follow_links(false)
-        .filter_entry(move |entry| selection.keeps(entry));
-    builder
+fn entries(folder: &Path) -> Result<Vec<(PathBuf, FileType)>, ProjectError> {
+    fs::read_dir(folder)
+        .and_then(|listed| {
+            listed
+                .map(|entry| entry.and_then(|entry| Ok((entry.path(), entry.file_type()?))))
+                .collect()
+        })
+        .map_err(|error| unreadable(folder, &error))
+}
+
+fn unreadable(path: &Path, error: &io::Error) -> ProjectError {
+    ProjectError::Unreadable {
+        path: path.to_path_buf(),
+        reason: error.to_string(),
+    }
 }
 
 fn check_root(project: &Path, root: &str) -> Result<(), ProjectError> {

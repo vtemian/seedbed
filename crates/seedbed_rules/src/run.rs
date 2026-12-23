@@ -1,5 +1,4 @@
 use std::cmp::Ordering;
-use std::fs;
 use std::iter::Enumerate;
 use std::mem::take;
 use std::num::NonZero;
@@ -9,13 +8,21 @@ use std::slice::Iter;
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, ScopedJoinHandle, available_parallelism};
 
-use seedbed_project::{AllowEntry, Allowances, Config, ProjectError, Role, SourceFile};
+use seedbed_project::{
+    AllowEntry, Allowances, Config, ProjectError, PythonVersion, Role, SourceFile, read_file,
+};
 use seedbed_python::TextRange;
 use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
+use seedbed_python_semantic::{Annotations, Semantic};
 
 use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
 use crate::rule::{Check, Rule};
 use crate::timings::{Stopwatch, Timings};
+
+const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
+    major: 3,
+    minor: 14,
+};
 
 pub struct Place<'run> {
     pub id: PathId,
@@ -27,6 +34,7 @@ pub struct Place<'run> {
 pub struct FileContext<'run> {
     pub place: Place<'run>,
     pub ast: &'run Ast,
+    pub semantic: &'run Semantic,
     pub config: &'run Config,
 }
 
@@ -37,6 +45,7 @@ pub struct RefusedFile<'run> {
 }
 
 pub struct ProjectContext<'run> {
+    pub root: &'run Path,
     pub files: Vec<FileContext<'run>>,
     pub config: &'run Config,
 }
@@ -93,8 +102,36 @@ impl Report {
         PathId(self.files.len() + at)
     }
 
-    fn was_refused(&self, path: &str) -> bool {
-        self.refused.iter().any(|id| self.path(*id) == path)
+    fn place_named(&mut self, rules: &[&'static Rule]) {
+        let mut diagnostics = take(&mut self.diagnostics);
+        diagnostics.retain_mut(|found| {
+            let Some(path) = found.named.take() else {
+                return true;
+            };
+            found.path = self.id_of(&path);
+            let Some(file) = self.files.get(found.path.0) else {
+                return true;
+            };
+            !rules
+                .iter()
+                .any(|rule| rule.name == found.rule && rule.exempt_roles.contains(&file.role))
+        });
+        self.diagnostics = diagnostics;
+    }
+
+    fn filed_under(&self, entry: AllowEntry<'_>) -> String {
+        let listed = self.files.iter().map(|file| &file.path);
+        let known = listed
+            .chain(&self.unlisted)
+            .filter(|path| entry.is_about(path))
+            .max_by_key(|path| path.len());
+        let guessed = || {
+            entry
+                .key
+                .rsplit_once("::")
+                .map_or(entry.key, |(path, _)| path)
+        };
+        known.map_or_else(guessed, String::as_str).to_owned()
     }
 
     fn sort(&mut self) {
@@ -104,7 +141,15 @@ impl Report {
     }
 
     fn order(&self, left: &Diagnostic, right: &Diagnostic) -> Ordering {
-        let key = |found: &Diagnostic| (found.position.line, found.range.start, found.rule);
+        let key = |found: &Diagnostic| {
+            let position = found.position;
+            (
+                position.line,
+                position.column,
+                found.range.start,
+                found.rule,
+            )
+        };
         self.path(left.path)
             .cmp(self.path(right.path))
             .then_with(|| key(left).cmp(&key(right)))
@@ -120,8 +165,13 @@ pub struct Runner<'run> {
 
 type Queue<'run> = Mutex<Enumerate<Iter<'run, SourceFile>>>;
 
+struct Parsed {
+    ast: Ast,
+    semantic: Semantic,
+}
+
 struct Analysed {
-    parsed: Result<Ast, SyntaxFailure>,
+    parsed: Result<Parsed, SyntaxFailure>,
     diagnostics: Vec<Diagnostic>,
     spent: Timings,
 }
@@ -152,16 +202,16 @@ impl Runner<'_> {
             .iter_mut()
             .flat_map(|file| take(&mut file.diagnostics))
             .collect();
-        if scope == Scope::Whole {
+        let refused = analysed.iter().enumerate();
+        let refused: Vec<PathId> = refused
+            .filter(|(_, file)| file.parsed.is_err())
+            .map(|(at, _)| PathId(at))
+            .collect();
+        if scope == Scope::Whole && refused.is_empty() {
             let mut watch = Stopwatch::start();
             diagnostics.extend(self.check_project(&files, &analysed));
             timings.rules += watch.lap();
         }
-        let refused = analysed.iter().enumerate();
-        let refused = refused
-            .filter(|(_, file)| file.parsed.is_err())
-            .map(|(at, _)| PathId(at))
-            .collect();
         let mut report = Report {
             files,
             diagnostics,
@@ -169,6 +219,7 @@ impl Runner<'_> {
             timings,
             unlisted: Vec::new(),
         };
+        report.place_named(self.rules);
         self.apply(allowances, scope, &mut report);
         report.sort();
         Ok(report)
@@ -177,24 +228,41 @@ impl Runner<'_> {
     fn apply(&self, mut allowances: Allowances<'_>, scope: Scope, report: &mut Report) {
         let mut diagnostics = take(&mut report.diagnostics);
         diagnostics.retain(|found| {
-            found.subject.as_deref().is_none_or(|subject| {
-                !allowances.excuses(found.rule, report.path(found.path), subject)
-            })
+            let path = report.path(found.path);
+            self.refuses(found.rule)
+                || !allowances.excuses(found.rule, path, found.subject.as_deref())
         });
         report.diagnostics = diagnostics;
         for entry in allowances.without_reason() {
-            if scope == Scope::Whole || report.files.iter().any(|file| file.path == entry.path) {
+            if !self.refuses(entry.rule) && looked_at(report, scope, entry) {
                 self.fault(report, entry, "has no reason");
             }
         }
-        if scope == Scope::Part {
-            return;
-        }
         for entry in allowances.unused() {
-            if self.could_match(report, entry) {
-                self.fault(report, entry, "matches no finding; delete it");
+            if let Some(fault) = self.left_unused(report, scope, entry) {
+                self.fault(report, entry, fault);
             }
         }
+    }
+
+    fn left_unused(
+        &self,
+        report: &Report,
+        scope: Scope,
+        entry: AllowEntry<'_>,
+    ) -> Option<&'static str> {
+        if self.refuses(entry.rule) {
+            return looked_at(report, scope, entry)
+                .then_some("excuses nothing: a refused file cannot be allowed");
+        }
+        let stale = scope == Scope::Whole && self.could_match(report, entry);
+        stale.then_some("matches no finding; delete it")
+    }
+
+    fn refuses(&self, name: &str) -> bool {
+        self.rules
+            .iter()
+            .any(|rule| rule.name == name && matches!(rule.check, Check::Refused(_)))
     }
 
     fn could_match(&self, report: &Report, entry: AllowEntry<'_>) -> bool {
@@ -205,14 +273,17 @@ impl Runner<'_> {
         if needs_every_file {
             return report.refused.is_empty();
         }
-        !report.was_refused(entry.path)
+        !report
+            .refused
+            .iter()
+            .any(|id| entry.is_about(report.path(*id)))
     }
 
     fn fault(&self, report: &mut Report, entry: AllowEntry<'_>, fault: &str) {
         let Some(rule) = self.rules.iter().find(|rule| rule.name == entry.rule) else {
             return;
         };
-        let path = report.id_of(entry.path);
+        let path = report.id_of(&report.filed_under(entry));
         report.diagnostics.push(Diagnostic {
             rule: rule.name,
             path,
@@ -220,6 +291,8 @@ impl Runner<'_> {
             position: Position { line: 0, column: 0 },
             message: format!("allow entry `{}` {fault}", entry.key),
             subject: None,
+            fault: true,
+            named: None,
         });
     }
 
@@ -250,15 +323,20 @@ impl Runner<'_> {
     fn analyse(&self, at: usize, file: &SourceFile) -> Result<Analysed, ProjectError> {
         let mut watch = Stopwatch::start();
         let path = self.root.join(&file.path);
-        let source = fs::read(&path).map_err(|error| ProjectError::Unreadable {
+        let source = read_file(&path).map_err(|error| ProjectError::Unreadable {
             path,
             reason: error.to_string(),
         })?;
         let read = watch.lap();
         let parsed = Ast::read(source);
         let parse = watch.lap();
+        let parsed = parsed.map(|ast| {
+            let semantic = Semantic::new(&ast, annotations(self.config));
+            Parsed { ast, semantic }
+        });
+        let analyse = watch.lap();
         let diagnostics = match &parsed {
-            Ok(ast) => self.check_file(&self.context(at, file, ast)),
+            Ok(parsed) => self.check_file(&self.context(at, file, parsed)),
             Err(failure) => self.check_refused(&RefusedFile {
                 place: Place::new(at, file, &failure.source),
                 source: &failure.source,
@@ -269,6 +347,7 @@ impl Runner<'_> {
             workers: 1,
             read,
             parse,
+            analyse,
             rules: watch.lap(),
         };
         Ok(Analysed {
@@ -282,11 +361,12 @@ impl Runner<'_> {
         &'run self,
         at: usize,
         file: &'run SourceFile,
-        ast: &'run Ast,
+        parsed: &'run Parsed,
     ) -> FileContext<'run> {
         FileContext {
-            place: Place::new(at, file, ast.source().as_bytes()),
-            ast,
+            place: Place::new(at, file, parsed.ast.source().as_bytes()),
+            ast: &parsed.ast,
+            semantic: &parsed.semantic,
             config: self.config,
         }
     }
@@ -310,10 +390,11 @@ impl Runner<'_> {
     fn check_project(&self, files: &[SourceFile], analysed: &[Analysed]) -> Vec<Diagnostic> {
         let parsed = files.iter().zip(analysed).enumerate();
         let project = ProjectContext {
+            root: self.root,
             files: parsed
                 .filter_map(|(at, (file, analysed))| {
-                    let ast = analysed.parsed.as_ref().ok()?;
-                    Some(self.context(at, file, ast))
+                    let parsed = analysed.parsed.as_ref().ok()?;
+                    Some(self.context(at, file, parsed))
                 })
                 .collect(),
             config: self.config,
@@ -330,6 +411,17 @@ impl Runner<'_> {
             .iter()
             .flat_map(|rule| Diagnostics::of(rule, |found| run(rule.check, found)))
             .collect()
+    }
+}
+
+fn looked_at(report: &Report, scope: Scope, entry: AllowEntry<'_>) -> bool {
+    scope == Scope::Whole || report.files.iter().any(|file| entry.is_about(&file.path))
+}
+
+fn annotations(config: &Config) -> Annotations {
+    match config.target {
+        Some(target) if target >= DEFERRED_ANNOTATIONS => Annotations::Deferred,
+        Some(_) | None => Annotations::Evaluated,
     }
 }
 

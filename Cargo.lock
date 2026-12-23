@@ -158,6 +158,7 @@ name = "seedbed_cli"
 version = "0.0.0"
 dependencies = [
  "seedbed_project",
+ "seedbed_python_ast",
  "seedbed_rules",
 ]
 
@@ -166,8 +167,6 @@ name = "seedbed_project"
 version = "0.0.0"
 dependencies = [
  "ignore",
- "seedbed_python_ast",
- "seedbed_python_semantic",
  "toml",
 ]
 

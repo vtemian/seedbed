@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::config::Config;
@@ -7,7 +8,15 @@ use crate::error::ProjectError;
 pub struct AllowEntry<'config> {
     pub rule: &'config str,
     pub key: &'config str,
-    pub path: &'config str,
+}
+
+impl AllowEntry<'_> {
+    #[must_use]
+    pub fn is_about(&self, path: &str) -> bool {
+        self.key
+            .strip_prefix(path)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+    }
 }
 
 pub struct Allowances<'config> {
@@ -30,11 +39,14 @@ impl<'config> Allowances<'config> {
         }
     }
 
-    pub fn excuses(&mut self, rule: &str, path: &str, name: &str) -> bool {
+    pub fn excuses(&mut self, rule: &str, path: &str, subject: Option<&str>) -> bool {
         let Some((rule, entries)) = self.tables.get_key_value(rule) else {
             return false;
         };
-        let Some((key, _)) = entries.get_key_value(&format!("{path}::{name}")) else {
+        let wanted = subject.map_or(Cow::Borrowed(path), |subject| {
+            Cow::Owned(format!("{path}::{subject}"))
+        });
+        let Some((key, _)) = entries.get_key_value(wanted.as_ref()) else {
             return false;
         };
         self.used.insert((rule, key));
@@ -55,10 +67,9 @@ impl<'config> Allowances<'config> {
 
     fn entries(&self) -> impl Iterator<Item = (AllowEntry<'config>, &'config str)> + use<'config> {
         self.tables.iter().flat_map(|(rule, entries)| {
-            entries.iter().map(move |(key, reason)| {
-                let path = key.split_once("::").map_or(key.as_str(), |(path, _)| path);
-                (AllowEntry { rule, key, path }, reason.as_str())
-            })
+            entries
+                .iter()
+                .map(move |(key, reason)| (AllowEntry { rule, key }, reason.as_str()))
         })
     }
 }
