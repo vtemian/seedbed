@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -530,6 +530,26 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('JSX children and attribute values follow compiler traversal and declaration types', () => {
+  const layouts = jsxFields()
+  assert.deepEqual([...layouts.keys()], [12, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296])
+  const fields = kind => layouts.get(kind).fields.map(f => f.key + (f.optional ? '?' : '') + (f.array ? '[]' : ''))
+  for (const k of [12, 290, 291]) assert.deepEqual(fields(k), [])
+  assert.deepEqual(fields(285), ['openingElement', 'children[]', 'closingElement'])
+  for (const k of [286, 287]) assert.deepEqual(fields(k), ['tagName', 'typeArguments?[]', 'attributes'])
+  assert.deepEqual(fields(288), ['tagName'])
+  assert.deepEqual(fields(289), ['openingFragment', 'children[]', 'closingFragment'])
+  assert.deepEqual(fields(292), ['name', 'initializer?'])
+  assert.equal(layouts.get(292).fields[1].type,
+    'StringLiteral | JsxExpression | JsxElement | JsxSelfClosingElement | JsxFragment')
+  assert.deepEqual(fields(293), ['properties[]'])
+  assert.deepEqual(fields(294), ['expression'])
+  assert.deepEqual(fields(295), ['dotDotDotToken?', 'expression?'])
+  assert.deepEqual(fields(296), ['namespace', 'name'])
+  assert.throws(() => jsxFields(() => {}), /Missing visits/)
+  assert.throws(() => jsxFields((node, one) => ts.forEachChild(node, one, one)), /Unexpected cardinality/)
 })
 
 test('type children follow every compiler type node from predicates to imports', () => {

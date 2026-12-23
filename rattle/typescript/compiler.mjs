@@ -705,6 +705,11 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function jsxFields(visit = ts.forEachChild) {
+  return nodeFields(kind => kind === ts.SyntaxKind.JsxText ||
+    (kind >= ts.SyntaxKind.JsxElement && kind <= ts.SyntaxKind.JsxNamespacedName), visit)
+}
+
 export function typeFields(visit = ts.forEachChild) {
   return nodeFields(kind => kind >= ts.SyntaxKind.FirstTypeNode && kind <= ts.SyntaxKind.LastTypeNode, visit)
 }
@@ -756,14 +761,22 @@ function nodeFields(include, visit) {
       const declared = member.parent !== declaration && member.parent.typeParameters?.length
         ? checker.typeToString(checker.getTypeOfSymbolAtLocation(type.getProperty(key), declaration), declaration)
         : member.type.getText()
-      const text = declared.replace(/ \| undefined$/, '')
+      let text = declared.replace(/ \| undefined$/, '')
+      if (text === 'JsxAttributeValue') {
+        const alias = scope.body.statements.find(s => ts.isTypeAliasDeclaration(s) && s.name.text === text)
+        if (!alias || !ts.isUnionTypeNode(alias.type) || !alias.type.types.every(t =>
+          ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && !t.typeArguments &&
+          Number.isInteger(ts.SyntaxKind[t.typeName.text]))) throw Error('Unsupported JsxAttributeValue')
+        text = alias.type.types.map(t => t.typeName.text).join(' | ')
+      }
       const list = /^NodeArray<(.+)>$/.exec(text)
       if (array !== !!list) throw Error(`Unexpected cardinality of ${name}.${key}`)
       fields.push({ key, array, type: list ? list[1] : text, optional: !!member.questionToken })
     }
     const node = new Proxy({ kind }, { get: (_, key) => key === 'kind' ? kind : key })
     visit(node, key => add(key, false), key => add(key, true))
-    if (!fields.length && !['EmptyStatement', 'DebuggerStatement', 'ThisType'].includes(name)) {
+    if (!fields.length && !['EmptyStatement', 'DebuggerStatement', 'ThisType',
+      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment'].includes(name)) {
       throw Error('Missing visits for ' + name)
     }
     layouts.set(kind, { name, fields })
