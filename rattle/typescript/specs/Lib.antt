@@ -608,6 +608,7 @@ pub mod StatementDispatch
 pub mod LoopAgreement
 pub mod DeclarationAgreement
 pub mod SignatureAgreement
+pub mod TypeAgreement
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement

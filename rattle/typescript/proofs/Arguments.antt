@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
+use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.Links as links
@@ -312,6 +313,24 @@ pub parser-types-parse_base-returns-in_110-clause-transition :
     needs.parser-types-parse_base-returns-in_110-clause-transition-goal
 parser-types-parse_base-returns-in_110-clause-transition known =
     (grind, λ _. (rule.receiver (grind) (grind), tt))
+
+pub parser-types-parse_base-returns-in_21-clause-origin :
+    needs.parser-types-parse_base-returns-in_21-clause-origin-goal
+parser-types-parse_base-returns-in_21-clause-origin known = λ start _.
+    (λ h. let d = (parser-types-parse_base-returns-in_21-clause-transition known).0 h in
+        schema.group d.0 (links.supply (links.ParenCalls d.0) d.1) start, grind)
+
+pub parser-types-parse_base-returns-in_110-clause-origin :
+    needs.parser-types-parse_base-returns-in_110-clause-origin-goal
+parser-types-parse_base-returns-in_110-clause-origin known = λ start _.
+    (grind, λ h. let d = (parser-types-parse_base-returns-in_110-clause-transition known).1 h in
+        schema.self d.0 (links.supply (links.ThisCalls d.0) d.1) start)
+
+pub parser-types-parse_base-returns-then-eat-clause-origin :
+    needs.parser-types-parse_base-returns-then-eat-clause-origin-goal
+parser-types-parse_base-returns-then-eat-clause-origin known = λ start _.
+    (grind, λ h. let d = (parser-types-parse_base-returns-then-eat-clause-transition known).1 h in
+        schema.self d.0 (links.supply (links.ThisCalls d.0) d.1) start)
 
 pub parser-types-parse_base-returns-then-not-matches-clause-run :
     needs.parser-types-parse_base-returns-then-not-matches-clause-run-goal
