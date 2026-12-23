@@ -10,8 +10,11 @@ from Rattle.seedbed_typescript.specs.Cursor use Valid, point, initial, ending
 from Rattle.seedbed_typescript.specs.Goals use statement
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
-from Rattle.seedbed_typescript.specs.FileRules use Initial, Prefix, empty, snoc, End, File, Pending, Report, Parse
+from Rattle.seedbed_typescript.specs.FileRules use Start, Initial, Seed, Selected, Prefix, empty, snoc, End, File, Pending, Report, Parse
 from Rattle.seedbed_typescript.specs.FileAgreement use exact
+from Rattle.seedbed_typescript.specs.FileAction use origin as encoded
+from Rattle.seedbed_typescript.specs.FileChoice use Choice, seed, install, choose as plan
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.FileProof use Exact
 from Rattle.seedbed_typescript.specs.File use Output
 
@@ -22,7 +25,7 @@ start s tsx t line =
         schedule = record { now = [] }; left = 0; reparsing = false }
 
 pub begin : (cap : ℕ) (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) →
-    Look s 0 t line → Initial cap s tsx (start s tsx t line)
+    Look s 0 t line → Seed cap s tsx (start s tsx t line)
 begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl, refl, (refl, refl, refl))
 
 abbrev pub eof : ℕ → Token
@@ -80,11 +83,27 @@ loop (suc n) cap a p evaluate pre cur depth bound =
           ]
     ]
 
-pub file : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
-    Initial cap s tsx a → Statements cap a → Answer cap a
+pub file : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) {state : Type 0} →
+    Start cap s tsx a state → Statements cap a → Answer cap a
 file cap s tsx a origin evaluate =
     loop (suc (length s)) cap a a evaluate empty
         (initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin) origin.5 (grind only (origin.0))
+
+pub selected : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} {entries : List Entry} →
+    Seed cap s tsx a → File cap a b r → Choice s b.nodes r entries → Selected cap s tsx (install a entries)
+selected {a = a} {b} {r} o run choice =
+    let same : seed a ≡ a = grind only (o.12) in
+    (o.0, o.1, o.2, o.3, o.4, o.5, o.6, o.7, o.8, o.9, o.10, o.11,
+        (b, r, rw same run, choice, refl, refl))
+
+pub preview : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
+    Seed cap s tsx a → Statements cap a →
+    (entries : List Entry) × Selected cap s tsx (install a entries)
+preview cap s tsx a o evaluate =
+    let d = file cap s tsx a o evaluate in
+    let entries = plan s d.0.nodes d.1
+        (λ ok. encoded {cap = cap} {s = s} {tsx = tsx} {a = a} {b = d.0} o (rw ok at d.2)) in
+    (entries.0, selected {cap = cap} {s = s} {tsx = tsx} {a = a} {b = d.0} {r = d.1} o d.2 entries.1)
 
 choose : (cap : ℕ) (b : Parser) (r : Step) (p : Option Diagnostic) →
     Pending cap b r ≡ p → (out : Output) × Report cap b r out

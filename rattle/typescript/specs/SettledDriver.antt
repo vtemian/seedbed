@@ -11,13 +11,14 @@ from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run, prefix as advances
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.Replay use Clear
-from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Report
+from Rattle.seedbed_typescript.specs.FileRules use Seed, Selected, Prefix, empty, snoc, File, Parse, Report
 from Rattle.seedbed_typescript.specs.FileProof use Exact
 from Rattle.seedbed_typescript.specs.FileAgreement use exact
 from Rattle.seedbed_typescript.specs.FileBudget use Finite, finite
 from Rattle.seedbed_typescript.specs.FileReplay use parse
 from Rattle.seedbed_typescript.specs.File use Output
 use Rattle.seedbed_typescript.specs.FileDriver as driver
+from Rattle.seedbed_typescript.specs.FileChoice use install
 
 abbrev pub Statements : ℕ → List ℕ → Type 0
 Statements cap s =
@@ -66,21 +67,44 @@ Stable cap s tsx out =
     Clear out × Exact (Finite Parse) s tsx out ×
         ((hi : ℕ) → cap ≤ hi → Exact (Parse hi) s tsx out)
 
-pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
-    (out : Output) × Stable cap s tsx out
-total cap s tsx room evaluate =
+evaluate-file : {cap : ℕ} {a : Parser} → Statements cap a.source.now → Ready cap 7 a → driver.Statements cap a
+evaluate-file evaluate ready p pre _ _ more =
+    let ans = evaluate (activate p) (grind only (((advances pre).1 ready.0.0).3))
+        (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2)
+
+seed : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap →
+    (a : Parser) × Seed cap s tsx a × Ready cap 7 a
+seed cap s tsx room =
     let token = look s 0 in
     let a = driver.start s tsx token.0 token.1 in
     let origin = driver.begin cap s tsx token.0 token.1 token.2 in
     let ready : Ready cap 7 a =
         ((initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin,
             ((safe token.2).1, λ _ bad. absurd (grind only (bad)))), grind only (room)) in
-    let statements : driver.Statements cap a = λ p pre _ _ more.
-        let ans = evaluate (activate p) (grind only (((advances pre).1 ready.0.0).3))
-            (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2) in
-    let d = driver.file cap s tsx a origin statements in
+    (a, origin, ready)
+
+pub preview : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
+    (a : Parser) × Selected cap s tsx a × Ready cap 7 a
+preview cap s tsx room evaluate =
+    let init = seed cap s tsx room in
+    let a = init.0 in
+    let origin = init.1 in
+    let ready = init.2 in
+    let local : Statements cap a.source.now = rw origin.0 evaluate in
+    let rows = driver.preview cap s tsx a origin (evaluate-file {a = a} local ready) in
+    (install a rows.0, rows.1, ready)
+
+pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
+    (out : Output) × Stable cap s tsx out
+total cap s tsx room evaluate =
+    let init = seed cap s tsx room in
+    let a = init.0 in
+    let origin = init.1 in
+    let ready = init.2 in
+    let local : Statements cap a.source.now = rw origin.0 evaluate in
+    let d = driver.file cap s tsx a origin (evaluate-file {a = a} local ready) in
     let result = driver.report cap d.0 d.1 in
-    let ordinary-file = finish {b = d.0} {r = d.1} evaluate ready d.2 in
+    let ordinary-file = finish {b = d.0} {r = d.1} local ready d.2 in
     let clear = report cap d.0 d.1 result.0 ordinary-file.0 ordinary-file.1 result.1 in
     let derivation : Parse cap s tsx result.0 = (a, d.0, d.1, origin, d.2, result.1) in
     (result.0, (clear,
