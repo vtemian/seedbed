@@ -43,7 +43,7 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
   have hc : request.context = full.project (ctx.enter .allowIn) := by
     simp only [request, h.context]
     rfl
-  simp only [test, Std.bind_ok, WP.spec_ok]
+  simp only [test, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
@@ -108,7 +108,8 @@ theorem with_start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwWith = .kwWith by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e

@@ -17,7 +17,7 @@ private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
       (Initial.prependReply previous (Full.branchLast ctx lead.start.val p test yes
         (Initial.prependReply word (Full.branchBody (specSource src) ctx lead.q.pos.val
           (read src lead))))) next t ⦄ := by
-  simp only [child, Std.bind_ok, WP.spec_ok]
+  simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .Statement) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
@@ -79,7 +79,8 @@ theorem Ready.alternative_spec (h : Ready src s t lead ctx first)
         ready.emit_spec (noId := none) (no := none)
           (testRel.grow more.2.2.1) (yesRel.grow more.2.2.1) rfl ending
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post

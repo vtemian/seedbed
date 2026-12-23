@@ -17,7 +17,7 @@ private theorem Ready.test_spec (pos : Nat) (h : Ready src s t lead ctx first)
   have hc : request.context = full.project (ctx.enter .allowIn) := by
     simp only [request, h.context]
     rfl
-  simp only [child, Std.bind_ok, WP.spec_ok]
+  simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
@@ -37,7 +37,7 @@ private theorem Ready.test_spec (pos : Nat) (h : Ready src s t lead ctx first)
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
     obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
-    simp only [resume, unpacked, advance_eq, Std.bind_ok, HeadGoal, Full.branchTest,
+    simp only [resume, unpacked, advance_eq, Std.bind_ok, Full.branchTest,
       Full.statementRead, hit, valid.end_eq, Full.recoverExpression, Initial.choiceReply,
       Full.import_bind_hit, Full.prependReply_append]
     exact Ready.close_spec pos ready start valid.node_rel.2.2
@@ -45,7 +45,7 @@ private theorem Ready.opening_spec (pos : Nat) (h : Ready src s t lead ctx first
     (start : kw.span.start = lead.start.val) :
     opening src t lead ⦃ next out => HeadGoal src s lead ctx pos first
       (Full.branchOpen (specSource src) ctx lead.q.pos.val (read src lead) kw) next out ⦄ := by
-  rw [opening, Full.branchClose]
+  rw [opening, Full.branchOpen]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .LeftParen .Required ctx
     h.mode h.ext.2.1 trivial)
   rintro ⟨r, u⟩ ⟨more, post⟩
@@ -81,7 +81,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwIf = .kwIf by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e

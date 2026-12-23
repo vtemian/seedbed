@@ -89,7 +89,7 @@ theorem body_spec (h : Ready src s t lead ctx first) (inWith : Bool)
     dsimp only [inner] at hit
     rw [hit]
     have eq : finish src u lead (headId, inWith) (.Ok (.Node item)) = publish u node := by
-      cases inWith <;> rfl
+      cases inWith <;> simp [finish, node, kind, Std.bind_ok]
     rw [eq]
     apply WP.spec_mono (publish_spec grow.2.1 h.width hd (full.decodeNode_span hd))
     rintro ⟨next, out⟩ ⟨bigger, log, (⟨rfl, size⟩ | ⟨child, rfl, rel⟩)⟩

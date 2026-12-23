@@ -53,9 +53,15 @@ theorem label_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       cases e
       case Miss =>
         rw [readColon.2]
-        exact paren_arrow.rollback_spec h grow
-      all_goals
+        unfold paren_arrow.rollback
+        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        rintro log ⟨validLog, _, tokens⟩
         simp only [failed, Std.bind_ok, WP.spec_ok]
+        apply Delivers.done
+        exact ⟨⟨grow.1, validLog, grow.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
+      all_goals
+        simp only [failed, Std.bind_ok]
+        erw [WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact readColon

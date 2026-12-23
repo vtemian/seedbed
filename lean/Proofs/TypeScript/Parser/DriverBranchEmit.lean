@@ -88,7 +88,8 @@ theorem Ready.emit_spec {no : Option Full.Node} {noId : Option full.NodeId}
       some (Full.branchNode ctx lead.start.val test yes no) := by
     unfold full.Means at testRel yesRel
     rw [full.decodeNode, ite_eq_left ⟨h.lo, h.hi⟩]
-    simp [node, h.context, testRel, yesRel, noRel, Full.branchNode, ending] <;> rfl
+    simp [node, h.context, testRel, yesRel, noRel, Full.branchNode, ending]
+    rfl
   rw [emit]
   apply WP.spec_mono (publish_spec h.ext.2.1 h.width hd (full.decodeNode_span hd))
   rintro ⟨next, out⟩ ⟨more, log, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩

@@ -19,7 +19,7 @@ private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (testRel : full.Means (specSource src) t testId test) :
     child lead (.Then testId) ⦃ next => HeadGoal src s lead ctx pos first
       (Full.branchThen (specSource src) ctx lead.q.pos.val (read src lead) kw test) next t ⦄ := by
-  simp only [child, Std.bind_ok, WP.spec_ok]
+  simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .Statement) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
@@ -49,7 +49,7 @@ private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
         next.tokens, next.lo, next.hi⟩
     have body : Full.branchBody (specSource src) ctx lead.q.pos.val (read src lead) =
         .hit v item.span.stop.val tr := by rw [Full.branchBody, hit]; rfl
-    simp only [resume, advance_eq, Std.bind_ok, HeadGoal, Full.branchThen_hit _ _ body, start]
+    simp only [resume, advance_eq, Std.bind_ok, Full.branchThen_hit _ _ body, start]
     exact ready.alternative_spec (testRel.grow more.2.2.1) resolved last
 
 theorem Ready.close_spec (pos : Nat) (h : Ready src s t lead ctx first)
