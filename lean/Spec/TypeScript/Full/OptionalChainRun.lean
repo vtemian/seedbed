@@ -61,7 +61,7 @@ theorem run_incremental_optional_chain (d : Nat) (on : extra .optional_chain = t
     case neg => simp [start, markReply]
     have ne : t.kind ≠ .eof := by rw [start]; decide
     simp only [ite_eq_left (And.intro start ne), ite_eq_left start, takenSuffix,
-      eval_cut, eval_ref, chainBody]
+      chainBody]
     rw [eval, eval, eval_cut, eval_ref]
     cases cutReply t.span.stop (read .optional_suffix ctx t.span.stop) with
     | fail => rfl

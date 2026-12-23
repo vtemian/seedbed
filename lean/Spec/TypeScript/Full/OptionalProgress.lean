@@ -65,7 +65,8 @@ theorem bangsFrom_next (hit : optionalBang src ctx pos = .hit ⟨.nonNull, stop�
     (lt : pos < stop) :
     bangsFrom src ctx call xs pos (fuel + 1) =
       prependReply tr (bangsFrom src ctx call (xs ++ [⟨.nonNull, stop⟩]) stop fuel) := by
-  rw [bangsFrom, gather, hit, ite_eq_right (Nat.not_le.mpr lt), bangsFrom]
+  rw [bangsFrom, gather, hit, bangsFrom]
+  simp only [ite_eq_right (Nat.not_le.mpr lt)]
   cases gather (optionalBang src ctx) stop fuel with
   | fail => rfl
   | hit rest q =>

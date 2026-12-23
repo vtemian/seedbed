@@ -57,18 +57,24 @@ private theorem eval_memberProperty :
       cases optionalName src ctx call t.span.stop false <;> rfl
     · simp [hk, markReply]
 
+private theorem optional_assoc (a b c : Reply Access) :
+    choiceReply (choiceReply a b) c = choiceReply a (choiceReply b c) := by
+  cases a with
+  | hit => rfl
+  | fail why => cases why <;> rfl
+
 theorem eval_chainMember :
     eval src call ctx pos chainMember = optionalAction src ctx call pos .member := by
   rw [chainMember, eval_choice, eval_tag, ite_eq_left (by rfl), eval_choice, mark_choice,
     plainCall, eval_optionalMap, eval_ref, eval_genericCall, eval_choice, eval_memberProperty,
     elementSuffix, eval_tag, ite_eq_left (by rfl), eval, eval, eval, eval]
-  dsimp only
+  rw [optional_assoc]
   unfold optionalAction optionalCall optionalChild optionalTyped optionalFallback optionalMemberEnd
   cases ctx.flags.decorator with
   | true => rfl
   | false =>
     simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, eval_ref]
-    cases call .element_access ctx pos <;> rfl
+    cases call .element_access ctx pos <;> simp [optionalChild, OptionalSite.rule, optionalMap, Derivation.append]
 
 theorem eval_chainBang :
     eval src call ctx pos chainBang = optionalBang src ctx pos := by
@@ -95,13 +101,19 @@ theorem eval_chainContinuation :
     eval src call ctx pos chainContinuation = optionalContinuation src ctx call pos := by
   rw [chainContinuation, eval_choice, eval, eval_takenChain, eval_chainTagged, eval,
     eval, eval_many, optionalContinuation, optionalBangs]
-  simp only [eval_chainBang, eval_takenChain, eval_chainMember]
+  have bangEq : ∀ q, eval src call ctx q (takenSuffix
+      (nonNullSuffix (r := .optional_chain) ⟨"non_null", by decide⟩)) =
+      optionalBang src ctx q := fun _ => eval_chainBang
+  simp only [bangEq]
+  simp only [eval_takenChain, eval_chainMember]
   cases optionalAction src ctx call pos .tagged with
   | hit => rfl
   | fail why =>
     cases why <;> try rfl
     cases gather (optionalBang src ctx) pos (src.length - pos + 1) with
     | fail => rfl
-    | hit bangs q => cases optionalAction src ctx call q .member <;> rfl
+    | hit bangs q =>
+      simp only [bindReply]
+      cases optionalAction src ctx call q .member <;> rfl
 
 end Spec.TypeScript.Full

@@ -69,7 +69,11 @@ theorem eval_genericTag :
   rw [genericTag, eval, eval, eval_optionalAngles, optionalGeneric]
   cases optionalAngles ctx call pos with
   | fail => rfl
-  | hit types q => rw [eval_ref]; cases call .tagged_template ctx q <;> rfl
+  | hit types q =>
+    dsimp only
+    rw [eval_ref]
+    simp only [bindReply, ↓reduceIte]
+    cases call .tagged_template ctx q <;> rfl
 
 private theorem requiredArgs :
     eval src call ctx pos (owner := r) (.map Prod.snd (.seq (.validate (fun _ t =>
@@ -81,7 +85,7 @@ private theorem requiredArgs :
   | ok t =>
     by_cases hk : t.kind = .leftParen
     · simp [hk, eval_cut, eval_ref, Derivation.append]
-      cases cutReply pos (call .arguments ctx pos) <;> simp [Derivation.append]
+      cases cutReply pos (call .arguments ctx pos) <;> simp
     · simp [hk]
 
 theorem eval_genericCall (required : Bool) :
@@ -96,7 +100,9 @@ theorem eval_genericCall (required : Bool) :
       simp only [Bool.false_eq_true, ↓reduceIte, eval_ref, optionalArgs, bindReply]
       cases call .arguments ctx q <;> rfl
     | true =>
-      simp only [↓reduceIte, requiredArgs]
+      simp only [↓reduceIte]
+      erw [requiredArgs]
+      simp only [bindReply, Bool.false_eq_true, ↓reduceIte]
       cases optionalArgs src ctx call q true <;> rfl
 
 theorem eval_optionalName (first : Bool) :
@@ -105,14 +111,18 @@ theorem eval_optionalName (first : Bool) :
   cases hs : scan src pos .normal ctx.mode with
   | error => cases first <;> simp [chainProperty, requiredProperty, eval, optionalName, hs]
   | ok t =>
-    cases ha : call .property_access ctx pos with
-    | fail why =>
-      cases first <;> cases why <;>
-        simp [chainProperty, requiredProperty, eval, optionalName, hs, ha, cutReply] <;>
-        split <;> rfl
-    | hit n =>
-      cases first <;> by_cases hp : n.kind = .privateIdentifier <;>
-        simp [chainProperty, requiredProperty, eval, optionalName, hs, ha, hp, cutReply,
-          Derivation.append] <;> split <;> rfl
+    cases first
+    · by_cases ok : propertyWord t = true ∨ t.kind = .eof
+      · simp [chainProperty, requiredProperty, eval, optionalName, hs, ok, Derivation.append]
+        cases call .property_access ctx pos with
+        | fail why => cases why <;> rfl
+        | hit n => by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
+      · simp [chainProperty, requiredProperty, eval, optionalName, hs, ok]
+    · by_cases ok : propertyWord t = true
+      · simp [chainProperty, eval, optionalName, hs, ok, Derivation.append]
+        cases call .property_access ctx pos with
+        | fail why => cases why <;> rfl
+        | hit n => by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
+      · simp [chainProperty, eval, optionalName, hs, ok]
 
 end Spec.TypeScript.Full
