@@ -5,7 +5,8 @@ from Rattle.seedbed_typescript.specs.FileChoice use Origin
 from Rattle.seedbed_typescript.specs.Forest use View
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, injective, file
-from Rattle.seedbed_typescript.specs.StatementAction use Series, read, write, erase, lift
+from Rattle.seedbed_typescript.specs.StatementAction use Series, read, write, erase
+from Rattle.seedbed_typescript.specs.FileReplay use parse as replay
 from Rattle.seedbed_typescript.specs.RunGrowth true use prefix
 from Rattle.seedbed_typescript.specs.FileAgreement use exact
 use Rattle.seedbed_typescript.specs.Cursor as cursor
@@ -15,11 +16,6 @@ abbrev pub Program : ℕ → List ℕ → Bool → View → Type 0
 Program cap s tsx tree =
     (a p b : Parser) × (body : View) × Initial cap s tsx a × Series cap a p body × End cap a p b ×
     b.error ≡ None × tree ≡ FileView a.token.start (length s) body
-
-pub raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
-    lo ≤ hi → Program lo s tsx v → Program hi s tsx v
-raise h (a, p, b, body, origin, steps, end, clean, eq) =
-    (a, p, b, body, origin, lift h steps, end, clean, eq)
 
 close : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a p b : Parser} {v : View} {state : Type 0} →
     Start cap s tsx a state → Series cap a p v → End cap a p b →
@@ -56,6 +52,11 @@ derive {cap} {s} {tsx} (a, p, b, body, origin, steps, end, clean, eq) =
 pub program : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
     Parse cap s tsx (Ok (encode v [])) ↔ Program cap s tsx v
 program {v = v} = (λ d. let t = tree d in rw (injective {x = v} {y = t.0} t.2) t.1, derive)
+
+pub raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
+    lo ≤ hi → Program lo s tsx v → Program hi s tsx v
+raise {hi = hi} {v = v} h d =
+    (program {cap = hi} {v = v}).0 (replay h tt (derive d))
 
 pub unique : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {u v : View} →
     Program lo s tsx u → Program hi s tsx v → u ≡ v

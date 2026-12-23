@@ -3,6 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as P
 from Rattle.seedbed_typescript.specs.Tree use File as Valid, Preserves
 from Rattle.seedbed_typescript.specs.File use Initial, End, Complete, Output, Verdict
 from Rattle.seedbed_typescript.specs.FileRules use Parse
+from Rattle.seedbed_typescript.specs.FileReplay use parse as raise-file
 from Rattle.seedbed_typescript.specs.RunGrowth true use file as growth, prefix as advances
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 from Rattle.seedbed_typescript.specs.FileProof use exact
@@ -105,7 +106,8 @@ raw {s} {tsx} {xs} (a, b, Ok _, origin, (p, pre, end), report) =
 pub derive-raw : {s : List ℕ} {tsx : Bool} {xs : List Node} →
     Raw s tsx xs → (cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Ok xs)
 derive-raw (a, p, b, v, origin, end, clean, nodes, _, _, _, steps, _, _, _) cap h =
-    (a, b, Ok tt, origin, (p, forget (steps cap h), end), grind only (clean, nodes))
+    raise-file {lo = 256} h tt
+        (a, b, Ok tt, origin, (p, forget (steps 256 (grind)), end), grind only (clean, nodes))
 
 abbrev pub RawAgreement : List ℕ → Bool → Output → Type 0
 RawAgreement s tsx out = (xs : List Node) → (out ≡ Ok xs ↔ Raw s tsx xs)
@@ -137,7 +139,8 @@ accepted {s} {tsx} {xs} (a, b, origin, d, clean, nodes, _, _, _) =
 pub derived : {s : List ℕ} {tsx : Bool} {xs : List Node} →
     Accepted s tsx xs → (cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Ok xs) × Valid xs (length s)
 derived (a, p, b, v, origin, end, clean, nodes, _, _, _, steps, tree, ok, _) cap h =
-    ((a, b, Ok tt, origin, (p, forget (steps cap h), end), grind only (clean, nodes)),
+    (raise-file {lo = 256} h tt
+        (a, b, Ok tt, origin, (p, forget (steps 256 (grind)), end), grind only (clean, nodes)),
         valid (a.token.start, v, tree, ok))
 
 abbrev pub Agreement : List ℕ → Bool → Output → Type 0

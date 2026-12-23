@@ -1,7 +1,9 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err, inl, inr, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked, Selected, Preview
+from Rattle.seedbed_typescript.specs.FileAgreement use same-file
+from Rattle.seedbed_typescript.specs.FileChoice use seed
 from Rattle.seedbed_typescript.specs.File use Output, Report
 from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
 from Rattle.seedbed_typescript.specs.RunReplay use run
@@ -16,6 +18,21 @@ file {r = Ok _} h _ (p, pre, end) = (p, prefix h pre, end)
 file {r = Err _} h clear (p, pre, (test, inl d)) = (p, prefix h pre, (test, inl (run h d clear)))
 file {r = Err _} h _ (p, pre, (test, inr d)) =
     (p, prefix h pre, (test, inr ((d.0.0, run h d.0.1 tt), d.1, d.2)))
+
+pub preview : {lo hi : ℕ} {s : List ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → File lo a b r → Preview lo s a → Preview hi s a
+preview {a = a} h _ _ (x, Ok _, first, choice, left, flag) =
+    (x, Ok tt, file {a = seed a} {b = x} {r = Ok tt} h tt first, choice, left, flag)
+preview {lo} {a = a} {b} {r} h clear d (x, Err e, first, choice, left, flag) =
+    let fixed : seed a ≡ a = grind only (choice, left, flag) in
+    let same = same-file lo {a = seed a} {b = x} {c = b} {r = Err e} {s = r} first (rw fixed d) in
+    let safe = refusal {e = e} clear (grind only (same.1)) in
+    (x, Err e, file {a = seed a} {b = x} {r = Err e} h safe first, choice, left, flag)
+
+pub selected : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → File lo a b r → Selected lo s tsx a → Selected hi s tsx a
+selected h clear d x =
+    (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, preview h clear d x.12)
 
 ordinary : {b : Parser} {r : Step} {out : Output} → Report b r out → Clear out → Clear r
 ordinary {r = Ok _} _ _ = tt
