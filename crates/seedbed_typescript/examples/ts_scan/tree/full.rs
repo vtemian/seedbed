@@ -1386,6 +1386,11 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_reference" => NodeRule::TypeReference,
         "type_query" => NodeRule::TypeQuery,
         "tuple_type" => NodeRule::TupleType,
+        "tuple_element" => NodeRule::TupleElement,
+        "tuple_element_type" => NodeRule::TupleElementType,
+        "named_tuple_member" => NodeRule::NamedTupleMember,
+        "optional_type" => NodeRule::OptionalType,
+        "rest_type" => NodeRule::RestType,
         "type_literal" => NodeRule::TypeLiteral,
         "parameter" => NodeRule::Parameter,
         "this_parameter" => NodeRule::ThisParameter,
@@ -1595,8 +1600,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("block")
     } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {
         Ok("mapped_type_parameter")
-    } else if matches!(target, Rule::Node(NodeRule::TupleElement)) {
-        Ok("tuple_element")
     } else if matches!(target, Rule::Items(ItemsRule::TypeMemberList)) {
         Ok("type_member_list")
     } else if matches!(target, Rule::Access(AccessRule::OptionalSuffix)) {
@@ -1679,6 +1682,11 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::TypeReference
                 | NodeRule::TypeQuery
                 | NodeRule::TupleType
+                | NodeRule::TupleElement
+                | NodeRule::TupleElementType
+                | NodeRule::NamedTupleMember
+                | NodeRule::OptionalType
+                | NodeRule::RestType
                 | NodeRule::TypeLiteral
                 | NodeRule::Parameter
                 | NodeRule::ThisParameter
