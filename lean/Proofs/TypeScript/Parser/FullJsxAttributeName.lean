@@ -45,7 +45,7 @@ theorem parse_jsx_attribute_name_spec (src : Slice U8) (s : full.Parser) (q : fu
       simp [hd, Full.run_jsx_attribute_name, Full.jsxAttributeNameReply, hm, specMode]
       exact ⟨.refl h, rfl, rfl⟩
     let s : full.Parser := ⟨.Tsx, log, nodes⟩
-    simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+    simp
     step as ⟨d, hd⟩
     have he : q.depth.val = d.val + 1 := by scalar_tac
     rw [he, Full.run_jsx_attribute_name, Full.jsxAttributeNameReply,

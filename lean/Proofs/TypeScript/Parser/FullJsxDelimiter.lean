@@ -46,11 +46,11 @@ theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       Full.jsxDelimiterReply, hm, hc]
     obtain ⟨m, log, nodes⟩ := s
     cases m
-    · simp only [Std.bind_ok, ↓reduceIte, WP.spec_ok]
+    · simp [specMode]
       exact ⟨.refl h, rfl, rfl⟩
     let s : full.Parser := ⟨.Tsx, log, nodes⟩
     obtain ⟨goal, hg, hg'⟩ := delimiter_goal ctx closing
-    simp only [Std.bind_ok, Bool.false_eq_true, specMode, ↓reduceIte, hg]
+    simp [specMode, hg]
     step as ⟨first, hl⟩
     rw [hg'] at hl
     simp only [specMode] at hl
@@ -80,7 +80,7 @@ theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         have bounds := (Initial.scan_valid (t := specToken right) hr.symm).1.1.bounds
         have cover : left.span.start.val ≤ right.span.stop.val ∧
             right.span.stop.val ≤ (specSource src).length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
-        simp only [kind_ne, Std.bind_ok, specScan, show specTokenKind .Greater = .greater by rfl,
+        simp only [specScan, show specTokenKind .Greater = .greater by rfl,
           show (specToken right).kind = specTokenKind right.kind by rfl]
         by_cases hr' : specTokenKind right.kind = .greater
         case neg =>

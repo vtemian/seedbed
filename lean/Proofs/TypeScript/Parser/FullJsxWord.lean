@@ -34,7 +34,7 @@ theorem jsx_identifier_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (re
     · cases required <;> simp
       · exact ⟨.miss, rfl, rfl, rfl⟩
       · exact ⟨.syntaxError x.span.start.val, rfl, rfl⟩
-    · cases hf : x.flags.fixed <;> cases hb : x.flags.braced <;> simp [hf, hb]
+    · cases x.flags.fixed <;> cases x.flags.braced <;> simp
       · rfl
       all_goals exact ⟨.syntaxError x.span.start.val, rfl, rfl⟩
 
@@ -55,13 +55,13 @@ theorem parse_jsx_namespaced_name_spec (src : Slice U8) (s : full.Parser) (q : f
     cases mode with
     | Ts =>
       have off : ctx.mode ≠ .tsx := by rw [hm]; exact (by decide : Mode.ts ≠ .tsx)
-      simp only [ite_eq_right off, Std.bind_ok, ↓reduceIte, WP.spec_ok]
+      simp [off]
       exact ⟨.refl h, rfl, rfl⟩
     | Tsx =>
       let s : full.Parser := ⟨.Tsx, log, nodes⟩
       have on : ctx.mode = .tsx := hm
       rw [ite_eq_left on, hm, hc]
-      simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+      simp
       step with jsx_identifier_spec src s q.pos false as ⟨r, hr⟩
       cases r with
       | Err e =>

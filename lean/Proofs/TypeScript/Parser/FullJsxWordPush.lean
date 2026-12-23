@@ -87,7 +87,7 @@ theorem namespace_pair_spec {src : Source} {s : full.Parser} {ctx : Initial.Cont
     | Ok b =>
       obtain ⟨_, _, _, hit, right, tokens⟩ := post
       cases hit
-      simp only [Std.bind_ok]
+      simp
       refine publish_pair (ns := ns) (colon := colon) (localName := localName) (ctx := ctx)
         (left.grow grow) right bounds (ext.trans grow) h32 ?_
       simpa [ht, first] using tokens
