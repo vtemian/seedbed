@@ -368,6 +368,8 @@ def growth_loop(target):
     ensure_model(target, "parser", memo_signature("grow"), "Growth", "Grow", MEMO_ARGS, recursive=True)
     ensure_model(target, "parser", memo_signature("grow"), "IndexGrowth", "Primary", MEMO_ARGS,
                  recursive=True, label="primary")
+    ensure_model(target, "parser", memo_signature("grow"), "TargetGrowth", "Primary", MEMO_ARGS,
+                 recursive=True, label="target")
     module = "Rattle.seedbed_python.specs.Growth"
     file = target / "proofs/Invariants.antt"
     old = """parser-grow = record {
@@ -376,9 +378,12 @@ def growth_loop(target):
       TrackGrowth Supported now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
           now.state.old now.best now.best_end ×
       ActivePrimary now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
+          now.state.old now.best now.best_end ×
+      ActiveTarget now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
           now.state.old now.best now.best_end;"""
     imports = f"""from {module} use Supported, Track as TrackGrowth
 from Rattle.seedbed_python.specs.IndexGrowth use Active as ActivePrimary
+from Rattle.seedbed_python.specs.TargetGrowth use Active as ActiveTarget
 """
     file.write_text(imports + link.replace_once(file.read_text(), old, new))
     inputs = "known.args.source.now known.args.state.old known.args.pos known.args.budget known.args.rule"
@@ -387,54 +392,59 @@ from Rattle.seedbed_python.specs.IndexGrowth use Active as ActivePrimary
     known.loop-state.invariant.1 known.memo_put.ensures.model"""
     test = """(subst (Stop known.borrow-memo_put.new known.args.rule known.args.pos known.loop-state.best_end)
         known.if-stop_growth.is known.stop_growth.ensures.model)"""
-    child = f"""{write} {test}
+
+    def round_proof(update, first, later):
+        return f"""{update} {test}
     known.after-if-best_end-pos.state known.after-if-best_end-pos.value
     (elim known.after-if-best_end-pos.branch [
       | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
-          grind only (way.state-is, way.value-is, way.first_round-found.ensures.model))
+          grind only (way.state-is, way.value-is, way.first_round-found.ensures.{first}))
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
-          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.model))
+          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.{later}))
     ])"""
-    args = """primaryKey atomAllowed (Later n) known.args.source.now known.args.pos known.args.budget known.args.rule
-    known.args.state.old"""
-    primary_write = write.replace(inputs, args).replace("known.loop-state.invariant.1", "(known.loop-state.invariant.2 n)")
-    primary_child = f"""{primary_write} known.memo_put.ensures.frame.0 {test}
-    known.after-if-best_end-pos.state known.after-if-best_end-pos.value
-    (elim known.after-if-best_end-pos.branch [
-      | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
-          grind only (way.state-is, way.value-is, way.first_round-found.ensures.display))
-      | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
-          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member n))
-    ])"""
+
+    child = round_proof(write, "model", "model")
     finish = f"end_growth StaticRules {child} known.args.state.new _ (grind default_tactic)"
-    primary_finish = f"end_loop {primary_child} known.args.state.new _ (grind default_tactic)"
     hit = "known.in-Some.field-0 (grind default_tactic) known.if-end-best_end.is"
     error = "(Err known.in_err-found.field-0, known.in_err-found.is, refl)"
     last = """(elim known.after-match-found-2.branch [
       | inl way ↦ (Ok (Some way.in-Some.field-0), grind default_tactic, (way.if-end-best_end.is, grind default_tactic))
       | inr way ↦ (Ok None, grind default_tactic, grind default_tactic)
     ])"""
+    initial = ["grind default_tactic", f"begin_growth StaticRules {inputs}"]
+    preserved = ["grind default_tactic", f"keep_growth StaticRules {child} {hit}"]
     proofs = {
-        "loop-state-init": f"(grind default_tactic, begin_growth StaticRules {inputs}, λ n. begin_loop {args})",
-        "loop-state-preserved": f"""(grind default_tactic, keep_growth StaticRules {child}
-    {hit}, λ n. keep_loop {primary_child} {hit})""",
         "returns-then-stop_growth-clause-model": f"""stop_early StaticRules {write} known.args.state.new _ {test}
     (grind default_tactic) (grind default_tactic)""",
         "returns-in_err-found-clause-model": f"{finish} {error}",
         "returns-clause-model": f"{finish} {last}",
-        "returns-then-stop_growth-clause-primary": f"""λ n. stop_loop {primary_write} known.args.state.new _ {test}
-    (grind default_tactic) (grind default_tactic)""",
-        "returns-in_err-found-clause-primary": f"λ n. {primary_finish} {error}",
-        "returns-clause-primary": f"λ n. {primary_finish} {last}",
     }
+    for slot, label, key, domain, first, later in (
+        (2, "primary", "primaryKey", "Later", "display", "member n"),
+        (3, "target", "targetKey", "TargetLater", "target_base", "target_member n"),
+    ):
+        args = f"""{key} atomAllowed ({domain} n) known.args.source.now known.args.pos known.args.budget known.args.rule
+    known.args.state.old"""
+        update = write.replace(inputs, args).replace("known.loop-state.invariant.1", f"(known.loop-state.invariant.{slot} n)")
+        branch = round_proof(f"{update} known.memo_put.ensures.frame.0", first, later)
+        end = f"λ n. end_loop {branch} known.args.state.new _ (grind default_tactic)"
+        initial.append(f"λ n. begin_loop {args}")
+        preserved.append(f"λ n. keep_loop {branch} {hit}")
+        proofs[f"returns-then-stop_growth-clause-{label}"] = f"""λ n. stop_loop {update} known.args.state.new _ {test}
+    (grind default_tactic) (grind default_tactic)"""
+        proofs[f"returns-in_err-found-clause-{label}"] = f"{end} {error}"
+        proofs[f"returns-clause-{label}"] = f"{end} {last}"
+    proofs["loop-state-init"] = "(" + ", ".join(initial) + ")"
+    proofs["loop-state-preserved"] = "(" + ", ".join(preserved) + ")"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"""from {module} use Supported as StaticRules, begin_growth, keep_growth, stop_early, end_growth
 from Rattle.seedbed_python.specs.StopGrowth use Stop
 from Rattle.seedbed_python.specs.IndexGrowth use Later
+from Rattle.seedbed_python.specs.TargetCalls use Progress as TargetLater
 from Rattle.seedbed_python.specs.GuardedGrowth use begin_loop, keep_loop, end_loop, stop_loop
 from Rattle.seedbed_python.specs.DisplayChoice use Allowed as atomAllowed
-from ml.SeedbedPython.Types use Memoized-primary-con as primaryKey
+from ml.SeedbedPython.Types use Memoized-primary-con as primaryKey, Memoized-t_primary-con as targetKey
 """
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in proofs.items():
@@ -663,14 +673,26 @@ def named_expressions(target):
               tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="named")
 
 
-def primary_entry(target):
-    paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "IndexGrowth", "Lookup", "left_primary",
-          (), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"), label="primary",
-          evidence="""(elim known.after-match-memo_get.branch [
-      | inl way ↦ inl (way.in-Unknown.is, grind only (way.value-is, way.grow.ensures.primary))
+def left_lookup(target, module, label, proof):
+    paths(target, "parser", "left_recursive", memo_signature("left_recursive"), module, "Lookup", proof,
+          (), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"), label=label,
+          evidence=f"""(elim known.after-match-memo_get.branch [
+      | inl way ↦ inl (way.in-Unknown.is, grind only (way.value-is, way.grow.ensures.{label}))
       | inr way ↦ inr (grind only way.after-match-memo_get-2.branch, way.end-state,
           grind only (way.value-is, way.memo_found.ensures.value))
     ])""")
+
+
+def target_entry(target):
+    left_lookup(target, "TargetGrowth", "target", "left_target")
+    pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.target)"
+    paths(target, "parser/target", "parse_t_primary", pattern_signature("parse_t_primary"), "TargetGrowth", "Parse",
+          "target_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="growing",
+          evidence=depth_evidence("left_recursive", pair))
+
+
+def primary_entry(target):
+    left_lookup(target, "IndexGrowth", "primary", "left_primary")
     pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)"
     for name, proof, label in (
         ("Parse", "primary_entry", "primary"),
@@ -4284,7 +4306,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4423,6 +4445,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_attributes(target)
     target_subscripts(target)
     target_calls(target)
+    target_entry(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

@@ -464,6 +464,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"known.borrow-followed_by_lookahead.new, Ok {accepted}", term(""))
             self.assertIn("known.finish.ensures.model", term(""))
 
+    def test_target_entry_preserves_the_slice_index_through_a_fresh_lookup(self):
+        names = ("parser", "parser/target")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.target_entry(self.root)
+        for name in names:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.grow.ensures.target", proof)
+        self.assertIn("(known.left_recursive.ensures.model, known.left_recursive.ensures.target)", proof)
+        self.assertIn("parse_t_primary-returns-in_err-budget-clause-growing", proof)
+
     def test_target_dispatch_uses_each_suffix_before_the_atom(self):
         names = ("parser", "parser/target")
         for name in names:
@@ -563,6 +579,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("TrackGrowth Supported now.args.source.now", invariant)
         self.assertIn("ActivePrimary now.args.source.now", invariant)
         self.assertIn("ensures primary { indexgrowth.Primary ", parser)
+        self.assertIn("ActiveTarget now.args.source.now", invariant)
+        self.assertIn("ensures target { targetgrowth.Primary ", parser)
         self.assertIn("now.state.old now.best now.best_end", invariant)
         self.assertIn("loop-state-measure = λ now. 18446744073709551616 - now.best_end", invariant)
         proof = self.lib.read_text()
@@ -578,6 +596,12 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.loop-state.invariant.2 n", primary)
             self.assertIn("known.stop_growth.ensures.model", primary)
             self.assertEqual("way.first_round-found.ensures.display" in primary, suffix != "-then-stop_growth")
+            target = proof.split(f"parser-grow-returns{suffix}-clause-target known = ", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.loop-state.invariant.3 n", target)
+            self.assertIn("known.stop_growth.ensures.model", target)
+            for call in ("first_round-found.ensures.target_base", "memo_dispatch-found.ensures.target_member n"):
+                self.assertEqual(f"way.{call}" in target, suffix != "-then-stop_growth")
+        self.assertIn("keep_loop targetKey atomAllowed (TargetLater n)", proof)
         self.assertIn("from Rattle.seedbed_python.specs.DisplayChoice use Allowed as atomAllowed", proof)
         self.assertIn("keep_loop primaryKey atomAllowed (Later n)", proof)
         self.assertIn("way.memo_dispatch-found.ensures.member n", proof)

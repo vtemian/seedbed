@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
-from ml.SeedbedPython.Types use Memoized-primary-con as primary
+from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Atom use Allowed as Basic
@@ -105,24 +105,40 @@ mod _ (xs : List ℕ) (i d : ℕ) where
             (later t q.0, λ u z done more.
                 extend fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))))
 
+mod _ (w : Memoized) (P : ℕ → Domain) where
+  abbrev pub ActiveAt : List ℕ → Parser → ℕ → ℕ → Tag → Parser → rt.parser-Memo → ℕ → Type 0
+  ActiveAt xs old i d name mid best j = (n : ℕ) → Track w Allowed (P n) xs i d name old mid best j
+
+  abbrev pub PrimaryAt : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+  PrimaryAt xs old new i d name r = (n : ℕ) → Grow w Allowed (P n) xs i d name old new r
+
+  abbrev pub LookupAt : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+  LookupAt xs old new i d name r = (n : ℕ) → entry.LookupAt w Allowed (P n) xs old new i d name r
+
+  pub left_at : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+      (r : NativeStep) (e : rt.parser-Memo) → Get old i name e →
+      ((e ≡ rt.Unknown) × PrimaryAt xs old new i d name r) ⊎
+      ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → LookupAt xs old new i d name r
+  left_at xs old new i d name r e read cases n =
+      entry.left_at w Allowed (P n) xs old new i d name r e read (elim cases [
+        | inl a ↦ inl (a.0, a.1 n)
+        | inr b ↦ inr b
+      ])
+
 abbrev pub Active : List ℕ → Parser → ℕ → ℕ → Tag → Parser → rt.parser-Memo → ℕ → Type 0
-Active xs old i d name mid best j = (n : ℕ) → Track primary Allowed (Later n) xs i d name old mid best j
+Active = ActiveAt primary Later
 
 abbrev pub Primary : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Primary xs old new i d name r = (n : ℕ) → Grow primary Allowed (Later n) xs i d name old new r
+Primary = PrimaryAt primary Later
 
 abbrev pub Lookup : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Lookup xs old new i d name r = (n : ℕ) → entry.LookupAt primary Allowed (Later n) xs old new i d name r
+Lookup = LookupAt primary Later
 
 pub left_primary : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
     (r : NativeStep) (e : rt.parser-Memo) → Get old i name e →
     ((e ≡ rt.Unknown) × Primary xs old new i d name r) ⊎
     ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → Lookup xs old new i d name r
-left_primary xs old new i d name r e read cases n =
-    entry.left_at primary Allowed (Later n) xs old new i d name r e read (elim cases [
-      | inl a ↦ inl (a.0, a.1 n)
-      | inr b ↦ inr b
-    ])
+left_primary = left_at primary Later
 
 abbrev pub Parse : Evidence
 Parse xs old new i d r = (n : ℕ) → entry.With (Enabled (Open n)) xs old new i d r

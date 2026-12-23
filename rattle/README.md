@@ -1038,6 +1038,13 @@ the call proofs currently require that a successful recursive
 lookup does not end at an opening parenthesis. The generator
 can still fail on depth before inspecting that token.
 
+`linked/TargetGrowth.antt` connects `parse_t_primary` to the same
+growth loop as expression primaries. A fresh entry starts with
+the target atom when the remaining budget is positive. Each later
+round uses the target dispatch with the same slice index. The
+condition on each round applies after writing the current best
+match and testing for an early stop. A cache hit skips the loop.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its
