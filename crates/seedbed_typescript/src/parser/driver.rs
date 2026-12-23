@@ -7,6 +7,7 @@ mod binary;
 mod binding_element;
 mod binding_property;
 mod comma;
+mod concise;
 mod conditional;
 mod constructor;
 mod key;
@@ -371,6 +372,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::TemplateSpan) => template::span(inner, Flavor::Ordinary),
         Rule::Node(NodeRule::TaggedTemplateSpan) => template::span(inner, Flavor::Tagged),
         Rule::Node(NodeRule::TemplateTypeSpan) => template::span(inner, Flavor::Type),
+        Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
