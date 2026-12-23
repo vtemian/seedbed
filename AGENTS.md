@@ -1069,11 +1069,23 @@ initializer before a comma or closing delimiter can succeed with a zero-width
 identifier immediately after the equals sign.
 
 Binary levels and comma expressions reuse the same depth for each operand.
-The comma loop can finish with yield operands. The other levels still
-depend on exponentiation or relational expressions. Template substitutions
+The comma loop can finish with yield operands. Multiplication, addition and
+shifts call the power rule. Equality and the levels above it still reach
+the pending relational rule. Template substitutions
 use the expression entry or the type entry according to the enclosing rule.
 Tagged substitutions use their own continuation goal. Each additional span
 reuses the depth of the first span.
+
+The power rule reads its right operand recursively. In `x ** -y` the minus
+is valid. In `-x ** y` the error points to the minus. The first token decides
+whether a power is allowed even when the operand parses as an identifier.
+A prefix update calls the left-hand side directly. A postfix update stops
+at a line break. Await always peeks at the next token, even in an async body.
+
+The angle assertion entry misses in TSX before scanning. In TS, an opening
+angle calls the type rule. For JSX after a unary operator, the first angle
+is enough to try a fragment. At an ordinary update entry, look for a name
+or a closing angle first. Both JSX paths still reach the pending fragment.
 
 An omitted array element ends where it starts, before the comma's trivia.
 Its separate cursor advances past the comma. An argument allows `in`,
