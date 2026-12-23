@@ -139,7 +139,7 @@ theorem eval_checkedStop (d : Nat) :
     cases terminatorReply pos d t with
     | fail reason =>
       cases reason <;> try rfl
-      cases hp : ctx.flags.typeProbe <;> simp [checkedTermReply, optReply, hp]
+      cases hp : ctx.flags.typeProbe <;> simp [checkedTermReply, optReply, hp, Derivation.append]
     | hit => simp [checkedTermReply, optReply, Derivation.append]
 
 private theorem eval_jumpValue (d : Nat) (k : TokenKind) (nd : k ≠ .kwDebugger) :
