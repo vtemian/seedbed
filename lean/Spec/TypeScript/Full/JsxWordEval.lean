@@ -77,11 +77,11 @@ theorem run_jsx_namespaced_name (d : Nat) :
       by_cases hc : colon.kind = .colon
       · have hn : colon.kind ≠ .eof := by rw [hc]; decide
         simp only [ite_eq_left (And.intro hc hn), ite_eq_left hc, jsxIdentifier, eval]
-        cases scan src colon.span.stop .jsxTag ctx.mode with
+        cases hn' : scan src colon.span.stop .jsxTag ctx.mode with
         | error => rfl
         | ok name =>
           by_cases h : NameRole.property.accepts name.kind = true
-          · simp only [jsxWordReply, ite_eq_left h,
+          · simp only [hn', jsxWordReply, ite_eq_left h,
               ite_eq_left (And.intro h (NameRole.accepts_ne_eof h)), jsxEscape,
               show (Goal.jsxTag == .jsxTag) = true by rfl, Bool.true_and]
             cases (name.flags.fixed || name.flags.braced) <;> rfl

@@ -67,9 +67,9 @@ theorem run_jsx_closing_fragment (d : Nat) :
     by_cases hl : left.kind = .lessSlash
     case neg => simp [hl, markReply]
     simp [hl]
-    cases scan src left.span.stop .jsxTag ctx.mode with
+    cases hs : scan src left.span.stop .jsxTag ctx.mode with
     | error => rfl
     | ok right =>
-      by_cases hr : right.kind = .greater <;> simp [hr, markReply] <;> rfl
+      by_cases hr : right.kind = .greater <;> simp [hs, hr, markReply] <;> rfl
 
 end Spec.TypeScript.Full
