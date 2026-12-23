@@ -47,34 +47,34 @@ private theorem tuple_parts (dots : Option Token)
     | true =>
       simp only [nameReply, hw, ↓reduceIte, bindReply, tupleQuestion]
       cases hq : scan src word.span.stop .normal ctx.mode with
-      | error => simp [eval, tok, hq, bindReply, choiceReply, markReply]
+      | error => simp [eval, tok, hq, choiceReply, markReply]
       | ok q =>
         by_cases mark : q.kind = .question
         · have ne : q.kind ≠ .eof := by rw [mark]; decide
           have nc : q.kind ≠ .colon := by rw [mark]; decide
           simp only [ite_eq_left mark, tupleColon, tok, eval, hq, ite_eq_left (And.intro mark ne),
             ite_eq_right (show ¬(q.kind = .colon ∧ q.kind ≠ .eof) from fun p => nc p.1),
-            bindReply, markReply, choiceReply]
+            markReply, choiceReply]
           cases hc : scan src q.span.stop .normal ctx.mode with
           | error => rfl
           | ok c =>
             by_cases colon : c.kind = .colon
-            case neg => simp [colon, bindReply, markReply, choiceReply]
+            case neg => simp [colon]
             have nz : c.kind ≠ .eof := by rw [colon]; decide
-            simp only [ite_eq_left colon, ite_eq_left (And.intro colon nz), bindReply]
+            simp only [ite_eq_left colon, ite_eq_left (And.intro colon nz)]
             cases tupleOperandReply src ctx c.span.stop (call .tuple_element_type ctx c.span.stop) with
             | fail why => cases why <;> rfl
-            | hit => simp [bindReply, markReply, choiceReply, cutReply, Derivation.append]
-        · simp only [ite_eq_right mark, tok, eval, hq, bindReply, markReply,
+            | hit => simp [cutReply, Derivation.append]
+        · simp only [ite_eq_right mark, tok, eval, hq, markReply,
             ite_eq_right (show ¬(q.kind = .question ∧ q.kind ≠ .eof) from fun p => mark p.1),
             choiceReply]
           by_cases colon : q.kind = .colon
-          case neg => simp [colon, bindReply, markReply]
+          case neg => simp [colon]
           have nz : q.kind ≠ .eof := by rw [colon]; decide
-          simp only [ite_eq_left colon, ite_eq_left (And.intro colon nz), bindReply]
+          simp only [ite_eq_left colon, ite_eq_left (And.intro colon nz)]
           cases cutReply q.span.stop (tupleOperandReply src ctx q.span.stop
             (call .tuple_element_type ctx q.span.stop)) <;>
-              simp [bindReply, markReply, choiceReply, Derivation.append]
+              simp [Derivation.append]
 
 private theorem property_result (d : Nat) :
     run (incremental extra) src (d + 1) .property_identifier ctx pos =
@@ -111,42 +111,44 @@ theorem run_incremental_named_tuple_member (d : Nat) (on : extra .named_tuple_me
   let read := run (incremental extra) src d
   change eval src read ctx pos (.mapWithContext (fun c (dots, name, q, value) =>
     Node.namedMember c dots name q value) (.seq (opt tupleDots) tupleParts)) = _
-  rw [eval_mapWithContext, eval, eval_opt, tupleDots, eval_tag, ite_eq_left (by rfl),
-    tokenNode, eval_mapWithContext, tok, eval, namedTupleReply, readTupleLabel]
+  rw [eval_mapWithContext, eval, eval_opt, tupleDots, eval_tag]
+  simp only [show enabled .named_tuple_member ⟨"rest", by decide⟩ ctx = true by rfl,
+    ↓reduceIte, tokenNode, eval_mapWithContext, namedTupleReply, readTupleLabel]
+  rw [tok, eval]
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
     cases d with
     | zero =>
+      have optional : enabled .named_tuple_member ⟨"optional", by decide⟩ ctx = true := rfl
       by_cases hk : t.kind = .ellipsis <;>
-        simp [hk, optReply, markReply, tupleParts, namedTuplePart, eval, read, run, choiceReply]
+        simp [hk, optReply, markReply, tupleParts, namedTuplePart, eval, read, run, optional]
     | succ d =>
-      simp only [markReply, optReply, Nat.succ_ne_zero, not_false_eq_true,
-        decide_true, ↓reduceIte, read]
+      simp only [markReply, optReply, read]
       by_cases hk : t.kind = .ellipsis
       · have ne : t.kind ≠ .eof := by rw [hk]; decide
-        simp only [ite_eq_left hk, ite_eq_left (And.intro hk ne), markReply, optReply]
+        simp only [ite_eq_left hk, ite_eq_left (And.intro hk ne)]
         rw [tuple_parts (some t) (property_result d), tuplePartsReply]
         cases hl : tupleLabelAt src ctx t.span.stop (some t) with
         | error => rfl
         | ok l =>
           have hd := tupleLabelAt_dots hl
-          simp only [TuplePrefix.apply, TupleLabel.nodes, TupleLabel.prefix, hd]
-          cases cutReply l.colon.span.stop (tupleOperandReply src ctx l.colon.span.stop
+          simp only [TuplePrefix.apply, TupleLabel.nodes, TupleLabel.prefix]
+          cases hr : cutReply l.colon.span.stop (tupleOperandReply src ctx l.colon.span.stop
             (run (incremental extra) src (d + 1) .tuple_element_type ctx l.colon.span.stop)) with
-          | fail => rfl
-          | hit => simp [TuplePrefix.build, Derivation.append]
+          | fail => simp [hr]
+          | hit => simp [hr, hd, TuplePrefix.build, Derivation.append]
       · simp only [ite_eq_right hk, ite_eq_right (show ¬(t.kind = .ellipsis ∧ t.kind ≠ .eof)
-            from fun p => hk p.1), markReply, optReply]
+            from fun p => hk p.1)]
         rw [tuple_parts none (property_result d), tuplePartsReply]
         cases hl : tupleLabelAt src ctx pos none with
         | error => rfl
         | ok l =>
           have hd := tupleLabelAt_dots hl
-          simp only [TuplePrefix.apply, TupleLabel.nodes, TupleLabel.prefix, hd]
-          cases cutReply l.colon.span.stop (tupleOperandReply src ctx l.colon.span.stop
+          simp only [TuplePrefix.apply, TupleLabel.nodes, TupleLabel.prefix]
+          cases hr : cutReply l.colon.span.stop (tupleOperandReply src ctx l.colon.span.stop
             (run (incremental extra) src (d + 1) .tuple_element_type ctx l.colon.span.stop)) with
-          | fail => rfl
-          | hit => simp [TuplePrefix.build, Derivation.append]
+          | fail => simp [hr]
+          | hit => simp [hr, hd, TuplePrefix.build, Derivation.append]
 
 end Spec.TypeScript.Full

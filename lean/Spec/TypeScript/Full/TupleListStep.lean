@@ -49,8 +49,8 @@ private theorem adjacentBare (growth : ArrayProgress src child) (valid : pos ≤
     have rebased := tupleGather_rebase (tupleNextProgress (ctx := ctx) growth) step.2 remaining
     rw [eq] at rebased
     simp only [ite_eq_right (Nat.not_le_of_lt step.1), rebased]
-    cases gather (tupleOne src ctx child) q (src.length - q + 1) with
-    | fail => rfl
+    cases hg : gather (tupleOne src ctx child) q (src.length - q + 1) with
+    | fail why => cases why <;> first | rfl | exact False.elim (gather_committed hg)
     | hit vs stop more => simp [List.append_assoc]
 
 private theorem adjacentRest_eq (growth : ArrayProgress src child) (valid : pos ≤ src.length) :
@@ -59,6 +59,7 @@ private theorem adjacentRest_eq (growth : ArrayProgress src child) (valid : pos 
       adjacentRest src ctx child items value pos =
         tupleRest src ctx child items.span.start (items.values ++ [value]) pos := by
     rw [adjacentRest, gather, miss]
+    dsimp only
     cases tupleRest src ctx child items.span.start (items.values ++ [value]) pos <;> rfl
   cases hs : scan src pos .normal ctx.mode with
   | error e =>
@@ -79,8 +80,8 @@ private theorem adjacentRest_eq (growth : ArrayProgress src child) (valid : pos 
       rw [tupleAfter, commaAfterReply, absent]
       cases hp : ctx.flags.typeProbe
       · rw [stop (by simp [tupleNext, hp]), tupleRest_step growth, absent]
-        simp [prependReply, pushArray, hp, Derivation.append]
-      · simp only [pushArray, hp, Bool.or_true, ↓reduceIte]
+        simp [prependReply, pushArray, Derivation.append]
+      · simp only [pushArray, Bool.or_true, ↓reduceIte]
         have empty {α : Type} (x : Reply α) : prependReply {} x = x := by cases x <;> rfl
         rw [empty]
         cases ha : typeAheadAt src ctx t
@@ -114,8 +115,8 @@ theorem tupleList_step (growth : ArrayProgress src child) (valid : items.span.st
     | hit v q first =>
       have bound := (growth valid hit).2
       simp only [← adjacentRest_eq growth bound, adjacentRest]
-      cases gather (tupleNext src ctx child) q (src.length - q + 1) with
-      | fail => rfl
+      cases hg : gather (tupleNext src ctx child) q (src.length - q + 1) with
+      | fail why => cases why <;> first | rfl | exact False.elim (gather_committed hg)
       | hit => exact (prependReply_append ..).symm
 
 end Spec.TypeScript.Full

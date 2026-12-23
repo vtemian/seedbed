@@ -80,11 +80,8 @@ private theorem tupleLookRest (dots : Option Token) (pos : Nat) :
     cases h : NameRole.property.accepts word.kind with
     | false => simp [h, Failure.speculate]
     | true =>
-      have ne : word.kind ≠ .eof := by
-        intro he
-        rw [he] at h
-        exact absurd h (by decide)
-      simp only [ne_eq, ne, not_false_eq_true, and_true, ↓reduceIte,
+      have ne : word.kind ≠ .eof := NameRole.accepts_ne_eof h
+      simp only [h, ne_eq, ne, not_false_eq_true, and_true, ↓reduceIte,
         show jsxEscape .normal word.flags = false by rfl, Bool.false_eq_true, tupleQuestion]
       cases hq : scan src word.span.stop .normal ctx.mode with
       | error => simp [eval_opt, optReply, tok, eval, hq, Failure.speculate]
@@ -115,7 +112,7 @@ theorem eval_tupleNameAhead :
       | .ok _ => .hit () pos {} := by
   rw [tupleNameAhead, readTupleLabel]
   cases hs : scan src pos .normal ctx.mode with
-  | error => simp [eval, tok, hs, Failure.speculate]
+  | error => simp [eval_opt, optReply, eval, tok, hs, Failure.speculate]
   | ok t =>
     by_cases hk : t.kind = .ellipsis
     · have h : eval (owner := .tuple_element) src call ctx pos (opt (tok .ellipsis)) =

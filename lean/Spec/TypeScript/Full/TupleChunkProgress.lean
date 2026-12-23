@@ -32,7 +32,7 @@ private theorem nextBounds (growth : ArrayProgress src child) (valid : pos ≤ s
   | stop => exact ⟨Nat.le_refl _, valid⟩
   | next hit lt _ ih =>
     have bounds := ih (tupleNextProgress growth valid hit).2
-    exact ⟨lt.le.trans bounds.1, bounds.2⟩
+    exact ⟨Nat.le_trans (Nat.le_of_lt lt) bounds.1, bounds.2⟩
 
 theorem tupleChunk_bounds (growth : ArrayProgress src child) (valid : pos ≤ src.length)
     (hit : tupleChunk src ctx child pos = .hit xs stop tr) : pos ≤ stop ∧ stop ≤ src.length := by
@@ -50,7 +50,7 @@ theorem tupleChunk_bounds (growth : ArrayProgress src child) (valid : pos ≤ sr
       next values last rest hg =>
         cases hit
         have bounds := nextBounds growth step.2 (gather_hit_iff.mp hg).2
-        exact ⟨step.1.le.trans bounds.1, bounds.2⟩
+        exact ⟨Nat.le_trans (Nat.le_of_lt step.1) bounds.1, bounds.2⟩
 
 def tuplePair (src : Source) (ctx : Context) (child : Nat → Reply Node) (pos : Nat) :
     Reply (Token × List Node) :=

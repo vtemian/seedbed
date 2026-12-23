@@ -122,7 +122,7 @@ theorem eval_tupleItem :
   simp only [eval_many, next, tupleChunk]
   cases hs : scan src pos .normal ctx.mode with
   | error =>
-    cases hp : ctx.flags.typeProbe <;> simp [hp, tupleSlot, tupleOne, hs, choiceReply]
+    cases hp : ctx.flags.typeProbe <;> simp [tupleSlot, tupleOne, hs, choiceReply]
   | ok t =>
     by_cases hk : t.kind = .comma
     · cases hp : ctx.flags.typeProbe with
@@ -134,12 +134,13 @@ theorem eval_tupleItem :
         rfl
     · cases ha : typeAheadAt src ctx t with
       | false =>
-        cases hp : ctx.flags.typeProbe <;> simp [hp, hs, hk, ha, tupleSlot, tupleOne, choiceReply]
+        cases hp : ctx.flags.typeProbe <;> simp [hs, hk, ha, tupleSlot, tupleOne, choiceReply]
       | true =>
         simp only [tupleSlot, tupleOne, hs, ha, ite_eq_right hk, ↓reduceIte, ite_self, choiceReply]
         cases call .tuple_element ctx pos with
         | fail => rfl
         | hit n q tr =>
+          dsimp only
           cases gather (tupleNext src ctx (call .tuple_element ctx)) q (src.length - q + 1) <;> rfl
 
 end Spec.TypeScript.Full
