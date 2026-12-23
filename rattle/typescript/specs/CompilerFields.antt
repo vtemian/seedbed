@@ -1,0 +1,235 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Item, join
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+
+abbrev pub ModifierLike : ℕ → Type 0
+ModifierLike k =
+    (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164) ⊎ (k ≡ 171)
+
+abbrev pub VariableDeclarationList : ℕ → Type 0
+VariableDeclarationList k =
+    (k ≡ 262)
+
+abbrev pub ForInitializer : ℕ → Type 0
+ForInitializer k =
+    (9 ≤ k × k ≤ 11) ⊎ (14 ≤ k × k ≤ 15) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 102) ⊎ (k ≡ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (210 ≤ k × k ≤ 237) ⊎ (k ≡ 239) ⊎ (k ≡ 262) ⊎ (k ≡ 283) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
+
+abbrev pub AwaitKeyword : ℕ → Type 0
+AwaitKeyword k =
+    (k ≡ 135)
+
+abbrev pub Identifier : ℕ → Type 0
+Identifier k =
+    (k ≡ 80)
+
+abbrev pub CaseBlock : ℕ → Type 0
+CaseBlock k =
+    (k ≡ 270)
+
+abbrev pub Block : ℕ → Type 0
+Block k =
+    (k ≡ 242)
+
+abbrev pub CatchClause : ℕ → Type 0
+CatchClause k =
+    (k ≡ 300)
+
+abbrev pub AsteriskToken : ℕ → Type 0
+AsteriskToken k =
+    (k ≡ 42)
+
+abbrev pub TypeParameterDeclaration : ℕ → Type 0
+TypeParameterDeclaration k =
+    (k ≡ 169)
+
+abbrev pub ParameterDeclaration : ℕ → Type 0
+ParameterDeclaration k =
+    (k ≡ 170)
+
+abbrev pub FunctionBody : ℕ → Type 0
+FunctionBody k =
+    (k ≡ 242)
+
+abbrev pub HeritageClause : ℕ → Type 0
+HeritageClause k =
+    (k ≡ 299)
+
+abbrev pub EnumMember : ℕ → Type 0
+EnumMember k =
+    (k ≡ 307)
+
+abbrev pub ModuleName : ℕ → Type 0
+ModuleName k =
+    (k ≡ 11) ⊎ (k ≡ 80)
+
+abbrev pub ModuleBody : ℕ → Type 0
+ModuleBody k =
+    (k ≡ 80) ⊎ (268 ≤ k × k ≤ 269)
+
+abbrev pub ModuleReference : ℕ → Type 0
+ModuleReference k =
+    (k ≡ 80) ⊎ (k ≡ 167) ⊎ (k ≡ 284)
+
+abbrev pub ImportClause : ℕ → Type 0
+ImportClause k =
+    (k ≡ 274)
+
+abbrev pub ImportAttributes : ℕ → Type 0
+ImportAttributes k =
+    (k ≡ 301)
+
+abbrev pub NamedExportBindings : ℕ → Type 0
+NamedExportBindings k =
+    (280 ≤ k × k ≤ 281)
+
+abbrev pub One : (ℕ → Type 0) → View → Type 0
+One p v = (start stop : ℕ) × Item p start stop v
+
+abbrev pub Optional : (ℕ → Type 0) → View → Type 0
+Optional p v = (v ≡ nil) ⊎ One p v
+
+pub data Many (p : ℕ → Type 0) : View → Type 0 where
+    empty : Many p nil
+    append : {v kids : View} {k start stop : ℕ} →
+        Many p v → p k → Many p (add v k start stop kids)
+
+abbrev pub InternalModifiers : View → Type 0
+InternalModifiers v = Many ModifierLike v
+
+pub data Layout : ℕ → View → Type 0 where
+    block : {slot-statements : View} →
+        Many ts.Statement slot-statements →
+        Layout 242 slot-statements
+    empty-statement : Layout 243 nil
+    variable-statement : {slot-declarationList slot-modifiers : View} →
+        One VariableDeclarationList slot-declarationList →
+        Many ModifierLike slot-modifiers →
+        Layout 244 (join slot-modifiers slot-declarationList)
+    expression-statement : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 245 slot-expression
+    if-statement : {slot-elseStatement slot-expression slot-thenStatement : View} →
+        Optional ts.Statement slot-elseStatement →
+        One ts.Expression slot-expression →
+        One ts.Statement slot-thenStatement →
+        Layout 246 (join slot-expression (join slot-thenStatement slot-elseStatement))
+    do-statement : {slot-expression slot-statement : View} →
+        One ts.Expression slot-expression →
+        One ts.Statement slot-statement →
+        Layout 247 (join slot-statement slot-expression)
+    while-statement : {slot-expression slot-statement : View} →
+        One ts.Expression slot-expression →
+        One ts.Statement slot-statement →
+        Layout 248 (join slot-expression slot-statement)
+    for-statement : {slot-condition slot-incrementor slot-initializer slot-statement : View} →
+        Optional ts.Expression slot-condition →
+        Optional ts.Expression slot-incrementor →
+        Optional ForInitializer slot-initializer →
+        One ts.Statement slot-statement →
+        Layout 249 (join slot-initializer (join slot-condition (join slot-incrementor slot-statement)))
+    for-in-statement : {slot-expression slot-initializer slot-statement : View} →
+        One ts.Expression slot-expression →
+        One ForInitializer slot-initializer →
+        One ts.Statement slot-statement →
+        Layout 250 (join slot-initializer (join slot-expression slot-statement))
+    for-of-statement : {slot-awaitModifier slot-expression slot-initializer slot-statement : View} →
+        Optional AwaitKeyword slot-awaitModifier →
+        One ts.Expression slot-expression →
+        One ForInitializer slot-initializer →
+        One ts.Statement slot-statement →
+        Layout 251 (join slot-awaitModifier (join slot-initializer (join slot-expression slot-statement)))
+    continue-statement : {slot-label : View} →
+        Optional Identifier slot-label →
+        Layout 252 slot-label
+    break-statement : {slot-label : View} →
+        Optional Identifier slot-label →
+        Layout 253 slot-label
+    return-statement : {slot-expression : View} →
+        Optional ts.Expression slot-expression →
+        Layout 254 slot-expression
+    with-statement : {slot-expression slot-statement : View} →
+        One ts.Expression slot-expression →
+        One ts.Statement slot-statement →
+        Layout 255 (join slot-expression slot-statement)
+    switch-statement : {slot-caseBlock slot-expression : View} →
+        One CaseBlock slot-caseBlock →
+        One ts.Expression slot-expression →
+        Layout 256 (join slot-expression slot-caseBlock)
+    labeled-statement : {slot-label slot-statement : View} →
+        One Identifier slot-label →
+        One ts.Statement slot-statement →
+        Layout 257 (join slot-label slot-statement)
+    throw-statement : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 258 slot-expression
+    try-statement : {slot-catchClause slot-finallyBlock slot-tryBlock : View} →
+        Optional CatchClause slot-catchClause →
+        Optional Block slot-finallyBlock →
+        One Block slot-tryBlock →
+        Layout 259 (join slot-tryBlock (join slot-catchClause slot-finallyBlock))
+    debugger-statement : Layout 260 nil
+    function-declaration : {slot-asteriskToken slot-body slot-modifiers slot-name slot-parameters slot-type slot-typeParameters : View} →
+        Optional AsteriskToken slot-asteriskToken →
+        Optional FunctionBody slot-body →
+        Many ModifierLike slot-modifiers →
+        Optional Identifier slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 263 (join slot-modifiers (join slot-asteriskToken (join slot-name (join slot-typeParameters (join slot-parameters (join slot-type slot-body))))))
+    class-declaration : {slot-heritageClauses slot-members slot-modifiers slot-name slot-typeParameters : View} →
+        Many HeritageClause slot-heritageClauses →
+        Many ts.ClassElement slot-members →
+        Many ModifierLike slot-modifiers →
+        Optional Identifier slot-name →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 264 (join slot-modifiers (join slot-name (join slot-typeParameters (join slot-heritageClauses slot-members))))
+    interface-declaration : {slot-heritageClauses slot-members slot-modifiers slot-name slot-typeParameters : View} →
+        Many HeritageClause slot-heritageClauses →
+        Many ts.TypeElement slot-members →
+        Many ModifierLike slot-modifiers →
+        One Identifier slot-name →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 265 (join slot-modifiers (join slot-name (join slot-typeParameters (join slot-heritageClauses slot-members))))
+    type-alias-declaration : {slot-modifiers slot-name slot-type slot-typeParameters : View} →
+        Many ModifierLike slot-modifiers →
+        One Identifier slot-name →
+        One ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 266 (join slot-modifiers (join slot-name (join slot-typeParameters slot-type)))
+    enum-declaration : {slot-members slot-modifiers slot-name : View} →
+        Many EnumMember slot-members →
+        Many ModifierLike slot-modifiers →
+        One Identifier slot-name →
+        Layout 267 (join slot-modifiers (join slot-name slot-members))
+    module-declaration : {slot-body slot-modifiers slot-name : View} →
+        Optional ModuleBody slot-body →
+        Many ModifierLike slot-modifiers →
+        One ModuleName slot-name →
+        Layout 268 (join slot-modifiers (join slot-name slot-body))
+    namespace-export-declaration : {slot-modifiers slot-name : View} →
+        InternalModifiers slot-modifiers →
+        One Identifier slot-name →
+        Layout 271 (join slot-modifiers slot-name)
+    import-equals-declaration : {slot-modifiers slot-moduleReference slot-name : View} →
+        Many ModifierLike slot-modifiers →
+        One ModuleReference slot-moduleReference →
+        One Identifier slot-name →
+        Layout 272 (join slot-modifiers (join slot-name slot-moduleReference))
+    import-declaration : {slot-attributes slot-importClause slot-modifiers slot-moduleSpecifier : View} →
+        Optional ImportAttributes slot-attributes →
+        Optional ImportClause slot-importClause →
+        Many ModifierLike slot-modifiers →
+        One ts.Expression slot-moduleSpecifier →
+        Layout 273 (join slot-modifiers (join slot-importClause (join slot-moduleSpecifier slot-attributes)))
+    export-assignment : {slot-expression slot-modifiers : View} →
+        One ts.Expression slot-expression →
+        Many ModifierLike slot-modifiers →
+        Layout 278 (join slot-modifiers slot-expression)
+    export-declaration : {slot-attributes slot-exportClause slot-modifiers slot-moduleSpecifier : View} →
+        Optional ImportAttributes slot-attributes →
+        Optional NamedExportBindings slot-exportClause →
+        Many ModifierLike slot-modifiers →
+        Optional ts.Expression slot-moduleSpecifier →
+        Layout 279 (join slot-modifiers (join slot-exportClause (join slot-moduleSpecifier slot-attributes)))

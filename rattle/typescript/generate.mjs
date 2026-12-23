@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
-import { declarationCases, parserFunctions, statementCases } from './compiler.mjs'
+import { declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -106,6 +106,60 @@ output('specs/CompilerKinds.antt', [
   ...rootCases('Direct', statements),
   ...kindPredicate('DeclarationToken', ({ kind }) => declarations.has(kind)),
   ...rootCases('Declaration', declarations)
+])
+
+const fieldPredicates = new Map()
+const existing = new Set(['Statement', 'Expression', 'TypeNode', 'ClassElement', 'TypeElement'])
+
+function fieldKind(type) {
+  if (existing.has(type)) return 'ts.' + type
+  if (type === 'ModuleBody | JSDocNamespaceDeclaration') type = 'ModuleBody'
+  if (!/^[A-Z][a-zA-Z]*$/.test(type)) throw Error('Unsupported statement child ' + type)
+  if (fieldPredicates.has(type)) return type
+  const exact = ts.SyntaxKind[type === 'ParameterDeclaration' ? 'Parameter' : type]
+  const accepts = Number.isInteger(exact) ? node => node.kind === exact : ts['is' + type]
+  if (!accepts) throw Error('Missing SyntaxKind predicate for ' + type)
+  fieldPredicates.set(type, kindPredicate(type, accepts))
+  return type
+}
+
+function statementLayout(kind, { name, fields }) {
+  const constructor = name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
+  if (!fields.length) return [`    ${constructor} : Layout ${kind} nil`]
+  const keys = fields.map(f => 'slot-' + f.key)
+  const constraints = new Map(fields.map(({ type, array, optional }, i) => {
+    if (type === null) return [keys[i], 'InternalModifiers']
+    const mode = array ? 'Many' : optional ? 'Optional' : 'One'
+    return [keys[i], `${mode} ${fieldKind(type)}`]
+  }))
+  const parameters = [...keys].sort()
+  const view = keys.reduceRight((x, y) => `(join ${y} ${x})`)
+  return [
+    `    ${constructor} : {${parameters.join(' ')} : View} →`,
+    ...parameters.map(key => `        ${constraints.get(key)} ${key} →`),
+    `        Layout ${kind} ${view}`
+  ]
+}
+
+const layouts = [...statementFields()].flatMap(([kind, node]) => statementLayout(kind, node))
+output('specs/CompilerFields.antt', [
+  'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
+  'from Rattle.seedbed_typescript.specs.Forest use View, add, nil',
+  'from Rattle.seedbed_typescript.specs.Fields use Item, join',
+  'use Rattle.seedbed_typescript.specs.CompilerKinds as ts',
+  ...[...fieldPredicates.values()].flat(), '',
+  'abbrev pub One : (ℕ → Type 0) → View → Type 0',
+  'One p v = (start stop : ℕ) × Item p start stop v', '',
+  'abbrev pub Optional : (ℕ → Type 0) → View → Type 0',
+  'Optional p v = (v ≡ nil) ⊎ One p v', '',
+  'pub data Many (p : ℕ → Type 0) : View → Type 0 where',
+  '    empty : Many p nil',
+  '    append : {v kids : View} {k start stop : ℕ} →',
+  '        Many p v → p k → Many p (add v k start stop kids)', '',
+  'abbrev pub InternalModifiers : View → Type 0',
+  'InternalModifiers v = Many ModifierLike v', '',
+  'pub data Layout : ℕ → View → Type 0 where',
+  ...layouts
 ])
 
 const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
