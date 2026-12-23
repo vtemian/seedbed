@@ -122,9 +122,11 @@ pub(super) fn after_item(
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use core::mem::discriminant;
+
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, ItemsRule, LexError, Mode, ParseError, Rule, TokenKind};
+    use crate::{DelimitedRule, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const ARGUMENTS: Rule = Rule::Delimited(DelimitedRule::Arguments);
     const PROPERTIES: Rule = Rule::Items(ItemsRule::PropertyList);
@@ -271,5 +273,117 @@ mod tests {
             }
             assert_eq!(state.log.checkpoint(), 5);
         }
+    }
+
+    #[test]
+    fn pending_items_rewind_commas_and_parentheses_and_keep_the_prior_prefix() {
+        for (text, rule, expected) in [
+            ("p ()", ARGUMENTS, NodeRule::ArrowFunction),
+            ("p (,)", ARGUMENTS, NodeRule::ArrowFunction),
+            ("p (yield, )", ARGUMENTS, NodeRule::ArrowFunction),
+            ("p (yield, ...x)", ARGUMENTS, NodeRule::ArrowFunction),
+            ("p }", PROPERTIES, NodeRule::GetAccessor),
+            ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
+            ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),
+            ("p ...yield, ...x", PROPERTIES, NodeRule::ArrowFunction),
+        ] {
+            let src = text.as_bytes();
+            let mut state = Parser::empty(Mode::Ts);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut state, generator(1), name).is_ok());
+            let mut q = generator(5);
+            q.pos = 1;
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(src, &mut state, q, rule)
+            else {
+                panic!("expected a pending child")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+        }
+    }
+
+    fn with_final_miss(src: &[u8], state: &mut Parser, rule: Rule, count: usize) -> Step {
+        let mut step = enter(src, state, generator(5), rule);
+        for i in 0..=count {
+            let Step::Call(Rule::Node(target), child, frame) = step else {
+                panic!("expected a list item")
+            };
+            assert_eq!(child.depth, 4);
+            assert!(child.context.decorator && !child.context.allow_in);
+            let reply = if i == count {
+                Err(StageError::Parse(ParseError::Miss))
+            } else {
+                probe_incremental(src, state, child, Rule::Node(target))
+            };
+            step = resume(src, state, frame, reply);
+        }
+        step
+    }
+
+    #[test]
+    fn an_item_miss_preserves_an_empty_or_trailing_list() {
+        for (text, count) in [(" ( )!", 0), (" (yield, )!", 1)] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Step::Done(Ok(Value::Delimited(span, items))) =
+                with_final_miss(text.as_bytes(), &mut state, ARGUMENTS, count)
+            else {
+                panic!("expected a closed argument list")
+            };
+            assert_eq!((span.start, span.stop), (1, text.len() - 1));
+            assert_eq!((items.span.start, items.span.stop), (2, text.len() - 3));
+            assert_eq!(items.trailing_comma, count != 0);
+            assert_eq!(items.values.len(), count);
+            assert_eq!(state.log.checkpoint(), 2 + 2 * count);
+        }
+        for (text, count) in [(" }", 0), ("...yield, }", 1)] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Step::Done(Ok(Value::Items(items))) =
+                with_final_miss(text.as_bytes(), &mut state, PROPERTIES, count)
+            else {
+                panic!("expected bare properties")
+            };
+            assert_eq!((items.span.start, items.span.stop), (0, text.len() - 2));
+            assert_eq!(items.trailing_comma, count != 0);
+            assert_eq!(items.values.len(), count);
+            assert_eq!(state.log.checkpoint(), 3 * count);
+        }
+    }
+
+    #[test]
+    fn closing_parenthesis_is_required_at_the_inner_stop() {
+        for text in ["(yield", "(yield  ]", "(yield /*x*/ ;"] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut state, generator(4), ARGUMENTS),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: 6 }))
+            ));
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            with_final_miss(b" (  ]", &mut state, ARGUMENTS, 0),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 2
+            })))
+        ));
+    }
+
+    #[test]
+    fn repeated_arguments_do_not_spend_additional_depth() {
+        let mut src = b"(yield".to_vec();
+        for _ in 0..511 {
+            src.extend_from_slice(b",yield");
+        }
+        src.push(b')');
+        let mut state = Parser::empty(Mode::Ts);
+        let Ok(Value::Delimited(span, items)) =
+            probe_incremental(&src, &mut state, generator(4), ARGUMENTS)
+        else {
+            panic!("expected a flat list of arguments")
+        };
+        assert_eq!(span.stop, src.len());
+        assert_eq!(items.values.len(), 512);
+        assert_eq!(state.log.checkpoint(), 1025);
     }
 }
