@@ -143,6 +143,14 @@ pub enum Kind {
         operator: TokenKind,
         operand: NodeId,
     },
+    PostfixUnaryExpression {
+        operator: TokenKind,
+        operand: NodeId,
+    },
+    AwaitExpression(NodeId),
+    DeleteExpression(NodeId),
+    TypeOfExpression(NodeId),
+    VoidExpression(NodeId),
     NumericLiteral,
     BigIntLiteral,
     StringLiteral {

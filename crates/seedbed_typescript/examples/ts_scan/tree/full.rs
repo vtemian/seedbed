@@ -343,24 +343,32 @@ fn template_fields(
     template_fragment(src, node.span, &node.kind)
 }
 
-fn prefix_fields(
+fn unary_fields(
     src: &[u8],
     state: &full::Parser,
-    operator: TokenKind,
-    operand: full::NodeId,
-) -> io::Result<String> {
-    let child = state.node(operand).ok_or(io::ErrorKind::InvalidData)?;
-    if !matches!(operator, TokenKind::Minus)
-        || !matches!(
-            child.kind,
-            full::Kind::NumericLiteral | full::Kind::BigIntLiteral
-        )
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let (name, operator, operand) =
+        if let full::Kind::PrefixUnaryExpression { operator, operand } = node.kind {
+            ("PrefixUnaryExpression", operator, operand)
+        } else if let full::Kind::PostfixUnaryExpression { operator, operand } = node.kind {
+            ("PostfixUnaryExpression", operator, operand)
+        } else {
+            return Err(io::Error::other("expected a unary expression"));
+        };
+    let update = matches!(operator, TokenKind::Increment | TokenKind::Decrement);
+    if !update
+        && (matches!(node.kind, full::Kind::PostfixUnaryExpression { .. })
+            || !matches!(
+                operator,
+                TokenKind::Plus | TokenKind::Minus | TokenKind::Tilde | TokenKind::Bang
+            ))
     {
-        return Err(io::Error::other("invalid negative literal type"));
+        return Err(io::Error::other("invalid unary operator"));
     }
     let op = crate::name(operator);
-    let value = node_json(src, state, child)?;
-    Ok(format!(r#"["operator","{op}"],["operand",{value}]"#))
+    let value = node_by_id(src, state, operand)?;
+    Ok((name, format!(r#"["operator","{op}"],["operand",{value}]"#)))
 }
 
 fn meta_fields(
@@ -526,6 +534,19 @@ fn literal_type_fields(
     id: full::NodeId,
     span: Span,
 ) -> io::Result<String> {
+    if let Some(full::Kind::PrefixUnaryExpression { operator, operand }) =
+        state.node(id).map(|child| &child.kind)
+    {
+        let value = state.node(*operand).ok_or(io::ErrorKind::InvalidData)?;
+        if !matches!(operator, TokenKind::Minus)
+            || !matches!(
+                value.kind,
+                full::Kind::NumericLiteral | full::Kind::BigIntLiteral
+            )
+        {
+            return Err(io::Error::other("invalid negative literal type"));
+        }
+    }
     let literal = parsed_json(src, state, &full::Parsed { id, span })?;
     Ok(format!(r#"["literal",{literal}]"#))
 }
@@ -570,10 +591,15 @@ fn expression_fields(
 fn collection_fields(
     src: &[u8],
     state: &full::Parser,
-    [name, field]: [&'static str; 2],
-    items: &full::Items,
-    multi_line: bool,
+    node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
+    let (name, field, items, multi_line) = if let ArrayLiteralExpression(ref xs, flag) = node.kind {
+        ("ArrayLiteralExpression", "elements", xs, flag)
+    } else if let ObjectLiteralExpression(ref xs, flag) = node.kind {
+        ("ObjectLiteralExpression", "properties", xs, flag)
+    } else {
+        return Err(io::Error::other("expected a collection literal"));
+    };
     let values = items_json(src, state, items)?;
     let fields = format!(r#"["{field}",{values}],["multiLine",{multi_line}]"#);
     Ok((name, fields))
@@ -651,11 +677,6 @@ fn literal_fields(
             "StringLiteral",
             string_fields(src, node.span, extended_unicode_escape)?,
         )
-    } else if let full::Kind::PrefixUnaryExpression { operator, operand } = node.kind {
-        (
-            "PrefixUnaryExpression",
-            prefix_fields(src, state, operator, operand)?,
-        )
     } else if let full::Kind::LiteralType(id) = node.kind {
         (
             "LiteralType",
@@ -700,16 +721,16 @@ fn node_fields(
         }
         SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
         SpreadAssignment(id) => expression_fields(src, state, "SpreadAssignment", id)?,
-        ArrayLiteralExpression(ref xs, flag) => {
-            collection_fields(src, state, ["ArrayLiteralExpression", "elements"], xs, flag)?
+        full::Kind::AwaitExpression(id) => expression_fields(src, state, "AwaitExpression", id)?,
+        full::Kind::DeleteExpression(id) => expression_fields(src, state, "DeleteExpression", id)?,
+        full::Kind::TypeOfExpression(id) => expression_fields(src, state, "TypeOfExpression", id)?,
+        full::Kind::VoidExpression(id) => expression_fields(src, state, "VoidExpression", id)?,
+        full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
+            unary_fields(src, state, node)?
         }
-        ObjectLiteralExpression(ref xs, flag) => collection_fields(
-            src,
-            state,
-            ["ObjectLiteralExpression", "properties"],
-            xs,
-            flag,
-        )?,
+        ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
+            collection_fields(src, state, node)?
+        }
         full::Kind::BindingElement { .. } => {
             ("BindingElement", binding_fields(src, state, &node.kind)?)
         }
@@ -735,7 +756,6 @@ fn node_fields(
         | full::Kind::TemplateSpan(..)
         | full::Kind::TemplateLiteralType(..)
         | full::Kind::TemplateLiteralTypeSpan(..)
-        | full::Kind::PrefixUnaryExpression { .. }
         | full::Kind::LiteralType(_)
         | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node)?,
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
