@@ -1,19 +1,31 @@
+mod annotation;
+mod block;
 mod children;
+mod comment;
 mod index;
+mod literal;
+mod number;
+mod string;
 mod text;
 
 use std::borrow::Cow;
 use std::string::FromUtf8Error;
 
 use seedbed_python::{
-    Expr, LexError, NodeId, NodeKind, ParseError, Stmt, TextRange, Token, Tree, parse_checked,
-    tokenize,
+    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, ParseError, Stmt, TextRange, Token,
+    Tree, parse_checked, tokenize,
 };
 
+pub use annotation::Annotation;
+pub use block::{Block, BlockName};
 pub use children::Field;
+pub use comment::{Comment, Placement};
+pub use literal::Constant;
+pub use number::Integer;
 pub use text::{LineIndex, Position};
 
 use index::{Entry, Index, position};
+use string::Strings;
 
 pub enum SyntaxError {
     Lex(LexError),
@@ -60,6 +72,7 @@ pub struct Ast {
     tokens: Vec<Token>,
     tree: Tree,
     index: Index,
+    raw_middles: Vec<usize>,
 }
 
 impl Ast {
@@ -69,12 +82,17 @@ impl Ast {
             Err(error) => return Err(SyntaxFailure { source, error }),
         };
         let source = String::from_utf8(source).map_err(not_utf_8)?;
-        Ok(Self {
+        Ok(Self::new(source, tokens, tree))
+    }
+
+    pub(crate) fn new(source: String, tokens: Vec<Token>, tree: Tree) -> Self {
+        Self {
             index: Index::new(&tree),
+            raw_middles: string::raw_middles(&source, &tokens),
             source,
             tokens,
             tree,
-        })
+        }
     }
 
     #[must_use]
@@ -115,6 +133,47 @@ impl Ast {
     #[must_use]
     pub fn identifier(&self, range: TextRange) -> Cow<'_, str> {
         text::identifier(self.text(range))
+    }
+
+    #[must_use]
+    pub fn constant(&self, id: NodeId) -> Option<Constant<'_>> {
+        let literal = self.literal(id)?;
+        let text = self.text(literal.range);
+        Some(literal::constant(&self.strings(), literal, text))
+    }
+
+    #[must_use]
+    pub fn quoted_annotation(&self, id: NodeId) -> Option<Annotation> {
+        let literal = self.literal(id)?;
+        if !matches!(literal.kind, LiteralKind::Str) {
+            return None;
+        }
+        Annotation::read(&self.strings(), literal.range)
+    }
+
+    #[must_use]
+    pub fn comments(&self) -> Vec<Comment<'_>> {
+        comment::comments(self)
+    }
+
+    #[must_use]
+    pub fn blocks(&self, id: NodeId) -> Vec<Block<'_>> {
+        block::blocks(&self.tree, id)
+    }
+
+    fn literal(&self, id: NodeId) -> Option<Literal> {
+        if let NodeKind::Expr(Expr::Constant { value, .. }) = self.kind(id) {
+            return Some(*value);
+        }
+        None
+    }
+
+    fn strings(&self) -> Strings<'_> {
+        Strings {
+            source: &self.source,
+            tokens: &self.tokens,
+            raw_middles: &self.raw_middles,
+        }
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
