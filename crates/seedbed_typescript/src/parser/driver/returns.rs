@@ -125,10 +125,10 @@ mod tests {
             };
             assert_eq!(state.log.checkpoint(), 2);
             if pending {
-                let error = StageError::Pending(Rule::Node(NodeRule::Type));
+                let error = StageError::Pending(Rule::Node(NodeRule::TypeQuery));
                 assert!(matches!(
                     resume(src, &mut state, frame, Err(error)),
-                    Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+                    Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(state.log.token(1).is_none());

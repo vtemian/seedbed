@@ -256,11 +256,11 @@ mod tests {
                 assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
                 let q = Request {
                     pos: 1,
-                    ..request(16)
+                    ..request(32)
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+                    Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(

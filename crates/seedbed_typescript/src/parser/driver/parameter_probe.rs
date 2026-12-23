@@ -278,7 +278,7 @@ mod tests {
         assert!(probe_incremental(src, &mut s, request(0), id).is_ok());
         assert!(matches!(
             probe_incremental(src, &mut s, request(1), PARAMETERS),
-            Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
         ));
         assert_eq!(s.log.checkpoint(), 1);
     }

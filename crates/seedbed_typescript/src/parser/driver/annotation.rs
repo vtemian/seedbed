@@ -131,13 +131,16 @@ mod tests {
             )))
         ));
         assert_eq!(state.log.checkpoint(), 0);
-        assert!(matches!(
-            probe_incremental(b":/*", &mut state, request(1, true), ANNOTATION),
-            Err(StageError::Parse(ParseError::Lexical(
-                LexError::UnterminatedComment { offset: 3 }
-            )))
-        ));
-        assert_eq!(state.log.checkpoint(), 1);
+        for q in [request(1, true), request(16, false)] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b":/*", &mut state, q, ANNOTATION),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 3 }
+                )))
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+        }
         for (src, probe) in [(":/*", false), (":)", false), (":T", true)] {
             let mut state = Parser::empty(Mode::Ts);
             assert!(matches!(
@@ -151,7 +154,7 @@ mod tests {
     fn pending_types_rewind_only_the_annotation() {
         for (src, probe) in [
             ("x :)", false),
-            ("x :/*", false),
+            ("x :F", false),
             ("x : T", true),
             ("x : }", true),
             ("x :", true),
@@ -160,11 +163,11 @@ mod tests {
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1, false), name).is_ok());
-            let mut q = request(2, probe);
+            let mut q = request(16, probe);
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, ANNOTATION),
-                Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+                Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);
