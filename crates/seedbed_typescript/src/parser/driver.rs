@@ -311,9 +311,9 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Shorthand(head, dots) => binding_property::shorthand(src, state, head, dots, reply),
         Frame::PropertyKey(head) => binding_property::key(src, state, head, reply),
         Frame::PropertyTarget(head, key, pos) => {
-            binding_property::target(state, head, key, pos, reply)
+            binding_property::target(state, &head, key, pos, reply)
         }
-        Frame::ComputedName(head) => key::finish(src, state, head, reply),
+        Frame::ComputedName(head) => key::finish(src, state, &head, reply),
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => {

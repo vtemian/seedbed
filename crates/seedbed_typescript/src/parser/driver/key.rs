@@ -77,7 +77,7 @@ pub(super) fn computed_name(src: &[u8], state: &mut Parser, inner: Request) -> S
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, head: Head, child: Parsed) -> Step {
+fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
     let offset = child.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -103,7 +103,7 @@ fn close(src: &[u8], state: &mut Parser, head: Head, child: Parsed) -> Step {
     )
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(child)) => close(src, state, head, child),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {

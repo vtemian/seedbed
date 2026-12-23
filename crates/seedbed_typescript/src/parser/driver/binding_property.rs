@@ -48,7 +48,7 @@ fn renamed(head: Head) -> Step {
     )
 }
 
-fn init(head: Head, property: Option<Parsed>, name: Parsed) -> Step {
+fn init(head: &Head, property: Option<Parsed>, name: Parsed) -> Step {
     let q = head.child;
     Step::Call(
         Rule::Node(NodeRule::Initializer),
@@ -81,7 +81,7 @@ pub(super) fn shorthand(
                 state.log.rewind(after_dots);
                 return renamed(head);
             }
-            init(head, None, name)
+            init(&head, None, name)
         }
         Err(StageError::Parse(ParseError::Miss)) => renamed(head),
         Err(StageError::Pending(target)) => {
@@ -130,7 +130,7 @@ pub(super) fn key(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> S
 
 pub(super) fn target(
     state: &mut Parser,
-    head: Head,
+    head: &Head,
     property: Parsed,
     offset: usize,
     reply: Reply,
