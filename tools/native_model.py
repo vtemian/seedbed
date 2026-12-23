@@ -3424,14 +3424,14 @@ def target_atoms(target):
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="edge", evidence=cases)
 
     def attempt(child, fallback):
-        label = "edge f" if child in {"parenthesized_target", "del_parenthesized"} else "display"
+        label = "edge f" if child in {"parenthesized_target", "del_parenthesized"} else "display f"
         return choice_evidence(child, fallback, f"known.{child}-found.ensures.{label}")
 
     for name, result, proof, action, children in (
         ("parse_star_atom", "Star", "star_atom", "store_name", ("parenthesized_target", "tuple_target", "list_target")),
         ("parse_del_t_atom", "Delete", "delete_atom", "add_name", ("del_parenthesized", "del_tuple", "del_list")),
     ):
-        order = native_choices.ordered(children, attempt, f"known.{children[-1]}.ensures.display")
+        order = native_choices.ordered(children, attempt, f"known.{children[-1]}.ensures.display f")
         facts = target_name(action, order)
         cases = native_choices.descending(facts)
         paths(target, "parser/target", name, pattern_signature(name), "TargetFinal", result, proof,
@@ -4456,7 +4456,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
-                       "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "BinaryLevels", "RuleCalls"))
+                       "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")

@@ -12,12 +12,12 @@ RULES = (
      "(plan maybe true)", "sqb", "MatchSequence", ""),
     ("pattern", "parenthesized_sequence", "parenthesized_sequence", "parse_open_sequence_pattern",
      "early.parse-open_sequence_pattern", "front.pattern", "par", "MatchSequence", ""),
-    ("target", "del_tuple", "del_tuple", "parse_del_targets", "late.parse_del_targets", "(plan deleting true)", "par", "Tuple", "Del"),
-    ("target", "del_list", "del_list", "parse_del_targets", "late.parse_del_targets", "(plan deleting true)", "sqb", "List", "Del"),
+    ("target", "del_tuple", "del_tuple", "parse_del_targets", "late.parse_del_targets", "(plan (using deleting F) true)", "par", "Tuple", "Del"),
+    ("target", "del_list", "del_list", "parse_del_targets", "late.parse_del_targets", "(plan (using deleting F) true)", "sqb", "List", "Del"),
     ("target", "list_target", "list-target", "parse_star_targets_list_seq", "late.parse-star_targets_list-seq",
-     "(plan target true)", "sqb", "List", "Store"),
+     "(plan (using target F) true)", "sqb", "List", "Store"),
     ("target", "tuple_target", "tuple-target", "parse_star_targets_tuple_seq", "late.parse-star_targets_tuple-seq",
-     "(tuple_sequence target)", "par", "Tuple", "Store"),
+     "(tuple_sequence (using target F))", "par", "Tuple", "Store"),
 )
 
 
@@ -40,26 +40,57 @@ use ml.SeedbedPython.FunsPart022 as early
 use ml.SeedbedPython.FunsPart024 as late
 use ml.Proofs.Parser.TotalB as expr
 use ml.Proofs.Parser.LiteralPatternTotal as pattern
-use ml.Proofs.Parser.TargetTotal as deletion
-use ml.Proofs.Parser.StarTargetTotal as star
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.SequenceFront as front
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.CommaLists use plan, tuple_sequence
-from Rattle.seedbed_python.specs.CommaLoop use named, maybe, deleting, target
+from Rattle.seedbed_python.specs.CommaLoop use named, maybe, deleting, target, using
 from Rattle.seedbed_python.specs.Display use display
-from Rattle.seedbed_python.specs.Guarded use Plan, depth, Claim, prove
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, depth, Claim, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from RattleGenerated.Prelude use List
 from std.Path use refl
 """
+    targets = """from Prim.Native.Nat use ℕ
+use ml.SeedbedPython.FunsPart024 as late
+use ml.Proofs.Parser.TargetTotal as deletion
+use ml.Proofs.Parser.StarTargetTotal as star
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.DisplayRules as rules
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Plan
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.TargetFinal use inputs, starred
+from RattleGenerated.Prelude use List
+"""
     for module, name, op, _, child, domain, delim, node, ctx in RULES:
-        eq = {"expression": "expr", "pattern": "pattern", "target": "star" if ctx == "Store" else "deletion"}[module]
         call = f"""display
     {kind(node, ctx)}
     model.TokenKind-r{delim}-con {str(node != 'Set').lower()} model.TokenKind-l{delim}-con {child} {domain}.1"""
+        if module == "target":
+            text += f"""
+abbrev pub {name}_plan : Domain → Plan word_code project.tree-NodeId
+{name}_plan F = {call}
+"""
+            family, eq = ("(starred n)", "star") if ctx == "Store" else ("(inputs n).1", "deletion")
+            targets += f"""
+abbrev {name}_plan : ℕ → Plan word_code project.tree-NodeId
+{name}_plan n = rules.{name}_plan {family}
+
+abbrev pub {name} : Evidence
+{name} = Indexed late.{op} {name}_plan
+
+pub display_{name} : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths late.{op} {name}_plan xs old new i d r → {name} xs old new i d r
+display_{name} = via late.{op} {name}_plan (λ n j src s p d. {eq}.{op}-eq_def src s p d j)
+"""
+            continue
+        eq = {"expression": "expr", "pattern": "pattern"}[module]
         if module == "expression":
             call = f"depth word_code project.tree-NodeId ({call})"
         text += f"""
@@ -74,7 +105,7 @@ pub display_{name} : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r
 display_{name} = prove word_code project.tree-NodeId late.{op} {name}_plan
     (λ j src s p d. {eq}.{op}-eq_def src s p d j)
 """
-    return text
+    return text, targets
 
 
 def evidence(module, child, node):
@@ -103,7 +134,7 @@ def evidence(module, child, node):
                 | inl way ↦ grind default_tactic
                 | inr way ↦ grind default_tactic
               ], {end}))"""
-    index = " 0" if module == "target" else ""
+    index = " f" if module == "target" else ""
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for path, outcome in calls.items():
         facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,
@@ -112,13 +143,19 @@ def evidence(module, child, node):
 
 
 def attach(target, paths, signature):
-    (target / "specs/DisplayRules.antt").write_text(render())
+    rules, targets = render()
+    (target / "specs/DisplayRules.antt").write_text(rules)
+    (target / "specs/TargetDisplay.antt").write_text(targets)
     for module, name, _, child, _, _, _, node, _ in RULES:
         header = signature(name) if module == "expression" else native_atoms.signature(name)
         if name == "parenthesized_sequence":
             header = signature(name).removeprefix("pub(super) ")
         facts = evidence(module, child, node)
-        paths(target, f"parser/{module}", name, header, "DisplayRules", name, "display_" + name,
+        model = "DisplayRules"
+        if module == "target":
+            model = "TargetDisplay"
+            facts = {k: f"(λ f. {term})" for k, term in facts.items()}
+        paths(target, f"parser/{module}", name, header, model, name, "display_" + name,
               tuple(k for k in facts if k), ARGUMENTS, recursive=True, evidence=facts, label="display")
 
 

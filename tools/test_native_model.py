@@ -970,8 +970,8 @@ class ImplementationLinks(unittest.TestCase):
                 call = proof.split(f"{head}{suffix}-clause-edge known =", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"known.{child}-found.ensures.lookup ready", call)
                 self.assertIn(f"known.{child}-found.ensures.targets f ready", call)
-            self.assertEqual(proof.count(f"known.{pair}-found.ensures.display"), 3)
-            self.assertEqual(proof.count(f"known.{items}.ensures.display"), 1)
+            self.assertEqual(proof.count(f"known.{pair}-found.ensures.display f"), 3)
+            self.assertEqual(proof.count(f"known.{items}.ensures.display f"), 1)
 
     def test_displays_check_the_close_before_allocating_and_require_elements_in_sets(self):
         (self.root / "specs").mkdir()
@@ -986,8 +986,12 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         rules = (self.root / "specs/DisplayRules.antt").read_text()
-        self.assertEqual(rules.count(" = prove word_code"), 9)
-        self.assertIn("model.TokenKind-lpar-con late.parse-star_targets_tuple-seq (tuple_sequence target).1", rules)
+        targets = (self.root / "specs/TargetDisplay.antt").read_text()
+        self.assertEqual(rules.count(" = prove word_code"), 5)
+        self.assertEqual(targets.count(" = via late."), 4)
+        self.assertEqual(targets.count("_plan (starred n)"), 2)
+        self.assertEqual(targets.count("_plan (inputs n).1"), 2)
+        self.assertIn("late.parse-star_targets_tuple-seq (tuple_sequence (using target F)).1", rules)
         self.assertEqual(rules.count("false model.TokenKind-"), 1)
         self.assertIn("model.TokenKind-rbrace-con false model.TokenKind-lbrace-con", rules)
         proof = self.lib.read_text()
@@ -998,6 +1002,9 @@ class ImplementationLinks(unittest.TestCase):
             match = proof.split(prefix + "-clause-display known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.finish.ensures.model", match)
             self.assertEqual("known.match-found" in match, name != "parse_set")
+            if module == "target":
+                self.assertIn(".ensures.gather f (ready", match)
+                self.assertIn(".ensures.gather f (ready", miss)
 
     def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
         source = self.root / "src/parser.rt"

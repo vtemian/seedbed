@@ -47,14 +47,14 @@ writing F = prefix model.TokenKind-lpar-con (close model.TokenKind-rpar-con pars
 abbrev pub deleting : Domain → Node
 deleting F = prefix model.TokenKind-lpar-con (close model.TokenKind-rpar-con parse_del_target F)
 
-abbrev pub star : Domain → Node
-star F = depth word_code project.tree-NodeId (test stored
+abbrev pub star : Domain → Domain → Node
+star F S = depth word_code project.tree-NodeId (test stored
     (alt word_code project.tree-NodeId parenthesized_target (writing F).1
-      (alt word_code project.tree-NodeId tuple-target display.tuple_target_plan.1
-        (leaf word_code project.tree-NodeId list-target display.list_target_plan.1))))
+      (alt word_code project.tree-NodeId tuple-target (display.tuple_target_plan S).1
+        (leaf word_code project.tree-NodeId list-target (display.list_target_plan S).1))))
 
 abbrev pub deletion : Domain → Node
 deletion F = depth word_code project.tree-NodeId (test (added model.ExprContext-del-con)
     (alt word_code project.tree-NodeId del_parenthesized (deleting F).1
-      (alt word_code project.tree-NodeId del_tuple display.del_tuple_plan.1
-        (leaf word_code project.tree-NodeId del_list display.del_list_plan.1))))
+      (alt word_code project.tree-NodeId del_tuple (display.del_tuple_plan F).1
+        (leaf word_code project.tree-NodeId del_list (display.del_list_plan F).1))))

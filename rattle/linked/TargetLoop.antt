@@ -12,11 +12,10 @@ from Rattle.seedbed_python.specs.CommaLists use plan
 use Rattle.seedbed_python.specs.CommaLoop as loop
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values
-from Rattle.seedbed_python.specs.Guarded use Domain, Claim, prove
+from Rattle.seedbed_python.specs.Guarded use Claim, prove
 from Rattle.seedbed_python.specs.ImportNames use Out
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.StarredTarget use roll
-from Rattle.seedbed_python.specs.TargetFinal use inputs
+from Rattle.seedbed_python.specs.TargetFinal use inputs, starred
 from Rattle.seedbed_python.specs.TargetMemo use Star, Delete
 from RattleGenerated.Prelude use List, Result
 
@@ -25,10 +24,6 @@ Seq = rt.parser-Sequence
 
 abbrev pub deleting : ℕ → loop.Spec
 deleting n = loop.using loop.deleting (inputs n).1
-
-abbrev starred : ℕ → Domain
-starred zero = loop.target.1
-starred (suc n) = roll (suc n)
 
 abbrev pub target : ℕ → loop.Spec
 target n = loop.using loop.target (starred n)

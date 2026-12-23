@@ -1041,6 +1041,11 @@ parenthesis before storing any list.
 and deletion targets. A name needs no assumptions about nested
 targets. Other tokens take the parenthesized, tuple and list rules
 in order, passing the state from each miss to the next attempt.
+The generated `TargetDisplay` proofs use the same nesting index
+for every item of a tuple or list. Store displays admit starred
+targets and deletion displays use the deletion rule. Nested displays
+decrease the index on a fresh recursive call. An empty display
+can still match without a successful item.
 
 `linked/TargetLookahead.antt` connects the first round of a target
 primary to the atom proof. On a hit it tests the next token at the
