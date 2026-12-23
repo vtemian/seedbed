@@ -22,7 +22,8 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
   have bounds : node.span.start.val ≤ node.span.stop.val ∧
       node.span.stop.val ≤ (specSource src).length := ⟨h.lo, h.hi⟩
   have span : value.span = specSpan node.span := by
-    simp only [value, Full.variableValue, Full.Node.inContext, Full.Node.span, h.binding.2.1]
+    change (⟨id.span.start, head.q.pos.val⟩ : Span) = _
+    rw [h.binding.2.1]
     rfl
   have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
       node = some value := by
