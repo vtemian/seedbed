@@ -45,7 +45,11 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
     | Parse e =>
       cases e <;> simp only [resume, right, failed, Std.bind_ok, WP.spec_ok] <;>
         apply Delivers.done <;> refine ⟨grow, ?_⟩
-      case Miss => rw [reply.2, ← opRel.1]; rfl
+      case Miss =>
+        rw [reply.2]
+        change Initial.Reply.fail (α := Full.Node) (.syntaxError x.span.stop.val) =
+          .fail (.syntaxError operator.span.stop.val)
+        rw [opRel.1]
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>

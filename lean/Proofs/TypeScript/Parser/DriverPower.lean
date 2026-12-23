@@ -10,7 +10,8 @@ open Spec.TypeScript
 private theorem allows_eq (mode : token.Mode) (k : token.TokenKind) :
     allows mode k = ok (Full.allowsPower (specMode mode) (specTokenKind k)) := by
   simp only [allows, kind_eq, kind_ne, Std.bind_ok]
-  cases k <;> first | rfl | (cases mode <;> rfl)
+  cases k <;> simp only [unary.unary_op, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    first | rfl | (cases mode <;> rfl)
 
 private theorem after_base_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (first : token.Token) (left : full.Parsed) (a : Full.Node)
