@@ -5,26 +5,25 @@ namespace Spec.TypeScript.Full
 open Initial
 
 abbrev relationalRest (src : Source) (ctx : Context) (d : Nat) (child : Nat → Reply Node)
-    (left : Node) (pos fuel : Nat) : Reply Node :=
-  operatorRest src ctx d (relationalOps ctx.flags.allowIn) child left pos fuel
+    (left : Node) (pos fuel : Nat) (extra : Rule → Bool := driverRules) : Reply Node :=
+  operatorRest src ctx d (relationalOps ctx.flags.allowIn) child left pos fuel extra
 
-abbrev relationalReply (src : Source) (ctx : Context) (pos d : Nat) (child : Nat → Reply Node) :
-    Reply Node :=
-  operatorReply src ctx pos d ⟨"operand", by decide⟩ (relationalOps ctx.flags.allowIn) child
+abbrev relationalReply (src : Source) (ctx : Context) (pos d : Nat) (child : Nat → Reply Node)
+    (extra : Rule → Bool := driverRules) : Reply Node :=
+  operatorReply src ctx pos d ⟨"operand", by decide⟩ (relationalOps ctx.flags.allowIn) child extra
 
 variable {src : Source} {ctx : Context} {pos d : Nat} {child : Nat → Reply Node}
   {left : Node} {extra : Rule → Bool}
 
 theorem relationalRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
-    relationalRest src ctx d child left pos (fuel + 1) =
+    relationalRest src ctx d child left pos (fuel + 1) extra =
       match scan src pos .normal ctx.mode with
       | .error e => .fail (.lexical e)
       | .ok t =>
         match (relationalOps ctx.flags.allowIn).find? (fun x => t.kind == x.op.token) with
         | none =>
-          match relationalIssue d t with
-          | none => .hit left pos {}
-          | some why => .fail why
+          operatorFallback .relational src ctx (run (incremental extra) src d) left pos t
+            (fun v q => relationalRest src ctx d child v q fuel extra)
         | some op =>
           if op.op.escaped t then .fail (.syntaxError t.span.start)
           else
@@ -32,7 +31,7 @@ theorem relationalRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
             | .fail why => .fail why
             | .hit v q first =>
               prependReply ⟨t :: first.tokens, ⟨.relational, op.label.val, pos, q⟩ :: first.marks⟩
-                (relationalRest src ctx d child (Node.binary ctx left op.op t.span v) q fuel) := by
+                (relationalRest src ctx d child (Node.binary ctx left op.op t.span v) q fuel extra) := by
   unfold relationalRest
   rw [operatorRest_succ progress fuel]
   cases scan src pos .normal ctx.mode with
@@ -41,13 +40,12 @@ theorem relationalRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
     dsimp only
     cases (relationalOps ctx.flags.allowIn).find? (fun x => t.kind == x.op.token) <;> rfl
 
-theorem run_incremental_relational (d : Nat) (on : extra .relational = true)
-    (off : extra .type = false) :
+theorem run_incremental_relational (d : Nat) (on : extra .relational = true) :
     run (incremental extra) src (d + 1) .relational ctx pos =
-      relationalReply src ctx pos d (run (incremental extra) src d .shift ctx) := by
+      relationalReply src ctx pos d (run (incremental extra) src d .shift ctx) extra := by
   rw [run, incremental_step (body := relational) on rfl]
   change eval src (run (incremental extra) src d) ctx pos relational = _
   rw [relational_eq, eval_foldLeft, eval_tag, ite_eq_left (by rfl), eval_ref]
-  simp only [eval_many, eval_relationalStep off, relationalReply, operatorReply, operatorRest]
+  simp only [eval_many, eval_relationalStep, relationalReply, operatorReply, operatorRest, foldBuilders]
 
 end Spec.TypeScript.Full

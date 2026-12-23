@@ -25,8 +25,7 @@ theorem relational_eq : relational =
     .foldLeft (fun left build => build left)
       (.tag ⟨"operand", by decide⟩ (.ref .shift)) relationalTail := rfl
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {t : Token}
-  {extra : Rule → Bool}
+variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
 
 private theorem plainToken {op : Infix .relational}
     (found : (relationalFirst :: relationalOthers).find? (fun x => t.kind == x.op.token) = some op) :
@@ -51,10 +50,10 @@ private theorem eval_comparisons (hs : scan src pos .normal ctx.mode = .ok t) :
     rw [keep_comparison, keep_comparison, comparisonResult, plainToken found]
     rfl
 
-theorem eval_relationalStep (off : extra .type = false) :
-    eval src (run (incremental extra) src d) ctx pos relationalTail =
-      operatorStep src ctx d (relationalOps ctx.flags.allowIn)
-        (run (incremental extra) src d .shift ctx) pos := by
+theorem eval_relationalStep :
+    eval src call ctx pos relationalTail =
+      operatorStep src ctx call (relationalOps ctx.flags.allowIn)
+        (call .shift ctx) pos := by
   rw [relationalTail, eval_choice, operatorStep]
   cases hs : scan src pos .normal ctx.mode with
   | error =>
@@ -66,6 +65,6 @@ theorem eval_relationalStep (off : extra .type = false) :
     dsimp only
     cases (relationalOps ctx.flags.allowIn).find? (fun x => t.kind == x.op.token) with
     | some op => exact keep_comparisonResult (ctx := ctx) (pos := pos) (t := t) op _ _
-    | none => rw [eval_relationalAssertion off hs]; rfl
+    | none => rw [eval_relationalAssertion hs]; rfl
 
 end Spec.TypeScript.Full
