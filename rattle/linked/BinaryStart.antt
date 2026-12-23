@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, Nat-Leᵖ, Nat-dec_le, ite
+from ml.Proofs.Parser.FastBinary use loops, operand, seedbed_python-parser-FastBinary-level_raw as raw
+from ml.SeedbedPython.Types use BinaryLevel
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BinaryStep use Continue, Ready
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, chain, passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from Rattle.seedbed_python.specs.Wildcard use Miss
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+mod _ (w : BinaryLevel) (P : Domain) where
+  abbrev pub Need : Domain
+  Need xs old i d = P xs old i d ×
+      ((mid : Parser) (left : Hit) → Exact (operand w) xs old mid i d (Ok (Some left)) →
+        i < left.end → Ready w P xs i d mid left)
+
+  mod _ (xs : List ℕ) (i d : ℕ) (new : Parser) (r : NativeStep) (mid : Parser) where
+    abbrev pub More : Option Hit → Type 0
+    More None = Miss mid new r
+    More (Some left) = ((left.end ≤ i) × Miss mid new r) ⊎
+        ((i < left.end) × Continue w P xs i d new r mid left)
+
+    abbrev Allowed : Option Hit → Type 0
+    Allowed v = More v × ((z : Hit) → v ≡ Some z → i < z.end → Ready w P xs i d mid z)
+
+  abbrev Facts : Evidence
+  Facts xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+      (P xs old i d → Exact (operand w) xs old mid i d v) × Outcome mid new r (More xs i d new r mid) v
+
+  mod _ (src : Bytes) (p b : Count) where
+    abbrev enter : Match → model.Parser → Run match_code
+    enter v s =
+        let stop = returned ⦃cα = state_code step_code⦄ (success none, s) in
+        elim v as (λ _. Run match_code) [
+          | none ↦ stop
+          | some z ↦ ite (Nat-Leᵖ (count z.end) (count p)) ⦃h = Nat-dec_le (count z.end) (count p)⦄
+              stop (loops w src p b s z)
+        ]
+
+    pub start : (mid new : Parser) (r : NativeStep) (v : Match) (s : model.Parser) → mid ≡ project.parser-Parser s →
+        Allowed (source src) (count p) (count b) new r mid (hit v) → Agrees match_code hit (enter v s) r new
+    start mid new r none s same h = ((success none, s), refl, λ j. (h.0.0 j, (h.0.1 ∙ same) j))
+    start mid new r (some z) s same h =
+        let x = count z.end in
+        let y = count p in
+        let c = state_code step_code in
+        let k = Aeneas-Std-Result-coded ⦃cα = c⦄ in
+        let stop = returned ⦃cα = c⦄ (success none, s) in
+        let go = loops w src p b s z in
+        elim h.0 [
+          | inl short ↦ ((success none, s),
+              ite-eq_left (Nat-Leᵖ x y) (Nat-dec_le x y) ((le x y).2.1 short.0) (Run match_code) k stop go,
+              λ j. (short.1.0 j, (short.1.1 ∙ same) j))
+          | inr long ↦
+              let a = long.1 (h.1 _ refl long.0) src p b s z refl refl refl same refl in
+              let eq = ite-eq_right (Nat-Leᵖ x y) (Nat-dec_le x y)
+                (λ bad. absurd (grind only (long.0, (le x y).2.0 bad))) (Run match_code) k stop go in
+              (a.0, eq ∙ a.1, a.2)
+        ]
+
+  abbrev pub plan : Plan word_code project.tree-NodeId
+  plan = (raw w, Need, Facts, λ xs old new i d r h ready src s p b bytes same pos budget.
+      let first = h.2 ready.0 in
+      let extra : Outcome h.0 new r (Allowed xs i d new r h.0) h.1 = elim h.3 [
+        | inl failure ↦ inl failure
+        | inr ok ↦ inr (elim ok [
+            | inl missing ↦ inl (missing.0, (missing.1, λ z eq. absurd (grind only eq)))
+            | inr found ↦ inr (found.0, found.1, (found.2, λ z eq.
+                ready.1 h.0 z (subst (Exact (operand w) xs old h.0 i d) (found.1 ∙ (λ j. Ok (eq j))) first)))
+          ])
+      ] in
+      let a = coe 0 1 (j. Outcome h.0 new r (Allowed (bytes j) (pos j) (budget j) new r h.0) h.1) extra in
+      let Q = Allowed (source src) (count p) (count b) new r h.0 in
+      chain match_code match_code (enter src p b) hit hit h.0 new r Q (operand w src s p b)
+        h.1 (first src s p b bytes same pos budget) (passed h.0 new r Q h.1 a) (start src p b h.0 new r))

@@ -1641,6 +1641,14 @@ position for all six binary precedence levels. Each table reduces to
 the corresponding extracted sequence of tests. The native branches
 establish every hit and miss, including the end of the token slice.
 
+`linked/BinaryStep.antt` proves one iteration of the extracted binary
+operator loop. The condition on the tighter operand propagates through
+each successful allocation, for every finite number of iterations.
+A missing operator keeps the current left operand. A missing right
+operand keeps the left operand in the state returned by the attempt.
+`linked/BinaryStart.antt` composes that proof with the first operand.
+Only an advancing first hit starts the loop.
+
 `linked/Comparison.antt` proves the operand offset for all ten
 comparison operators, including a missing second token in `not in`
 and a failed attempt at `is not`. The proof of `compare_pair` checks
