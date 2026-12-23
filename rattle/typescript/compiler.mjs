@@ -527,14 +527,93 @@ function typeRoots(token, action) {
   return [root]
 }
 
+function checkCompilerCode(name, nodes, expected) {
+  const printer = ts.createPrinter({ removeComments: true })
+  const code = node => printer.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile()).replace(/\s+/g, '')
+  if (nodes.map(code).join('') !== expected.replace(/\s+/g, '')) throw Error('Unexpected ' + name)
+}
+
+export function parameterGuard(parser) {
+  const k = ts.SyntaxKind
+  const body = name => parser.get(name).body.statements
+  const { identifier, reserved } = declarationNames(parser)
+  const patterns = [k.OpenBracketToken, k.OpenBraceToken]
+  checkCompilerCode('parameter name start', body('isParameterNameStart'),
+    `return isBindingIdentifier() || token() === ${patterns[0]} || token() === ${patterns[1]};`)
+  checkCompilerCode('ordinary parameter', body('parseParameter'), 'return parseParameterWorker(inOuterAwaitContext);')
+  checkCompilerCode('speculative parameter', body('parseParameterForSpeculation'),
+    'return parseParameterWorker(inOuterAwaitContext, false);')
+  checkCompilerCode('parameter list mode', body('parseParametersWorker'), `
+    const savedYieldContext = inYieldContext();
+    const savedAwaitContext = inAwaitContext();
+    setYieldContext(!!(flags & 1));
+    setAwaitContext(!!(flags & 2));
+    const parameters = flags & 32 ? parseDelimitedList(17, parseJSDocParameter) :
+        parseDelimitedList(16, () => allowAmbiguity ? parseParameter(savedAwaitContext) :
+            parseParameterForSpeculation(savedAwaitContext));
+    setYieldContext(savedYieldContext);
+    setAwaitContext(savedAwaitContext);
+    return parameters;`)
+  checkCompilerCode('ordinary parameter list', body('parseParameters').slice(1, 2),
+    'const parameters = parseParametersWorker(flags, true);')
+  checkCompilerCode('arrow prediction', body('tryParseParenthesizedArrowFunctionExpression'), `
+    const triState = isParenthesizedArrowFunctionExpression();
+    if (triState === 0) { return void 0; }
+    return triState === 1 ? parseParenthesizedArrowFunctionExpression(true, true) :
+        tryParse(() => parsePossibleParenthesizedArrowFunctionExpression(allowReturnTypeInArrowFunction));`)
+  checkCompilerCode('speculative arrow', body('parsePossibleParenthesizedArrowFunctionExpression').slice(2, 3),
+    'const result = parseParenthesizedArrowFunctionExpression(false, allowReturnTypeInArrowFunction);')
+  checkCompilerCode('arrow parameter mode', body('parseParenthesizedArrowFunctionExpression').slice(6, 7), `
+    if (!parseExpected(${k.OpenParenToken})) {
+      if (!allowAmbiguity) { return void 0; }
+      parameters = createMissingList();
+    } else {
+      if (!allowAmbiguity) {
+        const maybeParameters = parseParametersWorker(isAsync, allowAmbiguity);
+        if (!maybeParameters) { return void 0; }
+        parameters = maybeParameters;
+      } else {
+        parameters = parseParametersWorker(isAsync, allowAmbiguity);
+      }
+      if (!parseExpected(${k.CloseParenToken}) && !allowAmbiguity) { return void 0; }
+    }`)
+  const worker = parser.get('parseParameterWorker')
+  if (worker.parameters.length !== 2) throw Error('Expected two parameter worker arguments')
+  checkCompilerCode('parameter outer await', [worker.parameters[0]], 'inOuterAwaitContext')
+  checkCompilerCode('parameter mode default', [worker.parameters[1]], 'allowAmbiguity = true')
+  const receiver = k.ThisKeyword
+  const rest = k.DotDotDotToken
+  const optional = k.QuestionToken
+  checkCompilerCode('parameter guard', worker.body.statements, `
+    const pos = getNodePos();
+    const hasJSDoc = hasPrecedingJSDocComment();
+    const modifiers = inOuterAwaitContext ? doInAwaitContext(() => parseModifiers(true)) :
+        doOutsideOfAwaitContext(() => parseModifiers(true));
+    if (token() === ${receiver}) {
+      const node2 = factory2.createParameterDeclaration(modifiers, void 0, createIdentifier(true),
+          void 0, parseTypeAnnotation(), void 0);
+      const modifier = firstOrUndefined(modifiers);
+      if (modifier) {
+        parseErrorAtRange(modifier, Diagnostics.Neither_decorators_nor_modifiers_may_be_applied_to_this_parameters);
+      }
+      return withJSDoc(finishNode(node2, pos), hasJSDoc);
+    }
+    const savedTopLevel = topLevel;
+    topLevel = false;
+    const dotDotDotToken = parseOptionalToken(${rest});
+    if (!allowAmbiguity && !isParameterNameStart()) { return void 0; }
+    const node = withJSDoc(finishNode(factory2.createParameterDeclaration(modifiers, dotDotDotToken,
+        parseNameOfParameter(modifiers), parseOptionalToken(${optional}), parseTypeAnnotation(), parseInitializer()),
+        pos), hasJSDoc);
+    topLevel = savedTopLevel;
+    return node;`)
+  return { identifier, reserved, patterns, receiver, rest, optional }
+}
+
 export function yieldCases(parser) {
   const k = ts.SyntaxKind
   const body = name => parser.get(name).body.statements
-  const printer = ts.createPrinter({ removeComments: true })
-  const code = node => printer.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile()).replace(/\s+/g, '')
-  function check(name, nodes, expected) {
-    if (nodes.map(code).join('') !== expected.replace(/\s+/g, '')) throw Error('Unexpected ' + name)
-  }
+  const check = checkCompilerCode
   check('yield operand', [body('parseYieldExpression')[2].expression],
     `!scanner2.hasPrecedingLineBreak() && (token() === ${k.AsteriskToken} || isStartOfExpression())`)
   check('binary expression start', body('isBinaryOperator2'), `

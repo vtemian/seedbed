@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -461,6 +461,29 @@ test('statement dispatch follows compiler cases, arguments and fallthrough', () 
   const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
   const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
   assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
+})
+
+test('compiler checks speculative parameter names after rest and handles this separately', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(parameterGuard(parser), {
+    identifier: 80, reserved: 118, patterns: [23, 19], receiver: 110, rest: 26, optional: 58
+  })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return parameterGuard(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('isParameterNameStart', '=== 23', '=== 24'), /parameter name start/)
+  assert.throws(() => change('parsePossibleParenthesizedArrowFunctionExpression', 'false,', 'true,'),
+    /speculative arrow/)
+  assert.throws(() => change('parseParenthesizedArrowFunctionExpression', '!maybeParameters', 'maybeParameters'),
+    /arrow parameter mode/)
+  assert.throws(() => change('parseParametersWorker', 'allowAmbiguity ?', '!allowAmbiguity ?'), /parameter list mode/)
+  assert.throws(() => change('parseParameterWorker', '= true', '= false'), /parameter mode default/)
+  assert.throws(() => change('parseParameterWorker', '!allowAmbiguity', 'allowAmbiguity'), /parameter guard/)
+  assert.throws(() => change('parseParameterWorker', 'parseOptionalToken(26', 'parseOptionalToken(23'), /parameter guard/)
+  assert.throws(() => change('parseParameterForSpeculation', 'false', 'true'), /speculative parameter/)
 })
 
 test('declaration prediction follows the compiler loop, including continuations and line breaks', () => {

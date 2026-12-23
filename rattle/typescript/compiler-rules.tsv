@@ -152,8 +152,8 @@ parseOptional	support	-	Parser.eat
 parseOptionalBindingIdentifier	mapped	parse_function,parse_class	-
 parseOptionalToken	support	-	Parser.emit or Parser.eat
 parseParameter	mapped	parse_parameter	-
-parseParameterForSpeculation	partial	function_type,parse_parameter	Shared parameter rules omit some ambiguity checks
-parseParameterWorker	partial	parse_parameter	No separate allowAmbiguity refusal after a rest token
+parseParameterForSpeculation	partial	arrow_start,arrow_signature,parse_parameters,parse_parameter	Failed parameter tails can roll back an ambiguous arrow that the compiler recovers
+parseParameterWorker	partial	parse_parameter	Parameter errors stop the list before compiler recovery
 parseParameters	mapped	parse_parameters	-
 parseParametersWorker	mapped	parse_parameters,parse_jsdoc_function	-
 parseParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-
