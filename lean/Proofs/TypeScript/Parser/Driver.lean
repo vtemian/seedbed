@@ -18,6 +18,8 @@ import Proofs.TypeScript.Parser.DriverConcise
 import Proofs.TypeScript.Parser.DriverCallableFunction
 import Proofs.TypeScript.Parser.DriverTypeOperator
 import Proofs.TypeScript.Parser.DriverCallableConstructor
+import Proofs.TypeScript.Parser.DriverConditionalTypeStart
+import Proofs.TypeScript.Parser.DriverTypeEntry
 import Proofs.TypeScript.Parser.DriverTypeSeries
 import Proofs.TypeScript.Parser.DriverInferStart
 import Proofs.TypeScript.Parser.DriverTypePostfix
@@ -31,6 +33,7 @@ import Proofs.TypeScript.Parser.DriverAnnotation
 import Proofs.TypeScript.Parser.DriverThisParameter
 import Proofs.TypeScript.Parser.DriverGroupsStart
 import Proofs.TypeScript.Parser.DriverPredicate
+import Proofs.TypeScript.Parser.DriverTypePredicate
 import Proofs.TypeScript.Parser.DriverReturns
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
@@ -170,6 +173,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .type_or_predicate => do
     let next ← predicate.start src s q
     ok (next, s)
+  | .type_predicate => type_predicate.simple src s q
+  | .asserts_predicate => type_predicate.assertion src s q
   | .signature_return => returns.signature src s q
   | .return_annotation => do
     let next ← returns.annotation src s.mode q
@@ -195,6 +200,12 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | .type_operator => type_operator.start src s q
   | .constructor_type => callable.construct src s q
+  | .conditional_type => do
+    let next ← conditional_type.start s q
+    ok (next, s)
+  | .type => do
+    let next ← conditional_type.entry q
+    ok (next, s)
   | .intersection_type => type_series.start src s q .Intersection
   | .union_type => type_series.start src s q .Union
   | .infer_type => infer.start src s q
@@ -340,6 +351,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     intro next result
     rw [WP.spec_ok]
     exact result
+  · exact type_predicate.simple_spec src s q ctx hm hc h h32 ih
+  · exact type_predicate.assertion_spec src s q ctx hm hc h h32 ih
   · exact returns.signature_spec src s q ctx hm hc h ih
   · rw [beginRule]
     apply WP.spec_bind (returns.annotation_spec src s q ctx hm hc h ih)
@@ -373,6 +386,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact type_operator.start_spec src s q ctx hm hc h h32 ih
   · exact callable.construct_spec src s q ctx hm hc h h32 ih
+  · exact conditional_type.start_spec src s q ctx hm hc h h32 ih
+  · exact conditional_type.entry_spec src s q ctx hm hc h ih
   · rw [Full.run_incremental_intersection_type _ rfl]
     exact type_series.start_spec src s q .Intersection ctx hm hc h h32 ih
   · rw [Full.run_incremental_union_type _ rfl]

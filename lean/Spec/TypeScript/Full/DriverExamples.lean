@@ -138,9 +138,11 @@ example : (match generatorAt .template_expression "`${yield}\\8`" 5,
       tr.marks.contains ⟨.tagged_template_span, "tail", 8, 12⟩
     | _, _ => false) = true := by decide +kernel
 
-example : (match generatorAt .template_literal_type "`${T}`" 3,
-    generatorAt .template_type_span "T}`" 2 with
-    | .fail (.pending .type), .fail (.pending .type) => true
+example : (match generatorAt .template_literal_type "`${number}`" 12,
+    generatorAt .template_type_span "T}`" 12 with
+    | .hit n 11 tr, .fail (.pending .type_query) =>
+      n.kind == .templateLiteralType &&
+      tr.tokens.map Token.kind == [.templateHead, .kwNumber, .templateTail]
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .array_element " ," 1, generatorAt .argument " ," 24 with
@@ -254,8 +256,9 @@ example : (match generatorAt .exponentiation_expression "++x**-y" 12,
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .logical_or "x>y&&z" 24,
-    generatorAt .relational "x as T" 16 with
-    | .hit n 6 tr, .fail (.pending .type) =>
+    generatorAt .relational "x as number" 16 with
+    | .hit n 6 tr, .hit cast 11 _ =>
+      cast.kind == .asExpression &&
       n.kind == .binaryExpression && tr.marks.contains ⟨.relational, "greater", 1, 3⟩
     | _, _ => false) = true := by decide +kernel
 
@@ -293,8 +296,8 @@ example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_functio
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .arrow_function "<T,>(x)=>x" 28,
-    generatorAt .generic_arrow_head "<T = U>" 8 with
-    | .hit n 10 tr, .fail (.pending .type) =>
+    generatorAt .generic_arrow_head "<T = U>" 16 with
+    | .hit n 10 tr, .fail (.pending .type_query) =>
       n.kind == .arrowFunction &&
         tr.marks.contains ⟨.generic_arrow_head, "parameters", 0, 4⟩ &&
         tr.marks.contains ⟨.type_parameters, "list", 0, 4⟩ &&

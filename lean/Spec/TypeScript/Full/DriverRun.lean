@@ -62,6 +62,8 @@ def driverRules : Rule → Bool
   | .parameter => true
   | .this_parameter => true
   | .type_or_predicate => true
+  | .type_predicate => true
+  | .asserts_predicate => true
   | .signature_return => true
   | .return_annotation => true
   | .decorator_expression => true
@@ -75,6 +77,8 @@ def driverRules : Rule → Bool
   | .function_type => true
   | .type_operator => true
   | .constructor_type => true
+  | .conditional_type => true
+  | .type => true
   | .intersection_type => true
   | .union_type => true
   | .infer_type => true
