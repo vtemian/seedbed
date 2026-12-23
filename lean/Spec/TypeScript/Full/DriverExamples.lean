@@ -3,7 +3,8 @@ import Spec.TypeScript.Full.IncrementalGrowth
 
 namespace Spec.TypeScript.Full.DriverExamples
 
-private def names (r : Rule) : Bool := driverRules r || r == .binding_name
+private def beforeNames (r : Rule) : Bool := driverRules r && r != .binding_name
+private def names (r : Rule) : Bool := beforeNames r || r == .binding_name
 private def arrays (r : Rule) : Bool := names r || r == .array_binding_pattern
 private def patterns (r : Rule) : Bool :=
   arrays r || r == .binding_element || r == .object_binding_pattern
@@ -16,7 +17,8 @@ private def probe (mask : Rule → Bool) (text : String) : Initial.Reply (Option
   let test : Body .expression Unit := .negative (.ref .binding_name)
   Initial.eval src (Initial.run (incremental mask) src 6) (.root .tsx) 0 (Initial.opt test)
 
-example : probe driverRules "x" = .fail (.pending .binding_name) := by decide +kernel
+example : probe beforeNames "x" = .fail (.pending .binding_name) := by decide +kernel
+example : probe driverRules "x" = .hit none 0 {} := by decide +kernel
 example : probe names "x" = .hit none 0 {} := by decide +kernel
 example : probe names "{}" = .fail (.pending .array_binding_pattern) := by decide +kernel
 example : probe arrays "{}" = .fail (.pending .object_binding_pattern) := by decide +kernel
@@ -44,5 +46,15 @@ example : binding names " x" = binding arrays " x" := by
 example : binding names " x" =
     Initial.run grammar (Initial.ascii " x") 6 .binding_name (.root .tsx) 0 :=
   incremental_full (small := names) (r := .binding_name) settled
+
+private def statementAt (text : String) (d : Nat) : Initial.Reply Node :=
+  Initial.run (incremental driverRules) (Initial.ascii text) d .statement (.root .ts) 0
+
+example : statementAt ";" 1 = .fail .exhausted := by decide +kernel
+example : statementAt "break;" 2 = .fail (.pending .block) := by decide +kernel
+example : (match statementAt " ;" 2 with
+    | .hit n 2 tr => n.kind == .emptyStatement && tr.tokens.map Token.kind == [.semicolon] &&
+      tr.marks.map Initial.Mark.rule == [.statement, .empty_statement]
+    | _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples
