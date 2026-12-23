@@ -90,10 +90,10 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     ahead_eq src s.mode ctx q hm hc, Std.bind_ok]
   cases Full.indexLook (specSource src) ctx q.pos.val with
   | false =>
-    simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | true =>
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, WP.spec_ok]
+    simp only [↓reduceIte, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
     apply Delivers.tagged
     apply Delivers.call (Nat.lt_succ_self _)
       (ih s q (.Delimited .IndexParameters) ctx rfl hm hc h)
@@ -119,7 +119,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       have ready : Returning src s t ⟨⟨q, s.log.live⟩, span, items⟩ ctx args tr :=
         ⟨hm.trans (congrArg specMode ext.1.symm), h, h32, ih, rfl, ext,
           ⟨hc, rel.outer, rel.inner, rel.bounds.1⟩, seen⟩
-      rw [hit, rel.cursor, Initial.cutReply, Full.import_bind_hit]
+      rw [hit, rel.cursor, Full.import_cut_hit, Full.import_bind_hit]
       simp only [driver.resume, resume_signature, after_parameters, WP.spec_ok]
       exact annotation_spec ready
 

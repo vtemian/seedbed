@@ -54,7 +54,7 @@ theorem finish_spec (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : In
   have grow := ext.trans ext'
   cases r with
   | Err e =>
-    cases e <;> simp only [failed, Std.bind_ok, WP.spec_ok] <;> apply Delivers.done
+    cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
     case Miss => exact False.elim (Full.memberStopReply_committed post.2)
     case TooLarge => exact ⟨grow, post⟩
     all_goals
