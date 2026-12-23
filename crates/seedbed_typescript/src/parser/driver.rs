@@ -31,6 +31,11 @@ enum Next {
     StatementSwitch,
     StatementTry,
     StatementExpression,
+    IterationDo,
+    IterationFor,
+    ModuleAmbient,
+    ModuleGlobal,
+    TupleElement,
 }
 
 #[derive(Clone, Copy)]
@@ -135,9 +140,11 @@ fn retry(q: Request, next: Next) -> Step {
             q,
             Frame::Retry(q, Next::BindingObject),
         ),
-        Next::BindingObject => {
-            Step::Call(Rule::Node(NodeRule::ObjectBindingPattern), q, Frame::Forward)
-        }
+        Next::BindingObject => Step::Call(
+            Rule::Node(NodeRule::ObjectBindingPattern),
+            q,
+            Frame::Forward,
+        ),
         Next::StatementBlock => Step::Call(
             Rule::Node(NodeRule::Block),
             q,
@@ -211,6 +218,21 @@ fn retry(q: Request, next: Next) -> Step {
         Next::StatementExpression => {
             Step::Call(Rule::Node(NodeRule::ExpressionStatement), q, Frame::Forward)
         }
+        Next::IterationDo => Step::Call(
+            Rule::Node(NodeRule::DoStatement),
+            q,
+            Frame::Retry(q, Next::IterationFor),
+        ),
+        Next::IterationFor => Step::Call(Rule::Node(NodeRule::ForStatement), q, Frame::Forward),
+        Next::ModuleAmbient => Step::Call(
+            Rule::Node(NodeRule::AmbientModule),
+            q,
+            Frame::Retry(q, Next::ModuleGlobal),
+        ),
+        Next::ModuleGlobal => {
+            Step::Call(Rule::Node(NodeRule::GlobalAugmentation), q, Frame::Forward)
+        }
+        Next::TupleElement => Step::Call(Rule::Node(NodeRule::OptionalType), q, Frame::Forward),
     }
 }
 
@@ -232,6 +254,29 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
             Rule::Node(NodeRule::EmptyStatement),
             inner,
             Frame::Retry(inner, Next::StatementBlock),
+        ),
+        Rule::Node(NodeRule::FunctionBody) => {
+            Step::Call(Rule::Node(NodeRule::Block), inner, Frame::Forward)
+        }
+        Rule::Node(NodeRule::AutoAccessor) => Step::Call(
+            Rule::Node(NodeRule::PropertyDeclaration),
+            inner,
+            Frame::Forward,
+        ),
+        Rule::Node(NodeRule::IterationStatement) => Step::Call(
+            Rule::Node(NodeRule::WhileStatement),
+            inner,
+            Frame::Retry(inner, Next::IterationDo),
+        ),
+        Rule::Node(NodeRule::ModuleDeclaration) => Step::Call(
+            Rule::Node(NodeRule::NamespaceBody),
+            inner,
+            Frame::Retry(inner, Next::ModuleAmbient),
+        ),
+        Rule::Node(NodeRule::TupleElementType) => Step::Call(
+            Rule::Node(NodeRule::RestType),
+            inner,
+            Frame::Retry(inner, Next::TupleElement),
         ),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
@@ -319,7 +364,10 @@ mod tests {
             panic!("expected a binding identifier")
         };
         assert_eq!((name.span.start, name.span.stop), (1, 2));
-        assert!(matches!(state.node(name.id).unwrap().kind, Kind::Identifier));
+        assert!(matches!(
+            state.node(name.id).unwrap().kind,
+            Kind::Identifier
+        ));
         let q = Request {
             pos: name.span.stop,
             ..request(2)
@@ -442,13 +490,65 @@ mod tests {
     }
 
     #[test]
+    fn aliases_forward_the_only_or_last_alternative() {
+        assert_choice_order(NodeRule::FunctionBody, &[NodeRule::Block]);
+        assert_choice_order(NodeRule::AutoAccessor, &[NodeRule::PropertyDeclaration]);
+        assert_choice_order(
+            NodeRule::IterationStatement,
+            &[
+                NodeRule::WhileStatement,
+                NodeRule::DoStatement,
+                NodeRule::ForStatement,
+            ],
+        );
+        assert_choice_order(
+            NodeRule::ModuleDeclaration,
+            &[
+                NodeRule::NamespaceBody,
+                NodeRule::AmbientModule,
+                NodeRule::GlobalAugmentation,
+            ],
+        );
+        assert_choice_order(
+            NodeRule::TupleElementType,
+            &[NodeRule::RestType, NodeRule::OptionalType],
+        );
+    }
+
+    #[test]
+    fn aliases_spend_one_depth_then_expose_the_first_pending_child() {
+        for (owner, first) in [
+            (NodeRule::FunctionBody, NodeRule::Block),
+            (NodeRule::AutoAccessor, NodeRule::PropertyDeclaration),
+            (NodeRule::IterationStatement, NodeRule::WhileStatement),
+            (NodeRule::ModuleDeclaration, NodeRule::NamespaceBody),
+            (NodeRule::TupleElementType, NodeRule::RestType),
+        ] {
+            let rule = Rule::Node(owner);
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(b"/*", &mut state, request(1), rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let result = probe_incremental(b"/*", &mut state, request(2), rule);
+            let Err(StageError::Pending(Rule::Node(target))) = result else {
+                panic!("expected the first pending child before any scan")
+            };
+            assert_eq!(discriminant(&target), discriminant(&first));
+            assert_eq!(state.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
     fn committed_failures_do_not_retry() {
         let mut state = Parser::empty(Mode::Ts);
         let frame = Frame::Retry(request(2), Next::StatementBlock);
         let syntax = StageError::Parse(ParseError::SyntaxError { offset: 7 });
         assert!(matches!(
             resume(&mut state, frame, Err(syntax)),
-            Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset: 7 })))
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 7
+            })))
         ));
         let limit = StageError::Parse(ParseError::TooLarge);
         assert!(matches!(
