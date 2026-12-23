@@ -2,7 +2,7 @@ import Proofs.TypeScript.Parser.DriverCursorCarry
 import Proofs.TypeScript.Parser.DriverChoice
 import Proofs.TypeScript.Parser.DriverNodeRun
 import Proofs.TypeScript.Parser.DriverPublish
-import Spec.TypeScript.Full.SpreadRun
+import Spec.TypeScript.Full.ObjectPropertyRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.array
@@ -34,8 +34,7 @@ private def fallback (f : SpreadForm) (src : Source) (d : Nat) (ctx : Initial.Co
     (pos : Nat) : Initial.Reply Full.Node :=
   match f with
   | .Element => .fail .miss
-  | .Property =>
-    Initial.run (Full.incremental Full.driverRules) src d .get_accessor (ctx.enter .objectMember) pos
+  | .Property => Full.propertyFallback src ctx pos d Full.driverRules
 
 private theorem run_spread (f : SpreadForm) (d : Nat) {src : Source} {ctx : Initial.Context}
     {pos : Nat} :
@@ -48,24 +47,23 @@ private theorem run_spread (f : SpreadForm) (d : Nat) {src : Source} {ctx : Init
   | Element =>
     exact Full.run_incremental_spread_element (extra := Full.driverRules) (ctx := ctx) d rfl
   | Property =>
-    exact Full.run_incremental_property (extra := Full.driverRules) (ctx := ctx) d rfl rfl
+    exact Full.run_incremental_property_complete (extra := Full.driverRules) (ctx := ctx) d rfl
+
+abbrev PropertyFallback (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context) :=
+  object_entry.fallback q ⦃ next => Delivers src (q.depth.val + 1)
+    (cursorPost src q.pos.val s (Full.propertyFallback (specSource src) ctx q.pos.val
+      q.depth.val Full.driverRules)) next s ⦄
 
 private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (f : SpreadForm) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
+    (f : SpreadForm) (ctx : Initial.Context) (h : s.log.Valid)
+    (rest : PropertyFallback src s q ctx) :
     spread_fallback f q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (fallback f (specSource src) q.depth.val ctx q.pos.val)) next s ⦄ := by
   cases f with
   | Element =>
     simp only [spread_fallback, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
-  | Property =>
-    simp only [spread_fallback, WP.spec_ok]
-    apply Delivers.call (Nat.lt_succ_self _)
-      (ih.cursorNode (q := q) (ctx := ctx.enter .objectMember) .GetAccessor rfl hm hc h)
-    intro r out post
-    rw [resume, WP.spec_ok]
-    exact Delivers.done post
+  | Property => exact rest
 
 private theorem publish_spread (src : Slice U8) (s t : full.Parser) (f : SpreadForm)
     (ctx : Initial.Context)
@@ -154,7 +152,8 @@ private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Requ
 
 theorem spread_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : SpreadForm)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
+    (rest : PropertyFallback src s q ctx) :
     spread src s q f ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (nodeRun (specSource src) (q.depth.val + 1) f.rule ctx q.pos.val)) next t ⦄ := by
   rw [run_spread f q.depth.val, Full.spreadReply]
@@ -176,7 +175,7 @@ theorem spread_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : S
     by_cases hk : specTokenKind dots.kind = .ellipsis
     case neg =>
       simp only [ite_eq_right hk, ↓reduceIte]
-      apply WP.spec_bind (fallback_spec src s q f ctx hm hc h ih)
+      apply WP.spec_bind (fallback_spec src s q f ctx h rest)
       intro next result
       rw [WP.spec_ok]
       exact result
