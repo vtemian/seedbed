@@ -59,23 +59,20 @@ theorem parameterBindingReply_prepend (mods : Option (Items Node)) (tr : Derivat
 
 theorem eval_parameterQuestionReply :
     eval src call ctx pos (opt parameterQuestion) = parameterQuestionReply src ctx pos := by
-  rw [eval_opt, parameterQuestion, eval_tag, ite_eq_left (by rfl), tokenNode,
-    eval_mapWithContext, tok, eval, parameterQuestionReply]
+  rw [eval_opt, parameterQuestion, eval_tag, ite_eq_left (by rfl)]
+  unfold tokenNode
+  rw [eval_mapWithContext, tok, eval, parameterQuestionReply.eq_def]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    by_cases h : t.kind = .question
-    · have ne : t.kind ≠ .eof := by rw [h]; decide
-      rw [ite_eq_left (And.intro h ne), ite_eq_left h]
-      rfl
-    · simp [h, optReply, markReply]
+    by_cases h : t.kind = .question <;> simp [h, optReply, markReply]
 
 theorem eval_bindingParameter :
     eval src call ctx pos bindingParameter =
       parameterContinue src call ctx pos
         (parameterReadHead src call ctx pos (call .rest_parameter ctx pos)) := by
   rw [bindingParameter, eval_mapWithContext, eval, eval_tag, ite_eq_left (by rfl),
-    eval_parameterReadHead, parameterContinue]
+    eval_parameterReadHead, parameterContinue.eq_def]
   cases parameterReadHead src call ctx pos (call .rest_parameter ctx pos) with
   | fail => rfl
   | hit pair q first =>

@@ -77,13 +77,15 @@ private theorem eval_parameterRequired :
     | hit => rfl
     | fail why =>
       cases why
-      case miss => cases probe : ctx.flags.typeProbe <;> simp [probe, parameterRequired, choiceReply, cutReply]
+      case miss =>
+        cases probe : ctx.flags.typeProbe <;>
+          simp [probe, parameterRequired, choiceReply, cutReply, Derivation.append]
       all_goals rfl
 
 theorem eval_parameterReadHead :
     eval src call ctx pos parameterHead =
       parameterReadHead src call ctx pos (call .rest_parameter ctx pos) := by
-  rw [parameterHead, eval_choice, eval, eval, eval_ref, parameterReadHead]
+  rw [parameterHead, eval_choice, eval, eval, eval_ref, parameterReadHead.eq_def]
   cases call .rest_parameter ctx pos with
   | fail why =>
     cases why
