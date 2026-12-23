@@ -784,6 +784,7 @@ private def nodeCases (group : String) (subjects : List NodeSite)
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let ctx := Initial.Context.forFile kind false
         let ctx := if probe then ctx.enter .typeProbe else ctx
+        let ctx := if site.rule == .namespace_export then ctx.enter .exportBody else ctx
         let .hit value stop tr := Initial.run grammar src (ranks.fuel src) site.rule ctx pos
           | throw (IO.userError s!"Expected {rule} in {text}")
         let n := site.node value
@@ -2230,6 +2231,7 @@ private def missCases (group : String) (misses : List (Rule × String × String)
     let some kind := FileKind.ofName ("miss." ++ ext) | throw (IO.userError ext)
     let ctx := Initial.Context.forFile kind false
     for (rule, before, after) in misses do
+      let ctx := if rule == .namespace_export then ctx.enter .exportBody else ctx
       let name := s!"{group}{cases.size}.{ext}"
       let text := before ++ " /*🍐*/ " ++ after
       let src := Spec.Lexical.utf8_text text
@@ -2279,6 +2281,26 @@ private def typeWordMissSites : List (Rule × String × String) :=
 
 private def typeWordMisses := missCases "typeWordMiss" typeWordMissSites
 
+private def namespaceWordSites : List NodeSite :=
+  let tail := " from 'm';"
+  [⟨.namespace_import, ⟨"star", by decide⟩, id, "import", tail,
+    ["* as ns", "* /*π*/ as\n𐐀", "*\nas type", "* as \\u0078", "* as \\u{78}"]⟩,
+   ⟨.namespace_import, ⟨"star", by decide⟩, id, "import type", tail, ["* as Types"]⟩,
+   ⟨.namespace_import, ⟨"star", by decide⟩, id, "import defer", tail, ["* as ns"]⟩,
+   ⟨.namespace_import, ⟨"star", by decide⟩, id, "import base,", tail, ["* as ns"]⟩,
+   ⟨.namespace_export, ⟨"star", by decide⟩, id, "export", tail,
+    ["* as ns", "* as default", "* /*π\n*/ as /*🍐*/ await", "* as \\u0069f",
+     "* as #x", "* as #\\u{61}", "* as 'x-y'", "* as \"π\\u{1F350}\""]⟩,
+   ⟨.namespace_export, ⟨"star", by decide⟩, id, "export type", tail, ["* as '🍐'"]⟩]
+
+private def namespaceWordMisses : IO (Array Json) :=
+  missCases "namespaceWordMiss" [
+    (.namespace_import, "import", "{x} from 'm';"),
+    (.namespace_import, "import type", "{} from 'm';"),
+    (.namespace_export, "export", "{x} from 'm';"),
+    (.namespace_export, "export", "* from 'm';"),
+    (.namespace_export, "export type", "* /*π\n*/ from 'm';")]
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2294,6 +2316,8 @@ private def probeGroups : List ProbeGroup := [
    ("typeWordMisses", typeWordMisses)],
   [("terminals", terminalCases), ("terminalMisses", terminalMisses)],
   [("nameParts", nodeCases "namePart" namePartSites), ("namePartMisses", namePartMisses)],
+  [("namespaceWords", nodeCases "namespaceWord" namespaceWordSites),
+   ("namespaceWordMisses", namespaceWordMisses)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
   [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
   [("classes", classCases), ("callables", callableCases), ("arrows", arrowCases)],

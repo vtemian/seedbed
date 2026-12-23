@@ -40,6 +40,7 @@ const {
   typeWords, probedWords, typeWordMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
+  namespaceWords, namespaceWordMisses,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
 compareSourceFiles(sources, layouts)
@@ -3157,6 +3158,44 @@ for (const [ext, seen] of typeWordCoverage) {
   assert.deepEqual(seen, new Set([...typeWordLabels, 'lineBreak',
     ...typeKeywords.filter(x => x !== 'void').map(x => 'dot.' + x),
     ...rules.flatMap(rule => ['probe.', 'escaped.', 'miss.'].map(tag => tag + rule))]), ext)
+}
+
+const namespaceCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const { name, text, rule, label, tree, trace, pos: miss } of [...namespaceWords, ...namespaceWordMisses]) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  const importing = rule === 'namespace_import'
+  assert.equal(rule, ts.isImportDeclaration(stmt) ? 'namespace_import' : 'namespace_export', text)
+  const node = importing ? stmt.importClause.namedBindings : stmt.exportClause
+  const start = node ?? stmt.getChildren(file).find(child => child.kind === k.AsteriskToken)
+  assert.equal(start.pos, text.indexOf(' /*🍐*/ '), text)
+  const pos = sourceView(file).offset(start.pos)
+  const scope = importing ? undefined : file.isDeclarationFile ? 'ambientExport' : 'exportBody'
+  const seen = namespaceCoverage.get(name.slice(name.indexOf('.') + 1))
+  if (miss !== undefined) {
+    assert.equal(miss, pos, text)
+    if (node) assert.ok(importing ? ts.isNamedImports(node) : ts.isNamedExports(node), text)
+    else assert.ok(!importing && stmt.moduleSpecifier, text)
+    seen.add(node ? rule + '.miss' : 'bareStar')
+    rustRule(file, rule, pos, null, [], scope)
+    continue
+  }
+  assert.equal(label, 'star', text)
+  assert.equal(node.kind, importing ? k.NamespaceImport : k.NamespaceExport, text)
+  assert.equal(Boolean(node.flags & ts.NodeFlags.AwaitContext), !importing, text)
+  assert.equal(Boolean(node.name.flags & ts.NodeFlags.AwaitContext), !importing, text)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  assert.deepEqual(trace.map(([goal]) => goal), ['normal', 'normal', 'normal'], text)
+  const string = ts.isStringLiteral(node.name)
+  assert.ok(string ? !importing : ts.isIdentifier(node.name), text)
+  seen.add(string ? 'string' : node.name.text.startsWith('#') ? 'hash' : rule)
+  rustRule(file, rule, pos, tree, trace, scope)
+}
+for (const [ext, seen] of namespaceCoverage) {
+  assert.deepEqual(seen, new Set(['namespace_import', 'namespace_export', 'hash', 'string',
+    'namespace_import.miss', 'namespace_export.miss', 'bareStar']), ext)
 }
 
 const atomKinds = new Map([
