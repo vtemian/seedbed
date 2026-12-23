@@ -18,13 +18,29 @@ def Key.scope (key : Key) (ctx : Initial.Context) : Initial.Context :=
 def Key.boundary (key : Key) (ctx : Initial.Context) (pos : Usize) : Usize :=
   if key.exported ctx then pos else key.anchor
 
+private theorem bindResult {α β : Type} {m : Result α} {f : α → Result β} {out : Result β}
+    (v : α) (h : m = ok v) (eq : f v = out) : Std.bind m f = out := by
+  rw [h, Std.bind_ok, eq]
+
 theorem make_head_eq (key : Key) (ctx : Initial.Context) (types : Option full.Items) (pos : Usize)
     (hc : key.q.context = full.project ctx) :
     make_head key types pos = ok ⟨key, types, full.project (key.scope ctx), key.boundary ctx pos⟩ := by
-  cases h : key.owner <;> cases he : ctx.flags.declarationExport <;>
-    simp only [make_head, Key.scope, Key.innerContext, Key.boundary, Key.exported, hc, h, he,
-      expression_eq, Owner.expression, Owner.declaration, inner_eq, full.project, Std.bind_ok,
-      Initial.Context.enter, Initial.ContextFlags.enter] <;> rfl
+  unfold make_head
+  apply bindResult (key.owner, key.owner.declaration)
+  · cases key.owner <;> rfl
+  dsimp only
+  apply bindResult (key.q, key.exported ctx)
+  · simp only [Key.exported, hc]
+    cases key.owner.declaration <;> rfl
+  apply bindResult key.owner.expression (expression_eq _)
+  apply bindResult (full.project (key.innerContext ctx))
+  · rw [hc, inner_eq]
+    rfl
+  apply bindResult (full.project (key.scope ctx))
+  · unfold Key.scope
+    cases key.exported ctx <;> rfl
+  unfold Key.boundary
+  cases key.exported ctx <;> rfl
 
 theorem Key.inner_mode (key : Key) (ctx : Initial.Context) :
     (key.innerContext ctx).mode = ctx.mode := by

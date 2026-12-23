@@ -46,7 +46,8 @@ theorem emit_spec (h : Ready src s t tail.head ctx scope kind pos first)
     let node : full.Node := ⟨⟨tail.head.key.start, pos⟩, tail.head.key.q.context, kind⟩
     have eq : emit t tail ty body pos = publish t node := by
       simp only [emit, he]
-      cases getter <;> rfl
+      dsimp only [node, kind, fields]
+      cases getter <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
     rw [eq]
     apply h.emit _ _ rfl
     · rw [full.decodeNode, ite_eq_left ⟨h.lo, hi⟩]
@@ -90,7 +91,8 @@ theorem emit_spec (h : Ready src s t tail.head ctx scope kind pos first)
           simp only [node, fields, h.context, full.resolveFunctionExpression, hn, ts, params,
             ht, found, same]
           rfl
-        · simp only [Full.Node.inContext, Full.Node.span, same]
+        · change (⟨tail.head.key.start.val, block.span.stop⟩ : Span) = _
+          rw [same]
           rfl
 
 end seedbed_typescript.parser.driver.function_signature

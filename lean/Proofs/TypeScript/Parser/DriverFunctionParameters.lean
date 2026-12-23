@@ -39,7 +39,7 @@ private theorem after_parameters_spec (h : Ready src s t head ctx scope kind pos
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
     have ready := h.push (tr := tr) (stop := span.stop) more
       ((Initial.run_hit_le hit).trans rel.cursor.le) seen
-    have fields : Tail.Valid (specSource src) u ⟨head, items, span.stop⟩ ctx build types ps :=
+    have fields : Tail.Valid (specSource src) u ctx ⟨head, items, span.stop⟩ build types ps :=
       ⟨valid.grow more.2.2.1, rel.inner, rel.bound⟩
     rw [hit, rel.cursor]
     simp only [Initial.cutReply, Full.import_bind_hit, Full.prependReply_append]
@@ -57,7 +57,7 @@ theorem parameters_spec (h : Ready src s t head ctx scope kind pos first)
   rw [← hs]
   cases item with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
     simp only [specScan, kind_ne, Std.bind_ok,
@@ -65,7 +65,7 @@ theorem parameters_spec (h : Ready src s t head ctx scope kind pos first)
       show specTokenKind .LeftParen = .leftParen by rfl]
     by_cases left : specTokenKind x.kind = .leftParen
     case neg =>
-      simp only [ite_eq_right left, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [ite_eq_right left, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
     simp only [ite_eq_left left, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     let c := scope.enter (.parameters kind)
