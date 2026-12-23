@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, declarationCases, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -56,6 +56,35 @@ function alternatives(kinds, variable = 'k') {
   if (!kinds.length) throw Error('Empty syntax kind predicate')
   return kinds.map(k => `(${variable} ≡ ${k})`).join(' ⊎ ')
 }
+
+function listPredicates([name, test]) {
+  const conditions = [alternatives(test.tokens)]
+  const args = ['k']
+  const types = ['ℕ']
+  if (test.line) {
+    args.push('line')
+    types.push('Bool')
+    conditions.push('(line ≡ true)')
+  }
+  if (test.pair) {
+    args.push('next')
+    types.push('ℕ')
+    conditions.push(`(k ≡ ${test.pair[0]} × next ≡ ${test.pair[1]})`)
+  }
+  if (test.except !== undefined) conditions.push(`¬ (k ≡ ${test.except})`)
+  const result = ['', `abbrev pub Stop${name} : ${types.join(' → ')} → Type 0`,
+    `Stop${name} ${args.join(' ')} = ${conditions.join(' ⊎ ')}`]
+  if (test.starts) {
+    result.push('', `abbrev pub Start${name} : ℕ → Type 0`,
+      `Start${name} k = ${alternatives(test.starts)}`)
+  }
+  return result
+}
+
+output('specs/CompilerLists.antt', [
+  'from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌',
+  ...[...listCases(parser)].flatMap(listPredicates)
+])
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
   `    (cond (${kinds.map(k => `eqb k ${k}`).join(' || ')}) ${rank}`)
