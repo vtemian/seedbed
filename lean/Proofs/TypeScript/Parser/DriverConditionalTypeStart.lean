@@ -37,7 +37,7 @@ private theorem after_check_spec (src : Slice U8) (s t : full.Parser) (q : full.
     simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     exact keep_check ext rel ht
   | true =>
-    simp only [↓reduceIte, Bool.false_eq_true]
+    simp only [↓reduceIte]
     apply WP.spec_bind (scanner.scan_correct src check.span.stop .Normal t.mode)
     intro item hs
     simp only [specGoal, ← hm] at hs
@@ -52,7 +52,7 @@ private theorem after_check_spec (src : Slice U8) (s t : full.Parser) (q : full.
         show (specToken kw).kind = specTokenKind kw.kind by rfl]
       cases (specToken kw).precedingLineBreak with
       | true =>
-        simp only [↓reduceIte, Std.bind_ok, WP.spec_ok]
+        simp only [↓reduceIte, WP.spec_ok]
         exact keep_check ext rel ht
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte, kind_ne, Std.bind_ok,
@@ -61,8 +61,10 @@ private theorem after_check_spec (src : Slice U8) (s t : full.Parser) (q : full.
         case neg =>
           simp only [ite_eq_right key, ↓reduceIte, WP.spec_ok]
           exact keep_check ext rel ht
+        have invalid := type_word.invalid_escape_eq ctx kw
+        rw [← hc] at invalid
         simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte,
-          hc, type_word.invalid_escape_eq, Std.bind_ok]
+          invalid, Std.bind_ok]
         by_cases escaped : (!ctx.flags.typeProbe &&
             ((specToken kw).flags.fixed || (specToken kw).flags.braced)) = true
         · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
@@ -98,7 +100,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   obtain ⟨ext, reply⟩ := answer
   cases r with
   | Err err =>
-    simp only [driver.resume, resume_type, after_check, WP.spec_ok]
+    simp only [driver.resume, resume_type, after_check, Full.conditionalTypeReply, WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err with

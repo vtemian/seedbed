@@ -55,7 +55,7 @@ private theorem Ready.hole_spec (h : Ready src s t head ctx check first tail pos
   apply WP.spec_bind (annotation.missing_spec (specSource src) t {head.q with pos} ctx
     h.context h.ext.2.1 h.width h.hi)
   rintro ⟨next, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩
-  · rw [WP.spec_ok]
+  · erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
   have stop : pos.val = p.span.stop.val := rel.1
   have grown := h.move p.span.stop {} more stop.le (stop.ge.trans h.hi) (by simp [same])
@@ -76,7 +76,8 @@ theorem Ready.operand_spec (h : Ready src s t head ctx check first tail pos)
     probe, child_eq head phase pos ctx h.context, Std.bind_ok]
   cases ctx.flags.typeProbe with
   | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    erw [Std.bind_ok, WP.spec_ok]
     exact h.call_operand phase k after
   | true =>
     simp only [↓reduceIte, Std.bind_assoc]
@@ -86,14 +87,16 @@ theorem Ready.operand_spec (h : Ready src s t head ctx check first tail pos)
     rw [← hs]
     cases item with
     | Err =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
     | Ok x =>
       simp only [specScan, annotation.boundary_eq, Std.bind_ok,
         show (specToken x).kind = specTokenKind x.kind by rfl]
       cases Full.typeOperandBoundary (specTokenKind x.kind) with
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        erw [Std.bind_ok, WP.spec_ok]
         exact h.call_operand phase k after
       | true =>
         simp only [↓reduceIte]

@@ -62,7 +62,7 @@ def scope : Phase → Initial.Scope
 theorem child_eq (head : Head) (phase : Phase) (pos : Usize) (ctx : Initial.Context)
     (hc : head.q.context = full.project ctx) :
     child head phase pos = ok ⟨pos, head.q.depth, full.project (ctx.enter (scope phase))⟩ := by
-  cases phase <;> simp only [child, hc] <;> rfl
+  cases phase <;> simp only [child, hc, Std.bind_ok] <;> rfl
 
 def accept (src : Slice U8) (head : Head) (phase : Phase)
     (read : Result (Step × full.Parser)) : Result (Step × full.Parser) := do

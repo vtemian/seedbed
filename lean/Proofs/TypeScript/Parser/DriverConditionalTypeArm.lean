@@ -37,7 +37,8 @@ theorem Ready.arm_spec (h : Ready src s t head ctx check first tail pos)
   rw [← hs]
   cases item with
   | Err =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
     have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
@@ -49,15 +50,18 @@ theorem Ready.arm_spec (h : Ready src s t head ctx check first tail pos)
       simp only [ite_eq_right hk, ↓reduceIte, probe]
       cases ctx.flags.typeProbe with
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+        simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok]
+        erw [WP.spec_ok]
         exact Delivers.done ⟨h.ext, rfl⟩
       | true =>
         simp only [↓reduceIte, Initial.bindReply_pure]
         exact h.operand_spec phase k after
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, Std.bind_assoc]
-    step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, hp⟩
+    apply WP.spec_bind (trace.Trace.trace_push_spec t.log x h.ext.2.1)
+    rintro ⟨r, log⟩ hp
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
-    · simp only [failed, Std.bind_ok, WP.spec_ok]
+    · simp only [failed, Std.bind_ok]
+      erw [Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext,
         Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
     have more := full.Extends.append_log (s := t) hv ht
