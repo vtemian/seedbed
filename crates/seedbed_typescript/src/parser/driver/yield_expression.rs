@@ -31,7 +31,7 @@ pub(super) struct Head {
     operand: Operand,
 }
 
-fn same_line_operand(item: &Token) -> bool {
+pub(super) fn same_line_operand(item: &Token) -> bool {
     !item.preceding_line_break()
         && (NameRole::Property.accepts(item.kind)
             || matches!(

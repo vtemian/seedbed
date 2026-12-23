@@ -33,6 +33,8 @@ type Reply = Result<Value, StageError>;
 #[derive(Clone, Copy)]
 enum Next {
     Primary(atom::Alternative),
+    UnaryAssertion(bool),
+    UnaryFallback(bool),
     BindingArray,
     BindingObject,
     PropertyPrivate,
@@ -221,6 +223,11 @@ fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 fn retry(q: Request, next: Next) -> Step {
     let (target, frame) = match next {
         Next::Primary(alt) => return atom::retry(q, alt),
+        Next::UnaryAssertion(jsx) => (
+            NodeRule::TypeAssertion,
+            Frame::Retry(q, Next::UnaryFallback(jsx)),
+        ),
+        Next::UnaryFallback(jsx) => return unary::fallback(q, jsx),
         Next::BindingArray => (
             NodeRule::ArrayBindingPattern,
             Frame::Retry(q, Next::BindingObject),
@@ -374,6 +381,9 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
+        Rule::Node(NodeRule::UnaryExpression) => unary::start(src, state, inner),
+        Rule::Node(NodeRule::TypeAssertion) => unary::assertion(src, state.mode, inner),
+        Rule::Node(NodeRule::AwaitExpression) => unary::await_start(src, state, inner),
         Rule::Node(NodeRule::UpdateExpression) => unary::update(src, state, inner),
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
         Rule::Node(NodeRule::MemberExpression) => {
