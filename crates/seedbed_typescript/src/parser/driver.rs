@@ -75,10 +75,14 @@ mod this_parameter;
 mod tuple;
 mod tuple_label;
 mod type_ahead;
+mod type_alias;
 mod type_alias_body;
 #[cfg(test)]
 mod type_alias_body_tests;
+#[cfg(test)]
+mod type_alias_tests;
 mod type_close;
+mod type_declaration;
 mod type_doc;
 mod type_fallback;
 mod type_group;
@@ -148,6 +152,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Alias(type_alias::Phase),
     DocList(list::Head),
     DocSignature(jsdoc::Lead),
     DocResult(jsdoc::Lead, crate::parser::full::Items, usize),
@@ -694,6 +699,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::NamedSignature) => named_signature::start(state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
+        Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
@@ -778,6 +784,7 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::Alias(phase) => type_alias::resume(src, state, phase, reply),
         TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
         TypeFrame::DocSignature(lead) => jsdoc::after_parameters(src, state, lead, reply),
         TypeFrame::DocResult(lead, items, stop) => {

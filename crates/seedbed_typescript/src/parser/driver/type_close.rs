@@ -3,7 +3,7 @@ use crate::parser::full::Parser;
 use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
-fn required(
+pub(super) fn required(
     src: &[u8],
     state: &mut Parser,
     pos: usize,
