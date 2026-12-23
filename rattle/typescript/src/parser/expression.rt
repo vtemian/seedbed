@@ -272,7 +272,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
     if ok && p.take(EQUALS_GREATER_THAN) {
         return Ok(Some((asynchronous, definite, annotated)));
     }
-    if ok && (definite || p.at(OPEN_BRACE)) {
+    if ok && (definite || (p.at(OPEN_BRACE) && !doc_return(&p.nodes, point.count))) {
         return Err(p.fail(1005));
     }
     p.restore(point);
@@ -1136,6 +1136,15 @@ mod tests {
         assert!(doc_return(&nodes[..end - 2], 0));
         nodes[end - 2].kind = ARRAY_TYPE;
         assert!(!doc_return(&nodes, 0));
+    }
+
+    #[test]
+    fn conditional_function_value() {
+        choice(b"(a) : function(){}", true, false);
+        choice(b"async(a) : ((function())){}", true, false);
+        choice(b"(a) : (function())=>d", true, true);
+        assert!(parse(b"x = c ? (a) : function(){};", false).is_ok());
+        assert!(parse(b"x = c ? async(a) : function(x):number { return x; };", true).is_ok());
     }
 
     fn receiver(source: &[u8], expected: bool) {

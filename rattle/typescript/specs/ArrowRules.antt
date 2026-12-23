@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from RattleGenerated.Prelude use ◌+◌, Option, None, Some, length
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, last
+from Rattle.seedbed_typescript.specs.ArrowReturn use Doc
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, ModifierKind, ContextName
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, SameLine
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
@@ -101,6 +102,9 @@ annotated count p =
 abbrev pub head : Parser → Parser → Bool → Bool → ArrowHead
 head a x async sure = (async, sure, annotated (length a.nodes) x)
 
+abbrev pub Brace : Parser → Parser → Type 0
+Brace a x = x.token.kind ≡ 19 × ¬ (Doc x.nodes (length a.nodes))
+
 abbrev pub ResultOfProbe : Type 0
 ResultOfProbe = Result (Option ArrowHead) Diagnostic
 
@@ -116,9 +120,9 @@ pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → ¬ (Angle p) → Compound p.token.kind →
         Signature async p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
-        sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (x.token.kind ≡ 19)) → Probe a a (Ok None)
+        sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (Brace a x)) → Probe a a (Ok None)
     missing : {b : Parser} {async sure : Bool} {e : Diagnostic} → Attempt a b async sure true →
-        ¬ (b.token.kind ≡ 39) → ((sure ≡ true) ⊎ (b.token.kind ≡ 19)) →
+        ¬ (b.token.kind ≡ 39) → ((sure ≡ true) ⊎ (Brace a b)) →
         e ≡ issue b.token 1005 → Probe a b (Err e)
     commit : {x b : Parser} {async sure : Bool} → Attempt a x async sure true →
         x.token.kind ≡ 39 → Emit 39 x b → Probe a b (Ok (Some (head a x async sure)))

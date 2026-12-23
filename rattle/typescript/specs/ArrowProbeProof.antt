@@ -14,9 +14,9 @@ use Rattle.seedbed_typescript.specs.ArrowLook as look
 use Rattle.seedbed_typescript.specs.Movement as move
 
 data Decision (a : Parser) (async sure : Bool) (x : Parser) : Bool → Parser → ResultOfProbe → Type 0 where
-    decline : {ok : Bool} → sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (x.token.kind ≡ 19)) →
+    decline : {ok : Bool} → sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (arrows.Brace a x)) →
         Decision a async sure x ok a (Ok None)
-    missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) → (sure ≡ true) ⊎ (x.token.kind ≡ 19) →
+    missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) → (sure ≡ true) ⊎ (arrows.Brace a x) →
         e ≡ issue x.token 1005 → Decision a async sure x true x (Err e)
     accept : {b : Parser} → x.token.kind ≡ 39 → Emit 39 x b → Decision a async sure x true b (Ok (Some (arrows.head a x async sure)))
 

@@ -1685,6 +1685,18 @@ function generatedFixtures(test, recovery = false) {
         example('parameter-line-' + i + '-' + j, 'x = ' + head + gap + '=> d;', Number(bad), ext)
       }))
     }
+    for (const ext of ['.ts', '.tsx']) {
+      const heads = ['(a)', 'async(a)', '(a:T)', '()']
+      const annotations = ['function()', '(function())', '((function()))', 'function(x):number',
+        'function()[]', 'function()|T', '() => function()']
+      heads.forEach((head, i) => annotations.forEach((type, j) => {
+        const stem = head + ' : ' + type
+        example('doc-body-' + i + '-' + j, 'x = ' + stem + '{};', 1, ext)
+        example('doc-arrow-' + i + '-' + j, 'x = ' + stem + '=>d;', 0, ext)
+        if (j < 4) example('doc-clause-' + i + '-' + j, 'x = c ? ' + stem + '{};', Number(i > 1 || j === 1 || j === 2), ext)
+        example('doc-head-' + i + '-' + j, 'x = c ? ' + stem + '=>d : z;', 0, ext)
+      }))
+    }
     const arrowHeads = [
       '()', '(x)', '(x = 0)', '(x?)', '(...a)', '(...a:T[])', '([x])', '(this:T)', '(a,b)',
       '(x): T', '<T>(x:T)', 'x', 'async'
