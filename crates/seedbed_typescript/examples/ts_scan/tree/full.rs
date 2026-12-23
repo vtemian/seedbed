@@ -619,20 +619,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     })
 }
 
-pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
-    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
-    let (rule, depth) = match name {
-        "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
-        "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
-        "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
-        "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
-        "do_while_terminator" => (Rule::Terminator(TerminatorRule::DoWhileTerminator), 3),
-        "type_member_terminator" => (Rule::Terminator(TerminatorRule::TypeMemberTerminator), 3),
-        _ => {
-            let (node, depth) = node_rule(name)?;
-            (Rule::Node(node), depth)
-        }
-    };
+fn rule_context(scope: &str) -> io::Result<full::Context> {
     let (scope, permit_const_modifier, stop_at_static_block) = match scope {
         "root" => ("ordinary", false, false),
         "permitConst" => ("ordinary", true, false),
@@ -659,19 +646,48 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         "ambient" => (false, false, true),
         _ => return Err(io::Error::other("unknown function context")),
     };
+    Ok(full::Context {
+        yield_context,
+        await_context,
+        ambient,
+        type_probe,
+        jsx_entry,
+        permit_const_modifier,
+        stop_at_static_block,
+        ..full::Context::root()
+    })
+}
+
+fn pending_name(target: NodeRule) -> io::Result<&'static str> {
+    if matches!(target, NodeRule::ArrowFunction) {
+        Ok("arrow_function")
+    } else if matches!(target, NodeRule::ArrayBindingPattern) {
+        Ok("array_binding_pattern")
+    } else if matches!(target, NodeRule::Block) {
+        Ok("block")
+    } else {
+        Err(io::Error::other("unexpected pending rule"))
+    }
+}
+
+pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
+    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
+    let (rule, depth) = match name {
+        "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
+        "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
+        "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
+        "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
+        "do_while_terminator" => (Rule::Terminator(TerminatorRule::DoWhileTerminator), 3),
+        "type_member_terminator" => (Rule::Terminator(TerminatorRule::TypeMemberTerminator), 3),
+        _ => {
+            let (node, depth) = node_rule(name)?;
+            (Rule::Node(node), depth)
+        }
+    };
     let request = full::Request {
         pos,
         depth,
-        context: full::Context {
-            yield_context,
-            await_context,
-            ambient,
-            type_probe,
-            jsx_entry,
-            permit_const_modifier,
-            stop_at_static_block,
-            ..full::Context::root()
-        },
+        context: rule_context(scope)?,
     };
     let mut state = full::Parser::empty(mode);
     let incremental = matches!(
@@ -698,12 +714,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
         Err(full::StageError::Pending(Rule::Node(target))) if incremental => {
-            let name = match target {
-                NodeRule::ArrowFunction => "arrow_function",
-                NodeRule::ArrayBindingPattern => "array_binding_pattern",
-                NodeRule::Block => "block",
-                _ => return Err(io::Error::other("unexpected pending rule")),
-            };
+            let name = pending_name(target)?;
             format!(r#"{{"pending":"{name}"}}"#)
         }
         Err(full::StageError::Parse(ParseError::Exhausted)) if incremental => {
