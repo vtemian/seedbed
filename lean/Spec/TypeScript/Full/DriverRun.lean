@@ -41,6 +41,7 @@ def driverRules : Rule → Bool
   | .element_access => true
   | .type_arguments => true
   | .type_arguments_in_expression => true
+  | .optional_chain => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

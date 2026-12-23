@@ -207,4 +207,9 @@ example : (match generatorAt .type_arguments "<T>" 2,
     | .fail (.pending .type_argument), .fail .exhausted, .fail .miss => true
     | _, _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .optional_chain "?.x" 2, generatorAt .optional_chain "?.x" 1,
+    generatorAt .optional_chain "?.3" 1 with
+    | .fail (.pending .optional_suffix), .fail .exhausted, .fail .miss => true
+    | _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples
