@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.Prediction use ContextName
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Predicate, Return
-from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, Leading, DocLead, DocOptional, DocValue
+from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, Leading, DocLead, DocCue, DocOptional, DocValue
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, ReturnCalls, typed
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
@@ -97,15 +97,29 @@ lead {a} {v = v} {i = i} {j} x y =
       | inr h ↦ (grind only (same.0, x.4 h, y.4 (rw (← same.0, ← same.1) h)), same.1, spans)
     ]
 
+cue : (p b c : Parser) → DocCue p b → DocCue p c → b ≡ c
+cue p b c x y =
+    let cases : Leading true p ⊎ ¬ (Leading true p) = grind in
+    let eq : x.0 ≡ y.0 = elim cases [
+      | inl h ↦ move.nth {p = p} (x.1 h) (y.1 h)
+      | inr h ↦ grind only (x.2 h, y.2 h)
+    ] in
+    let split : (x.0 ≡ 64) ⊎ ¬ (x.0 ≡ 64) = grind in
+    elim split [
+      | inl h ↦ move.skip {a = p} (x.3 h) (y.3 (grind only (eq, h)))
+      | inr h ↦ grind only (x.4 h, y.4 (grind only (eq, h)))
+    ]
+
 optional : (m : Mark) {p b c : Parser} → DocOptional m p b → DocOptional m p c → b ≡ c
 optional m {p} x y =
-    let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
+    let eq = cue p x.0 y.0 x.1 y.1 in
+    let cases : (x.0.token.kind ≡ 64) ⊎ ¬ (x.0.token.kind ≡ 64) = grind in
     elim cases [
       | inl h ↦
-          let l = x.0 h in
-          let r = y.0 h in
-          grind only (move.skip {a = p} l.1 r.1, l.2, r.2)
-      | inr h ↦ grind only (x.1 h, y.1 h)
+          let l = x.2 h in
+          let r = y.2 (grind only (eq, h)) in
+          grind only (move.skip {a = x.0} {c = r.0} l.1 (rw eq r.1), l.2, r.2)
+      | inr h ↦ grind only (x.3 h, y.3 (grind only (eq, h)), eq)
     ]
 
 abbrev End : Mark → Bool → ℕ → ℕ → Clause

@@ -489,7 +489,8 @@ parser-types-parse_doc_value-returns-clause-derivation known =
         (rule.parameter-value {variadic = known.doc_prefix-variadic.result.0} {display = known.doc_prefix-variadic.result.1}
             {p = known.borrow-doc_prefix.new} {q = known.borrow-parse_return_type.new} {x = known.if-variadic.p}
             known.doc_prefix-variadic.ensures.lead ret.0 (grind with_elements) (grind)
-            ((λ equal. (known.borrow-eat.new, grind, grind with_elements)), grind))
+            (known.if-next-eq64.p, (known.after-if-line.next, grind, grind, grind, grind),
+                (λ equal. (known.borrow-eat.new, grind, grind with_elements)), grind))
         ret.1
 
 pub parser-types-parse_doc_path-returns-then-matches-clause-transition :

@@ -6,7 +6,7 @@ from native.List use get_or
 from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
 from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip, Expect, issue, Emit, close, Reject
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
-from Rattle.seedbed_typescript.specs.Prediction use Argument
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Nth
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, Annotation, ReturnCalls
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unless, doc-value, doc-parameter, annotation
@@ -37,10 +37,16 @@ abbrev pub anchored : Mark → ℕ → ℕ → Parser → Parser
 anchored m physical display q = cond (eqb physical display) q
     (record q { nodes = adjusted q.nodes m.first physical display })
 
+abbrev pub DocCue : Parser → Parser → Type 0
+DocCue x z =
+    (k : ℕ) × (Leading true x → Nth x 1 k) × (¬ (Leading true x) → k ≡ 0) ×
+    (k ≡ 64 → Skip x z) × (¬ (k ≡ 64) → z ≡ x)
+
 abbrev pub DocOptional : Mark → Parser → Parser → Type 0
 DocOptional m x b =
-    (x.token.kind ≡ 64 → (q : Parser) × Skip x q × b ≡ close m 317 q) ×
-    (¬ (x.token.kind ≡ 64) → b ≡ x)
+    (z : Parser) × DocCue x z ×
+    (z.token.kind ≡ 64 → (q : Parser) × Skip z q × b ≡ close m 317 q) ×
+    (¬ (z.token.kind ≡ 64) → b ≡ z)
 
 pub data DocValue (a : Parser) : Parser → Step → Type 0 where
     missing-value : {variadic : Bool} {display : ℕ} {p b : Parser} {e : Diagnostic} →

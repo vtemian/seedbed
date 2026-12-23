@@ -136,6 +136,23 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'doc-optional') {
+      const leading = [
+        'T\n* =', '...T\n* =', 'T/*\n*/ * =', 'this: T\n* =', 'new: T\n* =', 'A | B\n* =',
+        'T is A\n* =', 'A<X>\r\n * =', '...\n* T\n* =', 'T\n* /*c*/ =', 'A\u2028* =', 'A\u2029* =',
+        '*\n* =', 'T\n* \n=, U', 'T\n* =, ...S\r* =', 'U[] //comment\n* =', 'A<T>\n* =',
+        '1\n* =', 'null\n* =', 'readonly T[]\n* =', 'T\n* /*\n*/='
+      ]
+      const invalid = ['T\n*=', 'T * =', 'T =\n* , Y', 'T\n** =', 'T\n**=', 'T\n/*\n*/ *=', 'T /*x*/ * =']
+      for (const [status, rows] of [leading, invalid].entries()) {
+        for (const [i, row] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) {
+            example(`doc-optional-${status}-${i}`, `type T = function(${row}): void`, status, ext)
+          }
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'doc-leading') {
       const leading = [
         '...\n* number', '...\r  *string', '...\r\n* T', '...\u2028* T[]', '...\u2029* T.ext',
@@ -2523,7 +2540,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-leading', 'file-modes', 'module-await', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

@@ -901,6 +901,10 @@ fn parse_doc_value(p: &mut Parser) -> Step
         }
         p.finish(mark, JSDOC_VARIADIC_TYPE);
     }
+    let next = if p.line && p.at(ASTERISK) { p.nth(1) } else { 0 };
+    if next == EQUALS {
+        p.bump();
+    }
     if p.eat(EQUALS) {
         p.finish(mark, JSDOC_OPTIONAL_TYPE);
     }
@@ -1541,6 +1545,25 @@ mod tests {
         assert_eq!(nodes[4].start, 18);
         assert!(parse(b"type T = function(...\n* number): void", true).is_ok());
         assert!(parse(b"type T = function(...\n** number): void", false).is_err());
+    }
+
+    #[test]
+    fn optional_parameter_skips_a_leading_star_before_equals() {
+        let Ok(nodes) = parse(b"type T = function(...T\n* =): void", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(nodes[2].kind, 184);
+        assert_eq!(nodes[2].end, 22);
+        assert_eq!(nodes[3].kind, 319);
+        assert_eq!(nodes[3].start, 18);
+        assert_eq!(nodes[3].end, 22);
+        assert_eq!(nodes[4].kind, 317);
+        assert_eq!(nodes[4].start, 18);
+        assert_eq!(nodes[4].end, 26);
+        assert!(parse(b"type T = function(T/*\n*/ * =, U): void", true).is_ok());
+        assert!(parse(b"type T = function(T * =): void", false).is_err());
+        assert!(parse(b"type T = function(T\n*=): void", false).is_err());
     }
 
     #[test]
