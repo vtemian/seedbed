@@ -44,8 +44,8 @@ fn rollback(state: &mut Parser, saved: usize) -> Step {
     failed(ParseError::Miss)
 }
 
-fn reject(state: &mut Parser, lead: Lead, error: StageError) -> Step {
-    match error {
+fn reject(state: &mut Parser, lead: Lead, error: &StageError) -> Step {
+    match *error {
         StageError::Pending(target) => pending(state, lead.saved, target),
         StageError::Parse(ParseError::Miss) => {
             if lead.definite {
@@ -103,7 +103,7 @@ pub(super) fn start(
                 },
                 kw.span.stop,
             ),
-            Err(e) => reject(state, lead, StageError::Parse(e)),
+            Err(e) => reject(state, lead, &StageError::Parse(e)),
         }
     } else {
         match scan(src, q.pos, Goal::Normal, state.mode) {
@@ -115,7 +115,7 @@ pub(super) fn start(
                 },
                 q.pos,
             ),
-            Err(e) => reject(state, lead, StageError::Parse(ParseError::Lexical(e))),
+            Err(e) => reject(state, lead, &StageError::Parse(ParseError::Lexical(e))),
         }
     }
 }
@@ -152,18 +152,17 @@ fn marker(
     state: &mut Parser,
     head: Head,
     parameters: Items,
-    result: Option<NodeId>,
-    pos: usize,
+    (result, pos): (Option<NodeId>, usize),
 ) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
-        Err(e) => return reject(state, head.lead, StageError::Parse(ParseError::Lexical(e))),
+        Err(e) => return reject(state, head.lead, &StageError::Parse(ParseError::Lexical(e))),
     };
     if item.kind != TokenKind::Arrow {
         return reject(
             state,
             head.lead,
-            StageError::Parse(ParseError::SyntaxError {
+            &StageError::Parse(ParseError::SyntaxError {
                 offset: item.span.start,
             }),
         );
@@ -234,13 +233,13 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
     match phase {
         Phase::Parameters(h) => match reply {
             Ok(Value::Delimited(span, ps)) => annotation(h, ps, span.stop),
-            Err(e) => reject(state, h.lead, e),
+            Err(e) => reject(state, h.lead, &e),
             other => Step::Done(other),
         },
         Phase::Annotation(h, ps, pos) => match reply {
-            Ok(Value::Node(t)) => marker(src, state, h, ps, Some(t.id), t.span.stop),
-            Err(StageError::Parse(ParseError::Miss)) => marker(src, state, h, ps, None, pos),
-            Err(e) => reject(state, h.lead, e),
+            Ok(Value::Node(t)) => marker(src, state, h, ps, (Some(t.id), t.span.stop)),
+            Err(StageError::Parse(ParseError::Miss)) => marker(src, state, h, ps, (None, pos)),
+            Err(e) => reject(state, h.lead, &e),
             other => Step::Done(other),
         },
         Phase::Body(input) => finish(src, state, input, reply),
