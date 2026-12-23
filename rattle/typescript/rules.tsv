@@ -13,7 +13,7 @@ attributes	composition	derivation=Links.JsxAttributes	JsxAttributeDriver.total
 children	composition	derivation=Links.JsxChildren	JsxChildDriver.total
 closing_name	composition	derivation=Jsx.ClosingName	JsxClosingDriver.total
 parse_jsx	composition	derivation=Links.JsxElement	JsxElementDriver.total
-parse_declaration	composition	derivation=Links.Declaration	DeclarationDriver.total
+parse_declaration	composition	derivation=Links.Declaration,origin=DeclarationKinds.CheckedOrigin	DeclarationDriver.total
 type_declaration	composition	derivation=Links.TypeDeclaration	TypeDeclarationDriver.total
 enumeration	composition	derivation=Links.Enum	EnumDriver.total
 module	composition	derivation=Links.Module	NamespaceDriver.total

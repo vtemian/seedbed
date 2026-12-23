@@ -19,6 +19,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.Dispatch', '')), /Unlisted grammar clause/)
+  assert.throws(() => inventory(table.replace(',origin=DeclarationKinds.CheckedOrigin', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace('run=File.File', '-')), /Bad scope/)
 })
 

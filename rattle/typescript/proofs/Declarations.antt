@@ -599,42 +599,42 @@ parser-declaration-constructor_name-returns-clause-prediction known =
 pub parser-declaration-parse_declaration-returns-in_95-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_95-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_95-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_95-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_95-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_102-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_102-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_102-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_102-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_102-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_100-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_100-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_100-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_100-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_100-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_86-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_86-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_86-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_86-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_86-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_87-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_87-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_87-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_87-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_87-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_120-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_120-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_120-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_120-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_120-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_94-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_94-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_94-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_94-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_94-clause-derivation known)
 
 pub parser-declaration-parse_declaration-returns-in_144-clause-origin :
     needs.parser-declaration-parse_declaration-returns-in_144-clause-origin-goal
 parser-declaration-parse_declaration-returns-in_144-clause-origin known =
-    origins.classify (parser-declaration-parse_declaration-returns-in_144-clause-derivation known)
+    origins.checked (parser-declaration-parse_declaration-returns-in_144-clause-derivation known)
 
 pub parser-declaration-class_member-returns-then-eat-clause-fields :
     needs.parser-declaration-class_member-returns-then-eat-clause-fields-goal
