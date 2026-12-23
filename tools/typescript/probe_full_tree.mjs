@@ -37,7 +37,7 @@ const {
   jsdocChecks, declarations, modules, pragmas, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
-  thisParameters, parameters, parameterLists,
+  thisParameters, parameters, parameterLists, terminals, terminalMisses,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
 compareSourceFiles(sources, layouts)
@@ -2966,6 +2966,57 @@ function compareLeaf(file, node, tree, trace) {
   compareTrace(file, trace, node)
   const goal = node.kind === k.RegularExpressionLiteral ? 'regex' : 'normal'
   assert.deepEqual(trace.map(([g]) => g), [goal], file.text)
+}
+
+const terminalNodes = new Map([
+  ['empty_statement', s => s],
+  ['semicolon_element', s => s.members[0]],
+  ['rest_binding', s => s.declarationList.declarations[0].name.elements[0].dotDotDotToken],
+  ['rest_parameter', s => s.parameters[0].dotDotDotToken],
+  ['definite_assignment', s => s.declarationList.declarations[0].exclamationToken],
+  ['jsdoc_all_type', s => s.declarationList.declarations[0].type],
+  ['assignment_operator', s => s.expression.operatorToken],
+])
+const terminalLabels = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const { name, text, rule, label, tree, trace } of terminals) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const node = terminalNodes.get(rule)(file.statements[0])
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  const type = rule === 'jsdoc_all_type'
+  assert.deepEqual(trace.map(([g]) => g), [type ? 'typeDelimiter' : 'normal'], text)
+  const seen = terminalLabels.get(name.slice(name.indexOf('.') + 1))
+  const id = type && text.endsWith('*=v;') ? 'splitStar' : rule + '.' + label
+  assert.ok(!seen.has(id), name)
+  seen.add(id)
+  rustRule(file, rule, sourceView(file).offset(node.pos), tree, trace)
+}
+for (const [ext, labels] of terminalLabels) {
+  assert.ok(labels.has('splitStar') && labels.has('jsdoc_all_type.star'), ext)
+  assert.equal(labels.size, 23, ext)
+}
+
+const terminalNext = new Map([
+  ['empty_statement', s => ts.isExpressionStatement(s) && s],
+  ['semicolon_element', s => ts.isPropertyDeclaration(s.members[0]) && s.members[0]],
+  ['rest_binding', s => s.declarationList.declarations[0].name.elements[0]],
+  ['rest_parameter', s => s.parameters[0]],
+  ['definite_assignment', (s, next) => !s.declarationList.declarations[0].exclamationToken &&
+    ts.isPrefixUnaryExpression(next.expression) && next.expression.operator === ts.SyntaxKind.ExclamationToken && next],
+  ['jsdoc_all_type', s => s.declarationList.declarations[0].type],
+  ['assignment_operator', s => s.expression.operatorToken],
+])
+for (const { name, text, rule, pos } of terminalMisses) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const next = terminalNext.get(rule)(...file.statements)
+  assert.ok(next, text)
+  assert.equal(sourceView(file).offset(next.pos), pos, text)
+  if (rule.startsWith('rest_')) assert.equal(next.dotDotDotToken, undefined, text)
+  if (rule === 'jsdoc_all_type') assert.ok(ts.isTypeReferenceNode(next), text)
+  if (rule === 'assignment_operator') assert.equal(next.kind, ts.SyntaxKind.EqualsEqualsToken, text)
+  rustRule(file, rule, pos, null, [])
 }
 
 const atomKinds = new Map([

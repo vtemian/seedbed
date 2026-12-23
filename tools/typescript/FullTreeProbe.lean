@@ -2193,6 +2193,41 @@ private def literalCases : IO (Array Json) := do
       literals := literals.push (← literalFile name text label)
   return literals
 
+private def terminalCases : IO (Array Json) := do
+  let simple : List NodeSite :=
+    [⟨.empty_statement, ⟨"semicolon", by decide⟩, id, "", "", [";"]⟩,
+     ⟨.semicolon_element, ⟨"semicolon", by decide⟩, id, "class C {", "}", [";"]⟩,
+     ⟨.rest_binding, ⟨"dots", by decide⟩, id, "const [", "x] = a;", ["..."]⟩,
+     ⟨.rest_parameter, ⟨"dots", by decide⟩, id, "function f(", "x) {}", ["..."]⟩,
+     ⟨.definite_assignment, ⟨"bang", by decide⟩, id, "let x", ":T;", ["!"]⟩,
+     ⟨.jsdoc_all_type, ⟨"star", by decide⟩, id, "let x:", ";", ["*"]⟩,
+     ⟨.jsdoc_all_type, ⟨"star", by decide⟩, id, "let x:", "=v;", ["*"]⟩]
+  let operators ← assignmentEntries.mapM fun e => do
+    let word ← operatorText e.op
+    return (⟨.assignment_operator, e.label, id, "x", " y;", [word]⟩ : NodeSite)
+  nodeCases "terminal" (simple ++ operators)
+
+private def terminalMisses : IO (Array Json) := do
+  let mut cases := #[]
+  let misses : List (Rule × String × String) := [
+    (.empty_statement, "", "x;"), (.semicolon_element, "class C {", "x: T;}"),
+    (.rest_binding, "const [", "x] = a;"), (.rest_parameter, "function f(", "x) {}"),
+    (.definite_assignment, "let x", "\n!y;"), (.definite_assignment, "let x", "/*π\n*/ !y;"),
+    (.jsdoc_all_type, "let x:", "T;"), (.assignment_operator, "x", "== y;")]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("miss." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (rule, before, after) in misses do
+      let name := s!"terminalMiss{cases.size}.{ext}"
+      let text := before ++ " /*🍐*/ " ++ after
+      let src := Spec.Lexical.utf8_text text
+      let pos := before.toUTF8.size
+      let .fail .miss := Initial.run grammar src (ranks.fuel src) rule ctx pos
+        | throw (IO.userError s!"Expected {rule.name} to miss in {text}")
+      cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
+        ("rule", .str rule.name), ("pos", toJson pos)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2203,6 +2238,7 @@ private def probeGroups : List ProbeGroup := [
   [("expressionTypes", expressionTypeCases)],
   [("sources", sourceCases)],
   [("names", nameCases)],
+  [("terminals", terminalCases), ("terminalMisses", terminalMisses)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
   [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
   [("classes", classCases), ("callables", callableCases), ("arrows", arrowCases)],
