@@ -429,6 +429,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::TemplateSpan(a, b) | K::TemplateLiteralTypeSpan(a, b)
         | K::TypeAssertionExpression(a, b) | K::AsExpression(a, b)
         | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
+        | K::WithStatement(a, b)
+        | K::LabeledStatement(a, b)
         | K::IndexedAccessType(a, b) | K::ImportAttribute(a, b)
         | K::TaggedTemplateExpression(a, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),

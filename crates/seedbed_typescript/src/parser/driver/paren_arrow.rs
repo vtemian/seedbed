@@ -40,7 +40,7 @@ pub(super) enum Phase {
     Body(Body),
 }
 
-fn rollback(state: &mut Parser, saved: usize) -> Step {
+pub(super) fn rollback(state: &mut Parser, saved: usize) -> Step {
     state.log.rewind(saved);
     failed(ParseError::Miss)
 }

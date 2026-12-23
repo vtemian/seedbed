@@ -1758,6 +1758,16 @@ fn node_fields(
         full::Kind::ThrowStatement(id) => ("ThrowStatement", throw_fields(src, state, id)?),
         full::Kind::ExpressionStatement(id) => expression_fields(src, state, "ExpressionStatement", id)?,
         full::Kind::IfStatement(test, yes, no) => ("IfStatement", if_fields(src, state, test, yes, no)?),
+        full::Kind::WithStatement(test, body) => {
+            let expression = node_by_id(src, state, test)?;
+            let child = node_by_id(src, state, body)?;
+            ("WithStatement", format!(r#"["expression",{expression}],["statement",{child}]"#))
+        }
+        full::Kind::LabeledStatement(id, body) => {
+            let label = node_by_id(src, state, id)?;
+            let child = node_by_id(src, state, body)?;
+            ("LabeledStatement", format!(r#"["label",{label}],["statement",{child}]"#))
+        }
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
@@ -1930,6 +1940,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "throw_statement" => NodeRule::ThrowStatement,
         "expression_statement" => NodeRule::ExpressionStatement,
         "if_statement" => NodeRule::IfStatement,
+        "with_statement" => NodeRule::WithStatement,
+        "labelled_statement" => NodeRule::LabelledStatement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2257,6 +2269,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::ThrowStatement
                 | NodeRule::ExpressionStatement
                 | NodeRule::IfStatement
+                | NodeRule::WithStatement
+                | NodeRule::LabelledStatement
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter

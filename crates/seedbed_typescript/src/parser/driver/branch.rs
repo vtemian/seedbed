@@ -11,9 +11,9 @@ use crate::token::TokenKind;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
-    q: Request,
-    start: usize,
-    saved: usize,
+    pub(super) q: Request,
+    pub(super) start: usize,
+    pub(super) saved: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -41,7 +41,7 @@ fn child(lead: Lead, phase: Phase) -> Step {
     )
 }
 
-fn advance(lead: Lead, pos: usize) -> Lead {
+pub(super) fn advance(lead: Lead, pos: usize) -> Lead {
     Lead {
         q: Request { pos, ..lead.q },
         ..lead

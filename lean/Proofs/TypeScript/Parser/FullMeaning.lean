@@ -360,6 +360,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t yes).bind fun positive =>
       (resolveOptional t no).map fun negative =>
         .mk span .ifStatement (.child condition (.child positive (.optional negative .nil))) flags
+    | .WithStatement test id => (resolve t test).bind fun condition =>
+      (resolve t id).map fun body => .mk span .withStatement (.child condition (.child body .nil)) flags
+    | .LabeledStatement label id => (resolve t label).bind fun ident =>
+      (resolve t id).map fun body => .mk span .labeledStatement (.child ident (.child body .nil)) flags
     | .BreakStatement id => (resolveOptional t id).map fun child =>
       .mk span .breakStatement (.optional child .nil) flags
     | .ContinueStatement id => (resolveOptional t id).map fun child =>

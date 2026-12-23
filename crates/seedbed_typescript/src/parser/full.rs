@@ -260,6 +260,8 @@ pub enum Kind {
     ThrowStatement(NodeId),
     ExpressionStatement(NodeId),
     IfStatement(NodeId, NodeId, Option<NodeId>),
+    WithStatement(NodeId, NodeId),
+    LabeledStatement(NodeId, NodeId),
     BreakStatement(Option<NodeId>),
     ContinueStatement(Option<NodeId>),
     DebuggerStatement,
