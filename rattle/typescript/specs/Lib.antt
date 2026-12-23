@@ -8,6 +8,7 @@ pub mod ForestCheck
 pub mod SiblingScan
 pub mod DescendantScan
 pub mod ModuleIndicator
+pub mod MetaProperty
 pub mod Tree
 pub mod Tables
 pub mod Identifier

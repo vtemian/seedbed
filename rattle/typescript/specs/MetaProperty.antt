@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
+from Rattle.seedbed_typescript.specs.DescendantScan use Predicate, Decidable, Has, Row, decide
+from Rattle.seedbed_typescript.specs.Lexeme use Raw
+from Rattle.seedbed_typescript.specs.RawProof use Exact
+from Rattle.seedbed_typescript.specs.ScanDriver use total
+from Rattle.seedbed_typescript.specs.Spelling use Meta
+from Rattle.seedbed_typescript.specs.WordDriver use is-meta
+
+abbrev pub Import : List ℕ → ℕ → Type 0
+Import s i = (t : Token) × Raw s i t × t.kind ≡ 102
+
+pub keyword : {s : List ℕ} {i : ℕ} {t : Token} → Exact s i t → ((t.kind ≡ 102) ↔ Import s i)
+keyword {t = t} d = (λ h. (t, d.0, h), λ h. grind only (d.1 h.0 h.1, h.2))
+
+abbrev pub Identifier : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Identifier s end kind l r = kind ≡ 80 × r ≡ end × l ≤ r × r ≤ length s × Meta s l r
+
+unfoldable pub Name : List ℕ → ℕ → View → Type 0
+Name _ _ nil = ⊥
+Name _ _ (add (add _ _ _ _ _) _ _ _ _) = ⊥
+Name _ _ (add nil _ _ _ (add _ _ _ _ _)) = ⊥
+Name s j (add nil k l r nil) = Identifier s j k l r
+
+abbrev pub Test : List ℕ → Predicate
+Test s kind i j kids = kind ≡ 237 × Import s i × Name s j kids
+
+name : (s : List ℕ) (j : ℕ) (kids : View) → Name s j kids ⊎ ¬ (Name s j kids)
+unfolding Name
+name _ _ nil = inr (λ bad. bad)
+name _ _ (add (add _ _ _ _ _) _ _ _ _) = inr (λ bad. bad)
+name _ _ (add nil _ _ _ (add _ _ _ _ _)) = inr (λ bad. bad)
+name s j (add nil k l r nil) =
+    let room : (l ≤ r × r ≤ length s) ⊎ ¬ (l ≤ r × r ≤ length s) = grind in
+    elim room [
+      | inl ok ↦ grind only (ok, is-meta s l r ok.0 ok.1)
+      | inr bad ↦ inr (λ h. bad (h.2, h.3))
+    ]
+
+pub test : (s : List ℕ) → Decidable (Test s)
+test s k i j kids =
+    let r = total s i in
+    let pick : r.0.kind ≡ 102 ⊎ ¬ (r.0.kind ≡ 102) = grind in
+    elim pick [
+      | inr other ↦ inr (λ h. other ((keyword r.1).1 h.1))
+      | inl ok ↦
+          let kind : k ≡ 237 ⊎ ¬ (k ≡ 237) = grind in
+          elim kind [
+            | inr different ↦ inr (λ h. different h.0)
+            | inl same ↦ elim (name s j kids) [
+                | inl good ↦ inl (same, (keyword r.1).0 ok, good)
+                | inr bad ↦ inr (λ h. bad h.2)
+              ]
+          ]
+    ]
+
+abbrev pub Anywhere : List ℕ → View → Type 0
+Anywhere s = Has (Test s)
+
+pub anywhere : (s : List ℕ) (v : View) → Anywhere s v ⊎ ¬ (Anywhere s v)
+anywhere s = decide (Test s) (test s)
+
+width : {xs : List Node} {s : List ℕ} {lo hi j : ℕ} {kids : View} →
+    Means xs lo hi kids → Name s j kids → hi ≡ suc lo
+unfolding Name
+width empty h = absurd h
+width (snoc _ _ _ _ empty empty) _ = refl
+width (snoc _ _ _ _ (snoc _ _ _ _ _ _) _) h = absurd h
+width (snoc _ _ _ _ empty (snoc _ _ _ _ _ _)) h = absurd h
+
+single : {xs : List Node} {lo i : ℕ} {child : Node} {kids : View} →
+    i ≡ suc lo → get_elem? xs lo ≡ some child → Means xs lo i kids →
+    kids ≡ add nil child.kind child.start child.end nil
+single eq _ empty = absurd (grind only (eq))
+single {lo = lo} {child = child} eq read (snoc {i = i} {n} hit _ left right pre inside) =
+    let same : child ≡ n = grind only (eq, hit, read) in
+    let a : n.first ≡ lo = grind only (left, right, eq) in
+    let b : i ≡ n.first = grind only (a, eq) in
+    grind only (same, zero (rw a at pre), zero (rw b at inside))
+
+pub wrong-width : {xs : List Node} {s : List ℕ} {i : ℕ} {n : Node} →
+    ¬ (i ≡ suc n.first) → Row (Test s) xs i n false
+wrong-width bad kids d = (λ h. absurd (grind only (h)), λ h. absurd (bad (width d h.2)))
+
+pub child : {xs : List Node} {s : List ℕ} {i : ℕ} {n x : Node} {b : Bool} →
+    i ≡ suc n.first → get_elem? xs n.first ≡ some x →
+    ((b ≡ true) ↔ (n.kind ≡ 237 × Import s n.start × Identifier s n.end x.kind x.start x.end)) →
+    Row (Test s) xs i n b
+unfolding Name
+child eq hit h kids d = rw (single eq hit d) h
