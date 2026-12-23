@@ -55,12 +55,13 @@ private theorem construct_eq (t : Token) (hs : scan src pos .normal ctx.mode = .
   cases scan src t.span.stop .normal ctx.mode with
   | error => rfl
   | ok x =>
+    dsimp only
     cases signatureAhead x.kind with
     | false => rfl
     | true =>
       simp only [↓reduceIte, eval_typeKeyword _ he, hs, ite_eq_left key]
       cases (!ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced)) <;>
-        simp [import_bind_hit, Derivation.append]
+        simp [import_bind_hit, Derivation.append] <;> rfl
 
 theorem eval_callSignature :
     eval src call ctx pos callSignature = callSignatureReply src ctx pos call := by
@@ -69,6 +70,7 @@ theorem eval_callSignature :
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
+    dsimp only
     cases signatureAhead t.kind with
     | false => exact construct_eq t hs
     | true =>

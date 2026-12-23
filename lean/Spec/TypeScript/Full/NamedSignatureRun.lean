@@ -88,7 +88,7 @@ private theorem select_eq (key : Node) (question : Option Node) :
   | ok t =>
     cases h : signatureAhead t.kind with
     | false =>
-      simpa only [namedSelect, h, Bool.false_eq_true, ↓reduceIte] using
+      simpa only [namedSelect, h, Bool.false_eq_true, ↓reduceIte] using!
         property_eq (src := src) (ctx := ctx) (call := call) (pos := pos) key question
     | true =>
       simp only [↓reduceIte, bindReply_pure, eval_cut, bindReply_assoc, namedSelect, h]
