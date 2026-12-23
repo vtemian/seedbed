@@ -53,32 +53,47 @@ function directKinds(call) {
   return [kind]
 }
 
-export function statementCases(fn) {
-  const [dispatch, fallback] = fn.body.statements
-  if (!ts.isSwitchStatement(dispatch) || dispatch.expression.getText() !== 'token()' ||
-      !ts.isReturnStatement(fallback) || fallback.expression.getText() !== 'parseExpressionOrLabeledStatement()') {
+export function statementActions(fn) {
+  const [dispatch, fallback, ...rest] = fn.body.statements
+  if (rest.length || !ts.isReturnStatement(fallback) ||
+      fallback.expression.getText() !== 'parseExpressionOrLabeledStatement()') {
     throw Error('Unexpected statement dispatch')
   }
-  const cases = new Map()
-  const pending = []
-  for (const clause of dispatch.caseBlock.clauses) {
-    if (!ts.isCaseClause(clause) || !ts.isNumericLiteral(clause.expression)) throw Error('Expected token number')
-    pending.push(Number(clause.expression.text))
-    if (!clause.statements.length) continue
-    const [action] = clause.statements
-    const guarded = ts.isIfStatement(action)
-    const result = guarded ? action.thenStatement.statements[0] : action
-    if (!ts.isReturnStatement(result) || !ts.isCallExpression(result.expression)) throw Error('Expected parser call')
-    const roots = guarded ? [] : directKinds(result.expression)
-    for (const token of pending) {
-      if (cases.has(token) || token > ts.SyntaxKind.LastToken) throw Error(`Unexpected token ${token}`)
-      const recovery = token === ts.SyntaxKind.CatchKeyword || token === ts.SyntaxKind.FinallyKeyword
-      cases.set(token, recovery ? [] : roots)
+  const arms = tokenSwitch(dispatch, 'token()', false)
+  if (arms.size !== 41) throw Error('Incomplete statement switch')
+  const actions = new Map()
+  for (const [k, body] of arms) {
+    const [first, stop] = body
+    let guard = null
+    if (ts.isIfStatement(first)) {
+      if (body.length !== 2 || !ts.isBreakStatement(stop) || stop.label || first.elseStatement ||
+          !ts.isBlock(first.thenStatement) || !ts.isCallExpression(first.expression) ||
+          first.expression.arguments.length || !ts.isIdentifier(first.expression.expression)) {
+        throw Error('Expected statement guard and break')
+      }
+      guard = first.expression.expression.text
     }
-    pending.length = 0
+    const call = singleReturn(guard ? first.thenStatement.statements : body)
+    if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) throw Error('Expected statement parser call')
+    const name = call.expression.text
+    if (guard) {
+      const expected = new Map([
+        ['isLetDeclaration', 'parseVariableStatement'],
+        ['isAwaitUsingDeclaration', 'parseVariableStatement'],
+        ['isUsingDeclaration', 'parseVariableStatement'],
+        ['isStartOfDeclaration', 'parseDeclaration']
+      ])
+      if (expected.get(guard) !== name) throw Error('Unexpected statement guard ' + guard)
+    }
+    const recovery = k === ts.SyntaxKind.CatchKeyword || k === ts.SyntaxKind.FinallyKeyword
+    if (recovery && (guard || name !== 'parseTryStatement')) throw Error('Unexpected try recovery')
+    actions.set(k, { name, guard, recovery, roots: guard || recovery ? [] : directKinds(call) })
   }
-  if (pending.length || cases.size !== 41) throw Error('Incomplete statement switch')
-  return cases
+  return actions
+}
+
+export function statementCases(fn) {
+  return new Map([...statementActions(fn)].map(([k, action]) => [k, action.roots]))
 }
 
 function primaryRoots(token, body) {

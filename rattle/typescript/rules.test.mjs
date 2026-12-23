@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -433,6 +433,25 @@ test('statement dispatch follows compiler cases, arguments and fallthrough', () 
     assert.deepEqual(cases.get(token), [])
   }
   assert.ok(!cases.has(k.Identifier))
+  const actions = statementActions(fn)
+  const guarded = [...actions].filter(([, a]) => a.guard)
+  assert.equal(guarded.length, 21)
+  assert.deepEqual(guarded.filter(([, a]) => a.name === 'parseVariableStatement').map(([k, a]) => [k, a.guard]),
+    [[121, 'isLetDeclaration'], [135, 'isAwaitUsingDeclaration'], [160, 'isUsingDeclaration']])
+  assert.deepEqual(guarded.filter(([, a]) => a.guard === 'isStartOfDeclaration').map(([k]) => k),
+    [134, 120, 156, 144, 145, 138, 87, 94, 95, 102, 123, 124, 125, 128, 129, 126, 148, 162])
+  assert.equal(actions.get(k.VarKeyword).name, 'parseVariableStatement')
+  assert.equal(actions.get(k.AtToken).guard, null)
+  assert.equal(actions.get(k.AtToken).name, 'parseDeclaration')
+  assert.deepEqual([...actions].filter(([, a]) => a.recovery).map(([k]) => k), [85, 98])
+  function mutate(from, to) {
+    const file = ts.createSourceFile('change.js', fn.getText().replace(from, to), ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return statementActions(file.statements[0])
+  }
+  assert.throws(() => mutate('isLetDeclaration()', 'isStartOfDeclaration()'), /Unexpected statement guard/)
+  assert.throws(() => mutate('break;', ''), /Expected statement guard and break/)
+  assert.throws(() => mutate('parseExpressionOrLabeledStatement()', 'parseDeclaration()'), /Unexpected statement dispatch/)
   const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
   const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
   assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
