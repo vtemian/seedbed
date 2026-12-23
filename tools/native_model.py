@@ -363,14 +363,21 @@ def cold_calls(target):
 
 def growth_loop(target):
     ensure_model(target, "parser", memo_signature("grow"), "Growth", "Grow", MEMO_ARGS, recursive=True)
+    ensure_model(target, "parser", memo_signature("grow"), "GuardedGrowth", "Primary", MEMO_ARGS,
+                 recursive=True, label="primary")
     module = "Rattle.seedbed_python.specs.Growth"
     file = target / "proofs/Invariants.antt"
     old = """parser-grow = record {
   loop-state = λ now. Preserves now.args.state.old now.state.old;"""
     new = old[:-1] + """ ×
       TrackGrowth Supported now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
+          now.state.old now.best now.best_end ×
+      ActivePrimary now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
           now.state.old now.best now.best_end;"""
-    file.write_text(f"from {module} use Supported, Track as TrackGrowth\n" + link.replace_once(file.read_text(), old, new))
+    imports = f"""from {module} use Supported, Track as TrackGrowth
+from Rattle.seedbed_python.specs.GuardedGrowth use Active as ActivePrimary
+"""
+    file.write_text(imports + link.replace_once(file.read_text(), old, new))
     inputs = "known.args.source.now known.args.state.old known.args.pos known.args.budget known.args.rule"
     write = f"""{inputs}
     known.loop-state.state known.loop-state.best known.loop-state.best_end known.borrow-memo_put.new
@@ -385,24 +392,44 @@ def growth_loop(target):
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
           grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.model))
     ])"""
+    args = """primaryKey atomAllowed Later known.args.source.now known.args.pos known.args.budget known.args.rule
+    known.args.state.old"""
+    primary_write = write.replace(inputs, args).replace("invariant.1", "invariant.2")
+    primary_child = f"""{primary_write} known.memo_put.ensures.frame.0 {test}
+    known.after-if-best_end-pos.state known.after-if-best_end-pos.value
+    (elim known.after-if-best_end-pos.branch [
+      | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
+          grind only (way.state-is, way.value-is, way.first_round-found.ensures.atom))
+      | inr way ↦ inr (grind only way.not-then-best_end-pos.branch, λ _ bad. absurd bad)
+    ])"""
     finish = f"end_growth StaticRules {child} known.args.state.new _ (grind default_tactic)"
-    proofs = {
-        "loop-state-init": f"(grind default_tactic, begin_growth StaticRules {inputs})",
-        "loop-state-preserved": f"""(grind default_tactic, keep_growth StaticRules {child}
-    known.in-Some.field-0 (grind default_tactic) known.if-end-best_end.is)""",
-        "returns-then-stop_growth-clause-model": f"""stop_early StaticRules {write} known.args.state.new _ {test}
-    (grind default_tactic) (grind default_tactic)""",
-        "returns-in_err-found-clause-model": f"{finish} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
-        "returns-clause-model": f"""{finish}
-    (elim known.after-match-found-2.branch [
+    primary_finish = f"end_loop {primary_child} known.args.state.new _ (grind default_tactic)"
+    hit = "known.in-Some.field-0 (grind default_tactic) known.if-end-best_end.is"
+    error = "(Err known.in_err-found.field-0, known.in_err-found.is, refl)"
+    last = """(elim known.after-match-found-2.branch [
       | inl way ↦ (Ok (Some way.in-Some.field-0), grind default_tactic, (way.if-end-best_end.is, grind default_tactic))
       | inr way ↦ (Ok None, grind default_tactic, grind default_tactic)
-    ])""",
+    ])"""
+    proofs = {
+        "loop-state-init": f"(grind default_tactic, begin_growth StaticRules {inputs}, begin_loop {args})",
+        "loop-state-preserved": f"""(grind default_tactic, keep_growth StaticRules {child}
+    {hit}, keep_loop {primary_child} {hit})""",
+        "returns-then-stop_growth-clause-model": f"""stop_early StaticRules {write} known.args.state.new _ {test}
+    (grind default_tactic) (grind default_tactic)""",
+        "returns-in_err-found-clause-model": f"{finish} {error}",
+        "returns-clause-model": f"{finish} {last}",
+        "returns-then-stop_growth-clause-primary": f"""stop_loop {primary_write} known.args.state.new _ {test}
+    (grind default_tactic) (grind default_tactic)""",
+        "returns-in_err-found-clause-primary": f"{primary_finish} {error}",
+        "returns-clause-primary": f"{primary_finish} {last}",
     }
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"""from {module} use Supported as StaticRules, begin_growth, keep_growth, stop_early, end_growth
 from Rattle.seedbed_python.specs.StopGrowth use Stop
+from Rattle.seedbed_python.specs.GuardedGrowth use Later, begin_loop, keep_loop, end_loop, stop_loop
+from Rattle.seedbed_python.specs.Atom use Allowed as atomAllowed
+from ml.SeedbedPython.Types use Memoized-primary-con as primaryKey
 """
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in proofs.items():
@@ -3574,7 +3601,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
-               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
+               "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",

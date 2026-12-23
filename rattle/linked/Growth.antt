@@ -86,7 +86,7 @@ answer t m new r same eq =
     let code = state_code step_code in
     ((a.0, t), follow step_code code _ a.0 (λ v. returned ⦃cα = code⦄ (v, t)) _ a.1 refl, λ k. (a.2 k, same k))
 
-abbrev Exit : rt.parser-Memo → ℕ → NativeStep → NativeStep → Type 0
+abbrev pub Exit : rt.parser-Memo → ℕ → NativeStep → NativeStep → Type 0
 Exit best j out (Err err) = out ≡ Err err
 Exit best j out (Ok None) = out ≡ Ok (found best)
 Exit best j out (Ok (Some h)) = (h.end ≤ j) × (out ≡ Ok (found best))
@@ -122,7 +122,7 @@ mod _ (S : Policy) (xs : List ℕ) (old : Native) (i d : ℕ) (name : rt.parser-
     stop_early new out test same result src s p depth w ok bytes st pos budget tag =
         let a = track src s p depth w ok bytes st pos budget tag in
         let b = put a.0 p w a.1 a.3 pos tag a.4 in
-        let check = test b.0 w p a.2 b.2 tag pos a.5 in
+        let check = test.0 b.0 w p a.2 b.2 tag pos a.5 in
         let eq = check.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym check.2) in
         let end = answer b.0 a.1 new out (same ∙ b.2) (result ∙ ap (λ m. Ok (found m)) a.4) in
         (end.0, a.6 ∙ stopped src a.0 p depth w a.1 a.2 b.0 b.1 eq ∙ end.1, end.2)
@@ -133,7 +133,7 @@ mod _ (S : Policy) (xs : List ℕ) (old : Native) (i d : ℕ) (name : rt.parser-
       keep_growth h success_hit more src s p depth w ok bytes st pos budget tag =
           let a = track src s p depth w ok bytes st pos budget tag in
           let b = put a.0 p w a.1 a.3 pos tag a.4 in
-          let check = test b.0 w p a.2 b.2 tag pos a.5 in
+          let check = test.0 b.0 w p a.2 b.2 tag pos a.5 in
           let go = check.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym check.2) in
           let r = called S xs t next i d name j v child a.2 a.5 src b.0 p depth w ok bytes b.2 pos budget tag in
           let z = recover r.0 h (sym success_hit ∙ r.3) in
@@ -149,7 +149,7 @@ mod _ (S : Policy) (xs : List ℕ) (old : Native) (i d : ℕ) (name : rt.parser-
       end_growth new out same done src s p depth w ok bytes st pos budget tag =
           let a = track src s p depth w ok bytes st pos budget tag in
           let b = put a.0 p w a.1 a.3 pos tag a.4 in
-          let check = test b.0 w p a.2 b.2 tag pos a.5 in
+          let check = test.0 b.0 w p a.2 b.2 tag pos a.5 in
           let go = check.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym check.2) in
           let r = called S xs t next i d name j v child a.2 a.5 src b.0 p depth w ok bytes b.2 pos budget tag in
           let eq = sym done.1 ∙ r.3 in

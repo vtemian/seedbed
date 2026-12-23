@@ -918,6 +918,13 @@ state, best match and end. The native loop supplies the write, test
 and selected child contracts on each iteration. The existing measure
 decreases when the end advances.
 
+`linked/GuardedGrowth.antt` checks the child conditions at each
+iteration after the memo write and the stop test. A longer match
+requires the next condition at its new end and updated state. The
+primary instance currently covers a first atom followed by a stop,
+a miss, a nonadvancing match or an error. It excludes any path
+that requires a call to `primary_raw`.
+
 `linked/Dotted.antt` supplies the child lemmas for dotted names.
 It checks the dot before advancing to look for the following name.
 An extension that misses falls back to the first name in the state

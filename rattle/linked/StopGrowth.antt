@@ -39,7 +39,7 @@ guarded p e {op} t =
 abbrev Clear : rt.parser-Parser → ℕ → Type 0
 Clear s j = (¬ Has s.tokens j rt.Dot) × ((¬ Has s.tokens j rt.Lpar) × (¬ Has s.tokens j rt.Lsqb))
 
-abbrev Halt : rt.parser-Parser → rt.parser-Memoized → ℕ → ℕ → Type 0
+abbrev pub Halt : rt.parser-Parser → rt.parser-Memoized → ℕ → ℕ → Type 0
 Halt s w i j = (j ≢ i) × ((w ≡ rt.Primary) × Clear s j)
 
 test : (s : model.Parser) (w : model.Memoized) (p e : Count) →
@@ -63,11 +63,11 @@ test s model.Memoized-closed_pattern-con p e = guarded p e (false, refl, grind)
 test s model.Memoized-attr-con p e = guarded p e (false, refl, grind)
 
 abbrev pub Stop : rt.parser-Parser → rt.parser-Memoized → ℕ → ℕ → Bool → Type 0
-Stop old name i j b = (s : model.Parser) (w : model.Memoized) (p e : Count) →
+Stop old name i j b = ((s : model.Parser) (w : model.Memoized) (p e : Count) →
     old ≡ state s → name ≡ rule w → i ≡ count p → j ≡ count e →
-    Returns Bool-coded (λ a. a) (stop_growth s w p e) b
+    Returns Bool-coded (λ a. a) (stop_growth s w p e) b) × ((b ≡ true) ↔ Halt old name i j)
 
 pub stop_model : (old : rt.parser-Parser) (name : rt.parser-Memoized) (i j : ℕ) (b : Bool) →
     ((b ≡ true) ↔ Halt old name i j) → Stop old name i j b
-stop_model old name i j b h s w p e st tag pos end =
-    settle (test s w p e) b (coe 0 1 (k. (b ≡ true) ↔ Halt (st k) (tag k) (pos k) (end k)) h)
+stop_model old name i j b h = ((λ s w p e st tag pos end.
+    settle (test s w p e) b (coe 0 1 (k. (b ≡ true) ↔ Halt (st k) (tag k) (pos k) (end k)) h)), h)

@@ -258,6 +258,8 @@ class ImplementationLinks(unittest.TestCase):
         invariant = (self.root / files[2]).read_text().split("parser-grow = record {", 1)[1].split("\n}", 1)[0]
         self.assertIn("Preserves now.args.state.old now.state.old ×", invariant)
         self.assertIn("TrackGrowth Supported now.args.source.now", invariant)
+        self.assertIn("ActivePrimary now.args.source.now", invariant)
+        self.assertIn("ensures primary { guardedgrowth.Primary ", parser)
         self.assertIn("now.state.old now.best now.best_end", invariant)
         self.assertIn("loop-state-measure = λ now. 18446744073709551616 - now.best_end", invariant)
         proof = self.lib.read_text()
@@ -269,6 +271,11 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.stop_growth.ensures.model", body)
             for fn in ("first_round", "memo_dispatch"):
                 self.assertEqual(f"way.{fn}-found.ensures.model" in body, suffix != "-then-stop_growth")
+            primary = proof.split(f"parser-grow-returns{suffix}-clause-primary known = ", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.loop-state.invariant.2", primary)
+            self.assertIn("known.stop_growth.ensures.model", primary)
+            self.assertEqual("way.first_round-found.ensures.atom" in primary, suffix != "-then-stop_growth")
+        self.assertIn("keep_loop primaryKey atomAllowed Later", proof)
         for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "attr_raw", "memo_dispatch",
                    "left_recursive", "grow", "memo_get"):
             self.assertIn(f".{fn}.ensures.model", proof)
