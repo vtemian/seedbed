@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverPending
 import Spec.TypeScript.Full.ThisParameterRun
 import Spec.TypeScript.Full.IncrementalGrowth
@@ -38,7 +39,7 @@ private theorem after_annotation {src : Slice U8} {s t u : full.Parser} {ctx : I
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [kw])
     (bounds : kw.span.start.val ≤ kw.span.stop.val ∧ kw.span.stop.val ≤ (specSource src).length)
-    (hp : dispatch.StagePost (NodeValue (specSource src)) t r u
+    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) t r u
       (Initial.run (Full.incremental Full.driverRules) (specSource src) d
         .annotation ctx kw.span.stop.val)) :
     resume src u (.ThisType ⟨s.log.live, full.project ctx, kw.span⟩) r ⦃ next out =>
@@ -67,13 +68,16 @@ private theorem after_annotation {src : Slice U8} {s t u : full.Parser} {ctx : I
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
-    obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
+    obtain ⟨v, _, tr, hit, hv, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .annotation) rfl bounds.2 hit
+    obtain ⟨p, read, rel⟩ := cursor.unpack_spec hv progress.1.le
+    rw [rel.end_eq] at hit progress
+    have means := rel.node_rel.2.2
     unfold full.Means at means
     rw [hit]
-    simp only [resume, finish]
-    exact published (tr := tr) (i := some p.id) (ty := some v) (pos := pos) (ctx := ctx)
-      (kw := kw) (stop := p.span.stop) grow h32 (bounds.1.trans progress.1.le) progress.2
+    simp only [resume, finish, read, Std.bind_ok]
+    exact published (tr := tr) (i := some p.node.id) (ty := some v) (pos := pos) (ctx := ctx)
+      (kw := kw) (stop := p.stop) grow h32 (bounds.1.trans progress.1.le) progress.2
       (by rw [full.resolveOptional, means]; rfl) (by simp [tokens, ht])
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
@@ -114,7 +118,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     let t := { s with log }
     have ext := full.Extends.append_log (s := s) hv ht
     apply Delivers.call (Nat.lt_succ_self _)
-      (ih t child (.Node .Annotation) ctx rfl hm hc hv)
+      (ih.cursorNode (q := child) .Annotation rfl hm hc hv)
     intro v u post
     rw [hc]
     exact after_annotation h h32 ext ht bounds post

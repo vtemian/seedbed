@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverParameterWrap
 open Aeneas Aeneas.Std Result
 
@@ -21,9 +22,9 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
         (read src head.q.depth.val .initializer ctx head.q.pos.val)))
       (.Call (.Node .Initializer) head.q (.ParameterDefault head p)) t := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t head.q (.Node .Initializer) ctx rfl hm valid.context ext.2.1)
+    (ih.cursorNode (q := head.q) .Initializer rfl hm valid.context ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
     (read src head.q.depth.val .initializer ctx head.q.pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -47,15 +48,17 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
-    obtain ⟨v, _, tr, hit, ⟨i, rfl, rfl, span, means⟩, tokens⟩ := reply
+    obtain ⟨v, _, tr, hit, hv, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .initializer) rfl valid.hi hit
+    obtain ⟨i, unpack, rel⟩ := cursor.unpack_spec hv progress.1.le
+    rw [rel.end_eq] at hit progress
     let last := { tr with marks :=
-      ⟨.parameter, "default", head.q.pos.val, i.span.stop.val⟩ :: tr.marks }
+      ⟨.parameter, "default", head.q.pos.val, i.stop.val⟩ :: tr.marks }
     rw [hit]
-    simp only [resume, finish]
-    exact wrap_spec (first := first) (last := last) (stop := i.span.stop)
+    simp only [resume, finish, unpack, Std.bind_ok]
+    exact wrap_spec (first := first) (last := last) (stop := i.stop)
       h32 grow (valid.grow more) (hp.grow more)
-      (OptionalNode.some (p := i) (v := v) (next := i.span.stop.val) ⟨rfl, span, means⟩)
+      (OptionalNode.some rel.node_rel)
       progress.1.le progress.2 (by rw [tokens, ht])
 
 theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
@@ -68,9 +71,9 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
         (read src head.q.depth.val .annotation ctx head.q.pos.val)))
       (.Call (.Node .Annotation) head.q (.ParameterAnnotation head)) t := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t head.q (.Node .Annotation) ctx rfl hm valid.context ext.2.1)
+    (ih.cursorNode (q := head.q) .Annotation rfl hm valid.context ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
     (read src head.q.depth.val .annotation ctx head.q.pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -94,16 +97,18 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
-    obtain ⟨v, _, tr, hit, ⟨item, rfl, rfl, span, means⟩, tokens⟩ := reply
+    obtain ⟨v, _, tr, hit, hv, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .annotation) rfl valid.hi hit
+    obtain ⟨item, unpack, rel⟩ := cursor.unpack_spec hv progress.1.le
+    rw [rel.end_eq] at hit progress
     let last := { tr with marks :=
-      ⟨.parameter, "annotation", head.q.pos.val, item.span.stop.val⟩ :: tr.marks }
-    simp only [resume, after_annotation, WP.spec_ok, hit, Full.parameterTypeReply,
+      ⟨.parameter, "annotation", head.q.pos.val, item.stop.val⟩ :: tr.marks }
+    simp only [resume, after_annotation, unpack, Std.bind_ok, WP.spec_ok, hit, Full.parameterTypeReply,
       Initial.markReply, Initial.optReply, result_prepend]
-    exact default_spec (head := { head with q := { head.q with pos := item.span.stop } })
+    exact default_spec (head := { head with q := { head.q with pos := item.stop } })
       (first.append last) h h32 ih mode grow
-      (valid.advance more (stop := item.span.stop) progress.1.le progress.2)
-      (OptionalNode.some (p := item) (v := v) (next := item.span.stop.val) ⟨rfl, span, means⟩)
+      (valid.advance more (stop := item.stop) progress.1.le progress.2)
+      (OptionalNode.some rel.node_rel)
       (by simp [tokens, ht, last, Initial.Derivation.append])
 
 end seedbed_typescript.parser.driver.parameter_binding

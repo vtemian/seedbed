@@ -55,7 +55,7 @@ private theorem Loop.afterParameter (l : Loop src s head ctx items post)
     unfold runAt at hit
     rw [read, Full.probeParameterRead, hit]
     rfl
-  simp only [parameter_probe.resume]
+  simp only [parameter_probe.resume, cursor.unpack, Std.bind_ok]
   step with list.comma_spec src t head item ctx (l.mode ext) ext.2.1
     (l.data.grow ext) rel lt as ⟨r, out, answer⟩
   obtain ⟨more, result⟩ := answer

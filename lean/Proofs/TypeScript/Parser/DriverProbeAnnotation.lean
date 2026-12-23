@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverProbeSeparator
 open Aeneas Aeneas.Std Result
 
@@ -17,9 +18,10 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
     (do let k ← initializer head pos; ok (k, t)) ⦃ k u => Goal src head post k u ⦄ := by
   simp only [initializer, child, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
-    (l.children t ⟨pos, head.depth, head.context⟩ (.Node .Initializer) ctx rfl (l.mode ext) l.hc ext.2.1)
+    (l.children.cursorNode (q := ⟨pos, head.depth, head.context⟩) .Initializer rfl
+      (l.mode ext) l.hc ext.2.1)
   intro r u result
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
     (runAt src head .initializer ctx pos.val) at result
   obtain ⟨more, reply⟩ := result
   have grow := ext.trans more
@@ -41,11 +43,13 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
       case TooLarge => exact reply
       all_goals rw [eq, reply]; rfl
   | Ok value =>
-    obtain ⟨v, _, last, hit, ⟨item, rfl, rfl, _, _⟩, tokens⟩ := reply
+    obtain ⟨v, _, last, hit, hv, tokens⟩ := reply
+    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec hv (Initial.run_hit_le hit)
+    rw [valid.end_eq] at hit
     rw [hit] at eq
     simp only [Initial.optReply, Full.prependReply_append] at eq
-    simp only [driver.resume, resume]
-    exact l.separator_spec grow (groups.recorded_append (rest := last) ht tokens) item.span.stop eq
+    simp only [driver.resume, resume, unpack, Std.bind_ok]
+    exact l.separator_spec grow (groups.recorded_append (rest := last) ht tokens) item.stop eq
 
 theorem Loop.annotation_spec (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
@@ -54,9 +58,10 @@ theorem Loop.annotation_spec (l : Loop src s head ctx items post)
     (do let k ← annotation head pos; ok (k, t)) ⦃ k u => Goal src head post k u ⦄ := by
   simp only [annotation, child, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
-    (l.children t ⟨pos, head.depth, head.context⟩ (.Node .Annotation) ctx rfl (l.mode ext) l.hc ext.2.1)
+    (l.children.cursorNode (q := ⟨pos, head.depth, head.context⟩) .Annotation rfl
+      (l.mode ext) l.hc ext.2.1)
   intro r u result
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
     (runAt src head .annotation ctx pos.val) at result
   obtain ⟨more, reply⟩ := result
   have grow := ext.trans more
@@ -78,10 +83,12 @@ theorem Loop.annotation_spec (l : Loop src s head ctx items post)
       case TooLarge => exact reply
       all_goals rw [eq, reply]; rfl
   | Ok value =>
-    obtain ⟨v, _, last, hit, ⟨item, rfl, rfl, _, _⟩, tokens⟩ := reply
+    obtain ⟨v, _, last, hit, hv, tokens⟩ := reply
+    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec hv (Initial.run_hit_le hit)
+    rw [valid.end_eq] at hit
     rw [hit] at eq
     simp only [Initial.optReply, Full.prependReply_append] at eq
-    simp only [driver.resume, resume]
-    exact l.initializer_spec grow (groups.recorded_append (rest := last) ht tokens) item.span.stop eq
+    simp only [driver.resume, resume, unpack, Std.bind_ok]
+    exact l.initializer_spec grow (groups.recorded_append (rest := last) ht tokens) item.stop eq
 
 end seedbed_typescript.parser.driver.parameter_probe
