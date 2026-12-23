@@ -79,6 +79,8 @@ pub struct Context {
     pub permit_const_modifier: bool,
     pub stop_at_static_block: bool,
     pub jsx_entry: JsxEntry,
+    pub declaration_export: Option<bool>,
+    pub async_modifier: bool,
 }
 
 impl Context {
@@ -98,6 +100,8 @@ impl Context {
             permit_const_modifier: false,
             stop_at_static_block: false,
             jsx_entry: JsxEntry::Expression,
+            declaration_export: None,
+            async_modifier: false,
         }
     }
 }

@@ -97,6 +97,8 @@ fn finish(src: &[u8], state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: u
             yield_context: false,
             await_context: false,
             allow_arrow_return: true,
+            declaration_export: None,
+            async_modifier: false,
             decorator: false,
             ..q.context
         };
@@ -182,6 +184,8 @@ fn parameters(src: &[u8], mode: Mode, head: Head, pos: usize) -> Step {
         await_context: false,
         parameter_outer_await: q.context.await_context,
         allow_arrow_return: true,
+        declaration_export: None,
+        async_modifier: false,
         ..q.context
     };
     Step::Call(

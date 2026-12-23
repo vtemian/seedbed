@@ -25,7 +25,9 @@ def project (ctx : Initial.Context) : Context :=
     type_probe := ctx.flags.typeProbe
     permit_const_modifier := ctx.flags.permitConstModifier
     stop_at_static_block := ctx.flags.stopAtStaticBlock
-    jsx_entry := projectEntry ctx.flags.jsxEntry }
+    jsx_entry := projectEntry ctx.flags.jsxEntry
+    declaration_export := ctx.flags.declarationExport
+    async_modifier := ctx.flags.asyncModifier }
 
 def fullFlags (c : Context) : Full.Flags :=
   { ambient := c.ambient

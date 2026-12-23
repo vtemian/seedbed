@@ -20,6 +20,8 @@ pub(super) fn start(src: &[u8], mode: Mode, inner: Request) -> Step {
     let context = Context {
         yield_context: false,
         allow_arrow_return: true,
+        declaration_export: None,
+        async_modifier: false,
         decorator: false,
         ..inner.context
     };

@@ -72,6 +72,8 @@ fn parameters(head: Head, pos: usize) -> Step {
         await_context: head.lead.is_async,
         parameter_outer_await: q.context.await_context,
         allow_arrow_return: true,
+        declaration_export: None,
+        async_modifier: false,
         ..q.context
     };
     Step::Call(
