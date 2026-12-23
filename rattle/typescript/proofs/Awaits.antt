@@ -1,0 +1,10 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.AwaitRole as role
+
+pub parser-awaits-name_role-returns-in_170-clause-role :
+    needs.parser-awaits-name_role-returns-in_170-clause-role-goal
+parser-awaits-name_role-returns-in_170-clause-role known =
+    let separator = role.equals known.significant.ensures.trace in
+    grind

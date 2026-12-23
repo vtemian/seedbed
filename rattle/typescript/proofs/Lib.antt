@@ -8,6 +8,7 @@ pub mod Atoms
 pub mod Assignments
 pub mod Blocks
 pub mod External
+pub mod Awaits
 pub mod Binary
 pub mod Bindings
 pub mod Control

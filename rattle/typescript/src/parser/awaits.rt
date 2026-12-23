@@ -1,6 +1,7 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
+ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 
 #[total]
 fn await_name(s: &[u8], node: Node) -> bool
@@ -26,9 +27,67 @@ fn passes(kind: usize) -> bool
     )
 }
 
+#[total]
+fn name_role(s: &[u8], parent: usize, last: bool, prev: usize, end: usize) -> bool
+    ensures role { (result ≡ true) ↔ role.Name s.now parent last prev end }
+{
+    match parent {
+        QUALIFIED_NAME | PROPERTY_ACCESS_EXPRESSION => !last,
+        METHOD_DECLARATION | GET_ACCESSOR | SET_ACCESSOR | FUNCTION_DECLARATION
+        | CLASS_EXPRESSION | CLASS_DECLARATION => false,
+        PROPERTY_ASSIGNMENT => last,
+        SHORTHAND_PROPERTY_ASSIGNMENT => last && prev == EQUALS,
+        PARAMETER | PROPERTY_DECLARATION | BINDING_ELEMENT | VARIABLE_DECLARATION => {
+            if !last || prev == 0 {
+                return false;
+            }
+            return significant(s, end).0.kind == EQUALS;
+        }
+        _ => true,
+    }
+}
+
+#[total]
+fn child_role(s: &[u8], parent: usize, kind: usize, last: bool, prev: usize, end: usize) -> bool
+    ensures field { (result ≡ true) ↔ role.Allowed s.now parent kind last prev end }
+{
+    match kind {
+        IDENTIFIER => name_role(s, parent, last, prev, end),
+        BLOCK => !matches!(parent, METHOD_DECLARATION | GET_ACCESSOR | SET_ACCESSOR | FUNCTION_DECLARATION),
+        DECORATOR => !matches!(parent, PROPERTY_ASSIGNMENT | SHORTHAND_PROPERTY_ASSIGNMENT),
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, await_name, passes};
+    use super::{Node, await_name, child_role, passes};
+
+    #[test]
+    fn only_value_positions_propagate_await_names() {
+        assert!(!child_role(b"", 212, 80, true, 80, 0));
+        assert!(child_role(b"", 212, 80, false, 0, 0));
+        assert!(!child_role(b"", 175, 80, false, 0, 0));
+        assert!(child_role(b"", 175, 168, false, 0, 0));
+        assert!(!child_role(b"", 175, 242, true, 80, 0));
+        assert!(child_role(b"", 176, 242, true, 0, 0));
+        assert!(!child_role(b"", 304, 171, false, 0, 0));
+        assert!(!child_role(b"", 304, 80, false, 0, 0));
+        assert!(child_role(b"", 304, 80, true, 80, 0));
+        assert!(!child_role(b"", 305, 80, true, 0, 0));
+        assert!(child_role(b"", 305, 80, true, 64, 0));
+    }
+
+    #[test]
+    fn binding_initializers_use_the_significant_separator() {
+        for parent in [170, 173, 209, 261] {
+            assert!(child_role(b"x /*=*/ = await", parent, 80, true, 80, 1));
+            assert!(!child_role(b"x /*=*/ : await", parent, 80, true, 80, 1));
+            assert!(!child_role(b"x == await", parent, 80, true, 80, 1));
+            assert!(!child_role(b"x = await", parent, 80, false, 80, 1));
+            assert!(!child_role(b"await", parent, 80, true, 0, 0));
+        }
+    }
 
     #[test]
     fn exact_identifier_span_and_kind() {
