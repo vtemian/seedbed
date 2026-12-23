@@ -163,6 +163,46 @@ abbrev pub TemplateLiteralTypeSpan : ℕ → Type 0
 TemplateLiteralTypeSpan k =
     (k ≡ 205)
 
+abbrev pub JsxOpeningElement : ℕ → Type 0
+JsxOpeningElement k =
+    (k ≡ 287)
+
+abbrev pub JsxChild : ℕ → Type 0
+JsxChild k =
+    (k ≡ 12) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289) ⊎ (k ≡ 295)
+
+abbrev pub JsxClosingElement : ℕ → Type 0
+JsxClosingElement k =
+    (k ≡ 288)
+
+abbrev pub JsxTagNameExpression : ℕ → Type 0
+JsxTagNameExpression k =
+    (k ≡ 80) ⊎ (k ≡ 110) ⊎ (k ≡ 212) ⊎ (k ≡ 296)
+
+abbrev pub JsxAttributes : ℕ → Type 0
+JsxAttributes k =
+    (k ≡ 293)
+
+abbrev pub JsxOpeningFragment : ℕ → Type 0
+JsxOpeningFragment k =
+    (k ≡ 290)
+
+abbrev pub JsxClosingFragment : ℕ → Type 0
+JsxClosingFragment k =
+    (k ≡ 291)
+
+abbrev pub JsxAttributeName : ℕ → Type 0
+JsxAttributeName k =
+    (k ≡ 80) ⊎ (k ≡ 296)
+
+abbrev pub JsxAttributeValue : ℕ → Type 0
+JsxAttributeValue k =
+    (k ≡ 11) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289) ⊎ (k ≡ 295)
+
+abbrev pub JsxAttributeLike : ℕ → Type 0
+JsxAttributeLike k =
+    (k ≡ 292) ⊎ (k ≡ 294)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -541,3 +581,47 @@ pub data Layout : ℕ → View → Type 0 where
         Optional EntityName slot-qualifier →
         Many ts.TypeNode slot-typeArguments →
         Layout 206 (join slot-argument (join slot-attributes (join slot-qualifier slot-typeArguments)))
+    jsx-text : Layout 12 nil
+    jsx-element : {slot-children slot-closingElement slot-openingElement : View} →
+        Many JsxChild slot-children →
+        One JsxClosingElement slot-closingElement →
+        One JsxOpeningElement slot-openingElement →
+        Layout 285 (join slot-openingElement (join slot-children slot-closingElement))
+    jsx-self-closing-element : {slot-attributes slot-tagName slot-typeArguments : View} →
+        One JsxAttributes slot-attributes →
+        One JsxTagNameExpression slot-tagName →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 286 (join slot-tagName (join slot-typeArguments slot-attributes))
+    jsx-opening-element : {slot-attributes slot-tagName slot-typeArguments : View} →
+        One JsxAttributes slot-attributes →
+        One JsxTagNameExpression slot-tagName →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 287 (join slot-tagName (join slot-typeArguments slot-attributes))
+    jsx-closing-element : {slot-tagName : View} →
+        One JsxTagNameExpression slot-tagName →
+        Layout 288 slot-tagName
+    jsx-fragment : {slot-children slot-closingFragment slot-openingFragment : View} →
+        Many JsxChild slot-children →
+        One JsxClosingFragment slot-closingFragment →
+        One JsxOpeningFragment slot-openingFragment →
+        Layout 289 (join slot-openingFragment (join slot-children slot-closingFragment))
+    jsx-opening-fragment : Layout 290 nil
+    jsx-closing-fragment : Layout 291 nil
+    jsx-attribute : {slot-initializer slot-name : View} →
+        Optional JsxAttributeValue slot-initializer →
+        One JsxAttributeName slot-name →
+        Layout 292 (join slot-name slot-initializer)
+    jsx-attributes : {slot-properties : View} →
+        Many JsxAttributeLike slot-properties →
+        Layout 293 slot-properties
+    jsx-spread-attribute : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 294 slot-expression
+    jsx-expression : {slot-dotDotDotToken slot-expression : View} →
+        Optional DotDotDotToken slot-dotDotDotToken →
+        Optional ts.Expression slot-expression →
+        Layout 295 (join slot-dotDotDotToken slot-expression)
+    jsx-namespaced-name : {slot-name slot-namespace : View} →
+        One Identifier slot-name →
+        One Identifier slot-namespace →
+        Layout 296 (join slot-namespace slot-name)
