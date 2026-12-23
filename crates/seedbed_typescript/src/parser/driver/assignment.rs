@@ -10,7 +10,7 @@ pub(super) struct Head {
     left: cursor::Read,
 }
 
-fn left_hand_side(state: &Parser, id: NodeId) -> bool {
+pub(super) fn left_hand_side(state: &Parser, id: NodeId) -> bool {
     let Some(node) = state.node(id) else {
         return false;
     };

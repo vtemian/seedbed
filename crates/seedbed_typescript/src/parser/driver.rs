@@ -112,6 +112,7 @@ mod type_query;
 mod type_reference;
 mod type_series;
 mod unary;
+mod variable;
 mod yield_expression;
 
 use alloc::vec::Vec;
@@ -232,8 +233,14 @@ enum ParameterFrame {
     ParameterDefault(parameter_binding::Head, Option<Parsed>),
 }
 
+enum StatementFrame {
+    VariableName(usize, Request),
+    DeclaratorField(variable::Head, variable::Phase),
+}
+
 enum Frame {
     Parameters(ParameterFrame),
+    Statements(StatementFrame),
     Signatures(SignatureFrame),
     Types(TypeFrame),
     Forward,
@@ -586,6 +593,7 @@ fn enter_statements(
 ) -> Step {
     match rule {
         Rule::Node(NodeRule::InterfaceDeclaration) => interface::start(src, state, inner),
+        Rule::Node(NodeRule::VariableDeclaration) => variable::start(state, inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -917,11 +925,21 @@ fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply
     }
 }
 
+fn resume_statement(state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
+    match frame {
+        StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
+        StatementFrame::DeclaratorField(head, phase) => {
+            variable::after_field(state, head, phase, reply)
+        }
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
         Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),
+        Frame::Statements(kind) => resume_statement(state, kind, reply),
         Frame::Forward => Step::Done(reply),
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
