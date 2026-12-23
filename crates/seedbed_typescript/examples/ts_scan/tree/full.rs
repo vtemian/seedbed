@@ -1264,6 +1264,8 @@ fn collection_fields(
 ) -> io::Result<(&'static str, String)> {
     let (name, field, items, multi_line) = if let ArrayLiteralExpression(ref xs, flag) = node.kind {
         ("ArrayLiteralExpression", "elements", xs, flag)
+    } else if let full::Kind::Block(ref xs, flag) = node.kind {
+        ("Block", "statements", xs, flag)
     } else if let ObjectLiteralExpression(ref xs, flag) = node.kind {
         ("ObjectLiteralExpression", "properties", xs, flag)
     } else {
@@ -1868,6 +1870,7 @@ fn node_fields(
         full::Kind::AsExpression(..)
         | full::Kind::SatisfiesExpression(..)
         | full::Kind::TypeAssertionExpression(..) => assertion_fields(src, state, node)?,
+        full::Kind::Block(..) |
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }
@@ -2032,6 +2035,10 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "catch_clause" => NodeRule::CatchClause,
         "finally_clause" => NodeRule::FinallyClause,
         "try_statement" => NodeRule::TryStatement,
+        "statement_deep" => NodeRule::Statement,
+        "declaration" => NodeRule::Declaration,
+        "block" => NodeRule::Block,
+        "statement_list_item" => NodeRule::StatementListItem,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2216,8 +2223,8 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("jsx_fragment")
     } else if matches!(target, Rule::Node(NodeRule::JsdocParameterType)) {
         Ok("jsdoc_parameter_type")
-    } else if matches!(target, Rule::Node(NodeRule::Block)) {
-        Ok("block")
+    } else if matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
+        Ok("exported_declaration")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
         Ok("class_expression")
     } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
@@ -2234,6 +2241,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
         "type_member_list" => (Rule::Items(ItemsRule::TypeMemberList), 64),
         "type_member_list_shallow" => (Rule::Items(ItemsRule::TypeMemberList), 1),
+        "statement_list" => (Rule::Items(ItemsRule::StatementList), 64),
+        "statement_list_shallow" => (Rule::Items(ItemsRule::StatementList), 1),
         "decorator_list" => (Rule::Items(ItemsRule::DecoratorList), 64),
         "decorator_list_shallow" => (Rule::Items(ItemsRule::DecoratorList), 1),
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
@@ -2374,6 +2383,9 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::CatchClause
                 | NodeRule::FinallyClause
                 | NodeRule::TryStatement
+                | NodeRule::Block
+                | NodeRule::Declaration
+                | NodeRule::StatementListItem
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter
@@ -2423,6 +2435,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::Statement
         ) | Rule::Items(
             ItemsRule::ArrayElements
+                | ItemsRule::StatementList
                 | ItemsRule::PropertyList
                 | ItemsRule::DecoratorList
                 | ItemsRule::TypeMemberList

@@ -334,6 +334,7 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       simpa [Full.Fields.children] using! h.optional hi
     case VariableDeclarationList | CaseBlock | DefaultClause |
         NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
+        Block |
         ArrayLiteralExpression | ObjectLiteralExpression | TupleType | TypeLiteral |
         IntersectionType | UnionType | ImportAttributes | HeritageClause =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd

@@ -322,6 +322,7 @@ pub enum Kind {
     OmittedExpression,
     SpreadElement(NodeId),
     SpreadAssignment(NodeId),
+    Block(Items, bool),
     ArrayLiteralExpression(Items, bool),
     ObjectLiteralExpression(Items, bool),
     TupleType(Items),

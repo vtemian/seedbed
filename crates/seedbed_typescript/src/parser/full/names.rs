@@ -446,6 +446,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::DefaultClause(xs)
         | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
+        | K::Block(xs, _)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::InterfaceDeclaration(id, ts, cs, ms) => join(
             t.child(*id),

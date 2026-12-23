@@ -424,6 +424,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .spreadElement (.child child .nil) flags
     | .SpreadAssignment i => (resolve t i).map fun child =>
       .mk span .spreadAssignment (.child child .nil) flags
+    | .Block xs multi => (resolveItems src t xs).map fun items =>
+      .mk span .block (.many items (.flag multi .nil)) flags
     | .ArrayLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>
       .mk span .arrayLiteralExpression (.many items (.flag multiLine .nil)) flags
     | .ObjectLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>
