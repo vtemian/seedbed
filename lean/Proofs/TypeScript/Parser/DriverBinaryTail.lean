@@ -22,7 +22,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
-    have progress := operand_progress (src := specSource src) (ctx := ctx) (d := depth) head.level
+    have progress : Full.ArrayProgress (specSource src)
+        (nodeRun (specSource src) depth head.level.operand ctx) := operand_progress head.level
     rw [Full.binaryRest_succ progress]
     unfold tail
     apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal t.mode)
@@ -73,6 +74,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           have child := (post_operand (src := specSource src) (ctx := ctx)
             (d := head.depth.val) (pos := operator.span.stop.val) head.level).mp stage
           rw [hd, ← opRel.1] at child
+          simp only [show (specToken x).span.stop = x.span.stop.val by rfl]
           obtain ⟨advance, reply⟩ := child
           have all := grow.trans advance
           cases result with
@@ -90,7 +92,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
               case Miss =>
                 simp only [resume, right, failed, Std.bind_ok, WP.spec_ok]
                 apply Delivers.done
-                exact ⟨all, by rw [reply.2, ← opRel.1]; rfl⟩
+                exact ⟨all, by rw [reply.2, opRel.1]; rfl⟩
               all_goals
                 simp only [resume, right, WP.spec_ok]
                 apply Delivers.done
@@ -107,8 +109,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
             rw [hit]
             simp only [resume, right, hc, Initial.cutReply, Full.prependReply_append]
             step with push_binary_spec ctx all.2.1 h32 (rel.grow (more.trans advance))
-              (opRel.grow advance) rhs (lo.trans step.1.le) as ⟨added, final, built⟩
-            rcases built with ⟨bigger, same, (⟨rfl, size⟩ | ⟨node, rfl, valid⟩)⟩
+              (opRel.grow advance) rhs (lo.trans step.1.le) as ⟨added, final, bigger, same, built⟩
+            rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩
             · simp only [failed, Std.bind_ok, WP.spec_ok]
               apply Delivers.done
               exact ⟨all.trans bigger, Or.inl size⟩

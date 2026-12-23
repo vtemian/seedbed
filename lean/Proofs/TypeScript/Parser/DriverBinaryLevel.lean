@@ -57,7 +57,7 @@ theorem operand_eq (l : Level) : operand l = ok l.operand := by
 
 theorem scope_eq (l : Level) (ctx : Initial.Context) :
     scope l (full.project ctx) = ok (full.project (l.scope ctx)) := by
-  cases l <;> rfl
+  cases l <;> simp only [scope, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 theorem scope_mode (l : Level) (ctx : Initial.Context) : (l.scope ctx).mode = ctx.mode := by
   cases l <;> rfl
@@ -76,7 +76,7 @@ private theorem accepts_cons {r : Rule} {op : Full.Infix r} {ops : List (Full.In
         if b then ok true else rest) =
       ok ((op :: ops).find? (fun o => specTokenKind k == o.op.token)).isSome := by
   rw [kind_eq, tokenEq, ih]
-  by_cases h : specTokenKind k = op.op.token <;> simp [h, List.find?_cons]
+  by_cases h : specTokenKind k = op.op.token <;> simp [h]
 
 theorem accepts_eq (l : Level) (k : token.TokenKind) :
     accepts l k = ok (l.ops.find? (fun x => specTokenKind k == x.op.token)).isSome := by
@@ -102,11 +102,7 @@ theorem post_level (l : Level) :
   post_node l.rule (by cases l <;> rfl)
 
 theorem operand_progress (l : Level) : Full.ArrayProgress src (nodeRun src d l.operand ctx) := by
-  have strict : Full.ranks.strict (rule.decode (.Node l.operand)) = true := by cases l <;> rfl
-  intro p value q tr valid hit
-  cases l <;>
-    exact Full.incremental_progress (small := Full.driverRules) (depth := d) (ctx := ctx)
-      (v := value) (tr := tr) strict valid hit
+  exact nodeProgress l.operand (by cases l <;> rfl)
 
 theorem run_level (l : Level) (d : Nat) (on : Full.driverRules (rule.decode (.Node l.rule)) = true) :
     nodeRun src (d + 1) l.rule ctx pos =

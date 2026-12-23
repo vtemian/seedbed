@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverLoop
+import Spec.TypeScript.Full.ArrayEntryRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver
@@ -27,5 +28,21 @@ theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node k)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d k ctx pos) := by
   cases k <;> first | rfl | contradiction
+
+private theorem cast_hit {α β : Type} {a : Initial.Reply α} {v : β} {stop : Nat}
+    {tr : Initial.Derivation} (h : α = β)
+    (hit : cast (congrArg Initial.Reply h) a = .hit v stop tr) :
+    ∃ value, a = .hit value stop tr := by
+  subst β
+  exact ⟨v, hit⟩
+
+theorem nodeProgress (k : rule.NodeRule) (strict : Full.ranks.strict (rule.decode (.Node k)) = true) :
+    Full.ArrayProgress src (nodeRun src d k ctx) := by
+  intro p value q tr valid hit
+  have node : Full.Value (rule.decode (.Node k)) = Full.Node :=
+    congrArg (Initial.ResultKind.interpret Full.Node Full.Delimited) (rule.decode_result (.Node k))
+  obtain ⟨_, entry⟩ := cast_hit (a := Initial.run (Full.incremental Full.driverRules)
+    src d (rule.decode (.Node k)) ctx p) node hit
+  exact Full.incremental_progress strict valid entry
 
 end seedbed_typescript.parser.driver
