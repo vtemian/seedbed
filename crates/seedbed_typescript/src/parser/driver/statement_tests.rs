@@ -2,6 +2,41 @@ use super::{Step, enter, probe_incremental, resume};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
+#[test]
+fn labels_rewind_the_identifier_when_the_colon_is_absent() {
+    let mut s = Parser::empty(Mode::Ts);
+    let _ = read(";", &mut s, NodeRule::EmptyStatement).unwrap();
+    assert!(matches!(
+        read("outer + x;", &mut s, NodeRule::LabelledStatement),
+        Err(StageError::Parse(ParseError::Miss))
+    ));
+    assert_eq!(s.log.checkpoint(), 1);
+    let Ok(Value::Node(n)) = read("outer\n: ;", &mut s, NodeRule::LabelledStatement) else {
+        panic!("expected label separated from its colon")
+    };
+    assert_eq!(s.log.checkpoint(), 4);
+    let Kind::LabeledStatement(label, body) = s.node(n.id).unwrap().kind else {
+        panic!("expected label and statement")
+    };
+    assert!(matches!(s.node(label).unwrap().kind, Kind::Identifier));
+    assert!(matches!(s.node(body).unwrap().kind, Kind::EmptyStatement));
+}
+
+#[test]
+fn only_the_with_body_inherits_the_with_flag() {
+    let mut s = Parser::empty(Mode::Tsx);
+    let Ok(Value::Node(n)) = read("with (a in b);", &mut s, NodeRule::WithStatement) else {
+        panic!("expected with statement")
+    };
+    let outer = s.node(n.id).unwrap();
+    let Kind::WithStatement(test, body) = outer.kind else {
+        panic!("expected expression and body")
+    };
+    assert!(!outer.context.in_with_statement);
+    assert!(!s.node(test).unwrap().context.in_with_statement);
+    assert!(s.node(body).unwrap().context.in_with_statement);
+}
+
 fn request(depth: usize) -> Request {
     Request {
         pos: 0,

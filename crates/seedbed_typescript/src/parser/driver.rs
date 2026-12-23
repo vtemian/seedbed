@@ -84,6 +84,7 @@ mod paren_arrow;
 mod power;
 mod predicate;
 mod returns;
+mod scoped;
 mod signature;
 #[cfg(test)]
 mod signature_tests;
@@ -245,6 +246,9 @@ enum StatementFrame {
     Jump(jump_value::Lead),
     Expression(Request),
     Branch(branch::Lead, branch::Phase),
+    Label(Request, usize),
+    WithTest(branch::Lead),
+    ScopedBody(branch::Lead, NodeId, bool),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -621,6 +625,8 @@ fn enter_statements(
             expression_statement::start(src, state.mode, inner)
         }
         Rule::Node(NodeRule::IfStatement) => branch::start(src, state, inner),
+        Rule::Node(NodeRule::LabelledStatement) => scoped::label(state, inner),
+        Rule::Node(NodeRule::WithStatement) => scoped::with_start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -957,6 +963,11 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
         StatementFrame::Jump(lead) => jump_value::resume(src, state, lead, reply),
         StatementFrame::Expression(q) => expression_statement::resume(src, state, q, reply),
         StatementFrame::Branch(lead, phase) => branch::resume(src, state, lead, phase, reply),
+        StatementFrame::Label(q, saved) => scoped::after_label(src, state, q, saved, reply),
+        StatementFrame::WithTest(lead) => scoped::after_test(src, state, lead, reply),
+        StatementFrame::ScopedBody(lead, id, flag) => {
+            scoped::finish(src, state, lead, (id, flag), reply)
+        }
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
