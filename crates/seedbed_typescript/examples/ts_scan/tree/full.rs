@@ -842,6 +842,9 @@ fn call_target(
     if question.is_some() {
         return Ok((node_json(src, state, node)?, String::from("null")));
     }
+    if let full::Kind::HeritageBase(base) = node.kind {
+        return Ok((node_by_id(src, state, base)?, "null".to_owned()));
+    }
     if let full::Kind::ExpressionWithTypeArguments(base, ref types) = node.kind {
         return Ok((
             node_by_id(src, state, base)?,
@@ -940,6 +943,13 @@ fn access_fields(
     }
     if let full::Kind::NonNullExpression(head) = node.kind {
         return expression_fields(src, state, "NonNullExpression", head);
+    }
+    if let full::Kind::HeritageBase(head) = node.kind {
+        let left = node_by_id(src, state, head)?;
+        return Ok((
+            "ExpressionWithTypeArguments",
+            format!(r#"["expression",{left}],["typeArguments",null]"#),
+        ));
     }
     if let full::Kind::ExpressionWithTypeArguments(head, ref args) = node.kind {
         let left = node_by_id(src, state, head)?;
@@ -1642,6 +1652,7 @@ fn node_fields(
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
         | full::Kind::NonNullExpression(_)
+        | full::Kind::HeritageBase(_)
         | full::Kind::ExpressionWithTypeArguments(..)
         | full::Kind::TaggedTemplateExpression(..)
         | full::Kind::CallExpression(..)
@@ -1735,6 +1746,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "intersection_type" => NodeRule::IntersectionType,
         "union_type" => NodeRule::UnionType,
         "postfix_type" => NodeRule::PostfixType,
+        "heritage_element" => NodeRule::HeritageElement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2056,6 +2068,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::IntersectionType
                 | NodeRule::UnionType
                 | NodeRule::PostfixType
+                | NodeRule::HeritageElement
                 | NodeRule::InferType
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan

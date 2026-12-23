@@ -433,6 +433,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::UnionType(xs)
         | K::ArrayLiteralExpression(xs, _)
         | K::ObjectLiteralExpression(xs, _) => t.items(xs),
+        K::HeritageBase(i) => t.child(*i),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         K::TemplateExpression(i, xs)

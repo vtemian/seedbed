@@ -36,6 +36,7 @@ fn left_hand_side(state: &Parser, id: NodeId) -> bool {
             | Kind::ElementAccessExpression(..)
             | Kind::CallExpression(..)
             | Kind::ExpressionWithTypeArguments(..)
+            | Kind::HeritageBase(_)
             | Kind::NewExpression(..)
             | Kind::NonNullExpression(_)
             | Kind::Optional(..)

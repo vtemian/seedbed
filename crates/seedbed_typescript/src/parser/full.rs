@@ -347,6 +347,7 @@ pub enum Kind {
     QuestionDotToken,
     Optional(NodeId, Option<NodeId>, Access),
     NonNullExpression(NodeId),
+    HeritageBase(NodeId),
     ExpressionWithTypeArguments(NodeId, Items),
     CallExpression(NodeId, Items),
     TaggedTemplateExpression(NodeId, NodeId),
