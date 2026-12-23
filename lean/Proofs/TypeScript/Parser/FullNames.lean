@@ -59,7 +59,7 @@ private theorem name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         all_goals try exact (by rw [WP.spec_ok]; exact ⟨.refl h, rfl, rfl⟩)
         all_goals
           refine record_spec h h32 ?_ rfl
-          simp [full.decodeNode, hb, full.fullFlags_project, Full.Node.inContext]
+          simp [full.decodeNode, hb, full.fullFlags_project, Full.Node.inContext, specToken]
       · rw [ite_eq_right ha, WP.spec_ok]
         refine ⟨.refl h, rfl, ?_⟩
         cases reference <;> simp [Full.nameReply, accepts, specScan, ha]

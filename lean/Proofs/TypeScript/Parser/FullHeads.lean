@@ -53,7 +53,7 @@ theorem parse_import_head_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
           simp only [WP.spec_ok]
           exact ⟨.refl h, rfl⟩
         | Ok y =>
-          simp only [kind_eq, Std.bind_ok, decide_eq_true_eq, specScan, beq_iff_eq,
+          simp only [specScan, beq_iff_eq,
             show (specToken y).kind = specTokenKind y.kind by rfl,
             show specTokenKind .LeftParen = .leftParen by rfl,
             show specTokenKind .Less = .less by rfl]
@@ -178,7 +178,7 @@ theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q :
         rw [post.2, Initial.markReply, Initial.choiceReply]
         have mode : ctx.mode = specMode t.mode := by rw [ext.1, hm]
         refine WP.spec_mono (primary.fixed_leaf_spec src t q ctx mode hc ext.2.1 h32
-          Full.hashIdentifier .PrivateIdentifier .Identifier rfl ?_ (by scalar_tac)) ?_
+          Full.hashIdentifier .PrivateIdentifier .Identifier rfl ?_ (by rw [he]; exact Nat.succ_ne_zero _)) ?_
         · intro x hb
           simp [full.decodeNode, hb, full.fullFlags_project, Full.hashIdentifier, Full.Node.inContext]
         · rintro ⟨_, _⟩ retryPost

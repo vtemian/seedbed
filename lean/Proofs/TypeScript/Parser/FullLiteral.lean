@@ -39,7 +39,7 @@ private theorem ordinary_literal_spec (x : token.Token) (ctx : Initial.Context) 
   · subst k
     exact ⟨.StringLiteral x.flags.braced, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
   simp [Full.ordinaryLiterals, Full.numericLeaf, Full.bigintLeaf, Full.stringLeaf,
-    List.find?_cons, hn, ht, hf, hd, hb', hs]
+    hn, ht, hf, hd, hb', hs]
 
 private theorem either_slash {α : Type} (p q : Prop) [Decidable p] [Decidable q] (a b : α) :
     (if p then a else if q then a else b) = if p ∨ q then a else b := by
@@ -102,7 +102,8 @@ theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
             · simp only [ite_eq_left hit, Full.Leaf.hit]
               refine record_spec (v := .inContext ctx (specSpan y.span)
                 .regularExpressionLiteral (.derived .nil)) h h32 ?_ rfl
-              rw [full.decodeNode, ite_eq_left (scanned_bounds (x := y) hi.symm)] <;> rfl
+              rw [full.decodeNode, ite_eq_left (scanned_bounds (x := y) hi.symm)]
+              rfl
             · simp only [ite_eq_right hit, WP.spec_ok]
               exact ⟨.refl h, rfl, rfl⟩
         · simp only [ite_eq_right hs, WP.spec_ok]
