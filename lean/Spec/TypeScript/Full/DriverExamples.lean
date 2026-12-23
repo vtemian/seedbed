@@ -299,7 +299,7 @@ example : (match generatorAt .arrow_function "<T,>(x)=>x" 28,
         tr.marks.contains ⟨.generic_arrow_head, "parameters", 0, 4⟩ &&
         tr.marks.contains ⟨.type_parameters, "list", 0, 4⟩ &&
         tr.marks.contains ⟨.arrow_function, "generic", 0, 10⟩
-    | _, _, _ => false) = true := by decide +kernel
+    | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .arrow_function "(x)" 12,
     generatorAt .arrow_function "(x)=>x" 28 with
