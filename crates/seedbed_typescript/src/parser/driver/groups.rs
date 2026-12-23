@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_pending_second_group_rewinds_the_leading_decorators_and_keywords() {
-        let src = b"x @a export @f(z => {}) y";
+        let src = b"x @a export @f(z => {class C{}}) y";
         let mut s = Parser::empty(Mode::Tsx);
         let id = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut s, request(), id).is_ok());
@@ -187,7 +187,9 @@ mod tests {
         };
         assert!(matches!(
             probe_incremental(src, &mut s, q, PARAMETER),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         assert!(s.log.token(1).is_none());

@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn pending_later_in_the_list_restores_the_original_prefix() {
-        let src = b"p @a @d(z => {})";
+        let src = b"p @a @d(z => {class C{}})";
         let mut state = Parser::empty(Mode::Tsx);
         let name = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
@@ -137,7 +137,9 @@ mod tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, LIST),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);

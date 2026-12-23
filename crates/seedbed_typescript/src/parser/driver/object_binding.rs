@@ -143,7 +143,7 @@ mod tests {
     }
 
     fn with_shorthand(src: &[u8], state: &mut Parser, count: usize) -> Step {
-        let mut inner = request(9);
+        let mut inner = request(32);
         inner.context.allow_in = false;
         let mut step = start(src, state, inner);
         for _ in 0..count {
@@ -209,12 +209,12 @@ mod tests {
             })))
         ));
         let mut state = Parser::empty(Mode::Tsx);
-        let src = b"{x,[k=>{}]:v}";
+        let src = b"{x,[k=>{class C{}}]:v}";
         let Step::Call(target, child, frame) = with_shorthand(src, &mut state, 1) else {
             panic!("expected a property after the comma")
         };
         let reply = probe_incremental(src, &mut state, child, target);
-        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Block)))) =
+        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::ExportedDeclaration)))) =
             resume(src, &mut state, frame, reply)
         else {
             panic!("expected a pending computed expression")

@@ -280,20 +280,22 @@ mod tests {
     #[test]
     fn pending_key_target_and_initializer_restore_the_prefix() {
         for src in [
-            "p ...[x=>{}]:y",
-            "p ...k:{[x=>{}]:y}",
-            "p k:y=v=>{}",
-            "p ...x=v=>{}",
+            "p ...[x=>{class C{}}]:y",
+            "p ...k:{[x=>{class C{}}]:y}",
+            "p k:y=v=>{class C{}}",
+            "p ...x=v=>{class C{}}",
         ] {
             let mut state = Parser::empty(Mode::Tsx);
             let src = src.as_bytes();
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(16);
+            let mut q = request(32);
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, PROPERTY),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);

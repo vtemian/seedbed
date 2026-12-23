@@ -186,12 +186,14 @@ mod tests {
     #[test]
     fn a_pending_suffix_restores_the_prefix_before_the_marker() {
         let mut state = Parser::empty(Mode::Tsx);
-        let src = b"p @x(z => {})";
+        let src = b"p @x(z => {class C{}})";
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(0, 1), name).is_ok());
         assert!(matches!(
             probe_incremental(src, &mut state, request(1, 64), DECORATOR),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());
