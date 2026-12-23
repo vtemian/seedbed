@@ -170,7 +170,7 @@ selected {s} {a = a} {b} x y =
     grind only (same, entries, x.12.4, y.12.4, x.12.5, y.12.5)
 
 pub initial : {s : List ℕ} {tsx : Bool} {a b : Parser} → Initial s tsx a → Initial s tsx b → a ≡ b
-initial x y = grind only (x, y, look.unique x.3 y.3)
+initial = selected
 
 pub depth : {a p : Parser} → Prefix a p → p.depth ≡ a.depth
 depth empty = refl

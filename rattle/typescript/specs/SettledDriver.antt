@@ -97,7 +97,7 @@ preview cap s tsx room evaluate =
 pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
     (out : Output) × Stable cap s tsx out
 total cap s tsx room evaluate =
-    let init = seed cap s tsx room in
+    let init = preview cap s tsx room evaluate in
     let a = init.0 in
     let origin = init.1 in
     let ready = init.2 in

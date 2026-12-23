@@ -726,7 +726,8 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }
 {
-    let (p, result) = pass(source, tsx, &[]);
+    let (first, status, entries) = preview(source, tsx);
+    let (p, result) = reparse(source, tsx, first, status, &entries);
     let pending = if let Err(d) = result {
         if d.code == 2321 {
             None
@@ -751,6 +752,26 @@ mod tests {
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, preview, reparse,
     };
+
+    #[test]
+    fn module_context_depends_on_the_complete_script() {
+        let Ok(script) = parse(b"await(p); import a = b.c;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(script[2].kind, CALL_EXPRESSION);
+        let Ok(module) = parse(b"await(p); export {};", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(module[2].kind, AWAIT_EXPRESSION);
+        let Err(d) = parse(b"await(); export {};", true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(d.code, 1109);
+        assert_eq!(d.offset, 6);
+    }
 
     #[test]
     fn reparse_can_join_statements_or_reject_a_call() {

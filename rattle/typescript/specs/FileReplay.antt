@@ -42,7 +42,8 @@ ordinary {r = Err e} answer clear = λ limit.
 pub parse : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
     lo ≤ hi → Clear out → Parse lo s tsx out → Parse hi s tsx out
 parse h clear (a, b, r, origin, d, report) =
-    (a, b, r, origin, file h (ordinary {b = b} {r = r} report clear) d, report)
+    let ok = ordinary {b = b} {r = r} report clear in
+    (a, b, r, selected h ok d origin, file h ok d, report)
 
 pub checked : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
     lo ≤ hi → Clear out → Checked lo s tsx out → Checked hi s tsx out

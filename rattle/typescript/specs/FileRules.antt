@@ -89,7 +89,7 @@ Finished s p r = p.depth ≤ cap ×
     (r ≡ Ok tt → Roots p.nodes 0 × Source p.nodes (length s) × p.depth ≡ 0)
 
 abbrev pub Initial : List ℕ → Bool → Parser → Type 0
-Initial = Seed
+Initial = Selected
 
 abbrev pub Earlier : Option Diagnostic → Diagnostic → Option Diagnostic
 Earlier None _ = None

@@ -150,5 +150,8 @@ exhausted cap file p h =
 pub base : (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) → Look s 0 t line →
     (out : Output) × Exact (Parse 0) s tsx out
 base s tsx t line look =
-    parse 0 s tsx (start s tsx t line) (begin 0 s tsx t line look)
-        (λ p _ _ _ _. (activate p, Err (depth-limit p), exhausted 0 true (activate p) (grind)))
+    let a = start s tsx t line in
+    let blocked : (p : Parser) → (b : Parser) × (r : Step) × Run 0 (statement true (activate p) b r) =
+        λ p. (activate p, Err (depth-limit p), exhausted 0 true (activate p) (grind)) in
+    let rows = preview 0 s tsx a (begin 0 s tsx t line look) (λ p _ _ _ _. blocked p) in
+    parse 0 s tsx (install a rows.0) rows.1 (λ p _ _ _ _. blocked p)
