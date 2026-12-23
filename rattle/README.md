@@ -2182,6 +2182,16 @@ The retry uses the parser left by `parse_file`, repeats the statement
 list at full depth and looks up the byte offset at its final cursor,
 or at position zero on a miss.
 
+`Whole.keyword_file` composes the public tokenizer and parser
+on the same bytes. It transfers the Rust `FileAgrees` theorem to
+the native result using the translated token-count bound, with
+`2 * length source + 4 ≤ Usize-max` and the token conditions above.
+The examples `two_lines` and `two_statements` derive the tokens
+directly from `pass\npass\n` and `pass;pass\n`. The grammar theorem
+relates a returned tree to a module derivation and classifies
+parser errors. It allows resource failure and concerns `parse`.
+The later source checks are part of `parse_checked`.
+
 `linked/PassLoop.antt` checks the native loop for a fresh `pass` and
 newline followed by a dedent or end marker, with budget at least 65
 and room for one more node and one more sequence item. The invariant

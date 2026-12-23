@@ -1,18 +1,21 @@
-from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌, ◌*◌, ◌+◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌, ◌*◌, ◌+◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-property
-from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Aeneas.Std.Scalar.Core use UScalar-of_nat_core, UScalarTy-U8-con, Usize-max
 from ml.Aeneas.Std.SliceDef use Slice-from, Slice-from_val
 from ml.Base.NatLaws use ble_of_le
 from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
 from ml.Init.Prelude use List as LeanList, List-length, List-nil-con as nil, List-cons-con as cons, Nat-le_of_ble-eq_true
-from ml.SeedbedPython.FunsPart024 use tokenize, parse_checked
+from ml.SeedbedPython.FunsPart024 use tokenize, parse as raw_parse, parse_checked
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.Early as parser
-from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, file
+from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, file, Syntax, syntax
+from Rattle.seedbed_python.specs.BatchLoop use Lines, Start
+from Rattle.seedbed_python.specs.BatchParse use Parse
 from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
@@ -23,10 +26,11 @@ use Rattle.seedbed_python.specs.CommentLines as lines
 from Rattle.seedbed_python.specs.Declaration use Ready
 from Rattle.seedbed_python.specs.Inputs use view, values
 from Rattle.seedbed_python.specs.Lexical use Correct, expected, realize
-from Rattle.seedbed_python.specs.ParserInput use filtered, eof
+from Rattle.seedbed_python.specs.ParserInput use Has, filtered, eof
 from Rattle.seedbed_python.specs.PassParse use Checked as CheckedPass
 from Rattle.seedbed_python.specs.Quiet use Empty
-from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Separated use Starts
 from Rattle.seedbed_python.specs.Setup use to_lt
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -36,6 +40,7 @@ from Rattle.seedbed_python.specs.Trace use exact
 from Rattle.seedbed_python.specs.Utf8Bytes use mark
 from RattleGenerated.Prelude use Ok, Err, Some, cond, length, inl, inr
 from native.List use get_elem?
+from native.Nat use suc-add
 from std.List use List, [], ◌∷◌, filter_map
 from std.Logic use ◌⊎◌
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
@@ -357,3 +362,61 @@ pub template_field : (r : Native) → Public (116 ∷ 34 ∷ 123 ∷ 49 ∷ 125 
         closing 6 6)
 unfolding Nat-bitwise
 template_field r h = (h.5 (grind only max64)).1
+
+abbrev pub ParsedFile : Bytes → Vector → parser.Native → Type 0
+ParsedFile src v out = (t : Returned parser.Tree model.ParseError) ×
+    (raw_parse src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) ×
+    (out ≡ result project.tree-Tree project.error-ParseError t) × Syntax src v t
+
+abbrev pub KeywordFile : List ℕ → Native → Bytes → Stream → Type 0
+KeywordFile xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
+    (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) ×
+    ((out : parser.Native) → Parse xs ts out → ParsedFile src v out)
+
+pub keyword_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → Lines (filtered ts) 0 →
+    KeywordFile xs r h.1 ts
+keyword_file xs r h ts room spec covered =
+    let lex = h.5 (grind only room) in
+    let ok = lex.1 ∙ spec in
+    let found = recover lex.0.0 ts (sym ok ∙ lex.0.2) in
+    let v = found.0 in
+    let run = lex.0.1 ∙ ap (returned ⦃cα = tokens⦄) found.1 in
+    let matches = syntax h.1 v (grind only (room, h.2)) run in
+    let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
+    (ok, spec, v, run, found.2, λ out checked.
+        let p = checked covered h.1 (slice v) h.2 (found.2 ∙ ap view (sym path)) in
+        (p.0, p.1, p.2, matches p.0 p.1))
+
+abbrev Edges : Stream → Type 0
+Edges [] = Unit {0}
+Edges (t ∷ ts) = (t.kind ≡ rt.Semi → Starts ts 0) × (t.kind ≡ rt.Newline → Start ts 0) × Edges ts
+
+edges : (ts : Stream) → Edges ts → (i : ℕ) →
+    (Has ts i rt.Semi → Starts ts (i + 1)) × (Has ts i rt.Newline → Start ts (i + 1))
+edges [] _ _ = (λ h. absurd h, λ h. absurd h)
+edges (t ∷ ts) h zero = (h.0, h.1)
+edges (t ∷ ts) h (suc i) =
+    let tail = edges ts h.2 i in
+    let at = sym (suc-add i 1) in
+    (λ semi. subst (Starts (t ∷ ts)) at (tail.0 semi), λ nl. subst (Start (t ∷ ts)) at (tail.1 nl))
+
+covers : (ts : Stream) → Start ts 0 → Edges ts → Lines ts 0
+covers ts first all = (first, λ i. (edges ts all i).0, λ i. (edges ts all i).1)
+
+abbrev two : ℕ → List ℕ
+two sep = 112 ∷ 97 ∷ 115 ∷ 115 ∷ sep ∷ pass_line
+
+abbrev pair : rt.token-TokenKind → Stream
+pair sep = keyword ∷ record { kind = sep; range = record { start = 4; end = 5 } } ∷
+    record { kind = rt.KwPass; range = record { start = 5; end = 9 } } ∷ closing 9 10
+
+pub two_lines : (r : Native) → (h : Public (two 10) r) → KeywordFile (two 10) r h.1 (pair rt.Newline)
+unfolding Nat-bitwise filter_map
+two_lines r h = keyword_file (two 10) r h (pair rt.Newline) (grind only max64) refl
+    (covers (pair rt.Newline) (inl (inl refl)) (grind))
+
+pub two_statements : (r : Native) → (h : Public (two 59) r) → KeywordFile (two 59) r h.1 (pair rt.Semi)
+unfolding Nat-bitwise filter_map
+two_statements r h = keyword_file (two 59) r h (pair rt.Semi) (grind only max64) refl
+    (covers (pair rt.Semi) (inl (inl refl)) (grind))
