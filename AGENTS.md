@@ -1070,6 +1070,15 @@ the keyword even if the delimiter is missing. In a meta property the dot
 commits the required name. A hash name there produces an Identifier node
 and keeps its PrivateIdentifier token.
 
+The direct punctuation probes run in TS, TSX and declaration files.
+The same semicolon produces an EmptyStatement at file scope and a
+SemicolonClassElement in a class. A rest binding and a rest parameter
+each commit a DotDotDotToken. A definite assignment assertion requires
+the exclamation mark to be on the same line, including through comments.
+The type delimiter goal takes only the star from `*=v` in a type.
+The normal goal consumes both bytes for the assignment operator.
+Lean's `assignmentEntries` supplies all 16 assignment spellings.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
