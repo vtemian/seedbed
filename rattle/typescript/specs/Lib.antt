@@ -632,6 +632,7 @@ pub mod VariableAgreement
 pub mod SignatureAgreement
 pub mod TypeAgreement
 pub mod TypeOperandAgreement
+pub mod DocView
 pub mod UnionAgreement
 pub mod TypeResult
 pub mod TemplateTypeAgreement
