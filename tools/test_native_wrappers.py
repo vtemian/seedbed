@@ -83,6 +83,21 @@ class WrapperCalls(unittest.TestCase):
         self.assertIn("source0.expr Expr", code)
         self.assertIn("source1.cause-eq src s p d j", code)
 
+    def test_closing_tokens_are_checked_only_after_a_hit(self):
+        limits = wrappers.limits(wrappers.bodies(native_model.link.RATTLE))
+        for name, (_, (opening, _), child) in edges.CLOSED.items():
+            facts = edges.evidence(name, child, limits, native_model.child_call)
+            self.assertEqual("-in_err-budget" in facts, name.startswith("parse_"))
+            self.assertIn(f"known.{child}-found.ensures.", facts[""])
+            if opening:
+                self.assertNotIn(f"known.{child}", facts["-then-not-at"])
+            close = "-then-not-at-2" if opening else "-then-not-at"
+            self.assertIn(f"known.borrow-{child}.new", facts[close])
+            self.assertIn("inr (grind default_tactic)", facts[close])
+        self.assertIn("emission ready.0 ready.1", edges.condition("group_inner", limits))
+        self.assertIn("star ready.0 ready.1", edges.condition("parse_star_expression", limits))
+        self.assertIn("model", edges.condition("parse_name_or_attr", limits))
+
     def test_opening_proofs_distinguish_exhaustion_and_missing_delimiters(self):
         code = opening.render()
         for name, (_, token, extra) in opening.OPENERS.items():

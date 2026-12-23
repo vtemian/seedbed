@@ -959,6 +959,14 @@ original position. Yield statements wrap the result, while groups
 and annotated assignments retry their respective alternatives when
 the yield expression misses.
 
+`linked/Edges.antt` also handles a required final token.
+A hit on the enclosed rule still gives a miss if that token is
+absent. Otherwise the rule returns the same node ID and advances
+by one token. The generator uses this for groups, decorators,
+class heads, group patterns and parenthesized assignment and
+deletion targets. Patterns still require the child depth bound
+and the two target rules still require the memo condition.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the
