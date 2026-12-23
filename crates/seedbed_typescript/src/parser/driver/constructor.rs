@@ -132,7 +132,7 @@ pub(super) fn after_arguments(state: &mut Parser, head: Head, ctor: Parsed, repl
 #[cfg(test)]
 mod tests {
     use super::super::{Step, enter, probe_incremental};
-    use crate::full::{Context, Parser, Request, StageError};
+    use crate::full::{Context, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const NEW: Rule = Rule::Node(NodeRule::NewExpression);
@@ -189,17 +189,13 @@ mod tests {
             assert_eq!((child.pos, child.depth), (3, 1));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(matches!(state.log.token(0).unwrap().kind, TokenKind::KwNew));
-            let mut short = Parser::empty(Mode::Tsx);
-            assert!(matches!(
-                probe_incremental(src, &mut short, request(1), NEW),
-                Err(StageError::Parse(ParseError::Exhausted))
-            ));
-            let mut pending = Parser::empty(Mode::Tsx);
-            assert!(matches!(
-                probe_incremental(src, &mut pending, request(2), NEW),
-                Err(StageError::Pending(Rule::Node(NodeRule::MemberExpression)))
-            ));
-            assert_eq!(pending.log.checkpoint(), 0);
+            for depth in [1, 2, 3] {
+                let mut short = Parser::empty(Mode::Tsx);
+                assert!(matches!(
+                    probe_incremental(src, &mut short, request(depth), NEW),
+                    Err(StageError::Parse(ParseError::Exhausted))
+                ));
+            }
         }
     }
 
@@ -207,10 +203,10 @@ mod tests {
     fn constructor_names_respect_generator_and_async_contexts() {
         for (src, generator) in [("new yield", true), ("new await", false)] {
             let mut state = Parser::empty(Mode::Ts);
-            let mut q = request(2);
+            let mut q = request(4);
             assert!(matches!(
                 probe_incremental(src.as_bytes(), &mut state, q, NEW),
-                Err(StageError::Pending(Rule::Node(NodeRule::MemberExpression)))
+                Ok(Value::Node(_))
             ));
             let mut state = Parser::empty(Mode::Ts);
             q.context.yield_context = generator;

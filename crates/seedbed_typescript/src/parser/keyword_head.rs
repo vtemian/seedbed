@@ -82,7 +82,7 @@ pub fn parse_identifier_or_keyword(
     }
 }
 
-fn property_or_eof(kind: TokenKind) -> bool {
+pub(super) fn property_or_eof(kind: TokenKind) -> bool {
     kind == TokenKind::PrivateIdentifier
         || NameRole::Property.accepts(kind)
         || kind == TokenKind::Eof

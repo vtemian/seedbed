@@ -329,7 +329,7 @@ mod tests {
             ("p (yield, x)", NodeRule::ArrowFunction),
             ("p []", NodeRule::ArrowFunction),
             ("p `a${x}`", NodeRule::ArrowFunction),
-            ("p new C()", NodeRule::MemberExpression),
+            ("p new C()", NodeRule::ArrowFunction),
             ("p class C {}", NodeRule::ClassExpression),
             ("p @d class C {}", NodeRule::ClassExpression),
             ("p function(){}", NodeRule::FunctionExpression),

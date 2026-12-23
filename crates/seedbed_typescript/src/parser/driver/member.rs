@@ -1,9 +1,39 @@
-use super::{Frame, Step, failed};
+use super::{Frame, Reply, Step, failed, pending};
 use crate::error::ParseError;
-use crate::parser::full::Request;
-use crate::parser::rule::{AccessRule, Rule};
+use crate::parser::dispatch::{StageError, Value};
+use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
+use crate::parser::keyword_head::property_or_eof;
+use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, NodeRule, Rule};
 use crate::scanner::scan;
+use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
+
+#[derive(Clone, Copy)]
+pub(super) enum Owner {
+    Member,
+    Left,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Head {
+    owner: Owner,
+    saved: usize,
+    inner: Request,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Choice {
+    Super,
+    Import,
+    Meta,
+    Primary,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Prefix {
+    head: Head,
+    left: Parsed,
+}
 
 pub(super) fn optional(src: &[u8], mode: Mode, inner: Request) -> Step {
     let question = match scan(src, inner.pos, Goal::Normal, mode) {
@@ -23,12 +53,275 @@ pub(super) fn optional(src: &[u8], mode: Mode, inner: Request) -> Step {
     )
 }
 
+fn candidate(head: Head, choice: Choice) -> Step {
+    let target = match choice {
+        Choice::Super => NodeRule::SuperExpression,
+        Choice::Import => NodeRule::ImportHead,
+        Choice::Meta => NodeRule::MetaProperty,
+        Choice::Primary => NodeRule::PrimaryExpression,
+    };
+    Step::Call(
+        Rule::Node(target),
+        head.inner,
+        Frame::MemberHead(head, choice),
+    )
+}
+
+pub(super) fn start(state: &Parser, inner: Request, owner: Owner) -> Step {
+    let head = Head {
+        owner,
+        saved: state.log.checkpoint(),
+        inner,
+    };
+    match owner {
+        Owner::Member => candidate(head, Choice::Primary),
+        Owner::Left => candidate(head, Choice::Super),
+    }
+}
+
+fn retry(src: &[u8], mode: Mode, head: Head, choice: Choice) -> Step {
+    match choice {
+        Choice::Super => candidate(head, Choice::Import),
+        Choice::Import => {
+            let item = match scan(src, head.inner.pos, Goal::Normal, mode) {
+                Ok(t) => t,
+                Err(e) => return failed(ParseError::Lexical(e)),
+            };
+            if item.kind == TokenKind::KwImport {
+                candidate(head, Choice::Meta)
+            } else {
+                candidate(head, Choice::Primary)
+            }
+        }
+        Choice::Meta => candidate(head, Choice::Primary),
+        Choice::Primary => failed(ParseError::Miss),
+    }
+}
+
+fn request(prefix: Prefix) -> Request {
+    Request {
+        pos: prefix.left.span.stop,
+        ..prefix.head.inner
+    }
+}
+
+fn tag(prefix: Prefix) -> Step {
+    Step::Call(
+        Rule::Node(NodeRule::TaggedTemplate),
+        request(prefix),
+        Frame::MemberTag(prefix),
+    )
+}
+
+fn property(src: &[u8], state: &Parser, prefix: Prefix, pos: usize) -> Step {
+    let item = match scan(src, pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if !property_or_eof(item.kind) {
+        return failed(ParseError::SyntaxError {
+            offset: item.span.start,
+        });
+    }
+    Step::Call(
+        Rule::Node(NodeRule::PropertyAccess),
+        Request {
+            pos,
+            ..prefix.head.inner
+        },
+        Frame::MemberProperty(prefix, pos),
+    )
+}
+
+fn common(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
+    let item = match scan(src, prefix.left.span.stop, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if item.kind == TokenKind::Dot {
+        let pos = item.span.stop;
+        if let Err(e) = state.log.push(item) {
+            return failed(e);
+        }
+        return property(src, state, prefix, pos);
+    }
+    if prefix.head.inner.context.decorator {
+        return tag(prefix);
+    }
+    Step::Call(
+        Rule::Node(NodeRule::ElementAccess),
+        request(prefix),
+        Frame::MemberElement(prefix),
+    )
+}
+
+fn tail(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
+    match prefix.head.owner {
+        Owner::Member => common(src, state, prefix),
+        Owner::Left => Step::Call(
+            Rule::Delimited(DelimitedRule::Arguments),
+            request(prefix),
+            Frame::MemberCall(prefix),
+        ),
+    }
+}
+
+pub(super) fn after_head(
+    src: &[u8],
+    state: &mut Parser,
+    head: Head,
+    choice: Choice,
+    reply: Reply,
+) -> Step {
+    match reply {
+        Ok(Value::Node(left)) => tail(src, state, Prefix { head, left }),
+        Err(StageError::Parse(ParseError::Miss)) => retry(src, state.mode, head, choice),
+        other => Step::Done(other),
+    }
+}
+
+fn append(src: &[u8], state: &mut Parser, prefix: Prefix, stop: usize, kind: Kind) -> Step {
+    let node = Node {
+        span: Span {
+            start: prefix.left.span.start,
+            stop,
+        },
+        context: prefix.head.inner.context,
+        kind,
+    };
+    match state.push(node) {
+        Ok(left) => tail(src, state, Prefix { left, ..prefix }),
+        Err(e) => failed(e),
+    }
+}
+
+pub(super) fn after_call(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Delimited(span, args)) => append(
+            src,
+            state,
+            prefix,
+            span.stop,
+            Kind::CallExpression(prefix.left.id, args),
+        ),
+        Err(StageError::Parse(ParseError::Miss)) => common(src, state, prefix),
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+pub(super) fn after_property(
+    src: &[u8],
+    state: &mut Parser,
+    prefix: Prefix,
+    offset: usize,
+    reply: Reply,
+) -> Step {
+    match reply {
+        Ok(Value::Node(name)) => append(
+            src,
+            state,
+            prefix,
+            name.span.stop,
+            Kind::PropertyAccessExpression {
+                expression: prefix.left.id,
+                name: name.id,
+            },
+        ),
+        Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError { offset }),
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+pub(super) fn after_element(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::At(index, stop)) => append(
+            src,
+            state,
+            prefix,
+            stop,
+            Kind::ElementAccessExpression(prefix.left.id, index.id),
+        ),
+        Err(StageError::Parse(ParseError::Miss)) => tag(prefix),
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+fn non_null(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
+    let item = match scan(src, prefix.left.span.stop, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if item.kind != TokenKind::Bang || item.preceding_line_break() {
+        return Step::Call(
+            Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
+            request(prefix),
+            Frame::MemberAngle(prefix),
+        );
+    }
+    let stop = item.span.stop;
+    if let Err(e) = state.log.push(item) {
+        return failed(e);
+    }
+    append(
+        src,
+        state,
+        prefix,
+        stop,
+        Kind::NonNullExpression(prefix.left.id),
+    )
+}
+
+pub(super) fn after_tag(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Node(tpl)) => append(
+            src,
+            state,
+            prefix,
+            tpl.span.stop,
+            Kind::TaggedTemplateExpression(prefix.left.id, tpl.id),
+        ),
+        Err(StageError::Parse(ParseError::Miss)) => non_null(src, state, prefix),
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+pub(super) fn after_angle(state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => match prefix.head.owner {
+            Owner::Member => Step::Done(Ok(Value::Node(prefix.left))),
+            Owner::Left => Step::Call(
+                Rule::Chain(ChainRule::OptionalChain),
+                request(prefix),
+                Frame::MemberChain(prefix),
+            ),
+        },
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+pub(super) fn after_chain(state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => Step::Done(Ok(Value::Node(prefix.left))),
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Step, enter, probe_incremental};
-    use crate::full::{Context, JsxEntry, Parser, Request, StageError};
-    use crate::{AccessRule, ChainRule, LexError, Mode, ParseError, Rule};
+    use crate::full::{Context, JsxEntry, Kind, Node, Parser, Request, StageError, Value};
+    use crate::{
+        AccessRule, ChainRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind,
+    };
 
+    const MEMBER: Rule = Rule::Node(NodeRule::MemberExpression);
+    const LEFT: Rule = Rule::Node(NodeRule::LeftHandSide);
     const CHAIN: Rule = Rule::Chain(ChainRule::OptionalChain);
 
     fn request(depth: usize) -> Request {
@@ -42,6 +335,120 @@ mod tests {
                 ..Context::root()
             },
         }
+    }
+
+    fn read<'a>(src: &[u8], state: &'a mut Parser, rule: Rule, depth: usize) -> &'a Node {
+        let Ok(Value::Node(p)) = probe_incremental(src, state, request(depth), rule) else {
+            panic!("expected an expression")
+        };
+        let root = state.node(p.id).unwrap();
+        assert_eq!(
+            (root.span.start, root.span.stop),
+            (p.span.start, p.span.stop)
+        );
+        root
+    }
+
+    #[test]
+    fn only_left_hand_sides_select_super_and_import_heads() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"super", &mut state, request(3), LEFT),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 5 }))
+        ));
+        let mut state = Parser::empty(Mode::Ts);
+        let root = read(b"super", &mut state, MEMBER, 3);
+        assert!(matches!(root.kind, Kind::SuperKeyword));
+        for src in [b"import.meta".as_slice(), b"import(yield)"] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src, &mut state, request(6), MEMBER),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+        }
+        let mut state = Parser::empty(Mode::Tsx);
+        let root = read(b"import.meta.url", &mut state, LEFT, 6);
+        let Kind::PropertyAccessExpression { expression, .. } = root.kind else {
+            panic!("expected the property after import.meta")
+        };
+        assert!(matches!(
+            state.node(expression).unwrap().kind,
+            Kind::MetaProperty {
+                keyword: TokenKind::KwImport,
+                ..
+            }
+        ));
+        let mut state = Parser::empty(Mode::Tsx);
+        let root = read(b"import(yield)", &mut state, LEFT, 5);
+        let Kind::CallExpression(head, _) = root.kind else {
+            panic!("expected a dynamic import")
+        };
+        assert!(matches!(
+            state.node(head).unwrap().kind,
+            Kind::ImportKeyword
+        ));
+    }
+
+    #[test]
+    fn a_mixed_fold_uses_outer_cursors_and_scopes_only_the_children() {
+        let src = b" f.#x[yield]!`a`(yield).z";
+        let mut state = Parser::empty(Mode::Tsx);
+        let root = read(src, &mut state, LEFT, 5);
+        assert_eq!((root.span.start, root.span.stop), (1, src.len()));
+        let Kind::PropertyAccessExpression { expression, .. } = root.kind else {
+            panic!("expected final property")
+        };
+        let call = state.node(expression).unwrap();
+        let Kind::CallExpression(tag, ref args) = call.kind else {
+            panic!("expected a call")
+        };
+        assert_eq!(
+            (args.span.start, args.span.stop, call.span.stop),
+            (17, 22, 23)
+        );
+        let arg = state.node(args.values[0]).unwrap();
+        assert!(arg.context.allow_in);
+        let tagged = state.node(tag).unwrap();
+        let Kind::TaggedTemplateExpression(bang, body) = tagged.kind else {
+            panic!("expected a template")
+        };
+        assert_eq!(tagged.span.stop, 16);
+        assert!(matches!(
+            state.node(body).unwrap().kind,
+            Kind::NoSubstitutionTemplateLiteral
+        ));
+        let asserted = state.node(bang).unwrap();
+        let Kind::NonNullExpression(element) = asserted.kind else {
+            panic!("expected a non-null assertion")
+        };
+        assert_eq!(asserted.span.stop, 13);
+        let access = state.node(element).unwrap();
+        let Kind::ElementAccessExpression(property, index) = access.kind else {
+            panic!("expected a bracketed index")
+        };
+        let index = state.node(index).unwrap();
+        assert_eq!(
+            (index.span.start, index.span.stop, access.span.stop),
+            (6, 11, 12)
+        );
+        assert!(index.context.allow_in);
+        let field = state.node(property).unwrap();
+        let Kind::PropertyAccessExpression { name, .. } = field.kind else {
+            panic!("expected the private property")
+        };
+        assert_eq!(field.span.stop, 5);
+        assert!(matches!(
+            state.node(name).unwrap().kind,
+            Kind::PrivateIdentifier
+        ));
+        for n in [field, access, asserted, tagged, call] {
+            assert_eq!(n.span.start, 1);
+            assert!(n.context.yield_context && !n.context.allow_in);
+            assert!(matches!(n.context.jsx_entry, JsxEntry::Attribute));
+        }
+        assert_eq!(state.log.checkpoint(), 13);
+        assert!(matches!(state.log.token(7).unwrap().goal, Goal::Normal));
     }
 
     #[test]
