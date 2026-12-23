@@ -396,4 +396,67 @@ mod tests {
         ));
         assert_eq!(state.log.checkpoint(), 0);
     }
+
+    fn with_final_miss(src: &[u8], state: &mut Parser, count: usize) -> Step {
+        let Step::Call(Rule::Items(ItemsRule::ArrayElements), list, outer) =
+            enter(src, state, request(6), LITERAL)
+        else {
+            panic!("expected an inner list")
+        };
+        assert_eq!(list.depth, 5);
+        let mut step = enter(src, state, list, ELEMENTS);
+        for index in 0..=count {
+            let Step::Call(Rule::Node(NodeRule::ArrayElement), child, frame) = step else {
+                panic!("expected an element request")
+            };
+            assert_eq!(child.depth, 4);
+            assert!(child.context.decorator && !child.context.allow_in);
+            let reply = if index == count {
+                Err(StageError::Parse(ParseError::Miss))
+            } else {
+                probe_incremental(src, state, child, ELEMENT)
+            };
+            step = resume(src, state, frame, reply);
+        }
+        let Step::Done(Ok(Value::Items(items))) = step else {
+            panic!("expected bare items")
+        };
+        assert_eq!(items.span.start, list.pos);
+        assert_eq!(items.values.len(), count);
+        resume(src, state, outer, Ok(Value::Items(items)))
+    }
+
+    #[test]
+    fn closing_preserves_the_inner_range_trailing_comma_and_first_line_break() {
+        for (text, count, trailing, multiline, tokens) in [
+            (" [ ]x", 0, false, false, 2),
+            (" [\n]x", 0, false, true, 2),
+            (" [yield ]x", 1, false, false, 3),
+            (" [/*\n*/, ]x", 1, true, true, 3),
+            (" [yield,\n, ...yield ]x", 3, false, false, 7),
+            (" [\n...yield,,yield, ]x", 3, true, true, 8),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let src = text.as_bytes();
+            let Step::Done(Ok(Value::Node(p))) = with_final_miss(src, &mut state, count) else {
+                panic!("expected a closed array")
+            };
+            let node = state.node(p.id).unwrap();
+            let Kind::ArrayLiteralExpression(ref items, line) = node.kind else {
+                panic!("expected an array literal")
+            };
+            assert_eq!((node.span.start, node.span.stop), (1, src.len() - 1));
+            assert_eq!((items.span.start, items.span.stop), (2, src.len() - 3));
+            assert_eq!(items.trailing_comma, trailing);
+            assert_eq!(line, multiline);
+            assert_eq!(state.log.checkpoint(), tokens);
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            with_final_miss(b" [ ,  )", &mut state, 1),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 4
+            })))
+        ));
+    }
 }
