@@ -78,6 +78,23 @@ fn operator_kind(k: TokenKind) -> io::Result<&'static str> {
     }
 }
 
+fn keyword_kind(k: TokenKind) -> io::Result<&'static str> {
+    Ok(match k {
+        TokenKind::KwAny => "AnyKeyword",
+        TokenKind::KwUnknown => "UnknownKeyword",
+        TokenKind::KwString => "StringKeyword",
+        TokenKind::KwNumber => "NumberKeyword",
+        TokenKind::KwBigint => "BigIntKeyword",
+        TokenKind::KwSymbol => "SymbolKeyword",
+        TokenKind::KwBoolean => "BooleanKeyword",
+        TokenKind::KwUndefined => "UndefinedKeyword",
+        TokenKind::KwNever => "NeverKeyword",
+        TokenKind::KwObject => "ObjectKeyword",
+        TokenKind::KwVoid => "VoidKeyword",
+        _ => return Err(io::Error::other("expected a type keyword")),
+    })
+}
+
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -88,6 +105,9 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::ThisKeyword => ("ThisKeyword", String::new()),
+        full::Kind::ThisType => ("ThisType", String::new()),
+        full::Kind::AsyncKeyword => ("AsyncKeyword", String::new()),
+        full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
         full::Kind::SuperKeyword => ("SuperKeyword", String::new()),
         full::Kind::NullKeyword => ("NullKeyword", String::new()),
         full::Kind::TrueKeyword => ("TrueKeyword", String::new()),
@@ -191,6 +211,9 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "label_identifier" => (NodeRule::LabelIdentifier, 1),
         "private_name" => (NodeRule::PrivateName, 1),
         "this_expression" => (NodeRule::ThisExpression, 1),
+        "this_type" => (NodeRule::ThisType, 1),
+        "async_arrow_head" => (NodeRule::AsyncArrowHead, 1),
+        "keyword_type" => (NodeRule::KeywordType, 1),
         "super_keyword" => (NodeRule::SuperKeyword, 1),
         "literal" => (NodeRule::Literal, 1),
         "empty_statement" => (NodeRule::EmptyStatement, 1),
@@ -225,6 +248,11 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             (Rule::Node(node), depth)
         }
     };
+    let (scope, type_probe) = match scope {
+        "typeProbe" => ("ordinary", true),
+        "ambientProbe" => ("ambient", true),
+        _ => (scope, false),
+    };
     let (yield_context, await_context, ambient) = match scope {
         "ordinary" => (false, false, false),
         "generator" => (true, false, false),
@@ -240,6 +268,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             yield_context,
             await_context,
             ambient,
+            type_probe,
             ..full::Context::root()
         },
     };

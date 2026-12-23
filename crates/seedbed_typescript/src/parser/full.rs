@@ -30,7 +30,7 @@ use crate::trace::Trace;
 #[derive(Clone, Copy)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "The seven independent grammar flags determine the context on each node"
+    reason = "Each flag corresponds to a separate property of the Lean grammar context"
 )]
 pub struct Context {
     pub ambient: bool,
@@ -40,6 +40,7 @@ pub struct Context {
     pub decorator: bool,
     pub allow_conditional_type: bool,
     pub in_with_statement: bool,
+    pub type_probe: bool,
 }
 
 impl Context {
@@ -53,6 +54,7 @@ impl Context {
             decorator: false,
             allow_conditional_type: true,
             in_with_statement: false,
+            type_probe: false,
         }
     }
 }
@@ -71,6 +73,9 @@ pub enum Kind {
     Identifier,
     PrivateIdentifier,
     ThisKeyword,
+    ThisType,
+    AsyncKeyword,
+    KeywordType(TokenKind),
     SuperKeyword,
     NullKeyword,
     TrueKeyword,
