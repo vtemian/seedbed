@@ -13,7 +13,8 @@ def project (ctx : Initial.Context) : Context :=
     await_context := ctx.flags.awaitContext
     decorator := ctx.flags.decorator
     allow_conditional_type := ctx.flags.allowConditionalType
-    in_with_statement := ctx.flags.inWithStatement }
+    in_with_statement := ctx.flags.inWithStatement
+    type_probe := ctx.flags.typeProbe }
 
 def fullFlags (c : Context) : Full.Flags :=
   { ambient := c.ambient

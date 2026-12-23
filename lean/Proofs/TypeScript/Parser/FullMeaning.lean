@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.FullArena
 import Spec.TypeScript.Full.Operator
+import Spec.TypeScript.Full.TypeKeywordEval
 open Aeneas Aeneas.Std
 
 namespace seedbed_typescript.parser.full
@@ -26,6 +27,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     match n.kind with
     | .Identifier => some (.mk span .identifier (.derived .nil) flags)
     | .PrivateIdentifier => some (.mk span .privateIdentifier (.derived .nil) flags)
+    | .ThisType => some (.mk span .thisType .nil flags)
+    | .AsyncKeyword => some (.mk span .asyncKeyword .nil flags)
+    | .KeywordType k => Full.primitiveNode (specTokenKind k) span flags
     | .ThisKeyword => some (.mk span .thisKeyword .nil flags)
     | .SuperKeyword => some (.mk span .superKeyword .nil flags)
     | .ImportKeyword => some (.mk span .importKeyword .nil flags)
@@ -46,6 +50,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>
         .mk span op.kind (by cases op <;> exact .nil) flags
     | .MetaProperty k i => (resolve t i).bind fun child => decodeMeta k child span flags
+    | .NamespaceImport i =>
+      (resolve t i).map fun child => .mk span .namespaceImport (.child child .nil) flags
+    | .NamespaceExport i =>
+      (resolve t i).map fun child => .mk span .namespaceExport (.child child .nil) flags
     | .SingleParameter i =>
       (resolve t i).map fun child =>
         .mk span .parameter (.optionalMany none (.optional none (.optional (some child)
@@ -137,6 +145,7 @@ theorem Means.bounds (h : Means src a i v) :
     all_goals first
       | cases hd; rfl
       | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
+      | exact Full.primitiveNode_span hd
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         unfold decodeMeta at hc
         split at hc
