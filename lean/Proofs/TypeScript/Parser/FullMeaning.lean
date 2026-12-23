@@ -34,6 +34,11 @@ def resolveItems (src : Source) (t : Table) (xs : Items) : Option (Initial.Items
     (resolveMany t xs.values.val).map fun vs => ⟨specSpan xs.span, vs, xs.trailing_comma⟩
   else none
 
+def resolveOptionalItems (src : Source) (t : Table) :
+    Option Items → Option (Option (Initial.Items Full.Node))
+  | none => some none
+  | some xs => (resolveItems src t xs).map some
+
 def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if specTokenKind key = .minus then
@@ -150,6 +155,22 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .PropertyAccessExpression e i =>
       (resolve t e).bind fun left => (resolve t i).map fun right =>
         .mk span .propertyAccessExpression (.child left (.optional none (.child right .nil))) flags
+    | .ElementAccessExpression e i =>
+      (resolve t e).bind fun left => (resolve t i).map fun right =>
+        .mk span .elementAccessExpression (.child left (.optional none (.child right .nil))) flags
+    | .NonNullExpression i => (resolve t i).map fun value =>
+      .mk span .nonNullExpression (.child value .nil) flags
+    | .CallExpression e xs =>
+      (resolve t e).bind fun left => (resolveItems src t xs).map fun args =>
+        .mk span .callExpression
+          (.child left (.optional none (.optionalMany none (.many args .nil)))) flags
+    | .TaggedTemplateExpression e i =>
+      (resolve t e).bind fun tag => (resolve t i).map fun body =>
+        .mk span .taggedTemplateExpression
+          (.child tag (.optional none (.optionalMany none (.child body .nil)))) flags
+    | .NewExpression e xs =>
+      (resolve t e).bind fun ctor => (resolveOptionalItems src t xs).map fun args =>
+        .mk span .newExpression (.child ctor (.optionalMany none (.optionalMany args .nil))) flags
     | .JsxClosingElement i =>
       (resolve t i).map fun child => .mk span .jsxClosingElement (.child child .nil) flags
     | .NamespaceExportDeclaration i =>
