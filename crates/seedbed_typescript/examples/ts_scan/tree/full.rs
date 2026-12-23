@@ -1954,17 +1954,46 @@ fn terminator_json(value: full::Terminator) -> String {
     }
 }
 
+fn statement_rule(name: &str) -> io::Result<NodeRule> {
+    Ok(match name {
+        "variable_declaration" => NodeRule::VariableDeclaration,
+        "declaration_list" => NodeRule::DeclarationList,
+        "using_declaration" => NodeRule::UsingDeclaration,
+        "await_using_declaration" => NodeRule::AwaitUsingDeclaration,
+        "variable_statement" => NodeRule::VariableStatement,
+        "return_statement" => NodeRule::ReturnStatement,
+        "throw_statement" => NodeRule::ThrowStatement,
+        "expression_statement" => NodeRule::ExpressionStatement,
+        "if_statement" => NodeRule::IfStatement,
+        "with_statement" => NodeRule::WithStatement,
+        "labelled_statement" => NodeRule::LabelledStatement,
+        "while_statement" => NodeRule::WhileStatement,
+        "do_statement" => NodeRule::DoStatement,
+        "for_binding" => NodeRule::ForBinding,
+        "for_init" => NodeRule::ForInit,
+        "for_statement" => NodeRule::ForStatement,
+        "iteration_statement" => NodeRule::IterationStatement,
+        "case_clause" => NodeRule::CaseClause,
+        "default_clause" => NodeRule::DefaultClause,
+        "case_block" => NodeRule::CaseBlock,
+        "switch_statement" => NodeRule::SwitchStatement,
+        "catch_clause" => NodeRule::CatchClause,
+        "finally_clause" => NodeRule::FinallyClause,
+        "try_statement" => NodeRule::TryStatement,
+        "statement_deep" => NodeRule::Statement,
+        "declaration" => NodeRule::Declaration,
+        "block" => NodeRule::Block,
+        "statement_list_item" => NodeRule::StatementListItem,
+        _ => return Err(io::Error::other("unknown full rule")),
+    })
+}
+
 fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     let (name, depth) = match name.strip_suffix("_shallow") {
         Some(base) => (base, 1),
         None => (name, 64),
     };
     let rule = match name {
-        "variable_declaration" => NodeRule::VariableDeclaration,
-        "declaration_list" => NodeRule::DeclarationList,
-        "using_declaration" => NodeRule::UsingDeclaration,
-        "await_using_declaration" => NodeRule::AwaitUsingDeclaration,
-        "variable_statement" => NodeRule::VariableStatement,
         "type_argument" => NodeRule::TypeArgument,
         "type_parameter" => NodeRule::TypeParameter,
         "parenthesized_type" => NodeRule::ParenthesizedType,
@@ -2016,29 +2045,6 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "interface_declaration" => NodeRule::InterfaceDeclaration,
         "enum_declaration" => NodeRule::EnumDeclaration,
         "enum_member" => NodeRule::EnumMember,
-        "return_statement" => NodeRule::ReturnStatement,
-        "throw_statement" => NodeRule::ThrowStatement,
-        "expression_statement" => NodeRule::ExpressionStatement,
-        "if_statement" => NodeRule::IfStatement,
-        "with_statement" => NodeRule::WithStatement,
-        "labelled_statement" => NodeRule::LabelledStatement,
-        "while_statement" => NodeRule::WhileStatement,
-        "do_statement" => NodeRule::DoStatement,
-        "for_binding" => NodeRule::ForBinding,
-        "for_init" => NodeRule::ForInit,
-        "for_statement" => NodeRule::ForStatement,
-        "iteration_statement" => NodeRule::IterationStatement,
-        "case_clause" => NodeRule::CaseClause,
-        "default_clause" => NodeRule::DefaultClause,
-        "case_block" => NodeRule::CaseBlock,
-        "switch_statement" => NodeRule::SwitchStatement,
-        "catch_clause" => NodeRule::CatchClause,
-        "finally_clause" => NodeRule::FinallyClause,
-        "try_statement" => NodeRule::TryStatement,
-        "statement_deep" => NodeRule::Statement,
-        "declaration" => NodeRule::Declaration,
-        "block" => NodeRule::Block,
-        "statement_list_item" => NodeRule::StatementListItem,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2060,7 +2066,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "conditional_expression" => NodeRule::ConditionalExpression,
         "conditional_type" => NodeRule::ConditionalType,
         "type" => NodeRule::Type,
-        _ => return Err(io::Error::other("unknown full rule")),
+        _ => statement_rule(name)?,
     };
     Ok((rule, depth))
 }
@@ -2310,6 +2316,42 @@ fn incremental_expression(rule: Rule) -> bool {
     )
 }
 
+fn incremental_statement(rule: Rule) -> bool {
+    matches!(
+        rule,
+        Rule::Node(
+            NodeRule::Statement
+                | NodeRule::VariableDeclaration
+                | NodeRule::DeclarationList
+                | NodeRule::UsingDeclaration
+                | NodeRule::AwaitUsingDeclaration
+                | NodeRule::VariableStatement
+                | NodeRule::ReturnStatement
+                | NodeRule::ThrowStatement
+                | NodeRule::ExpressionStatement
+                | NodeRule::IfStatement
+                | NodeRule::WithStatement
+                | NodeRule::LabelledStatement
+                | NodeRule::WhileStatement
+                | NodeRule::DoStatement
+                | NodeRule::ForBinding
+                | NodeRule::ForInit
+                | NodeRule::ForStatement
+                | NodeRule::IterationStatement
+                | NodeRule::CaseClause
+                | NodeRule::DefaultClause
+                | NodeRule::CaseBlock
+                | NodeRule::SwitchStatement
+                | NodeRule::CatchClause
+                | NodeRule::FinallyClause
+                | NodeRule::TryStatement
+                | NodeRule::Block
+                | NodeRule::Declaration
+                | NodeRule::StatementListItem
+        )
+    )
+}
+
 fn incremental_type(rule: Rule) -> bool {
     matches!(
         rule,
@@ -2364,28 +2406,6 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::InterfaceDeclaration
                 | NodeRule::EnumDeclaration
                 | NodeRule::EnumMember
-                | NodeRule::ReturnStatement
-                | NodeRule::ThrowStatement
-                | NodeRule::ExpressionStatement
-                | NodeRule::IfStatement
-                | NodeRule::WithStatement
-                | NodeRule::LabelledStatement
-                | NodeRule::WhileStatement
-                | NodeRule::DoStatement
-                | NodeRule::ForBinding
-                | NodeRule::ForInit
-                | NodeRule::ForStatement
-                | NodeRule::IterationStatement
-                | NodeRule::CaseClause
-                | NodeRule::DefaultClause
-                | NodeRule::CaseBlock
-                | NodeRule::SwitchStatement
-                | NodeRule::CatchClause
-                | NodeRule::FinallyClause
-                | NodeRule::TryStatement
-                | NodeRule::Block
-                | NodeRule::Declaration
-                | NodeRule::StatementListItem
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter
@@ -2395,7 +2415,7 @@ fn incremental_type(rule: Rule) -> bool {
 }
 
 fn incremental_rule(rule: Rule) -> bool {
-    if incremental_type(rule) || incremental_expression(rule) {
+    if incremental_type(rule) || incremental_expression(rule) || incremental_statement(rule) {
         return true;
     }
     matches!(
@@ -2408,11 +2428,6 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::TemplateLiteralType
                 | NodeRule::TemplateTypeSpan
                 | NodeRule::BindingName
-                | NodeRule::VariableDeclaration
-                | NodeRule::DeclarationList
-                | NodeRule::UsingDeclaration
-                | NodeRule::AwaitUsingDeclaration
-                | NodeRule::VariableStatement
                 | NodeRule::BindingElement
                 | NodeRule::BindingProperty
                 | NodeRule::ArrayBindingPattern
@@ -2432,7 +2447,6 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::Property
                 | NodeRule::Decorator
                 | NodeRule::DecoratorExpression
-                | NodeRule::Statement
         ) | Rule::Items(
             ItemsRule::ArrayElements
                 | ItemsRule::StatementList
