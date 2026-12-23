@@ -391,7 +391,7 @@ statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
-layout for all 30 ordinary statement kinds. [The generator](generate.mjs)
+layout for all 30 ordinary statement kinds and six expression kinds. [The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
 the visited members from `typescript.d.ts` with the compiler's type checker.
 This recovers order, single versus array, optionality and inherited
@@ -410,6 +410,30 @@ and recovers a single expression node with the specified endpoints.
 The alias in `import x = require("p")` requires an ordinary identifier.
 Swapping the two arms of `if` in the generated schema broke the proof,
 as did substituting an import clause for that identifier.
+
+[BinaryAgreement](specs/BinaryAgreement.antt) proves the compiler layouts
+recursively on the successful output of `parse_binary`. For a binary
+operator it requires expression operands separated by exactly one
+`BinaryOperatorToken`. For `as` and `satisfies` it requires an expression
+followed by a type. Moving the operator before its left operand in the
+generated layout failed verification. The checker’s operator predicate
+is equivalent to the compiler predicate on all kind numbers.
+
+[OperandAgreement](specs/OperandAgreement.antt) extends this proof through
+assignment, comma, conditional, yield and arrow expressions. The actual
+`parse_expr` and `parse_sequence` contracts require it on success given
+the cursor and forest invariant. It covers the order of the arrow's
+modifiers, type parameters, parameters, return type, arrow token and body.
+It reaches unary expressions through the existing grammar for their
+children. The independent compiler layouts stop there.
+
+The public [statement result](specs/StatementPath.antt) includes this
+recursive proof for every expression statement reached on a stated path.
+[NestedFields](specs/NestedFields.antt) also classifies statements inside
+retained blocks and switch clauses and identifies the encoded view for
+each retained binary parse. These latter facts use a path through the
+derivation and evidence that the final rows preserve the call's output.
+A rolled-back speculative attempt need not appear in the final tree.
 
 The schema describes the flattened children that appear in the dump.
 An absent array and an empty array both contribute zero rows. The
@@ -530,13 +554,25 @@ table. The statement and file tests can disagree for decorated functions.
 [AwaitPlan](specs/AwaitPlan.antt) proves that a module with a propagated
 use has a unique schedule. Each entry gives the end of the preceding
 statement and a bit for the next statement. [AwaitCursor](specs/AwaitCursor.antt)
-specifies when a second pass enables await syntax, including runs where
-the new statement crosses a boundary from the first tree. The implementation
-restarts from byte zero for a nonempty schedule. It retains the first
-result when the schedule is empty. [FileRules](specs/FileRules.antt)
-requires the first derivation and the selected schedule in the initial
-state of the final derivation. Ignoring the schedule in the implementation
-failed verification.
+specifies when the scheduled pass enables await syntax, including runs
+where the new statement crosses a boundary from the first tree.
+
+When the script fails, [FileChoice](specs/FileChoice.antt) permits a
+probe except after a depth error or an unterminated regular expression.
+The probe recognizes additional operand starts after `await`, including
+a slash or an exclamation mark. It can reach an export later in the file
+without enabling module context globally. A successful probe with no
+pending error can supply the schedule. The final pass restarts from byte
+zero when the schedule is nonempty. An empty schedule retains the original
+result unless the probe exhausted the depth budget.
+
+[FileRules.Route](specs/FileRules.antt) requires the script derivation,
+any required probe and the selected mode. [FileAgreement](specs/FileAgreement.antt)
+proves uniqueness. [FileReplay](specs/FileReplay.antt) proves stability
+across higher budgets for ordinary answers. Discarding an exhausted
+probe in the implementation failed the route proof. Removing exhaustion
+from the specification failed the replay proof. Declaration files skip
+the probe and the scheduled pass.
 
 ## Differential results
 
@@ -634,17 +670,23 @@ inside a speculative decorator survives only when the parser commits to
 that path. Replacing the enclosing context with the inner one in the
 specification broke both success and failure proofs.
 
-The last full verified run below is at `c423cbbd`. All 69 Rattle unit tests passed
+The last full verified run below is at `ec7d1454`. All 74 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,299 | 9,277 | 20,576/20,576 | 20,576/20,576 |
+| Fixtures and generated cases | 11,541 | 9,301 | 20,842/20,842 | 20,842/20,842 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 11,726 | 9,886 | 21,612/21,612 | 21,612/21,612 |
+| Total | 11,968 | 9,910 | 21,878/21,878 | 21,878/21,878 |
+
+The main set includes 266 module context cases. Run them with
+`node oracle.mjs tree module-await ../bazel-bin/typescript/tree`.
+The previous build matched 224 of the original 228. The verified build
+matched those 228 and 38 additional cases, including `await /x/;` and
+`await!x;` followed by an export, in both TS and TSX.
 
 The main set includes 35 path-sensitive cases. Run them with
 `node oracle.mjs tree file-modes ../bazel-bin/typescript/tree`.
@@ -2687,17 +2729,18 @@ TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. At `c423cbbd` all six raw scans and
+to compare six additional cases. At `ec7d1454` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
 expression in `await(p); export {};`.
 
-Run `node oracle.mjs tree module-await ../bazel-bin/typescript/tree`
-for 228 separate cases. All raw scans matched and 224 tree or first
-diagnostic comparisons matched. In both TS and TSX the first pass
-rejects `await /x/;` with 1109 at byte 9 and `await!x;` with 1005 at
-byte 6. With a subsequent `export {};`, TypeScript recovers far enough
-to recognize a module and accepts both. The script pass stops before
-that export here.
+Run `node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree`
+for four additional cases outside the table. At `ec7d1454` all four raw
+scans matched and all four tree or first diagnostic comparisons differed.
+For `await {}; export {};`, TypeScript returns the export twice with the
+same byte range 10..20. This parser emits one export. Duplicating the
+statement would violate the statement order theorem. For
+`await!x; import await from "m";`, TypeScript reports 1005 at byte 27.
+This parser accepts the import. Both differences occur in TS and TSX.
 
 Nested ambiguous conditionals can reparse the same suffix repeatedly.
 The termination proof gives no polynomial time bound.
@@ -2705,14 +2748,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `c423cbbd` matched 10 of 18, outside the table above.
+The verified build at `ec7d1454` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `c423cbbd` matched 23 of 30, including all
+The verified build at `ec7d1454` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2722,7 +2765,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `c423cbbd` matched 216 of 224 first diagnostics.
+The verified build at `ec7d1454` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -2806,10 +2849,10 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 309 functions marked total, each with a
-postcondition. All 126 tracked rules have grammar clauses, including
-`pass`, `preview` and `reparse`, which return a parser alongside a
-step. The inventory places 114 under composition and 12 under terminal. Every
+The current library has 311 functions marked total, each with a
+postcondition. All 128 tracked rules have grammar clauses, including
+`pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
+parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
 primary alternative now requires a terminal transition or the matching
 child derivations. These counts describe the form of the contracts.
 Uniqueness for file derivations follows from `FileProof.exact`.
@@ -3708,19 +3751,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.824 | 20.529 | 1.169 | 21.840 | 39.809 | 323.320 |
-| 2 | 8.714 | 20.348 | 1.157 | 21.396 | 38.494 | 298.744 |
+| 1 | 9.580 | 21.882 | 1.277 | 22.916 | 43.019 | 345.566 |
+| 2 | 9.352 | 21.378 | 1.263 | 22.584 | 40.460 | 326.426 |
 
-For `c423cbbd` the first run varied from 284.84 to 340.81 ms for
-TypeScript and 21.24 to 24.85 ms for Rattle checked parsing. The two
+For `ec7d1454` the first run varied from 315.37 to 494.37 ms for
+TypeScript and 21.93 to 29.90 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
-| tokens | `13bbdd6e7992864c0da601436fab19070e1ca68f63f05acab8dd2e21a87a4cc5` |
-| tree | `96de6660fb941c86e1ea2d3dd1831c918f28f7711ed27434202d7d4ddcc4233b` |
-| bench | `02f620e59b7fc461fa47868b9358a96b94ffa3cc507660c6d13301dcd38c9e39` |
+| tokens | `73dfa52647d82f44b2e5b9d5d33bb00bd6eb65e67b6819d9296cd6f15d17b4fd` |
+| tree | `4d997c0b19f18e0440296d679f7d144c42adf1b44017df1a4e36443b50c0d9a1` |
+| bench | `16aa7e232bc789b2888b89e78631215ba60d92e74a14beb4d5e80e93389d32e1` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
