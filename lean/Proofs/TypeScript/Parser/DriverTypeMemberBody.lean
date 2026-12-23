@@ -38,11 +38,14 @@ theorem Phase.bare {phase : Phase} {p : Plan} {v : Full.Node} {q : Nat} {tr : In
     (hit : phase.child p = .hit v q tr) :
     Full.bareMember v = true ∧ v.flags = Full.Flags.ofContext p.ctx := by
   cases phase with
-  | Accessor => exact Full.accessor_signature_bare (extra := Full.driverRules)
+  | Accessor =>
+    exact Full.accessor_signature_bare (extra := Full.driverRules)
       (src := p.source) (ctx := p.ctx) (d := p.q.depth.val) (pos := p.q.pos.val) hit
-  | Index => exact Full.index_signature_bare (extra := Full.driverRules)
+  | Index =>
+    exact Full.index_signature_bare (extra := Full.driverRules)
       (src := p.source) (ctx := p.ctx) (d := p.q.depth.val) (pos := p.q.pos.val) hit
-  | Named => exact Full.named_signature_bare (extra := Full.driverRules)
+  | Named =>
+    exact Full.named_signature_bare (extra := Full.driverRules)
       (src := p.source) (ctx := p.ctx) (d := p.q.depth.val) (pos := p.q.pos.val) hit
 
 theorem Phase.step (phase : Phase) (p : Plan) :
@@ -75,7 +78,7 @@ private theorem request_spec (p : Plan) (phase : Phase) (fuel : Nat)
     change dispatch.StagePost (NodeValue p.source) t r u (phase.child p) at post
     obtain ⟨more, reply⟩ := post
     have grow := h.ext.trans more
-    rw [resume, resume_signature, after_body]
+    simp only [resume, resume_signature, after_body]
     cases r with
     | Ok x =>
       obtain ⟨v, _, tr, hit, ⟨item, rfl, rfl, span, means⟩, seen⟩ := reply
@@ -112,7 +115,7 @@ private theorem request_spec (p : Plan) (phase : Phase) (fuel : Nat)
             simp only [h.front.1]
             apply WP.spec_bind (trace.Trace.rollback p.valid grow.2.1 grow.2.2.2)
             rintro log ⟨valid, _, tokens⟩
-            simp only [failed, WP.spec_ok]
+            erw [failed, Std.bind_ok, WP.spec_ok]
             apply Delivers.done
             exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
         all_goals rw [WP.spec_ok]; apply Delivers.done; refine ⟨grow, ?_⟩

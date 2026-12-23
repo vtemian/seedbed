@@ -86,7 +86,7 @@ theorem wrap_spec (p : Plan) (ext : full.Extends p.s t)
         (full.fullFlags p.q.context) items item.id = _
       refine Option.bind_eq_some_iff.mpr ⟨ms, ok, ?_⟩
       refine Option.bind_eq_some_iff.mpr ⟨v, child, ?_⟩
-      exact if_pos ⟨bare.1, by rw [p.context, full.fullFlags_project]; exact bare.2, span⟩
+      exact ite_eq_left ⟨bare.1, by rw [p.context, full.fullFlags_project]; exact bare.2, span⟩
     apply WP.spec_mono (publish_spec ext.2.1 p.wide decode span)
     rintro ⟨k, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨result, rfl, node⟩)⟩
     · exact Delivers.done ⟨ext.trans more, Or.inl size⟩

@@ -1,6 +1,8 @@
 import Proofs.TypeScript.Parser.DriverTypeMemberBody
 import Proofs.TypeScript.Parser.FullModifierList
 import Spec.TypeScript.Full.ImportTokenRun
+import Spec.TypeScript.Full.ModifierGroupBounds
+import Spec.TypeScript.Full.ModifierGroupRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.type_member
@@ -39,7 +41,8 @@ private theorem modifiers_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
       rw [WP.spec_ok]
       exact ok
     all_goals
-      simp only [failed, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact reply
