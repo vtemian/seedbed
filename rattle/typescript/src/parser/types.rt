@@ -25,6 +25,7 @@ ghost { use Rattle.seedbed_typescript.specs.UnionAgreement as union_fields };
 ghost { use Rattle.seedbed_typescript.specs.TypeResult as type_result };
 ghost { use Rattle.seedbed_typescript.specs.TemplateTypeAgreement as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.LiteralAgreement as literal_fields };
+ghost { use Rattle.seedbed_typescript.specs.MappedAgreement as mapped_fields };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
@@ -1254,6 +1255,7 @@ fn mapped_modifier(p: &mut Parser, kind: usize) -> Step
 #[total]
 fn mapped_parameter(p: &mut Parser) -> Step
     ensures derivation { links.MappedParameter p.old p.new result }
+    ensures compiler { result ≡ Ok tt → mapped_fields.Parameter 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

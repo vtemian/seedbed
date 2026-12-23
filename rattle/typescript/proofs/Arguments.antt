@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TemplateTypeAgreement 256 as templates
 use Rattle.seedbed_typescript.specs.LiteralAgreement 256 as literals
+use Rattle.seedbed_typescript.specs.MappedAgreement 256 as mapping
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.Links as links
@@ -164,6 +165,12 @@ pub parser-types-mapped_parameter-returns-clause-derivation :
 parser-types-mapped_parameter-returns-clause-derivation known =
     (rule.constraint {p = known.borrow-identifier_name.new} {q = known.borrow-expect.new}
         {x = known.borrow-parse_type.new} (grind) (grind) (grind) (grind), grind)
+
+pub parser-types-mapped_parameter-returns-clause-compiler :
+    needs.parser-types-mapped_parameter-returns-clause-compiler-goal
+parser-types-mapped_parameter-returns-clause-compiler known = λ _.
+    let d = parser-types-mapped_parameter-returns-clause-derivation known in
+    mapping.parameter d.0 (links.supply (links.MappedParameterCalls d.0) d.1)
 
 pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation :
     needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation-goal
