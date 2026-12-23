@@ -11,6 +11,8 @@ def available : Rule → Bool
   | .super_expression | .import_head | .identifier_or_keyword | .meta_property => true
   | .empty_statement | .semicolon_element | .rest_binding | .rest_parameter
   | .definite_assignment | .jsdoc_all_type | .assignment_operator => true
+  | .automatic_semicolon | .for_separator | .terminator
+  | .do_while_terminator | .type_member_terminator => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

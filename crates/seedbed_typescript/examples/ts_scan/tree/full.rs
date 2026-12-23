@@ -1,6 +1,8 @@
 use std::io;
 
-use seedbed_typescript::{Mode, NodeRule, ParseError, Rule, Span, TokenKind, full, scan_bigint};
+use seedbed_typescript::{
+    Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
+};
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
 
@@ -151,9 +153,25 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     ))
 }
 
-pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
-    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
-    let (rule, depth) = match name {
+fn terminator_json(value: full::Terminator) -> String {
+    match value {
+        full::Terminator::Written(Span { start, stop }) => {
+            format!(r#"["written",{start},{stop}]"#)
+        }
+        full::Terminator::Inserted(pos, why) => {
+            let reason = match why {
+                full::Insertion::Eof => "eof",
+                full::Insertion::CloseBrace => "closeBrace",
+                full::Insertion::LineBreak => "lineBreak",
+                full::Insertion::DoWhile => "doWhile",
+            };
+            format!(r#"["inserted",{pos},"{reason}"]"#)
+        }
+    }
+}
+
+fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
+    Ok(match name {
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -174,6 +192,21 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
         "meta_property" => (NodeRule::MetaProperty, 3),
         _ => return Err(io::Error::other("unknown full rule")),
+    })
+}
+
+pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
+    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
+    let (rule, depth) = match name {
+        "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
+        "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
+        "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
+        "do_while_terminator" => (Rule::Terminator(TerminatorRule::DoWhileTerminator), 3),
+        "type_member_terminator" => (Rule::Terminator(TerminatorRule::TypeMemberTerminator), 3),
+        _ => {
+            let (node, depth) = node_rule(name)?;
+            (Rule::Node(node), depth)
+        }
     };
     let (yield_context, await_context, ambient) = match scope {
         "ordinary" => (false, false, false),
@@ -194,7 +227,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         },
     };
     let mut state = full::Parser::empty(mode);
-    let mut row = match full::parse_rule(src, &mut state, request, Rule::Node(rule)) {
+    let mut row = match full::parse_rule(src, &mut state, request, rule) {
         Ok(full::Value::Node(parsed)) => {
             let node = state.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
             if node.span.start != parsed.span.start || node.span.stop != parsed.span.stop {
@@ -202,6 +235,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             }
             node_json(src, &state, node)?
         }
+        Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
         Err(full::StageError::Pending(_)) => return Err(io::Error::other("pending full rule")),
         Err(full::StageError::Parse(_)) => return Err(io::Error::other("failed full rule")),

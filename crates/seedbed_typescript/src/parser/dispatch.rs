@@ -11,7 +11,11 @@ use crate::parser::punctuation::{
     parse_assignment_operator, parse_definite_assignment, parse_empty_statement,
     parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
 };
-use crate::parser::rule::{NodeRule, Rule};
+use crate::parser::rule::{NodeRule, Rule, TerminatorRule};
+use crate::parser::terminator::{
+    Terminator, parse_automatic_semicolon, parse_do_while_terminator, parse_for_separator,
+    parse_terminator, parse_type_member_terminator,
+};
 
 pub enum StageError {
     Parse(ParseError),
@@ -20,11 +24,19 @@ pub enum StageError {
 
 pub enum Value {
     Node(Parsed),
+    Terminator(Terminator),
 }
 
 fn node_result(result: Result<Parsed, ParseError>) -> Result<Value, StageError> {
     match result {
         Ok(node) => Ok(Value::Node(node)),
+        Err(error) => Err(StageError::Parse(error)),
+    }
+}
+
+fn terminator_result(result: Result<Terminator, ParseError>) -> Result<Value, StageError> {
+    match result {
+        Ok(value) => Ok(Value::Terminator(value)),
         Err(error) => Err(StageError::Parse(error)),
     }
 }
@@ -89,12 +101,24 @@ pub fn parse_rule(
         Rule::Node(NodeRule::AssignmentOperator) => {
             node_result(parse_assignment_operator(src, state, request))
         }
-        Rule::Node(_)
-        | Rule::Items(_)
-        | Rule::Delimited(_)
-        | Rule::Terminator(_)
-        | Rule::Access(_)
-        | Rule::Chain(_) => unavailable(rule, request.depth),
+        Rule::Terminator(TerminatorRule::AutomaticSemicolon) => {
+            terminator_result(parse_automatic_semicolon(src, state, request))
+        }
+        Rule::Terminator(TerminatorRule::DoWhileTerminator) => {
+            terminator_result(parse_do_while_terminator(src, state, request))
+        }
+        Rule::Terminator(TerminatorRule::ForSeparator) => {
+            terminator_result(parse_for_separator(src, state, request))
+        }
+        Rule::Terminator(TerminatorRule::Terminator) => {
+            terminator_result(parse_terminator(src, state, request))
+        }
+        Rule::Terminator(TerminatorRule::TypeMemberTerminator) => {
+            terminator_result(parse_type_member_terminator(src, state, request))
+        }
+        Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
+            unavailable(rule, request.depth)
+        }
     }
 }
 
@@ -145,7 +169,7 @@ pub fn parse_negative(
 #[cfg(test)]
 mod tests {
     use super::{StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule};
-    use crate::full::{Context, Parser, Request};
+    use crate::full::{Context, Insertion, Parser, Request, Terminator};
     use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule};
     use crate::{Mode, ParseError, TerminatorRule};
 
@@ -191,13 +215,34 @@ mod tests {
     }
 
     #[test]
-    fn zero_depth_precedes_availability_for_every_result_kind() {
+    fn terminators_keep_their_result_kind_and_lookahead_restores_the_trace() {
+        let mut state = Parser::empty(Mode::Ts);
+        let rule = Rule::Terminator(TerminatorRule::Terminator);
+        assert!(matches!(
+            parse_rule(b";", &mut state, request(0), rule),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        assert!(matches!(
+            parse_rule(b"\nx", &mut state, request(2), rule),
+            Ok(Value::Terminator(Terminator::Inserted(
+                0,
+                Insertion::LineBreak
+            )))
+        ));
+        assert!(matches!(
+            parse_negative(b";", &mut state, request(1), rule),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn zero_depth_precedes_pending_for_unavailable_rules() {
         let mut state = Parser::empty(Mode::Ts);
         for rule in [
             Rule::Node(NodeRule::Expression),
             Rule::Items(ItemsRule::File),
             Rule::Delimited(DelimitedRule::Arguments),
-            Rule::Terminator(TerminatorRule::Terminator),
             Rule::Access(AccessRule::OptionalSuffix),
             Rule::Chain(ChainRule::OptionalChain),
         ] {
