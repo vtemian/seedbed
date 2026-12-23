@@ -17,8 +17,15 @@ def Gate.allow (gate : Gate) (k : TokenKind) : Bool :=
 private theorem accepts_spec (gate : Gate) (k : token.TokenKind) :
     accepts gate k = ok (gate.allow (specTokenKind k)) := by
   cases gate with
-  | Brace | End => cases k <;> rfl
-  | Handler caught => cases caught <;> cases k <;> rfl
+  | End => cases k <;> rfl
+  | Brace =>
+    simp only [accepts, Gate.allow, kind_eq]
+    congr 1
+  | Handler caught =>
+    cases caught
+    · simp only [accepts, Gate.allow, kind_eq, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+      congr 1
+    · rfl
 
 def Checked (pos : Nat) (ans : Initial.Reply Unit) :
     core.result.Result Unit error.ParseError → Prop
@@ -40,7 +47,8 @@ theorem check_spec (src : Slice U8) (t : full.Parser) (p : Usize) (gate : Gate)
   | Ok x =>
     simp only [specScan, accepts_spec, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl]
-    cases gate.allow (specTokenKind x.kind) <;> rw [WP.spec_ok] <;> rfl
+    cases gate.allow (specTokenKind x.kind) <;>
+      simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;> rfl
 
 theorem Ready.gate_spec (h : Ready src s t lead ctx first) (gate : Gate)
     (go : Result Step) (next : Nat → Initial.Reply Full.Node)
@@ -48,8 +56,8 @@ theorem Ready.gate_spec (h : Ready src s t lead ctx first) (gate : Gate)
     (do
       let r ← check src t lead.q.pos gate
       match r with
-      | .Err e => failed e
-      | .Ok _ => go) ⦃ k =>
+      | .Ok _ => go
+      | .Err e => failed e) ⦃ k =>
         Goal src s lead first (Initial.bindReply
           (Full.controlCheck (specSource src) ctx lead.q.pos.val gate.allow)
           (fun _ q => next q)) k t ⦄ := by
@@ -61,9 +69,10 @@ theorem Ready.gate_spec (h : Ready src s t lead ctx first) (gate : Gate)
     rw [he, Initial.bindReply_pure]
     exact cont
   | Err e =>
-    cases e <;> simp only [Checked] at he <;> try exact False.elim he
+    cases e <;> simp only [Checked] at he
     all_goals
-      rw [he, failed, WP.spec_ok]
+      simp only [he, failed]
+      erw [WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
 
 theorem Ready.required (h : Ready src s t lead ctx first) (kind : token.TokenKind)
@@ -75,8 +84,8 @@ theorem Ready.required (h : Ready src s t lead ctx first) (kind : token.TokenKin
     (do
       let (r, u) ← import_token.take src t lead.q.pos kind .Required
       match r with
-      | .Err e => do let k ← failed e; ok (k, u)
-      | .Ok span => go u span.stop) ⦃ k out =>
+      | .Ok span => go u span.stop
+      | .Err e => do let k ← failed e; ok (k, u)) ⦃ k out =>
       Goal src s lead first (Initial.bindReply
         (Full.typeCloseRequired (specSource src) ctx lead.q.pos.val (specTokenKind kind))
         (fun _ q => next q)) k out ⦄ := by

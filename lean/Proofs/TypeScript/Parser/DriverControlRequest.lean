@@ -12,7 +12,7 @@ def Phase.expr : Phase → Bool
   | .CaseTest | .SwitchTest => true
   | _ => false
 
-def Phase.ctx (phase : Phase) (ctx : Initial.Context) : Initial.Context :=
+def Phase.contextFor (phase : Phase) (ctx : Initial.Context) : Initial.Context :=
   if phase.expr then ctx.enter .allowIn else ctx
 
 def child (lead : Lead) (phase : Phase) : full.Request :=
@@ -23,7 +23,7 @@ def askStep (lead : Lead) (k : rule.NodeRule) (phase : Phase) : Step :=
 
 theorem ask_eq (lead : Lead) (k : rule.NodeRule) (phase : Phase) :
     ask lead k phase = ok (askStep lead k phase) := by
-  cases phase <;> rfl
+  cases phase <;> simp [ask, askStep, child, Phase.expr, Std.bind_ok]
 
 private def Rel (src : Source) (pos : Nat) (k : rule.NodeRule) (u : full.Parser)
     (x : dispatch.Value) (v : Full.Node) (stop : Nat) : Prop :=
@@ -33,13 +33,13 @@ private theorem child_spec (h : Ready src s t lead ctx first) (phase : Phase) (k
     (good : nodeLike k = true) :
     enter src t (child lead phase) (.Node k) ⦃ next u => Delivers src lead.q.depth.val
       (relatedPost (Rel (specSource src) lead.q.pos.val k) t
-        (nodeRun (specSource src) lead.q.depth.val k (phase.ctx ctx) lead.q.pos.val)) next u ⦄ := by
-  have hm : (phase.ctx ctx).mode = specMode t.mode := by
-    unfold Phase.ctx
+        (nodeRun (specSource src) lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)) next u ⦄ := by
+  have hm : (phase.contextFor ctx).mode = specMode t.mode := by
+    unfold Phase.contextFor
     split <;> exact h.mode
-  have hc : (child lead phase).context = full.project (phase.ctx ctx) := by
-    unfold child Phase.ctx
-    split <;> simp only [h.context] <;> rfl
+  have hc : (child lead phase).context = full.project (phase.contextFor ctx) := by
+    unfold child Phase.contextFor
+    split <;> simp only [h.context]; rfl
   have ih : Children src (child lead phase).depth.val := h.children
   by_cases plain : plainNode k = true
   · apply WP.spec_mono (ih.node (q := child lead phase) k plain hm hc h.ext.2.1)
@@ -76,12 +76,12 @@ theorem Ready.ask_spec (h : Ready src s t lead ctx first) (k : rule.NodeRule)
       accept src u (lead.moved item.stop) phase item.node ⦃ r out =>
         Goal src s lead (first.append tr) (next v item.stop.val) r out ⦄) :
     Goal src s lead first (Full.controlStep
-      (nodeRun (specSource src) lead.q.depth.val k (phase.ctx ctx) lead.q.pos.val)
+      (nodeRun (specSource src) lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)
       miss next) (askStep lead k phase) t := by
   apply Delivers.call (Nat.lt_succ_self _) (child_spec h phase k good)
   intro r u post
   obtain ⟨more, result⟩ := post
-  simp only [driver.resume, resume_statement, resume, Goal]
+  simp only [driver.resume, resume_statement, resume]
   cases r with
   | Err e =>
     cases e with
