@@ -117,3 +117,28 @@ def attach(target, paths, signature):
         facts = evidence(module, child, node)
         paths(target, f"parser/{module}", name, header, "DisplayRules", name, "display_" + name,
               tuple(k for k in facts if k), ARGUMENTS, recursive=True, evidence=facts, label="display")
+
+
+def choices(target, paths, signature, choice):
+    def attempt(child, fallback):
+        label = "edge" if child == "parse_group" else "display"
+        return choice(child, fallback, f"known.{child}-found.ensures.{label}")
+
+    for name, result, children in (
+        ("atom_parenthesized", "Parens", ("parse_tuple", "parse_group", "parse_genexp")),
+        ("atom_bracketed", "Brackets", ("parse_list", "parse_listcomp")),
+        ("parse_sequence_pattern", "Sequence", ("bracket_sequence", "parenthesized_sequence")),
+    ):
+        if result == "Sequence":
+            module, header = "pattern", signature(name)
+            order = native_choices.ordered(children, attempt, "known.parenthesized_sequence.ensures.display")
+            facts = native_choices.descending(order)
+        else:
+            module, header = "expression", native_atoms.signature(name)
+            fallback = f"(λ ready. (known.{children[-1]}.ensures.opening ready).0)"
+            order = native_choices.ordered(children, attempt, fallback)
+            facts = {"-then-not-at": "(inr (grind default_tactic))"}
+            for path, term in order.items():
+                facts[path] = f"(inl (grind default_tactic, {term}))"
+        paths(target, f"parser/{module}", name, header, "DisplayChoice", result, "choose_" + result.lower(),
+              tuple(k for k in facts if k), ARGUMENTS, recursive=True, label="display", evidence=facts)

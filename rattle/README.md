@@ -1013,8 +1013,15 @@ agree with the extracted action.
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the
 other three helpers returns a miss without changing the state when
-its opening delimiter is absent. Calls with a matching delimiter
-still need proofs of the enclosed rules.
+its opening delimiter is absent.
+
+`linked/DisplayChoice.antt` follows a matching parenthesis or square
+bracket through `parse_atom` and the first primary round. The tuple
+rule precedes a group, and a list precedes a list comprehension.
+Only a miss requires the next alternative at the updated state.
+The generator and list comprehension fallbacks still require the
+opening condition below. A matching brace remains outside this
+atom contract. Sequence patterns try brackets before parentheses.
 
 `linked/Opening.antt` and the generated `OpenRules` compare the
 nine enclosed expression rules and the grouped pattern directly

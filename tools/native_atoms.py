@@ -60,7 +60,7 @@ def guards(target, paths, args):
         link(name, result, result.lower() + "_model", cases)
 
 
-def atom(target, paths, header, args, choice):
+def atom(target, paths, header, args, choice, *, display=False):
     def token(n, rest):
         suffix = f"-{n}" if n > 1 else ""
         at = f"known.at{suffix}.ensures"
@@ -88,6 +88,9 @@ def atom(target, paths, header, args, choice):
             needed = f"(grind only (ready.{n}, {frames}))"
         child = children[n]
         proof = f"known.{child}-found.ensures.gate {needed}"
+        if display and n in (1, 2):
+            mid = f"known.borrow-{children[n - 1]}.new"
+            proof = f"known.{child}-found.ensures.display (ready.{n} {mid} (grind only ({frames})))"
         suffix = f"-{n + 1}" if n else ""
         hit = ("-found" if n == 1 else f"-found-{n}") if n else ""
         cases = choice(child, "", proof)
@@ -108,5 +111,6 @@ def atom(target, paths, header, args, choice):
         facts[key] = f"""(λ ok. (grind default_tactic, λ _.
         let ready = ok known.in_ok-budget.field-0 (grind default_tactic) in
         (known.in_ok-budget.field-0, grind default_tactic, {term})))"""
-    paths(target, "parser/expression", "parse_atom", header("parse_atom"), "Atom", "Atom", "parse_atom_model",
-          tuple(k for k in facts if k), args, recursive=True, evidence=facts, label="atom")
+    module, proof, label = ("DisplayChoice", "display_atom", "display") if display else ("Atom", "parse_atom_model", "atom")
+    paths(target, "parser/expression", "parse_atom", header("parse_atom"), module, "Atom", proof,
+          tuple(k for k in facts if k), args, recursive=True, evidence=facts, label=label)

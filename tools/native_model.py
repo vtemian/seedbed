@@ -678,16 +678,17 @@ def primary_entry(target):
           evidence=depth_evidence("left_recursive", pair))
 
 
-def atoms(target):
-    native_atoms.atom(target, paths, pattern_signature, MEMO_ARGS[:-1], choice_evidence)
+def atoms(target, *, display=False):
+    native_atoms.atom(target, paths, pattern_signature, MEMO_ARGS[:-1], choice_evidence, display=display)
     header = memo_signature("first_round")
     block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"(Memoized::\w+(?:\s*\|\s*Memoized::\w+)*) =>", block)
     if len(arms) != 3 or arms[0] != "Memoized::Primary":
         raise ValueError("unexpected first round dispatch")
-    child = dispatch_proof(arms, "Primary", "parse_atom", "atom")
-    paths(target, "parser", "first_round", header, "Atom", "Round", "atom_round", (), MEMO_ARGS,
-          recursive=True, label="atom", evidence=f"({child})")
+    module, proof, label = ("DisplayChoice", "display_round", "display") if display else ("Atom", "atom_round", "atom")
+    child = dispatch_proof(arms, "Primary", "parse_atom", label)
+    paths(target, "parser", "first_round", header, module, "Round", proof, (), MEMO_ARGS,
+          recursive=True, label=label, evidence=f"({child})")
 
 
 def dotted_names(target):
@@ -4145,7 +4146,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
-               "PassStatements", "PassFile", "BatchFile", "Display", "PassTree", "PassParse", "BatchParse", "BatchChecked",
+               "PassStatements", "PassFile", "BatchFile", "Display", "DisplayChoice", "PassTree", "PassParse", "BatchParse", "BatchChecked",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
@@ -4308,6 +4309,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_edges.attach(target, draft, paths, pattern_signature, child_call)
     native_opening.attach(target, paths, pattern_signature)
     native_displays.attach(target, paths, pattern_signature)
+    native_displays.choices(target, paths, pattern_signature, choice_evidence)
+    atoms(target, display=True)
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)

@@ -440,6 +440,30 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.atom_strings-found.ensures.gate ready.0", proof)
         self.assertIn("way.parse_atom.ensures.atom", proof)
 
+    def test_display_choices_reach_atom_and_primary_and_retry_patterns_on_a_miss(self):
+        names = ("parser", "parser/expression", "parser/pattern")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.native_displays.choices(self.root, native_model.paths, native_model.pattern_signature,
+                                             native_model.choice_evidence)
+        native_model.atoms(self.root, display=True)
+        for name in names:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count(" = display_atom "), 17)
+        self.assertIn("way.parse_atom.ensures.display", proof)
+        self.assertIn("known.atom_parenthesized-found.ensures.display (ready.1", proof)
+        self.assertIn("known.atom_bracketed-found.ensures.display (ready.2", proof)
+        self.assertIn("known.atom_braced-found.ensures.gate", proof)
+        for name in ("parse_genexp", "parse_listcomp"):
+            self.assertEqual(proof.count(f"known.{name}.ensures.opening"), 1)
+        self.assertEqual(proof.count("known.parse_group-found.ensures.edge"), 3)
+        self.assertEqual(proof.count("known.parenthesized_sequence.ensures.display"), 1)
+
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
         for file in files:
