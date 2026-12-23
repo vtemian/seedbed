@@ -19,6 +19,7 @@ mod block;
 mod block_tests;
 mod branch;
 mod callable;
+mod case_list;
 mod chain;
 mod comma;
 mod compound;
@@ -28,6 +29,9 @@ mod conditional_type;
 mod constructor;
 #[cfg(test)]
 mod container_cursor_tests;
+mod control;
+#[cfg(test)]
+mod control_tests;
 mod cursor;
 #[cfg(test)]
 mod cursor_tests;
@@ -100,6 +104,7 @@ mod signature_tests;
 #[cfg(test)]
 mod statement_tests;
 mod statements;
+mod switch;
 mod template;
 mod this_parameter;
 mod tuple;
@@ -265,6 +270,9 @@ enum StatementFrame {
     For(branch::Lead, for_loop::Phase),
     Block(block::Head),
     List(list::Head),
+    Control(control::Lead, control::Phase),
+    Clause(control::Lead, Option<NodeId>),
+    CaseList(list::Head, bool),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -653,6 +661,14 @@ fn enter_statements(
         Rule::Node(NodeRule::Declaration) => declaration_ahead::declaration(src, state.mode, inner),
         Rule::Node(NodeRule::Block) => block::start(src, state, inner),
         Rule::Items(ItemsRule::StatementList) => statements::start(state, inner),
+        Rule::Node(NodeRule::CaseClause) => control::start(src, state, inner, control::Entry::Case),
+        Rule::Node(NodeRule::DefaultClause) => {
+            control::start(src, state, inner, control::Entry::Default)
+        }
+        Rule::Node(NodeRule::CaseBlock) => case_list::start(src, state, inner),
+        Rule::Node(NodeRule::SwitchStatement) => {
+            control::start(src, state, inner, control::Entry::Switch)
+        }
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -999,6 +1015,11 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
         StatementFrame::For(lead, phase) => for_loop::resume(src, state, lead, phase, reply),
         StatementFrame::Block(head) => block::after_list(src, state, head, reply),
         StatementFrame::List(head) => statements::after_item(state, head, reply),
+        StatementFrame::Control(lead, phase) => control::resume(src, state, lead, phase, reply),
+        StatementFrame::Clause(lead, test) => switch::after_list(src, state, lead, test, reply),
+        StatementFrame::CaseList(head, fallback) => {
+            case_list::after_item(src, state, head, fallback, reply)
+        }
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
