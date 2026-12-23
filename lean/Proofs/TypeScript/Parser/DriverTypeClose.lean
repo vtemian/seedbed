@@ -11,7 +11,7 @@ def Rel (src : Source) (pos : Nat) (_ : full.Parser) (stop : Usize) (right : Tok
     (q : Nat) : Prop :=
   right.span.stop = stop.val ∧ q = stop.val ∧ pos ≤ stop.val ∧ stop.val ≤ src.length
 
-private theorem required_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
+theorem required_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
     (kind : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) :
     required src s pos kind ⦃ r out => full.Post (Rel (specSource src) pos.val) s r out
