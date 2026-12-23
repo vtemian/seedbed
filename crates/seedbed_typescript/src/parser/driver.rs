@@ -47,6 +47,7 @@ mod predicate;
 mod returns;
 mod template;
 mod this_parameter;
+mod tuple;
 mod type_ahead;
 mod type_close;
 mod type_group;
@@ -114,6 +115,8 @@ enum Next {
 }
 
 enum TypeFrame {
+    TupleOptional,
+    TupleOperand(tuple::Head),
     ImportPlain(Request),
     ImportOf(usize, usize, Context),
     ImportOperand(import_body::Lead),
@@ -462,6 +465,8 @@ fn enter_secondary(
             inner,
             Frame::Retry(inner, Next::TupleElement),
         ),
+        Rule::Node(NodeRule::OptionalType) => tuple::optional(inner),
+        Rule::Node(NodeRule::RestType) => tuple::rest(src, state, inner),
         Rule::Node(NodeRule::TemplateExpression) => {
             template::start(src, state, inner, Flavor::Ordinary)
         }
@@ -659,6 +664,8 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::TupleOptional => tuple::after_optional(src, state, reply),
+        TypeFrame::TupleOperand(head) => tuple::after_operand(state, head, reply),
         TypeFrame::ImportPlain(q) => import_type::after_plain(src, state, q, reply),
         TypeFrame::ImportOf(saved, start, context) => {
             import_type::after_of(state, saved, start, context, reply)
@@ -1029,7 +1036,6 @@ mod tests {
             (NodeRule::AutoAccessor, NodeRule::PropertyDeclaration),
             (NodeRule::IterationStatement, NodeRule::WhileStatement),
             (NodeRule::ModuleDeclaration, NodeRule::NamespaceBody),
-            (NodeRule::TupleElementType, NodeRule::RestType),
         ] {
             let rule = Rule::Node(owner);
             let mut state = Parser::empty(Mode::Tsx);
