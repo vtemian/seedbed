@@ -1,5 +1,9 @@
 import Proofs.TypeScript.Parser.Rule
 import Proofs.TypeScript.Parser.FullNames
+import Proofs.TypeScript.Parser.FullLeaves
+import Proofs.TypeScript.Parser.FullLiteral
+import Proofs.TypeScript.Parser.FullHeads
+import Proofs.TypeScript.Parser.FullMeta
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -67,6 +71,14 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .property_identifier => liftNode (primary.parse_property_identifier src s q)
   | .label_identifier => liftNode (primary.parse_label_identifier src s q)
   | .identifier_reference => liftNode (primary.parse_identifier_reference src s q)
+  | .this_expression => liftNode (primary.parse_this_expression src s q)
+  | .super_keyword => liftNode (primary.parse_super_keyword src s q)
+  | .private_name => liftNode (primary.parse_private_name src s q)
+  | .literal => liftNode (primary.parse_literal src s q)
+  | .super_expression => liftNode (keyword_head.parse_super_expression src s q)
+  | .import_head => liftNode (keyword_head.parse_import_head src s q)
+  | .identifier_or_keyword => liftNode (keyword_head.parse_identifier_or_keyword src s q)
+  | .meta_property => liftNode (keyword_head.parse_meta_property src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -76,7 +88,9 @@ private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Reque
 
 private theorem active (r : Rule) (h : Full.available r = true) :
     r = .binding_identifier ∨ r = .property_identifier ∨ r = .label_identifier ∨
-      r = .identifier_reference := by
+      r = .identifier_reference ∨ r = .this_expression ∨ r = .super_keyword ∨
+      r = .private_name ∨ r = .literal ∨ r = .super_expression ∨ r = .import_head ∨
+      r = .identifier_or_keyword ∨ r = .meta_property := by
   unfold Full.available at h
   split at h <;> simp_all
 
@@ -88,11 +102,19 @@ theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d
   rw [parse_rule_eq]
   by_cases ha : Full.available (rule.decode d) = true
   · rw [ite_eq_left ha, Full.run_stage_available _ _ _ ha]
-    rcases active _ ha with eq | eq | eq | eq <;> rw [eq]
+    rcases active _ ha with eq | eq | eq | eq | eq | eq | eq | eq | eq | eq | eq | eq <;> rw [eq]
     · exact liftNode_spec (primary.parse_binding_identifier_spec src s q ctx hm hc h h32)
     · exact liftNode_spec (primary.parse_property_identifier_spec src s q ctx hm hc h h32)
     · exact liftNode_spec (primary.parse_label_identifier_spec src s q ctx hm hc h h32)
     · exact liftNode_spec (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_this_expression_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_super_keyword_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_private_name_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (primary.parse_literal_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (keyword_head.parse_super_expression_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (keyword_head.parse_import_head_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (keyword_head.parse_identifier_or_keyword_spec src s q ctx hm hc h h32)
+    · exact liftNode_spec (keyword_head.parse_meta_property_spec src s q ctx hm hc h h32)
   · rw [ite_eq_right ha]
     exact deferred_spec (specSource src) s q d ctx h ha
 
