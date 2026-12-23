@@ -1651,6 +1651,16 @@ miss. A hit or error skips the rest. The proof checks the full
 sequence against the extracted `compare_op_body`, including the
 fallback from `is not` to `is`.
 
+`linked/BuildNode.antt` compares a child call followed by a single
+node allocation. The child starts after the optional prefix, and
+the parent range starts at the original position. The generated
+proofs cover `awaited`, `starred`, `parse_starred_expression`,
+`expression_statement` and `parse_yield_stmt` under the child rules'
+current cache or depth conditions. A missing prefix, a failed child
+or a child error skips allocation. `await_primary_raw` and
+`star_expression_raw` retry their second alternative in the state
+returned by a miss. `parse_await_primary` checks depth first.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

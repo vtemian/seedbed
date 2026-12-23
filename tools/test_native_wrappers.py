@@ -2,6 +2,7 @@ import unittest
 
 import native_comparisons as comparisons
 import native_model
+import native_nodes as nodes
 import native_wrappers as wrappers
 
 
@@ -53,6 +54,22 @@ class WrapperCalls(unittest.TestCase):
         self.assertIn("known.borrow-parse_isnot_bitwise_or.new", evidence[""])
         self.assertIn("known.parse_is_bitwise_or.ensures.model", evidence[""])
         self.assertNotIn("known.parse_is_bitwise_or.", evidence["-in-Some-9"])
+
+    def test_node_builders_only_finish_after_a_successful_child(self):
+        bounds = wrappers.limits(wrappers.bodies(native_model.link.RATTLE))
+        for name, (_, child, _, token) in nodes.NODES.items():
+            facts = nodes.evidence(name, bounds, native_model.child_call, native_model.choice_evidence)
+            self.assertEqual("-in_err-budget" in facts, name.startswith("parse_"))
+            self.assertEqual("-then-not-at" in facts, token is not None)
+            for key, proof in facts.items():
+                self.assertEqual("known.finish.ensures.model" in proof, key == "")
+                called = key in {"-in_err-found", "-else-found", ""}
+                self.assertEqual(f"known.{child}-found.ensures" in proof, called)
+                self.assertEqual(".ensures.lookup" in proof, called and token is not None)
+        facts = nodes.evidence("star_expression_raw", bounds, native_model.child_call, native_model.choice_evidence)
+        self.assertIn("known.starred-found.ensures.built", facts[""])
+        self.assertNotIn("known.parse_expression.", facts["-in-Some"])
+        self.assertIn("known.parse_expression.ensures.lookup", facts[""])
 
     def test_children_need_a_unique_definition_or_local_match(self):
         index = {"lambda.star_parameters": (), "parameter.star_parameters": ()}
