@@ -784,6 +784,12 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function containerFields(visit = ts.forEachChild) {
+  const k = ts.SyntaxKind
+  const kinds = new Set([k.ModuleBlock, k.CaseBlock, k.CaseClause, k.DefaultClause, k.CatchClause, k.SourceFile])
+  return nodeFields(kind => kinds.has(kind), visit)
+}
+
 export function bindingFields(visit = ts.forEachChild) {
   const k = ts.SyntaxKind
   const kinds = new Set([k.ComputedPropertyName, k.TypeParameter, k.Parameter, k.Decorator, k.ObjectBindingPattern,
@@ -828,6 +834,7 @@ function nodeFields(include, visit) {
         !include(kind)) continue
     const type = checker.getTypeAtLocation(declaration)
     const property = key => type.getProperty(key)?.valueDeclaration
+    if (name === 'SourceFile' && property('kind')?.parent !== declaration) continue
     if (layouts.has(kind) || property('kind')?.type.getText() !== 'SyntaxKind.' + name) {
       throw Error('Unexpected syntax interface ' + name)
     }

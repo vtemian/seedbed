@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, compilerRules, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, compilerRules, containerFields, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -572,6 +572,26 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('file and control containers preserve compiler child order and cardinality', () => {
+  const layouts = containerFields()
+  assert.deepEqual([...layouts.keys()], [269, 270, 297, 298, 300, 308])
+  const fields = kind => layouts.get(kind).fields.map(({ key, optional, type, array }) =>
+    key + (optional ? '?' : '') + ' ' + type + (array ? '[]' : ''))
+  assert.deepEqual(fields(269), ['statements Statement[]'])
+  assert.deepEqual(fields(270), ['clauses CaseOrDefaultClause[]'])
+  assert.deepEqual(fields(297), ['expression Expression', 'statements Statement[]'])
+  assert.deepEqual(fields(298), ['statements Statement[]'])
+  assert.deepEqual(fields(300), ['variableDeclaration? VariableDeclaration', 'block Block'])
+  assert.deepEqual(fields(308), ['statements Statement[]', 'endOfFileToken Token<SyntaxKind.EndOfFileToken>'])
+  assert.throws(() => containerFields((node, one, many) => {
+    if (ts.isSourceFile(node)) return many(node.endOfFileToken)
+    ts.forEachChild(node, one, many)
+  }), /Unexpected cardinality of SourceFile.endOfFileToken/)
+  assert.throws(() => containerFields((node, one, many) => {
+    if (!ts.isCaseClause(node)) ts.forEachChild(node, one, many)
+  }), /Missing visits for CaseClause/)
 })
 
 test('binding layouts use visitor order including rest before the renamed property', () => {
