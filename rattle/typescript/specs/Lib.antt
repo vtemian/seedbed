@@ -564,6 +564,7 @@ pub mod ExportFields
 pub mod EntityFields
 pub mod ImportClauseFields
 pub mod ImportFields
+pub mod ModulePath
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

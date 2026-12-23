@@ -270,6 +270,22 @@ test, a question mark, a true arm, a colon and a false arm. Swapping the
 arms failed verification. Arrows carry their signature and either an
 expression or a braced statement list.
 
+[SequenceFields](specs/SequenceFields.antt) groups comma expressions
+to the left. [SourceFields](specs/SourceFields.antt) uses these trees
+for expression-valued module specifiers. It recovers attribute keys,
+assignment expressions, separators and braces for `with` and `assert` lists.
+[SpecifierFields](specs/SpecifierFields.antt) checks named imports and
+exports, including the optional name before `as`.
+[EntityFields](specs/EntityFields.antt) recovers nested qualified names.
+It distinguishes the last name's end from a dot consumed before `<`.
+
+[ModulePath](specs/ModulePath.antt) connects both entry paths for
+imports and the declaration path for exports to the statement proofs.
+[ImportFields](specs/ImportFields.antt) separates ordinary imports with
+an optional clause from aliases with a qualified name or an external
+module reference. [ExportFields](specs/ExportFields.antt) distinguishes
+namespace names, assignment operands, local lists and re-exports.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

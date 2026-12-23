@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ModulePath (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use import-statement, export-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.ModifierFields cap use empty, derive as modifiers
+from Rattle.seedbed_typescript.specs.ModifierRules cap use flags
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Import, Export
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, Form, assignment, global, exports, renamed, imports
+use Rattle.seedbed_typescript.specs.ImportFields cap as loading
+use Rattle.seedbed_typescript.specs.ExportFields cap as publishing
+
+incoming : {a p b : Parser} {f : Flags} {k : ℕ} → Form a p b f k → Import k →
+    Run (import-statement (mark a) p b (Ok tt))
+incoming d (inl h) = elim (rw h at d) [ | renamed call ↦ call ]
+incoming d (inr h) = elim (rw h at d) [ | imports call ↦ call ]
+
+outgoing : {a p b : Parser} {f : Flags} {k : ℕ} → Form a p b f k → Export k →
+    Run (export-statement (mark a) p b (Ok tt))
+outgoing d (inl h) = elim (rw h at d) [ | global call ↦ call ]
+outgoing d (inr (inl h)) = elim (rw h at d) [ | assignment call ↦ call ]
+outgoing d (inr (inr h)) = elim (rw h at d) [ | exports call ↦ call ]
+
+abbrev pub Source : Parser → Parser → ℕ → Type 0
+Source a b k = Run (import-statement (mark a) a b (Ok tt)) ⊎ Origin a b k
+
+pub load : (a b : Parser) (k : ℕ) → Source a b k → Import k → Ready a →
+    (l : ℕ) × (v : View) × loading.Shape a.source.now l b.end v × Builds a b l v
+load a b _ (inl call) _ cur =
+    loading.derive call refl a (flags false false false false) nil refl empty (grind only (vacant a.nodes)) cur
+load a b _ (inr (p, f, scan, d)) hit cur =
+    let pre = modifiers scan cur.1 in
+    let move = run scan in
+    let v = loading.derive (incoming d hit) refl a f pre.0 refl pre.1 pre.2 (advance a p cur move) in
+    (v.0, v.1, grind only ((move.1 cur.0).3, v.2), v.3)
+
+pub publish : (a b : Parser) (k : ℕ) → Origin a b k → Export k → Ready a →
+    (l : ℕ) × (v : View) × publishing.Shape a.source.now l b.end v × Builds a b l v
+publish a b _ (p, f, scan, d) hit cur =
+    let pre = modifiers scan cur.1 in
+    let move = run scan in
+    let v = publishing.derive (outgoing d hit) a f pre.0 refl pre.1 pre.2 (advance a p cur move) in
+    (v.0, v.1, grind only ((move.1 cur.0).3, v.2), v.3)
