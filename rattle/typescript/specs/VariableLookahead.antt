@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, cond, eqb, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Skip
+from Rattle.seedbed_typescript.specs.RawDriver use look, safe
+from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, Binding, Variables, lexical, ordinary, absent, resource
+from Rattle.seedbed_typescript.specs.Movement use nth
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub BindingStart : Bool → List ℕ → ℕ → Type 0
+BindingStart plain s i =
+    let t = look s i in
+    let special = plain ≡ true × t.0.kind ≡ 165 in
+    (special × ts.AfterOf (look s t.0.end).0.kind) ⊎ (¬ special × ts.Resource t.0.kind t.1)
+
+unfoldable pub Starts : Bool → Parser → Type 0
+Starts loop a =
+    let k = a.token.kind in
+    let s = a.source.now in
+    let t = look s a.token.end in
+    (k ≡ 115) ⊎ (k ≡ 87) ⊎ (k ≡ 121 × ((loop ≡ true) ⊎ ts.LetBinding t.0.kind)) ⊎
+    (ts.Using k × BindingStart loop s a.token.end) ⊎
+    (ts.AwaitUsing k × ts.Using t.0.kind × BindingStart false s t.0.end)
+
+pub first : {a : Parser} {k : ℕ} → Nth a 1 k → (look a.source.now a.token.end).0.kind ≡ k
+first {a} d =
+    let t = look a.source.now a.token.end in
+    nth {p = a} (t.0, next here t.2, refl) d
+
+following : {s : List ℕ} {a b : Token} {line : Bool} → Following s a b line →
+    let t = look s a.end in
+    t.0.kind ≡ b.kind × t.0.end ≡ b.end × t.1 ≡ line
+following {s} {a} (scanned d _) = grind only ((look s a.end).3 _ _ d)
+following {s} {a} (octal d _ _ _ eq) = grind only ((look s a.end).3 _ _ d, eq)
+
+binding : {loop : Bool} {a p : Parser} {answer : Bool} → Skip a p → Binding loop p answer →
+    ((answer ≡ true) ↔ BindingStart loop a.source.now a.token.end)
+binding {loop} {a} {p} step d =
+    let t = look a.source.now a.token.end in
+    let eq = following step.0.1 in
+    let bound = (safe t.2).0 in
+    let mode : (p.token.kind ≡ 165 × loop ≡ true) ⊎ ¬ (p.token.kind ≡ 165 × loop ≡ true) = grind in
+    elim mode [
+      | inl h ↦
+          let after = d.0 h in
+          grind only (eq, h, first {a = p} after.1, after.2, step.1)
+      | inr h ↦ grind only (eq, h, bound, d.1 h)
+    ]
+
+pub result : {loop : Bool} {a : Parser} {answer : Bool} → Variables loop a answer →
+    ((answer ≡ true) ↔ Starts loop a)
+unfolding Starts
+result {a = a} (lexical k n d) =
+    grind only (k, first {a = a} n, d, (safe (look a.source.now a.token.end).2).0)
+result (ordinary x y z d) = grind only (x, y, z, d)
+result (absent (inl h) missing d) = grind only (h.0, following h.1.0.1, missing, d)
+result (absent (inr h) missing _) = absurd (grind only (h, missing))
+result {loop} {a} (resource {q} {p} (inl h) k step d) =
+    let test = binding {loop = cond (eqb a.token.kind 135) false loop} {a = q} {p = p}
+        step d in
+    grind only (h.0, following h.1.0.1, h.1.1, k, test)
+result {loop} {a} (resource {q} {p} (inr h) _ step d) =
+    let test = binding {loop = cond (eqb a.token.kind 135) false loop} {a = q} {p = p}
+        step d in
+    grind only (h, test)
