@@ -73,9 +73,6 @@ attribute_check.value_only
 attribute_entry.name
 attribute_entry.string
 auto_accessor.accessor
-automatic_semicolon.close_brace
-automatic_semicolon.eof
-automatic_semicolon.line_break
 await_check.context
 await_check.script
 await_check.static
@@ -156,8 +153,6 @@ default_clause.default
 directives.directive_statement
 directives.non_simple_parameter
 do_statement.loop
-do_while_terminator.ordinary
-do_while_terminator.same_line
 element_access.brackets
 entity_name.head
 entity_name.qualified
@@ -203,7 +198,6 @@ finally_clause.finally
 for_binding.declaration
 for_init.binding
 for_init.expression
-for_separator.explicit
 for_statement.classic
 for_statement.head
 for_statement.in
@@ -806,8 +800,6 @@ template_span.tail
 template_type_span.middle
 template_type_span.tail
 template_type_span.type
-terminator.automatic
-terminator.explicit
 this_parameter.this
 this_type.this
 throw.line_break
@@ -849,8 +841,6 @@ type_member.modifiers
 type_member.named
 type_member.signature
 type_member_list.list
-type_member_terminator.comma
-type_member_terminator.semicolon
 type_operator.infer
 type_operator.keyof
 type_operator.postfix

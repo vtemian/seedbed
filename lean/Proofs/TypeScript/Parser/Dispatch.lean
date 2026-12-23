@@ -6,6 +6,9 @@ import Proofs.TypeScript.Parser.FullHeads
 import Proofs.TypeScript.Parser.FullMeta
 import Proofs.TypeScript.Parser.FullPunctuation
 import Proofs.TypeScript.Parser.FullAssignmentOp
+import Proofs.TypeScript.Parser.FullAutomatic
+import Proofs.TypeScript.Parser.FullTerminator
+import Proofs.TypeScript.Parser.FullTermSites
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -24,29 +27,55 @@ def StagePost {A B : Type} (rel : full.Parser → A → B → Nat → Prop) (s :
 def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (stop : Nat) : Prop :=
   match v with
   | .Node p => ∃ n : Full.Node, HEq x n ∧ full.NodeRel src out p n stop
+  | .Terminator p => ∃ t : Initial.Terminator, HEq x t ∧ terminator.TermRel out p t stop
 
-private abbrev NodeResult := Result (core.result.Result full.Parsed error.ParseError × full.Parser)
+private abbrev ParsedResult (A : Type) := core.result.Result A error.ParseError
 private abbrev StageResult := Result (core.result.Result Value StageError × full.Parser)
 
-private def liftNode (m : NodeResult) : StageResult := do
+private def liftResult {A : Type}
+    (wrap : ParsedResult A → Result (core.result.Result Value StageError))
+    (m : Result (ParsedResult A × full.Parser)) : StageResult := do
   let (r, out) ← m
-  let v ← node_result r
+  let v ← wrap r
   ok (v, out)
 
-private theorem liftNode_spec {src : Source} {s : full.Parser} {m : NodeResult}
-    {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.NodePost src s r out answer ⦄) :
-    liftNode m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ := by
-  unfold liftNode
+private theorem liftResult_spec {A B : Type} {src : Source} {s : full.Parser}
+    {rel : full.Parser → A → B → Nat → Prop} {answer : Initial.Reply B}
+    {wrap : ParsedResult A → Result (core.result.Result Value StageError)}
+    {m : Result (ParsedResult A × full.Parser)}
+    (tag : A → Value) (success : ∀ a, wrap (.Ok a) = ok (.Ok (tag a)))
+    (failure : ∀ e, wrap (.Err e) = ok (.Err (.Parse e)))
+    (embed : ∀ t a b stop, rel t a b stop → ValueRel src t (tag a) b stop)
+    (h : m ⦃ r out => full.Post rel s r out answer ⦄) :
+    liftResult wrap m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ := by
+  unfold liftResult
   apply WP.spec_bind h
   rintro ⟨r, out⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
-    simp [node_result]
+    simp only [failure, Std.bind_ok, WP.spec_ok]
     exact ⟨ext, post⟩
   | Ok p =>
-    simp [node_result]
-    obtain ⟨n, stop, tr, hit, rel, tokens⟩ := post
-    exact ⟨ext, n, stop, tr, hit, ⟨n, HEq.rfl, rel⟩, tokens⟩
+    simp only [success, Std.bind_ok, WP.spec_ok]
+    obtain ⟨n, stop, tr, hit, relation, tokens⟩ := post
+    exact ⟨ext, n, stop, tr, hit, embed out p n stop relation, tokens⟩
+
+private abbrev liftNode := liftResult node_result
+private abbrev liftTerminator := liftResult terminator_result
+
+private theorem liftNode_spec {src : Source} {s : full.Parser}
+    {m : Result (ParsedResult full.Parsed × full.Parser)}
+    {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.NodePost src s r out answer ⦄) :
+    liftNode m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
+  liftResult_spec .Node (fun _ => rfl) (fun _ => rfl)
+    (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
+
+private theorem liftTerminator_spec {src : Source} {s : full.Parser}
+    {m : Result (ParsedResult terminator.Terminator × full.Parser)}
+    {answer : Initial.Reply Initial.Terminator} (h : m ⦃ r out => terminator.TermPost s r out answer ⦄) :
+    liftTerminator m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
+  liftResult_spec .Terminator (fun _ => rfl) (fun _ => rfl)
+    (fun _ _ t _ rel => ⟨t, HEq.rfl, rel⟩) h
 
 private def deferred (s : full.Parser) (q : full.Request) (d : rule.Rule) : StageResult := do
   let r ← unavailable d q.depth
@@ -88,6 +117,11 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .jsdoc_all_type => liftNode (punctuation.parse_jsdoc_all_type src s q)
   | .definite_assignment => liftNode (punctuation.parse_definite_assignment src s q)
   | .assignment_operator => liftNode (punctuation.parse_assignment_operator src s q)
+  | .automatic_semicolon => liftTerminator (terminator.parse_automatic_semicolon src s q)
+  | .for_separator => liftTerminator (terminator.parse_for_separator src s q)
+  | .terminator => liftTerminator (terminator.parse_terminator src s q)
+  | .do_while_terminator => liftTerminator (terminator.parse_do_while_terminator src s q)
+  | .type_member_terminator => liftTerminator (terminator.parse_type_member_terminator src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -121,6 +155,11 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftNode_spec (punctuation.parse_definite_assignment_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (punctuation.parse_jsdoc_all_type_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (punctuation.parse_assignment_operator_spec src s q ctx hm hc h h32)
+  · exact liftTerminator_spec (terminator.parse_automatic_semicolon_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.parse_for_separator_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.parse_terminator_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.parse_do_while_terminator_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.parse_type_member_terminator_spec src s q ctx hm h)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)

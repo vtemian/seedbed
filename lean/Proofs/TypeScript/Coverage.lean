@@ -54,6 +54,9 @@ import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
+import Proofs.TypeScript.Parser.FullAutomatic
+import Proofs.TypeScript.Parser.FullTerminator
+import Proofs.TypeScript.Parser.FullTermSites
 import Proofs.TypeScript.Parser.FullPunctuation
 import Proofs.TypeScript.Parser.FullAssignmentOp
 import Proofs.TypeScript.Parser.FullLeaves
@@ -695,6 +698,51 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_automatic_semicolon : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : s.log.Valid),
+    parser.terminator.parse_automatic_semicolon src s q ⦃ r out =>
+      parser.terminator.TermPost s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .automatic_semicolon ctx q.pos.val) ⦄ :=
+  @parser.terminator.parse_automatic_semicolon_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_for_separator : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : s.log.Valid),
+    parser.terminator.parse_for_separator src s q ⦃ r out =>
+      parser.terminator.TermPost s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .for_separator ctx q.pos.val) ⦄ :=
+  @parser.terminator.parse_for_separator_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_terminator : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : s.log.Valid),
+    parser.terminator.parse_terminator src s q ⦃ r out =>
+      parser.terminator.TermPost s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .terminator ctx q.pos.val) ⦄ :=
+  @parser.terminator.parse_terminator_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_do_while_terminator : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : s.log.Valid),
+    parser.terminator.parse_do_while_terminator src s q ⦃ r out =>
+      parser.terminator.TermPost s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .do_while_terminator ctx q.pos.val) ⦄ :=
+  @parser.terminator.parse_do_while_terminator_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_type_member_terminator : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : s.log.Valid),
+    parser.terminator.parse_type_member_terminator src s q ⦃ r out =>
+      parser.terminator.TermPost s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .type_member_terminator ctx q.pos.val) ⦄ :=
+  @parser.terminator.parse_type_member_terminator_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_empty_statement : ∀ (src : Slice U8) (s : parser.full.Parser)
