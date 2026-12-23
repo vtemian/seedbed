@@ -1103,6 +1103,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "definite_assignment" => (NodeRule::DefiniteAssignment, 1),
         "assignment_operator" => (NodeRule::AssignmentOperator, 1),
         "assignment_expression" => (NodeRule::AssignmentExpression, 64),
+        "arrow_function" => (NodeRule::ArrowFunction, 64),
+        "arrow_function_shallow" => (NodeRule::ArrowFunction, 1),
         "yield_expression" => (NodeRule::YieldExpression, 64),
         "expression" => (NodeRule::Expression, 64),
         "template_expression" => (NodeRule::TemplateExpression, 64),
@@ -1190,9 +1192,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 }
 
 fn pending_name(target: Rule) -> io::Result<&'static str> {
-    if matches!(target, Rule::Delimited(ParenthesizedHead)) {
-        Ok("parenthesized_head")
-    } else if matches!(target, Rule::Delimited(GenericArrowHead)) {
+    if matches!(target, Rule::Delimited(GenericArrowHead)) {
         Ok("generic_arrow_head")
     } else if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
@@ -1227,6 +1227,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "arguments" => (Rule::Delimited(Arguments), 64),
         "parameter_list" => (Rule::Delimited(ParameterList), 64),
         "parameter_list_shallow" => (Rule::Delimited(ParameterList), 1),
+        "parenthesized_head" => (Rule::Delimited(ParenthesizedHead), 64),
+        "parenthesized_head_shallow" => (Rule::Delimited(ParenthesizedHead), 1),
         "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 64),
         "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
         "type_arguments" => (Rule::Delimited(TypeArguments), 2),
@@ -1250,6 +1252,7 @@ fn incremental_rule(rule: Rule) -> bool {
         rule,
         Rule::Node(
             NodeRule::AssignmentExpression
+                | NodeRule::ArrowFunction
                 | NodeRule::YieldExpression
                 | NodeRule::Expression
                 | NodeRule::UpdateExpression
@@ -1305,7 +1308,11 @@ fn incremental_rule(rule: Rule) -> bool {
             ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList
         ) | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(
-                Arguments | ParameterList | TypeArguments | TypeArgumentsInExpression
+                Arguments
+                    | ParameterList
+                    | ParenthesizedHead
+                    | TypeArguments
+                    | TypeArgumentsInExpression
             )
     )
 }

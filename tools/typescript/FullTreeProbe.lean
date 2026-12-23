@@ -2870,9 +2870,11 @@ private def driverYieldCases : IO (Array Json) := do
   let operators ← assignmentOps.mapM operatorText
   let common := ["yield", "yield x", "yield* x", "yield yield", "yield\nx", "yield /*π\n*/ x",
     "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
-    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x",
+    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x", "((x))", "((x)=>x)",
+    "(x, y,) => x + y", "async (x) => await x", "(x): T => x", "(x)=>{}", "(x)=>x?.y",
     "obj.π /*🍐*/ = x += y **= z", "x = y + z * q ** t > u && v ? w : q = r",
-    "f = x => async y => await y", "f = x => {}", "f = (x) => x", "f = async <T,>(x:T)=>x"] ++
+    "f = x => async y => await y", "f = x => {}", "f = (x) => x", "f = async <T,>(x:T)=>x",
+    "f = (x: T) => x", "f = async (x) => {}", "f = () => (x) => x"] ++
     operators.map (fun op => "x " ++ op ++ " y")
   let nested := ["yield * yield", "yield /*π*/ *\n yield", "yield yield\nx",
     "yield /*π*/ yield /*🍐*/ yield", "yield* yield yield", "yield yield* yield",
@@ -3046,13 +3048,14 @@ private def driverSignatureCases : IO (Array Json) := do
 private def driverParameterCases : IO (Array Json) := do
   let valid := ["", "this", "th\\u0069s", "x", "𐐀 /*π*/ ?", "x? = 1", "...args", "...[x, y]",
     "[x = 1, , y] = a", "{x: y, z}", "public ...args", "@d[x]?", "@a.b /*🍐*/ @d() readonly x",
-    "static static", "static export @d readonly static", "export @d readonly static protected x"]
+    "static static", "static export @d readonly static", "export @d readonly static protected x",
+    "x = (x) => x"]
   let errors := [("...this", 1359), ("...#x", 18009), ("... /*🍐*/", 1003), ("public this", 1433),
     ("public #p", 18009), ("@d /*🍐*/", 1003), ("publ\\u0069c x", 1260), ("x = /*🍐*/", 1109),
     ("/*", 1010), ("... /*", 1010), ("x = /*", 1010)]
   let pending := [("this: T", 0, "type"), ("public this: T", 1433, "type"), ("@d this:", 1110, "type"),
     ("public x?: T = 1", 0, "type"), ("@a @d?.[x] y", 0, "optional_suffix"),
-    ("public x = f<T>()", 0, "type_argument"), ("x = (x) => x", 0, "parenthesized_head"),
+    ("public x = f<T>()", 0, "type_argument"),
     ("x = x => {}", 0, "block")]
   let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
   let mut cases := #[]
@@ -3141,7 +3144,7 @@ private def driverObjectCases : IO (Array Json) := do
     "{...xs}", "{a, /*π*/ ...rest}", "{ /*π*/ x /*🍐*/ : /*x*/ 𐐀}", "{key: x = y}",
     "{... /*π*/ obj: rest}", "{async}", "{'\\u{1F350}': p}", "{0x1_F: a}", "{12n: b}",
     "{a: {b: {c}}}", "{x:[x=y]}", "{x: {y: [z]}}", "{x, [k]: z}", "{...x = y}",
-    "{x = y = z}", "{key: x = async a=>a}", "{[(k)]: v}", deep]
+    "{x = y = z}", "{key: x = async a=>a}", "{[(k)]: v}", "{x = (y)}", deep]
   let nested := ["{x = yield}", "{x: v = yield yield}", "{a: x = yield* yield}",
     "{...x = yield}", "{x = yield yield yield}", "{x: y = yield* z}",
     "{[yield]: x}", "{[yield, /*🍐*/ yield]: x}", "{[yield yield]: x}", "{[yield]: x = yield}",
@@ -3454,10 +3457,42 @@ private def driverParameterListCases : IO (Array Json) := do
           let src := Spec.Lexical.utf8_text text
           let read := fun (g : Initial.Grammar Value) (d : Nat) =>
             driverDelimitedReply src (Initial.run g src d .parameter_list ctx pos) ctx.flags.typeProbe
+          let headAt := fun d => driverDelimitedReply src
+            (Initial.run (incremental driverRules) src d .parenthesized_head ctx pos) ctx.flags.typeProbe
           cases := cases.push (Json.mkObj [("name", .str s!"driverParameterList{cases.size}.{ext}"),
             ("text", .str text), ("context", .str label), ("pos", toJson pos), ("input", .str input),
             ("code", toJson code), ("target", .str target), ("full", ← read grammar (ranks.fuel src)),
+            ("head", ← headAt 64), ("headShallow", ← headAt 1),
             ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
+private def driverArrowCases : IO (Array Json) := do
+  let valid := ["() => 0", "(x) => x", "(x, y,) => y", "(x?) => x", "(...xs) => xs",
+    "(x = y => y) => x", "([x,,y], {z: w}) => y", "(x)\n=> x", "async /*π*/ (x) => await x",
+    "(x) => async (y) => await y", "async () => (x) => x", "(x) => ((x))",
+    "(x: T) => x", "(x): T => x", "(x): x is T => x", "(x) => {}", "async (x) => {}",
+    "(x = y => {}) => x", "<T,>(x:T) => x", "async <T,>(x:T) => x"]
+  let rollback := ["(x)", "(x = y)", "(x, y)", "((x))", "([x])", "(x ? y : z)",
+    "async(x)", "async /*π\n*/ (x)", "((x) => x)"]
+  let errors := [("(x) =>", 1109), ("(x: T)", 1005), ("async () => /*", 1010)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      let common := ["(x) => yield + x", "async (x) => await x"]
+      let inputs := if fn == .ordinary then common ++ valid ++ rollback else common
+      for (input, code) in inputs.map (·, 0) ++ (if fn == .ordinary then errors else []) do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else ";}")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (Initial.run g src d .arrow_function ctx pos) (some .arrowFunction)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverArrow{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
 private def commaInputs (call generator : Bool) : List (String × Nat) :=
@@ -3812,6 +3847,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
   [("driverParameterLists", driverParameterListCases)],
+  [("driverArrows", driverArrowCases)],
   [("driverExpressions", driverExpressionCases)],
   [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],
