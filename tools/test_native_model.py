@@ -592,6 +592,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
                          port_runtime.erase("parser/parameter", source.read_text()).split())
 
+    def test_function_parameters_keep_the_empty_position_and_require_both_parentheses(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.function_parameters(self.root)
+        proof = self.lib.read_text()
+        prefix = "parser-definition-function_parameters-returns"
+        for path in ("-then-not-at", "-in_err-found", "-then-not-at-2", ""):
+            body = proof.split(f"{prefix}{path}-clause-action known =", 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_params-found.ensures.model" in body, path != "-then-not-at")
+            self.assertEqual("known.function_tail.ensures.action level" in body, not path)
+            self.assertEqual("eq dec start args" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_function_tail_stops_before_the_block_on_a_missing_colon_or_type_comment_error(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()

@@ -1011,6 +1011,37 @@ def parameter_names(target):
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
 
 
+def function_parameters(target):
+    header = """fn function_parameters(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    decorators: &[NodeId],
+    head: FunctionHead,
+) -> Step<NodeId>"""
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.FunctionParameters use pack_parameters\n" + lib.read_text())
+    first = """(λ v a dec eq. inl (grind default_tactic, λ p start.
+        (known.borrow-parse_params.new, known.parse_params-found.result, known.parse_params-found.ensures.model, """
+    params = first + """inr (known.in_ok-found.field-0, known.in_ok-found.is,
+        (known.match-found.value-field-0, known.match-found.value-field-1,
+         elim known.match-found.branch [
+           | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+           | inr way ↦ grind default_tactic
+         ], λ y args. """
+    cases = {
+        "-then-not-at": "(λ v a dec eq. inr (grind default_tactic))",
+        "-in_err-found": first + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))))",
+        "-then-not-at-2": params + "inr (grind default_tactic))))))",
+        "": params + """inl (grind default_tactic, pack_parameters (layers.lines level) a v p y eq dec start args
+            (known.function_tail.ensures.action level)))))))""",
+    }
+    paths(target, "parser/definition", "function_parameters", header, "FunctionParameters", "Parameters",
+          "function_parameters_model", tuple(k for k in cases if k),
+          ("source.now", "state.old", "state.new", "budget", "decorators.now", "head"),
+          recursive=True, label="action", domain="lines", evidence=cases)
+
+
 def function_tail(target):
     header = """fn function_tail(
     source: &[u8],
@@ -6267,7 +6298,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6403,6 +6434,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     class_definition(target)
     function_finish(target)
     function_tail(target)
+    function_parameters(target)
     parameter_names(target)
     parameter_follow(target)
     parameter_defaults(target)

@@ -1118,6 +1118,11 @@ either group or an empty prefix restarts the full alternatives
 at the original position and budget, keeping the parser state
 from the probe. A usable prefix goes directly to `shared_end`.
 
+`linked/FunctionParameters.antt` connects `parse_params` to the
+function header. A miss permits empty parentheses and records the
+position immediately after the opening parenthesis. The function
+tail runs only after a closing parenthesis.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
