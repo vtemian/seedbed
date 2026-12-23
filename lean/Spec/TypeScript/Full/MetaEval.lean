@@ -124,10 +124,8 @@ private theorem eval_metaArm (label : Alternative .meta_property) (key : TokenKi
         · simp only [ite_eq_left hd, eval_requiredProperty, eval_ref]
           cases requiredPropertyReply src ctx dot.span.stop
             (call .identifier_or_keyword ctx dot.span.stop) <;> rfl
-        · rw [ite_eq_right hd]
-          rfl
-    · rw [ite_eq_right matchesKey]
-      rfl
+        · simp only [ite_eq_right hd] <;> rfl
+    · simp only [ite_eq_right matchesKey] <;> rfl
 
 private theorem retry_miss (answer : Reply Node) : choiceReply answer (.fail .miss) = answer := by
   cases answer with
@@ -158,6 +156,7 @@ theorem requiredProperty_committed (answer : Reply Node) :
   cases scan src pos .normal ctx.mode with
   | error => simp
   | ok t =>
+    dsimp only
     split
     · cases answer with
       | fail reason => cases reason <;> simp [cutReply]
@@ -171,6 +170,7 @@ theorem requiredProperty_hit {answer : Reply Node} {name : Node} {stop : Nat} {t
   cases hs : scan src pos .normal ctx.mode <;> rw [hs] at h
   case error => contradiction
   case ok t =>
+    dsimp only at h
     split at h
     · cases answer with
       | fail reason => cases reason <;> simp [cutReply] at h
