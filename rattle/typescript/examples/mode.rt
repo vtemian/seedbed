@@ -1,0 +1,40 @@
+use seedbed_typescript::{
+    Diagnostic, Node, parse, parse_checked, parse_declaration_file, parse_declaration_file_checked,
+};
+
+pub enum Mode {
+    Standard,
+    Tsx,
+    Declaration,
+}
+
+impl Mode {
+    pub fn from_path(path: &str) -> Mode {
+        let name = match path.rsplit_once(['/', '\\']) {
+            Some((_, name)) => name,
+            None => path,
+        };
+        if name.ends_with(".d.mts") || name.ends_with(".d.cts")
+            || (name.ends_with(".ts") && name.contains(".d."))
+        {
+            return Mode::Declaration;
+        }
+        if let Some((_, ext)) = name.rsplit_once('.') {
+            if ext.eq_ignore_ascii_case("tsx") {
+                return Mode::Tsx;
+            }
+        }
+        Mode::Standard
+    }
+
+    pub fn run(&self, source: &[u8], checked: bool) -> Result<Vec<Node>, Diagnostic> {
+        match self {
+            Mode::Declaration if checked => parse_declaration_file_checked(source),
+            Mode::Declaration => parse_declaration_file(source),
+            Mode::Tsx if checked => parse_checked(source, true),
+            Mode::Tsx => parse(source, true),
+            Mode::Standard if checked => parse_checked(source, false),
+            Mode::Standard => parse(source, false),
+        }
+    }
+}

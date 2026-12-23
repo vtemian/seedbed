@@ -15,7 +15,7 @@ rattle_test(
     rattle_binary(
         name = example,
         root = "examples/%s.rt" % example,
-        srcs = ["examples/%s.rt" % example],
+        srcs = ["examples/%s.rt" % example] + ([] if example == "tokens" else ["examples/mode.rt"]),
         o3 = True,
         fallback = False,
         specs = [],

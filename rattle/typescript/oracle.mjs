@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
@@ -12,7 +12,7 @@ export function files(dir) {
     .flatMap(entry => {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) return files(path)
-      return /\.tsx?$/.test(path) ? [path] : []
+      return /\.(?:[mc]?ts|tsx)$/i.test(path) ? [path] : []
     })
 }
 
@@ -117,6 +117,7 @@ function generatedFixtures(test, recovery = false) {
   try {
     function example(name, source, status, extension = '.ts') {
       const path = join(dir, name + extension)
+      if (extension.includes('/')) mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, source)
       test(path, status)
     }
@@ -141,6 +142,21 @@ function generatedFixtures(test, recovery = false) {
             example(`doc-leading-${status}-${i}`, `type T = function(${row}): void`, status, ext)
           }
         }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'file-modes') {
+      const declarationPaths = ['.d.ts', '.d.mts', '.d.cts', '.d.css.ts', '.d.xhtml.ts']
+      const standardPaths = ['.ts', '.mts', '.cts', '.d.css.mts', '.d.css.cts', '.d.tsx', '.D.ts', '.d.TS',
+        '-dir.d.ts/ordinary.ts', '-dir.d.ts\\ordinary.ts', '.TsX']
+      for (const [status, paths] of [declarationPaths, standardPaths].entries()) {
+        for (const ext of paths) {
+          example('await-path-call', 'await(); export {};', status, ext)
+          example('await-path-lines', 'await\nx; export {};', 0, ext)
+        }
+      }
+      for (const ext of ['.TsX', '.tSx', '.d.tsx']) {
+        example('mode-jsx', 'const e = <A/>;', 0, ext)
       }
       if (recovery) return
     }
@@ -2385,7 +2401,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['doc-leading', 'module-await', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['doc-leading', 'file-modes', 'module-await', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

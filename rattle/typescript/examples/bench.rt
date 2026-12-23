@@ -1,6 +1,9 @@
 #![dialect(Rust)]
 
-use seedbed_typescript::{Node, check, parse, parse_checked, tokenize};
+mod mode;
+
+use mode::Mode;
+use seedbed_typescript::{Node, check, tokenize};
 use std::fs;
 use std::hint::black_box;
 use std::io::{self, BufRead};
@@ -9,7 +12,7 @@ use std::time::{Duration, Instant};
 
 struct Source {
     bytes: Vec<u8>,
-    tsx: bool,
+    mode: Mode,
     nodes: Vec<Node>,
 }
 
@@ -24,12 +27,7 @@ fn time_tokenize(sources: &[Source]) -> Duration {
 fn time_parse(sources: &[Source], checked: bool) -> Result<Duration, ExitCode> {
     let start = Instant::now();
     for source in sources {
-        let result = if checked {
-            parse_checked(&source.bytes, source.tsx)
-        } else {
-            parse(&source.bytes, source.tsx)
-        };
-        let Ok(nodes) = result else {
+        let Ok(nodes) = source.mode.run(&source.bytes, checked) else {
             return Err(ExitCode::FAILURE);
         };
         drop(black_box(nodes));
@@ -73,13 +71,13 @@ fn main() -> ExitCode {
         let Ok(bytes) = fs::read(&path) else {
             return ExitCode::FAILURE;
         };
-        let tsx = path.ends_with(".tsx");
+        let mode = Mode::from_path(&path);
         let count = tokenize(&bytes).len();
-        let Ok(nodes) = parse_checked(&bytes, tsx) else {
+        let Ok(nodes) = mode.run(&bytes, true) else {
             return ExitCode::FAILURE;
         };
         println!("file\t{}\t{}\t{}\t{}", path, bytes.len(), count, nodes.len());
-        sources.push(Source { bytes, tsx, nodes });
+        sources.push(Source { bytes, mode, nodes });
     }
     if sources.is_empty() {
         return ExitCode::FAILURE;
