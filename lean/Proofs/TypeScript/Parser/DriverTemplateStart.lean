@@ -17,19 +17,19 @@ private def openingStep (s : full.Parser) (q : full.Request) (f : Flavor)
     if f.target.allowsLiteral = true ∧ specTokenKind x.kind = .noSubstitutionTemplateLiteral then
       let (r, t) ← primary.record s q.context x .NoSubstitutionTemplateLiteral
       match r with
+      | .Ok p => ok (.Done (.Ok (.Node p)), t)
       | .Err e =>
         let next ← failed e
         ok (next, t)
-      | .Ok p => ok (.Done (.Ok (.Node p)), t)
     else if specTokenKind x.kind = .templateHead then
       let (r, t) ← primary.record s q.context x .TemplateHead
       match r with
-      | .Err e =>
-        let next ← failed e
-        ok (next, t)
       | .Ok p =>
         let spans ← list.«begin» s.log.live q p.span
         let next ← next_span f p.id spans
+        ok (next, t)
+      | .Err e =>
+        let next ← failed e
         ok (next, t)
     else
       let next ← failed .Miss
@@ -41,7 +41,7 @@ private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
     start src s q f = openingStep s q f item := by
   cases item with
   | Err e =>
-    cases f <;> simp only [Flavor.goal] at hs <;> simp only [start, hs, Std.bind_ok, openingStep] <;> rfl
+    cases f <;> simp only [Flavor.goal] at hs <;> simp only [start, hs, Std.bind_ok, openingStep]
   | Ok x =>
     by_cases lit : specTokenKind x.kind = .noSubstitutionTemplateLiteral <;>
       by_cases head : specTokenKind x.kind = .templateHead <;>

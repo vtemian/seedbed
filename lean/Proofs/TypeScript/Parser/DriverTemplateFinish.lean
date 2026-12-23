@@ -121,7 +121,7 @@ private def rootNode (f : Flavor) (head : full.NodeId) (spans : list.Head) : ful
 
 private theorem finish_eq (s : full.Parser) (f : Flavor) (head : full.NodeId) (spans : list.Head) :
     finish s f head spans = publish s (rootNode f head spans) := by
-  cases f <;> rfl
+  cases f <;> simp only [finish, Std.bind_ok] <;> rfl
 
 theorem finish_spec (f : Flavor) (head : full.NodeId) (spans : list.Head) (ctx : Initial.Context)
     (opening : Token) (values : List Full.Node) (stop : Nat)
