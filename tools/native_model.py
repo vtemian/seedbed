@@ -2574,6 +2574,21 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def handler_choice(target):
+    def attempt(child, tail):
+        return choice_evidence(child, tail, f"known.{child}-found.ensures.action level")
+
+    for name, result, children in (
+        ("parse_except_block", "Plain", ("except_type", "except_named", "except_types", "except_bare")),
+        ("parse_except_star_block", "Star", ("except_star_type", "except_star_named", "except_star_types")),
+    ):
+        last = f"known.{children[-1]}.ensures.action level"
+        branches = native_choices.descending(native_choices.ordered(children, attempt, last))
+        paths(target, "parser/compound", name, pattern_signature(name), "HandlerChoice", result, name + "_action",
+              tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action",
+              domain="lines", evidence=branches)
+
+
 def handler_name(target):
     tail = {
         "-then-not-at": "(λ k same. grind default_tactic)",
@@ -5331,7 +5346,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName", "WhileLoop", "IfChain",
+               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName", "HandlerChoice",
+               "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
@@ -5468,6 +5484,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     handler_starts(target)
     handler_types(target)
     handler_name(target)
+    handler_choice(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)

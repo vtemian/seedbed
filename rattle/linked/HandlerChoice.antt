@@ -1,0 +1,53 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.LoopTryTotal use parse-except-block-eq_def, parse-except-star-block-eq_def
+from ml.SeedbedPython.FunsPart024 use parse-except-block, parse-except-star-block, except_type, except-named,
+    except_types, except_bare, except-star_type, except-star-named, except-star_types
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, alt, depth, prove
+from Rattle.seedbed_python.specs.HandlerBody use Input as Typed
+use Rattle.seedbed_python.specs.HandlerName as named
+from Rattle.seedbed_python.specs.HandlerStart use BareInput, StarInput as StarTyped
+use Rattle.seedbed_python.specs.HandlerTypes as multiple
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List
+
+abbrev plan : Domain → Node
+plan L =
+    let next = alt word_code project.tree-NodeId in
+    let bare = leaf word_code project.tree-NodeId except_bare (BareInput L) in
+    let types = next except_types (multiple.Input L) bare in
+    let binding = next except-named (named.Input L) types in
+    depth word_code project.tree-NodeId (next except_type (Typed L) binding)
+
+abbrev star : Domain → Node
+star L =
+    let next = alt word_code project.tree-NodeId in
+    let types = leaf word_code project.tree-NodeId except-star_types (multiple.StarInput L) in
+    let binding = next except-star-named (named.StarInput L) types in
+    depth word_code project.tree-NodeId (next except-star_type (StarTyped L) binding)
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub StarInput : Domain → Domain
+StarInput L = (star L).1
+
+abbrev pub Plain : Domain → Evidence
+Plain L = Claim word_code project.tree-NodeId parse-except-block (Input L)
+
+abbrev pub Star : Domain → Evidence
+Star L = Claim word_code project.tree-NodeId parse-except-star-block (StarInput L)
+
+pub parse_except_block_action : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plan L).2 xs old new i d r → Plain L xs old new i d r
+parse_except_block_action L = prove word_code project.tree-NodeId parse-except-block (plan L)
+    (λ t src s p b. parse-except-block-eq_def src s p b t)
+
+pub parse_except_star_block_action : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (star L).2 xs old new i d r → Star L xs old new i d r
+parse_except_star_block_action L = prove word_code project.tree-NodeId parse-except-star-block (star L)
+    (λ t src s p b. parse-except-star-block-eq_def src s p b t)

@@ -2180,6 +2180,31 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
+    def test_handler_choice_stops_on_a_hit_or_error_and_only_plain_handlers_can_be_bare(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.handler_choice(self.root)
+        proof = self.lib.read_text()
+        for rule, prefix, last in (
+            ("parse_except_block", "except_", "except_bare"),
+            ("parse_except_star_block", "except_star_", "except_star_types"),
+        ):
+            children = [prefix + "type", prefix + "named"]
+            if last == "except_bare":
+                children.append("except_types")
+            paths = [("-in_err-budget", 0)]
+            for index in range(1, len(children) + 1):
+                suffix = "" if index == 1 else f"-{index}"
+                paths.extend([(case + suffix, index) for case in ("-in_err-found", "-in-Some")])
+            for path, count in [*paths, ("", len(children))]:
+                key = f"{rule}-returns{path}-clause-action known = λ level. {rule}_action (layers.lines level)"
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                calls = re.findall(r"known\.(except_\w+)(?:-found)?\.ensures\.action level", body)
+                self.assertEqual(calls, children[:count] if path else children + [last])
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_handler_name_records_the_name_only_after_the_complete_suffix(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

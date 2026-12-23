@@ -2090,6 +2090,13 @@ looks for `as`, a name and a colon. Only a complete suffix reads the
 name range and enters the block. The range covers the name alone.
 A partial suffix leaves the parser as returned by the expression.
 
+`linked/HandlerChoice.antt` compares `parse_except_block` and
+`parse_except_star_block` after the depth check. Each tries a single
+type, a named handler and then a list of types. Only the plain rule
+can fall back to a bare handler. Each miss passes its returned state
+to the next alternative at the original position. A hit or an error
+stops the search.
+
 `linked/TryTail.antt` compares `try_tail` after the handlers. It reads
 the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second
