@@ -44,6 +44,7 @@ const {
   modifierFollows,
   modifierLists,
   driverYields,
+  driverTypePredicates,
   driverSignatures,
   driverParameters,
   driverTypeParameters,
@@ -4420,6 +4421,80 @@ for (const ext of ['ts', 'tsx']) {
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverTemplateCoverage.get(key), expected, key)
     }
+  }
+}
+
+function predicateMarks(file, node, rule) {
+  const marks = typeMarks(file, sourceView(file), node, undefined, true)
+  const start = marks.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(start >= 0, file.text)
+  return marks.slice(start)
+}
+
+function probePredicate(file, { name, text, pos, rule, target }) {
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const privateName = target === 'private'
+  const stop = view.offset(privateName ? text.indexOf(';') : text.indexOf(' /*π*/ >>='))
+  const fixed = parse(name, privateName ? text.replace('#x', '_x') : text.slice(0, view.utf16(stop)) + ' T;')
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const node = fixed.statements[0].type.type
+  const tree = projectFull(fixed, layouts, node)
+  const fields = Object.fromEntries(tree.fields)
+  const marks = predicateMarks(fixed, node, rule).filter(([, start]) => start < stop)
+  if (privateName) {
+    fields.parameterName.kind = 'PrivateIdentifier'
+    fields.parameterName.fields = [['escapedText', ['#x', '#x']]]
+    assert.equal(marks[1][0], 'identifier_reference.name', text)
+    marks[1][0] = 'private_name.hash'
+  } else {
+    assert.equal(scan(stop, 'typeDelimiter').split('\t')[0], 'greater', text)
+    tree.span[1] = stop
+    fields.type.span = [stop, stop]
+    const id = Object.fromEntries(fields.type.fields).typeName
+    id.span = [stop, stop]
+    id.fields = [['escapedText', ['', '']]]
+    for (const mark of marks) if (mark[2] > stop) mark[2] = stop
+  }
+  const trace = []
+  for (let cursor = pos; cursor < stop;) {
+    const token = scan(cursor, 'normal')
+    const next = Number(token.split('\t')[2])
+    assert.ok(next > cursor && next <= stop, text)
+    trace.push(['normal', token])
+    cursor = next
+  }
+  return { tree, trace, marks }
+}
+
+for (const row of driverTypePredicates) {
+  const { name, text, input, rule, pos, context, full, shallow, target } = row
+  const file = parse(name, text)
+  const immediate = target === 'look' || (target === 'escape' && rule === 'asserts_predicate')
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, immediate ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context, target === 'type_query' && { pending: target })
+  if (target === 'miss' || target === 'look') {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+  } else if (target === 'lex') {
+    const offset = sourceView(file).offset(text.length)
+    assert.deepEqual(full, { tree: { error: scannerDiagnostics[1010], offset }, trace: [], marks: [] }, text)
+    assert.ok(file.parseDiagnostics.some(d => d.code === 1010), text)
+  } else if (['escape', 'reject', 'reserved'].includes(target)) {
+    const start = target === 'escape' ? (input.startsWith('this') ? 5 : 0) : 'asserts '.length
+    const index = text.indexOf(input) + start
+    const offset = sourceView(file).offset(index)
+    assert.deepEqual(full, { tree: { error: 'syntaxError', offset }, trace: [], marks: [] }, text)
+    const code = { escape: 1260, reject: 18016, reserved: 1359 }[target]
+    checkFirstError(file, code, offset, full.tree.error)
+  } else if (target === 'private' || target === 'hole') {
+    assert.equal(context, 'typeProbe', text)
+    assert.deepEqual(full, probePredicate(file, row), text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].type.type
+    templateValue(file, row, node, predicateMarks(file, node, rule), typeGoals(file, node))
   }
 }
 

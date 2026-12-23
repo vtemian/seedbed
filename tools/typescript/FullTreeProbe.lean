@@ -3032,6 +3032,40 @@ private def driverTypeOperatorCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverTypePredicateCases : IO (Array Json) := do
+  let simple := ["x is number", "π /*x*/ is string", "this is boolean", "asserts is false",
+      "x is number | string"].map (·, "") ++ [("x is T", "type_query"), ("this", "miss"),
+      ("x /*\n*/ is number", "miss"), ("x is /*", "lex"), ("x /*", "lex"),
+      ("this \\u0069s string", "escape")]
+  let assertion := ["asserts this", "asserts x", "asserts /*π*/ x is void",
+      "asserts this is number", "asserts π\nis false"].map (·, "") ++
+    [("asserts x is T", "type_query"), ("asserts\nx", "look"), ("asserts /*", "look"),
+      ("/*", "look"), ("asserts x /*", "lex"), ("asserts #x", "reject"), ("asserts if", "reserved"),
+      ("ass\\u0065rts x", "escape")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let before := "type F = (x) =>"
+    let pos := before.toUTF8.size
+    for (rule, ordinary, probes) in [
+        (Rule.type_predicate, simple, [("x is", "hole"), ("this is string", "")]),
+        (.asserts_predicate, assertion, [("asserts #x", "private"), ("asserts this is", "hole")])] do
+      for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
+        for (input, target) in inputs do
+          let after := if input.endsWith "/*" then "" else if target == "hole" then " /*π*/ >>=" else ";"
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let reply := if rule == .type_predicate then Initial.run g src d .type_predicate ctx pos
+              else Initial.run g src d .asserts_predicate ctx pos
+            driverNodeReply src reply (some .typePredicate) ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTypePredicate{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("target", .str target), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverSignatureCases : IO (Array Json) := do
   let groups : List (Rule × String × List String) := [
     (.this_parameter, "function f(", ["this);", "th\\u0069s);", "\\u{74}his /*a*/ );", "this : T);",
@@ -4181,6 +4215,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierFollows", modifierFollowCases)],
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
+  [("driverTypePredicates", driverTypePredicateCases)],
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
   [("driverTypeParameters", driverTypeParameterCases)],
