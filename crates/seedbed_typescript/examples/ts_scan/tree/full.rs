@@ -5,10 +5,9 @@ use seedbed_typescript::DelimitedRule::{
     TypeArgumentsInExpression, TypeParameters,
 };
 use seedbed_typescript::full::Kind::{
-    ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
-    ConstructorType, FunctionType, JsxNamespacedName, MetaProperty, NamedExports, NamedImports,
-    NamespaceExport, NamespaceImport, ObjectBindingPattern, ObjectLiteralExpression, ParenArrow,
-    ParenthesizedExpression, QualifiedName, SimpleArrow, SpreadAssignment, SpreadElement,
+    ArrayLiteralExpression, BinaryExpression, ConstructorType, FunctionType, JsxNamespacedName,
+    MetaProperty, NamespaceExport, NamespaceImport, ObjectLiteralExpression, ParenArrow,
+    QualifiedName, SimpleArrow,
 };
 use seedbed_typescript::{
     AccessRule, ChainRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule,
@@ -994,19 +993,27 @@ fn literal_fields(
 }
 
 macro_rules! project_node {
-    ($node:ident, $($arms:tt)*) => {
-        project_node!(@fields $node, [
+    ($src:ident, $state:ident, $node:ident, $($arms:tt)*) => {
+        project_node!(@fields $src, $state, $node, [
             ThisKeyword, ThisType, AsyncKeyword, SuperKeyword,
             NullKeyword, TrueKeyword, FalseKeyword, ImportKeyword,
             DebuggerStatement, EqualsGreaterThanToken, OmittedExpression, EmptyStatement,
             SemicolonClassElement, DotDotDotToken, ExclamationToken, ReadonlyKeyword,
             QuestionToken, ColonToken, PlusToken, MinusToken,
             JsxOpeningFragment, JsxClosingFragment,
-        ], $($arms)*)
+        ], [
+            Decorator, ComputedPropertyName, ParenthesizedExpression,
+            SpreadElement, SpreadAssignment, AwaitExpression, DeleteExpression,
+            TypeOfExpression, VoidExpression,
+        ], [ArrayBindingPattern, TupleType, ObjectBindingPattern, NamedImports, NamedExports],
+        $($arms)*)
     };
-    (@fields $node:ident, [$($leaf:ident),* $(,)?], $($arms:tt)*) => {
+    (@fields $src:ident, $state:ident, $node:ident, [$($leaf:ident),* $(,)?],
+        [$($expr:ident),* $(,)?], [$($list:ident),* $(,)?], $($arms:tt)*) => {
         match $node.kind {
             $(full::Kind::$leaf => (stringify!($leaf), String::new()),)*
+            $(full::Kind::$expr(id) => expression_fields($src, $state, stringify!($expr), id)?,)*
+            $(full::Kind::$list(ref xs) => elements_fields($src, $state, stringify!($list), xs)?,)*
             $($arms)*
         }
     };
@@ -1017,7 +1024,7 @@ fn node_fields(
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    Ok(project_node!(node,
+    Ok(project_node!(src, state, node,
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
@@ -1030,21 +1037,10 @@ fn node_fields(
         full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
-        full::Kind::Decorator(id) => expression_fields(src, state, "Decorator", id)?,
-        ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,
-        ParenthesizedExpression(id) => {
-            expression_fields(src, state, "ParenthesizedExpression", id)?
-        }
         full::Kind::ParenthesizedType(id) => {
             let value = node_by_id(src, state, id)?;
             ("ParenthesizedType", format!(r#"["type",{value}]"#))
         }
-        SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
-        SpreadAssignment(id) => expression_fields(src, state, "SpreadAssignment", id)?,
-        full::Kind::AwaitExpression(id) => expression_fields(src, state, "AwaitExpression", id)?,
-        full::Kind::DeleteExpression(id) => expression_fields(src, state, "DeleteExpression", id)?,
-        full::Kind::TypeOfExpression(id) => expression_fields(src, state, "TypeOfExpression", id)?,
-        full::Kind::VoidExpression(id) => expression_fields(src, state, "VoidExpression", id)?,
         full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
             unary_fields(src, state, node)?
         }
@@ -1075,15 +1071,10 @@ fn node_fields(
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
         }
-        ArrayBindingPattern(ref xs) => elements_fields(src, state, "ArrayBindingPattern", xs)?,
-        full::Kind::TupleType(ref xs) => elements_fields(src, state, "TupleType", xs)?,
         full::Kind::TypeLiteral(ref xs) => {
             let members = items_json(src, state, xs)?;
             ("TypeLiteral", format!(r#"["members",{members}]"#))
         }
-        ObjectBindingPattern(ref xs) => elements_fields(src, state, "ObjectBindingPattern", xs)?,
-        NamedImports(ref xs) => elements_fields(src, state, "NamedImports", xs)?,
-        NamedExports(ref xs) => elements_fields(src, state, "NamedExports", xs)?,
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
         QualifiedName { left, right } => qualified_fields(src, state, left, right)?,
