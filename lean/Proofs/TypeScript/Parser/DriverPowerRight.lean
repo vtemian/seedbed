@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverBinaryPublish
 import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Spec.TypeScript.Full.IncrementalGrowth
 import Spec.TypeScript.Full.PowerRun
 open Aeneas Aeneas.Std Result
@@ -59,14 +60,16 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
     rw [rel.2.1] at lo
     have rhs : full.NodeRel (specSource src) u p b p.span.stop.val := ⟨rfl, span, means⟩
     rw [hit]
-    simp only [resume, right, hc, publish, Full.powerRight, Initial.cutReply, Initial.prependReply]
+    simp only [resume, right, cursor.unpack, Std.bind_ok, hc, cursor.publish, publish,
+      Full.powerRight, Initial.cutReply, Initial.prependReply]
     step with binary.push_binary_spec ctx grow.2.1 h32 (rel.grow more) (opRel.grow more)
       rhs (lo.trans (advance.1.trans step.1).le) as ⟨added, out, bigger, same, built⟩
     rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩
-    · simp only [failed, Std.bind_ok, WP.spec_ok]
+    · simp only [failed, cursor.carry, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨grow.trans bigger, Or.inl size⟩
-    rw [WP.spec_ok]
+    have sameStop : node.span.stop = p.span.stop := UScalar.eq_of_val_eq valid.1.symm
+    simp only [cursor.carry, cursor.done, ite_eq_left sameStop, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, ⟨node, rfl, valid⟩, ?_⟩
     simp [same, tokens, ht, Initial.Derivation.append]

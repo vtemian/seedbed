@@ -26,6 +26,7 @@ def nodeLike : rule.NodeRule → Bool
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .AssignmentExpression => false
   | .Initializer => false
   | .SpreadElement | .Property | .Argument => false
   | .BindingProperty => false
