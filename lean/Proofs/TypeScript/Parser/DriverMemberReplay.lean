@@ -104,7 +104,7 @@ theorem Ready.preview_spec (h : p.Ready t) :
     simp only [Bool.false_eq_true, ↓reduceIte, request, trace.Trace.checkpoint, Std.bind_ok,
       WP.spec_ok]
     have projected : p.probeChild.context = full.project (p.ctx.enter .typeProbe) := by
-      simp only [probeChild, p.context]
+      simp only [p.context]
       rfl
     apply Delivers.call (Nat.lt_succ_self _) (p.children t p.probeChild
       (.Delimited .TypeArgumentsInExpression) (p.ctx.enter .typeProbe) rfl h.mode projected h.ext.2.1)
@@ -141,6 +141,6 @@ theorem Ready.preview_spec (h : p.Ready t) :
           apply Delivers.done
           refine ⟨h.ext.trans more, ?_⟩
         case TooLarge => exact result
-        all_goals rw [result]; rfl
+        rw [result]; rfl
 
 end seedbed_typescript.parser.driver.member.Path

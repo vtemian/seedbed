@@ -42,10 +42,10 @@ private theorem property_ahead_spec (src : Slice U8) (mode : token.Mode)
         named.property_word_eq, Std.bind_ok]
       cases Full.propertyWord (specToken x) with
       | false =>
-        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
         rfl
       | true =>
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Full.propertyLook,
+        simp only [↓reduceIte, Full.propertyLook,
           yield_expression.preceding_line_break_eq, Std.bind_ok]
         cases (specToken x).precedingLineBreak with
         | false =>
@@ -63,12 +63,11 @@ private theorem property_ahead_spec (src : Slice U8) (mode : token.Mode)
           cases peek with
           | Err => rw [WP.spec_ok]; rfl
           | Ok y =>
-            simp only [specScan, yield_expression.preceding_line_break_eq, named.property_word_eq,
-              Std.bind_ok, kind_eq, show (specToken x).kind = specTokenKind x.kind by rfl,
+            simp only [specScan, Std.bind_ok, kind_eq,
               show specTokenKind .PrivateIdentifier = .privateIdentifier by rfl]
             cases (specToken y).precedingLineBreak <;> cases Full.propertyWord (specToken y) <;>
               cases question <;> by_cases hp : specTokenKind x.kind = .privateIdentifier <;>
-              simp [hp, Following.check, Full.instantiationName_hit, Full.instantiationName,
+              simp [hp, Following.check, Full.instantiationName,
                 Full.propertyHit, show (specToken x).kind = specTokenKind x.kind by rfl,
                 Full.Node.inContext, Full.Node.kind, Initial.Failure.speculate]
 
@@ -95,7 +94,7 @@ theorem Path.following_spec (p : Path) (mode : token.Mode) (pos : Usize)
     cases owner : p.head.owner with
     | Member =>
       simp only [Path.site, owner, Owner.site, Full.AccessSite.optional, Bool.false_and,
-        Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        Bool.false_eq_true, ↓reduceIte, Std.bind_ok, WP.spec_ok]
       rfl
     | Left =>
       by_cases optional : specTokenKind x.kind = .questionDot
