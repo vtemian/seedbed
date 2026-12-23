@@ -29,7 +29,7 @@ fn first(inner: Request, pos: usize) -> Step {
 fn holes(src: &[u8], mode: Mode, inner: Request, site: Site, mut pos: usize) -> Step {
     loop {
         let t = match scan(src, pos, Goal::Normal, mode) {
-            Ok(token) => token,
+            Ok(item) => item,
             Err(e) => return diagnostic(site, e),
         };
         if t.kind != TokenKind::Comma {
@@ -41,7 +41,7 @@ fn holes(src: &[u8], mode: Mode, inner: Request, site: Site, mut pos: usize) -> 
 
 pub(super) fn start(src: &[u8], mode: Mode, inner: Request, site: Site) -> Step {
     let left = match scan(src, inner.pos, Goal::TypeDelimiter, mode) {
-        Ok(token) => token,
+        Ok(item) => item,
         Err(e) => return diagnostic(site, e),
     };
     if left.kind != TokenKind::Less {
