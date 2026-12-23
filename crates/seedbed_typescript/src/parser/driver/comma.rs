@@ -9,22 +9,24 @@ use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
 #[derive(Clone, Copy)]
-pub(super) enum Paren {
+pub(super) enum Enclosure {
     Arguments,
     Parameters,
+    TypeParameters,
 }
 
 #[derive(Clone, Copy)]
 pub(super) enum Owner {
     Properties,
-    Enclosed(Paren),
+    Enclosed(Enclosure),
 }
 
 fn request(owner: Owner, head: Head) -> Step {
     let target = match owner {
         Owner::Properties => NodeRule::Property,
-        Owner::Enclosed(Paren::Arguments) => NodeRule::Argument,
-        Owner::Enclosed(Paren::Parameters) => NodeRule::Parameter,
+        Owner::Enclosed(Enclosure::Arguments) => NodeRule::Argument,
+        Owner::Enclosed(Enclosure::Parameters) => NodeRule::Parameter,
+        Owner::Enclosed(Enclosure::TypeParameters) => NodeRule::TypeParameter,
     };
     let child = Request {
         pos: head.items.span.stop,
@@ -58,27 +60,45 @@ pub(super) fn properties(src: &[u8], state: &Parser, inner: Request) -> Step {
     next(src, state.mode, Owner::Properties, head)
 }
 
-fn enclosed(src: &[u8], state: &mut Parser, inner: Request, paren: Paren) -> Step {
+fn opening(form: Enclosure) -> TokenKind {
+    match form {
+        Enclosure::Arguments | Enclosure::Parameters => TokenKind::LeftParen,
+        Enclosure::TypeParameters => TokenKind::Less,
+    }
+}
+
+fn closing(form: Enclosure) -> (Goal, TokenKind) {
+    match form {
+        Enclosure::Arguments | Enclosure::Parameters => (Goal::Normal, TokenKind::RightParen),
+        Enclosure::TypeParameters => (Goal::TypeDelimiter, TokenKind::Greater),
+    }
+}
+
+fn enclosed(src: &[u8], state: &mut Parser, inner: Request, form: Enclosure) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
-    if left.kind != TokenKind::LeftParen {
+    if left.kind != opening(form) {
         return failed(ParseError::Miss);
     }
     let head = list::begin(state.log.checkpoint(), inner, left.span);
     if let Err(e) = state.log.push(left) {
         return failed(e);
     }
-    next(src, state.mode, Owner::Enclosed(paren), head)
+    next(src, state.mode, Owner::Enclosed(form), head)
 }
 
 pub(super) fn arguments(src: &[u8], state: &mut Parser, inner: Request) -> Step {
-    enclosed(src, state, inner, Paren::Arguments)
+    enclosed(src, state, inner, Enclosure::Arguments)
 }
 
 pub(super) fn parameters(src: &[u8], state: &mut Parser, inner: Request) -> Step {
-    enclosed(src, state, inner, Paren::Parameters)
+    enclosed(src, state, inner, Enclosure::Parameters)
+}
+
+pub(super) fn type_parameters(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+    enclosed(src, state, inner, Enclosure::TypeParameters)
 }
 
 pub(super) fn parenthesized(inner: Request) -> Step {
@@ -90,19 +110,20 @@ pub(super) fn parenthesized(inner: Request) -> Step {
 }
 
 pub(super) fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
-    close_paren(src, state, head, Paren::Parameters)
+    close_enclosed(src, state, head, Enclosure::Parameters)
 }
 
-fn close_paren(src: &[u8], state: &mut Parser, head: Head, paren: Paren) -> Step {
+fn close_enclosed(src: &[u8], state: &mut Parser, head: Head, form: Enclosure) -> Step {
     let offset = head.items.span.stop;
-    let right = match scan(src, offset, Goal::Normal, state.mode) {
+    let (goal, kind) = closing(form);
+    let right = match scan(src, offset, goal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
-    if right.kind != TokenKind::RightParen {
-        let offset = match paren {
-            Paren::Arguments => offset,
-            Paren::Parameters => right.span.start,
+    if right.kind != kind {
+        let offset = match form {
+            Enclosure::Arguments => offset,
+            Enclosure::Parameters | Enclosure::TypeParameters => right.span.start,
         };
         return failed(ParseError::SyntaxError { offset });
     }
@@ -119,7 +140,7 @@ fn close_paren(src: &[u8], state: &mut Parser, head: Head, paren: Paren) -> Step
 fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
         Owner::Properties => Step::Done(Ok(Value::Items(head.items))),
-        Owner::Enclosed(paren) => close_paren(src, state, head, paren),
+        Owner::Enclosed(form) => close_enclosed(src, state, head, form),
     }
 }
 
@@ -157,12 +178,91 @@ mod tests {
 
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{
+        DelimitedRule, Goal, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind,
+    };
 
     const ARGUMENTS: Rule = Rule::Delimited(DelimitedRule::Arguments);
     const PROPERTIES: Rule = Rule::Items(ItemsRule::PropertyList);
 
     const PARAMETERS: Rule = Rule::Delimited(DelimitedRule::ParameterList);
+    const TYPE_PARAMETERS: Rule = Rule::Delimited(DelimitedRule::TypeParameters);
+
+    #[test]
+    fn type_parameters_split_only_the_closing_angle_and_preserve_both_ranges() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut s = Parser::empty(mode);
+            assert!(matches!(
+                probe_incremental(b"<<T>", &mut s, generator(16), TYPE_PARAMETERS),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(s.log.checkpoint(), 0);
+            let src = b"  < T, U,  >>=x";
+            let Ok(Value::Delimited(span, list)) =
+                probe_incremental(src, &mut s, generator(16), TYPE_PARAMETERS)
+            else {
+                panic!("expected type parameters")
+            };
+            assert_eq!((span.start, span.stop), (2, 12));
+            assert_eq!((list.span.start, list.span.stop), (3, 9));
+            assert!(list.trailing_comma);
+            assert_eq!(list.values.len(), 2);
+            assert_eq!(s.log.checkpoint(), 6);
+            assert!(matches!(s.log.token(0).unwrap().goal, Goal::Normal));
+            let close = s.log.token(5).unwrap();
+            assert!(matches!(close.kind, TokenKind::Greater));
+            assert!(matches!(close.goal, Goal::TypeDelimiter));
+            assert_eq!((close.span.start, close.span.stop), (11, 12));
+        }
+    }
+
+    #[test]
+    fn type_parameters_require_the_angle_and_reject_holes_even_in_a_type_probe() {
+        for probe in [false, true] {
+            let mut q = generator(16);
+            q.context.type_probe = probe;
+            for (text, offset) in [("<,>", 1), ("<T, ,>", 4), ("<T /*π*/ W>", 10), ("<T  ", 4)] {
+                let mut s = Parser::empty(Mode::Ts);
+                assert!(matches!(
+                    probe_incremental(text.as_bytes(), &mut s, q, TYPE_PARAMETERS),
+                    Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
+                ));
+            }
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b"<T, /*", &mut s, q, TYPE_PARAMETERS),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 6 }
+                )))
+            ));
+        }
+    }
+
+    #[test]
+    fn type_parameters_try_an_element_even_for_an_empty_list_and_reuse_depth() {
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"<>", &mut s, generator(1), TYPE_PARAMETERS),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        for count in [0, 512] {
+            let mut src = alloc::vec![b'<'];
+            for _ in 0..count {
+                src.extend_from_slice(b"T,");
+            }
+            src.push(b'>');
+            let mut s = Parser::empty(Mode::Ts);
+            let Ok(Value::Delimited(span, list)) =
+                probe_incremental(&src, &mut s, generator(8), TYPE_PARAMETERS)
+            else {
+                panic!("expected a type parameter list")
+            };
+            assert_eq!(span.stop, src.len());
+            assert_eq!(list.values.len(), count);
+            assert_eq!(list.trailing_comma, count != 0);
+            assert_eq!(s.log.checkpoint(), src.len());
+        }
+    }
 
     #[test]
     fn parameter_lists_preserve_modifier_context_inner_trivia_and_trailing_commas() {
@@ -394,6 +494,7 @@ mod tests {
             ("p (x=>{})", ARGUMENTS, NodeRule::Block),
             ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
             ("p (yield, ...x=>{})", ARGUMENTS, NodeRule::Block),
+            ("p <T, U = X>", TYPE_PARAMETERS, NodeRule::Type),
             ("p }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),

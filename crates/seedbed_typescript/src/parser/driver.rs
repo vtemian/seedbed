@@ -477,6 +477,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
         Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
         Rule::Delimited(DelimitedRule::ParameterList) => parameter_probe::start(src, state, inner),
+        Rule::Delimited(DelimitedRule::TypeParameters) => comma::type_parameters(src, state, inner),
         Rule::Node(NodeRule::TypeParameter) => type_parameter::start(src, state, inner),
         Rule::Delimited(DelimitedRule::ParenthesizedHead) => comma::parenthesized(inner),
         Rule::Delimited(DelimitedRule::TypeArguments) => {
