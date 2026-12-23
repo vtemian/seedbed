@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, nonArrayCases, operatorFields, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -346,11 +346,21 @@ test('statement children follow compiler visits and inherited declaration types'
   }), /Invalid child visit/)
 })
 
-test('operator children retain compiler order, type and optionality', () => {
-  const layouts = operatorFields()
-  assert.equal(layouts.size, 13)
+test('expression children retain compiler order, type and optionality', () => {
+  const layouts = expressionFields()
+  assert.equal(layouts.size, 20)
   const fields = name => layouts.get(ts.SyntaxKind[name]).fields
     .map(({ key, type, optional, array }) => key + (optional ? '?' : '') + ':' + type + (array ? '[]' : ''))
+  const left = 'expression:LeftHandSideExpression'
+  const dot = 'questionDotToken?:QuestionDotToken'
+  const types = 'typeArguments?:TypeNode[]'
+  assert.deepEqual(fields('PropertyAccessExpression'), [left, dot, 'name:MemberName'])
+  assert.deepEqual(fields('ElementAccessExpression'), [left, dot, 'argumentExpression:Expression'])
+  assert.deepEqual(fields('NonNullExpression'), ['expression:Expression'])
+  assert.deepEqual(fields('CallExpression'), [left, dot, types, 'arguments:Expression[]'])
+  assert.deepEqual(fields('NewExpression'), [left, 'questionDotToken:never', types, 'arguments?:Expression[]'])
+  assert.deepEqual(fields('TaggedTemplateExpression'), ['tag:LeftHandSideExpression', dot, types, 'template:TemplateLiteral'])
+  assert.deepEqual(fields('ExpressionWithTypeArguments'), [left, types])
   for (const kind of ['DeleteExpression', 'TypeOfExpression', 'VoidExpression', 'AwaitExpression']) {
     assert.deepEqual(fields(kind), ['expression:UnaryExpression'])
   }
@@ -370,8 +380,20 @@ test('operator children retain compiler order, type and optionality', () => {
     'whenFalse:Expression'
   ])
   assert.deepEqual(fields('YieldExpression'), ['asteriskToken?:AsteriskToken', 'expression?:Expression'])
-  assert.throws(() => operatorFields(() => {}), /Missing visits/)
-  assert.throws(() => operatorFields((node, one) => one('absent')), /Unknown child/)
+  assert.throws(() => expressionFields(() => {}), /Missing visits/)
+  assert.throws(() => expressionFields((node, one) => one('absent')), /Unknown child/)
+})
+
+test('internal question dot visits distinguish constructors and tagged templates', () => {
+  const root = ts.createSourceFile('dot.ts', 'new X<T>(); f?.<T>`text`; f`text`', ts.ScriptTarget.Latest)
+  assert.deepEqual(root.parseDiagnostics, [])
+  const [ctor, tagged, plain] = root.statements.map(stmt => stmt.expression)
+  assert.equal(ctor.kind, ts.SyntaxKind.NewExpression)
+  assert.equal(ctor.questionDotToken, undefined)
+  assert.equal(tagged.kind, ts.SyntaxKind.TaggedTemplateExpression)
+  assert.equal(tagged.questionDotToken.kind, ts.SyntaxKind.QuestionDotToken)
+  assert.equal(plain.kind, ts.SyntaxKind.TaggedTemplateExpression)
+  assert.equal(plain.questionDotToken, undefined)
 })
 
 test('the compiler inventory follows callbacks and source file reparsing', () => {

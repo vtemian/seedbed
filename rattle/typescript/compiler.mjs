@@ -306,13 +306,15 @@ export function statementFields(visit = ts.forEachChild) {
   return nodeFields(kind => ts.isStatement({ kind }) && kind !== ts.SyntaxKind.MissingDeclaration, visit)
 }
 
-export function operatorFields(visit = ts.forEachChild) {
+export function expressionFields(visit = ts.forEachChild) {
   const kinds = new Set([
     ts.SyntaxKind.BinaryExpression, ts.SyntaxKind.AsExpression, ts.SyntaxKind.SatisfiesExpression,
     ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.YieldExpression, ts.SyntaxKind.ArrowFunction,
     ts.SyntaxKind.PrefixUnaryExpression, ts.SyntaxKind.PostfixUnaryExpression, ts.SyntaxKind.DeleteExpression,
     ts.SyntaxKind.TypeOfExpression, ts.SyntaxKind.VoidExpression, ts.SyntaxKind.AwaitExpression,
-    ts.SyntaxKind.TypeAssertionExpression
+    ts.SyntaxKind.TypeAssertionExpression, ts.SyntaxKind.PropertyAccessExpression, ts.SyntaxKind.ElementAccessExpression,
+    ts.SyntaxKind.NonNullExpression, ts.SyntaxKind.CallExpression, ts.SyntaxKind.NewExpression,
+    ts.SyntaxKind.TaggedTemplateExpression, ts.SyntaxKind.ExpressionWithTypeArguments
   ])
   return nodeFields(kind => kinds.has(kind), visit)
 }
@@ -344,6 +346,12 @@ function nodeFields(include, visit) {
       const member = property(key)
       if (!member && name === 'NamespaceExportDeclaration' && key === 'modifiers' && array) {
         fields.push({ key, array, type: null, optional: null })
+        return
+      }
+      if (!member && key === 'questionDotToken' && !array &&
+          (name === 'NewExpression' || name === 'TaggedTemplateExpression')) {
+        const tag = name === 'TaggedTemplateExpression'
+        fields.push({ key, array, type: tag ? 'QuestionDotToken' : 'never', optional: tag })
         return
       }
       if (!member || !ts.isPropertySignature(member)) throw Error(`Unknown child ${name}.${key}`)

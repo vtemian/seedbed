@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, nonArrayCases, operatorFields, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -139,6 +139,7 @@ function nodeLayout(kind, { name, fields }) {
   const keys = fields.map(f => 'slot-' + f.key)
   const constraints = new Map(fields.map(({ type, array, optional }, i) => {
     if (type === null) return [keys[i], 'InternalModifiers']
+    if (type === 'never') return [keys[i], 'Absent']
     const mode = array ? 'Many' : optional ? 'Optional' : 'One'
     return [keys[i], `${mode} ${fieldKind(type)}`]
   }))
@@ -151,7 +152,7 @@ function nodeLayout(kind, { name, fields }) {
   ]
 }
 
-const layouts = [...statementFields(), ...operatorFields()].flatMap(([kind, node]) => nodeLayout(kind, node))
+const layouts = [...statementFields(), ...expressionFields()].flatMap(([kind, node]) => nodeLayout(kind, node))
 output('specs/CompilerFields.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   'from Rattle.seedbed_typescript.specs.Forest use View, add, nil',
@@ -168,6 +169,8 @@ output('specs/CompilerFields.antt', [
   '        Many p v → p k → Many p (add v k start stop kids)', '',
   'abbrev pub InternalModifiers : View → Type 0',
   'InternalModifiers v = Many ModifierLike v', '',
+  'abbrev pub Absent : View → Type 0',
+  'Absent v = v ≡ nil', '',
   'pub data Layout : ℕ → View → Type 0 where',
   ...layouts
 ])

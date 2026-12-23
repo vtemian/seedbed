@@ -83,6 +83,18 @@ abbrev pub NamedExportBindings : ℕ → Type 0
 NamedExportBindings k =
     (280 ≤ k × k ≤ 281)
 
+abbrev pub QuestionDotToken : ℕ → Type 0
+QuestionDotToken k =
+    (k ≡ 29)
+
+abbrev pub MemberName : ℕ → Type 0
+MemberName k =
+    (80 ≤ k × k ≤ 81)
+
+abbrev pub TemplateLiteral : ℕ → Type 0
+TemplateLiteral k =
+    (k ≡ 15) ⊎ (k ≡ 229)
+
 abbrev pub Modifier : ℕ → Type 0
 Modifier k =
     (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164)
@@ -120,6 +132,9 @@ pub data Many (p : ℕ → Type 0) : View → Type 0 where
 
 abbrev pub InternalModifiers : View → Type 0
 InternalModifiers v = Many ModifierLike v
+
+abbrev pub Absent : View → Type 0
+Absent v = v ≡ nil
 
 pub data Layout : ℕ → View → Type 0 where
     block : {slot-statements : View} →
@@ -257,6 +272,34 @@ pub data Layout : ℕ → View → Type 0 where
         Many ModifierLike slot-modifiers →
         Optional ts.Expression slot-moduleSpecifier →
         Layout 279 (join slot-modifiers (join slot-exportClause (join slot-moduleSpecifier slot-attributes)))
+    property-access-expression : {slot-expression slot-name slot-questionDotToken : View} →
+        One ts.Left slot-expression →
+        One MemberName slot-name →
+        Optional QuestionDotToken slot-questionDotToken →
+        Layout 212 (join slot-expression (join slot-questionDotToken slot-name))
+    element-access-expression : {slot-argumentExpression slot-expression slot-questionDotToken : View} →
+        One ts.Expression slot-argumentExpression →
+        One ts.Left slot-expression →
+        Optional QuestionDotToken slot-questionDotToken →
+        Layout 213 (join slot-expression (join slot-questionDotToken slot-argumentExpression))
+    call-expression : {slot-arguments slot-expression slot-questionDotToken slot-typeArguments : View} →
+        Many ts.Expression slot-arguments →
+        One ts.Left slot-expression →
+        Optional QuestionDotToken slot-questionDotToken →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 214 (join slot-expression (join slot-questionDotToken (join slot-typeArguments slot-arguments)))
+    new-expression : {slot-arguments slot-expression slot-questionDotToken slot-typeArguments : View} →
+        Many ts.Expression slot-arguments →
+        One ts.Left slot-expression →
+        Absent slot-questionDotToken →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 215 (join slot-expression (join slot-questionDotToken (join slot-typeArguments slot-arguments)))
+    tagged-template-expression : {slot-questionDotToken slot-tag slot-template slot-typeArguments : View} →
+        Optional QuestionDotToken slot-questionDotToken →
+        One ts.Left slot-tag →
+        One TemplateLiteral slot-template →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 216 (join slot-tag (join slot-questionDotToken (join slot-typeArguments slot-template)))
     type-assertion-expression : {slot-expression slot-type : View} →
         One ts.Unary slot-expression →
         One ts.TypeNode slot-type →
@@ -303,10 +346,17 @@ pub data Layout : ℕ → View → Type 0 where
         Optional AsteriskToken slot-asteriskToken →
         Optional ts.Expression slot-expression →
         Layout 230 (join slot-asteriskToken slot-expression)
+    expression-with-type-arguments : {slot-expression slot-typeArguments : View} →
+        One ts.Left slot-expression →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 234 (join slot-expression slot-typeArguments)
     as-expression : {slot-expression slot-type : View} →
         One ts.Expression slot-expression →
         One ts.TypeNode slot-type →
         Layout 235 (join slot-expression slot-type)
+    non-null-expression : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 236 slot-expression
     satisfies-expression : {slot-expression slot-type : View} →
         One ts.Expression slot-expression →
         One ts.TypeNode slot-type →
