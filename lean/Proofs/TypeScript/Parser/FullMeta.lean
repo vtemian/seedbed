@@ -5,14 +5,6 @@ namespace seedbed_typescript.parser.keyword_head
 
 open Spec.TypeScript
 
-private theorem append_log {s : full.Parser} {log : trace.Trace} {x : token.Token}
-    (h : log.Valid) (ht : log.tokens = s.log.tokens ++ [x]) :
-    full.Extends s { s with log } := by
-  refine ⟨rfl, h, by simp, ?_⟩
-  change s.log.tokens <+: log.tokens
-  rw [ht]
-  exact List.prefix_append ..
-
 private theorem meta_decode {src : Source} {t : full.Parser} {ctx : Initial.Context}
     {first : token.Token} {p : full.Parsed} {v : Full.Node} {stop : Nat}
     (rel : full.NodeRel src t p v stop)
@@ -91,14 +83,14 @@ private theorem meta_tail_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-      have ext := append_log (s := s) hv ht
+      have ext := full.Extends.append_log (s := s) hv ht
       step with trace.Trace.trace_push_spec l dot hv as ⟨r, l', hl⟩
       rcases hl with ⟨rfl, heq, hmax⟩ | ⟨rfl, hv', _, ht'⟩
       · subst l'
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨ext, Or.inr (hmax ▸ (show l.live.val ≤ l.slots.val.length from hv))⟩
       simp only [Std.bind_ok]
-      have ext' := ext.trans (append_log (s := { s with log := l }) hv' ht')
+      have ext' := ext.trans (full.Extends.append_log (s := { s with log := l }) hv' ht')
       apply WP.spec_bind (required_property_spec src { s with log := l' }
         { q with pos := dot.span.stop } ctx hm hc hv' h32)
       rintro ⟨r, t⟩ ⟨extendsState, post⟩

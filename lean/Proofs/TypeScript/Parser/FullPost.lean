@@ -46,4 +46,27 @@ theorem NodeRel.grow {src : Source} {s out : Parser} {p : Parsed} {v : Full.Node
     (h : NodeRel src s p v stop) (hp : Extends s out) : NodeRel src out p v stop :=
   ⟨h.1, h.2.1, h.2.2.grow hp.2.2.1⟩
 
+theorem Extends.append_log {s : Parser} {log : trace.Trace} {x : token.Token}
+    (h : log.Valid) (ht : log.tokens = s.log.tokens ++ [x]) :
+    Extends s { s with log } := by
+  refine ⟨rfl, h, by simp, ?_⟩
+  change s.log.tokens <+: log.tokens
+  rw [ht]
+  exact List.prefix_append ..
+
+theorem Post.retry {A B : Type} {rel : Parser → A → B → Nat → Prop} {s t out : Parser}
+    {r : core.result.Result A error.ParseError} {answer : Initial.Reply B}
+    (ext : Extends s t) (tokens : t.log.tokens = s.log.tokens)
+    (post : Post rel t r out answer) : Post rel s r out answer := by
+  obtain ⟨grow, result⟩ := post
+  refine ⟨ext.trans grow, ?_⟩
+  cases r with
+  | Err e =>
+    cases e
+    case Miss => exact ⟨result.1.trans tokens, result.2⟩
+    all_goals exact result
+  | Ok p =>
+    obtain ⟨v, stop, tr, hit, rel, trace⟩ := result
+    exact ⟨v, stop, tr, hit, rel, by rw [← tokens]; exact trace⟩
+
 end seedbed_typescript.parser.full

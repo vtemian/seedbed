@@ -133,20 +133,6 @@ theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full
         simp only [ite_eq_right helem, WP.spec_ok]
         exact ⟨ext, rfl⟩
 
-private theorem retry {src : Source} {s t out : full.Parser} {r : core.result.Result full.Parsed error.ParseError}
-    {answer : Initial.Reply Full.Node} (ext : full.Extends s t) (tokens : t.log.tokens = s.log.tokens)
-    (post : full.NodePost src t r out answer) : full.NodePost src s r out answer := by
-  obtain ⟨grow, result⟩ := post
-  refine ⟨ext.trans grow, ?_⟩
-  cases r with
-  | Err e =>
-    cases e
-    case Miss => exact ⟨result.1.trans tokens, result.2⟩
-    all_goals exact result
-  | Ok p =>
-    obtain ⟨v, stop, tr, hit, rel, trace⟩ := result
-    exact ⟨v, stop, tr, hit, rel, by rw [← tokens]; exact trace⟩
-
 theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
@@ -182,7 +168,7 @@ theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q :
         · intro x hb
           simp [full.decodeNode, hb, full.fullFlags_project, Full.hashIdentifier, Full.Node.inContext]
         · rintro ⟨_, _⟩ retryPost
-          exact retry ext post.1 retryPost
+          exact full.Post.retry ext post.1 retryPost
       case TooLarge =>
         simp only [WP.spec_ok]
         exact ⟨ext, post⟩
