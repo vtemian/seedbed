@@ -238,4 +238,17 @@ example : (match generatorAt .exponentiation_expression "++x**-y" 12,
         tr.marks.contains ⟨.exponentiation_expression, "power", 3, 7⟩
     | _, _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .logical_or "x>y&&z" 24,
+    generatorAt .relational "x as T" 16 with
+    | .hit n 6 tr, .fail (.pending .type) =>
+      n.kind == .binaryExpression && tr.marks.contains ⟨.relational, "greater", 1, 3⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .conditional_expression "x?yield:yield" 24,
+    generatorAt .conditional_expression "x?yield ;" 24 with
+    | .hit n 13 tr, .fail (.syntaxError 7) =>
+      n.kind == .conditionalExpression &&
+        tr.marks.contains ⟨.conditional_expression, "ternary", 1, 13⟩
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples

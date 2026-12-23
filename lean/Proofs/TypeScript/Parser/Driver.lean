@@ -12,6 +12,7 @@ import Proofs.TypeScript.Parser.DriverMemberStart
 import Proofs.TypeScript.Parser.DriverAssertion
 import Proofs.TypeScript.Parser.DriverUnary
 import Proofs.TypeScript.Parser.DriverPower
+import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
@@ -125,6 +126,10 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .exponentiation_expression => do
     let step ← power.start src s q
     ok (step, s)
+  | .relational => beginBinary s q .Relational
+  | .conditional_expression => do
+    let next ← conditional.start s q
+    ok (next, s)
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -247,6 +252,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact unary.start_spec src s q ctx hm hc h h32 ih
   · exact power.start_spec src s q ctx hm hc h h32 ih
+  · exact binary.start_spec src s q .Relational ctx hm hc h h32 ih rfl
+  · exact conditional.start_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

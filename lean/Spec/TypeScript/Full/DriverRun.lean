@@ -49,6 +49,8 @@ def driverRules : Rule → Bool
   | .type_assertion => true
   | .unary_expression => true
   | .exponentiation_expression => true
+  | .relational => true
+  | .conditional_expression => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
