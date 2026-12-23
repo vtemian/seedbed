@@ -1031,6 +1031,18 @@ mod tests {
     }
 
     #[test]
+    fn declaration_name_diagnostic_order() {
+        assert!(matches!(parse(b"type 0x", false), Err(e) if e.code == 2457 && e.offset == 5));
+        assert!(matches!(parse(b"interface \"x", true), Err(e) if e.code == 2427 && e.offset == 10));
+        assert!(matches!(parse(b"module 123abc", false), Err(e) if e.code == 2819 && e.offset == 7));
+        assert!(matches!(parse(b"namespace 0b2", true), Err(e) if e.code == 2819 && e.offset == 10));
+        assert!(matches!(parse(b"module /*", false), Err(e) if e.code == 1010 && e.offset == 9));
+        assert!(matches!(parse(b"type 09", true), Err(e) if e.code == 1489 && e.offset == 5));
+        assert!(matches!(parse(b"module \\", false), Err(e) if e.code == 1127 && e.offset == 7));
+        assert!(parse(b"type = 1", false).is_ok());
+    }
+
+    #[test]
     fn speculative_decorator_diagnostic() {
         let arrow = b"async function f(){ const g=<T,>(@await() x:T)=>x; }";
         assert!(matches!(parse(arrow, false), Err(e) if e.code == 1109 && e.offset == 34));

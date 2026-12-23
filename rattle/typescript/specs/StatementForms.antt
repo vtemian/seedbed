@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, ◌≡◌, cond, eqb, false
+from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use last, issue
 
@@ -10,15 +11,22 @@ UnterminatedName p =
     let k = p.token.kind in
     (last p).kind ≡ 80 × p.line ≡ false × ¬ (k ≡ 27) × ¬ (k ≡ 20) × ¬ (k ≡ 1) × ¬ (k ≡ 59)
 
+abbrev pub nameIssue : Parser → ℕ → Diagnostic
+nameIssue p code =
+    let t = p.token in
+    let scanner = issue t code in
+    cond (eqb t.kind 3) scanner
+        (cond (eqb (t.offset - t.start) 0) scanner record { code = code; offset = t.start })
+
 abbrev pub nameError : ℕ → ℕ → Parser → Diagnostic
 nameError k start p =
     let t = p.token in
     let blank = eqb t.kind 19 in
     let keyword : Diagnostic = record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = start } in
     let ordinary = cond (eqb t.kind 8) (issue t 1434) keyword in
-    let missing = issue t (cond blank 1437 2819) in
-    cond (eqb k 156) (issue t (cond (eqb t.kind 64) 1439 2457))
-        (cond (eqb k 120) (issue t (cond blank 1438 2427))
+    let missing = nameIssue p (cond blank 1437 2819) in
+    cond (eqb k 156) (nameIssue p (cond (eqb t.kind 64) 1439 2457))
+        (cond (eqb k 120) (nameIssue p (cond blank 1438 2427))
             (cond (eqb k 144) missing (cond (eqb k 145) missing ordinary)))
 
 pub data Form : Type 0 where

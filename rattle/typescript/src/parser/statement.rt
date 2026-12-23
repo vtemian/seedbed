@@ -155,20 +155,24 @@ fn expression_statement(p: &mut Parser) -> Step
 fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
     ensures { result ≡ forms.nameError head start p.now }
 {
-    match head {
-        TYPE_KW => p.fail(if p.at(EQUALS) { 1439 } else { 2457 }),
-        INTERFACE_KW => p.fail(if p.at(OPEN_BRACE) { 1438 } else { 2427 }),
-        MODULE_KW | NAMESPACE_KW => p.fail(if p.at(OPEN_BRACE) { 1437 } else { 2819 }),
-        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => p.fail(1434),
+    let code = match head {
+        TYPE_KW => if p.at(EQUALS) { 1439 } else { 2457 },
+        INTERFACE_KW => if p.at(OPEN_BRACE) { 1438 } else { 2427 },
+        MODULE_KW | NAMESPACE_KW => if p.at(OPEN_BRACE) { 1437 } else { 2819 },
+        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => return p.fail(1434),
         _ => {
             let code = match head {
                 LET_KW => 1440,
                 IS_KW => 1228,
                 _ => 1434,
             };
-            Diagnostic { code, offset: start }
+            return Diagnostic { code, offset: start };
         }
+    };
+    if p.kind() != MULTI_LINE_COMMENT_TRIVIA && p.token.start < p.token.offset {
+        return Diagnostic { code, offset: p.token.start };
     }
+    p.fail(code)
 }
 
 const REJECT_DECLARATION: usize = 0;

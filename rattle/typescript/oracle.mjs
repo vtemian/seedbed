@@ -121,6 +121,21 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'name-diagnostics') {
+      const invalid = [
+        'type 0x', 'interface "x', 'module 123abc', 'namespace 0b2', 'type "open', 'module 0o8',
+        'interface 123abc', 'namespace 1e+', 'type 1e+z', '/*π*/type 0x', 'int\\u0065rface {}',
+        'interface {}', 'namespace {}', 'module {}', 'module /*', 'module \\', 'module 012',
+        'type 09', 'type \n0x', 'interface 1', 'namespace 0', 'module 3', 'type 1', 'type \ufffd'
+      ]
+      const valid = ['type = 1', 'interface T {}', 'module M {}', 'namespace N {}', 'type T = 1']
+      for (const [status, rows] of [valid, invalid].entries()) {
+        for (const [i, source] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`name-diagnostic-${status}-${i}`, source, status, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'doc-leading') {
       const leading = [
         '...\n* number', '...\r  *string', '...\r\n* T', '...\u2028* T[]', '...\u2029* T.ext',
@@ -2508,7 +2523,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['doc-leading', 'file-modes', 'module-await', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-leading', 'file-modes', 'module-await', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
