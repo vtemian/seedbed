@@ -784,6 +784,12 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function memberFields(visit = ts.forEachChild) {
+  const k = ts.SyntaxKind
+  return nodeFields(kind => (kind >= k.PropertySignature && kind <= k.IndexSignature) ||
+    kind === k.SemicolonClassElement || (kind >= k.PropertyAssignment && kind <= k.SpreadAssignment), visit)
+}
+
 export function declarationChildren(visit = ts.forEachChild) {
   const k = ts.SyntaxKind
   const kinds = new Set([k.QualifiedName, k.OmittedExpression, k.ImportClause, k.NamespaceImport, k.NamedImports,
@@ -825,7 +831,13 @@ function nodeFields(include, visit) {
   const aliases = new Map([
     ['TypeAssertion', 'TypeAssertionExpression'],
     ['TypeParameterDeclaration', 'TypeParameter'],
-    ['ParameterDeclaration', 'Parameter']
+    ['ParameterDeclaration', 'Parameter'],
+    ['ConstructorDeclaration', 'Constructor'],
+    ['GetAccessorDeclaration', 'GetAccessor'],
+    ['SetAccessorDeclaration', 'SetAccessor'],
+    ['CallSignatureDeclaration', 'CallSignature'],
+    ['ConstructSignatureDeclaration', 'ConstructSignature'],
+    ['IndexSignatureDeclaration', 'IndexSignature']
   ])
   const layouts = new Map()
   for (const declaration of scope.body.statements) {
@@ -854,8 +866,18 @@ function nodeFields(include, visit) {
         fields.push({ key, array, type: 'never', optional: false })
         return
       }
-      if (!member && name === 'NamespaceExportDeclaration' && key === 'modifiers' && array) {
+      const assignment = name === 'PropertyAssignment' || name === 'ShorthandPropertyAssignment'
+      if (!member && key === 'modifiers' && array &&
+          (name === 'NamespaceExportDeclaration' || name === 'ClassStaticBlockDeclaration' || assignment)) {
         fields.push({ key, array, type: null, optional: null })
+        return
+      }
+      if (!member && name === 'PropertySignature' && key === 'initializer' && !array) {
+        fields.push({ key, array, type: 'Expression', optional: true })
+        return
+      }
+      if (!member && assignment && (key === 'questionToken' || key === 'exclamationToken') && !array) {
+        fields.push({ key, array, type: key === 'questionToken' ? 'QuestionToken' : 'ExclamationToken', optional: true })
         return
       }
       if (!member && key === 'questionDotToken' && !array &&
@@ -878,12 +900,14 @@ function nodeFields(include, visit) {
       }
       const list = /^NodeArray<(.+)>$/.exec(text)
       if (array !== !!list) throw Error(`Unexpected cardinality of ${name}.${key}`)
-      fields.push({ key, array, type: list ? list[1] : text, optional: !!member.questionToken })
+      const indexResult = name === 'IndexSignature' && key === 'type'
+      if (indexResult && (text !== 'TypeNode' || member.questionToken)) throw Error('Unexpected index signature type')
+      fields.push({ key, array, type: list ? list[1] : text, optional: indexResult || !!member.questionToken })
     }
     const node = new Proxy({ kind }, { get: (_, key) => key === 'kind' ? kind : key })
     visit(node, key => add(key, false), key => add(key, true))
     if (!fields.length && !['EmptyStatement', 'DebuggerStatement', 'ThisType',
-      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment', 'OmittedExpression'].includes(name)) {
+      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment', 'OmittedExpression', 'SemicolonClassElement'].includes(name)) {
       throw Error('Missing visits for ' + name)
     }
     layouts.set(kind, { name, fields })

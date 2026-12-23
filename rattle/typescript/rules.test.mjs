@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -572,6 +572,64 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('members preserve the visitor order for signatures, classes and object properties', () => {
+  const layouts = memberFields()
+  assert.deepEqual([...layouts.keys()], [172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 241, 304, 305, 306])
+  const keys = kind => layouts.get(kind).fields.map(f => f.key)
+  const signature = ['typeParameters', 'parameters', 'type']
+  const method = ['modifiers', 'name', ...signature, 'body']
+  const property = ['modifiers', 'name', 'questionToken', 'exclamationToken']
+  assert.deepEqual(keys(172), ['modifiers', 'name', 'questionToken', 'type', 'initializer'])
+  assert.deepEqual(keys(173), [...property, 'type', 'initializer'])
+  assert.deepEqual(keys(174), ['modifiers', 'name', 'questionToken', ...signature])
+  assert.deepEqual(keys(175), ['modifiers', 'asteriskToken', ...property.slice(1), ...signature, 'body'])
+  assert.deepEqual(keys(176), ['modifiers', 'body'])
+  for (const kind of [177, 178, 179]) assert.deepEqual(keys(kind), method)
+  for (const kind of [180, 181]) assert.deepEqual(keys(kind), signature)
+  assert.deepEqual(keys(182), ['modifiers', ...signature])
+  assert.deepEqual(keys(241), [])
+  assert.deepEqual(keys(304), [...property, 'initializer'])
+  assert.deepEqual(keys(305), [...property, 'equalsToken', 'objectAssignmentInitializer'])
+  assert.deepEqual(keys(306), ['expression'])
+  assert.throws(() => memberFields((node, one, many) => {
+    if (ts.isMethodSignature(node)) one(node.modifiers)
+    ts.forEachChild(node, one, many)
+  }), /Unexpected cardinality of MethodSignature.modifiers/)
+})
+
+test('syntax trees justify field exceptions to the public declaration interfaces', () => {
+  const layouts = memberFields()
+  const check = (text, kind, key, present) => {
+    const file = ts.createSourceFile('fields.ts', text, ts.ScriptTarget.Latest, true)
+    assert.deepEqual(file.parseDiagnostics, [])
+    const matches = []
+    function visit(node) {
+      if (node.kind === kind) matches.push(node)
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+    assert.equal(matches.length, 1)
+    const field = layouts.get(kind).fields.find(f => f.key === key)
+    assert.ok(field.optional || field.array)
+    const value = matches[0][key]
+    assert.equal(value !== undefined, present)
+    if (present) {
+      const children = []
+      ts.forEachChild(matches[0], child => { children.push(child) })
+      assert.ok(children.includes(field.array ? value[0] : value))
+    }
+  }
+  check('interface T { [key: string] }', 182, 'type', false)
+  check('class C { [key: string]: number }', 182, 'type', true)
+  check('type T = { x: number = 1 }', 172, 'initializer', true)
+  check('class C { public static {} }', 176, 'modifiers', true)
+  for (const [kind, suffix] of [[304, ':1'], [305, '']]) {
+    check('let o = { public x' + suffix + ' }', kind, 'modifiers', true)
+    check('let o = { x?' + suffix + ' }', kind, 'questionToken', true)
+    check('let o = { x!' + suffix + ' }', kind, 'exclamationToken', true)
+  }
 })
 
 test('declaration children distinguish exported names from local import bindings', () => {
