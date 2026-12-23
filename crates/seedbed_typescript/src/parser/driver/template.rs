@@ -204,14 +204,15 @@ pub(super) fn after_span(
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{Goal, Mode, NodeRule, ParseError, Rule};
+    use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
 
     const ORDINARY: Rule = Rule::Node(NodeRule::TemplateExpression);
     const TAGGED: Rule = Rule::Node(NodeRule::TaggedTemplate);
     const TYPE: Rule = Rule::Node(NodeRule::TemplateLiteralType);
+    const TYPE_SPAN: Rule = Rule::Node(NodeRule::TemplateTypeSpan);
 
     fn request(depth: usize) -> Request {
         Request {
@@ -255,5 +256,202 @@ mod tests {
             ));
         }
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn substitutions_keep_inner_ranges_and_scoped_children() {
+        let src = b" `a${ yield }b${yield,yield}c`;";
+        for (rule, goal) in [
+            (ORDINARY, Goal::TemplateContinuation),
+            (TAGGED, Goal::TaggedTemplateContinuation),
+        ] {
+            let mut short = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src, &mut short, request(4), rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let mut state = Parser::empty(Mode::Tsx);
+            let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(5), rule) else {
+                panic!("expected a template expression")
+            };
+            let root = state.node(p.id).unwrap();
+            let Kind::TemplateExpression(head, ref spans) = root.kind else {
+                panic!("expected a list of spans")
+            };
+            assert_eq!((root.span.start, root.span.stop), (1, 30));
+            assert!(root.context.decorator && !root.context.allow_in);
+            let first = state.node(head).unwrap();
+            assert!(matches!(first.kind, Kind::TemplateHead));
+            assert_eq!((first.span.start, first.span.stop), (1, 5));
+            assert_eq!((spans.span.start, spans.span.stop), (5, 30));
+            assert!(!spans.trailing_comma);
+            assert_eq!(spans.values.len(), 2);
+            for (index, start, brace, stop) in [(0, 6, 12, 16), (1, 16, 27, 30)] {
+                let item = state.node(spans.values[index]).unwrap();
+                let Kind::TemplateSpan(child, text) = item.kind else {
+                    panic!("expected a substitution")
+                };
+                assert_eq!((item.span.start, item.span.stop), (start, stop));
+                assert!(item.context.decorator && !item.context.allow_in);
+                let child = state.node(child).unwrap();
+                assert!(!child.context.decorator && child.context.allow_in);
+                let literal = state.node(text).unwrap();
+                assert_eq!((literal.span.start, literal.span.stop), (brace, stop));
+                assert!(literal.context.decorator && !literal.context.allow_in);
+                assert_eq!(matches!(literal.kind, Kind::TemplateTail), index == 1);
+            }
+            assert_eq!(state.log.checkpoint(), 7);
+            for index in [2, 6] {
+                let token = state.log.token(index).unwrap();
+                assert_eq!(discriminant(&token.goal), discriminant(&goal));
+            }
+        }
+    }
+
+    #[test]
+    fn tagging_tolerates_invalid_escapes_in_each_fragment() {
+        for (src, at) in [
+            (r"`\8`", 1),
+            (r"`\8${yield}`", 1),
+            (r"`${yield}\8${yield}`", 9),
+            (r"`${yield}\8`", 9),
+        ] {
+            let mut strict = Parser::empty(Mode::Ts);
+            let src = src.as_bytes();
+            assert!(matches!(
+                probe_incremental(src, &mut strict, request(5), ORDINARY),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::NonOctalDecimalEscape { offset }
+                ))) if offset == at
+            ));
+            let mut tagged = Parser::empty(Mode::Ts);
+            assert!(probe_incremental(src, &mut tagged, request(5), TAGGED).is_ok());
+        }
+    }
+
+    #[test]
+    fn pending_child_rewinds_head_and_previous_spans() {
+        for (src, rule, depth, expected) in [
+            ("p `a${v}`", ORDINARY, 5, NodeRule::ArrowFunction),
+            ("p `${yield}a${v}`", TAGGED, 5, NodeRule::ArrowFunction),
+            ("p `a${number}`", TYPE, 3, NodeRule::Type),
+            ("p number}`", TYPE_SPAN, 2, NodeRule::Type),
+        ] {
+            let src = src.as_bytes();
+            let mut state = Parser::empty(Mode::Ts);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+            let mut q = request(depth);
+            q.pos = 1;
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(src, &mut state, q, rule)
+            else {
+                panic!("expected an unavailable child")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+        }
+    }
+
+    #[test]
+    fn standalone_spans_end_after_one_fragment_or_cut_at_the_child_end() {
+        for rule in [
+            Rule::Node(NodeRule::TemplateSpan),
+            Rule::Node(NodeRule::TaggedTemplateSpan),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let src = b"yield }a${x";
+            let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(4), rule) else {
+                panic!("expected a middle fragment")
+            };
+            assert_eq!(p.span.stop, 10);
+            assert!(matches!(
+                state.log.token(1).unwrap().kind,
+                TokenKind::TemplateMiddle
+            ));
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b"yield  ;", &mut state, request(4), rule),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: 5 }))
+            ));
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b"yield}x", &mut state, request(4), rule),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedTemplate { offset: 7 }
+                )))
+            ));
+        }
+    }
+
+    fn with_keyword_types(src: &[u8], state: &mut Parser) -> Step {
+        let mut step = enter(src, state, request(3), TYPE);
+        loop {
+            let (span, outer) = match step {
+                Step::Done(_) => return step,
+                Step::Call(Rule::Node(NodeRule::TemplateTypeSpan), child, frame) => (child, frame),
+                Step::Call(..) => panic!("expected a type span"),
+            };
+            assert_eq!(span.depth, 2);
+            let Step::Call(Rule::Node(NodeRule::Type), target, frame) =
+                enter(src, state, span, TYPE_SPAN)
+            else {
+                panic!("expected a type call")
+            };
+            assert_eq!(target.depth, 1);
+            assert!(target.context.decorator && !target.context.allow_in);
+            let keyword = Rule::Node(NodeRule::KeywordType);
+            let child = probe_incremental(src, state, target, keyword);
+            let Step::Done(reply) = resume(src, state, frame, child) else {
+                panic!("expected a complete span")
+            };
+            step = resume(src, state, outer, reply);
+        }
+    }
+
+    #[test]
+    fn type_spans_retain_the_outer_scope_and_cut_a_miss_after_each_opener() {
+        let src = b"`${number}x${string}`";
+        let mut state = Parser::empty(Mode::Ts);
+        let Step::Done(Ok(Value::Node(p))) = with_keyword_types(src, &mut state) else {
+            panic!("expected a template literal type")
+        };
+        let Kind::TemplateLiteralType(_, ref spans) = state.node(p.id).unwrap().kind else {
+            panic!("expected type spans")
+        };
+        assert_eq!((spans.span.start, spans.span.stop), (3, src.len()));
+        assert_eq!(spans.values.len(), 2);
+        for id in &spans.values {
+            let item = state.node(*id).unwrap();
+            assert!(matches!(item.kind, Kind::TemplateLiteralTypeSpan(..)));
+            assert!(!item.context.allow_in);
+        }
+        for (src, at) in [("`${  !}`", 3), ("`${number}x${ !}`", 13)] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                with_keyword_types(src.as_bytes(), &mut state),
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) if offset == at
+            ));
+        }
+    }
+
+    #[test]
+    fn repeated_substitutions_keep_the_same_child_depth() {
+        let mut src = b"`".to_vec();
+        for _ in 0..512 {
+            src.extend_from_slice(b"${yield}");
+        }
+        src.push(b'`');
+        let mut state = Parser::empty(Mode::Ts);
+        let Ok(Value::Node(p)) = probe_incremental(&src, &mut state, request(5), ORDINARY) else {
+            panic!("expected a flat list of spans")
+        };
+        let Kind::TemplateExpression(_, ref spans) = state.node(p.id).unwrap().kind else {
+            panic!("expected an expression template")
+        };
+        assert_eq!(p.span.stop, src.len());
+        assert_eq!(spans.values.len(), 512);
+        assert_eq!(state.log.checkpoint(), 1025);
     }
 }
