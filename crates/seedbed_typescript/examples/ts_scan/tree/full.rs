@@ -872,38 +872,34 @@ fn import_node_fields(
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    match node.kind {
-        full::Kind::ImportAttribute(key, value) => {
-            let key = node_by_id(src, state, key)?;
-            let value = node_by_id(src, state, value)?;
-            Ok((
-                "ImportAttribute",
-                format!(r#"["name",{key}],["value",{value}]"#),
-            ))
-        }
-        full::Kind::ImportAttributes(assertion, ref xs, multiline) => {
-            let token = crate::name(if assertion {
-                TokenKind::KwAssert
-            } else {
-                TokenKind::KwWith
-            });
-            let elements = items_json(src, state, xs)?;
-            let fields =
-                format!(r#"["token","{token}"],["elements",{elements}],["multiLine",{multiline}]"#);
-            Ok(("ImportAttributes", fields))
-        }
-        full::Kind::ImportType { .. } => Ok((
+    if let full::Kind::ImportAttribute(key, value) = node.kind {
+        let key = node_by_id(src, state, key)?;
+        let value = node_by_id(src, state, value)?;
+        Ok((
+            "ImportAttribute",
+            format!(r#"["name",{key}],["value",{value}]"#),
+        ))
+    } else if let full::Kind::ImportAttributes(assertion, ref xs, multiline) = node.kind {
+        let token = crate::name(if assertion {
+            TokenKind::KwAssert
+        } else {
+            TokenKind::KwWith
+        });
+        let elements = items_json(src, state, xs)?;
+        let fields =
+            format!(r#"["token","{token}"],["elements",{elements}],["multiLine",{multiline}]"#);
+        Ok(("ImportAttributes", fields))
+    } else if let full::Kind::TypeOfImport(id) = node.kind {
+        let body = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+        Ok((
+            "ImportType",
+            import_type_fields(src, state, &body.kind, true)?,
+        ))
+    } else {
+        Ok((
             "ImportType",
             import_type_fields(src, state, &node.kind, false)?,
-        )),
-        full::Kind::TypeOfImport(id) => {
-            let body = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-            Ok((
-                "ImportType",
-                import_type_fields(src, state, &body.kind, true)?,
-            ))
-        }
-        _ => Err(io::Error::other("expected an import type or attribute")),
+        ))
     }
 }
 
@@ -912,11 +908,14 @@ fn type_list_fields(
     state: &full::Parser,
     kind: &full::Kind,
 ) -> io::Result<(&'static str, String)> {
-    let (label, field, xs) = match kind {
-        full::Kind::TypeLiteral(xs) => ("TypeLiteral", "members", xs),
-        full::Kind::IntersectionType(xs) => ("IntersectionType", "types", xs),
-        full::Kind::UnionType(xs) => ("UnionType", "types", xs),
-        _ => return Err(io::Error::other("expected a list of types or members")),
+    let (label, field, xs) = if let full::Kind::TypeLiteral(xs) = kind {
+        ("TypeLiteral", "members", xs)
+    } else if let full::Kind::IntersectionType(xs) = kind {
+        ("IntersectionType", "types", xs)
+    } else if let full::Kind::UnionType(xs) = kind {
+        ("UnionType", "types", xs)
+    } else {
+        return Err(io::Error::other("expected a list of types or members"));
     };
     let values = items_json(src, state, xs)?;
     Ok((label, format!(r#"["{field}",{values}]"#)))
