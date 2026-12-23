@@ -436,6 +436,7 @@ fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool
 
 #[total]
 fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize
+    ensures lower { pos ≤ result }
     ensures {
         (input.Has state.now.tokens pos kind → result ≡ pos + 1) ×
         (¬ input.Has state.now.tokens pos kind → result ≡ pos)

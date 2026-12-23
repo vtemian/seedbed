@@ -29,7 +29,7 @@ python3.14 ../tools/bench.py --binary bazel-bin/bench
 ```
 
 For the full comparison, run `make -C rattle check` from the repository root
-with Python 3.14 and the pinned Rust toolchain installed. This checks generated
+with CPython 3.14.10 and the pinned Rust toolchain installed. This checks generated
 files and runs the Rattle tests. It checks the Rust reference against CPython,
 then compares both implementations' output and exit codes on the same fixtures,
 including rejection offsets. It also checks that the benchmarks accept the
@@ -2490,9 +2490,8 @@ error. Their extracted bodies reduce to the same computation.
 They share `Actions.finish_from_id` with ordinary node construction.
 
 `linked/NodeText.antt` uses the same bounds and element proof for a
-node's complete range and for its start alone. The string parser's
-`token_start` and `token_end` instead index the token vector. Each
-position lookup returns zero for every out-of-bounds index.
+node's complete range and for its start alone. A missing node
+gives the zero range or a start of zero, respectively.
 
 `linked/NodeShape.antt` uses that same arena lookup for `shape_of`
 and `template_list`. A constant uses the enclosing node's range and
@@ -2504,17 +2503,15 @@ offset from the arena and takes at most the requested number of IDs.
 This covers out-of-range starts and truncated lists. On every loop
 iteration the output is the prefix already read from that suffix.
 
-`linked/FieldPositions.antt` follows `last_token_end` to the preceding
-token or zero at the beginning. `stop_start` reads the current token
-for an ordinary replacement field. For a debug field it advances once
-when the index is in bounds. Both the initial bounds test and the
-lookup after that advance can give zero.
-
-`linked/Continuation.antt` follows `field_text_end` from these boundaries
-through `continuation_end`. The loop records the byte after the last
-backslash outside a comment. A hash starts a comment, and either CR or
-LF ends it. The proof compares the cursor, saved position and comment
-flag at each iteration and checks both stopping conditions.
+`interpolation_text` reads the end of the opening brace and the start
+of the first token after `annotated_rhs`. This keeps spaces, comments
+and line continuations inside the text. A debug field stops at the
+equals sign. The optional equals sign and conversion cannot move the
+cursor backwards. A successful format specifier starts at an in-bounds
+colon. Otherwise the closing brace supplies the upper bound.
+`linked/NodeText.antt` connects both reads to the extracted token vector.
+`parse_tstring_replacement_field_text` identifies this range on the
+interpolation node, including the child of a debug pair.
 
 `linked/RepeatName.antt` verifies the name sequence loop shared by
 `global` and `nonlocal`. Each comma followed by a name adds the name's
@@ -2818,8 +2815,8 @@ python3.14 tools/compare_lean.py .tools/all-proofs .tools/implementation
 python3.14 tools/compare_proofs.py .tools/all-result/out/draft .tools/implementation-result/out/draft
 ```
 
-The comparison requires proof terms in the expected modules for all
-5,912 theorem declarations and 472 examples in `Proofs` and `Spec`.
+The comparison requires proof terms in the expected modules for every
+theorem declaration and example in `Proofs` and `Spec`.
 This includes private theorems. Three names occur in two modules each.
 To preserve both proofs, the exporter marks one declaration in each
 pair private in the temporary Lean sources. It checks that both proof
@@ -2844,7 +2841,8 @@ locations. Lean also assigns a different name to the proof that 256 fits
 in a machine word in `continuation_table`. The comparison checks that both
 constants are theorems with identical types before accepting that change.
 
-The comparison also checks the 263 required statements and their imports.
+The comparison also checks the required statements and their imports,
+including `parse_tstring_replacement_field_text`.
 It ignores the partition number of generated function modules and changes
 one call in `seedbed_python.checkpass.text_is_eq` according to the equality
 above. It can detect drift in the exported statements. It does not compare

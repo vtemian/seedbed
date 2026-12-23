@@ -1,12 +1,13 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalar-c_max, UScalarTy-U8-con
 from ml.Aeneas.Std.Slice use Slice-index_usize
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ
-from ml.Init.Prelude use ite, inst_decidable_eq_bool
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, inst_le_nat, Nat-dec_le, of_decide-eq_true
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
-    closed-fea9af04348d as right, closed-2e5667cf2f29 as slash
+    closed-fea9af04348d as right
 from ml.SeedbedPython.FunsPart023 use skip-text_character, skip_doubled_brace, skip-escape, character_end, byte_at,
     is_line-end, is_text, line-end-error, doubles_braces, seedbed_python-lexer-interpolated_string-unterminated as unterminated
 from ml.SeedbedPython.Types use LexError, LexError-coded, LexError-unexpected_byte-con as unexpected,
@@ -39,6 +40,11 @@ from Rattle.seedbed_python.specs.Trace use Run
 from RattleGenerated.Prelude use List, Ok, Err, length, [], ◌∷◌, eqb, cond, ◌&&◌, ◌⊎◌, inl, inr
 from native.List use get_or, get_elem?-eq-get_or
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev slash : Byte
+slash =
+    let limit : ℕ = UScalar-c_max UScalarTy-U8-con in
+    U8-of_nat 92 (record { out = of_decide-eq_true ((inst_le_nat).le 92 limit) (Nat-dec_le 92 limit) (λ _. true) })
 
 abbrev bad : Count → scan.Op
 bad p = returned ⦃cα = c⦄ (failure (unexpected p))

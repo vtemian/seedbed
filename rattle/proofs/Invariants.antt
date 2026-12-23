@@ -644,12 +644,6 @@ parser-string-any_joined = record {
   loop-index-measure = λ now. length now.parts - now.index;
 }
 
-abbrev pub parser-string-continuation_end {𝓁} : parser_frames.parser-string-continuation_end-given {𝓁, _}
-parser-string-continuation_end = record {
-  loop-index = λ _. Unit {0};
-  loop-index-measure = λ now. now.to - now.index;
-}
-
 abbrev pub parser-string-enclosing_raw {𝓁} : parser_frames.parser-string-enclosing_raw-given {𝓁, _}
 parser-string-enclosing_raw = record {
   loop-index = λ now. now.depth + now.index ≤ now.args.pos;

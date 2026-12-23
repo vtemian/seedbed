@@ -6,7 +6,7 @@ use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
-from Rattle.seedbed_python.specs.FieldPositions use next_token
+from Rattle.seedbed_python.specs.Constants use next_token
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.KeywordRules use Exact, gate, miss
 from Rattle.seedbed_python.specs.Lookahead use consume
@@ -14,7 +14,6 @@ from Rattle.seedbed_python.specs.ParserInput use begin
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
 from Rattle.seedbed_python.specs.Spans use Range
 from Rattle.seedbed_python.specs.Results use Word
-from Rattle.seedbed_python.specs.Setup use size_vec
 from Rattle.seedbed_python.specs.Steps use Agrees, with_value
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use Seen, choose
@@ -57,7 +56,7 @@ pub annotated_model : (old new : Parser) (i : ℕ) (a : Annotation) (j : ℕ) (r
     Range old i (i + 1) span → Finish old new (arg a span) i j r → Annotated old new i a j r
 unfolding Range Finish
 annotated_model old new i a j r span range append inside s p x e same pos ann end =
-    let size = ap (λ (t : Parser). length t.tokens) same ∙ size_vec s.tokens in
+    let size = ap (λ (t : Parser). length t.tokens) same in
     let inc = next_token s p (grind only (inside, size, pos)) in
     with_value index_code count match_code hit _ _ _ r new inc (λ after next.
         with_value model.TextRange-coded project.text-TextRange match_code hit _ _ span r new

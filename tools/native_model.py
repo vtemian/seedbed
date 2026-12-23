@@ -3086,67 +3086,9 @@ def indexed_positions(target):
     paths(target, "parser/action", "node_start", signature, "NodeText", "Start", "node_start_model",
           ("-then-index-len",), ("state.now", "id"), witnesses=("widen-index.result", "widen-index.ensures.model"),
           evidence="(grind with_elements)")
-    for field in ("start", "end"):
-        name = f"token_{field}"
-        signature = f"fn {name}(state: &Parser, index: usize) -> usize"
-        paths(target, "parser/string", name, signature, "NodeText", "Token" + field.title(), name + "_model",
-              (), ("state.now", "index"), evidence="(grind with_elements)")
-
-
-def field_positions(target):
-    last = "fn last_token_end(state: &Parser, end: usize) -> usize"
-    paths(target, "parser/string", "last_token_end", last, "FieldPositions", "Last", "last_token_end_model",
-          (), ("state.now", "end"), evidence="(grind only known.if-end-eq0.branch)")
-    stop = "fn stop_start(state: &Parser, index: usize, debug: bool) -> usize"
-    paths(target, "parser/string", "stop_start", stop, "FieldPositions", "Stop", "stop_start_model",
-          ("-then-not-debug",), ("state.now", "index", "debug"), evidence={
-              "-then-not-debug": "(grind only (known.if-not-debug.is, known.token_start.ensures.model))",
-              "": "(grind only (known.if-not-debug.is, known.len.ensures.value, known.if-index-len.branch))",
-          })
-
-
-def continuation(target):
-    module = "Rattle.seedbed_python.specs.Continuation"
-    file = target / "proofs/Invariants.antt"
-    start = "parser-string-continuation_end = record {\n  loop-index = λ "
-    new = """now. WalkContinuation now.args.source.now now.args.from now.args.to now.args.found
-      now.index now.found now.in_comment;"""
-    file.write_text(f"from {module} use Walk as WalkContinuation\n" +
-                    link.replace_once(file.read_text(), start + "_. Unit {0};", start + new))
-    found = "fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize"
-    paths(target, "parser/string", "next_found", found, "Continuation", "Found", "next_found_model", (),
-          ("byte", "next", "found", "in_comment"))
-    flag = "fn next_in_comment(byte: u8, in_comment: bool) -> bool"
-    paths(target, "parser/string", "next_in_comment", flag, "Continuation", "Flag", "next_in_comment_model", (),
-          ("byte", "in_comment"))
-    signature = "fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usize"
-    args = ("source.now", "from", "to", "found")
-    paths(target, "parser/string", "continuation_end", signature, "Continuation", "Scan", "end_scan", (), args,
-          witnesses=("loop-index.index", "loop-index.in_comment", "loop-index.invariant"))
-    signature = "fn field_text_end(source: &[u8], state: &Parser, value_end: usize, debug: bool) -> usize"
-    paths(target, "parser/string", "field_text_end", signature, "Continuation", "Field", "field_end_model", (),
-          ("source.now", "state.now", "value_end", "debug"),
-          witnesses=("last_token_end-last.result", "stop_start.result", "last_token_end-last.ensures.model",
-                     "stop_start.ensures.model"), evidence="known.continuation_end.ensures.model")
-    lib = target / "proofs/Lib.antt"
-    needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_scan, continue_scan\n{needs}")
-    inputs = " ".join(f"known.args.{arg}" for arg in args)
-    for ending, proof in (
-        ("init", f"begin_scan {inputs}"),
-        ("preserved", f"""continue_scan {inputs}
-    known.loop-index.index known.loop-index.found known.loop-index.in_comment known.element-source.value
-    known.index.result known.next_found-found.result known.next_in_comment-in_comment.result
-    known.loop-index.invariant (grind default_tactic) known.next_found-found.ensures.model
-    known.next_in_comment-in_comment.ensures.model"""),
-    ):
-        goal = f"parser-string-continuation_end-loop-index-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof}
-"""
-    lib.write_text(text)
+    signature = "fn interpolation_text(state: &Parser, open: usize, delimiter: usize) -> TextRange"
+    paths(target, "parser/string", "interpolation_text", signature, "NodeText", "Interpolation",
+          "interpolation_model", (), ("state.now", "«open»", "delimiter"), evidence="(grind with_elements)")
 
 
 def dotted_alias(target):
@@ -4259,7 +4201,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
-               "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
+               "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
@@ -4383,8 +4325,6 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     dotted_alias(target)
     indexed_positions(target)
     node_shapes(target)
-    field_positions(target)
-    continuation(target)
     singletons(target)
     separated_item(target)
     repeat_separated(target)

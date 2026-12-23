@@ -1,14 +1,13 @@
 from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
-from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalar-c_max, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1, UScalar-eq_of_val_eq
 from ml.Aeneas.Std.Slice use Slice-len
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
 from ml.Init.Core use ite-eq_left, ite-eq_right
-from ml.Init.Prelude use Unit-unit, ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
+from ml.Init.Prelude use Unit-unit, ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, inst_le_nat, Nat-dec_le, of_decide-eq_true
 from ml.Proofs.Lexical.LineMoves use is_line-end-eq
-from ml.SeedbedPython.FunsPart001 use next_in_comment-proof_1
 from ml.SeedbedPython.FunsPart023 use lex-line-start, scan-indentation, byte_at, is_line-end,
     final_column, lex-indent, lex_dedents
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-d19d6e79c153 as Output,
@@ -47,7 +46,9 @@ abbrev answer : Op → checked.Native → rt.lexer-Lexer → Type 0
 answer op r new = OnReturn code indent.view op (r, new)
 
 abbrev hash : Byte
-hash = U8-of_nat 35 next_in_comment-proof_1
+hash =
+    let limit : ℕ = UScalar-c_max UScalarTy-U8-con in
+    U8-of_nat 35 (record { out = of_decide-eq_true ((inst_le_nat).le 35 limit) (Nat-dec_le 35 limit) (λ _. true) })
 
 abbrev comment : Byte → Op → Op → Op
 comment x a b = ite (Eqᵖ Byte x hash) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x hash⦄ a b
