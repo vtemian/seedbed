@@ -2927,6 +2927,49 @@ alternatives for a `for` statement. The actual `parse_statement` has
 a postcondition for those cases. Changing the expected root for
 `continue` from 252 to 253 broke `KindAgreement.direct`.
 
+[CompilerStatements](specs/CompilerStatements.antt) also retains the
+actual calls and the 21 guarded cases. Three guards test `let`, `using`
+or `await using`. Eighteen ask whether a declaration starts here. When
+a guard fails the compiler falls through to an expression or labeled
+statement. The extractor checks the guard, the selected call, the
+`break` and the fallback. The generated predicates group calls that
+share a production in the Rattle grammar.
+
+[CompilerLookahead](specs/CompilerLookahead.antt) records the 25 labels
+and default of `isDeclaration2`, the modifier and export lookaheads,
+and the conditions for names and bindings. The extractor checks the
+helper bodies it translates. [VariableLookahead](specs/VariableLookahead.antt)
+specifies the variable test directly from significant tokens, including
+the extra token after `of` in a plain `for` header. The `starts_variables`
+postcondition proves both directions. Replacing the colon after `of`
+with a different token broke the binding proof.
+[DeclarationLookahead](specs/DeclarationLookahead.antt) requires a finite
+path of continuations ending at the first decision. It proves that
+`starts_declaration` returns a given Boolean exactly when that path
+yields the same Boolean. Changing the token skipped after `export` from
+`type` (156) to 155 broke the proof of the second lookahead.
+
+[StatementLookahead](specs/StatementLookahead.antt) connects these tests
+to the child production in every statement run. The same verdict is a
+postcondition of `parse_statement`, including returns on child errors.
+A static import uses the declaration guard and an import child. A
+non-enum `const` takes the declaration guard and the variable child.
+For `catch` and `finally` outside a handler, Rattle reports a misplaced
+token before dispatch. The theorem separates that early exit and the
+depth limit from calls that follow the compiler’s choice. It does not
+assert equivalent recovery or prove the compiler’s implementation of
+the selected child.
+
+[CompilerLists](specs/CompilerLists.antt) gives the stop conditions
+for all 26 contexts of `isListTerminator`. The [list inventory](CONTRACTS.md#compiler-list-calls)
+links the 30 ordinary, bracketed and delimited calls to 23 contexts.
+[ListAgreement](specs/ListAgreement.antt) checks their stop conditions
+against the grammar. Some conclusions need a failed item test, as for
+variable declarations and type parameters. The source and heritage
+implications are one-way. The block, switch, class, type body and tuple
+constructions use the corresponding equivalences. The inventory leaves
+element parsing and error recovery to their own rules.
+
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
 token and root combinations. It tracks the shared branches for `*=` and
