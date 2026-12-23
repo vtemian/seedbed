@@ -2874,6 +2874,7 @@ private def driverYieldCases : IO (Array Json) := do
     "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
     "x=>x", "async x=>x", "x=>{class C{}}", "<T,>(x:T)=>x", "<T,>(x)=>x", "async <T,>(x)=>x",
     "f = <const T,>(x)=>x", "((x))", "((x)=>x)",
+    "function(){} = x", "async function* f(){} ||= x",
     "(x, y,) => x + y", "async (x) => await x", "(x): T => x", "(x)=>{class C{}}", "(x)=>x?.y",
     "obj.π /*🍐*/ = x += y **= z", "x = y + z * q ** t > u && v ? w : q = r",
     "f = x => async y => await y", "f = x => {class C{}}", "f = (x) => x", "f = async <T,>(x:T)=>x",

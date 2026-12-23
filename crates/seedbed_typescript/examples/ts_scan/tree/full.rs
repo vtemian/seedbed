@@ -2479,8 +2479,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("exported_declaration")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
         Ok("class_expression")
-    } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
-        Ok("function_expression")
     } else {
         Err(io::Error::other("unexpected pending rule"))
     }
