@@ -80,16 +80,20 @@ fn tail(
     }
 }
 
-fn accept(src: &[u8], state: &mut Parser, head: Head, phase: Phase, value: Parsed) -> Step {
+fn accept(src: &[u8], state: &mut Parser, head: Head, phase: &Phase, value: Parsed) -> Step {
     let stop = value.span.stop;
     match phase {
         Phase::Constraint => match scan(src, stop, Goal::Normal, state.mode) {
             Ok(t) => tail(state, head, (Some(value.id), None), stop, t),
             Err(e) => failed(ParseError::Lexical(e)),
         },
-        Phase::Default(constraint, expression) => {
-            emit(state, head, (constraint, expression), Some(value.id), stop)
-        }
+        Phase::Default(constraint, expression) => emit(
+            state,
+            head,
+            (*constraint, *expression),
+            Some(value.id),
+            stop,
+        ),
     }
 }
 
@@ -101,7 +105,7 @@ pub(super) fn finish_type(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(n)) => accept(src, state, head, marker.0, n),
+        Ok(Value::Node(n)) => accept(src, state, head, &marker.0, n),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: marker.1 })
@@ -203,10 +207,11 @@ mod tests {
         while let Step::Call(Rule::Node(target), child, frame) = step {
             assert_eq!(child.depth, q.depth - 1);
             assert!(child.context.yield_context && child.context.type_probe);
-            let rule = match target {
-                NodeRule::Type => NodeRule::KeywordType,
-                NodeRule::UnaryExpression => NodeRule::UnaryExpression,
-                _ => panic!("unexpected child"),
+            let rule = if matches!(target, NodeRule::Type) {
+                NodeRule::KeywordType
+            } else {
+                assert!(matches!(target, NodeRule::UnaryExpression));
+                target
             };
             let result = probe_incremental(src, s, child, Rule::Node(rule));
             step = resume(src, s, frame, result);

@@ -135,17 +135,18 @@ fn assertion(level: Level, item: &Token) -> Option<Assertion> {
     if !matches!(level, Level::Relational) || item.preceding_line_break() {
         return None;
     }
-    match item.kind {
-        TokenKind::KwAs => Some(Assertion::As),
-        TokenKind::KwSatisfies => Some(Assertion::Satisfies),
-        _ => None,
+    if matches!(item.kind, TokenKind::KwAs) {
+        Some(Assertion::As)
+    } else if matches!(item.kind, TokenKind::KwSatisfies) {
+        Some(Assertion::Satisfies)
+    } else {
+        None
     }
 }
 
 fn fallback(state: &mut Parser, head: Head, left: Parsed, item: Token) -> Step {
-    let kind = match assertion(head.level, &item) {
-        Some(kind) => kind,
-        None => return Step::Done(Ok(Value::Node(left))),
+    let Some(kind) = assertion(head.level, &item) else {
+        return Step::Done(Ok(Value::Node(left)));
     };
     if item.flags.fixed || item.flags.braced {
         return failed(ParseError::SyntaxError {
@@ -207,15 +208,20 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
 }
 
 fn after_operand(kind: TokenKind) -> Option<NodeRule> {
-    match kind {
-        TokenKind::Power | TokenKind::Star | TokenKind::Slash | TokenKind::Percent => {
-            Some(NodeRule::ExponentiationExpression)
-        }
-        TokenKind::Plus | TokenKind::Minus => Some(NodeRule::Multiplicative),
-        TokenKind::LeftShift | TokenKind::RightShift | TokenKind::UnsignedRightShift => {
-            Some(NodeRule::Additive)
-        }
-        _ => None,
+    if matches!(
+        kind,
+        TokenKind::Power | TokenKind::Star | TokenKind::Slash | TokenKind::Percent
+    ) {
+        Some(NodeRule::ExponentiationExpression)
+    } else if matches!(kind, TokenKind::Plus | TokenKind::Minus) {
+        Some(NodeRule::Multiplicative)
+    } else if matches!(
+        kind,
+        TokenKind::LeftShift | TokenKind::RightShift | TokenKind::UnsignedRightShift
+    ) {
+        Some(NodeRule::Additive)
+    } else {
+        None
     }
 }
 
@@ -225,9 +231,8 @@ fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step 
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     let kind = item.kind;
-    let child = match after_operand(kind) {
-        Some(child) => child,
-        None => return tail(src, state, head, left),
+    let Some(child) = after_operand(kind) else {
+        return tail(src, state, head, left);
     };
     let operator = match record(state, head.context, item, Kind::Operator(kind)) {
         Ok(op) => op,
@@ -594,9 +599,10 @@ mod tests {
         while let Step::Call(Rule::Node(target), child, frame) = step {
             assert_eq!(child.depth, q.depth - 1);
             assert!(child.context.decorator && !child.context.allow_in);
-            let rule = match target {
-                NodeRule::Type => NodeRule::KeywordType,
-                other => other,
+            let rule = if matches!(target, NodeRule::Type) {
+                NodeRule::KeywordType
+            } else {
+                target
             };
             let reply = probe_incremental(src, s, child, Rule::Node(rule));
             step = resume(src, s, frame, reply);
@@ -606,7 +612,7 @@ mod tests {
 
     #[test]
     fn assertions_keep_their_tighter_suffixes_before_resuming_comparisons() {
-        let src = b"x as number + y * z << 2 < w satisfies boolean";
+        let src = b"x as number + y * z >> 2 > w satisfies boolean";
         let mut s = Parser::empty(Mode::Tsx);
         let Step::Done(Ok(Value::Node(n))) = keyword_assertions(src, &mut s, 0) else {
             panic!("expected both assertions")
@@ -619,19 +625,19 @@ mod tests {
             s.node(ty).unwrap().kind,
             Kind::KeywordType(TokenKind::KwBoolean)
         ));
-        let Kind::BinaryExpression(shift, lt, _) = s.node(cmp).unwrap().kind else {
+        let Kind::BinaryExpression(shift, gt, _) = s.node(cmp).unwrap().kind else {
             panic!("expected comparison")
         };
         assert!(matches!(
-            s.node(lt).unwrap().kind,
-            Kind::Operator(TokenKind::Less)
+            s.node(gt).unwrap().kind,
+            Kind::Operator(TokenKind::Greater)
         ));
         let Kind::BinaryExpression(sum, op, _) = s.node(shift).unwrap().kind else {
             panic!("expected shift")
         };
         assert!(matches!(
             s.node(op).unwrap().kind,
-            Kind::Operator(TokenKind::LeftShift)
+            Kind::Operator(TokenKind::RightShift)
         ));
         let Kind::BinaryExpression(cast, plus, product) = s.node(sum).unwrap().kind else {
             panic!("expected sum")
@@ -672,6 +678,17 @@ mod tests {
                 Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) if at == offset
             ));
         }
+    }
+
+    #[test]
+    fn ambiguous_left_angles_defer_to_type_argument_lookahead() {
+        let src = b"x as number + y * z << 2 < w satisfies boolean";
+        let mut s = Parser::empty(Mode::Tsx);
+        assert!(matches!(
+            keyword_assertions(src, &mut s, 0),
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeArgument))))
+        ));
+        assert_eq!(s.log.checkpoint(), 0);
     }
 
     #[test]
