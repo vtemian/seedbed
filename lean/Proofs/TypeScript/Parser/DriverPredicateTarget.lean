@@ -42,7 +42,7 @@ theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser
     (advance : kw.span.stop.val ≤ p.span.stop.val)
     (ht : w.log.tokens.map specToken = u.log.tokens.map specToken ++ tr.tokens) :
     finish w head (some p) ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
-      (nodePost src s (finishType head ctx a kw (.hit v p.span.stop.val tr))) next out ⦄ := by
+      (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (.hit v p.span.stop.val tr))) next out ⦄ := by
   obtain ⟨all, heq, tokens⟩ := finish_hit head ctx a kw v p.span.stop.val tr
   rw [heq]
   have hi := rel.2.2.bounds.2
@@ -55,18 +55,18 @@ theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser
   rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨item, rfl, built⟩)⟩
   · exact Delivers.done ⟨(h.ready.ext.trans ext).trans grow, Or.inl size⟩
   apply Delivers.done
-  refine ⟨(h.ready.ext.trans ext).trans grow, _, _, _, rfl, ⟨item, rfl, built⟩, ?_⟩
+  refine ⟨(h.ready.ext.trans ext).trans grow, _, _, _, rfl, Or.inl ⟨item, rfl, built⟩, ?_⟩
   simp [same, ht, h.tokens, h.ready.tokens, tokens]
 
 theorem Target.call_spec (h : Target src s t u head ctx a kw) :
     Delivers src (head.seed.q.depth.val + 1)
-      (nodePost src s (finishType head ctx a kw (readType src head ctx kw.span.stop.val)))
+      (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (readType src head ctx kw.span.stop.val)))
       (.Call (.Node .«Type») (child head kw) (.Types (.Predicate head kw.span.stop))) u := by
   have mode := h.ready.mode.trans (congrArg specMode h.appended.1.symm)
   apply Delivers.call (Nat.lt_succ_self _)
     (h.ready.children u (child head kw) (.Node .«Type») ctx rfl mode h.ready.context h.appended.2.1)
   intro r w post
-  change dispatch.StagePost (NodeValue (specSource src)) u r w
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) u r w
     (readType src head ctx kw.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := (h.ready.ext.trans h.appended).trans more
@@ -76,7 +76,7 @@ theorem Target.call_spec (h : Target src s t u head ctx a kw) :
     cases err with
     | Pending target =>
       simp only [after_type, h.ready.saved]
-      exact pending_spec h.ready.valid grow (by rw [reply.2]; rfl)
+      exact cursor_pending_spec h.ready.valid grow (by rw [reply.2]; rfl)
     | Parse e =>
       cases e <;> simp only [after_type, failed, Std.bind_ok, WP.spec_ok]
       all_goals
@@ -86,15 +86,32 @@ theorem Target.call_spec (h : Target src s t u head ctx a kw) :
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
-    obtain ⟨v, _, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
+    obtain ⟨v, _, tr, hit, rel, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .type) rfl h.bound hit
-    rw [rel.1] at progress
-    rw [hit, rel.1]
-    exact h.finish_spec w p v tr more ⟨rfl, rel.2⟩ progress.1.le tokens
+    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec rel progress.1.le
+    obtain ⟨all, heq, seen⟩ := finish_hit head ctx a kw v item.stop.val tr
+    rw [hit, valid.end_eq, heq]
+    simp only [after_type, unpack, Std.bind_ok]
+    have ty : full.resolveOptional (full.decode (specSource src) w.nodes.val)
+        (some item.node.id) = some (some v) :=
+      Option.map_eq_some_iff.mpr ⟨v, valid.node_rel.2.2, rfl⟩
+    have order := h.order.trans valid.lo
+    apply WP.spec_bind (h.ready.finish_spec (h.appended.trans more) (some item.node) (some v)
+      (congrArg Span.stop valid.node_rel.2.1) ty order (valid.gap.trans valid.bound))
+    rintro ⟨result, out⟩ published
+    apply WP.spec_bind (cursor.carry_spec published (h.ready.before.trans order)
+      valid.gap valid.bound)
+    rintro k ⟨bigger, same, (⟨rfl, size⟩ | ⟨x, rfl, built⟩)⟩
+    · rw [WP.spec_ok]
+      exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
+    rw [WP.spec_ok]
+    apply Delivers.done
+    refine ⟨grow.trans bigger, _, _, _, rfl, built, ?_⟩
+    simp [same, tokens, h.tokens, h.ready.tokens, seen]
 
 theorem Target.target_spec (h : Target src s t u head ctx a kw) :
     target src u head kw.span.stop ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
-      (nodePost src s (finishType head ctx a kw (Full.typeOperandReply (specSource src) ctx
+      (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (Full.typeOperandReply (specSource src) ctx
         kw.span.stop.val (readType src head ctx kw.span.stop.val)))) next out ⦄ := by
   have probe : head.seed.q.context.type_probe = ctx.flags.typeProbe := by rw [h.ready.context]; rfl
   have mode := h.ready.mode.trans (congrArg specMode h.appended.1.symm)

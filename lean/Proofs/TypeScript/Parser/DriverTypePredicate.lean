@@ -17,10 +17,11 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
     (pos : Usize) (modifier : Option Token) (hm : ctx.mode = specMode t.mode)
     (hc : seed.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src seed.q.depth.val) (saved : seed.saved = s.log.live)
+    (lower : seed.q.pos.val ≤ pos.val)
     (ext : full.Extends s t) (mod : recorded (specSource src) t ctx pos seed.modifier modifier)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList) :
     read src t seed pos ⦃ next u => Delivers src (seed.q.depth.val + 1)
-      (nodePost src s (Full.predicateAfterSubject (specSource src) ctx seed.q.pos.val
+      (cursorPost src seed.q.pos.val s (Full.predicateAfterSubject (specSource src) ctx seed.q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) seed.q.depth.val .type ctx)
         modifier (subjects (specSource src) ctx pos.val seed.q.depth.val modifier.isSome))) next u ⦄ := by
   have shape : seed.modifier.isSome = modifier.isSome := by
@@ -52,7 +53,8 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
     rw [hit, rel.1, Full.predicateAfterSubject]
     have ready : Ready src s u ⟨seed, p⟩ ctx ⟨modifier, label, v, tr⟩ := by
       refine ⟨hm.trans (congrArg specMode more.1.symm), hc, h, h32, ih, saved, grow,
-        subjectRel, ?_, shape, ?_, ?_, by simp [tokens, ht]⟩
+        subjectRel, ?_, shape, ?_, ?_,
+        lower.trans ((subject_advance hit).trans rel.1.le), by simp [tokens, ht]⟩
       · cases hw : seed.modifier <;> cases modifier <;> rw [hw] at mod
         · rfl
         · contradiction
@@ -86,13 +88,13 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
 theorem simple_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    simple src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
+    simple src s q ⦃ next u => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type_predicate ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_type_predicate _ rfl, Full.predicateSimple]
   simp only [simple, trace.Trace.checkpoint, Std.bind_ok]
   exact read_spec src s s ⟨s.log.live, q, none⟩ ctx q.pos none hm hc h h32 ih rfl
-    (.refl h) trivial (by simp)
+    (Nat.le_refl _) (.refl h) trivial (by simp)
 
 private theorem ahead_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
@@ -128,7 +130,7 @@ private theorem ahead_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
 theorem assertion_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    assertion src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
+    assertion src s q ⦃ next u => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .asserts_predicate ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_asserts_predicate _ rfl, Full.predicateAssertion, assertion]
@@ -159,6 +161,7 @@ theorem assertion_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, size⟩
     exact read_spec src s t ⟨s.log.live, q, some p⟩ ctx kw.span.stop (some (specToken kw))
-      (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih rfl ext rel tokens
+      (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih rfl
+      (Initial.scan_valid scan).1.1.bounds.1 ext rel tokens
 
 end seedbed_typescript.parser.driver.type_predicate

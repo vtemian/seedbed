@@ -156,4 +156,40 @@ theorem subject_progress {src : Source} {ctx : Initial.Context} {pos d stop : Na
         exact (Initial.Ranks.run_progress Full.grammar_checked (r := .private_name)
           rfl le hname).1.le
 
+theorem subject_advance {src : Source} {ctx : Initial.Context} {pos d stop : Nat}
+    {v : String × Full.Node} {tr : Initial.Derivation} {assertion : Bool}
+    (hit : subjects src ctx pos d assertion = .hit v stop tr) : pos ≤ stop := by
+  have le : pos ≤ src.length := by
+    cases d with
+    | zero => cases hit
+    | succ d =>
+      cases hs : Initial.scan src pos .normal ctx.mode with
+      | error =>
+        rw [subjects, Full.run_this_type, Full.thisTypeReply, hs] at hit
+        cases hit
+      | ok =>
+        have bounds := (Initial.scan_valid hs).1.1.bounds
+        exact bounds.1.trans bounds.2
+  cases assertion with
+  | true => exact subject_progress le hit
+  | false =>
+    simp only [subjects, Full.predicateSubject, Bool.false_eq_true, ↓reduceIte] at hit
+    cases ht : Initial.run Full.grammar src d .this_type ctx pos with
+    | hit =>
+      rw [ht] at hit
+      cases hit
+      exact (Initial.Ranks.run_progress Full.grammar_checked (r := .this_type) rfl le ht).1.le
+    | fail why =>
+      rw [ht] at hit
+      cases why <;> try cases hit
+      change Full.predicateLabel "name"
+        (Initial.run Full.grammar src d .identifier_reference ctx pos) = _ at hit
+      cases ref : Initial.run Full.grammar src d .identifier_reference ctx pos with
+      | fail => rw [ref] at hit; cases hit
+      | hit =>
+        rw [ref] at hit
+        cases hit
+        exact (Initial.Ranks.run_progress Full.grammar_checked (r := .identifier_reference)
+          rfl le ref).1.le
+
 end seedbed_typescript.parser.driver.type_predicate

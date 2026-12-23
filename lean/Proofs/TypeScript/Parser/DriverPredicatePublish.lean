@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.DriverParenPublish
-import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverPredicateSubject
 open Aeneas Aeneas.Std Result
 
@@ -23,15 +23,16 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   left : ((a.mod ctx).getD a.subject).span.start =
     (head.seed.modifier.getD head.subject).span.start.val
   lo : (head.seed.modifier.getD head.subject).span.start.val ≤ head.subject.span.stop.val
+  before : head.seed.q.pos.val ≤ head.subject.span.stop.val
   tokens : t.log.tokens.map specToken =
     s.log.tokens.map specToken ++ (a.modifier.toList ++ a.first.tokens)
 
 variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead}
 
-theorem miss_spec {d : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
+theorem miss_spec {d pos : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
     miss t s.log.live ⦃ next out =>
-      Delivers src d (nodePost src s (.fail .miss)) next out ⦄ := by
+      Delivers src d (cursorPost src pos s (.fail .miss)) next out ⦄ := by
   unfold miss
   apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
@@ -75,7 +76,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx a) (more : full.Extends t 
 theorem Ready.bare_spec (h : Ready src s t head ctx a) :
     (if a.modifier.isSome then finish t head none else miss t head.seed.saved)
       ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
-        (nodePost src s (Full.predicateBare ctx head.seed.q.pos.val head.subject.span.stop.val a))
+        (cursorPost src head.seed.q.pos.val s (Full.predicateBare ctx head.seed.q.pos.val head.subject.span.stop.val a))
         next out ⦄ := by
   rw [Full.predicateBare, h.saved]
   cases hm : a.modifier with
@@ -89,7 +90,7 @@ theorem Ready.bare_spec (h : Ready src s t head ctx a) :
     rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
     · exact Delivers.done ⟨h.ext.trans grow, Or.inl size⟩
     apply Delivers.done
-    refine ⟨h.ext.trans grow, _, _, _, rfl, ⟨p, rfl, built⟩, ?_⟩
+    refine ⟨h.ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
     rw [same, h.tokens, Full.PredicateHead.prefix_tokens]
 
 end seedbed_typescript.parser.driver.type_predicate

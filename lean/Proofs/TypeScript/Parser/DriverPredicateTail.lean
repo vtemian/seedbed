@@ -18,7 +18,7 @@ variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Conte
 
 theorem Ready.tail_spec (h : Ready src s t head ctx a) :
     tail src t head ⦃ next u => Delivers src (head.seed.q.depth.val + 1)
-      (nodePost src s (Full.predicateTail (specSource src) ctx head.seed.q.pos.val
+      (cursorPost src head.seed.q.pos.val s (Full.predicateTail (specSource src) ctx head.seed.q.pos.val
         head.subject.span.stop.val a (readType src head ctx))) next u ⦄ := by
   unfold tail Full.predicateTail
   step as ⟨item, hs⟩
