@@ -9,6 +9,7 @@ mod comma;
 mod constructor;
 mod key;
 mod list;
+mod member;
 mod object_binding;
 mod template;
 mod yield_expression;
@@ -21,7 +22,7 @@ use self::template::Flavor;
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::rule::{DelimitedRule, ItemsRule, NodeRule, Rule};
+use crate::parser::rule::{ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
@@ -357,6 +358,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
+        Rule::Chain(ChainRule::OptionalChain) => member::optional(src, state.mode, inner),
         Rule::Node(NodeRule::SpreadElement) => {
             array::spread(src, state, inner, array::SpreadForm::Element)
         }
@@ -390,7 +392,6 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         | Rule::Items(_)
         | Rule::Delimited(_)
         | Rule::Access(_)
-        | Rule::Chain(_)
         | Rule::Terminator(_) => enter_secondary(src, state, request, inner, rule),
     }
 }
