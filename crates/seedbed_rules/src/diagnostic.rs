@@ -14,6 +14,7 @@ pub struct Diagnostic {
     pub range: TextRange,
     pub position: Position,
     pub message: String,
+    pub subject: Option<String>,
 }
 
 pub struct Diagnostics {
@@ -35,6 +36,20 @@ impl Diagnostics {
         self.push_range(&file.place, file.ast.range(node), message);
     }
 
+    pub fn push_named(
+        &mut self,
+        file: &FileContext<'_>,
+        node: NodeId,
+        subject: &str,
+        message: String,
+    ) {
+        let found = self.found.len();
+        self.push(file, node, message);
+        if let Some(pushed) = self.found.get_mut(found) {
+            pushed.subject = Some(subject.to_owned());
+        }
+    }
+
     pub fn push_range(&mut self, place: &Place<'_>, range: TextRange, message: String) {
         if self.rule.exempt_roles.contains(&place.role) {
             return;
@@ -45,6 +60,7 @@ impl Diagnostics {
             range,
             position: place.lines.position(range.start),
             message,
+            subject: None,
         });
     }
 }
