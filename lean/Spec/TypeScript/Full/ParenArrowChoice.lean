@@ -61,16 +61,16 @@ theorem eval_parenChoice (label : Alternative .arrow_function) (isAsync : Bool)
         show (ArrowDecision.declined == .definite) = false by rfl,
         show (ArrowDecision.declined == .possible) = false by rfl, Bool.false_eq_true, ↓reduceIte]
     | possible =>
-      rw [eval_choice, eval_mapWithContext, eval, eval, probe]
+      rw [eval_choice, eval_mapWithContext, eval, eval, eval, eval, probe]
       simp only [show (ArrowDecision.possible == .definite) = false by rfl,
         Bool.false_eq_true, ↓reduceIte, choiceReply]
-      rw [eval, eval, eval, probe]
+      rw [eval, probe]
       simp only [show (ArrowDecision.possible == .possible) = true by rfl, parenSelect,
         parenArrowSelected, parenArrowBranch, Bool.false_eq_true, ↓reduceIte]
       cases eval src call ctx pos (possibleArrow (delimitedArrowHead isAsync false)
         (arrowBody isAsync)) <;> rfl
     | definite =>
-      rw [eval_choice, eval_mapWithContext, eval, eval, probe]
+      rw [eval_choice, eval_mapWithContext, eval, eval, eval, eval, probe]
       simp only [show (ArrowDecision.definite == .definite) = true by rfl, parenSelect,
         parenArrowSelected, parenArrowBranch, ↓reduceIte, eval_mapWithContext, eval_cut]
       cases eval src call ctx pos (.seq (delimitedArrowHead isAsync false)

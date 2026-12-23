@@ -58,13 +58,16 @@ private theorem eval_parenParameters (isAsync : Bool) :
 theorem eval_parenArrowRead (d : Nat) (isAsync : Bool) :
     eval src (run (incremental extra) src d) ctx pos (delimitedArrowHead isAsync false) =
       parenArrowRead src ctx pos d isAsync (run (incremental extra) src d) := by
-  simp only [delimitedArrowHead, Bool.false_eq_true, ↓reduceIte, eval_parenParameters,
-    eval_map, eval_seq, eval_arrowModifiers, eval_here, eval_opt, eval_ref,
+  simp only [delimitedArrowHead, Bool.false_eq_true, ↓reduceIte, eval_map, eval_seq,
+    eval_arrowModifiers, eval_here, eval_opt, eval_ref,
     eval_requiredRight (kind := .arrow) (by decide), bindReply_assoc, bindReply_pure,
-    parenArrowRead, parenAfterList, requiredArrow]
+    parenArrowRead]
   rw [eval]
   cases scan src pos .normal ctx.mode with
   | error => rfl
-  | ok t => rw [bindReply_pure]
+  | ok t =>
+    rw [bindReply_pure]
+    simp only [← eval_parenParameters, eval_map, eval_seq, bindReply_assoc, bindReply_pure]
+    rfl
 
 end Spec.TypeScript.Full

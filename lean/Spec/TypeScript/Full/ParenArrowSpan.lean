@@ -42,7 +42,8 @@ theorem parenthesized_start (hs : scan src pos .normal ctx.mode = .ok left)
   cases d with
   | zero => cases hit
   | succ d =>
-    rw [run_incremental_parenthesized_head (extra := driverRules) d rfl, markReply] at hit
+    rw [run_incremental_parenthesized_head (extra := driverRules) d rfl] at hit
+    unfold markReply at hit
     split at hit
     · contradiction
     next value q body child =>

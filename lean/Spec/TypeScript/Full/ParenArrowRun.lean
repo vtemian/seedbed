@@ -59,7 +59,7 @@ private theorem eval_parenColon :
   | ok t =>
     by_cases key : t.kind = .colon
     · simp [key]
-    · simp [key]
+    · simp [key, Failure.speculate]
 
 private theorem possible_paren (isAsync : Bool) :
     parenArrowSelected src ctx pos call isAsync false =
