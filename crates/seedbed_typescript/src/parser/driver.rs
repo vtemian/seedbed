@@ -14,6 +14,8 @@ mod attribute_entry;
 mod binary;
 mod binding_element;
 mod binding_property;
+#[cfg(test)]
+mod block_tests;
 mod branch;
 mod callable;
 mod chain;
@@ -28,6 +30,7 @@ mod container_cursor_tests;
 mod cursor;
 #[cfg(test)]
 mod cursor_tests;
+mod declaration_ahead;
 mod declarations;
 mod decorator;
 mod decorators;
@@ -642,6 +645,8 @@ fn enter_statements(
         Rule::Node(NodeRule::ForBinding) => for_binding::start(src, state.mode, inner),
         Rule::Node(NodeRule::ForInit) => for_binding::initial(inner),
         Rule::Node(NodeRule::ForStatement) => for_loop::start(src, state, inner),
+        Rule::Node(NodeRule::StatementListItem) => declaration_ahead::item(src, state.mode, inner),
+        Rule::Node(NodeRule::Declaration) => declaration_ahead::declaration(src, state.mode, inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
