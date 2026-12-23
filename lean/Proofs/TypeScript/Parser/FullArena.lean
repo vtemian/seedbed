@@ -49,7 +49,7 @@ theorem Request.fresh_assignment_eq (q : Request) (pos : Usize) :
 theorem Request.freshAt_project (q : Request) (pos : Usize) {ctx : Initial.Context}
     (hc : q.context = project ctx) :
     (q.freshAt pos).context = project (ctx.enter .freshAssignment) := by
-  simp only [freshAt, hc]
+  simp only [hc]
   rfl
 
 @[step]
