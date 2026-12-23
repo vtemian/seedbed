@@ -118,7 +118,7 @@ theorem run_level (l : Level) (d : Nat) (on : Full.driverRules (rule.decode (.No
         (nodeRun src d l.operand (l.scope ctx)) := by
   by_cases rel : l = .Relational
   · subst l
-    exact Full.run_incremental_relational (ctx := ctx) d on rfl
+    exact Full.run_incremental_relational (ctx := ctx) d on
   have other : rule.decode (.Node l.rule) ≠ .relational := by
     cases l <;> first | contradiction | decide
   rw [Full.operatorReply_plain other]
