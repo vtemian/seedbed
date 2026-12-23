@@ -223,6 +223,13 @@ fn identifier_json(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Re
     node_json(src, state, child)
 }
 
+fn parameter_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
+    let value = identifier_json(src, state, id)?;
+    Ok(format!(
+        r#"["modifiers",null],["dotDotDotToken",null],["name",{value}],["questionToken",null],["type",null],["initializer",null]"#
+    ))
+}
+
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -304,15 +311,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
                 format!(r#"["namespace",{ns}],["name",{key}]"#),
             )
         }
-        full::Kind::SingleParameter(id) => {
-            let value = identifier_json(src, state, id)?;
-            (
-                "Parameter",
-                format!(
-                    r#"["modifiers",null],["dotDotDotToken",null],["name",{value}],["questionToken",null],["type",null],["initializer",null]"#
-                ),
-            )
-        }
+        full::Kind::SingleParameter(id) => ("Parameter", parameter_fields(src, state, id)?),
         full::Kind::MetaProperty { keyword, name } => {
             ("MetaProperty", meta_fields(src, state, keyword, name)?)
         }
