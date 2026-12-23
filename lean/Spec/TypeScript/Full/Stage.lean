@@ -9,6 +9,8 @@ def available : Rule → Bool
   | .binding_identifier | .property_identifier | .label_identifier | .identifier_reference => true
   | .private_name | .this_expression | .super_keyword | .literal
   | .super_expression | .import_head | .identifier_or_keyword | .meta_property => true
+  | .empty_statement | .semicolon_element | .rest_binding | .rest_parameter
+  | .definite_assignment | .jsdoc_all_type | .assignment_operator => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

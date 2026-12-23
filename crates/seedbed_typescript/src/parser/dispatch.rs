@@ -7,6 +7,10 @@ use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
     parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
 };
+use crate::parser::punctuation::{
+    parse_assignment_operator, parse_definite_assignment, parse_empty_statement,
+    parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
+};
 use crate::parser::rule::{NodeRule, Rule};
 
 pub enum StageError {
@@ -66,6 +70,25 @@ pub fn parse_rule(
             node_result(parse_identifier_or_keyword(src, state, request))
         }
         Rule::Node(NodeRule::MetaProperty) => node_result(parse_meta_property(src, state, request)),
+        Rule::Node(NodeRule::EmptyStatement) => {
+            node_result(parse_empty_statement(src, state, request))
+        }
+        Rule::Node(NodeRule::SemicolonElement) => {
+            node_result(parse_semicolon_element(src, state, request))
+        }
+        Rule::Node(NodeRule::RestBinding) => node_result(parse_rest_binding(src, state, request)),
+        Rule::Node(NodeRule::RestParameter) => {
+            node_result(parse_rest_parameter(src, state, request))
+        }
+        Rule::Node(NodeRule::JsdocAllType) => {
+            node_result(parse_jsdoc_all_type(src, state, request))
+        }
+        Rule::Node(NodeRule::DefiniteAssignment) => {
+            node_result(parse_definite_assignment(src, state, request))
+        }
+        Rule::Node(NodeRule::AssignmentOperator) => {
+            node_result(parse_assignment_operator(src, state, request))
+        }
         Rule::Node(_)
         | Rule::Items(_)
         | Rule::Delimited(_)
