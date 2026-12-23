@@ -24,7 +24,7 @@ fn lead(context: Context, kind: TokenKind) -> bool {
         || kind == TokenKind::Ellipsis
 }
 
-fn start_byte(state: &Parser, items: &Items) -> usize {
+pub(super) fn start_byte(state: &Parser, items: &Items) -> usize {
     match state.node(items.values[0]) {
         Some(node) => node.span.start,
         None => items.span.start,

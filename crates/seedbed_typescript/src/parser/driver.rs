@@ -34,6 +34,8 @@ mod returns;
 mod template;
 mod this_parameter;
 mod type_ahead;
+mod type_parameter_modifiers;
+mod type_parameter_name;
 mod unary;
 mod yield_expression;
 
