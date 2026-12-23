@@ -68,6 +68,11 @@ private theorem decode_tail {n : full.Node} (hd : full.decodeNode src t n = some
       unfold full.decodeUnary at hc
       split at hc <;> cases hc
       exact ⟨rfl, rfl⟩
+    case PostfixUnaryExpression =>
+      obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold full.decodePostfix at hc
+      split at hc <;> cases hc
+      exact ⟨rfl, rfl⟩
     case MetaProperty =>
       obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
       unfold full.decodeMeta at hc

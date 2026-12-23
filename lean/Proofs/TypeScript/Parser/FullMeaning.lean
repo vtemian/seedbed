@@ -41,8 +41,14 @@ def resolveOptionalItems (src : Source) (t : Table) :
 
 def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
-  if specTokenKind key = .minus then
-    some (.mk span .prefixUnaryExpression (.token .minus (by decide) (.child child .nil)) flags)
+  if h : specTokenKind key ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang] then
+    some (.mk span .prefixUnaryExpression (.token (specTokenKind key) h (.child child .nil)) flags)
+  else none
+
+def decodePostfix (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
+    Option Full.Node :=
+  if h : specTokenKind key ∈ [TokenKind.increment, .decrement] then
+    some (.mk span .postfixUnaryExpression (.token (specTokenKind key) h (.child child .nil)) flags)
   else none
 
 def projectPhase : Full.ImportPhase → ImportPhase
@@ -94,6 +100,15 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         .mk span .templateLiteralTypeSpan (.child child (.child literal .nil)) flags
     | .LiteralType i => (resolve t i).map fun child => .mk span .literalType (.child child .nil) flags
     | .PrefixUnaryExpression k i => (resolve t i).bind fun child => decodeUnary k child span flags
+    | .PostfixUnaryExpression k i => (resolve t i).bind fun child => decodePostfix k child span flags
+    | .AwaitExpression i => (resolve t i).map fun child =>
+      .mk span .awaitExpression (.child child .nil) flags
+    | .DeleteExpression i => (resolve t i).map fun child =>
+      .mk span .deleteExpression (.child child .nil) flags
+    | .TypeOfExpression i => (resolve t i).map fun child =>
+      .mk span .typeOfExpression (.child child .nil) flags
+    | .VoidExpression i => (resolve t i).map fun child =>
+      .mk span .voidExpression (.child child .nil) flags
     | .NumericLiteral => some (.mk span .numericLiteral (.derived (.derived .nil)) flags)
     | .BigIntLiteral => some (.mk span .bigIntLiteral (.derived .nil) flags)
     | .StringLiteral braced =>
@@ -305,6 +320,9 @@ theorem Means.bounds (h : Means src a i v) :
         rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         unfold decodeUnary at hc
+        split at hc <;> cases hc; rfl
+      | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
+        unfold decodePostfix at hc
         split at hc <;> cases hc; rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         unfold decodeMeta at hc

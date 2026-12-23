@@ -43,6 +43,9 @@ theorem Means.callTarget {src : Source} {a : Parser} {i : NodeId} {v : Full.Node
         unfold decodeUnary at hc
         split at hc <;> cases hc; rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
+        unfold decodePostfix at hc
+        split at hc <;> cases hc; rfl
+      | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         unfold decodeMeta at hc
         split at hc
         · cases hc; rfl
