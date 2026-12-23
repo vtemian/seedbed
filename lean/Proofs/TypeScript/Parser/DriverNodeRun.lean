@@ -26,6 +26,8 @@ def nodeLike : rule.NodeRule → Bool
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .Multiplicative | .Additive | .Shift | .Relational | .Equality | .BitwiseAnd
+  | .BitwiseXor | .BitwiseOr | .LogicalAnd | .LogicalOr | .Expression => false
   | .ArrowFunction | .ConciseBody => false
   | .YieldExpression => false
   | .ConditionalExpression => false

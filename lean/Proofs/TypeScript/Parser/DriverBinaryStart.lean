@@ -24,7 +24,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (l : Le
   let head : Head := ⟨l, s.log.live, q.depth, full.project (l.scope ctx)⟩
   have mode := (scope_mode l ctx).trans hm
   simp only [start, hc, scope_eq, trace.Trace.checkpoint, operand_eq, Std.bind_ok, WP.spec_ok]
-  refine Delivers.mono (Q := nodePost src s
+  refine Delivers.mono (Q := cursorPost src q.pos.val s
     (nodeRun (specSource src) (q.depth.val + 1) l.rule ctx q.pos.val)) ?_
     (fun _ _ result => (post_level l).mpr result)
   rw [run_level l q.depth.val on, Full.operatorReply]
@@ -32,7 +32,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (l : Le
     (ih s child (.Node l.operand) (l.scope ctx) rfl mode rfl h)
   intro r t answer
   have post := (post_operand (src := specSource src) (d := q.depth.val) (pos := q.pos.val)
-    (ctx := l.scope ctx) l).mp answer
+    (ctx := l.scope ctx) l) answer
   obtain ⟨ext, reply⟩ := post
   cases r with
   | Err err =>
@@ -47,13 +47,14 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (l : Le
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨a, stop, tr, hit, ⟨left, rfl, rel⟩, tokens⟩ := reply
-    obtain ⟨rfl, span, means⟩ := rel
+    obtain ⟨a, stop, tr, hit, rel, tokens⟩ := reply
+    obtain ⟨left, unpacked, valid⟩ := cursor.unpack_spec rel (nodeRun_le hit)
     let marked := { tr with marks :=
-      ⟨rule.decode (.Node l.rule), l.label.val, q.pos.val, left.span.stop.val⟩ :: tr.marks }
-    rw [hit, Initial.markReply, bind_first]
-    exact tail_spec src s t head (l.scope ctx) left a marked q.depth.val
-      ((specSource src).length - left.span.stop.val + 1)
-      h h32 ih mode rfl rfl rfl ext ⟨rfl, span, means⟩ tokens (Nat.lt_succ_self _)
+      ⟨rule.decode (.Node l.rule), l.label.val, q.pos.val, left.stop.val⟩ :: tr.marks }
+    rw [hit, valid.end_eq, Initial.markReply, bind_first]
+    simp only [resume, binary.first, unpacked, Std.bind_ok]
+    exact tail_spec src s t head (l.scope ctx) left a marked q.pos.val q.depth.val
+      ((specSource src).length - left.stop.val + 1)
+      h h32 ih mode rfl rfl rfl ext valid.normalized tokens (Nat.lt_succ_self _)
 
 end seedbed_typescript.parser.driver.binary

@@ -47,27 +47,30 @@ private theorem assertion_eq (l : Level) (x : token.Token) :
     rfl
 
 theorem fallback_spec (src : Slice U8) (s t : full.Parser) (head : Head)
-    (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
-    (x : token.Token) (depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max)
+    (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
+    (x : token.Token) (start depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src depth) (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (ext : full.Extends s t) (rel : left.Valid (specSource src) start t a left.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - left.span.stop.val < fuel + 1)
-    (scan : Initial.scan (specSource src) left.span.stop.val .normal ctx.mode = .ok (specToken x))
-    (nextTail : OuterTail src s head ctx depth fuel) :
-    fallback t head left x ⦃ next u => Delivers src (depth + 1) (nodePost src s
+    (bound : (specSource src).length - left.stop.val < fuel + 1)
+    (scan : Initial.scan (specSource src) left.stop.val .normal ctx.mode = .ok (specToken x))
+    (nextTail : OuterTail src s head ctx start depth fuel) :
+    fallback t head left x ⦃ next u => Delivers src (depth + 1) (cursorPost src start s
       (Initial.prependReply first (Full.operatorFallback (rule.decode (.Node head.level.rule))
         (specSource src) ctx (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
-        a left.span.stop.val (specToken x) (fun v q => Full.operatorRest (specSource src) ctx depth
+        a left.stop.val (specToken x) (fun v q => Full.operatorRest (specSource src) ctx depth
           (head.level.ops ctx) (nodeRun (specSource src) depth head.level.operand ctx)
           v q fuel)))) next u ⦄ := by
   simp only [fallback, assertion_eq, Std.bind_ok, Full.operatorFallback]
   cases selected : Full.operatorAssertion (rule.decode (.Node head.level.rule)) (specToken x) with
   | none =>
-    simp only [Option.map, WP.spec_ok]
+    simp only [Option.map]
+    apply WP.spec_bind rel.done_spec
+    rintro k ⟨value, rfl, related⟩
+    rw [WP.spec_ok]
     apply Delivers.done
-    refine ⟨ext, a, left.span.stop.val, first.append {}, rfl, ⟨left, rfl, rel⟩, ?_⟩
+    refine ⟨ext, a, left.stop.val, first.append {}, rfl, related, ?_⟩
     simp [Initial.Derivation.append, ht]
   | some kind =>
     simp only [Option.map, show (specToken x).flags.fixed = x.flags.fixed by rfl,
@@ -91,10 +94,11 @@ theorem fallback_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     let child : full.Request := ⟨x.span.stop, head.depth, head.context⟩
     have written : full.Extends t w := full.Extends.append_log hv pushed
     have mode := hm.trans (congrArg specMode ext.1.symm)
+    have children : Children src head.depth.val := hd.symm ▸ ih
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
-      (ih w child (.Node .«Type») ctx hd mode hc hv)
+      (children.cursorNode (s := w) (q := child) .«Type» rfl mode hc hv)
     intro result u post
-    change dispatch.StagePost (NodeValue (specSource src)) w result u
+    change dispatch.StagePost (dispatch.CursorValue (specSource src) x.span.stop.val) w result u
       (Initial.run (Full.incremental Full.driverRules) (specSource src) head.depth.val
         .type ctx (specToken x).span.stop) at post
     rw [hd] at post
@@ -106,7 +110,7 @@ theorem fallback_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       cases err with
       | Pending target =>
         simp only [resume, binary.cast, saved]
-        exact pending_spec (target := target) h all (by rw [reply.2]; rfl)
+        exact cursor_pending_spec (target := target) h all (by rw [reply.2]; rfl)
       | Parse e =>
         cases e <;> simp only [resume, binary.cast, failed, Std.bind_ok, WP.spec_ok]
         all_goals
@@ -116,20 +120,22 @@ theorem fallback_spec (src : Slice U8) (s t : full.Parser) (head : Head)
         case Miss => rw [reply.2]; rfl
         all_goals rw [reply]; rfl
     | Ok value =>
-      obtain ⟨ty, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
-      have advance := Full.assertion_progress scan selected hit
+      obtain ⟨ty, _, tr, hit, ok, tokens⟩ := reply
+      obtain ⟨p, unpacked, rhs⟩ := cursor.unpack_spec ok (Initial.run_hit_le hit)
       have remaining := Full.assertion_remaining bound scan selected hit
-      have lo := rel.2.2.bounds.1
-      rw [rel.2.1] at lo
-      let last := Full.assertionTrace kind left.span.stop.val (specToken x) p.span.stop.val tr
+      have scanLe := (Initial.scan_valid scan).1.1.bounds.1
+      have lo := rel.start_le.trans (scanLe.trans rhs.lo)
+      have root := (rel.lo.trans rel.gap).trans scanLe
+      let last := Full.assertionTrace kind left.stop.val (specToken x) p.stop.val tr
       have history : u.log.tokens.map specToken =
           s.log.tokens.map specToken ++ (first.append last).tokens := by
         rw [tokens]
         simp [w, pushed, ht, last, Full.assertionTrace, Initial.Derivation.append]
-      rw [hit]
+      rw [rhs.end_eq] at remaining
+      rw [hit, rhs.end_eq]
       simp only [resume, Initial.cutReply, Full.prependReply_append]
-      exact cast_hit src s u head ctx left a kind x.span.stop p ty (first.append last)
-        depth fuel h h32 ih hm hc hd saved all (rel.grow grow) ⟨rfl, span, means⟩
-        (lo.trans advance.1.le) history remaining nextTail
+      exact cast_hit src s u head ctx left.node a kind x.span.stop value p ty (first.append last)
+        start depth fuel h h32 ih hm hc hd saved all (rel.node_rel.grow grow) unpacked
+        rhs.normalized lo root history remaining nextTail
 
 end seedbed_typescript.parser.driver.binary

@@ -141,6 +141,8 @@ def EntryRel (src : Source) (pos : Nat) :
   | .conditional_expression => CursorValue src pos
   | .yield_expression => CursorValue src pos
   | .arrow_function | .concise_body => CursorValue src pos
+  | .multiplicative | .additive | .shift | .relational | .equality | .bitwise_and
+  | .bitwise_xor | .bitwise_or | .logical_and | .logical_or | .expression => CursorValue src pos
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
   | .optional_suffix => AccessValue src
