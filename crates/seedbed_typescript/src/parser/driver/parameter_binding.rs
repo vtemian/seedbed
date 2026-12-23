@@ -231,3 +231,172 @@ pub(super) fn finish(state: &mut Parser, head: Head, ty: Option<Parsed>, reply: 
         other => Step::Done(other),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::probe_incremental;
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{LexError, Mode, NodeRule, ParseError, Rule};
+
+    const PARAMETER: Rule = Rule::Node(NodeRule::Parameter);
+
+    fn request(probe: bool) -> Request {
+        Request {
+            pos: 0,
+            depth: 64,
+            context: Context {
+                type_probe: probe,
+                ..Context::root()
+            },
+        }
+    }
+
+    #[test]
+    fn rest_pattern_question_and_default_have_separate_children() {
+        let src = b" ... [x] ? = value ,";
+        let mut state = Parser::empty(Mode::Ts);
+        let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(false), PARAMETER)
+        else {
+            panic!("expected a binding parameter")
+        };
+        assert_eq!((p.span.start, p.span.stop), (1, 18));
+        let Kind::Parameter {
+            modifiers: None,
+            dots: Some(dots),
+            name,
+            question: Some(marker),
+            ty: None,
+            init: Some(init),
+        } = state.node(p.id).unwrap().kind
+        else {
+            panic!("expected the rest, question and initializer")
+        };
+        assert!(matches!(
+            state.node(dots).unwrap().kind,
+            Kind::DotDotDotToken
+        ));
+        assert!(matches!(
+            state.node(name).unwrap().kind,
+            Kind::ArrayBindingPattern(_)
+        ));
+        assert!(matches!(
+            state.node(marker).unwrap().kind,
+            Kind::QuestionToken
+        ));
+        let value = state.node(init).unwrap();
+        assert_eq!((value.span.start, value.span.stop), (13, 18));
+        assert_eq!(state.log.checkpoint(), 7);
+    }
+
+    #[test]
+    fn a_probe_can_insert_all_three_missing_children_without_recording_tokens() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let src = b" ... ? : = )";
+        let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(true), PARAMETER)
+        else {
+            panic!("expected a recovered parameter")
+        };
+        assert_eq!((p.span.start, p.span.stop), (1, 10));
+        let Kind::Parameter {
+            dots: Some(_),
+            name,
+            question: Some(_),
+            ty: Some(ty),
+            init: Some(init),
+            ..
+        } = state.node(p.id).unwrap().kind
+        else {
+            panic!("expected missing name, annotation and default")
+        };
+        for (id, offset) in [(name, 4), (ty, 8), (init, 10)] {
+            let item = state.node(id).unwrap();
+            assert_eq!((item.span.start, item.span.stop), (offset, offset));
+            assert!(item.context.type_probe);
+        }
+        assert!(matches!(state.node(name).unwrap().kind, Kind::Identifier));
+        assert!(matches!(
+            state.node(ty).unwrap().kind,
+            Kind::MissingTypeReference
+        ));
+        assert!(matches!(state.node(init).unwrap().kind, Kind::Identifier));
+        assert_eq!(state.log.checkpoint(), 4);
+    }
+
+    #[test]
+    fn private_names_require_a_probe_and_do_not_need_rest() {
+        let mut state = Parser::empty(Mode::Ts);
+        let src = b" #x";
+        assert!(matches!(
+            probe_incremental(src, &mut state, request(false), PARAMETER),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(true), PARAMETER)
+        else {
+            panic!("expected a private name")
+        };
+        let Kind::Parameter {
+            name, dots: None, ..
+        } = state.node(p.id).unwrap().kind
+        else {
+            panic!("expected a plain parameter")
+        };
+        assert!(matches!(
+            state.node(name).unwrap().kind,
+            Kind::PrivateIdentifier
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+    }
+
+    #[test]
+    fn rest_validates_the_next_token_before_trying_a_required_name() {
+        for (src, offset) in [(" ...  )", 6), (" ...  #x", 6), (" ...  ", 4)] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(false), PARAMETER),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+        }
+        for src in [".../*", "...x/*", "...x?/*"] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(false), PARAMETER),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset }
+                ))) if offset == src.len()
+            ));
+        }
+    }
+
+    #[test]
+    fn pending_or_missing_binding_rewinds_every_group_and_preserves_earlier_tokens() {
+        for (text, target) in [
+            ("p @a ...x?: T", Some(NodeRule::Type)),
+            ("p @a ...x? = y=>{}", Some(NodeRule::Block)),
+            ("p @a )", None),
+        ] {
+            let src = text.as_bytes();
+            let mut state = Parser::empty(Mode::Ts);
+            let name = Rule::Node(NodeRule::BindingIdentifier);
+            assert!(probe_incremental(src, &mut state, request(false), name).is_ok());
+            let mut q = request(target.is_none());
+            q.pos = 1;
+            let result = probe_incremental(src, &mut state, q, PARAMETER);
+            match target {
+                Some(expected) => {
+                    let Err(StageError::Pending(Rule::Node(actual))) = result else {
+                        panic!("expected a pending parameter child");
+                    };
+                    assert!(matches!(
+                        (expected, actual),
+                        (NodeRule::Type, NodeRule::Type) | (NodeRule::Block, NodeRule::Block)
+                    ));
+                }
+                None => assert!(matches!(result, Err(StageError::Parse(ParseError::Miss)))),
+            }
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+        }
+    }
+}
