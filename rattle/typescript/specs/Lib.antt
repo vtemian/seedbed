@@ -110,6 +110,7 @@ pub mod Loops
 pub mod ArrowRules
 pub mod Arrows
 pub mod AssignmentForms
+pub mod ArrowChoice
 pub mod AssignmentRules
 pub mod Assignments
 pub mod DispatchRules
@@ -179,6 +180,7 @@ pub mod GenericProof
 pub mod MethodProof
 pub mod ArrowLook
 pub mod ArrowProbeProof
+pub mod ArrowChoiceProof
 pub mod AssignmentProof
 pub mod IterationProof
 pub mod SwitchProof
@@ -277,6 +279,7 @@ pub mod ChoiceReplay
 pub mod DerivationReplay
 pub mod StatementReplay
 pub mod FlowReplay
+pub mod ArrowChoiceReplay
 pub mod AssignmentReplay
 pub mod NamespaceReplay
 pub mod MethodReplay
@@ -302,6 +305,7 @@ pub mod Transitions
 pub mod GrowthAt
 pub mod SequenceGrowth
 pub mod BinaryGrowth
+pub mod ArrowChoiceGrowth
 pub mod AssignmentGrowth
 pub mod StatementGrowth
 pub mod FlowGrowth

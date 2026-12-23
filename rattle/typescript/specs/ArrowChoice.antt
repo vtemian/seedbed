@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Ok, Err, None, Some, ◌||◌, ◌≡◌, ◌⊎◌
+mod ArrowChoice (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Probe
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, ArrowHead, arrow, arrow-probe
+from Rattle.seedbed_typescript.specs.Replay use Clear
+
+abbrev pub ResultOfChoice : Type 0
+ResultOfChoice = Result Bool Diagnostic
+
+abbrev pub keep : Step → ResultOfChoice
+keep (Ok _) = Ok true
+keep (Err e) = Err e
+
+abbrev pub Restore : Bool → ArrowHead → Parser → Step → Type 0
+Restore allow h x r =
+    allow ≡ false × h.1 ≡ false × h.2 ≡ true × ¬ (x.token.kind ≡ 59) × Clear r
+
+abbrev pub Outcome : Bool → ArrowHead → Parser → Parser → Step → Parser → ResultOfChoice → Type 0
+Outcome allow h a x r b s =
+    (Restore allow h x r × b ≡ a × s ≡ Ok false) ⊎ (¬ (Restore allow h x r) × b ≡ x × s ≡ keep r)
+
+pub data Choice (allow : Bool) (a : Parser) : Parser → ResultOfChoice → Type 0 where
+    miss : Probe a a (Ok None) → Choice allow a a (Ok false)
+    failure : {b : Parser} {e : Diagnostic} → Probe a b (Err e) → Choice allow a b (Err e)
+    attempt : {q x b : Parser} {h : ArrowHead} {r : Step} {s : ResultOfChoice} → Probe a q (Ok (Some h)) →
+        Outcome allow h a x r b s → Choice allow a b s
+
+abbrev pub Required : {allow : Bool} {a b : Parser} {s : ResultOfChoice} → Choice allow a b s → Calls
+Required {a = a} (miss _) = one (arrow-probe a a (Ok None))
+Required {a = a} (failure {b} {e} _) = one (arrow-probe a b (Err e))
+Required {allow} {a} (attempt {q} {x} {h = h} {r} _ _) =
+    both (one (arrow-probe a q (Ok (Some h)))) (one (arrow (mark a) h.0 (allow || h.1) q x r))
