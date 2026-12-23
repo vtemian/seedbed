@@ -25823,7 +25823,7 @@ def parser.driver.type_close.read
   else parser.driver.type_close.required src state pos kind
 
 /-- [seedbed_typescript::parser::driver::import_attributes::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 67:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 59:0-87:1 -/
 def parser.driver.import_attributes.finish
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.list.Head) (assertion : Bool) (multiline : Bool) :
@@ -28384,12 +28384,13 @@ def parser.driver.groups.trailing
       parser.driver.pending state middle.head.saved target
 
 /-- [seedbed_typescript::parser::driver::import_attributes::contents]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 9:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 9:0-22:1 -/
 def parser.driver.import_attributes.contents
   (src : Slice Std.U8) (state : parser.full.Parser) (q : parser.full.Request)
-  (saved : Std.Usize) (assertion : Bool) (left : text.Span) :
+  (p : (Std.Usize × Bool)) (left : text.Span) :
   Result parser.driver.Step
   := do
+  let (saved, assertion) := p
   let r ← scanner.scan src left.stop token.Goal.Normal state.mode
   match r with
   | core.result.Result.Ok first =>
@@ -28401,10 +28402,10 @@ def parser.driver.import_attributes.contents
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::import_attributes::colon]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 25:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 24:0-34:1 -/
 def parser.driver.import_attributes.colon
   (src : Slice Std.U8) (state : parser.full.Parser) (q : parser.full.Request)
-  (saved : Std.Usize) (assertion : Bool) (pos : Std.Usize) :
+  (head : (Std.Usize × Bool)) (pos : Std.Usize) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
   let (r, state1) ←
@@ -28418,8 +28419,7 @@ def parser.driver.import_attributes.colon
     match r1 with
     | core.result.Result.Ok span1 =>
       let s ←
-        parser.driver.import_attributes.contents src state2 q saved assertion
-          span1
+        parser.driver.import_attributes.contents src state2 q head span1
       ok (s, state2)
     | core.result.Result.Err e =>
       let s ← parser.driver.failed e
@@ -28428,7 +28428,7 @@ def parser.driver.import_attributes.colon
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_attributes::legacy]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 44:0-56:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 36:0-48:1 -/
 def parser.driver.import_attributes.legacy
   (src : Slice Std.U8) (state : parser.full.Parser) (q : parser.full.Request) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -28439,12 +28439,12 @@ def parser.driver.import_attributes.legacy
       (parser.driver.import_token.Mode.Word q.context)
   match r with
   | core.result.Result.Ok span =>
-    parser.driver.import_attributes.colon src state1 q saved true span.stop
+    parser.driver.import_attributes.colon src state1 q (saved, true) span.stop
   | core.result.Result.Err e => let s ← parser.driver.failed e
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_attributes::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 58:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_attributes.rs', lines 50:0-57:1 -/
 def parser.driver.import_attributes.start
   (src : Slice Std.U8) (state : parser.full.Parser) (q : parser.full.Request) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -28455,7 +28455,7 @@ def parser.driver.import_attributes.start
       (parser.driver.import_token.Mode.Word q.context)
   match r with
   | core.result.Result.Ok span =>
-    parser.driver.import_attributes.colon src state1 q saved false span.stop
+    parser.driver.import_attributes.colon src state1 q (saved, false) span.stop
   | core.result.Result.Err pe =>
     match pe with
     | error.ParseError.Miss =>
@@ -28684,13 +28684,14 @@ def parser.driver.import_tail.start
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_body::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 62:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 62:0-87:1 -/
 def parser.driver.import_body.close
   (src : Slice Std.U8) (state : parser.full.Parser)
-  (lead : parser.driver.import_body.Lead) (arg : parser.full.NodeId)
-  (attrs : Option parser.full.NodeId) (pos : Std.Usize) :
+  (lead : parser.driver.import_body.Lead)
+  (p : (parser.full.NodeId × (Option parser.full.NodeId))) (pos : Std.Usize) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
+  let (arg, attrs) := p
   let (r, state1) ←
     parser.driver.type_close.read src state pos token.TokenKind.RightParen
       lead.q.context.type_probe
@@ -28708,7 +28709,7 @@ def parser.driver.import_body.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_body::after_options]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 90:0-105:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 89:0-104:1 -/
 def parser.driver.import_body.after_options
   (src : Slice Std.U8) (state : parser.full.Parser)
   (lead : parser.driver.import_body.Lead) (arg : parser.full.Parsed)
@@ -28725,7 +28726,7 @@ def parser.driver.import_body.after_options
     | parser.dispatch.Value.Delimited _ _ =>
       ok (parser.driver.Step.Done reply, state)
     | parser.dispatch.Value.At attrs stop =>
-      parser.driver.import_body.close src state lead arg.id (some attrs.id)
+      parser.driver.import_body.close src state lead (arg.id, some attrs.id)
         stop
     | parser.dispatch.Value.Terminator _ =>
       ok (parser.driver.Step.Done reply, state)
@@ -28734,7 +28735,7 @@ def parser.driver.import_body.after_options
     | parser.dispatch.StageError.Parse pe =>
       match pe with
       | error.ParseError.Miss =>
-        parser.driver.import_body.close src state lead arg.id none
+        parser.driver.import_body.close src state lead (arg.id, none)
           arg.span.stop
       | error.ParseError.Lexical _ => ok (parser.driver.Step.Done reply, state)
       | error.ParseError.SyntaxError _ =>
@@ -29004,14 +29005,15 @@ def parser.driver.import_options.trailing
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_options::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 60:0-74:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 60:0-73:1 -/
 def parser.driver.import_options.finish
   (src : Slice Std.U8) (state : parser.full.Parser) (saved : Std.Usize)
-  (pos : Std.Usize) (probe : Bool)
+  (p : (Std.Usize × Bool))
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
   :
   Result (parser.driver.Step × parser.full.Parser)
   := do
+  let (pos, probe) := p
   match reply with
   | core.result.Result.Ok v =>
     match v with
@@ -38577,7 +38579,7 @@ def parser.driver.resume_type
   | parser.driver.TypeFrame.ImportArguments head «name» =>
     parser.driver.import_tail.after_arguments state head «name» reply
   | parser.driver.TypeFrame.Options saved pos probe =>
-    parser.driver.import_options.finish src state saved pos probe reply
+    parser.driver.import_options.finish src state saved (pos, probe) reply
   | parser.driver.TypeFrame.Attribute head =>
     parser.driver.attribute_entry.finish src state head reply
   | parser.driver.TypeFrame.Attached head =>
