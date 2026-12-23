@@ -15,7 +15,7 @@ pub(super) struct Head {
     name: Parsed,
 }
 
-pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     let ty = match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => item,

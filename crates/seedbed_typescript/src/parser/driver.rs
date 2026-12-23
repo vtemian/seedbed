@@ -798,13 +798,13 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         TypeFrame::MemberStrict(prefix, saved) => member::after_strict(state, prefix, saved, reply),
         TypeFrame::Angle(site, head) => angle::after_item(src, state, site, head, reply),
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
-        TypeFrame::MappedConstraint(head) => mapped_parameter::finish(state, head, reply),
+        TypeFrame::MappedConstraint(head) => mapped_parameter::finish(state, &head, reply),
         TypeFrame::MappedKey(lead, pos) => mapped::after_parameter(state, lead, pos, reply),
         TypeFrame::MappedName(key, pos) => mapped_body::after_name(src, state, key, pos, reply),
         TypeFrame::MappedAnnotation(body, pos) => {
             mapped_body::after_annotation(src, state, body, pos, reply)
         }
-        TypeFrame::MappedMembers(tail) => mapped_body::after_members(src, state, tail, reply),
+        TypeFrame::MappedMembers(tail) => mapped_body::after_members(src, state, &tail, reply),
         TypeFrame::PrimaryReference(q) => type_fallback::after_function(src, state, q, reply),
         TypeFrame::AbsentName(head) => type_fallback::after_name(src, state, head, reply),
         TypeFrame::AbsentArgs(head) => type_fallback::after_arguments(src, state, head, reply),

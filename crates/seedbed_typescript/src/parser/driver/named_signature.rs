@@ -24,7 +24,7 @@ pub(super) enum Phase {
 fn finish(
     src: &[u8],
     state: &mut Parser,
-    head: Head,
+    head: &Head,
     ty: Option<NodeId>,
     init: Option<NodeId>,
 ) -> Step {
@@ -56,11 +56,11 @@ fn after_init(
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => {
                 head.q.pos = item.stop;
-                finish(src, state, head, ty, Some(item.node.id))
+                finish(src, state, &head, ty, Some(item.node.id))
             }
             None => Step::Done(Ok(x)),
         },
-        Err(StageError::Parse(ParseError::Miss)) => finish(src, state, head, ty, None),
+        Err(StageError::Parse(ParseError::Miss)) => finish(src, state, &head, ty, None),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         other => Step::Done(other),
     }

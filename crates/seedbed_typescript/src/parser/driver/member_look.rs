@@ -32,29 +32,28 @@ fn after(item: &Token) -> bool {
     ) || item.preceding_line_break()
 }
 
-fn last(src: &[u8], mode: Mode, seen: bool, item: Token) -> bool {
+fn last(src: &[u8], mode: Mode, seen: bool, item: &Token) -> bool {
     if literal(item.kind) {
         match scan(src, item.span.stop, Goal::Normal, mode) {
             Ok(next) => after(&next),
             Err(_) => false,
         }
     } else {
-        item.kind == TokenKind::LeftBracket || (seen && after(&item))
+        item.kind == TokenKind::LeftBracket || (seen && after(item))
     }
 }
 
 pub(super) fn ahead(src: &[u8], mode: Mode, mut pos: usize) -> bool {
     let mut seen = false;
     loop {
-        let item = match scan(src, pos, Goal::Normal, mode) {
-            Ok(item) => item,
-            Err(_) => return false,
+        let Ok(item) = scan(src, pos, Goal::Normal, mode) else {
+            return false;
         };
         if !seen && direct(item.kind) {
             return true;
         }
         if !modifier_kind(item.kind) {
-            return last(src, mode, seen, item);
+            return last(src, mode, seen, &item);
         }
         seen = true;
         pos = item.span.stop;

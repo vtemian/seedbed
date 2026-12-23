@@ -24,7 +24,7 @@ fn delimiter(kind: TokenKind) -> bool {
     kind == TokenKind::Colon || kind == TokenKind::Comma
 }
 
-fn mark(src: &[u8], mode: Mode, item: Token) -> bool {
+fn mark(src: &[u8], mode: Mode, item: &Token) -> bool {
     if delimiter(item.kind) {
         return true;
     }
@@ -39,7 +39,7 @@ fn mark(src: &[u8], mode: Mode, item: Token) -> bool {
 
 fn following(src: &[u8], mode: Mode, ctx: Context, modified: bool, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
-        Ok(t) => (modified && arrow_probe::name(ctx, t.kind)) || mark(src, mode, t),
+        Ok(t) => (modified && arrow_probe::name(ctx, t.kind)) || mark(src, mode, &t),
         Err(_) => false,
     }
 }

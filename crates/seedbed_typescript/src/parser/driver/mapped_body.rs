@@ -142,7 +142,7 @@ pub(super) fn after_annotation(
     }
 }
 
-fn close(src: &[u8], state: &mut Parser, tail: Tail, members: Items) -> Step {
+fn close(src: &[u8], state: &mut Parser, tail: &Tail, members: Items) -> Step {
     let body = tail.body;
     let lead = body.key.lead;
     let context = lead.q.context;
@@ -176,7 +176,7 @@ fn close(src: &[u8], state: &mut Parser, tail: Tail, members: Items) -> Step {
     )
 }
 
-pub(super) fn after_members(src: &[u8], state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+pub(super) fn after_members(src: &[u8], state: &mut Parser, tail: &Tail, reply: Reply) -> Step {
     match reply {
         Ok(Value::Items(items)) => close(src, state, tail, items),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
