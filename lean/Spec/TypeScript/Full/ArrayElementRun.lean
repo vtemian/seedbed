@@ -25,9 +25,10 @@ theorem eval_arrayElement :
       arrayElementReply src ctx pos (call .spread_element ctx pos)
         (call .assignment_expression (ctx.enter .freshAssignment) pos) := by
   rw [arrayElement, eval_choice, elision, eval_tag, ite_eq_left (by rfl),
-    eval_mapWithContext, eval, eval_here, tok, eval, arrayElementReply]
+    eval_mapWithContext, eval, eval_here, arrayElementReply]
   rw [eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
     eval_tag, ite_eq_left (by rfl), eval_within, eval_ref]
+  simp only [tok, eval]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
