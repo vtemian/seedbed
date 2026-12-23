@@ -1636,6 +1636,14 @@ position for all six binary precedence levels. Each table reduces to
 the corresponding extracted sequence of tests. The native branches
 establish every hit and miss, including the end of the token slice.
 
+`linked/Comparison.antt` proves the operand offset for all ten
+comparison operators, including a missing second token in `not in`
+and a failed attempt at `is not`. The proof of `compare_pair` checks
+depth before either token. Only a recognized prefix needs the
+`parse_bitwise_or` cache condition at the resulting offset. A match
+pairs the projected operator with the operand node. A miss or error
+retains the operand call's final parser state.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or

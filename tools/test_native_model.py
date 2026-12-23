@@ -534,6 +534,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/expression", original).split(),
                          port_runtime.erase("parser/expression", linked).split())
 
+    def test_comparison_operand_is_guarded_by_both_tokens(self):
+        source = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        native_model.comparisons(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", linked).split())
+        self.assertIn("comparison.Start state.now pos which result", linked)
+        self.assertIn("comparison.Compare source.now state.old state.new pos budget which result", linked)
+        proof = self.lib.read_text()
+        self.assertIn("known.requires known.compare_second_token.result", proof)
+        for end in ("-in_err-budget", "-then-not-at", "-else-compare_operand_start", "-in_err-found", "-else-found", ""):
+            clause = f"compare_pair-returns{end}-clause-model known = compare_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("parse_bitwise_or-found.ensures.lookup" in body, end in {"-in_err-found", "-else-found", ""})
+            self.assertEqual("known.compare_operator.ensures.value" in body, not end)
+
     def test_cached_argument_reads_the_expression_entry_only_after_the_initial_guards(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()

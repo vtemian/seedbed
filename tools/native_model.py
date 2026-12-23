@@ -1713,6 +1713,34 @@ def binary_operator(target):
           (), ("state.now", "pos", "level"), evidence=native_rules.branches(cases, "level"))
 
 
+def comparisons(target):
+    file = "parser/expression"
+    signature = "fn compare_operand_start(state: &Parser, pos: usize, which: Compare) -> Option<usize>"
+    paths(target, file, "compare_operand_start", signature, "Comparison", "Start", "operand_start_model", (),
+          ("state.now", "pos", "which"),
+          witnesses=("requires", "compare_second_token.result", "compare_second_token.ensures.value"))
+    signature = pattern_signature("compare_pair").removeprefix("pub(super) ").replace(
+        ") -> Step<NodeId>", "    which: Compare,\n) -> Step<(CmpOperator, NodeId)>")
+    first = "known.compare_first_token.result, known.compare_first_token.ensures.value"
+    start = "known.compare_operand_start-start.ensures.model"
+    tail = "(known.compare_operator.result, known.compare_operator.ensures.value, grind default_tactic, grind default_tactic)"
+    outcomes = hit_outcomes(tail, hit="in-Some-found")
+    cases = {"-then-not-at": f"({first}, grind default_tactic, grind default_tactic)",
+             "-else-compare_operand_start": f"({first}, λ _. (None, grind default_tactic, grind default_tactic), grind default_tactic)"}
+    for ending, proof in outcomes.items():
+        cases[ending] = f"""({first},
+        (λ seen. (Some known.in-Some.field-0, grind default_tactic,
+          (known.args.state.new, known.parse_bitwise_or-found.result,
+           known.parse_bitwise_or-found.ensures.lookup
+             (enabled known.in_ok-budget.field-0 (grind default_tactic) known.compare_first_token.result
+               known.compare_first_token.ensures.value seen known.in-Some.field-0
+               (grind only (known.in-Some.is, {start}))), {proof}))),
+        grind default_tactic)"""
+    evidence = {k: f"(λ enabled. {term})" for k, term in native_choices.descending(cases).items()}
+    paths(target, file, "compare_pair", signature, "Comparison", "Compare", "compare_model",
+          tuple(k for k in evidence if k), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=evidence)
+
+
 def augassign(target):
     signature = """pub(super) fn parse_augassign(
     _source: &[u8],
@@ -2020,9 +2048,10 @@ def star_pattern(target):
               tuple(key for key in evidence if key), args, evidence=evidence)
 
 
-def hit_outcomes(finish, repeat=False):
+def hit_outcomes(finish, repeat=False, *, hit="in-Some"):
     err = "in_err-found-2" if repeat else "in_err-found"
-    hit = "in-Some-found" if repeat else "in-Some"
+    if repeat:
+        hit = "in-Some-found"
     success = finish if isinstance(finish, dict) else {"": finish}
     return {
         f"-{err}": f"inl (known.{err}.field-0, grind default_tactic, grind default_tactic, grind default_tactic)",
@@ -3174,7 +3203,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Augassign",
+               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3264,6 +3293,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     statement_lists(target)
     lookahead_rules(target)
     binary_operator(target)
+    comparisons(target)
     augassign(target)
     single_node(target)
     constants(target)
