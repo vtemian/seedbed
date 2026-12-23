@@ -1,8 +1,9 @@
+use super::list::{self, Head};
 use super::{Frame, Reply, Step, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parser, Request};
-use crate::parser::rule::{NodeRule, Rule};
+use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
+use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
@@ -94,15 +95,117 @@ pub(super) fn element(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     elision(state, inner, item)
 }
 
+pub(super) fn next(head: Head) -> Step {
+    let child = Request {
+        pos: head.items.span.stop,
+        depth: head.depth,
+        context: head.context,
+    };
+    Step::Call(
+        Rule::Node(NodeRule::ArrayElement),
+        child,
+        Frame::ArrayElements(head),
+    )
+}
+
+pub(super) fn elements(state: &Parser, inner: Request) -> Step {
+    let start = Span {
+        start: inner.pos,
+        stop: inner.pos,
+    };
+    next(list::begin(state.log.checkpoint(), inner, start))
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Literal {
+    saved: usize,
+    left: Span,
+    context: Context,
+    multi_line: bool,
+}
+
+pub(super) fn literal(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+    let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if left.kind != TokenKind::LeftBracket {
+        return failed(ParseError::Miss);
+    }
+    let first = match scan(src, left.span.stop, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    let head = Literal {
+        saved: state.log.checkpoint(),
+        left: left.span,
+        context: inner.context,
+        multi_line: first.preceding_line_break(),
+    };
+    if let Err(e) = state.log.push(left) {
+        return failed(e);
+    }
+    Step::Call(
+        Rule::Items(ItemsRule::ArrayElements),
+        Request {
+            pos: head.left.stop,
+            ..inner
+        },
+        Frame::ArrayLiteral(head),
+    )
+}
+
+fn close(src: &[u8], state: &mut Parser, head: Literal, items: Items) -> Step {
+    let offset = items.span.stop;
+    let right = match scan(src, offset, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if right.kind != TokenKind::RightBracket {
+        return failed(ParseError::SyntaxError { offset });
+    }
+    let span = Span {
+        start: head.left.start,
+        stop: right.span.stop,
+    };
+    if let Err(e) = state.log.push(right) {
+        return failed(e);
+    }
+    publish(
+        state,
+        Node {
+            span,
+            context: head.context,
+            kind: Kind::ArrayLiteralExpression(items, head.multi_line),
+        },
+    )
+}
+
+pub(super) fn after_elements(src: &[u8], state: &mut Parser, head: Literal, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Items(items)) => close(src, state, head, items),
+        Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
+            offset: head.left.stop,
+        }),
+        Err(StageError::Pending(target)) => {
+            state.log.rewind(head.saved);
+            Step::Done(Err(StageError::Pending(target)))
+        }
+        other => Step::Done(other),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const SPREAD: Rule = Rule::Node(NodeRule::SpreadElement);
     const ARGUMENT: Rule = Rule::Node(NodeRule::Argument);
     const ELEMENT: Rule = Rule::Node(NodeRule::ArrayElement);
+    const ELEMENTS: Rule = Rule::Items(ItemsRule::ArrayElements);
+    const LITERAL: Rule = Rule::Node(NodeRule::ArrayLiteral);
 
     fn request(depth: usize) -> Request {
         Request {
@@ -192,6 +295,32 @@ mod tests {
     }
 
     #[test]
+    fn spread_and_list_pending_restore_the_original_prefix() {
+        for (src, rule, depth) in [
+            ("p ...x", SPREAD, 3),
+            ("p ...x", ARGUMENT, 4),
+            ("p ...x", ELEMENT, 4),
+            ("p ,yield, ...yield, ]", ELEMENTS, 5),
+            ("p []", LITERAL, 5),
+            ("p [,,]", LITERAL, 5),
+            ("p [yield, ...yield]", LITERAL, 6),
+        ] {
+            let src = src.as_bytes();
+            let mut state = Parser::empty(Mode::Tsx);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+            let mut q = request(depth);
+            q.pos = 1;
+            assert!(matches!(
+                probe_incremental(src, &mut state, q, rule),
+                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+        }
+    }
+
+    #[test]
     fn spread_cuts_only_a_missing_assignment() {
         let mut state = Parser::empty(Mode::Ts);
         let src = b" ... ;";
@@ -215,5 +344,56 @@ mod tests {
                 LexError::UnterminatedComment { offset: 7 }
             )))
         ));
+    }
+
+    #[test]
+    fn peek_precedes_the_list_and_separators_use_the_previous_stop() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"[/*", &mut state, request(1), LITERAL),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 3 }
+            )))
+        ));
+        assert!(matches!(
+            probe_incremental(b"/*", &mut state, request(1), ELEMENTS),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        assert!(matches!(
+            probe_incremental(b"/*", &mut state, request(2), ELEMENTS),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 2 }
+            )))
+        ));
+        for (src, rule, depth, at) in [
+            ("yield  ;]", ELEMENTS, 4, 5),
+            ("[yield  ;]", LITERAL, 5, 6),
+            ("[...yield  ;]", LITERAL, 6, 9),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(depth), rule),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == at
+            ));
+        }
+    }
+
+    #[test]
+    fn bare_list_past_the_end_still_pays_for_its_first_element() {
+        let mut state = Parser::empty(Mode::Ts);
+        let mut q = request(1);
+        q.pos = 7;
+        assert!(matches!(
+            probe_incremental(b"", &mut state, q, ELEMENTS),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        q.depth = 2;
+        assert!(matches!(
+            probe_incremental(b"", &mut state, q, ELEMENTS),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::InvalidPosition { offset: 7 }
+            )))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
     }
 }

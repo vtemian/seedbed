@@ -11,12 +11,13 @@ mod yield_expression;
 
 use alloc::vec::Vec;
 
+use self::array_binding::Owner;
 use self::binary::Level;
 use self::template::Flavor;
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::rule::{NodeRule, Rule};
+use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
@@ -57,6 +58,8 @@ enum Frame {
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
     ArrayBinding(list::Head),
+    ArrayElements(list::Head),
+    ArrayLiteral(array::Literal),
     SpreadOperand(array::Spread),
     AfterSpread(Request),
     ObjectBinding(list::Head),
@@ -281,6 +284,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::SpreadElement) => array::spread(src, state, inner),
         Rule::Node(NodeRule::Argument) => array::argument(inner),
         Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
+        Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
+        Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner),
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
@@ -355,7 +360,13 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
         Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
-        Frame::ArrayBinding(head) => array_binding::after_element(src, state, head, reply),
+        Frame::ArrayBinding(head) => {
+            array_binding::after_element(src, state, head, reply, Owner::Binding)
+        }
+        Frame::ArrayElements(head) => {
+            array_binding::after_element(src, state, head, reply, Owner::Elements)
+        }
+        Frame::ArrayLiteral(head) => array::after_elements(src, state, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
         Frame::AfterSpread(inner) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => Step::Call(

@@ -1,5 +1,5 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, failed, publish};
+use super::{Frame, Reply, Step, array, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -7,6 +7,12 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+
+#[derive(Clone, Copy)]
+pub(super) enum Owner {
+    Binding,
+    Elements,
+}
 
 fn element(head: Head) -> Step {
     let child = Request {
@@ -40,11 +46,15 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     element(list::begin(saved, inner, span))
 }
 
-fn append(head: Head, item: Parsed, stop: usize, trailing: bool) -> Step {
-    element(list::append(head, item, stop, trailing))
+fn append(head: Head, item: Parsed, stop: usize, trailing: bool, owner: Owner) -> Step {
+    let next = list::append(head, item, stop, trailing);
+    match owner {
+        Owner::Binding => element(next),
+        Owner::Elements => array::next(next),
+    }
 }
 
-fn separator(src: &[u8], state: &mut Parser, head: Head, item: Parsed) -> Step {
+fn separator(src: &[u8], state: &mut Parser, head: Head, item: Parsed, owner: Owner) -> Step {
     let offset = item.span.stop;
     let next = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -55,9 +65,9 @@ fn separator(src: &[u8], state: &mut Parser, head: Head, item: Parsed) -> Step {
         if let Err(e) = state.log.push(next) {
             return failed(e);
         }
-        append(head, item, stop, true)
+        append(head, item, stop, true, owner)
     } else if next.kind == TokenKind::RightBracket {
-        append(head, item, offset, false)
+        append(head, item, offset, false, owner)
     } else {
         failed(ParseError::SyntaxError { offset })
     }
@@ -89,11 +99,20 @@ fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
     )
 }
 
-pub(super) fn after_element(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_element(
+    src: &[u8],
+    state: &mut Parser,
+    head: Head,
+    reply: Reply,
+    owner: Owner,
+) -> Step {
     match reply {
-        Ok(Value::At(item, stop)) => append(head, item, stop, true),
-        Ok(Value::Node(item)) => separator(src, state, head, item),
-        Err(StageError::Parse(ParseError::Miss)) => close(src, state, head),
+        Ok(Value::At(item, stop)) => append(head, item, stop, true, owner),
+        Ok(Value::Node(item)) => separator(src, state, head, item, owner),
+        Err(StageError::Parse(ParseError::Miss)) => match owner {
+            Owner::Binding => close(src, state, head),
+            Owner::Elements => Step::Done(Ok(Value::Items(head.items))),
+        },
         Err(StageError::Pending(target)) => {
             state.log.rewind(head.saved);
             Step::Done(Err(StageError::Pending(target)))
