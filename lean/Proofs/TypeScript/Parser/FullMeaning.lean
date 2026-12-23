@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.FullArena
+import Spec.TypeScript.Full.Operator
 open Aeneas Aeneas.Std
 
 namespace seedbed_typescript.parser.full
@@ -36,6 +37,14 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .StringLiteral braced =>
       some (.mk span .stringLiteral (.derived (.derived (.flag braced .nil))) flags)
     | .RegularExpressionLiteral => some (.mk span .regularExpressionLiteral (.derived .nil) flags)
+    | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
+    | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
+    | .DotDotDotToken => some (.mk span .dotDotDotToken .nil flags)
+    | .ExclamationToken => some (.mk span .exclamationToken .nil flags)
+    | .JsDocAllType => some (.mk span .jSDocAllType .nil flags)
+    | .Operator key =>
+      (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>
+        .mk span op.kind (by cases op <;> exact .nil) flags
     | .MetaProperty k i => (resolve t i).bind fun child => decodeMeta k child span flags
   else none
 

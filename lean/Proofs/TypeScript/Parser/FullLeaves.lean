@@ -36,7 +36,7 @@ theorem fixed_leaf_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     · simp only [ite_eq_right hit, WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
 
-private theorem fixed_zero {src : Slice U8} {s : full.Parser} {q : full.Request}
+theorem fixed_zero {src : Slice U8} {s : full.Parser} {q : full.Request}
     {tk : token.TokenKind} {k : full.Kind} (h : s.log.Valid) (hz : q.depth.val = 0) :
     fixed_leaf src s q tk k ⦃ r out => full.NodePost (specSource src) s r out
       (.fail .exhausted) ⦄ := by
