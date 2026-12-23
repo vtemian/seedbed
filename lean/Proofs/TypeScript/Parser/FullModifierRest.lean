@@ -50,10 +50,6 @@ def ModifierRel (src : Source) (start : Nat) (s : full.Parser) (items : full.Ite
   full.ItemsRel src s items v stop ∧ items.span.start.val = start ∧ items.trailing_comma = false ∧
   items.values.val.length ≤ items.span.stop.val ∧ full.Resolved src s items.values.val v.values
 
-private theorem bind_next {A B C : Type} (x : Result A) (f : A → Result B) (g : B → Result C) :
-    (x >>= f) >>= g = x >>= (fun a => f a >>= g) := by
-  cases x <;> rfl
-
 theorem modifier_rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (items : full.Items) (values : List Full.Node) (ctx : Initial.Context)
     (fuel : Nat) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -72,14 +68,13 @@ theorem modifier_rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel ih =>
     unfold modifier_rest
-    rw [modifier_rest_loop, bind_next, Full.modifierRest_succ]
-    step with non_static_modifier_spec src s { q with pos := items.span.stop } ctx hm hc h h32
-      as ⟨r, t, hp⟩
-    obtain ⟨ext, post⟩ := hp
+    rw [modifier_rest_loop, Std.bind_assoc, Full.modifierRest_succ]
+    apply WP.spec_bind (non_static_modifier_spec src s { q with pos := items.span.stop } ctx hm hc h h32)
+    rintro ⟨r, t⟩ ⟨ext, post⟩
     have kept := ids.grow (t := t) ext.2.2.1
     cases r with
     | Err e =>
-      cases e <;> simp only [Std.bind_ok, WP.spec_ok]
+      cases e <;> simp
       case Miss =>
         have rel := kept.toItems (items := items) lo hi
         rw [nt] at rel
@@ -92,7 +87,7 @@ theorem modifier_rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       obtain ⟨progress, limit⟩ := Full.nonStaticModifier_progress hit
       change items.span.stop.val < item.span.stop.val at progress
       have remaining := Full.nonStaticModifier_remaining bound hit
-      simp only [hit, bind_next]
+      rw [hit]
       step with alloc.vec.Vec.push_spec items.values item.id (by scalar_tac) as ⟨xs, hx⟩
       let next : full.Items := ⟨⟨items.span.start, item.span.stop⟩, xs, items.trailing_comma⟩
       have kids : full.Resolved (specSource src) t xs.val (values ++ [v]) := by

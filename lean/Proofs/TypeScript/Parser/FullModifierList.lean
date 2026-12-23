@@ -54,8 +54,7 @@ theorem parse_modifier_list_spec (src : Slice U8) (s : full.Parser) (q : full.Re
         Full.modifierRest_committed rest
       cases r with
       | Err e =>
-        simp [core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         refine ⟨grow, ?_⟩
         cases e
         case Miss => exact ⟨result.1, by rw [result.2]⟩
@@ -63,7 +62,9 @@ theorem parse_modifier_list_spec (src : Slice U8) (s : full.Parser) (q : full.Re
         all_goals rw [result]; rfl
       | Ok xs =>
         obtain ⟨values, stop, tr, found, rel, trace⟩ := result
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, found]
+        dsimp only [items, inner] at found rel
+        rw [found]
+        simp
         step with starts_static_spec src q.pos u.mode as ⟨static, hs⟩
         rw [grow.1, ← hm] at hs
         rw [← hs]
