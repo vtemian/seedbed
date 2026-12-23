@@ -1,4 +1,4 @@
 pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use Angle, Separator, Generic, Signature, generic-error, parameter-error
 pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use returned, Compound, Candidate, Prefix, Typed, Definite, Single
 pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use Attempt, annotated, ResultOfProbe, Probe, absent, newline, jsx, rejected
-pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use exhausted, rollback, missing, commit
+pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use exhausted, rollback, missing, provisional, commit

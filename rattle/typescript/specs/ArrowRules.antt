@@ -105,6 +105,15 @@ head a x async sure = (async, sure, annotated (length a.nodes) x, None)
 abbrev pub Brace : Parser → Parser → Type 0
 Brace a x = x.token.kind ≡ 19 × ¬ (Doc x.nodes (length a.nodes))
 
+abbrev pub Required : Parser → Parser → Bool → Type 0
+Required a x sure = (sure ≡ true) ⊎ (Brace a x × annotated (length a.nodes) x ≡ false)
+
+abbrev pub Tentative : Parser → Parser → Bool → Type 0
+Tentative a x sure = sure ≡ false × Brace a x × annotated (length a.nodes) x ≡ true
+
+abbrev pub deferred : Parser → Bool → ArrowHead
+deferred x async = (async, false, true, Some x.token.start)
+
 abbrev pub ResultOfProbe : Type 0
 ResultOfProbe = Result (Option ArrowHead) Diagnostic
 
@@ -122,8 +131,10 @@ pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
         sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (Brace a x)) → Probe a a (Ok None)
     missing : {b : Parser} {async sure : Bool} {e : Diagnostic} → Attempt a b async sure true →
-        ¬ (b.token.kind ≡ 39) → ((sure ≡ true) ⊎ (Brace a b)) →
+        ¬ (b.token.kind ≡ 39) → Required a b sure →
         e ≡ issue b.token 1005 → Probe a b (Err e)
+    provisional : {b : Parser} {async sure : Bool} → Attempt a b async sure true →
+        Tentative a b sure → Probe a b (Ok (Some (deferred b async)))
     commit : {x b : Parser} {async sure : Bool} → Attempt a x async sure true →
         x.token.kind ≡ 39 → Emit 39 x b → Probe a b (Ok (Some (head a x async sure)))
 
@@ -146,4 +157,5 @@ ArrowProbeCalls (rejected {p} {b} {async} {e} _ _ _ _) = one (arrow-signature as
 ArrowProbeCalls (exhausted {p} {b} {async} {e} _ _ _ _ _ _ _) = one (arrow-signature async p b (Err e))
 ArrowProbeCalls (rollback d _ _) = AttemptCalls d
 ArrowProbeCalls (missing d _ _ _) = AttemptCalls d
+ArrowProbeCalls (provisional d _) = AttemptCalls d
 ArrowProbeCalls (commit d _ _) = AttemptCalls d

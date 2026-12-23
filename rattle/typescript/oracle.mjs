@@ -1693,7 +1693,7 @@ function generatedFixtures(test, recovery = false) {
         const stem = head + ' : ' + type
         example('doc-body-' + i + '-' + j, 'x = ' + stem + '{};', 1, ext)
         example('doc-arrow-' + i + '-' + j, 'x = ' + stem + '=>d;', 0, ext)
-        if (j < 4) example('doc-clause-' + i + '-' + j, 'x = c ? ' + stem + '{};', Number(i > 1 || j === 1 || j === 2), ext)
+        example('doc-clause-' + i + '-' + j, 'x = c ? ' + stem + '{};', Number(i > 1 || (j !== 0 && j !== 3 && j !== 6)), ext)
         example('doc-head-' + i + '-' + j, 'x = c ? ' + stem + '=>d : z;', 0, ext)
       }))
     }

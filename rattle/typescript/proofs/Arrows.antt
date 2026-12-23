@@ -67,6 +67,19 @@ pub parser-expression-arrow_start-returns-then-take-clause-fields :
 parser-expression-arrow_start-returns-then-take-clause-fields known =
     fields.derive (parser-expression-arrow_start-returns-then-take-clause-derivation known).1
 
+pub parser-expression-arrow_start-returns-then-annotated-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-annotated-clause-derivation-goal
+parser-expression-arrow_start-returns-then-annotated-clause-derivation known =
+    let d = links.attempt-result known.prove-2 (grind) in
+    let same : known.args.p.new ≡ known.if-definite.p = grind in
+    let loc : known.not-then-ok.p.token.start ≡ known.if-definite.p.token.start = grind in
+    rw (same, loc) (links.checked-arrow-probe (rule.provisional d.0 (grind)) d.1)
+
+pub parser-expression-arrow_start-returns-then-annotated-clause-fields :
+    needs.parser-expression-arrow_start-returns-then-annotated-clause-fields-goal
+parser-expression-arrow_start-returns-then-annotated-clause-fields known =
+    fields.derive (parser-expression-arrow_start-returns-then-annotated-clause-derivation known).1
+
 pub parser-expression-arrow_start-returns-then-not-doc_return-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-not-doc_return-clause-derivation-goal
 parser-expression-arrow_start-returns-then-not-doc_return-clause-derivation known =

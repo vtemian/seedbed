@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.SignatureLists cap use Series, empty, snoc
 from Rattle.seedbed_typescript.specs.SignatureFields cap use Layout, ResultType, absent, typed, arrow
-from Rattle.seedbed_typescript.specs.ArrowRules cap use Prefix, Compound, annotated, Attempt, AttemptCalls, ResultOfProbe, commit
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Prefix, Compound, annotated, Attempt, AttemptCalls, ResultOfProbe, provisional, commit
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub data Modifier : Bool → View → Type 0 where
@@ -102,6 +102,9 @@ contents {a} {x} {async} d calls rows =
 read : {a b : Parser} {h : ArrowHead} → Run (arrow-probe a b (Ok (Some h))) →
     Grows [] a.nodes → (kids : View) × (Shape h kids ⊎ Pending h b kids) × Output a b kids
 unfolding join
+read {a} {b} (node (provisional d hold) calls) rows =
+    let v = contents d calls rows in
+    (v.0, inr (refl, hold.1.0, refl, refl, rw hold.2 at v.1), v.2)
 read {a} {b} (node (commit {x} d _ token) calls) rows =
     let v = contents d calls rows in
     (add v.0 39 x.token.start x.token.end nil,

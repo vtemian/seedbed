@@ -78,5 +78,6 @@ arrow (arrows.rejected _ _ _ _) _ = tt
 arrow (arrows.exhausted _ _ _ _ _ _ _) _ = tt
 arrow (arrows.rollback _ _ _) _ = identity
 arrow (arrows.missing _ _ _ _) _ = tt
+arrow (arrows.provisional d _) next = attempt d next
 arrow {cap} {a} {b} (arrows.commit {x} {async = async} d _ token) next =
     compose (attempt d next) (emit {a = x} {b = b} {k = 39} token)

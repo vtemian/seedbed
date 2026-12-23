@@ -282,6 +282,9 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool, Option<usize>
         return Ok(Some((asynchronous, definite, annotated, None)));
     }
     if ok && (definite || (p.at(OPEN_BRACE) && !doc_return(&p.nodes, point.count))) {
+        if !definite && annotated {
+            return Ok(Some((asynchronous, false, true, Some(p.token.start))));
+        }
         return Err(p.fail(1005));
     }
     p.restore(point);
@@ -1152,6 +1155,22 @@ mod tests {
         assert!(doc_return(&nodes[..end - 2], 0));
         nodes[end - 2].kind = ARRAY_TYPE;
         assert!(!doc_return(&nodes, 0));
+    }
+
+    #[test]
+    fn provisional_arrow_block() {
+        choice(b"(a) : T {}", false, false);
+        choice(b"async(a) : T { return x; }", false, false);
+        choice(b"(a) : () => function(){}", false, false);
+        assert!(parse(b"x = c ? (a) : () => function(){};", false).is_ok());
+        assert!(parse(b"x = c ? async(a) : () => function(){};", true).is_ok());
+        assert!(parse(b"x = c ? (a) : T\n{}", false).is_ok());
+        let Err(error) = parse(b"x = c ? (a) : T {} : y;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 16);
     }
 
     #[test]

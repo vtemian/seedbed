@@ -16,8 +16,9 @@ use Rattle.seedbed_typescript.specs.Movement as move
 data Decision (a : Parser) (async sure : Bool) (x : Parser) : Bool → Parser → ResultOfProbe → Type 0 where
     decline : {ok : Bool} → sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (arrows.Brace a x)) →
         Decision a async sure x ok a (Ok None)
-    missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) → (sure ≡ true) ⊎ (arrows.Brace a x) →
+    missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) → arrows.Required a x sure →
         e ≡ issue x.token 1005 → Decision a async sure x true x (Err e)
+    pending : arrows.Tentative a x sure → Decision a async sure x true x (Ok (Some (arrows.deferred x async)))
     accept : {b : Parser} → x.token.kind ≡ 39 → Emit 39 x b → Decision a async sure x true b (Ok (Some (arrows.head a x async sure)))
 
 decide : {a x b c : Parser} {async sure ok : Bool} {r s : ResultOfProbe} →
@@ -30,6 +31,13 @@ decide (accept k _) (decline _ n) = absurd ((n refl).0 k)
 decide (missing _ _ l) (missing _ _ u) = grind only (l, u)
 decide (missing n _ _) (accept k _) = absurd (n k)
 decide (accept k _) (missing n _ _) = absurd (n k)
+decide (pending _) (pending _) = (refl, refl)
+decide (pending h) (decline _ n) = absurd ((n refl).1 h.1)
+decide (decline _ n) (pending h) = absurd ((n refl).1 h.1)
+decide (pending h) (missing _ k _) = absurd (grind only (h.0, h.2, k))
+decide (missing _ k _) (pending h) = absurd (grind only (h.0, h.2, k))
+decide (pending h) (accept k _) = absurd (grind only (h.1.0, k))
+decide (accept k _) (pending h) = absurd (grind only (h.1.0, k))
 decide {x = x} (accept _ l) (accept _ u) = (move.emit {a = x} {k = 39} l u, refl)
 
 data End (a : Parser) (async sure : Bool) (x : Parser) : Step → Parser → ResultOfProbe → Type 0 where
@@ -116,6 +124,7 @@ plan _ (arrows.exhausted {p} {b} {async} {e} d h f n k _ code) child =
         (λ _. (b, Err e, child _ refl, error (inr code)), λ no. absurd (no k)))))
 plan mode (arrows.rollback d h n) child = complete mode d (λ k. child _ (k, refl)) (decline h n)
 plan mode (arrows.missing d n h e) child = complete mode d (λ k. child _ (k, refl)) (missing n h e)
+plan mode (arrows.provisional d h) child = complete mode d (λ k. child _ (k, refl)) (pending h)
 plan mode (arrows.commit d h step) child = complete mode d (λ k. child _ (k, refl)) (accept h step)
 
 pub arrow-probe : (a b : Parser) (r : ResultOfProbe) → Advance (links.arrow-probe a b r)

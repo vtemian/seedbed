@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Need, arrow-probe, arr
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard
 from Rattle.seedbed_typescript.specs.ArrowRules use Signature, generic-error, parameter-error, returned,
-    Attempt, Probe, absent, newline, jsx, rejected, exhausted, rollback, missing, commit,
+    Attempt, Probe, absent, newline, jsx, rejected, exhausted, rollback, missing, provisional, commit,
     ArrowSignatureCalls, AttemptCalls, ArrowProbeCalls
 from Rattle.seedbed_typescript.specs.GenericReplay use generics
 from Rattle.seedbed_typescript.specs.ParameterListReplay use list
@@ -54,6 +54,8 @@ probe h _ (rollback d guess stop) =
     let moved = attempt h d in (rollback moved.0 guess stop, moved.1)
 probe h _ (missing d test sure err) =
     let moved = attempt h d in (missing moved.0 test sure err, moved.1)
+probe h _ (provisional d hold) =
+    let moved = attempt h d in (provisional moved.0 hold, moved.1)
 probe h _ (commit d test arrow) =
     let moved = attempt h d in (commit moved.0 test arrow, moved.1)
 

@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point, consumes
 use Rattle.seedbed_typescript.specs.ParameterLists cap as lists
 from Rattle.seedbed_typescript.specs.ReturnDriver cap use same-line
-from Rattle.seedbed_typescript.specs.ArrowRules cap use Following, Brace
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Following, Brace, Required, Tentative, deferred, provisional
 from Rattle.seedbed_typescript.specs.ArrowReturn use decide as doc
 from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
 from Rattle.seedbed_typescript.specs.ArrowRules cap use
@@ -108,12 +108,15 @@ finish a x async sure cur pre d calls strict =
           (b.0, Ok (Some (head a x async sure)), node (commit d arrow b.1) calls, frame.compose a x b.0 pre done,
               λ bad. absurd (grind only (bad)), λ _ _. lt)
       | inr miss ↦
-          let choice : ((sure ≡ true) ⊎ (Brace a x)) ⊎ (sure ≡ false × ¬ (Brace a x)) =
+          let choice : Required a x sure ⊎ Tentative a x sure ⊎ (sure ≡ false × ¬ (Brace a x)) =
               grind only (miss, doc x.nodes (length a.nodes)) in
           elim choice [
             | inl required ↦ error a x (issue x.token 1005) (node (missing d miss required refl) calls)
                 (frame.compose a x x pre (token.fail cap 1005 x now (grind only (miss))))
-            | inr uncertain ↦ decline a cur (node (rollback d uncertain.0 (λ _. (miss, uncertain.1))) calls)
+            | inr (inl maybe) ↦
+                (x, Ok (Some (deferred x async)), node (provisional d maybe) calls, pre,
+                    λ bad. absurd (grind only (bad)), λ _ _. strict)
+            | inr (inr uncertain) ↦ decline a cur (node (rollback d uncertain.0 (λ _. (miss, uncertain.1))) calls)
           ]
     ]
 

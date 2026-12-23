@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
 from Rattle.seedbed_typescript.specs.AssignmentForms use assignment-in
 from Rattle.seedbed_typescript.specs.ArrowChoice cap use Choice, attempt
-from Rattle.seedbed_typescript.specs.ArrowRules cap use commit
+from Rattle.seedbed_typescript.specs.ArrowRules cap use commit, provisional
 use Rattle.seedbed_typescript.specs.PrimaryRules cap as atom
 use Rattle.seedbed_typescript.specs.ChainRules cap as chain
 use Rattle.seedbed_typescript.specs.UnaryRules cap as unary
@@ -50,6 +50,7 @@ operators (binary.pair d _ _ _ _) = operators d
 operators (binary.done d _) = operators d
 
 accepted : {allow : Bool} {a b : Parser} → Choice allow a b (Ok true) → Live a
+accepted (attempt (provisional d _) _) = grind only (d.1.0.1)
 accepted (attempt (commit d _ _) _) = grind only (d.1.0.1)
 
 pub assignment : {allow : Bool} {a b : Parser} → expr.Derive (assignment-in allow) a b (Ok tt) → Live a
