@@ -120,6 +120,31 @@ conflict {a} {b} {c} {r} {s} (x, pre, stop) (y, other, end) diff =
     let right : Trace a c s y a = rewind other (done end) in
     compare left right empty diff
 
+same-step : (r s : Step) → Decision r s
+same-step (Ok _) (Ok _) = inl refl
+same-step (Ok _) (Err _) = inr (grind)
+same-step (Err _) (Ok _) = inr (grind)
+same-step (Err _) (Err _) = grind
+
+consistent : {a : Parser} → ¬ (Conflict a)
+consistent (_, _, c, _, s, _, _, x, y, diff) = diff (induction.agreement x c s y)
+
+pub same-file : {a b c : Parser} {r s : Step} → File a b r → File a c s → b ≡ c × r ≡ s
+same-file {b = b} {c} {r} {s} x y =
+    elim (same-state b c) [
+      | inr neq ↦ absurd (consistent (conflict x y (λ bad. neq bad.0)))
+      | inl states ↦ elim (same-step r s) [
+          | inl steps ↦ (states, steps)
+          | inr neq ↦ absurd (consistent (conflict x y (λ bad. neq bad.1)))
+        ]
+    ]
+
+abbrev pub Pass : Parser → Parser → Step → Type 0
+Pass a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ File a c s)
+
+pub pass : {a b : Parser} {r : Step} → File a b r → Pass a b r
+pass d c s = (λ eq. rw (← eq.0, ← eq.1) d, same-file d)
+
 pub initial : {s : List ℕ} {tsx : Bool} {a b : Parser} → Initial s tsx a → Initial s tsx b → a ≡ b
 initial x y = grind only (x, y, look.unique x.3 y.3)
 

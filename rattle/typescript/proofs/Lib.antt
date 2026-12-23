@@ -62,6 +62,9 @@ from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, par
 from Rattle.seedbed_typescript.specs.File use empty, snoc
 use Rattle.seedbed_typescript.specs.File as program
 from Rattle.seedbed_typescript.specs.Tree use Preserves
+use Rattle.seedbed_typescript.specs.FileProof as agreement
+from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-pass-goal,
+    parser-file-returns-in_err-parse_statement-clause-pass-goal, parser-file-returns-in_err-progress-clause-pass-goal
 from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-roots-goal
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Frame, octal, scanned
@@ -241,6 +244,19 @@ parser-file-returns-in_err-parse_statement-clause-run known =
 pub parser-file-returns-in_err-progress-clause-run {𝓁} : parser-file-returns-in_err-progress-clause-run-goal {𝓁}
 parser-file-returns-in_err-progress-clause-run known =
     (known.loop-p.p, known.loop-p.invariant.1, (grind, inr ((grind, links.select (grind with_elements) (grind) (grind)), grind, grind)))
+
+pub parser-file-returns-in_err-parse_statement-clause-pass {𝓁} :
+    parser-file-returns-in_err-parse_statement-clause-pass-goal {𝓁}
+parser-file-returns-in_err-parse_statement-clause-pass known =
+    agreement.pass (parser-file-returns-in_err-parse_statement-clause-run known)
+
+pub parser-file-returns-in_err-progress-clause-pass {𝓁} : parser-file-returns-in_err-progress-clause-pass-goal {𝓁}
+parser-file-returns-in_err-progress-clause-pass known =
+    agreement.pass (parser-file-returns-in_err-progress-clause-run known)
+
+pub parser-file-returns-clause-pass {𝓁} : parser-file-returns-clause-pass-goal {𝓁}
+parser-file-returns-clause-pass known =
+    agreement.pass (known.loop-p.p, known.loop-p.invariant.1, grind with_elements)
 
 pub parser-impl-Parser-a-reset-returns-clause-restart {𝓁} :
     parser-impl-Parser-a-reset-returns-clause-restart-goal {𝓁}
