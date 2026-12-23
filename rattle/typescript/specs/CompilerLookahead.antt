@@ -89,3 +89,9 @@ InvalidName k next code =
     (k ≡ 144 × (((next ≡ 19) × code ≡ 1437) ⊎ (¬ (next ≡ 19) × code ≡ 2819))) ⊎
     (k ≡ 145 × (((next ≡ 19) × code ≡ 1437) ⊎ (¬ (next ≡ 19) × code ≡ 2819))) ⊎
     (k ≡ 156 × (((next ≡ 64) × code ≡ 1439) ⊎ (¬ (next ≡ 64) × code ≡ 2457)))
+
+abbrev pub InferStart : ℕ → Type 0
+InferStart k = k ≡ 96
+
+abbrev pub InferCommit : Bool → ℕ → Type 0
+InferCommit conditional next = (conditional ≡ false) ⊎ ¬ (next ≡ 58)
