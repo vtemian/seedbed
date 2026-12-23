@@ -34,6 +34,7 @@ mod returns;
 mod template;
 mod this_parameter;
 mod type_ahead;
+mod type_parameter;
 mod type_parameter_modifiers;
 mod type_parameter_name;
 mod unary;
@@ -143,6 +144,7 @@ enum Frame {
     ParameterDefault(parameter_binding::Head, Option<Parsed>),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
+    TypeBound(type_parameter::Operand),
     Initializer(usize),
     InitializerValue(usize, usize),
     YieldOperand(yield_expression::Head),
@@ -475,6 +477,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
         Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
         Rule::Delimited(DelimitedRule::ParameterList) => parameter_probe::start(src, state, inner),
+        Rule::Node(NodeRule::TypeParameter) => type_parameter::start(src, state, inner),
         Rule::Delimited(DelimitedRule::ParenthesizedHead) => comma::parenthesized(inner),
         Rule::Delimited(DelimitedRule::TypeArguments) => {
             angle::start(src, state.mode, inner, angle::Site::Type)
@@ -633,6 +636,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::AssignmentHead(saved, inner) => assignment::after_head(state, saved, inner, reply),
         Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
         Frame::InitializerValue(saved, pos) => initializer_value(src, state, saved, pos, reply),
+        Frame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
         Frame::Initializer(saved) => {
             if matches!(reply, Err(StageError::Pending(_))) {
                 state.log.rewind(saved);

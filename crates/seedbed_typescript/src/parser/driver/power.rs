@@ -23,7 +23,7 @@ pub(super) struct Prefix {
     pub(super) operator: Parsed,
 }
 
-fn allows(mode: Mode, kind: TokenKind) -> bool {
+pub(super) fn allows(mode: Mode, kind: TokenKind) -> bool {
     if kind == TokenKind::Less {
         return matches!(mode, Mode::Tsx);
     }

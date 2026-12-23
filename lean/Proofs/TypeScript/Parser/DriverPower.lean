@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.power
 
 open Spec.TypeScript
 
-private theorem allows_eq (mode : token.Mode) (k : token.TokenKind) :
+theorem allows_eq (mode : token.Mode) (k : token.TokenKind) :
     allows mode k = ok (Full.allowsPower (specMode mode) (specTokenKind k)) := by
   simp only [allows, kind_eq, kind_ne, Std.bind_ok]
   cases k <;> simp only [unary.unary_op, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
