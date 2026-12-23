@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.AnnotationRun
 import Spec.TypeScript.Full.NameEval
+import Spec.TypeScript.Full.TypeKeywordEval
 import Spec.TypeScript.Full.TypePredicateEval
 
 namespace Spec.TypeScript.Full
@@ -129,7 +130,7 @@ private theorem this_excludes_reference {v : Node} {stop : Nat} {tr : Derivation
     | ok t =>
       rw [hs] at hit
       by_cases hk : t.kind = .kwThis
-      · rw [nameReply, hk]; rfl
+      · simp [nameReply, hk, show NameRole.ordinary.accepts .kwThis = false by decide +kernel]
       · simp [hk] at hit
 
 theorem predicate_leaf {r : Rule} (ok : available r = true) :

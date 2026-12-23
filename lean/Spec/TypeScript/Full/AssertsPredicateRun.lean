@@ -109,7 +109,7 @@ private theorem eval_assertionHead (label : Alternative .asserts_predicate)
     · simp [he, bindReply, markReply]
     simp only [ite_eq_right he, bindReply]
     cases eval src call ctx kw.span.stop parser <;>
-      simp [bindReply, markReply, predicateLabel, assertionLead, Derivation.append]
+      simp [markReply, predicateLabel, assertionLead, Derivation.append]
 
 private def assertionHeads : Body .asserts_predicate (Token × Node) :=
   .choice (assertionHead ⟨"this", by decide⟩ (.ref .this_type))
@@ -175,9 +175,9 @@ theorem run_incremental_asserts_predicate (d : Nat) (on : extra .asserts_predica
         cases typeOperandReply src ctx t.span.stop
             (run (incremental extra) src d .type ctx t.span.stop) with
         | fail why =>
-          cases why <;> simp [cutReply, bindReply, optReply, markReply]
+          cases why <;> simp [cutReply, optReply, markReply]
         | hit =>
-          simp [cutReply, bindReply, optReply, markReply, prependReply, PredicateHead.prefix,
+          simp [cutReply, optReply, markReply, prependReply, PredicateHead.prefix,
             PredicateHead.mod, Derivation.append, build]
 
 end Spec.TypeScript.Full

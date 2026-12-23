@@ -57,8 +57,8 @@ private theorem conditionalParts_reply (check : Node) :
   simp only [conditionalParts, eval_seq, eval_conditionalOperand_reply,
     eval_conditionalSeparator (k := .question) (by decide),
     eval_conditionalSeparator (k := .colon) (by decide),
-    bindReply_assoc, bindReply_pure, conditionalTypeBody, conditionalTrueType,
-    conditionalFalseType, conditionalChild]
+    bindReply_assoc, bindReply_pure, conditionalTypeBody, conditionalChild]
+  rfl
 
 theorem eval_conditionalType :
     eval src call ctx pos conditionalType = conditionalTypeReply src ctx pos call := by
