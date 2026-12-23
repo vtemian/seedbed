@@ -25,7 +25,9 @@ def afterRule : Full.AfterLevel → rule.NodeRule
 
 theorem after_operand_eq (k : token.TokenKind) :
     after_operand k = ok ((Full.afterTypeSelect (specTokenKind k)).map (fun p => afterRule p.1)) := by
-  cases k <;> rfl
+  simp only [after_operand, kind_eq, Std.bind_ok, decide_eq_true_eq]
+  generalize specTokenKind k = x
+  cases x <;> rfl
 
 theorem post_after (level : Full.AfterLevel) {src : Source} {d pos : Nat}
     {ctx : Initial.Context} {s t : full.Parser} {v : Reply} :

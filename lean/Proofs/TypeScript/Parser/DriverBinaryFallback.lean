@@ -38,7 +38,9 @@ private theorem assertion_eq (l : Level) (x : token.Token) :
       Full.operatorAssertion, show rule.decode (.Node Level.Relational.rule) = .relational by rfl,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases (specToken x).precedingLineBreak
-    · cases x.kind <;> rfl
+    · simp only [kind_eq, Std.bind_ok, decide_eq_true_eq]
+      generalize specTokenKind x.kind = k
+      cases k <;> rfl
     · rfl
   all_goals
     simp only [assertion, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
