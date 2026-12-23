@@ -63,6 +63,10 @@ checked q (Ok _) = elim q.error [
   ]
 checked _ (Err e) = Err e
 
+pub success : {q : Parser} {u : Step} → checked q u ≡ Ok tt → u ≡ Ok tt × q.error ≡ None
+success {u = Err _} bad = absurd (grind only (bad))
+success {u = Ok _} ok = (refl, grind only (ok))
+
 abbrev pub exhausted : Step → Bool
 exhausted (Ok _) = false
 exhausted (Err e) = eqb e.code 2321
@@ -76,10 +80,16 @@ pub same-response : {s : List ℕ} {q : Parser} {u : Step} {a b : List Entry} {x
 same-response {s} {q} {u} left right =
     (same-pick {s = (s, true)} {xs = q.nodes} {r = checked q u} left.0 right.0, grind only (left.1, right.1))
 
-abbrev pub install : Parser → List Entry → Parser
-install p entries = record p {
-    schedule = record { now = entries }; left = length entries; reparsing = false
+abbrev pub configure : Parser → List Entry → Bool → Parser
+configure p entries flag = record p {
+    schedule = record { now = entries }; left = length entries; reparsing = flag
 }
+
+abbrev pub install : Parser → List Entry → Parser
+install p entries = configure p entries false
+
+abbrev pub probe : Parser → Parser
+probe p = configure p [] true
 
 abbrev pub seed : Parser → Parser
 seed p = install p []
