@@ -1926,6 +1926,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "interface_declaration" => NodeRule::InterfaceDeclaration,
         "enum_declaration" => NodeRule::EnumDeclaration,
         "enum_member" => NodeRule::EnumMember,
+        "return_statement" => NodeRule::ReturnStatement,
+        "throw_statement" => NodeRule::ThrowStatement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2249,6 +2251,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::InterfaceDeclaration
                 | NodeRule::EnumDeclaration
                 | NodeRule::EnumMember
+                | NodeRule::ReturnStatement
+                | NodeRule::ThrowStatement
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter

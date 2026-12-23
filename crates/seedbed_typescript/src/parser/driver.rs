@@ -62,6 +62,7 @@ mod interface;
 #[cfg(test)]
 mod interface_tests;
 mod jsdoc;
+mod jump_value;
 mod key;
 mod list;
 mod mapped;
@@ -84,6 +85,8 @@ mod returns;
 mod signature;
 #[cfg(test)]
 mod signature_tests;
+#[cfg(test)]
+mod statement_tests;
 mod template;
 mod this_parameter;
 mod tuple;
@@ -237,6 +240,7 @@ enum ParameterFrame {
 }
 
 enum StatementFrame {
+    Jump(jump_value::Lead),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -607,6 +611,8 @@ fn enter_statements(
         }
         Rule::Node(NodeRule::AwaitUsingDeclaration) => declarations::await_using(src, state, inner),
         Rule::Node(NodeRule::VariableDeclaration) => variable::start(state, inner),
+        Rule::Node(NodeRule::ReturnStatement) => jump_value::start(src, state, inner, false),
+        Rule::Node(NodeRule::ThrowStatement) => jump_value::start(src, state, inner, true),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -940,6 +946,7 @@ fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply
 
 fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
     match frame {
+        StatementFrame::Jump(lead) => jump_value::resume(src, state, lead, reply),
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
