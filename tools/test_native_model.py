@@ -398,6 +398,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_parameter_name_requires_a_star_annotation_only_on_the_star_path(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_names(self.root)
+        proof = self.lib.read_text()
+        for rule, child, model in (("parse_param", "parse_annotation", "parameter_name_model"),
+                                   ("parse_param_star_annotation", "parse_star_annotation", "star_annotation_model")):
+            for path in ("-in_err-budget", "-then-not-at", "-in_err-found", "-else-found", ""):
+                key = f"{rule}-returns{path}-clause-model known = {model}"
+                if path == "-else-found" and rule == "parse_param":
+                    self.assertNotIn(key, proof)
+                    continue
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                called = path not in ("-in_err-budget", "-then-not-at")
+                self.assertEqual(f"known.{child}-found.ensures.edge" in body, called)
+                self.assertEqual("known.add_annotated_arg.ensures.model" in body, not path)
+                self.assertEqual("known.match-found.branch" in body, not path and rule == "parse_param")
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_function_tail_stops_before_the_block_on_a_missing_colon_or_type_comment_error(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()

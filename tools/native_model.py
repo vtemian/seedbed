@@ -666,6 +666,35 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def parameter_names(target):
+    def build(child):
+        return f"""(λ x eq. (grind only (pos, known.at.ensures.bound, known.if-not-at.is,
+            known.{child}-found.ensures.frame.0), grind only (pos, eq, known.add_annotated_arg.ensures.model)))"""
+
+    first = """(known.borrow-parse_annotation.new, known.parse_annotation-found.result,
+        known.parse_annotation-found.ensures.edge, """
+    plain = {
+        "-in_err-found": first + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))",
+        "": first + """inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            (known.match-found.value-field-0, known.match-found.value-field-1,
+            elim known.match-found.branch [
+              | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+              | inr way ↦ grind only (way.in-None.is, way.value-field-0-is, way.value-field-1-is)
+            ], """ + build("parse_annotation") + ")))",
+    }
+    star = child_call("parse_star_annotation", build("parse_star_annotation"),
+                      "known.parse_star_annotation-found.ensures.edge")
+    for rule, model, proof, calls in (
+        ("parse_param", "Plain", "parameter_name_model", plain),
+        ("parse_param_star_annotation", "Star", "star_annotation_model", star),
+    ):
+        arms = {"-then-not-at": "(λ p pos. inr (grind default_tactic))"}
+        arms.update({k: f"(λ p pos. inl (grind default_tactic, {term}))" for k, term in calls.items()})
+        cases = native_choices.descending(arms)
+        paths(target, "parser/parameter", rule, pattern_signature(rule), "ParameterName", model, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+
+
 def function_tail(target):
     header = """fn function_tail(
     source: &[u8],
@@ -5921,6 +5950,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
+               "ParameterName",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6056,6 +6086,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     class_definition(target)
     function_finish(target)
     function_tail(target)
+    parameter_names(target)
     augassign(target)
     single_node(target)
     constants(target)

@@ -1060,6 +1060,12 @@ depth error before block parsing starts. Only a block hit reaches
 `finish_function`, with the original definition start, parameter
 position and decorators and the end returned by that block.
 
+`linked/ParameterName.antt` compares `parse_param` and
+`parse_param_star_annotation`. Both check the name before trying
+the annotation and keep its token index valid across that call.
+An absent ordinary annotation still builds a parameter at the end
+of the name. The starred rule requires an annotation hit.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
