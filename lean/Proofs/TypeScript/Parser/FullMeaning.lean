@@ -250,6 +250,10 @@ theorem Means.bounds (h : Means src a i v) :
         obtain ⟨_, _, h₃⟩ := Option.bind_eq_some_iff.mp h₂
         obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h₃
         rfl
+      | obtain ⟨_, _, h₁⟩ := Option.bind_eq_some_iff.mp hd
+        obtain ⟨_, _, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+        obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h₂
+        rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hc
         rfl
