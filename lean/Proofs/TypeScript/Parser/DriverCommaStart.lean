@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverCommaTail
+import Spec.TypeScript.Full.ParameterListRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.comma
@@ -61,15 +62,14 @@ theorem properties_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [WP.spec_ok]
     exact started
 
-theorem arguments_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem enclosed_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (p : Paren)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    arguments src s q ⦃ k t => Delivers src (q.depth.val + 1)
+    enclosed src s q p ⦃ k t => Delivers src (q.depth.val + 1)
       (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
-          (q.depth.val + 1) .arguments ctx q.pos.val)) k t ⦄ := by
-  rw [Full.run_incremental_arguments (extra := Full.driverRules) q.depth.val rfl, Full.argumentsReply]
-  unfold arguments
+        (Full.parenReply p.form (specSource src) ctx q.pos.val
+          (nodeRun (specSource src) q.depth.val (Owner.Enclosed p).item ctx))) k t ⦄ := by
+  unfold enclosed Full.parenReply
   apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
@@ -102,7 +102,7 @@ theorem arguments_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       ⟨⟨left.span.stop, left.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
     have valid := Head.Valid.initial (specSource src) t s.log.live left.span.start q.depth
       q.context left.span.stop bounds.1 bounds.2
-    have tail := tail_spec src s t .Arguments head ctx (Full.emptyArrayItems left.span.stop.val)
+    have tail := tail_spec src s t (.Enclosed p) head ctx (Full.emptyArrayItems left.span.stop.val)
       {tokens := [specToken left]} q.depth.val
       ((specSource src).length - left.span.stop.val + 1) h ih hm hc rfl rfl ext valid
       (by simp [t, ht]) (Nat.lt_succ_self _)
@@ -110,6 +110,26 @@ theorem arguments_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     intro k started
     rw [WP.spec_ok]
     exact started.mono fun _ _ result => dispatch.StagePost.tagged result
-      .arguments "parentheses" q.pos.val
+      p.form.rule p.form.label q.pos.val
+
+theorem arguments_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    arguments src s q ⦃ k t => Delivers src (q.depth.val + 1)
+      (relatedPost (dispatch.DelimitedValue (specSource src)) s
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) .arguments ctx q.pos.val)) k t ⦄ := by
+  rw [Full.run_incremental_arguments (extra := Full.driverRules) q.depth.val rfl]
+  exact enclosed_spec src s q .Arguments ctx hm hc h ih
+
+theorem parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (ih : Children src q.depth.val) (strict : ctx.flags.typeProbe = false) :
+    parameters src s q ⦃ k t => Delivers src (q.depth.val + 1)
+      (relatedPost (dispatch.DelimitedValue (specSource src)) s
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) .parameter_list ctx q.pos.val)) k t ⦄ := by
+  rw [Full.run_incremental_parameter_list_ordinary (extra := Full.driverRules) q.depth.val rfl strict]
+  exact enclosed_spec src s q .Parameters ctx hm hc h ih
 
 end seedbed_typescript.parser.driver.comma

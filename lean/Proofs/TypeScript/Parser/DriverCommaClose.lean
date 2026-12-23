@@ -7,15 +7,19 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
-    {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
+def Paren.form : Paren → Full.ParenForm
+  | .Arguments => .arguments
+  | .Parameters => .parameters
+
+theorem close_paren_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+    (paren : Paren) {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
     (rel : full.ItemsRel (specSource src) t head.items v head.items.span.stop.val) :
-    close src t head ⦃ next out => ∃ r, next = .Done r ∧
+    close_paren src t head paren ⦃ next out => ∃ r, next = .Done r ∧
       dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r out
-        (Full.argumentsFinish (specSource src) ctx head.start.val v) ⦄ := by
+        (Full.parenFinish paren.form (specSource src) ctx head.start.val v) ⦄ := by
   have stop : v.span.stop = head.items.span.stop.val := congrArg Span.stop rel.span
-  unfold close Full.argumentsFinish
+  unfold close_paren Full.parenFinish
   apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal t.mode)
   intro item hi
   simp only [specGoal] at hi
@@ -30,8 +34,8 @@ theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initi
       show specTokenKind .RightParen = .rightParen by rfl]
     by_cases hr : specTokenKind right.kind = .rightParen
     case neg =>
-      simp only [ite_eq_right hr, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
-      exact ⟨_, rfl, .refl h, rfl⟩
+      cases paren <;> simp only [ite_eq_right hr, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      all_goals exact ⟨_, rfl, .refl h, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
     step with trace.Trace.trace_push_spec t.log right h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
@@ -45,5 +49,14 @@ theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initi
     refine ⟨_, rfl, ext, _, _, _, rfl,
       ⟨_, _, rfl, ⟨rfl, rfl, lo, bounds.1, bounds.2, rel⟩⟩, ?_⟩
     simp [ht]
+
+theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+    {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
+    (lo : head.start.val ≤ head.items.span.start.val)
+    (rel : full.ItemsRel (specSource src) t head.items v head.items.span.stop.val) :
+    close src t head ⦃ next out => ∃ r, next = .Done r ∧
+      dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r out
+        (Full.parenFinish .parameters (specSource src) ctx head.start.val v) ⦄ :=
+  close_paren_spec src t head ctx .Parameters hm h lo rel
 
 end seedbed_typescript.parser.driver.comma

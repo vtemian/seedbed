@@ -10,7 +10,9 @@ def child (head : Head) : full.Request := ⟨head.items.span.stop, head.depth, h
 
 private theorem request_eq (o : Owner) (head : Head) :
     request o head = ok (.Call (.Node o.item) (child head) (.Comma o head)) := by
-  cases o <;> rfl
+  cases o with
+  | Properties => rfl
+  | Enclosed p => cases p <;> rfl
 
 theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
     (ctx : Initial.Context) (depth : Nat) (hm : ctx.mode = specMode mode) :
@@ -22,7 +24,7 @@ theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
       (∃ p : Usize, k = .Done (.Err (.Parse (.SyntaxError p))) ∧
         a = .fail (.syntaxError p.val)) ⦄ := by
   cases o with
-  | Arguments =>
+  | Enclosed p =>
     simp only [next, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, request_eq, WP.spec_ok]
     exact .inl (by constructor <;> trivial)
   | Properties =>

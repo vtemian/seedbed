@@ -11,51 +11,42 @@ open list (Head)
 
 def Owner.output : Owner → Type
   | .Properties => Initial.Items Full.Node
-  | .Arguments => Full.Delimited
+  | .Enclosed _ => Full.Delimited
 
 def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.output → Nat → Prop
   | .Properties => dispatch.ItemsValue
-  | .Arguments => dispatch.DelimitedValue
+  | .Enclosed _ => dispatch.DelimitedValue
 
 def Owner.doneWith : (o : Owner) → Source → Initial.Context → Nat →
     Initial.Items Full.Node → Initial.Reply o.output
   | .Properties => fun _ _ _ => Full.propertyDone
-  | .Arguments => Full.argumentsFinish
+  | .Enclosed p => Full.parenFinish p.form
 
 def Owner.item : Owner → rule.NodeRule
   | .Properties => .Property
-  | .Arguments => .Argument
+  | .Enclosed .Arguments => .Argument
+  | .Enclosed .Parameters => .Parameter
 
-theorem Owner.plain (o : Owner) : plainNode o.item = true := by cases o <;> rfl
+theorem Owner.plain (o : Owner) : plainNode o.item = true := by
+  cases o with
+  | Properties => rfl
+  | Enclosed p => cases p <;> rfl
 
 def Owner.read (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :
     Nat → Initial.Reply Full.Node :=
   let raw := nodeRun (specSource src) depth o.item ctx
   match o with
   | .Properties => Full.propertyRead (specSource src) ctx raw
-  | .Arguments => raw
+  | .Enclosed _ => raw
 
 theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :
     Full.ArrayProgress (specSource src) (o.read src ctx depth) := by
   cases o with
   | Properties => exact Full.propertyRead_progress (nodeProgress .Property rfl)
-  | Arguments => exact nodeProgress .Argument rfl
-
-private theorem close_committed {src : Source} {ctx : Initial.Context} {start : Nat}
-    {items : Initial.Items Full.Node} :
-    Full.argumentsFinish src ctx start items ≠ .fail .miss := by
-  unfold Full.argumentsFinish
-  split
-  · simp
-  split <;> simp
-
-private theorem close_settled {src : Source} {ctx : Initial.Context} {start : Nat}
-    {items : Initial.Items Full.Node} (r : Rule) :
-    Full.argumentsFinish src ctx start items ≠ .fail (.pending r) := by
-  unfold Full.argumentsFinish
-  split
-  · simp
-  split <;> simp
+  | Enclosed p =>
+    cases p with
+    | Arguments => exact nodeProgress .Argument rfl
+    | Parameters => exact nodeProgress .Parameter rfl
 
 theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
     {ctx : Initial.Context} {items : Initial.Items Full.Node} {first : Initial.Derivation}
@@ -73,11 +64,11 @@ theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
     · rw [show items.span.stop = head.items.span.stop.val from congrArg Span.stop valid.rel.span]
       exact valid.rel
     · simp [ht, Initial.Derivation.append]
-  | Arguments =>
+  | Enclosed p =>
     rw [finish]
-    apply WP.spec_mono (close_spec src t head ctx hm ext.2.1 valid.lo valid.rel)
+    apply WP.spec_mono (close_paren_spec src t head ctx p hm ext.2.1 valid.lo valid.rel)
     rintro ⟨step, out⟩ ⟨r, rfl, result⟩
     apply Delivers.done
-    exact dispatch.StagePost.prepend ext ht close_committed close_settled result
+    exact dispatch.StagePost.prepend ext ht Full.parenFinish_committed Full.parenFinish_settled result
 
 end seedbed_typescript.parser.driver.comma
