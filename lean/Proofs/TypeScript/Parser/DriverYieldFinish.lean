@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverLoop
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverYieldWrap
 import Spec.TypeScript.Full.YieldRun
 open Aeneas Aeneas.Std Result
@@ -41,36 +42,42 @@ private def markedTrace (pos stop : Nat) (keyword : token.Token) (star : Option 
   ⟨(specToken keyword :: (star.map specToken).toList) ++ tr.tokens,
     ⟨.yield_expression, if star.isSome then "delegate" else "value", pos, stop⟩ :: tr.marks⟩
 
-private theorem finish_hit {v : Full.Node} {p : full.Parsed} {stop : Nat} {tr : Initial.Derivation}
+private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Derivation}
     (h32 : U32.max < Usize.max) (grow : full.Extends s u)
     (tokens : u.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (markedTrace pos stop keyword star tr).tokens)
+      s.log.tokens.map specToken ++ (markedTrace pos p.stop.val keyword star tr).tokens)
     (bounds : ∀ x, star = some x →
       x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length)
-    (lo : keyword.span.start.val ≤ stop) (rel : full.NodeRel (specSource src) u p v stop) :
-    wrap u (savedHead s ctx keyword star) p ⦃ next out => Delivers src depth (fun reply state =>
-      dispatch.StagePost (NodeValue (specSource src)) s reply state
-        (Full.yieldFinish ctx pos (specToken keyword) (star.map specToken) (.hit v stop tr))) next out ⦄ := by
-  apply WP.spec_mono (wrap_spec (savedHead s ctx keyword star) ctx grow.2.1 h32 rfl
-    rel lo (saved_bounds bounds))
-  rintro ⟨next, out⟩ ⟨ext, log, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩
+    (lo : keyword.span.start.val ≤ p.node.span.stop.val)
+    (rel : p.Valid (specSource src) pos u v p.stop.val) :
+    (do let (next, out) ← wrap u (savedHead s ctx keyword star) p.node
+        let k ← cursor.carry next p.stop
+        ok (k, out)) ⦃ next out => Delivers src depth (fun reply state =>
+      dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s reply state
+        (Full.yieldFinish ctx pos (specToken keyword) (star.map specToken)
+          (.hit v p.stop.val tr))) next out ⦄ := by
+  apply WP.spec_bind (wrap_spec (savedHead s ctx keyword star) ctx grow.2.1 h32 rfl
+    rel.node_rel lo (saved_bounds bounds))
+  rintro ⟨next, out⟩ published
+  apply WP.spec_bind (cursor.carry_spec published rel.lo rel.gap rel.bound)
+  rintro k ⟨ext, log, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩ <;> rw [WP.spec_ok]
+  · exact Delivers.done ⟨grow.trans ext, Or.inl size⟩
   · apply Delivers.done
-    exact ⟨grow.trans ext, Or.inl size⟩
-  · apply Delivers.done
-    refine ⟨grow.trans ext, wrapped ctx (savedHead s ctx keyword star) v, stop,
-      markedTrace pos stop keyword star tr, ?_, ⟨item, rfl, result⟩, ?_⟩
+    refine ⟨grow.trans ext, wrapped ctx (savedHead s ctx keyword star) v, p.stop.val,
+      markedTrace pos p.stop.val keyword star tr, ?_, result, ?_⟩
     · cases star <;> rfl
     · rw [log]
       exact tokens
 
-theorem finish_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
+theorem finish_spec {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ (keyword :: star.toList))
     (bounds : ∀ x, star = some x →
       x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length)
-    (progress : ∀ v stop tr, child = .hit v stop tr → keyword.span.start.val ≤ stop)
-    (hp : dispatch.StagePost (NodeValue (specSource src)) t r u child) :
+    (lo : keyword.span.start.val ≤ start) (lower : pos ≤ start)
+    (progress : ∀ v stop tr, child = .hit v stop tr → start ≤ stop)
+    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) start) t r u child) :
     finish u (savedHead s ctx keyword star) r ⦃ next out => Delivers src depth (fun reply state =>
-      dispatch.StagePost (NodeValue (specSource src)) s reply state
+      dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s reply state
         (Full.yieldFinish ctx pos (specToken keyword) (star.map specToken) child)) next out ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
@@ -93,9 +100,12 @@ theorem finish_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Ex
       case TooLarge => exact post
       all_goals rw [post]; rfl
   | Ok x =>
-    obtain ⟨v, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := post
-    rw [hit]
-    refine finish_hit h32 grow ?_ bounds (progress v stop tr hit) rel
+    obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
+    obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec rel (progress v stop tr hit)
+    rw [hit, valid.end_eq]
+    simp only [unpacked, Std.bind_ok]
+    refine finish_hit (p := p) (v := v) (tr := tr) h32 grow ?_ bounds (lo.trans valid.lo)
+      ⟨rfl, valid.node_rel, lower.trans valid.lo, valid.gap, valid.bound⟩
     rw [tokens, ht]
     cases star <;> simp [markedTrace]
 

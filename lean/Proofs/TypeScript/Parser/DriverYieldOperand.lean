@@ -17,7 +17,7 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
     let cursor := (star.getD keyword).span.stop
     let op := (star.map (fun x => Operand.Delegate x.span)).getD (.Direct keyword.span.stop)
     Delivers src (q.depth.val + 1) (fun r u =>
-      dispatch.StagePost (NodeValue (specSource src)) s r u
+      dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r u
         (Full.yieldFinish ctx q.pos.val (specToken keyword) (star.map specToken)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
             .assignment_expression (ctx.enter .freshAssignment) cursor.val)))
@@ -40,16 +40,19 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       exact ⟨first.1.trans after.1, after.2⟩
   rw [frame]
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t child (.Node .AssignmentExpression) (ctx.enter .freshAssignment) rfl mode
+    (ih.cursorNode (q := child) .AssignmentExpression rfl mode
       (q.freshAt_project cursor hc) ext.2.1)
   intro r u post
   unfold resume
   refine finish_spec (ctx := ctx) (pos := q.pos.val) (depth := q.depth.val + 1)
-    (keyword := keyword) (star := star) h h32 ext ht ?_ ?_ post
+    (keyword := keyword) (star := star) (start := cursor.val) h h32 ext ht ?_ range.1 ?_ ?_ post
   · intro x eq
     exact primary.scanned_bounds (x := x) (hs x eq)
+  · have first := (Initial.scan_valid hk).1.1.bounds.1
+    cases star with
+    | none => exact first
+    | some x => exact first.trans (Initial.scan_valid (hs x rfl)).1.1.bounds.1
   · intro v stop tr hit
-    exact range.1.trans
-      (Full.incremental_progress (r := .assignment_expression) rfl range.2 hit).1.le
+    exact (Full.incremental_progress (r := .assignment_expression) rfl range.2 hit).1.le
 
 end seedbed_typescript.parser.driver.yield_expression

@@ -21,7 +21,7 @@ private theorem bare_spec (src : Slice U8) (s t : full.Parser) (q : full.Request
     (hk : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken keyword)) :
     publish t ⟨keyword.span, q.context, .YieldExpression none none⟩ ⦃ next u =>
       Delivers src (q.depth.val + 1) (fun r out =>
-        dispatch.StagePost (NodeValue (specSource src)) s r out
+        dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r out
           (Full.yieldBareReply ctx q.pos.val (specToken keyword))) next u ⦄ := by
   rw [hc]
   apply WP.spec_mono (publish_bare_spec (src := specSource src) ctx keyword.span ext.2.1 h32
@@ -30,14 +30,14 @@ private theorem bare_spec (src : Slice U8) (s t : full.Parser) (q : full.Request
   · apply Delivers.done
     exact ⟨ext.trans more, Or.inl size⟩
   · apply Delivers.done
-    refine ⟨ext.trans more, _, _, _, rfl, ⟨item, rfl, result⟩, ?_⟩
+    refine ⟨ext.trans more, _, _, _, rfl, Or.inl ⟨item, rfl, result⟩, ?_⟩
     simp [log, ht]
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (fun r out =>
-      dispatch.StagePost (NodeValue (specSource src)) s r out
+      dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r out
         (Full.yieldReply (specSource src) ctx q.pos.val
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
             .assignment_expression (ctx.enter .freshAssignment)))) next t ⦄ := by
