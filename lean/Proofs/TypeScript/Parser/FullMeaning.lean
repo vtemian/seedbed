@@ -10,10 +10,33 @@ abbrev Table := List (Option Full.Node)
 def resolve (t : Table) (i : NodeId) : Option Full.Node :=
   t[i.val]?.join
 
-def decodeNode (src : Source) (_t : Table) (n : Node) : Option Full.Node :=
+def decodeMeta (key : token.TokenKind) (name : Full.Node) (span : Span) (flags : Full.Flags) :
+    Option Full.Node :=
+  if specTokenKind key = .kwNew then
+    some (.mk span .metaProperty (.token .kwNew (by decide) (.child name .nil)) flags)
+  else if specTokenKind key = .kwImport then
+    some (.mk span .metaProperty (.token .kwImport (by decide) (.child name .nil)) flags)
+  else none
+
+def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
   if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
+    let span := specSpan n.span
+    let flags := fullFlags n.context
     match n.kind with
-    | .Identifier => some (.mk (specSpan n.span) .identifier (.derived .nil) (fullFlags n.context))
+    | .Identifier => some (.mk span .identifier (.derived .nil) flags)
+    | .PrivateIdentifier => some (.mk span .privateIdentifier (.derived .nil) flags)
+    | .ThisKeyword => some (.mk span .thisKeyword .nil flags)
+    | .SuperKeyword => some (.mk span .superKeyword .nil flags)
+    | .ImportKeyword => some (.mk span .importKeyword .nil flags)
+    | .NullKeyword => some (.mk span .nullKeyword .nil flags)
+    | .TrueKeyword => some (.mk span .trueKeyword .nil flags)
+    | .FalseKeyword => some (.mk span .falseKeyword .nil flags)
+    | .NumericLiteral => some (.mk span .numericLiteral (.derived (.derived .nil)) flags)
+    | .BigIntLiteral => some (.mk span .bigIntLiteral (.derived .nil) flags)
+    | .StringLiteral braced =>
+      some (.mk span .stringLiteral (.derived (.derived (.flag braced .nil))) flags)
+    | .RegularExpressionLiteral => some (.mk span .regularExpressionLiteral (.derived .nil) flags)
+    | .MetaProperty k i => (resolve t i).bind fun name => decodeMeta k name span flags
   else none
 
 private def record (src : Source) (t : Table) (n : Node) : Table :=
