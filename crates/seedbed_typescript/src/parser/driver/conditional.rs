@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn pending_in_either_arm_rewinds_to_before_the_test() {
-        for src in ["p x?y=>{}:yield", "p x?yield:z=>{}"] {
+        for src in ["p x?y=>{class C{}}:yield", "p x?yield:z=>{class C{}}"] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
@@ -338,7 +338,9 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, CONDITIONAL),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(matches!(

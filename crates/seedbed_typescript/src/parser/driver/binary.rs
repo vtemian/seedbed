@@ -471,19 +471,21 @@ mod tests {
     #[test]
     fn pending_operands_rewind_all_committed_commas() {
         for src in [
-            "p (x)=>{}",
-            "p yield,(x)=>{}",
-            "p yield, yield, (x)=>{}",
-            "p yield, yield* (x)=>{}",
+            "p (x)=>{class C{}}",
+            "p yield,(x)=>{class C{}}",
+            "p yield, yield, (x)=>{class C{}}",
+            "p yield, yield* (x)=>{class C{}}",
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
-            let mut q = request(16);
+            let mut q = request(32);
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, EXPRESSION),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);
@@ -756,9 +758,9 @@ mod tests {
     #[test]
     fn pending_assertions_restore_the_prefix_across_binary_levels() {
         for src in [
-            "p x as {[K in T]: U; get x(){}}",
-            "p x>=y satisfies {[K in T]: U; get x(){}}",
-            "p a==b && x>y as {[K in T]: U; get x(){}}",
+            "p x as {[K in T]: U; get x(){class C{}}}",
+            "p x>=y satisfies {[K in T]: U; get x(){class C{}}}",
+            "p a==b && x>y as {[K in T]: U; get x(){class C{}}}",
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
@@ -768,7 +770,9 @@ mod tests {
             let rule = Rule::Node(NodeRule::LogicalOr);
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());

@@ -387,11 +387,11 @@ mod tests {
     #[test]
     fn pending_candidates_stop_the_chain_and_restore_the_prefix() {
         for (text, expected) in [
-            ("p (x=>{})", NodeRule::Block),
-            ("p (yield, x=>{})", NodeRule::Block),
+            ("p (x=>{class C{}})", NodeRule::ExportedDeclaration),
+            ("p (yield, x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p [{}]", NodeRule::GetAccessor),
-            ("p `a${x=>{}}`", NodeRule::Block),
-            ("p new C(x=>{})", NodeRule::Block),
+            ("p `a${x=>{class C{}}}`", NodeRule::ExportedDeclaration),
+            ("p new C(x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p class C {}", NodeRule::ClassExpression),
             ("p @d class C {}", NodeRule::ClassExpression),
             ("p function(){}", NodeRule::FunctionExpression),

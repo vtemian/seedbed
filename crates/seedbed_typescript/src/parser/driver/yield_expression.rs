@@ -288,8 +288,10 @@ mod tests {
         let mut state = Parser::empty(Mode::Tsx);
         assert!(assignment(b"yield\nx", &mut state, 2).is_ok());
         assert!(matches!(
-            assignment(b"yield* yield x=>{}", &mut state, 16),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            assignment(b"yield* yield x=>{class C{}}", &mut state, 16),
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

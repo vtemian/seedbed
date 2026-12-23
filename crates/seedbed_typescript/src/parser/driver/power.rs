@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn a_pending_right_operand_rewinds_the_whole_power() {
-        let src = b"p x ** y ** !<{[K in T]: U; get x(){}}>z";
+        let src = b"p x ** y ** !<{[K in T]: U; get x(){class C{}}}>z";
         let mut state = Parser::empty(Mode::Ts);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
@@ -228,7 +228,9 @@ mod tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, POWER),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);
