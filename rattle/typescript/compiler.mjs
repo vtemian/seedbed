@@ -784,6 +784,19 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function checkLayouts(kinds) {
+  const k = ts.SyntaxKind
+  const expected = new Set([k.JsxText])
+  const excluded = new Set([k.SyntheticExpression, k.MissingDeclaration, k.ImportTypeAssertionContainer])
+  for (let i = k.FirstNode; i <= k.SourceFile; i++) {
+    if (!excluded.has(i)) expected.add(i)
+  }
+  for (const kind of kinds) {
+    if (!expected.delete(kind)) throw Error('Unexpected or duplicate syntax layout ' + kind)
+  }
+  if (expected.size) throw Error('Missing syntax layouts ' + [...expected].join(', '))
+}
+
 export function memberFields(visit = ts.forEachChild) {
   const k = ts.SyntaxKind
   return nodeFields(kind => (kind >= k.PropertySignature && kind <= k.IndexSignature) ||

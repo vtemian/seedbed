@@ -263,6 +263,10 @@ abbrev pub ImportAttributeName : ℕ → Type 0
 ImportAttributeName k =
     (k ≡ 11) ⊎ (k ≡ 80)
 
+abbrev pub EqualsToken : ℕ → Type 0
+EqualsToken k =
+    (k ≡ 64)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -794,3 +798,100 @@ pub data Layout : ℕ → View → Type 0 where
         Optional ts.Expression slot-initializer →
         One PropertyName slot-name →
         Layout 307 (join slot-name slot-initializer)
+    property-signature : {slot-initializer slot-modifiers slot-name slot-questionToken slot-type : View} →
+        Optional ts.Expression slot-initializer →
+        Many Modifier slot-modifiers →
+        One PropertyName slot-name →
+        Optional QuestionToken slot-questionToken →
+        Optional ts.TypeNode slot-type →
+        Layout 172 (join slot-modifiers (join slot-name (join slot-questionToken (join slot-type slot-initializer))))
+    property-declaration : {slot-exclamationToken slot-initializer slot-modifiers slot-name slot-questionToken slot-type : View} →
+        Optional ExclamationToken slot-exclamationToken →
+        Optional ts.Expression slot-initializer →
+        Many ModifierLike slot-modifiers →
+        One PropertyName slot-name →
+        Optional QuestionToken slot-questionToken →
+        Optional ts.TypeNode slot-type →
+        Layout 173 (join slot-modifiers (join slot-name (join slot-questionToken (join slot-exclamationToken (join slot-type slot-initializer)))))
+    method-signature : {slot-modifiers slot-name slot-parameters slot-questionToken slot-type slot-typeParameters : View} →
+        Many Modifier slot-modifiers →
+        One PropertyName slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional QuestionToken slot-questionToken →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 174 (join slot-modifiers (join slot-name (join slot-questionToken (join slot-typeParameters (join slot-parameters slot-type)))))
+    method-declaration : {slot-asteriskToken slot-body slot-exclamationToken slot-modifiers slot-name slot-parameters slot-questionToken slot-type slot-typeParameters : View} →
+        Optional AsteriskToken slot-asteriskToken →
+        Optional FunctionBody slot-body →
+        Optional ExclamationToken slot-exclamationToken →
+        Many ModifierLike slot-modifiers →
+        One PropertyName slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional QuestionToken slot-questionToken →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 175 (join slot-modifiers (join slot-asteriskToken (join slot-name (join slot-questionToken (join slot-exclamationToken (join slot-typeParameters (join slot-parameters (join slot-type slot-body))))))))
+    class-static-block-declaration : {slot-body slot-modifiers : View} →
+        One Block slot-body →
+        InternalModifiers slot-modifiers →
+        Layout 176 (join slot-modifiers slot-body)
+    constructor : {slot-body slot-modifiers slot-name slot-parameters slot-type slot-typeParameters : View} →
+        Optional FunctionBody slot-body →
+        Many ModifierLike slot-modifiers →
+        Optional PropertyName slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 177 (join slot-modifiers (join slot-name (join slot-typeParameters (join slot-parameters (join slot-type slot-body)))))
+    get-accessor : {slot-body slot-modifiers slot-name slot-parameters slot-type slot-typeParameters : View} →
+        Optional FunctionBody slot-body →
+        Many ModifierLike slot-modifiers →
+        One PropertyName slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 178 (join slot-modifiers (join slot-name (join slot-typeParameters (join slot-parameters (join slot-type slot-body)))))
+    set-accessor : {slot-body slot-modifiers slot-name slot-parameters slot-type slot-typeParameters : View} →
+        Optional FunctionBody slot-body →
+        Many ModifierLike slot-modifiers →
+        One PropertyName slot-name →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 179 (join slot-modifiers (join slot-name (join slot-typeParameters (join slot-parameters (join slot-type slot-body)))))
+    call-signature : {slot-parameters slot-type slot-typeParameters : View} →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 180 (join slot-typeParameters (join slot-parameters slot-type))
+    construct-signature : {slot-parameters slot-type slot-typeParameters : View} →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 181 (join slot-typeParameters (join slot-parameters slot-type))
+    index-signature : {slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
+        Many ModifierLike slot-modifiers →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 182 (join slot-modifiers (join slot-typeParameters (join slot-parameters slot-type)))
+    semicolon-class-element : Layout 241 nil
+    property-assignment : {slot-exclamationToken slot-initializer slot-modifiers slot-name slot-questionToken : View} →
+        Optional ExclamationToken slot-exclamationToken →
+        One ts.Expression slot-initializer →
+        InternalModifiers slot-modifiers →
+        One PropertyName slot-name →
+        Optional QuestionToken slot-questionToken →
+        Layout 304 (join slot-modifiers (join slot-name (join slot-questionToken (join slot-exclamationToken slot-initializer))))
+    shorthand-property-assignment : {slot-equalsToken slot-exclamationToken slot-modifiers slot-name slot-objectAssignmentInitializer slot-questionToken : View} →
+        Optional EqualsToken slot-equalsToken →
+        Optional ExclamationToken slot-exclamationToken →
+        InternalModifiers slot-modifiers →
+        One Identifier slot-name →
+        Optional ts.Expression slot-objectAssignmentInitializer →
+        Optional QuestionToken slot-questionToken →
+        Layout 305 (join slot-modifiers (join slot-name (join slot-questionToken (join slot-exclamationToken (join slot-equalsToken slot-objectAssignmentInitializer)))))
+    spread-assignment : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 306 slot-expression

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -572,6 +572,18 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('layout inventory covers each ordinary node and JSX text exactly once', () => {
+  const kinds = [12]
+  for (let kind = 167; kind <= 308; kind++) {
+    if (![238, 283, 303].includes(kind)) kinds.push(kind)
+  }
+  assert.equal(kinds.length, 140)
+  checkLayouts(kinds)
+  assert.throws(() => checkLayouts(kinds.slice(0, -1)), /Missing syntax layouts 308/)
+  assert.throws(() => checkLayouts([12, ...kinds]), /duplicate syntax layout 12/)
+  assert.throws(() => checkLayouts([...kinds, 283]), /Unexpected or duplicate syntax layout 283/)
 })
 
 test('members preserve the visitor order for signatures, classes and object properties', () => {

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -314,9 +314,10 @@ function nodeLayout(kind, { name, fields }) {
   ]
 }
 
-const layouts = [...statementFields(), ...expressionFields(), ...typeFields(), ...jsx, ...bindings,
-  ...containerFields(), ...declarationChildren()]
-  .flatMap(([kind, node]) => nodeLayout(kind, node))
+const syntax = [...statementFields(), ...expressionFields(), ...typeFields(), ...jsx, ...bindings,
+  ...containerFields(), ...declarationChildren(), ...memberFields()]
+checkLayouts(syntax.map(([kind]) => kind))
+const layouts = syntax.flatMap(([kind, node]) => nodeLayout(kind, node))
 output('specs/CompilerFields.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   'from Rattle.seedbed_typescript.specs.Forest use View, add, nil',
