@@ -1213,6 +1213,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
         "constructor_type" => NodeRule::ConstructorType,
+        "intersection_type" => NodeRule::IntersectionType,
+        "union_type" => NodeRule::UnionType,
         "postfix_type" => NodeRule::PostfixType,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
@@ -1488,6 +1490,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::FunctionType
                 | NodeRule::TypeOperator
                 | NodeRule::ConstructorType
+                | NodeRule::IntersectionType
+                | NodeRule::UnionType
                 | NodeRule::PostfixType
                 | NodeRule::InferType
                 | NodeRule::TemplateExpression

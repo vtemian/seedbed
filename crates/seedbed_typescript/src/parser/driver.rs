@@ -46,6 +46,7 @@ mod type_parameter_modifiers;
 mod type_parameter_name;
 mod type_postfix;
 mod type_primary;
+mod type_series;
 mod unary;
 mod yield_expression;
 
@@ -98,6 +99,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Series(type_series::Head, type_series::Phase),
     Operand(type_operator::Head),
     Infer(infer::Head, infer::Phase),
     Postfix(type_postfix::Head),
@@ -442,6 +444,12 @@ fn enter_secondary(
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
+        Rule::Node(NodeRule::IntersectionType) => {
+            type_series::start(src, state, inner, type_series::Level::Intersection)
+        }
+        Rule::Node(NodeRule::UnionType) => {
+            type_series::start(src, state, inner, type_series::Level::Union)
+        }
         Rule::Node(NodeRule::InferType) => infer::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
@@ -606,6 +614,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
+        TypeFrame::Series(head, phase) => type_series::resume(src, state, head, phase, reply),
         TypeFrame::Operand(head) => type_operator::after_operand(state, head, reply),
         TypeFrame::Infer(head, phase) => infer::resume(src, state, head, phase, reply),
         TypeFrame::Index(prefix, pos) => type_postfix::after_index(src, state, prefix, pos, reply),
