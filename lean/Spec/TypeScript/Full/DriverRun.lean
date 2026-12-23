@@ -65,6 +65,8 @@ def driverRules : Rule → Bool
   | .parameter => true
   | .this_parameter => true
   | .type_or_predicate => true
+  | .attribute_entry => true
+  | .import_attributes => true
   | .type_predicate => true
   | .asserts_predicate => true
   | .signature_return => true

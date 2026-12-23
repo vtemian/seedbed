@@ -17,12 +17,14 @@ pub(super) enum Enclosure {
 
 #[derive(Clone, Copy)]
 pub(super) enum Owner {
+    Attributes(bool, bool),
     Properties,
     Enclosed(Enclosure),
 }
 
 fn request(owner: Owner, head: Head) -> Step {
     let target = match owner {
+        Owner::Attributes(_, _) => NodeRule::AttributeEntry,
         Owner::Properties => NodeRule::Property,
         Owner::Enclosed(Enclosure::Arguments) => NodeRule::Argument,
         Owner::Enclosed(Enclosure::Parameters) => NodeRule::Parameter,
@@ -36,7 +38,7 @@ fn request(owner: Owner, head: Head) -> Step {
     Step::Call(Rule::Node(target), child, Frame::Comma(owner, head))
 }
 
-fn next(src: &[u8], mode: Mode, owner: Owner, head: Head) -> Step {
+pub(super) fn next(src: &[u8], mode: Mode, owner: Owner, head: Head) -> Step {
     if matches!(owner, Owner::Properties) {
         let item = match scan(src, head.items.span.stop, Goal::Normal, mode) {
             Ok(t) => t,
@@ -139,6 +141,9 @@ fn close_enclosed(src: &[u8], state: &mut Parser, head: Head, form: Enclosure) -
 
 fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
+        Owner::Attributes(assertion, multiline) => {
+            super::import_attributes::finish(src, state, head, assertion, multiline)
+        }
         Owner::Properties => Step::Done(Ok(Value::Items(head.items))),
         Owner::Enclosed(form) => close_enclosed(src, state, head, form),
     }

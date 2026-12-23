@@ -7,6 +7,7 @@ mod arrow_probe;
 mod arrow_read;
 mod assignment;
 mod atom;
+mod attribute_entry;
 mod binary;
 mod binding_element;
 mod binding_property;
@@ -23,6 +24,10 @@ mod generic_arrow_head;
 mod groups;
 mod groups_join;
 mod groups_static;
+mod import_attributes;
+#[cfg(test)]
+mod import_tests;
+mod import_token;
 mod infer;
 mod key;
 mod list;
@@ -105,6 +110,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Attribute(attribute_entry::Head),
     Attached(type_reference::Head),
     Angle(angle::Site, list::Head),
     MemberPreview(member::Prefix, usize),
@@ -480,6 +486,8 @@ fn enter_secondary(
         Rule::Node(NodeRule::Parameter) => groups::start(state, inner),
         Rule::Node(NodeRule::ThisParameter) => this_parameter::start(src, state, inner),
         Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
+        Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
+        Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::TypePredicate) => type_predicate::simple(src, state, inner),
         Rule::Node(NodeRule::AssertsPredicate) => type_predicate::assertion(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
@@ -638,6 +646,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::Attribute(head) => attribute_entry::finish(src, state, head, reply),
         TypeFrame::Attached(head) => type_reference::after_arguments(state, head, reply),
         TypeFrame::Check(saved, q) => conditional_type::after_check(src, state, saved, q, reply),
         TypeFrame::Conditional(head, phase) => {

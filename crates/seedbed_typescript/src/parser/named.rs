@@ -6,7 +6,11 @@ use crate::parser::primary::{parse_identifier_reference, record};
 use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
-fn export_string(src: &[u8], state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
+pub(super) fn export_string(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     let item = match scan(src, request.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
