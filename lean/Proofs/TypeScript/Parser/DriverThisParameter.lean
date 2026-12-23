@@ -118,7 +118,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     let t := { s with log }
     have ext := full.Extends.append_log (s := s) hv ht
     apply Delivers.call (Nat.lt_succ_self _)
-      (ih.cursorNode (q := child) .Annotation rfl hm hc hv)
+      (ih.cursorNode (s := t) (q := child) .Annotation rfl hm hc hv)
     intro v u post
     rw [hc]
     exact after_annotation h h32 ext ht bounds post
