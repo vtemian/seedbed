@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err, length, refl, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens, Exact
+from Rattle.seedbed_typescript.specs.RawDriver use tokenize
+from Rattle.seedbed_typescript.specs.File use Parse, Checked, Output
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.BlockGrammar use File, finish
+from Rattle.seedbed_typescript.specs.InvalidFile use Rejects
+use Rattle.seedbed_typescript.specs.FileResult as reference
+use Rattle.seedbed_typescript.specs.BlockProof as blocks
+use Rattle.seedbed_typescript.specs.InvalidFile as rejected
+
+abbrev pub Agrees : List ℕ → List Token → Output → Type 0
+Agrees s ts out =
+    (tokenize s).0 ≡ ts × ((tokens : List Token) → Exact s tokens → tokens ≡ ts) ×
+    ((tsx : Bool) → (reference.parse s tsx).0 ≡ out × (reference.check s tsx).0 ≡ out ×
+        ((result : Output) → Parse s tsx result → result ≡ out) ×
+        ((result : Output) → Checked s tsx result → result ≡ out))
+
+pub verify : {s : List ℕ} {ts : List Token} {out : Output} → budget s ≤ 256 → Tokens s ts →
+    ((tsx : Bool) (result : Output) → Parse s tsx result → result ≡ out) →
+    ((tsx : Bool) (result : Output) → Checked s tsx result → result ≡ out) → Agrees s ts out
+verify {s} {ts} room tokens raw checked =
+    ((tokenize s).1.1 ts tokens, λ _ exact. exact.1 ts tokens, λ tsx.
+        let p = reference.parse s tsx in
+        let c = reference.check s tsx in
+        (raw tsx p.0 ((p.1.2 256 room p.0).0 refl), checked tsx c.0 ((c.1.2 256 room c.0).0 refl),
+            raw tsx, checked tsx))
+
+pub accept : {s : List ℕ} {ts : List Token} {out : Output} → (ys : List Node) →
+    budget s ≤ 256 → Tokens s ts → File s 256 ys → out ≡ Ok (finish (length s) ys) → Agrees s ts out
+accept ys room tokens tree eq = rw eq (verify room tokens
+    (λ _ _ d. (blocks.raw d 256 ys (grind) tree).0)
+    (λ _ _ d. (blocks.checked d 256 ys (grind) tree).0))
+
+pub reject : {s : List ℕ} {ts : List Token} {e : Diagnostic} →
+    budget s ≤ 256 → Tokens s ts → Rejects s e 0 → Agrees s ts (Err e)
+reject {e = e} room tokens trace = verify room tokens
+    (λ _ _ d. (rejected.raw d).1 e trace)
+    (λ _ _ d. (rejected.checked d).1 e trace)

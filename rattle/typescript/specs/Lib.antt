@@ -510,6 +510,7 @@ pub mod BaseDriver
 pub mod FileResult
 pub mod Language
 pub mod CheckedFile
+pub mod Examples
 pub mod RuleBudget
 pub mod StatementBudget
 pub mod ExpressionBudget
