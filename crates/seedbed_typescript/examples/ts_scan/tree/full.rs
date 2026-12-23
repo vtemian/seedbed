@@ -78,6 +78,27 @@ fn operator_kind(k: TokenKind) -> io::Result<&'static str> {
     }
 }
 
+fn modifier_kind(k: TokenKind) -> io::Result<&'static str> {
+    Ok(match crate::name(k) {
+        "kwAbstract" => "AbstractKeyword",
+        "kwAccessor" => "AccessorKeyword",
+        "kwAsync" => "AsyncKeyword",
+        "kwConst" => "ConstKeyword",
+        "kwDeclare" => "DeclareKeyword",
+        "kwDefault" => "DefaultKeyword",
+        "kwExport" => "ExportKeyword",
+        "kwIn" => "InKeyword",
+        "kwOut" => "OutKeyword",
+        "kwOverride" => "OverrideKeyword",
+        "kwPrivate" => "PrivateKeyword",
+        "kwProtected" => "ProtectedKeyword",
+        "kwPublic" => "PublicKeyword",
+        "kwReadonly" => "ReadonlyKeyword",
+        "kwStatic" => "StaticKeyword",
+        _ => return Err(io::Error::other("expected a modifier keyword")),
+    })
+}
+
 fn keyword_kind(k: TokenKind) -> io::Result<&'static str> {
     Ok(match crate::name(k) {
         "kwAny" => "AnyKeyword",
@@ -215,6 +236,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::ThisType => ("ThisType", String::new()),
         full::Kind::AsyncKeyword => ("AsyncKeyword", String::new()),
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
+        full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
         full::Kind::SuperKeyword => ("SuperKeyword", String::new()),
         full::Kind::NullKeyword => ("NullKeyword", String::new()),
         full::Kind::TrueKeyword => ("TrueKeyword", String::new()),
@@ -336,6 +358,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "this_type" => (NodeRule::ThisType, 1),
         "async_arrow_head" => (NodeRule::AsyncArrowHead, 1),
         "keyword_type" => (NodeRule::KeywordType, 1),
+        "modifier" => (NodeRule::Modifier, 1),
         "super_keyword" => (NodeRule::SuperKeyword, 1),
         "literal" => (NodeRule::Literal, 1),
         "literal_type" => (NodeRule::LiteralType, 1),
@@ -380,6 +403,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             (Rule::Node(node), depth)
         }
     };
+    let (scope, permit_const_modifier, stop_at_static_block) = match scope {
+        "root" => ("ordinary", false, false),
+        "permitConst" => ("ordinary", true, false),
+        "stopStatic" => ("ordinary", true, true),
+        _ => (scope, false, false),
+    };
     let (scope, jsx_entry) = match scope {
         "jsxUnary" => ("ordinary", full::JsxEntry::Unary),
         "jsxChild" => ("ordinary", full::JsxEntry::Child),
@@ -409,6 +438,8 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             ambient,
             type_probe,
             jsx_entry,
+            permit_const_modifier,
+            stop_at_static_block,
             ..full::Context::root()
         },
     };

@@ -56,6 +56,8 @@ pub struct Context {
     pub allow_conditional_type: bool,
     pub in_with_statement: bool,
     pub type_probe: bool,
+    pub permit_const_modifier: bool,
+    pub stop_at_static_block: bool,
     pub jsx_entry: JsxEntry,
 }
 
@@ -71,6 +73,8 @@ impl Context {
             allow_conditional_type: true,
             in_with_statement: false,
             type_probe: false,
+            permit_const_modifier: false,
+            stop_at_static_block: false,
             jsx_entry: JsxEntry::Expression,
         }
     }
@@ -93,6 +97,7 @@ pub enum Kind {
     ThisType,
     AsyncKeyword,
     KeywordType(TokenKind),
+    Modifier(TokenKind),
     SuperKeyword,
     NullKeyword,
     TrueKeyword,
