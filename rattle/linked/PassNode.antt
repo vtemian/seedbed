@@ -14,6 +14,7 @@ from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.SimpleKeyword use Covered, Starts, on_pass, on_keyword
 from Rattle.seedbed_python.specs.Statements use Append, Keyword
 from Rattle.seedbed_python.specs.Quiet use Flat, Inert
+from Rattle.seedbed_python.specs.Separated use Bare
 from Rattle.seedbed_python.specs.Steps use Passed
 from Rattle.seedbed_python.specs.Storage use Count, count
 from RattleGenerated.Prelude use Ok, Err, Some, List, length, ◌++◌, ◌∷◌, [], ◌⊎◌, inl, inr
@@ -62,9 +63,6 @@ write old new i n r t at kind deep h =
         let fail = a.1 full in
         let err = subst moved fail.0 h.3 in
         (err.0, err.1 ∙ fail.1))
-
-abbrev pub Bare : List rt.token-Token → ℕ → Type 0
-Bare ts i = Has ts i rt.KwPass ⊎ Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue
 
 abbrev pub Basic : List rt.token-Token → Type 0
 Basic ts = (i : ℕ) → Starts ts i → Bare ts i

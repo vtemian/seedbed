@@ -634,8 +634,9 @@ def separated_item(target):
     for arm in arms:
         call = f"way.{children[arm]}.ensures.model" if arm in children else "tt"
         if arm == "SemiSimpleStmt":
-            call = """λ seen deep. way.parse_simple_stmt.ensures.model.0
-                (simple_ready known.args.state.old known.next.result known.args.budget seen deep)"""
+            call = """((λ seen deep. way.parse_simple_stmt.ensures.model.0
+                (simple_ready known.args.state.old known.next.result known.args.budget seen deep)),
+                way.parse_simple_stmt.ensures.model.2)"""
         cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
     branches = native_rules.branches(cases, "which")
     paths(target, "parser", "separated_item", signature, "Separated", "Item", "item_model",

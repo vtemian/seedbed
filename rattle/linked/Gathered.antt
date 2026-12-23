@@ -22,7 +22,8 @@ from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PassNode use Parse, ready
 from Rattle.seedbed_python.specs.Repeat use Repeat
 from Rattle.seedbed_python.specs.ChildNode use Hit
-from Rattle.seedbed_python.specs.Separated use Starts, Available
+from Rattle.seedbed_python.specs.Separated use Starts, Available, Bare, Following
+from Rattle.seedbed_python.specs.Quiet use Flat
 from Rattle.seedbed_python.specs.SingleLine use Ended
 from Rattle.seedbed_python.specs.Singletons use First
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, passed, attempt, chain, with_value
@@ -96,7 +97,7 @@ mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
   next _ _ src n bytes budget none s same a = returned_list none s new r a.0 (a.1 ∙ same)
   next ok deep src n bytes budget (some h) s same a =
       let start = a.3.1 h.value h.end refl refl in
-      let loop = a.4 tag refl (sufficient mid.tokens d ok deep) src s n start.0 bytes same budget start.2 in
+      let loop = a.4.0 tag refl (sufficient mid.tokens d ok deep) src s n start.0 bytes same budget start.2 in
       let b = chain model.Sequence-coded lists finish project.parser-Sequence view a.2 a.2 r (Collected a.2 r)
           (repeat_separated src s n tag start.0) a.1 loop (unwrap a.2 r a.1 a.5) (collect a.2 r) in
       (b.0, follow model.Sequence-coded (state_code (code lists)) _ start.0 (rest src n s) _ start.1 b.1,
@@ -107,7 +108,15 @@ Ready old i d = Starts old.tokens i × Semis old.tokens × 33 < d
 
 abbrev pub Gather : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Gather xs old new i d r = (Ready old i d →
-    Model (Vec-coded ⦃cα = word_code⦄) values simple_stmts_gathered xs old new i d r) × Ended new r
+    Model (Vec-coded ⦃cα = word_code⦄) values simple_stmts_gathered xs old new i d r) × Ended new r ×
+    (Bare old.tokens i → Following old.tokens → 33 < d → Flat old.arena → Flat new.arena)
+
+keep : (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) (v : NativeStep) →
+    Outcome mid new r (After xs mid new d r) v → Following mid.tokens → 33 < d → Flat mid.arena → Flat new.arena
+keep xs mid new d r v (inl a) _ _ flat = subst (λ s. Flat s.arena) (sym a.3) flat
+keep xs mid new d r v (inr (inl a)) _ _ flat = subst (λ s. Flat s.arena) (sym a.1.1) flat
+keep xs mid new d r v (inr (inr a)) follow deep flat =
+    subst (λ s. Flat s.arena) (sym a.2.6) (a.2.4.1 refl follow deep flat)
 
 ended : (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) (v : NativeStep) →
     Outcome mid new r (After xs mid new d r) v → Ended new r
@@ -131,4 +140,5 @@ gathered_model xs old new i d r mid v child tokens h =
         chain match_code lists (resume src n) hit view mid new r post (parse-simple_stmt src s p n)
             v first (passed mid new r post v h)
             (next xs mid new d r (subst Semis (sym tokens) allow.1) allow.2 src n bytes depth)),
-      ended xs mid new d r v h)
+      ended xs mid new d r v h, λ bare follow deep flat.
+        keep xs mid new d r v h (subst Following (sym tokens) follow) deep (child.2 bare deep flat))

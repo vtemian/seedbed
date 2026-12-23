@@ -324,6 +324,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("elim known.match-which.branch", hit)
         self.assertEqual(hit.count("way.value-is"), 12)
         self.assertIn("way.parse_simple_stmt.ensures.model.0", hit)
+        self.assertIn("way.parse_simple_stmt.ensures.model.2", hit)
         self.assertIn("simple_ready known.args.state.old known.next.result known.args.budget seen deep", hit)
         source.write_text(original.replace("Separated::SemiSimpleStmt =>", "Separated::Other =>"))
         with self.assertRaisesRegex(ValueError, "unexpected separated item"):

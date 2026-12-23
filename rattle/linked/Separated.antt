@@ -15,6 +15,8 @@ from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.ImportAlias use ImportName
 from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Quiet use Flat
+from Rattle.seedbed_python.specs.Trace use unique
 from Rattle.seedbed_python.specs.SingleNode use Cases, scan
 from Rattle.seedbed_python.specs.Steps use Run, Agrees
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -35,6 +37,16 @@ pub data Supported : model.Separated → Type 0 where
 abbrev pub Starts : List rt.token-Token → ℕ → Type 0
 Starts ts i = Has ts i rt.KwPass ⊎ (Has ts i rt.KwImport ⊎ Has ts i rt.KwFrom) ⊎
     (Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue) ⊎ (Has ts i rt.KwGlobal ⊎ Has ts i rt.KwNonlocal)
+
+abbrev pub Bare : List rt.token-Token → ℕ → Type 0
+Bare ts i = Has ts i rt.KwPass ⊎ Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue
+
+abbrev pub Following : List rt.token-Token → Type 0
+Following ts = (i : ℕ) → Has ts i rt.Semi → Bare ts (i + 1)
+
+abbrev pub Kept : Kind → Parser → Parser → ℕ → Type 0
+Kept w old new d = w ≡ rt.parser-Separated.SemiSimpleStmt → Following old.tokens →
+    33 < d → Flat old.arena → Flat new.arena
 
 abbrev Permit : model.Separated → List rt.token-Token → ℕ → ℕ → Type 0
 Permit k ts j d = Supported k ⊎ ((k ≡ model.Separated-semi_simple_stmt-con) × Starts ts j × 33 < d)
@@ -61,7 +73,8 @@ abbrev pub Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → 
 Chosen rt.parser-Separated.CommaImportFromAsName _ = ImportName
 Chosen rt.parser-Separated.CommaDottedAsName xs = Exact parse-dotted_as_name xs
 Chosen rt.parser-Separated.SemiSimpleStmt xs = λ old new i d r.
-    Starts old.tokens i → 33 < d → Exact parse-simple_stmt xs old new i d r
+    (Starts old.tokens i → 33 < d → Exact parse-simple_stmt xs old new i d r) ×
+    (Bare old.tokens i → 33 < d → Flat old.arena → Flat new.arena)
 Chosen _ _ = λ _ _ _ _ _. Unit {0}
 
 pub child : (k : model.Separated) → Supported k → (xs : List ℕ) (src : Bytes) (s : model.Parser) (p depth : Count)
@@ -85,22 +98,36 @@ allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inr ok)
     let tag = kind ∙ ap project.parser-Separated ok.0 in
     let a = subst (λ u. Chosen u xs old new i d r) tag h in
     subst (λ u. Agrees match_code hit (next u src s depth p) r new) (sym ok.0)
-        (a ok.1 ok.2 src s p depth bytes same pos budget)
+        (a.0 ok.1 ok.2 src s p depth bytes same pos budget)
 
 abbrev Selection : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → rt.token-TokenKind → Type 0
 Selection w xs old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1) ×
     ((arm : Kind) × (v : NativeStep) × (w ≡ arm) × (r ≡ v) × Chosen arm xs old new j d v)
 
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
-Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k →
+Item xs old new i d w r = ((k : model.Separated) → w ≡ project.parser-Separated k →
     ((t : rt.token-TokenKind) → Model-separator w t → Has old.tokens i t → Permit k old.tokens (i + 1) d) →
-    Exact (λ src s p depth. separated_item src s p depth k) xs old new i d r
+    Exact (λ src s p depth. separated_item src s p depth k) xs old new i d r) × Kept w old new d
+
+preserve : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
+    (t : rt.token-TokenKind) → Model-separator w t →
+    Cases old new i t r (Selection w xs old new i d r t) → Kept w old new d
+preserve xs old new i d w r t checked (inr miss) _ _ _ = subst (λ s. Flat s.arena) (sym miss.2)
+preserve xs old new i d w r t checked (inl found) tag following deep =
+    let a = checked model.Separated-semi_simple_stmt-con tag in
+    let eq = a.2 ∙ ap project.token-TokenKind (unique model.TokenKind-coded a.0 model.TokenKind-semi-con (sym a.1)) in
+    let seen = following i (subst (Has old.tokens i) eq found.0) in
+    let b = found.1.3 in
+    let arm = sym b.2 ∙ tag in
+    let act = subst (λ u. Chosen u xs old new found.1.1 d b.1) arm b.4 in
+    act.1 (subst (Bare old.tokens) (sym found.1.2) seen) deep
 
 pub item_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
     (t : rt.token-TokenKind) → Model-separator w t →
     Cases old new i t r (Selection w xs old new i d r t) →
     Item xs old new i d w r
-item_model xs old new i d w r t checked cases k kind supported src s p depth bytes same pos budget =
+item_model xs old new i d w r t checked cases =
+    ((λ k kind supported src s p depth bytes same pos budget.
     let token = checked k kind in
     let a = scan old new i t r (Selection w xs old new i d r t)
         cases s p token.0 (next k src s depth) same pos token.2
@@ -109,4 +136,5 @@ item_model xs old new i d w r t checked cases k kind supported src s p depth byt
           let h = subst (λ P. P) (λ u. Chosen (sym b.2 u) xs old new (found.2 u) d (sym b.3 u)) b.4 in
           allowed k xs src s j depth w old new (i + 1) d r kind bytes same end budget h (supported t checked found.0)) in
     (a.0, separated_item-eq_def src s p depth k ∙
-        follow model.TokenKind-coded (state_code step_code) (separator k) token.0 _ _ token.1 a.1, a.2)
+        follow model.TokenKind-coded (state_code step_code) (separator k) token.0 _ _ token.1 a.1, a.2)),
+      preserve xs old new i d w r t checked cases)

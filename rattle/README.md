@@ -1572,6 +1572,9 @@ semicolon start one of the seven supported keyword statements.
 It follows the first node, the separated loop, the optional semicolon
 and the final newline test. The result includes the whole node list
 and parser state on a hit, and the final state on a miss or error.
+When the initial keyword and each keyword after a semicolon are
+`pass`, `break` or `continue`, the complete call also preserves
+a flat arena. This includes the final attempt that stops the loop.
 
 `linked/OneBatch.antt` follows a fresh `pass` and newline through
 `simple_batch` with room for one node and depth greater than 34.
