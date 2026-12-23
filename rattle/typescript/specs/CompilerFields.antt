@@ -203,6 +203,30 @@ abbrev pub JsxAttributeLike : ℕ → Type 0
 JsxAttributeLike k =
     (k ≡ 292) ⊎ (k ≡ 294)
 
+abbrev pub BindingName : ℕ → Type 0
+BindingName k =
+    (k ≡ 80) ⊎ (207 ≤ k × k ≤ 208)
+
+abbrev pub BindingElement : ℕ → Type 0
+BindingElement k =
+    (k ≡ 209)
+
+abbrev pub ArrayBindingElement : ℕ → Type 0
+ArrayBindingElement k =
+    (k ≡ 209) ⊎ (k ≡ 233)
+
+abbrev pub PropertyName : ℕ → Type 0
+PropertyName k =
+    (9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 168)
+
+abbrev pub ExclamationToken : ℕ → Type 0
+ExclamationToken k =
+    (k ≡ 54)
+
+abbrev pub VariableDeclaration : ℕ → Type 0
+VariableDeclaration k =
+    (k ≡ 261)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -625,3 +649,45 @@ pub data Layout : ℕ → View → Type 0 where
         One Identifier slot-name →
         One Identifier slot-namespace →
         Layout 296 (join slot-namespace slot-name)
+    computed-property-name : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 168 slot-expression
+    type-parameter : {slot-constraint slot-default slot-expression slot-modifiers slot-name : View} →
+        Optional ts.TypeNode slot-constraint →
+        Optional ts.TypeNode slot-default →
+        Optional ts.Expression slot-expression →
+        Many Modifier slot-modifiers →
+        One Identifier slot-name →
+        Layout 169 (join slot-modifiers (join slot-name (join slot-constraint (join slot-default slot-expression))))
+    parameter : {slot-dotDotDotToken slot-initializer slot-modifiers slot-name slot-questionToken slot-type : View} →
+        Optional DotDotDotToken slot-dotDotDotToken →
+        Optional ts.Expression slot-initializer →
+        Many ModifierLike slot-modifiers →
+        One BindingName slot-name →
+        Optional QuestionToken slot-questionToken →
+        Optional ts.TypeNode slot-type →
+        Layout 170 (join slot-modifiers (join slot-dotDotDotToken (join slot-name (join slot-questionToken (join slot-type slot-initializer)))))
+    decorator : {slot-expression : View} →
+        One ts.Left slot-expression →
+        Layout 171 slot-expression
+    object-binding-pattern : {slot-elements : View} →
+        Many BindingElement slot-elements →
+        Layout 207 slot-elements
+    array-binding-pattern : {slot-elements : View} →
+        Many ArrayBindingElement slot-elements →
+        Layout 208 slot-elements
+    binding-element : {slot-dotDotDotToken slot-initializer slot-name slot-propertyName : View} →
+        Optional DotDotDotToken slot-dotDotDotToken →
+        Optional ts.Expression slot-initializer →
+        One BindingName slot-name →
+        Optional PropertyName slot-propertyName →
+        Layout 209 (join slot-dotDotDotToken (join slot-propertyName (join slot-name slot-initializer)))
+    variable-declaration : {slot-exclamationToken slot-initializer slot-name slot-type : View} →
+        Optional ExclamationToken slot-exclamationToken →
+        Optional ts.Expression slot-initializer →
+        One BindingName slot-name →
+        Optional ts.TypeNode slot-type →
+        Layout 261 (join slot-name (join slot-exclamationToken (join slot-type slot-initializer)))
+    variable-declaration-list : {slot-declarations : View} →
+        Many VariableDeclaration slot-declarations →
+        Layout 262 slot-declarations

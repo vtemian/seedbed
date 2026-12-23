@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -251,12 +251,18 @@ const fieldPredicates = new Map()
 const existing = new Set(['Statement', 'Expression', 'TypeNode', 'ClassElement', 'TypeElement'])
 
 const jsx = jsxFields()
-const attribute = jsx.get(ts.SyntaxKind.JsxAttribute).fields.find(f => f.key === 'initializer')
-const values = new Set(attribute.type.split(' | ').map(name => ts.SyntaxKind[name]))
-if (values.has(undefined) || values.size === 0) throw Error('Unknown JSX attribute value')
+const bindings = bindingFields()
+
+function declaredUnion(layouts, kind, key, name) {
+  const { type } = layouts.get(kind).fields.find(f => f.key === key)
+  const values = new Set(type.split(' | ').map(member => ts.SyntaxKind[member]))
+  if (values.has(undefined) || values.size === 0) throw Error('Unknown member of ' + name)
+  return [type, [name, n => values.has(n.kind)]]
+}
 
 const unions = new Map([
-  [attribute.type, ['JsxAttributeValue', n => values.has(n.kind)]],
+  declaredUnion(jsx, ts.SyntaxKind.JsxAttribute, 'initializer', 'JsxAttributeValue'),
+  declaredUnion(bindings, ts.SyntaxKind.BindingElement, 'propertyName', 'PropertyName'),
   ['Identifier | ThisTypeNode', ['PredicateName', n => ts.isIdentifier(n) || ts.isThisTypeNode(n)]],
   ['ReadonlyKeyword | PlusToken | MinusToken', ['MappedReadonly', n =>
     [ts.SyntaxKind.ReadonlyKeyword, ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(n.kind)]],
@@ -308,7 +314,7 @@ function nodeLayout(kind, { name, fields }) {
   ]
 }
 
-const layouts = [...statementFields(), ...expressionFields(), ...typeFields(), ...jsx].flatMap(([kind, node]) => nodeLayout(kind, node))
+const layouts = [...statementFields(), ...expressionFields(), ...typeFields(), ...jsx, ...bindings].flatMap(([kind, node]) => nodeLayout(kind, node))
 output('specs/CompilerFields.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   'from Rattle.seedbed_typescript.specs.Forest use View, add, nil',
