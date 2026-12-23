@@ -18,9 +18,9 @@ theorem catch_body_spec (h : Ready src s t lead ctx first) {i : Option full.Node
       (Full.catchBody (specSource src) ctx (read src lead)
         lead.start.val v lead.q.pos.val) next t ⦄ := by
   rw [body, Full.catchBody, Full.controlBlock, Initial.bindReply_assoc]
-  apply h.gate_spec .Brace (ask lead .Block (.CatchBody i))
+  refine h.gate_spec .Brace (ask lead .Block (.CatchBody i))
     (fun p => Initial.bindReply (Initial.cutReply p (read src lead .block ctx p))
-      (fun child q => .hit (Full.catchNode ctx lead.start.val v child) q {}))
+      (fun child q => .hit (Full.catchNode ctx lead.start.val v child) q {})) ?_
   rw [ask_eq, WP.spec_ok, Full.control_cut]
   apply h.ask_spec .Block (.CatchBody i) rfl (.fail (.syntaxError lead.q.pos.val))
     (fun child q => .hit (Full.catchNode ctx lead.start.val v child) q {})
@@ -43,9 +43,9 @@ private theorem close_spec (h : Ready src s t lead ctx first)
       (Full.catchClose (specSource src) ctx (read src lead)
         lead.start.val decl lead.q.pos.val) next u ⦄ := by
   simp only [close, advance_eq, Std.bind_ok, Full.catchClose]
-  apply h.required .RightParen
+  refine h.required .RightParen
     (fun u p => do let k ← body src u (lead.moved p) (.CatchBody (some id)); ok (k, u))
-    (Full.catchBody (specSource src) ctx (read src lead) lead.start.val (some decl))
+    (Full.catchBody (specSource src) ctx (read src lead) lead.start.val (some decl)) ?_
   intro u stop tr more ready
   apply WP.spec_bind (catch_body_spec ready (some_opt (x.grow more.2.2.1)))
   intro k go
@@ -67,13 +67,15 @@ theorem declaration_spec (h : Ready src s t lead ctx first)
     have nameRel := binding.2.2
     unfold full.Means at nameRel
     rw [full.decodeNode, ite_eq_left ⟨le, h.hi⟩]
+    unfold Opt at typeRel initRel
     simp only [node, h.context, nameRel, typeRel, initRel, Full.variableValue, binding.2.1,
-      full.resolveOptional]
+      show full.resolveOptional (full.decode (specSource src) t.nodes.val) none = some none by rfl]
     rfl
   rw [declaration]
   apply WP.spec_bind (push_spec h.ext.2.1 h.width hd (full.decodeNode_span hd))
   rintro ⟨r, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, result⟩)⟩
-  · simp only [failed, Std.bind_ok, WP.spec_ok]
+  · simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
   exact close_spec (h.extend more (by rw [same])) result.2.2
 

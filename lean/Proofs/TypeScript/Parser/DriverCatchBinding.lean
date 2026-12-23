@@ -19,7 +19,8 @@ private theorem init_spec (h : Ready src s t lead ctx first)
       (Full.variableInit (read src lead) ctx «name» none ty lead.q.pos.val)
       (Full.catchClose (specSource src) ctx (read src lead) lead.start.val))
       (askStep lead .Initializer (.CatchInit id i)) t := by
-  simp only [Full.variableInit, Initial.bindReply_assoc, Initial.bindReply_pure, Full.control_opt]
+  rw [Full.variableInit, Initial.bindReply_assoc, Full.control_opt]
+  simp only [Initial.bindReply_pure]
   let finish := Full.catchClose (specSource src) ctx (read src lead) lead.start.val
   apply h.ask_spec .Initializer (.CatchInit id i) rfl
     (finish (Full.variableValue ctx «name» none ty none lead.q.pos.val) lead.q.pos.val)
@@ -91,7 +92,8 @@ theorem binding_spec (h : Ready src s t lead ctx first) :
       rw [WP.spec_ok]
       exact go
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans more, ?_⟩
     case TooLarge => exact post
@@ -100,7 +102,8 @@ theorem binding_spec (h : Ready src s t lead ctx first) :
     obtain ⟨_, _, word, hit, ⟨_, rfl, _, low, high⟩, seen⟩ := post
     have ready := h.move span.stop more low high (tr := word) seen
     simp only [control.Goal, hit, Initial.optReply, Full.import_bind_hit,
-      Full.prependReply_append, advance_eq, ask_eq, Std.bind_ok, WP.spec_ok]
+      Full.prependReply_append, advance_eq, ask_eq, Std.bind_ok]
+    erw [WP.spec_ok]
     exact need_spec ready
 
 end seedbed_typescript.parser.driver.handlers

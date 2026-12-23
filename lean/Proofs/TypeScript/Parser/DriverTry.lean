@@ -33,9 +33,9 @@ private theorem after_catch_spec (h : Ready src s t lead ctx first)
   have someEq : core.option.Option.is_some c = caught.isSome := by
     cases c <;> cases caught <;> try rfl
     all_goals simp [Opt, full.resolveOptional] at x
-  simp only [after_catch, Std.bind_ok, Full.tryAfterCatch, someEq]
-  apply h.gate_spec (.Handler caught.isSome) (ask lead .FinallyClause (.TryFinal id c))
-    (Full.tryFinal ctx (read src lead) lead.start.val bodyNode caught)
+  simp only [after_catch, Full.tryAfterCatch, someEq]
+  refine h.gate_spec (.Handler caught.isSome) (ask lead .FinallyClause (.TryFinal id c))
+    (Full.tryFinal ctx (read src lead) lead.start.val bodyNode caught) ?_
   rw [ask_eq, WP.spec_ok, Full.tryFinal, Full.control_opt]
   apply h.ask_spec .FinallyClause (.TryFinal id c) rfl
     (.hit (Full.tryNode ctx lead.start.val bodyNode caught none lead.q.pos.val) lead.q.pos.val {})
@@ -77,9 +77,9 @@ theorem try_spec (h : Ready src s t lead ctx first) :
       (Full.tryBody (specSource src) ctx (read src lead) lead.start.val lead.q.pos.val)
         next t ⦄ := by
   rw [body, Full.tryBody, Full.controlBlock, Initial.bindReply_assoc]
-  apply h.gate_spec .Brace (ask lead .Block .TryBody)
+  refine h.gate_spec .Brace (ask lead .Block .TryBody)
     (fun p => Initial.bindReply (Initial.cutReply p (read src lead .block ctx p))
-      (Full.tryCatch (specSource src) ctx (read src lead) lead.start.val))
+      (Full.tryCatch (specSource src) ctx (read src lead) lead.start.val)) ?_
   rw [ask_eq, WP.spec_ok, Full.control_cut]
   apply h.ask_spec .Block .TryBody rfl (.fail (.syntaxError lead.q.pos.val))
     (Full.tryCatch (specSource src) ctx (read src lead) lead.start.val)
@@ -94,8 +94,8 @@ theorem last_spec (h : Ready src s t lead ctx first) :
     last src t lead ⦃ next => control.Goal src s lead first
       (Full.controlBlock (specSource src) ctx (read src lead) lead.q.pos.val) next t ⦄ := by
   rw [last, Full.controlBlock]
-  apply h.gate_spec .Brace (ok (.Call (.Node .Block) lead.q (.Cut lead.saved lead.q.pos)))
-    (fun p => Initial.cutReply p (read src lead .block ctx p))
+  refine h.gate_spec .Brace (ok (.Call (.Node .Block) lead.q (.Cut lead.saved lead.q.pos)))
+    (fun p => Initial.cutReply p (read src lead .block ctx p)) ?_
   rw [WP.spec_ok, h.saved]
   exact Delivers.cut first h.log h.ext h.tokens
     (h.children t lead.q (.Node .Block) ctx rfl h.mode h.context h.ext.2.1)
