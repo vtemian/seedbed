@@ -302,6 +302,24 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn list_after_a_recovered_type_uses_its_consumed_cursor() {
+        let src = b"<! .x, string>";
+        for rule in [TYPES, EXPR] {
+            let mut s = Parser::empty(Mode::Tsx);
+            let Ok(Value::Delimited(span, args)) =
+                probe_incremental(src, &mut s, request(64, true), rule)
+            else {
+                panic!("expected a completed argument list")
+            };
+            assert_eq!(span.stop, src.len());
+            assert_eq!(args.values.len(), 2);
+            assert_eq!(s.node(args.values[0]).unwrap().span.stop, 2);
+            assert_eq!(args.span.stop, span.stop - 1);
+            assert!(!args.trailing_comma);
+        }
+    }
+
     fn check_lists(rule: Rule) {
         for src in ["", "=", ">", "x", " /*x*/ (", ";", "<=", "<<="] {
             let mut s = Parser::empty(Mode::Ts);
