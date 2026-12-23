@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
+mod ObjectHeadAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output, agree, merge, left
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, Optional, ModifierLike
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc, modifiers as list
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf, collect
+from Rattle.seedbed_typescript.specs.Goals use modifiers, property-name
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName, literal, computed
+from Rattle.seedbed_typescript.specs.KeyFields cap use kind
+from Rattle.seedbed_typescript.specs.ObjectRules cap use Key, KeyCalls
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use Tail
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KeyAgreement cap as keys
+use Rattle.seedbed_typescript.specs.TupleAgreement cap as tuple
+
+pub prefix : {a p : Parser} {async : Bool} → Run (modifiers false a p (Ok async)) → Ready a →
+    (m : View) × Many ModifierLike m × Output a p m × Ready p
+prefix {a} {p} d cur =
+    let v = (collect d).2 cur.1 in
+    (v.0, list v.1, v.2, advance a p cur (run d))
+
+identifier : (a b : Parser) {v : View} → PropertyName a b (Ok tt) → ContextName a a.token.kind →
+    Output a b v → One schema.Identifier v
+identifier a b (literal _ d) h out =
+    let eq = agree a b out (leaf (kind a.token.kind) a b d.1) in
+    rw eq (row (grind only (h.0)))
+identifier a b (computed op _ _) h _ = absurd (grind only (op.0, h.0))
+
+abbrev pub Head : Bool → Bool → View → Type 0
+Head gen short v = (mods star name question bang : View) × Many ModifierLike mods ×
+    Optional schema.AsteriskToken star × (gen ≡ false → star ≡ nil) × keys.Key name ×
+    (short ≡ true → One schema.Identifier name) × Optional schema.QuestionToken question ×
+    Optional schema.ExclamationToken bang × v ≡ join mods (join star (join name (join question bang)))
+
+pub derive : {a x : Parser} {async gen short : Bool} → (d : Key a async gen short x) →
+    Children (KeyCalls {a = a} d) → Ready a →
+    (v : View) × Head gen short v × Output a x v × Ready x
+derive {a} {x} {async} {gen} d next cur =
+    let p = d.3.0 in
+    let mods = prefix (next (modifiers false a d.3.1.1 (Ok async)) (inl refl)) cur in
+    let star = tuple.take 42 schema.AsteriskToken refl p d.0 d.3.2 in
+    let name-run = next (property-name d.0 d.1 (Ok tt)) (inr refl) in
+    let name = keys.derive name-run in
+    let opt = tuple.take 58 schema.QuestionToken refl d.1 d.2 d.6 in
+    let bang = tuple.take 54 schema.ExclamationToken refl d.2 x d.7 in
+    let eq = d.3.1.3.2 refl in
+    let first = advance p d.0 (rw eq mods.3) (take 42 p d.0 d.3.2) in
+    let second = advance d.0 d.1 first (run name-run) in
+    let third = advance d.1 d.2 second (take 58 d.1 d.2 d.6) in
+    let no-star : gen ≡ false → star.0 ≡ nil = λ h.
+        let empty : Output p d.0 nil = grind only (d.3.2.1 (grind only (h, d.3.3)), vacant p.nodes) in
+        agree p d.0 star.2 empty in
+    let out = merge a p x (rw eq mods.2) (merge p d.0 x star.2
+        (merge d.0 d.1 x name.2 (merge d.1 d.2 x opt.2 bang.2))) in
+    (join mods.0 (join star.0 (join name.0 (join opt.0 bang.0))),
+        (mods.0, star.0, name.0, opt.0, bang.0, mods.1, star.1, no-star, name.1,
+         λ h. identifier d.0 d.1 d.5 (d.4.0 h) name.2, opt.1, bang.1, refl),
+        out, advance d.2 x third (take 54 d.2 x d.7))
+
+pub flatten : {gen short : Bool} {v : View} (xs : View) → (h : Head gen short v) →
+    join v xs ≡ join h.0 (join h.1 (join h.2 (join h.3 (join h.4 xs))))
+flatten xs h = grind only (h.12, assoc h.0 (join h.1 (join h.2 (join h.3 h.4))) xs,
+    assoc h.1 (join h.2 (join h.3 h.4)) xs, assoc h.2 (join h.3 h.4) xs, assoc h.3 h.4 xs)
+
+pub method : {gen short : Bool} {pre xs : View} → Head gen short pre → Tail xs → Layout 175 (join pre xs)
+method {xs = xs} h t =
+    rw (flatten xs h) (rw t.8 (schema.method-declaration h.6 t.7 h.11 h.5 (keys.one h.8) t.5 h.10 t.6 t.4))
+
+plain : {short : Bool} {v : View} (xs : View) → (h : Head false short v) →
+    join v xs ≡ join h.0 (join h.2 (join h.3 (join h.4 xs)))
+plain xs h = grind only (flatten xs h, h.7 refl, left (join h.2 (join h.3 (join h.4 xs))))
+
+pub value : {short : Bool} {v xs : View} → Head false short v → One ts.Expression xs → Layout 304 (join v xs)
+value {xs = xs} h x = rw (plain xs h) (schema.property-assignment h.11 x h.5 (keys.one h.8) h.10)
+
+pub shorthand : {v eq xs : View} → Head false true v → Optional schema.EqualsToken eq →
+    Optional ts.Expression xs → Layout 305 (join v (join eq xs))
+shorthand {eq = eq} {xs} h op x =
+    rw (plain (join eq xs) h) (schema.shorthand-property-assignment op h.11 h.5 (h.9 refl) x h.10)
