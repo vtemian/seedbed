@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverInitializer
 import Proofs.TypeScript.Parser.DriverAssignment
+import Proofs.TypeScript.Parser.DriverYieldStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -17,6 +18,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     Rule → Result (Step × full.Parser)
   | .initializer => initializer src s q
   | .assignment_expression => ok (.Call (.Node .YieldExpression) q (.AfterYield q), s)
+  | .yield_expression => yield_expression.start src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -55,6 +57,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact initializer_spec src s q ctx hm hc h h32 ih
   · rw [beginRule, WP.spec_ok]
     exact assignment_spec src s q ctx hm hc h ih
+  · rw [Full.run_incremental_yield q.depth.val rfl]
+    exact yield_expression.start_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
