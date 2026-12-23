@@ -4281,6 +4281,7 @@ for (const { name, text, context, pos, full, driver, levels } of driverExpressio
   const failure = driverExpressionFailure(file, node)
   const result = driverStatus(failure, full.marks)
   seen.add(result)
+  if (!failure && text.includes(' << ')) seen.add('shift')
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === k.CommaToken && ts.isYieldExpression(node.left)) {
     seen.add('comma.' + result)
   }
@@ -4299,7 +4300,7 @@ for (const { name, text, context, pos, full, driver, levels } of driverExpressio
 }
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
-    const expected = new Set(['hit', 'type_argument', 'group', 'lexical', 'levels'])
+    const expected = new Set(['hit', 'shift', 'group', 'lexical', 'levels'])
     if (flags & YieldContext) {
       for (const label of ['delegate', 'exhausted', 'comma.hit', 'comma.group',
         'comma.exhausted', 'comma.lexical']) expected.add(label)
@@ -5230,7 +5231,7 @@ function memberFailure(file, node, depth = 64) {
   if (issue) return issue
   for (const n of parts) {
     if (n.questionDotToken) return { pending: 'optional_suffix' }
-    if (n.typeArguments) return { pending: 'type_argument' }
+    if (n.typeArguments?.some(ts.isTypeReferenceNode)) return { pending: 'type_query' }
     let failure
     if (ts.isCallExpression(n)) failure = commaFailure(file, n.arguments, true)
     if (ts.isElementAccessExpression(n)) failure = driverExpressionFailure(file, n.argumentExpression, depth - 2)
@@ -5328,10 +5329,10 @@ for (const ext of ['ts', 'tsx']) {
   for (const context of functions.keys()) {
     for (const rule of ['decorator', 'decorator_expression', 'decorator_list']) {
       const expected = new Set([1010, 1109, 'miss', 'hit', 'group', 'argument',
-        'groupedArgument', 'optional_suffix', 'type_argument'])
+        'groupedArgument', 'optional_suffix', 'type_query'])
       if (context === 'ordinary') expected.add('binding')
       if (rule === 'decorator_list') {
-        for (const label of ['stacked', 'later.optional_suffix', 'later.type_argument']) expected.add(label)
+        for (const label of ['stacked', 'later.optional_suffix', 'later.type_query']) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverDecoratorCoverage.get(key), expected, key)
@@ -5435,7 +5436,7 @@ for (const row of driverParameters) {
 for (const ext of ['ts', 'tsx']) {
   const seen = driverParameterCoverage.get(ext)
   for (const label of [...functions.keys(), ...Array.from(functions.keys(), s => s + 'OuterAwait'),
-    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'type_query', 'type_argument',
+    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'type_query',
     'optional_suffix', 'arrow_function.parenthesized', 'block', 'probe ...', 'probe ...#p', 'probe ... /*π*/ ? : =',
     'probe public this', 1003, 1010, 1109, 1110, 1260, 1359, 1433, 18009]) {
     assert.ok(seen?.has(label), ext + ' parameter ' + label)
@@ -6257,7 +6258,7 @@ for (const row of driverMembers) {
     assert.deepEqual(file.parseDiagnostics, [], text)
     const view = sourceView(file)
     let node = file.statements[0].body.statements[0].expression
-    if (ts.isBinaryExpression(node)) node = node.left
+    while (ts.isBinaryExpression(node)) node = node.left
     if (member && (ts.isCallExpression(node) || node.questionDotToken)) node = node.expression
     assert.equal(view.offset(node.pos), pos, text)
     if (ts.isPrefixUnaryExpression(node)) {
@@ -6271,7 +6272,13 @@ for (const row of driverMembers) {
       const label = member ? 'primary' : base.kind === k.SuperKeyword ? 'super' :
         base.kind === k.ImportKeyword ? 'import' : ts.isMetaProperty(base) ? 'import_meta' : 'primary'
       assert.deepEqual(full.marks[0], [rule + '.' + label, pos, view.offset(base.end)], text)
-      failure = input === 'g < x' ? { pending: 'type_argument' } : memberFailure(file, node)
+      failure = input === 'g < x' ? { pending: 'type_query' } : memberFailure(file, node)
+      if (!failure && full.marks.some(([id]) => id === rule + '.instantiation')) seen.add('instantiation')
+      if (input === 'g<number>+x') {
+        assert.equal(full.trace.length, 1, text)
+        assert.equal(full.tree.kind, 'Identifier', text)
+        seen.add('rollback')
+      }
       seen.add(driverStatus(failure, full.marks))
     }
   }
@@ -6293,7 +6300,8 @@ for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     for (const rule of ['member_expression', 'left_hand_side']) {
       const key = [ext, context, rule].join('/')
-      const expected = new Set([1003, 1010, 1011, 'miss', 'hit', 'group', 'type_argument'])
+      const expected = new Set([1003, 1010, 1011, 1110, 1477, 'miss', 'hit', 'group',
+        'type_query', 'instantiation', 'rollback'])
       if (rule === 'left_hand_side') {
         for (const id of [18030, 'optional_suffix', 'chain.miss', 'chain.pending', 'chain.lexical']) expected.add(id)
       }
@@ -6310,8 +6318,8 @@ function unaryFailure(file, node) {
   if (ts.isBinaryExpression(node)) {
     const left = unaryFailure(file, node.left)
     if (left) return left
-    if ([k.LessThanToken, k.LessThanLessThanToken].includes(node.operatorToken.kind)) {
-      return { pending: 'type_argument' }
+    if (node.operatorToken.kind === k.LessThanToken && ts.isIdentifier(node.right)) {
+      return { pending: 'type_query' }
     }
     return unaryFailure(file, node.right)
   }
@@ -6426,9 +6434,8 @@ for (const ext of ['ts', 'tsx']) {
         expected.add(17006)
         if (ext === 'ts') expected.add(17007)
       }
-      if (rule === 'shift') expected.add('type_argument')
       if (rule === 'relational') {
-        for (const label of ['noIn', 'type_argument', 'type_query', 1110, 1260]) expected.add(label)
+        for (const label of ['noIn', 'type_query', 1110, 1260]) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(unaryCoverage.get(key), expected, key)
@@ -6528,7 +6535,8 @@ function primaryBranch(node) {
 function primaryFailure(file, node, branch) {
   if (branch === 'object') return commaFailure(file, node.properties, false)
   if (branch === 'new') return memberFailure(file, node.expression, 63) ??
-    (node.typeArguments ? { pending: 'type_argument' } : node.arguments && commaFailure(file, node.arguments, true))
+    (node.typeArguments?.some(ts.isTypeReferenceNode) ? { pending: 'type_query' }
+      : node.arguments && commaFailure(file, node.arguments, true))
   if (branch === 'class') return { pending: 'class_expression' }
   if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
   if (branch === 'group') return driverExpressionFailure(file, node.expression, 63)
@@ -6639,7 +6647,7 @@ for (const ext of ['ts', 'tsx']) {
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.done',
       'array.done', 'group.nested', 'array.nested', 'template.nested',
       'new.done', 'new.nested', 'new.get_accessor',
-      'new.class_expression', 'new.type_argument', 'new_expression.hit', 'object.get_accessor',
+      'new.class_expression', 'new.type_query', 'new_expression.hit', 'object.get_accessor',
       'object.nested', 'object.done', 'object_literal.hit',
       'class.class_expression', 'function.function_expression', 'name.function_expression',
       'shallow.lexical', 'shallow.exhausted'])

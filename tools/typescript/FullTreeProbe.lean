@@ -3117,7 +3117,7 @@ private def driverParameterCases : IO (Array Json) := do
     ("/*", 1010), ("... /*", 1010), ("x = /*", 1010)]
   let pending := [("this: T", 0, "type_query"), ("public this: T", 1433, "type_query"), ("@d this:", 1110, "type_query"),
     ("public x?: T = 1", 0, "type_query"), ("@a @d?.[x] y", 0, "optional_suffix"),
-    ("public x = f<T>()", 0, "type_argument"),
+    ("public x = f<T>()", 0, "type_query"),
     ("x = x => {}", 0, "block")]
   let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
   let mut cases := #[]
@@ -3992,14 +3992,16 @@ private def driverAngleCases : IO (Array Json) := do
 
 private def driverMemberCases : IO (Array Json) := do
   let common := ["+x", "π", "g . /*π*/ name!.x", "g.#x", "g\n!x", "super.x", "g[x]", "g[(x)]",
-    "g[yield]", "g`bad\\8`", "g`x${x}`", "g<T>", "g < x", "g <= x", "g()", "g?.x", "new C"]
+    "g[yield]", "g`bad\\8`", "g`x${x}`", "g<T>", "g < x", "g <= x", "g()", "g?.x", "new C",
+    "g<number>", "g /*🍐*/ <number, string,>`ok`", "g<number>+x", "new C<number>(x)"]
   let nested := ["g[yield, yield].x!", "g[yield yield yield yield]", "g`a${yield}${yield,yield}`.name",
     "new C(yield)", "g[" ++ deepOperand ++ "]"]
-  let calls := ["g().x", "g<T>(x)", "g?.[x]", "g?.(x)", "g?.<T>(x)", "g?.`s`",
+  let calls := ["g().x", "g<T>(x)", "g<number>(x)", "g<>()", "g?.[x]", "g?.(x)", "g?.<T>(x)", "g?.`s`",
     "g?.a!.b(x)[i]", "super(x)", "import('m')", "import.meta"]
   let args := ["g(yield).x![yield](...yield)", "g(yield,)", "g(yield, x)", "g(yield)?.x"]
-  let errors := [("/*", 1010), ("g /*", 1010), ("g.", 1003), ("g[]", 1011)]
-  let optional := [("g?.", 1003), ("g?.#x", 18030), ("g?. /*", 1010)]
+  let errors := [("/*", 1010), ("g /*", 1010), ("g.", 1003), ("g[]", 1011),
+    ("g<,>(x)", 1110), ("g /*π*/ <number>.x", 1477)]
+  let optional := [("g?.", 1003), ("g?.#x", 18030), ("g?. /*", 1010), ("g<number>?.x", 1477)]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
