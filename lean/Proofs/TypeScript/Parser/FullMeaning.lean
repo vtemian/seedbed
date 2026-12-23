@@ -364,6 +364,14 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t id).map fun body => .mk span .withStatement (.child condition (.child body .nil)) flags
     | .LabeledStatement label id => (resolve t label).bind fun ident =>
       (resolve t id).map fun body => .mk span .labeledStatement (.child ident (.child body .nil)) flags
+    | .WhileStatement test body =>
+      (resolve t test).bind fun e =>
+      (resolve t body).map fun stmt =>
+        .mk span .whileStatement (.child e (.child stmt .nil)) flags
+    | .DoStatement body test =>
+      (resolve t body).bind fun stmt =>
+      (resolve t test).map fun e =>
+        .mk span .doStatement (.child stmt (.child e .nil)) flags
     | .BreakStatement id => (resolveOptional t id).map fun child =>
       .mk span .breakStatement (.optional child .nil) flags
     | .ContinueStatement id => (resolveOptional t id).map fun child =>

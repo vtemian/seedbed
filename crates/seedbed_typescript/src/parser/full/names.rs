@@ -427,6 +427,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),
         #[rustfmt::skip]
         K::TemplateSpan(a, b) | K::TemplateLiteralTypeSpan(a, b)
+        | K::WhileStatement(a, b)
+        | K::DoStatement(a, b)
         | K::TypeAssertionExpression(a, b) | K::AsExpression(a, b)
         | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
         | K::WithStatement(a, b)

@@ -262,6 +262,8 @@ pub enum Kind {
     IfStatement(NodeId, NodeId, Option<NodeId>),
     WithStatement(NodeId, NodeId),
     LabeledStatement(NodeId, NodeId),
+    WhileStatement(NodeId, NodeId),
+    DoStatement(NodeId, NodeId),
     BreakStatement(Option<NodeId>),
     ContinueStatement(Option<NodeId>),
     DebuggerStatement,

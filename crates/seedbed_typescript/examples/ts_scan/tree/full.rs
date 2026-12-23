@@ -1768,6 +1768,16 @@ fn node_fields(
             let child = node_by_id(src, state, body)?;
             ("LabeledStatement", format!(r#"["label",{label}],["statement",{child}]"#))
         }
+        full::Kind::WhileStatement(test, body) => {
+            let expr = node_by_id(src, state, test)?;
+            let stmt = node_by_id(src, state, body)?;
+            ("WhileStatement", format!(r#"["expression",{expr}],["statement",{stmt}]"#))
+        }
+        full::Kind::DoStatement(body, test) => {
+            let expr = node_by_id(src, state, test)?;
+            let stmt = node_by_id(src, state, body)?;
+            ("DoStatement", format!(r#"["statement",{stmt}],["expression",{expr}]"#))
+        }
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
@@ -1942,6 +1952,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "if_statement" => NodeRule::IfStatement,
         "with_statement" => NodeRule::WithStatement,
         "labelled_statement" => NodeRule::LabelledStatement,
+        "while_statement" => NodeRule::WhileStatement,
+        "do_statement" => NodeRule::DoStatement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2271,6 +2283,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::IfStatement
                 | NodeRule::WithStatement
                 | NodeRule::LabelledStatement
+                | NodeRule::WhileStatement
+                | NodeRule::DoStatement
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter
