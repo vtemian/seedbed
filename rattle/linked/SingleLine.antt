@@ -23,18 +23,18 @@ from std.Path use subst, sym, ◌∙◌, ◌≡◌
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
-abbrev end_line : Act
+abbrev pub end_line : Act
 end_line s h =
     let c = state_code step_code in
     choose c s h.end semi (miss s)
         (choose c s h.end newline (accept h.end one h.value s) (miss s))
 
-abbrev Finish : Parser → NativeStep → Post
+abbrev pub Finish : Parser → NativeStep → Post
 Finish new r mid z =
     let line = Has mid.tokens z.end rt.Newline in
     (new ≡ mid) × (line → done r (z.end + 1) z.value) × (¬ line → r ≡ Ok None)
 
-finish : (new : Parser) (r : NativeStep) → Good end_line (Finish new r) new r
+pub finish : (new : Parser) (r : NativeStep) → Good end_line (Finish new r) new r
 finish new r mid s z same h =
     let c = state_code step_code in
     let eq = h.0 ∙ same in

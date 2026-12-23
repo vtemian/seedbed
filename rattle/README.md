@@ -1752,6 +1752,12 @@ token range, next position, arena append and allocation error.
 Paths through assignment, type aliases
 and expression statements still need separate proofs.
 
+`linked/StatementEntry.antt` carries all eleven keyword alternatives
+through `memo_dispatch`, `memoized`, `parse_simple_stmt` and the single
+statement line ending. Only a fresh call needs the keyword shortcut and
+the conditions of each keyword rule it reaches. A cache hit reuses the
+stored hit or miss. Errors preserve the parser state at the failure.
+
 `linked/PassNode.antt` follows the depth check in `parse_simple_stmt`.
 Depth zero needs no memo hypothesis. With depth left the comparison
 covers any cached result, or any position covered by the keyword shortcut

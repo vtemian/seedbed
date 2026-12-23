@@ -2030,15 +2030,47 @@ def compound_order(target):
           tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
-def simple_raw(target):
+def shortcut_cases(label):
     evidence = dict.fromkeys(("", "-in_err-found", "-in_err-found-2", "-in_err-found-3",
                               "-in-Some", "-in-Some-2", "-in-Some-3"),
                              "(grind only known.if-cannot_start_expression.is)")
-    evidence["-then-cannot_start_expression"] = "(λ _. known.keyword_statements.ensures.model)"
+    evidence["-then-cannot_start_expression"] = f"(λ _. known.keyword_statements.ensures.{label})"
+    return evidence
+
+
+def simple_raw(target):
+    evidence = shortcut_cases("model")
     paths(target, "parser/statement", "simple_stmt_raw", pattern_signature("simple_stmt_raw"),
           "SimpleKeyword", "Raw", "simple_keyword_model", tuple(key for key in evidence if key),
           ("source.now", "state.old", "state.new", "pos", "budget"), recursive=True, evidence=evidence,
           witnesses=("cannot_start_expression.result", "cannot_start_expression.ensures.model"))
+
+
+def statement_entry(target):
+    cases = shortcut_cases("action")
+    paths(target, "parser/statement", "simple_stmt_raw", pattern_signature("simple_stmt_raw"),
+          "StatementEntry", "Raw", "statement_shortcut", tuple(key for key in cases if key), MEMO_ARGS[:-1],
+          recursive=True, label="action", evidence=cases,
+          witnesses=("cannot_start_expression.result", "cannot_start_expression.ensures.model"))
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::SimpleStmt") != 1:
+        raise ValueError("unexpected simple statement dispatch")
+    child = dispatch_proof(arms, "SimpleStmt", "simple_stmt_raw", "action")
+    paths(target, "parser", "memo_dispatch", header, "StatementEntry", "Dispatch", "dispatch_statement",
+          (), MEMO_ARGS, recursive=True, label="action", evidence=f"({child})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "StatementEntry", "Lookup", "lookup_statement",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="action", evidence=memo_evidence("action"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    paths(target, "parser/statement", "parse_simple_stmt", pattern_signature("parse_simple_stmt"),
+          "StatementEntry", "Statement", "statement_model_entry", ("-in_err-budget",), MEMO_ARGS[:-1],
+          recursive=True, label="action", evidence=depth_evidence("memoized", "known.memoized.ensures.action refl"))
+    tail = dict.fromkeys(("-then-not-at", ""), "(grind default_tactic)")
+    calls = child_call("parse_simple_stmt", tail, "known.parse_simple_stmt-found.ensures.action")
+    signature = pattern_signature("simple_stmts_single").removeprefix("pub(super) ")
+    paths(target, "parser/statement", "simple_stmts_single", signature, "StatementEntry", "Single",
+          "statement_line", tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=calls)
 
 
 def simple_stmt(target):
@@ -4079,7 +4111,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
+               "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -4167,6 +4199,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     simple_raw(target)
     simple_stmt(target)
     simple_single(target)
+    statement_entry(target)
     simple_gathered(target)
     simple_batch(target)
     statement_batch(target)

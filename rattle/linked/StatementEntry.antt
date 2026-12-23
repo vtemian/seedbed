@@ -1,0 +1,81 @@
+from Prim.Native.Nat use ℕ
+from ml.Base.Data use Bool, true
+from ml.Proofs.Parser.SimpleStmt use simple_stmt_dispatch_eq
+from ml.Proofs.Parser.TotalB use parse-simple_stmt-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-simple_stmt, seedbed_python-parser-statement-simple_stmts_single as single
+from ml.SeedbedPython.FunsPart024 use simple_stmt_raw
+from ml.SeedbedPython.Types use Memoized-simple_stmt-con as key
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Outcome, apply_call
+from Rattle.seedbed_python.specs.ExpressionStart use Checked, skip
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.KeywordCases use Enabled as Keywords, Keywords as Cases
+from Rattle.seedbed_python.specs.SimpleKeyword use shortcut
+from Rattle.seedbed_python.specs.SingleLine use Finish, finish, end_line
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.ColdMemo use Saved
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Passed
+from RattleGenerated.Prelude use List, Ok, ◌⊎◌
+from std.Path use ◌≡◌, ◌∙◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev P : Domain
+P xs old i d = (skip old i d ≡ true) × Keywords xs old i d
+
+abbrev pub Raw : Evidence
+Raw = Claim word_code project.tree-NodeId simple_stmt_raw P
+
+pub statement_shortcut : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (b : Bool) →
+    Checked old i d b → (b ≡ true → Cases xs old new i d r) → Raw xs old new i d r
+statement_shortcut xs old new i d r b test next ready =
+    let yes = test.0 ∙ ready.0 in
+    shortcut xs old new i d r b test yes (next yes ready.1)
+
+abbrev pub Dispatch : memo.Contract
+Dispatch = memo.Dispatch key P
+
+pub dispatch_statement : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+    (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
+    Dispatch xs old new i d name r
+dispatch_statement = memo.dispatch key P simple_stmt_raw (λ j src s p b. simple_stmt_dispatch_eq src s p b j)
+
+abbrev pub Lookup : memo.Contract
+Lookup = memo.Lookup key P
+
+pub lookup_statement : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_statement = memo.lookup key P
+
+abbrev pub Enabled : Domain
+Enabled = memo.Enabled key P
+
+abbrev pub Statement : Evidence
+Statement = memo.Parse key P parse-simple_stmt
+
+pub statement_model_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (memo.entry key P).2 xs old new i d r → Statement xs old new i d r
+statement_model_entry = memo.parse key P parse-simple_stmt (λ j src s p b. parse-simple_stmt-eq_def src s p b j)
+
+abbrev pub Single : Evidence
+Single = Claim word_code project.tree-NodeId single Enabled
+
+pub statement_line : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((mid : Parser) × (v : NativeStep) × Statement xs old mid i d v × Outcome (Finish new r) mid new r v) →
+    Single xs old new i d r
+statement_line xs old new i d r h ready =
+    apply_call parse-simple_stmt end_line (Finish new r) xs old new i d r
+        (h.0, h.1, h.2 ready, h.3) (finish new r)

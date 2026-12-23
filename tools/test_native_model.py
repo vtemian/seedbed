@@ -1216,6 +1216,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.keyword_statements.ensures.model"), 1)
         self.assertNotIn("known.keyword_statements-2.ensures.model", proof)
 
+    def test_keyword_actions_reach_the_memoized_simple_statement_and_its_line_end(self):
+        for name in ("parser", "parser/statement"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.statement_entry(self.root)
+        for name in ("parser", "parser/statement"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.keyword_statements.ensures.action"), 1)
+        self.assertEqual(proof.count("known.if-cannot_start_expression.is"), 7)
+        self.assertEqual(proof.count("way.simple_stmt_raw.ensures.action"), 1)
+        self.assertEqual(proof.count("memo_dispatch-found.ensures.action"), 2)
+        self.assertIn("way.remember.ensures", proof)
+        self.assertIn("known.memoized.ensures.action refl", proof)
+        self.assertEqual(proof.count("known.parse_simple_stmt-found.ensures.action"), 4)
+
     def test_parse_simple_stmt_uses_both_memo_paths_only_after_descending(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
