@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::config::Config;
-use crate::role::{contains, depth, roots};
+use crate::role::{Role, contains, depth, roots};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Module {
@@ -40,6 +40,7 @@ impl Module {
 struct ModuleRoot {
     path: String,
     import_folder: String,
+    is_source: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -51,9 +52,10 @@ impl ModuleRoots {
     #[must_use]
     pub fn new(project: &Path, config: &Config) -> Self {
         let mut roots: Vec<ModuleRoot> = roots(config)
-            .map(|(root, _)| ModuleRoot {
+            .map(|(root, role)| ModuleRoot {
                 path: root.to_owned(),
                 import_folder: import_folder(project, root).to_owned(),
+                is_source: role == Role::Production,
             })
             .collect();
         roots.sort_by_key(|root| depth(&root.path));
@@ -62,7 +64,7 @@ impl ModuleRoots {
 
     #[must_use]
     pub fn module_of(&self, path: &str) -> Option<Module> {
-        let root = self.roots.iter().find(|root| contains(&root.path, path))?;
+        let root = self.naming_root(path)?;
         let inside = match root.import_folder.as_str() {
             "." => path,
             folder => path.strip_prefix(folder)?.strip_prefix('/')?,
@@ -82,6 +84,14 @@ impl ModuleRoots {
             name: name.replace('/', "."),
             is_package: package.is_some(),
         })
+    }
+
+    fn naming_root(&self, path: &str) -> Option<&ModuleRoot> {
+        let mut containing = self.roots.iter().filter(|root| contains(&root.path, path));
+        containing
+            .clone()
+            .rfind(|root| root.is_source)
+            .or_else(|| containing.next())
     }
 }
 

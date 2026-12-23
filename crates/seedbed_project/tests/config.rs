@@ -229,6 +229,30 @@ mod tests {
     }
 
     #[test]
+    fn an_exclude_pattern_with_a_dot_segment_or_a_backslash_is_refused() {
+        for pattern in [
+            ".",
+            "..",
+            "./",
+            "./.",
+            "../vendor",
+            "a/./gen",
+            "a/../gen",
+            "vendor/.",
+            "**/..",
+            "a\\gen",
+        ] {
+            assert_eq!(
+                refusal(&seedbed(&format!("exclude = ['{pattern}']\n"))),
+                format!(
+                    "pyproject.toml:3: `{pattern}` for `exclude` in [tool.seedbed] \
+                     is not a pattern that excludes files"
+                )
+            );
+        }
+    }
+
+    #[test]
     fn the_target_is_the_oldest_version_the_project_supports() {
         let version = |major, minor| Some(PythonVersion { major, minor });
         assert_eq!(target(">=3.14,<3.15"), version(3, 14));
@@ -255,6 +279,60 @@ mod tests {
                     "pyproject.toml:2: `{requires}` for `requires-python` in [project] \
                      is not a version specifier"
                 )
+            );
+        }
+    }
+    #[test]
+    fn text_after_a_version_is_refused() {
+        for requires in [
+            ">=3.12 <4",
+            ">=3.12;<4",
+            ">=3.12 || <4",
+            ">=3.12foo",
+            ">=3.1_2",
+            ">=3.12.",
+            ">=3.12rc.",
+            ">=3.12.*",
+            ">=3.12+local",
+            "==3.12.* <4",
+        ] {
+            assert_eq!(
+                refusal(&format!(
+                    "[project]\nrequires-python = \"{requires}\"\n{}",
+                    seedbed("")
+                )),
+                format!(
+                    "pyproject.toml:2: `{requires}` for `requires-python` in [project] \
+                     is not a version specifier"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn every_version_spelling_of_pep_440_is_read() {
+        for (requires, minor) in [
+            (">=3.12", 12),
+            (">=3.12.1", 12),
+            ("==3.14.*", 14),
+            ("~=3.12", 12),
+            ("~=3.12.0", 12),
+            (">=3.12,<4", 12),
+            (">=3.12, <4", 12),
+            (">= 3.12", 12),
+            (">=3.12,!=3.12.1", 12),
+            ("===3.12", 12),
+            (">=3.14rc1", 14),
+            (">=3.14.0b2", 14),
+            (">=3.14.0a1.post2.dev3", 14),
+            (">=3.14.0-1", 14),
+            (">=v3.14.0RC1", 14),
+            ("==3.14.0+local.1", 14),
+        ] {
+            assert_eq!(
+                target(requires),
+                Some(PythonVersion { major: 3, minor }),
+                "{requires}"
             );
         }
     }

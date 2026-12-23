@@ -125,6 +125,40 @@ mod tests {
     }
 
     #[test]
+    fn a_nested_source_root_is_an_import_root_of_its_own() {
+        let apps = roots_of(
+            "apps_layout",
+            "source = [\".\", \"assets/studio/tools\", \"typings\"]\n",
+        );
+        assert_eq!(
+            name(&apps, "assets/studio/tools/generators/sewing.py").as_deref(),
+            Some("generators.sewing")
+        );
+        assert_eq!(
+            name(&apps, "typings/allauth/x.pyi").as_deref(),
+            Some("allauth.x")
+        );
+        assert_eq!(
+            name(&apps, "apps/stories/models.py").as_deref(),
+            Some("apps.stories.models")
+        );
+        let backend = roots_of("backend_layout", "source = [\".\", \"src/backend\"]\n");
+        assert_eq!(
+            name(&backend, "src/backend/x.py").as_deref(),
+            Some("backend.x")
+        );
+    }
+
+    #[test]
+    fn a_source_root_names_the_files_of_a_root_around_it() {
+        let apps = roots_of("apps_layout", "source = [\"typings\"]\ntests = [\".\"]\n");
+        assert_eq!(
+            name(&apps, "typings/environ.pyi").as_deref(),
+            Some("environ")
+        );
+    }
+
+    #[test]
     fn a_file_root_is_a_module() {
         let roots = roots("apps_layout");
         assert_eq!(name(&roots, "manage.py").as_deref(), Some("manage"));

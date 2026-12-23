@@ -156,12 +156,31 @@ fn normalised(root: &str) -> Option<String> {
 
 fn exclude(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
     let patterns = seedbed.strings("exclude")?.unwrap_or_default();
-    match patterns.iter().find(|pattern| !excludes_something(pattern)) {
-        Some(pattern) => {
-            Err(seedbed.invalid("exclude", pattern, "is not a pattern that excludes files"))
-        }
-        None => Ok(patterns),
+    patterns
+        .iter()
+        .map(|pattern| {
+            exclude_pattern(pattern).ok_or_else(|| {
+                seedbed.invalid("exclude", pattern, "is not a pattern that excludes files")
+            })
+        })
+        .collect()
+}
+
+fn exclude_pattern(pattern: &str) -> Option<String> {
+    let mut rest = pattern;
+    while let Some(after) = rest.strip_prefix("./") {
+        rest = after.trim_start_matches('/');
     }
+    let dotted = rest.split('/').any(|part| part == "." || part == "..");
+    if rest.is_empty() || dotted || rest.contains('\\') {
+        return None;
+    }
+    let anchored = if rest == pattern {
+        pattern.to_owned()
+    } else {
+        format!("/{rest}")
+    };
+    excludes_something(&anchored).then_some(anchored)
 }
 
 fn owners(seedbed: &Table<'_>) -> Result<Owners, ProjectError> {

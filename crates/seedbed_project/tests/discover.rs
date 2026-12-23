@@ -90,6 +90,26 @@ mod tests {
     }
 
     #[test]
+    fn exclude_reads_a_leading_dot_slash_as_the_project_folder() {
+        let folder = project(
+            "exclude_dot_slash",
+            &[
+                ("vendor/x.py", ""),
+                ("a/vendor/x.py", ""),
+                ("a/gen/x.py", ""),
+                ("b/a/gen/x.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "source = [\".\"]\nexclude = [\"./vendor\", \"./a/gen\"]\n"
+            ),
+            ["a/vendor/x.py", "b/a/gen/x.py"]
+        );
+    }
+
+    #[test]
     fn gitignore_counts_without_a_git_folder_and_at_every_level() {
         let folder = project(
             "gitignore",
