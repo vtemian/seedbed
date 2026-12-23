@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.GenericTailAgreement 256 as tail-fields
 use Rattle.seedbed_typescript.specs.ConstraintAgreement 256 as constraint-fields
 use Rattle.seedbed_typescript.specs.SignatureRows 256 as param-rows
 use Rattle.seedbed_typescript.specs.ParameterAgreement 256 as param-fields
@@ -1229,3 +1230,21 @@ pub parser-expression-constraint_value-returns-clause-compiler :
 parser-expression-constraint_value-returns-clause-compiler known = λ _.
     let d = parser-expression-constraint_value-returns-clause-derivation known in
     constraint-fields.derive d.0 (links.supply (links.ConstraintValueCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-clause-compiler :
+    needs.parser-types-expression_constraint-returns-clause-compiler-goal
+parser-types-expression_constraint-returns-clause-compiler known = λ _.
+    let d = parser-types-expression_constraint-returns-clause-derivation known in
+    tail-fields.expression d.0 (links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-clause-compiler :
+    needs.parser-types-type_parameter_tail-returns-clause-compiler-goal
+parser-types-type_parameter_tail-returns-clause-compiler known =
+    let d = parser-types-type_parameter_tail-returns-clause-derivation known in
+    tail-fields.success d.0 (links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler :
+    needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler-goal
+parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler known =
+    let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
+    tail-fields.success d.0 (links.supply (links.GenericTailCalls d.0) d.1)
