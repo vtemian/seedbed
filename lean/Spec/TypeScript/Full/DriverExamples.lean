@@ -139,10 +139,12 @@ example : (match generatorAt .template_expression "`${yield}\\8`" 5,
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .template_literal_type "`${number}`" 12,
-    generatorAt .template_type_span "T}`" 12 with
-    | .hit n 11 tr, .fail (.pending .jsdoc_question_type) =>
-      n.kind == .templateLiteralType &&
-      tr.tokens.map Token.kind == [.templateHead, .kwNumber, .templateTail]
+    generatorAt .template_type_span "T}`" 16 with
+    | .hit n 11 tr, .hit span 3 right =>
+      n.kind == .templateLiteralType && span.kind == .templateLiteralTypeSpan &&
+      tr.tokens.map Token.kind == [.templateHead, .kwNumber, .templateTail] &&
+      right.tokens.map Token.kind == [.identifier, .templateTail] &&
+      right.marks.contains ⟨.primary_type, "reference", 0, 1⟩
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .array_element " ," 1, generatorAt .argument " ," 24 with
@@ -314,8 +316,9 @@ example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_functio
 
 example : (match generatorAt .arrow_function "<T,>(x)=>x" 28,
     generatorAt .generic_arrow_head "<T = U>" 16 with
-    | .hit n 10 tr, .fail (.pending .jsdoc_question_type) =>
+    | .hit n 10 tr, .hit _ 7 head =>
       n.kind == .arrowFunction &&
+        head.marks.contains ⟨.primary_type, "reference", 4, 6⟩ &&
         tr.marks.contains ⟨.generic_arrow_head, "parameters", 0, 4⟩ &&
         tr.marks.contains ⟨.type_parameters, "list", 0, 4⟩ &&
         tr.marks.contains ⟨.arrow_function, "generic", 0, 10⟩

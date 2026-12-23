@@ -3010,7 +3010,7 @@ private def driverNodeReply (src : Source) (answer : Initial.Reply Node)
 private def driverTypeOperatorCases : IO (Array Json) := do
   let ordinary := ["number", "keyof number", "unique symbol", "readonly string[]",
     "keyof /*π*/ readonly number[]", "infer T", "keyof infer T", "readonly number![]"].map
-      (·, 0, "") ++ [("keyof T", 0, "jsdoc_question_type"), ("keyof number[string]", 0, ""),
+      (·, 0, "") ++ [("keyof T", 0, ""), ("keyof number[string]", 0, ""),
         ("k\\u0065yof string", 1260, ""), ("keyof /*", 1010, ""), ("/*", 1010, "")]
   let probes := ["keyof /*π*/ >>=", "readonly |", "unique &", "keyof ,"].map (·, 0, "recover") ++
     [("unique symbol", 0, ""), ("readonly number[]", 0, "")]
@@ -3064,7 +3064,7 @@ private def driverImportTypeCases : IO (Array Json) := do
      (.import_type, base, "typeof import('m',{with:{type:'json'}}).F", ";", "", 0),
      (.import_type, base, "import('m', {assert:{'resolution-mode':'import',},})", ";", "", 0),
      (.import_type, base, "typeof value", ";", "miss", 0),
-     (.import_type, base, "import()", ";", "jsdoc_question_type", 1110),
+     (.import_type, base, "import()", ";", "", 1110),
      (.import_type, base, "type\\u006ff import('m')", ";", "", 1260),
      (.import_type, base, "import('m', {with:{type: /*π*/ }})", ";", "", 1109),
      (.import_type, base, "import('m', {with:{ /*🍐*/ 0:'json'}})", ";", "", 1478),
@@ -3120,12 +3120,12 @@ private def driverImportTypeCases : IO (Array Json) := do
 
 private def driverTypePredicateCases : IO (Array Json) := do
   let simple := ["x is number", "π /*x*/ is string", "this is boolean", "asserts is false",
-      "x is number | string", "x is typeof f"].map (·, "") ++ [("x is T", "jsdoc_question_type"), ("this", "miss"),
+      "x is number | string", "x is typeof f"].map (·, "") ++ [("x is T", ""), ("this", "miss"),
       ("x /*\n*/ is number", "miss"), ("x is /*", "lex"), ("x /*", "lex"),
       ("this \\u0069s string", "escape")]
   let assertion := ["asserts this", "asserts x", "asserts /*π*/ x is void",
       "asserts this is number", "asserts π\nis false"].map (·, "") ++
-    [("asserts x is T", "jsdoc_question_type"), ("asserts\nx", "look"), ("asserts /*", "look"),
+    [("asserts x is T", ""), ("asserts\nx", "look"), ("asserts /*", "look"),
       ("/*", "look"), ("asserts x /*", "lex"), ("asserts #x", "reject"), ("asserts if", "reserved"),
       ("ass\\u0065rts x", "escape")]
   let mut cases := #[]
@@ -3201,9 +3201,9 @@ private def driverParameterCases : IO (Array Json) := do
   let errors := [("...this", 1359), ("...#x", 18009), ("... /*🍐*/", 1003), ("public this", 1433),
     ("public #p", 18009), ("@d /*🍐*/", 1003), ("publ\\u0069c x", 1260), ("x = /*🍐*/", 1109),
     ("/*", 1010), ("... /*", 1010), ("x = /*", 1010)]
-  let pending := [("this: T", 0, "jsdoc_question_type"), ("public this: T", 1433, "jsdoc_question_type"), ("@d this:", 1110, "jsdoc_question_type"),
-    ("public x?: T = 1", 0, "jsdoc_question_type"), ("@a @d?.[x] y", 0, ""),
-    ("public x = f<T>()", 0, "jsdoc_question_type"),
+  let pending := [("this: T", 0, ""), ("public this: T", 1433, ""), ("@d this:", 1110, ""),
+    ("public x?: T = 1", 0, ""), ("@a @d?.[x] y", 0, ""),
+    ("public x = f<T>()", 0, ""),
     ("x = x => {}", 0, "block")]
   let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
   let mut cases := #[]
@@ -3571,7 +3571,7 @@ private def driverTypeParameterCases : IO (Array Json) := do
   let typed := ["T extends U", "T extends !x", "T = V",
     "T extends A<B> = C", "const in out T extends +1 = X"]
   let singles := valid.map (·, 0, "") ++ errors.map (fun (s, n) => (s, n, "")) ++
-    typed.map (·, 0, "jsdoc_question_type")
+    typed.map (·, 0, "")
   let lists := ["", "<>", "< /*🍐*/ >", "<T>", "<T,>", "<T,U,V>", "<await, yield>",
     "<in T, out U, in out V, const W>", "<out, in out, out out, out out T>", "<const const T>",
     "<const T,>", "<T, in U, out V,>", "<T extends +1>", "<out T>", "<const T>",
@@ -3579,8 +3579,8 @@ private def driverTypeParameterCases : IO (Array Json) := do
   let issues := [("<,>", 1139), ("<T,,U>", 1139), ("<in>", 1359), ("<const\nT>", 1359),
     ("<T U>", 1005), ("<static static T>", 1005), ("<\\u0069n T>", 1260), ("<T, /*", 1010)]
   let many := lists.map (·, 0, "") ++ issues.map (fun (s, n) => (s, n, "")) ++
-    [("<T, U extends F<X>,>", 0, "jsdoc_question_type"), ("<T, U = X>", 0, "jsdoc_question_type"),
-     ("<T=,U>", 1110, "jsdoc_question_type"), ("<T = number>", 0, "")]
+    [("<T, U extends F<X>,>", 0, ""), ("<T, U = X>", 0, ""),
+     ("<T=,U>", 1110, ""), ("<T = number>", 0, "")]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3590,9 +3590,9 @@ private def driverTypeParameterCases : IO (Array Json) := do
         ("asyncGenerator", root.enter (.functionBody .asyncGenerator),
           [("const T extends await x", 0, ""), ("in await", 1003, "")],
           [("<in T, const U extends await x,>", 0, ""), ("<yield>", 1139, ""),
-           ("<T extends F<await,yield> = await, U = yield>", 0, "jsdoc_question_type")]),
+           ("<T extends F<await,yield> = await, U = yield>", 0, "")]),
         ("typeProbe", root.enter .typeProbe, [("const T extends +1", 0, "")],
-          [("<in out T, const U,>", 0, ""), ("<T = X>", 0, "jsdoc_question_type")])] do
+          [("<in out T, const U,>", 0, ""), ("<T = X>", 0, "")])] do
       let nested := context == "asyncGenerator"
       for (rule, inputs) in [(Rule.type_parameter, one), (.type_parameters, group)] do
         let single := rule == .type_parameter
@@ -3707,8 +3707,7 @@ private def driverTypeEntryCases : IO (Array Json) := do
     "number extends infer U extends string ? 1 : 0",
     "number extends infer U extends (string extends boolean ? 1 : 0) ? 2 : 3",
     "infer U extends number ? 1 : 0", "infer U extends number", "infer U\nextends number"]
-  let references := "jsdoc_question_type"
-  let ordinary := (words ++ mixed).map (·, 0, "") ++ [("number.member", 0, references),
+  let ordinary := (words ++ mixed ++ ["number.member"]).map (·, 0, "") ++ [
     ("number extends string", 1005, ""), ("number extends string ? 1 /*π*/ 2", 1005, ""),
     ("number ext\\u0065nds string ? 1 : 2", 1260, ""), ("n\\u0075mber", 1260, ""),
     ("number extends /*", 1010, "")]
@@ -3754,24 +3753,24 @@ private def driverCallableCases : IO (Array Json) := do
   let functions := ["() => number", "(...args) => void", "(readonly x) => number",
     "(π?) => number", "([x,,y], {z})=>void"].map (·, 0, "hit") ++
     ["(this: T) => void", "(public readonly x: T) => T", "<T,>(x,)=>T",
-    "<T>(x:T)=>T", "<const T, U extends T>(x)=>U"].map (·, 0, "jsdoc_question_type") ++
+    "<T>(x:T)=>T", "<const T, U extends T>(x)=>U"].map (·, 0, "hit") ++
     ["number", "(x)"].map (·, 0, "miss") ++ ["(public x)", "(/*", "(x) /*"].map (·, 0, "decline") ++
     [("(x) => x is number", 0, "hit"), ("()", 1005, ""), ("<T>", 1005, ""),
      ("<T>(x)", 1005, ""), ("(x = )=>T", 1109, ""), ("/*", 1010, "")]
-  let functionProbes := ["([x])=>T", "({x})=>T", "(readonly x)=>T"].map (·, 0, "jsdoc_question_type") ++
+  let functionProbes := ["([x])=>T", "({x})=>T", "(readonly x)=>T"].map (·, 0, "hit") ++
     ["([x=])=>T", "({x=})=>T", "([x, {y=}])=>T"].map (·, 0, "missingName") ++
     ["(public ...x)=>T", "(public x)", "(x) /*"].map (·, 0, "decline") ++
     ["()", "() =>", "<T>", "([x]) =>", "({x}) =>", "(readonly x) =>"].map (·, 0, "recover") ++
-    [("<T,>(x,)=>", 0, "split"), ("(x) => x is T", 0, "jsdoc_question_type")]
+    [("<T,>(x,)=>", 0, "split"), ("(x) => x is T", 0, "hit")]
   let constructors := [("new () => void", 0, "hit")] ++
     ["abstract new<T>(x:T)=>T", "new (public ...xs) => T",
-    "new <T,>([x]) => T"].map (·, 0, "jsdoc_question_type") ++ ["abstract", "() => number"].map (·, 0, "miss") ++
+    "new <T,>([x]) => T"].map (·, 0, "hit") ++ ["abstract", "() => number"].map (·, 0, "miss") ++
     ["abstract /*", "\\u0061bstract X", "public new"].map (·, 0, "decline") ++
     ["n\\u0065w () => T", "abstract n\\u0065w() => T", "abstr\\u{61}ct new() => T"].map (·, 1260, "") ++
     [("abstract\nnew (x) => x is string", 0, "hit"), ("new (x)", 1005, ""),
      ("new <T>", 1005, ""), ("new Foo", 1005, ""), ("new /*", 1010, ""), ("/*", 1010, "")]
   let constructorProbes := ["new=>", "new () =>", "abstract new<T>()"].map (·, 0, "recover") ++
-    [("new <T>", 0, "split"), ("new (x)=>T", 0, "jsdoc_question_type"), ("new (x)=>x is T", 0, "jsdoc_question_type")]
+    [("new <T>", 0, "split"), ("new (x)=>T", 0, "hit"), ("new (x)=>x is T", 0, "hit")]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3802,7 +3801,7 @@ private def driverTypeReferenceCases : IO (Array Json) := do
   let ordinary := ["F", "A.B.class", "number.member", "n\\u0075mber.\\u0069f", "A.< >",
       "A.π /*x*/ . /*y*/ <number>", "F<boolean, string,>", "F<number[] | string>",
       "A.B< (number), false >"].map (·, 0, "") ++
-    [("F<T>", 0, "jsdoc_question_type"), ("A.<T>", 0, "jsdoc_question_type"), ("F\n<number>", 0, "line"),
+    [("F<T>", 0, ""), ("A.<T>", 0, ""), ("F\n<number>", 0, "line"),
       ("(number)", 0, "miss"), ("F.#x", 1003, ""), ("F.(", 1003, ""), ("F<if>", 1005, ""),
       ("F<number", 1005, ""), ("F<,>", 1110, ""), ("F. /*", 1010, "")]
   let probes := [("F.", 0, "dot"), ("F< , number>", 0, "hole"), ("F<number", 0, "close"),
@@ -3831,7 +3830,7 @@ private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
       "typeof A /*🍐*/ . B /*π*/ <boolean>", "typeof g<typeof x, typeof Y.Z>"].map (·, 0, "") ++
-    [("typeof f<T>", 0, "jsdoc_question_type"), ("typeof f\n<number>", 0, "line"),
+    [("typeof f<T>", 0, ""), ("typeof f\n<number>", 0, "line"),
       ("typeof f << T", 0, "shift"), ("typeof import('m').X", 0, "miss"),
       ("number", 0, "miss"), ("typeof .X", 1003, "early"), ("typeof [1]", 1003, "early"),
       ("type\\u006ff A.B", 1260, "early"), ("typeof /*", 1010, "early"),
@@ -3857,15 +3856,12 @@ private def driverTypeQueryCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
-private def tupleNameTarget := "jsdoc_question_type"
-
 private def driverTupleElementCases : IO (Array Json) := do
-  let common := ["number?", "number | string?", "(number | string)?", "[true?, false]"].map
-      (·, 0, "") ++ [("T?", 0, tupleNameTarget)]
-  let rest := [("...string[]", 0, ""), ("... /*π*/ T[]", 0, tupleNameTarget)]
+  let common := ["number?", "number | string?", "(number | string)?", "[true?, false]", "T?"].map
+    (·, 0, "")
+  let rest := [("...string[]", 0, ""), ("... /*π*/ T[]", 0, "")]
   let labels := ["π /*a*/ ? : number", "name: string?", "...rest: boolean[]",
-      "label: ...number[]", "\\u{70}: string"].map (·, 0, "") ++
-    [("...rest: T[]", 0, tupleNameTarget)]
+      "label: ...number[]", "\\u{70}: string", "...rest: T[]"].map (·, 0, "")
   let labelHoles := [("x?:", 0, "hole"), ("...args:", 0, "hole")]
   let dots := [("...", 0, "hole")]
   let entries := [
@@ -3902,15 +3898,13 @@ private def driverTupleElementCases : IO (Array Json) := do
   return cases
 
 private def driverPrimaryTypeCases : IO (Array Json) := do
-  let groups := ["(T)", "((T))", "(A | B)", "( /*π*/ () => T )"].map (·, 0, "jsdoc_question_type") ++
-    [("(T", 1005, "jsdoc_question_type"), ("(/*", 1010, ""), ("(number)", 0, "")]
+  let groups := ["(T)", "((T))", "(A | B)", "( /*π*/ () => T )"].map (·, 0, "") ++
+    [("(T", 1005, ""), ("(/*", 1010, ""), ("(number)", 0, "")]
   let tuples := ["[]", "[ /*π*/ ]", "[-1n]", "[number, boolean?, ...string[]]",
-      "[π?: number, ...rest: string[],]"].map (·, 0, "") ++
-    ["[T]", "[(T)]", "[x?: T, ...rest: U[],]"].map (·, 0, tupleNameTarget) ++
-    [("[ /*π*/ ,T]", 1110, ""), ("[T,,U]", 1110, tupleNameTarget),
+      "[π?: number, ...rest: string[],]", "[T]", "[(T)]", "[x?: T, ...rest: U[],]"].map (·, 0, "") ++
+    [("[ /*π*/ ,T]", 1110, ""), ("[T,,U]", 1110, ""),
      ("[number,,string]", 1110, ""), ("[/*", 1010, "")]
-  let tupleProbes := ["[ , ]", "[ , /*π*/ , ]", "[ , ,"].map (·, 0, "") ++
-    [("[ , T]", 0, tupleNameTarget), ("[ , number]", 0, "")]
+  let tupleProbes := ["[ , ]", "[ , /*π*/ , ]", "[ , ,", "[ , T]", "[ , number]"].map (·, 0, "")
   let mapped := ["{ [K in T] }", "{ readonly [K in keyof T]?: T[K] }",
     "{ +readonly [π in T]-?: U }", "{ - /*π*/ readonly [K in T as K]+?: V }"].map
       (·, 0, "mapped_type_parameter") ++
@@ -3924,19 +3918,20 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
     ["this", "this is number", "asserts x", "asserts this is string"].map (·, 0, "") ++
     ["typeof f", "typeof f<number>", "typeof A.B<string>"].map (·, 0, "") ++
     ["typeof import('m').X", "import('m').X", "*"].map (·, 0, "") ++
-    ["this is T", "T", "number.member", "asserts x is T"].map
-      (·, 0, "jsdoc_question_type") ++
-    [("`a${T}b`", 0, "jsdoc_question_type"), ("n\\u0075mber", 1260, "")]
+    ["this is T", "T", "number.member", "asserts x is T",
+      "F<number>", "A.<T>", "A.B.π", "F<G<T>>", "?number", "!keyof<number>", "function"].map
+      (·, 0, "") ++
+    [("`a${T}b`", 0, ""), ("n\\u0075mber", 1260, "")]
   let lexical := [("/*", 1010, "")]
   let look := ["/*", "{ /*", "{+ /*", "{ readonly [ /*", "{ [K /*"].map (·, 0, "look")
   let entries := [
-    (Rule.parenthesized_type, groups ++ lexical ++ [("[]", 0, "miss")], [("(T)", 0, "jsdoc_question_type")]),
+    (Rule.parenthesized_type, groups ++ lexical ++ [("[]", 0, "miss")], [("(T)", 0, "")]),
     (.tuple_type, tuples ++ lexical ++ [("{}", 0, "miss")], tupleProbes),
     (.mapped_type, mapped ++ look ++ [("{}", 0, "miss"), ("{ readonly [k: string]: T }", 0, "miss")],
       [("{ +readonly [π in T]-?: U }", 0, "mapped_type_parameter")]),
     (.type_literal, objects ++ lexical ++ [("[]", 0, "miss")], [("{}", 0, "type_member_list")]),
     (.primary_type, atoms ++ groups ++ tuples ++ mapped ++ objects ++ lexical,
-      tupleProbes ++ [("n\\u0075mber", 0, ""), ("number.member", 0, "jsdoc_question_type")])]
+      tupleProbes ++ [("n\\u0075mber", 0, ""), ("number.member", 0, "")])]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3976,8 +3971,8 @@ private def driverTypeSeriesCases : IO (Array Json) := do
         else ["& []", "keyof number & readonly string[]"]
       let ordinary := (["number", op ++ " number", head ++ " string",
           op ++ " true " ++ op ++ " /*π*/ false " ++ op ++ " void"] ++ mixed).map (·, 0, "") ++
-        [(head ++ " T", 0, "jsdoc_question_type"), (head ++ " (T)", 0, "jsdoc_question_type"),
-         (head ++ " [T]", 0, tupleNameTarget), (head ++ " [number?]", 0, ""),
+        [(head ++ " T", 0, ""), (head ++ " (T)", 0, ""),
+         (head ++ " [T]", 0, ""), (head ++ " [number?]", 0, ""),
          (head ++ " /*π*/ () => string", fnCode, ""),
          (op ++ " new () => boolean", fnCode + 1, ""), ("/*", 1010, ""),
          (head ++ " /*", 1010, ""), (op ++ " /*", 1010, "")]
@@ -4012,7 +4007,7 @@ private def driverParameterListCases : IO (Array Json) := do
   let errors := [("(,x)", 1138), ("(x, /*π*/ ,)", 1138), ("(x y)", 1005), ("(if)", 1390),
     ("(x, ...#p)", 18009), ("(x, ...)", 1003), ("(x, public this)", 1433), ("(x = )", 1109),
     ("/*", 1010), ("(x, /*", 1010)]
-  let pending := [("(x, y?: T, z)", 0, "jsdoc_question_type"), ("(x, @d?.[y] z)", 0, ""),
+  let pending := [("(x, y?: T, z)", 0, ""), ("(x, @d?.[y] z)", 0, ""),
     ("(x, y = z => {})", 0, "block")]
   let stalled := ["void", "null", "typeof", "new", "true", "false", "import", "|", "&",
     "'s'", "12", "34n", "*", "!", "`a`", "`a${", "<"]

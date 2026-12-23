@@ -4534,7 +4534,7 @@ for (const row of driverImportTypes) {
   const early = target === 'earlyMiss' || target === 'early'
   assert.deepEqual(shallow, early ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  const pending = target === 'block' || target === 'jsdoc_question_type'
+  const pending = target === 'block'
   compareDriverResult(file, row, rule, context, pending && { pending: target })
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
@@ -6225,10 +6225,9 @@ function probeReference(file, { name, pos, text, target }) {
 for (const row of driverTypeReferences) {
   const { name, text, context, code, pos, target, shallow, full } = row
   const file = parse(name, text)
-  const pending = target === 'jsdoc_question_type'
   assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, 'type_reference_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, 'type_reference', context, pending && { pending: target })
+  compareDriverResult(file, row, 'type_reference', context)
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.marks, full.trace], [[], []], text)
@@ -6277,7 +6276,7 @@ for (const row of driverTypeQueries) {
   const early = target === 'miss' || target === 'early'
   assert.deepEqual(shallow, early ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, 'type_query_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, 'type_query', context, target === 'jsdoc_question_type' && { pending: target })
+  compareDriverResult(file, row, 'type_query', context)
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.marks, full.trace], [[], []], text)
