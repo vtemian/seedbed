@@ -21,6 +21,7 @@ from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
 use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.UnionAgreement cap as unions
+use Rattle.seedbed_typescript.specs.TypeOperandAgreement cap as atoms
 
 pub data Shape : View → Type 0 where
     simple : {v : View} → unions.Or v → Shape v
@@ -35,6 +36,23 @@ type (simple d) = unions.type d
 type (function _) = row (grind)
 type (constructor _) = row (grind)
 type (branch _ _ _ _ _) = row (grind)
+
+pub nullable : {v kids : View} {i j : ℕ} → Shape v → v ≡ add nil 315 i j kids → One ts.TypeNode kids
+nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.atom {kids = v} _ _ h)))) eq =
+    let same : kids ≡ v = grind only (eq) in
+    rw same (h (grind only (eq)))
+nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.doc {kids = v} d _)))) eq =
+    let same : kids ≡ v = grind only (eq) in
+    rw same (atoms.type d)
+nullable (simple (unions.bare (unions.bare (atoms.parameter _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.operator _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.array _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.indexed _ _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.wrapped _ _ _))) eq = absurd (grind only (eq))
+nullable (simple (unions.wrapped _ _ _)) eq = absurd (grind only (eq))
+nullable (function _) eq = absurd (grind only (eq))
+nullable (constructor _) eq = absurd (grind only (eq))
+nullable (branch _ _ _ _ _) eq = absurd (grind only (eq))
 
 abbrev pub Body : Parser → Parser → Type 0
 Body a b = Grows [] a.nodes → (v : View) × Shape v × Output a b v
