@@ -2218,6 +2218,41 @@ def yield_expressions(target):
               MEMO_ARGS[:-1], recursive=True, label="emission", evidence=expression_depth(facts))
 
 
+def statement_suffixes(target):
+    def pair(child):
+        tails = {
+            "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, known.end-state)",
+            "": """inr (known.in_ok-found-2.field-0, known.in_ok-found-2.is,
+                (known.match-found-2.value-field-0, known.match-found-2.value-field-1),
+                elim known.match-found-2.branch [
+                  | inl way ↦ grind default_tactic
+                  | inr way ↦ grind default_tactic
+                ], known.finish.ensures.model)""",
+        }
+        finish = {key: f"""(known.borrow-{child}.new, known.{child}-found.result,
+            known.{child}-found.ensures.edge, {term})""" for key, term in tails.items()}
+        first = "(λ ready. known.parse_expression-found.ensures.expr ready.0 ready.1)"
+        call = child_call("parse_expression", finish, first)
+        return {"-then-not-at": "(inr (grind default_tactic))"} | {
+            key: f"(inl (grind default_tactic, {term}))" for key, term in call.items()}
+
+    def retry(tail):
+        return choice_evidence("raise_with_exception", tail, "known.raise_with_exception-found.ensures.suffix")
+
+    cases = retry("inl (grind default_tactic, known.finish.ensures.model)")
+    cases["-then-not-at"] = retry("inr (grind default_tactic)")[""]
+    for name, result, proof, facts in (
+        ("raise_with_exception", "Exception", "raise_with_model", pair("raise_cause")),
+        ("parse_raise_stmt", "Raise", "raise_stmt_model", native_choices.descending(cases)),
+        ("parse_assert_stmt", "Assert", "assert_stmt_model", native_choices.descending(pair("assert_message"))),
+    ):
+        header = pattern_signature(name)
+        if name == "raise_with_exception":
+            header = header.removeprefix("pub(super) ")
+        paths(target, "parser/statement", name, header, "StatementSuffix", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="suffix", evidence=facts)
+
+
 def expression_lists(target):
     tail = {"-then-not-at": "inr (grind default_tactic)"}
     for path, variant, ids, finish in (
@@ -3910,7 +3945,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -4085,6 +4120,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     star_lists(target)
     optional_nodes(target)
     yield_expressions(target)
+    statement_suffixes(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)

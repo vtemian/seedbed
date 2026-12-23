@@ -55,7 +55,7 @@ mod _ (k : Kind) where
       Finish mid new (k.1 a.0) i a.1 r
 
   pub complete : (mid new : Parser) (i j : ℕ) (r : NativeStep) (p q : Count) →
-      i ≡ count p → j + 1 ≡ count q → (v : Match) (s : model.Parser) →
+      i ≡ count p → j ≡ count q → (v : Match) (s : model.Parser) →
       mid ≡ project.parser-Parser s → Done mid new i j r (hit v) → Agrees match_code hit (resume p q v s) r new
   unfolding Finish
   complete mid new i j r p q pos start v s same h =
@@ -74,7 +74,7 @@ mod _ (k : Kind) where
     abbrev Call : Evidence
     Call xs old new i d r = (mid : Parser) × (v : NativeStep) × Exact f xs old mid (i + 1) d v ×
         (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
-            ((m : Option Hit) × (v ≡ Ok m) × Done mid new i i r m))
+            ((m : Option Hit) × (v ≡ Ok m) × Done mid new i (i + 1) r m))
 
     abbrev Branch : Evidence
     Branch xs old new i d r = Need xs old i d →
@@ -85,14 +85,14 @@ mod _ (k : Kind) where
     run xs old new i d r h ready src s p b bytes same pos budget =
         scan old new i (project.token-TokenKind t) r (Call xs old new i d r) (h ready) s p t
             (λ q. attempt match_code match_code (resume p q) (f src s q b)) same pos refl (λ a q start.
-              let tail = Done a.0 new i i r in
+              let tail = Done a.0 new i (i + 1) r in
               let pass = Passed tail r new a.0 in
               let ok : pass a.1 = elim a.3 [
                 | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
                 | inr found ↦ subst pass (sym found.1) found.2
               ] in
               chain match_code match_code (resume p q) hit hit a.0 new r tail (f src s q b) a.1
-                  (a.2 src s q b bytes same start budget) ok (complete a.0 new i i r p q pos start))
+                  (a.2 src s q b bytes same start budget) ok (complete a.0 new i (i + 1) r p q pos start))
 
     abbrev pub prefix : Plan word_code project.tree-NodeId
     prefix = (raw, Need, Branch, run)

@@ -967,6 +967,11 @@ class heads, group patterns and parenthesized assignment and
 deletion targets. Patterns still require the child depth bound
 and the two target rules still require the memo condition.
 
+`linked/StatementSuffix.antt` follows a required first expression
+with an optional assertion message or exception cause. A missing
+suffix leaves the end at the first expression. An error in either
+child propagates. Only a miss can retry the bare `raise` alternative.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the

@@ -364,6 +364,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.parse_star_expressions.ensures.stars f", proof)
         self.assertIn("known.parse_named_expression.ensures.named", proof)
 
+    def test_assert_and_raise_suffixes_only_follow_successful_expressions(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.statement_suffixes(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for child in ("raise_cause", "assert_message"):
+            self.assertEqual(proof.count(f"known.{child}-found.ensures.edge"), 2)
+        self.assertEqual(proof.count("known.raise_with_exception-found.ensures.suffix"), 4)
+        self.assertEqual(proof.count("known.match-found-2.branch"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 3)
+        self.assertIn("parse_raise_stmt-returns-then-not-at-clause-suffix", proof)
+
     def test_expression_lists_retry_after_tuple_misses_before_bare_expression(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
