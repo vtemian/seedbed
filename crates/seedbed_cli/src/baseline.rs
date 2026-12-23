@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Write as _};
+use std::path::{Path, PathBuf};
 use std::process;
 
 use seedbed_rules::{Check, Diagnostic, Report, Rule};
@@ -13,6 +13,7 @@ mod json;
 
 const FOLDER: &str = "seedbed";
 const FILE: &str = "baseline.json";
+const ATTEMPTS: u32 = 8;
 
 type Counts = BTreeMap<String, u64>;
 
@@ -157,8 +158,43 @@ fn failure(reason: &str) -> Failure {
     Failure(format!("{FOLDER}/{FILE}: {reason}"))
 }
 
+fn is_link(path: &Path) -> Result<bool, Failure> {
+    match fs::symlink_metadata(path) {
+        Ok(found) => Ok(found.is_symlink()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(failure(&error.to_string())),
+    }
+}
+
+fn is_outside(root: &Path, folder: &Path) -> Result<bool, Failure> {
+    let root = fs::canonicalize(root).map_err(|error| failure(&error.to_string()))?;
+    match fs::canonicalize(folder) {
+        Ok(folder) => Ok(!folder.starts_with(root)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(failure(&error.to_string())),
+    }
+}
+
+fn contained_folder(root: &Path) -> Result<PathBuf, Failure> {
+    let folder = root.join(FOLDER);
+    if is_link(&folder)? {
+        return Err(failure(
+            "the seedbed folder is a symbolic link, which seedbed does not follow",
+        ));
+    }
+    if is_outside(root, &folder)? {
+        return Err(failure("the seedbed folder is outside the project"));
+    }
+    if is_link(&folder.join(FILE))? {
+        return Err(failure(
+            "it is a symbolic link, which seedbed does not follow",
+        ));
+    }
+    Ok(folder)
+}
+
 pub(crate) fn read(root: &Path, rules: &[&Rule]) -> Result<Baseline, Failure> {
-    let text = match fs::read_to_string(root.join(FOLDER).join(FILE)) {
+    let text = match fs::read_to_string(contained_folder(root)?.join(FILE)) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Baseline::default()),
         Err(error) => return Err(failure(&error.to_string())),
@@ -178,20 +214,49 @@ pub(crate) fn read(root: &Path, rules: &[&Rule]) -> Result<Baseline, Failure> {
     }
 }
 
-pub(crate) fn write(root: &Path, baseline: &Baseline) -> Result<(), Failure> {
-    let folder = root.join(FOLDER);
-    let partial = folder.join(format!("{FILE}.{}.tmp", process::id()));
-    let text = json::written(&baseline.rules);
-    let written = fs::create_dir_all(&folder)
-        .and_then(|()| fs::write(&partial, text))
-        .and_then(|()| fs::rename(&partial, folder.join(FILE)));
-    written.map_err(|error| {
-        let left = fs::remove_file(&partial).err();
-        match left {
-            Some(left) if left.kind() != ErrorKind::NotFound => {
-                failure(&format!("{error}; {}: {left}", partial.display()))
-            }
-            Some(_) | None => failure(&error.to_string()),
+fn temporary_name(attempt: u32) -> String {
+    let process = process::id();
+    match attempt {
+        0 => format!("{FILE}.{process}.tmp"),
+        later => format!("{FILE}.{process}.{later}.tmp"),
+    }
+}
+
+fn create_temporary(folder: &Path) -> io::Result<(PathBuf, File)> {
+    for attempt in 0..ATTEMPTS {
+        let path = folder.join(temporary_name(attempt));
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
         }
-    })
+    }
+    Err(io::Error::new(
+        ErrorKind::AlreadyExists,
+        format!("all {ATTEMPTS} names for a temporary file are taken"),
+    ))
+}
+
+fn replace(mut file: File, partial: &Path, target: &Path, text: &str) -> io::Result<()> {
+    file.write_all(text.as_bytes())?;
+    drop(file);
+    fs::rename(partial, target)
+}
+
+fn discarded(partial: &Path, error: &io::Error) -> Failure {
+    match fs::remove_file(partial) {
+        Err(left) if left.kind() != ErrorKind::NotFound => {
+            failure(&format!("{error}; {}: {left}", partial.display()))
+        }
+        Err(_) | Ok(()) => failure(&error.to_string()),
+    }
+}
+
+pub(crate) fn write(root: &Path, baseline: &Baseline) -> Result<(), Failure> {
+    let folder = contained_folder(root)?;
+    let text = json::written(&baseline.rules);
+    let (partial, file) = fs::create_dir_all(&folder)
+        .and_then(|()| create_temporary(&folder))
+        .map_err(|error| failure(&error.to_string()))?;
+    replace(file, &partial, &folder.join(FILE), &text).map_err(|error| discarded(&partial, &error))
 }
