@@ -270,54 +270,14 @@ fn retry(q: Request, next: Next) -> Step {
     Step::Call(Rule::Node(target), q, frame)
 }
 
-fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
-    if request.depth == 0 {
-        return failed(ParseError::Exhausted);
-    }
-    let inner = Request {
-        depth: request.depth - 1,
-        ..request
-    };
+fn enter_secondary(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    inner: Request,
+    rule: Rule,
+) -> Step {
     match rule {
-        Rule::Node(NodeRule::Multiplicative) => binary::start(state, inner, Level::Multiplicative),
-        Rule::Node(NodeRule::Additive) => binary::start(state, inner, Level::Additive),
-        Rule::Node(NodeRule::Shift) => binary::start(state, inner, Level::Shift),
-        Rule::Node(NodeRule::Equality) => binary::start(state, inner, Level::Equality),
-        Rule::Node(NodeRule::BitwiseAnd) => binary::start(state, inner, Level::BitwiseAnd),
-        Rule::Node(NodeRule::BitwiseXor) => binary::start(state, inner, Level::BitwiseXor),
-        Rule::Node(NodeRule::BitwiseOr) => binary::start(state, inner, Level::BitwiseOr),
-        Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
-        Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
-        Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
-        Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
-        Rule::Node(NodeRule::SpreadElement) => {
-            array::spread(src, state, inner, array::SpreadForm::Element)
-        }
-        Rule::Node(NodeRule::Property) => {
-            array::spread(src, state, inner, array::SpreadForm::Property)
-        }
-        Rule::Node(NodeRule::Argument) => array::argument(inner),
-        Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
-        Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
-        Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
-        Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
-        Rule::Delimited(DelimitedRule::TypeArguments) => {
-            angle::start(src, state.mode, inner, angle::Site::Type)
-        }
-        Rule::Delimited(DelimitedRule::TypeArgumentsInExpression) => {
-            angle::start(src, state.mode, inner, angle::Site::Expression)
-        }
-        Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
-        Rule::Node(NodeRule::ObjectLiteral) => {
-            array::literal(src, state, inner, array::Form::Object)
-        }
-        Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
-        Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
-        Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
-        Rule::Node(NodeRule::BindingProperty) => binding_property::start(state, inner),
-        Rule::Node(NodeRule::PropertyName) => key::property_name(src, state, inner),
-        Rule::Node(NodeRule::ComputedName) => key::computed_name(src, state, inner),
-        Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
             Rule::Node(NodeRule::BindingIdentifier),
             inner,
@@ -374,6 +334,63 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         | Rule::Access(_)
         | Rule::Chain(_)
         | Rule::Terminator(_) => Step::Done(parse_rule(src, state, request, rule)),
+    }
+}
+
+fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
+    if request.depth == 0 {
+        return failed(ParseError::Exhausted);
+    }
+    let inner = Request {
+        depth: request.depth - 1,
+        ..request
+    };
+    match rule {
+        Rule::Node(NodeRule::Multiplicative) => binary::start(state, inner, Level::Multiplicative),
+        Rule::Node(NodeRule::Additive) => binary::start(state, inner, Level::Additive),
+        Rule::Node(NodeRule::Shift) => binary::start(state, inner, Level::Shift),
+        Rule::Node(NodeRule::Equality) => binary::start(state, inner, Level::Equality),
+        Rule::Node(NodeRule::BitwiseAnd) => binary::start(state, inner, Level::BitwiseAnd),
+        Rule::Node(NodeRule::BitwiseXor) => binary::start(state, inner, Level::BitwiseXor),
+        Rule::Node(NodeRule::BitwiseOr) => binary::start(state, inner, Level::BitwiseOr),
+        Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
+        Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
+        Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
+        Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
+        Rule::Node(NodeRule::SpreadElement) => {
+            array::spread(src, state, inner, array::SpreadForm::Element)
+        }
+        Rule::Node(NodeRule::Property) => {
+            array::spread(src, state, inner, array::SpreadForm::Property)
+        }
+        Rule::Node(NodeRule::Argument) => array::argument(inner),
+        Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
+        Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
+        Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
+        Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
+        Rule::Delimited(DelimitedRule::TypeArguments) => {
+            angle::start(src, state.mode, inner, angle::Site::Type)
+        }
+        Rule::Delimited(DelimitedRule::TypeArgumentsInExpression) => {
+            angle::start(src, state.mode, inner, angle::Site::Expression)
+        }
+        Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
+        Rule::Node(NodeRule::ObjectLiteral) => {
+            array::literal(src, state, inner, array::Form::Object)
+        }
+        Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
+        Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
+        Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
+        Rule::Node(NodeRule::BindingProperty) => binding_property::start(state, inner),
+        Rule::Node(NodeRule::PropertyName) => key::property_name(src, state, inner),
+        Rule::Node(NodeRule::ComputedName) => key::computed_name(src, state, inner),
+        Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
+        Rule::Node(_)
+        | Rule::Items(_)
+        | Rule::Delimited(_)
+        | Rule::Access(_)
+        | Rule::Chain(_)
+        | Rule::Terminator(_) => enter_secondary(src, state, request, inner, rule),
     }
 }
 
