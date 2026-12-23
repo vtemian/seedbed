@@ -157,29 +157,32 @@ mod tests {
 
     #[test]
     fn only_a_same_line_single_angle_attaches_to_a_type_query() {
-        for mode in [Mode::Ts, Mode::Tsx] {
-            for (text, name, stop, count) in [
-                (" typeof if", 10, 10, None),
-                (" typeof #x", 10, 10, None),
-                (" typeof A.π<number,>", 12, 21, Some(1)),
-                (" typeof A.<number>", 9, 18, Some(1)),
-                (" typeof F<>", 9, 11, Some(0)),
-                (" typeof F\n<number>", 9, 9, None),
-                (" typeof F << T", 9, 9, None),
-            ] {
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(n)) =
-                    probe_incremental(text.as_bytes(), &mut s, request(64, false), QUERY)
-                else {
-                    panic!("expected a query in {text}")
-                };
-                assert_eq!((n.span.start, n.span.stop), (1, stop), "{text}");
-                let Kind::TypeQuery(id, ref args) = s.node(n.id).unwrap().kind else {
-                    panic!("expected a type query")
-                };
-                assert_eq!(s.node(id).unwrap().span.stop, name);
-                assert_eq!(args.as_ref().map(|a| a.values.len()), count);
-            }
+        check_query_spans(Mode::Ts);
+        check_query_spans(Mode::Tsx);
+    }
+
+    fn check_query_spans(mode: Mode) {
+        for (text, name, stop, count) in [
+            (" typeof if", 10, 10, None),
+            (" typeof #x", 10, 10, None),
+            (" typeof A.π<number,>", 12, 21, Some(1)),
+            (" typeof A.<number>", 9, 18, Some(1)),
+            (" typeof F<>", 9, 11, Some(0)),
+            (" typeof F\n<number>", 9, 9, None),
+            (" typeof F << T", 9, 9, None),
+        ] {
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(64, false), QUERY)
+            else {
+                panic!("expected a query in {text}")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, stop), "{text}");
+            let Kind::TypeQuery(id, ref args) = s.node(n.id).unwrap().kind else {
+                panic!("expected a type query")
+            };
+            assert_eq!(s.node(id).unwrap().span.stop, name);
+            assert_eq!(args.as_ref().map(|a| a.values.len()), count);
         }
     }
 

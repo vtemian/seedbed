@@ -101,41 +101,52 @@ mod tests {
 
     #[test]
     fn qualification_and_type_dots_have_different_name_spans() {
-        for mode in [Mode::Ts, Mode::Tsx] {
-            for (text, name, stop, count, trailing) in [
-                (" A", 2, 2, None, false),
-                (" A\n<never>", 2, 2, None, false),
-                (" A.< >", 2, 6, Some(0), false),
-                (" A.\n<number>", 2, 3, None, false),
-                (" A.class<number,>", 8, 17, Some(1), true),
-                (" A.π.<number,string>>=", 5, 21, Some(2), false),
-            ] {
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(n)) =
-                    probe_incremental(text.as_bytes(), &mut s, request(64, false), REFERENCE)
-                else {
-                    panic!("expected a type reference in {text}")
-                };
-                assert_eq!((n.span.start, n.span.stop), (1, stop), "{text}");
-                let node = s.node(n.id).unwrap();
-                assert!(!node.context.allow_conditional_type);
-                let Kind::TypeReference(key, ref args) = node.kind else {
-                    panic!("expected a reference")
-                };
-                let key = s.node(key).unwrap();
-                assert_eq!(key.span.stop, name);
-                assert_eq!(matches!(key.kind, Kind::QualifiedName { .. }), name > 2);
-                assert_eq!(args.as_ref().map(|a| a.values.len()), count);
-                if let Some(args) = args {
-                    assert_eq!(args.trailing_comma, trailing);
-                    let end = s.log.token(s.log.checkpoint() - 1).unwrap();
-                    assert!(matches!(end.kind, TokenKind::Greater));
-                    assert!(matches!(end.goal, Goal::TypeDelimiter));
-                    assert!(args.span.stop <= end.span.start);
-                    assert_eq!(end.span.stop, stop);
-                }
+        check_reference_spans(Mode::Ts);
+        check_reference_spans(Mode::Tsx);
+    }
+
+    fn check_reference_spans(mode: Mode) {
+        for (text, name, stop, count, trailing) in [
+            (" A", 2, 2, None, false),
+            (" A\n<never>", 2, 2, None, false),
+            (" A.< >", 2, 6, Some(0), false),
+            (" A.\n<number>", 2, 3, None, false),
+            (" A.class<number,>", 8, 17, Some(1), true),
+            (" A.π.<number,string>>=", 5, 21, Some(2), false),
+        ] {
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(64, false), REFERENCE)
+            else {
+                panic!("expected a type reference in {text}")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, stop), "{text}");
+            let node = s.node(n.id).unwrap();
+            assert!(!node.context.allow_conditional_type);
+            let Kind::TypeReference(key, ref args) = node.kind else {
+                panic!("expected a reference")
+            };
+            let key = s.node(key).unwrap();
+            assert_eq!(key.span.stop, name);
+            assert_eq!(matches!(key.kind, Kind::QualifiedName { .. }), name > 2);
+            assert_eq!(args.as_ref().map(|a| a.values.len()), count);
+            if let Some(args) = args {
+                assert_eq!(args.trailing_comma, trailing);
+                let end = s.log.token(s.log.checkpoint() - 1).unwrap();
+                assert!(matches!(end.kind, TokenKind::Greater));
+                assert!(matches!(end.goal, Goal::TypeDelimiter));
+                assert!(args.span.stop <= end.span.start);
+                assert_eq!(end.span.stop, stop);
             }
         }
+    }
+
+    fn assert_missing_right(s: &Parser, key: crate::full::NodeId) {
+        let Kind::QualifiedName { right, .. } = s.node(key).unwrap().kind else {
+            panic!("expected a qualified name")
+        };
+        let span = s.node(right).unwrap().span;
+        assert_eq!((span.start, span.stop), (2, 2));
     }
 
     #[test]
@@ -157,11 +168,7 @@ mod tests {
             };
             if src == "A. ;" {
                 assert_eq!(n.span.stop, 2);
-                let Kind::QualifiedName { right, .. } = s.node(key).unwrap().kind else {
-                    panic!("expected a qualified name")
-                };
-                let span = s.node(right).unwrap().span;
-                assert_eq!((span.start, span.stop), (2, 2));
+                assert_missing_right(&s, key);
             } else if src == "A<,>" {
                 let list = args.as_ref().unwrap();
                 assert!(list.trailing_comma);

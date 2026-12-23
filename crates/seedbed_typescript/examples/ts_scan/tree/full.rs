@@ -625,7 +625,7 @@ fn named_type_fields(
     src: &[u8],
     state: &full::Parser,
     name: full::NodeId,
-    args: &Option<full::Items>,
+    args: Option<&full::Items>,
     query: bool,
 ) -> io::Result<(&'static str, String)> {
     let (kind, key) = if query {
@@ -1144,8 +1144,8 @@ fn node_fields(
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
-        full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs, false)?,
-        full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs, true)?,
+        full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
+        full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
         full::Kind::TypePredicate { modifier, subject, ty } => {
             let kw = optional_node(src, state, modifier)?;
             let name = node_by_id(src, state, subject)?;
