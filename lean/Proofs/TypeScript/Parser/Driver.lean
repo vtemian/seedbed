@@ -33,6 +33,7 @@ import Proofs.TypeScript.Parser.DriverAnnotation
 import Proofs.TypeScript.Parser.DriverThisParameter
 import Proofs.TypeScript.Parser.DriverGroupsStart
 import Proofs.TypeScript.Parser.DriverPredicate
+import Proofs.TypeScript.Parser.DriverImportType
 import Proofs.TypeScript.Parser.DriverTypePredicate
 import Proofs.TypeScript.Parser.DriverReturns
 import Proofs.TypeScript.Parser.DriverPropertyName
@@ -176,6 +177,13 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .type_or_predicate => do
     let next ← predicate.start src s q
     ok (next, s)
+  | .attribute_entry => attribute_entry.start src s q
+  | .import_attributes => import_attributes.start src s q
+  | .import_type_attributes => import_options.start src s q
+  | .import_type_body => import_body.start src s q
+  | .import_type => do
+    let k ← import_type.start q
+    ok (k, s)
   | .type_predicate => type_predicate.simple src s q
   | .asserts_predicate => type_predicate.assertion src s q
   | .signature_return => returns.signature src s q
@@ -350,6 +358,15 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact this_parameter.start_spec src s q ctx hm hc h h32 ih
   · rw [beginRule]
     apply WP.spec_bind (predicate.start_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact attribute_entry.start_spec src s q ctx hm hc h h32 ih
+  · exact import_attributes.start_spec src s q ctx hm hc h h32 ih
+  · exact import_options.start_spec src s q ctx hm hc h ih
+  · exact import_body.start_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (import_type.start_spec src s q ctx hm hc h h32 ih)
     intro next result
     rw [WP.spec_ok]
     exact result
