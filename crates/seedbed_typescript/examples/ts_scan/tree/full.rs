@@ -113,6 +113,87 @@ fn namespace_fields(
     Ok((kind, format!(r#"["name",{value}]"#)))
 }
 
+fn numeric_fields(src: &[u8], span: Span) -> io::Result<String> {
+    let raw = spelling(src, span)?;
+    let bits = numeric_flags(src, span)?;
+    Ok(format!(r#"["text",{raw}],["numericLiteralFlags",{bits}]"#))
+}
+
+fn string_fields(src: &[u8], span: Span, expected: bool) -> io::Result<String> {
+    let raw = spelling(src, span)?;
+    let (units, extended) = string_units(src, span)?;
+    if extended != expected {
+        return Err(io::Error::other("mismatched string escape flag"));
+    }
+    Ok(format!(
+        r#"["text",[{raw},[{units}]]],["singleQuote",null],["hasExtendedUnicodeEscape",{extended}]"#
+    ))
+}
+
+fn template_fields(src: &[u8], span: Span) -> io::Result<String> {
+    let Ok(Some(lit)) = crate::scan_no_substitution_template(src, span.start, true) else {
+        return Err(io::Error::other("invalid template literal"));
+    };
+    if lit.span.start != span.start || lit.span.stop != span.stop {
+        return Err(io::Error::other("mismatched template literal span"));
+    }
+    let units = crate::template_value(src, &lit)?.join(",");
+    let raw = spelling(src, span)?;
+    let body = spelling(
+        src,
+        Span {
+            start: span.start + 1,
+            stop: span.stop - 1,
+        },
+    )?;
+    let e = lit.flags.escapes;
+    let bits = u16::from(e.braced) * 8
+        + u16::from(e.fixed) * 1024
+        + u16::from(lit.flags.issue.is_some()) * 2048
+        + u16::from(e.hex) * 4096;
+    let extended = if e.braced { "true" } else { "null" };
+    Ok(format!(
+        r#"["text",[{raw},[{units}]]],["rawText",{body}],["templateFlags",{bits}],["hasExtendedUnicodeEscape",{extended}]"#
+    ))
+}
+
+fn prefix_fields(
+    src: &[u8],
+    state: &full::Parser,
+    operator: TokenKind,
+    operand: full::NodeId,
+) -> io::Result<String> {
+    let child = state.node(operand).ok_or(io::ErrorKind::InvalidData)?;
+    if !matches!(operator, TokenKind::Minus)
+        || !matches!(
+            child.kind,
+            full::Kind::NumericLiteral | full::Kind::BigIntLiteral
+        )
+    {
+        return Err(io::Error::other("invalid negative literal type"));
+    }
+    let op = crate::name(operator);
+    let value = node_json(src, state, child)?;
+    Ok(format!(r#"["operator","{op}"],["operand",{value}]"#))
+}
+
+fn meta_fields(
+    src: &[u8],
+    state: &full::Parser,
+    keyword: TokenKind,
+    name: full::NodeId,
+) -> io::Result<String> {
+    let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
+    if !matches!(child.kind, full::Kind::Identifier)
+        || !matches!(keyword, TokenKind::KwNew | TokenKind::KwImport)
+    {
+        return Err(io::Error::other("invalid meta-property"));
+    }
+    let key = crate::name(keyword);
+    let value = node_json(src, state, child)?;
+    Ok(format!(r#"["keywordToken","{key}"],["name",{value}]"#))
+}
+
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -142,14 +223,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::PlusToken => ("PlusToken", String::new()),
         full::Kind::MinusToken => ("MinusToken", String::new()),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
-        full::Kind::NumericLiteral => {
-            let raw = spelling(src, node.span)?;
-            let bits = numeric_flags(src, node.span)?;
-            (
-                "NumericLiteral",
-                format!(r#"["text",{raw}],["numericLiteralFlags",{bits}]"#),
-            )
-        }
+        full::Kind::NumericLiteral => ("NumericLiteral", numeric_fields(src, node.span)?),
         full::Kind::BigIntLiteral => {
             if !matches!(scan_bigint(src, start), Ok(Some(n)) if n.stop == stop) {
                 return Err(io::Error::other("invalid BigInt literal span"));
@@ -159,18 +233,28 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         }
         full::Kind::StringLiteral {
             extended_unicode_escape,
-        } => {
-            let raw = spelling(src, node.span)?;
-            let (units, extended) = string_units(src, node.span)?;
-            if extended != extended_unicode_escape {
-                return Err(io::Error::other("mismatched string escape flag"));
-            }
-            (
-                "StringLiteral",
-                format!(
-                    r#"["text",[{raw},[{units}]]],["singleQuote",null],["hasExtendedUnicodeEscape",{extended}]"#
-                ),
-            )
+        } => (
+            "StringLiteral",
+            string_fields(src, node.span, extended_unicode_escape)?,
+        ),
+        full::Kind::NoSubstitutionTemplateLiteral => (
+            "NoSubstitutionTemplateLiteral",
+            template_fields(src, node.span)?,
+        ),
+        full::Kind::PrefixUnaryExpression { operator, operand } => (
+            "PrefixUnaryExpression",
+            prefix_fields(src, state, operator, operand)?,
+        ),
+        full::Kind::LiteralType(id) => {
+            let value = parsed_json(
+                src,
+                state,
+                &full::Parsed {
+                    id,
+                    span: node.span,
+                },
+            )?;
+            ("LiteralType", format!(r#"["literal",{value}]"#))
         }
         full::Kind::RegularExpressionLiteral => {
             let raw = spelling(src, node.span)?;
@@ -194,18 +278,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             )
         }
         full::Kind::MetaProperty { keyword, name } => {
-            let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
-            if !matches!(child.kind, full::Kind::Identifier)
-                || !matches!(keyword, TokenKind::KwNew | TokenKind::KwImport)
-            {
-                return Err(io::Error::other("invalid meta-property"));
-            }
-            let key = crate::name(keyword);
-            let value = node_json(src, state, child)?;
-            (
-                "MetaProperty",
-                format!(r#"["keywordToken","{key}"],["name",{value}]"#),
-            )
+            ("MetaProperty", meta_fields(src, state, keyword, name)?)
         }
     };
     Ok(format!(
@@ -251,6 +324,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "keyword_type" => (NodeRule::KeywordType, 1),
         "super_keyword" => (NodeRule::SuperKeyword, 1),
         "literal" => (NodeRule::Literal, 1),
+        "literal_type" => (NodeRule::LiteralType, 1),
         "empty_statement" => (NodeRule::EmptyStatement, 1),
         "semicolon_element" => (NodeRule::SemicolonElement, 1),
         "rest_binding" => (NodeRule::RestBinding, 1),
