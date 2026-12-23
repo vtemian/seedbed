@@ -1,7 +1,7 @@
 use std::io;
 
 use seedbed_typescript::full::Kind::{
-    ArrayBindingPattern, NamedExports, NamedImports, ObjectBindingPattern,
+    ArrayBindingPattern, BinaryExpression, NamedExports, NamedImports, ObjectBindingPattern,
 };
 use seedbed_typescript::{
     ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
@@ -437,6 +437,20 @@ fn computed_fields(
     Ok(("ComputedPropertyName", format!(r#"["expression",{value}]"#)))
 }
 
+fn binary_fields(
+    src: &[u8],
+    state: &full::Parser,
+    left: full::NodeId,
+    operator: full::NodeId,
+    right: full::NodeId,
+) -> io::Result<(&'static str, String)> {
+    let left = node_by_id(src, state, left)?;
+    let op = node_by_id(src, state, operator)?;
+    let right = node_by_id(src, state, right)?;
+    let fields = format!(r#"["left",{left}],["operatorToken",{op}],["right",{right}]"#);
+    Ok(("BinaryExpression", fields))
+}
+
 fn binding_fields(src: &[u8], state: &full::Parser, kind: &full::Kind) -> io::Result<String> {
     let full::Kind::BindingElement {
         dot_dot_dot_token,
@@ -500,6 +514,7 @@ fn node_fields(
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
+        BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
         full::Kind::ComputedPropertyName(id) => computed_fields(src, state, id)?,
         full::Kind::BindingElement { .. } => {

@@ -147,6 +147,7 @@ pub enum Kind {
     ContinueStatement(Option<NodeId>),
     DebuggerStatement,
     YieldExpression(Option<NodeId>, Option<NodeId>),
+    BinaryExpression(NodeId, NodeId, NodeId),
     SemicolonClassElement,
     OmittedExpression,
     ArrayBindingPattern(Items),
