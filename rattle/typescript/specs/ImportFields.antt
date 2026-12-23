@@ -20,12 +20,14 @@ from Rattle.seedbed_typescript.specs.SourceGrowth true use source
 use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
 use Rattle.seedbed_typescript.specs.SourceFields cap as sources
 use Rattle.seedbed_typescript.specs.EntityFields as entities
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout, external-module-reference
 use Rattle.seedbed_typescript.specs.SpecifierFields as names
+from Rattle.seedbed_typescript.specs.Fields use agree
 
 pub data Reference (s : List ℕ) : ℕ → View → Type 0 where
-    path : {i j : ℕ} {v : View} → entities.Shape s i j v → Reference s j v
+    path : {i j : ℕ} {v : View} → entities.Shape s i j v → entities.Name v → Reference s j v
     external : {start i stop end : ℕ} {v : View} → sources.Specifier s i stop v →
-        Reference s end (add nil 284 start end v)
+        Layout 284 v → Reference s end (add nil 284 start end v)
 
 abbrev pub AliasName : View → Type 0
 AliasName v = (i j : ℕ) × v ≡ add nil 80 i j nil
@@ -47,7 +49,9 @@ rename {a} {b} (local-name {p} d _ name) _ cur ordinary =
     let id = alias-name a d.0 d.1 ordinary in
     let move = alias-start a p d in
     let v = entities.derive name (advance a p cur move) in
-    (join id.0 v.0, renamed id.1 (path {i = p.token.start} (rw ((move.1 cur.0).3) v.1)),
+    let shape = entities.named name in
+    let eq = agree p b {x = v.0} {y = shape.0} v.2 shape.2 in
+    (join id.0 v.0, renamed id.1 (path {i = p.token.start} (rw ((move.1 cur.0).3) v.1) (rw eq shape.1)),
      merge a p b (before a d.0 p id.2 d.2.1) v.2)
 rename {a} {b} (loaded {p} {x} {y} {z} d h spec right end) calls cur ordinary =
     let id = alias-name a d.0 d.1 ordinary in
@@ -59,7 +63,8 @@ rename {a} {b} (loaded {p} {x} {y} {z} d h spec right end) calls cur ordinary =
     let out = finish p z b 284 inner end in
     let same : a.source.now ≡ x.source.now = grind only ((move.1 cur.0).3, h.1.1.1.1, h.2.1.1) in
     (join id.0 (add nil 284 p.token.start b.end v.0),
-     renamed id.1 (external {i = x.token.start} {stop = y.end} (rw same v.1)),
+     renamed id.1 (external {i = x.token.start} {stop = y.end} (rw same v.1)
+         (external-module-reference (sources.one v.1))),
      merge a p b (before a d.0 p id.2 d.2.1) out)
 
 abbrev pub Shape : List ℕ → ℕ → ℕ → View → Type 0

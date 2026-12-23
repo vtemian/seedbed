@@ -13,24 +13,20 @@ use Rattle.seedbed_typescript.specs.ImportFields cap as imports
 use Rattle.seedbed_typescript.specs.ExportFields cap as exports
 use Rattle.seedbed_typescript.specs.SourceFields cap as sources
 
-specifier : {s : List ℕ} {i j : ℕ} {v : View} → sources.Specifier s i j v → One ts.Expression v
-specifier (inl h) = rw h (row (grind))
-specifier (inr d) = expressions.expression d
-
 source : {s : List ℕ} {i j : ℕ} {v : View} → sources.Shape s i j v →
     (name attrs : View) × One ts.Expression name × Optional schema.ImportAttributes attrs × v ≡ join name attrs
 unfolding join
-source (sources.simple {v = v} d) = (v, nil, specifier d, inl refl, refl)
+source (sources.simple {v = v} d) = (v, nil, sources.one d, inl refl, refl)
 source (sources.options {first = first} {end = end} {v} {rows} d _ _ _) =
-    (v, add nil 301 first end rows, specifier d, inr (row refl), refl)
+    (v, add nil 301 first end rows, sources.one d, inr (row refl), refl)
 
 path : {s : List ℕ} {i j : ℕ} {v : View} → entities.Path s i j v → One schema.ModuleReference v
 path entities.first = row (grind)
 path (entities.dot _ _ _) = row (grind)
 
 reference : {s : List ℕ} {j : ℕ} {v : View} → imports.Reference s j v → One schema.ModuleReference v
-reference (imports.path d) = path d.1
-reference (imports.external _) = row (grind)
+reference (imports.path d _) = path d.1
+reference (imports.external _ _) = row (grind)
 
 clause : {v : View} → clauses.Optional v → Optional schema.ImportClause v
 clause (inl h) = inl h

@@ -18,6 +18,8 @@ use Rattle.seedbed_typescript.specs.SourceGrowth true as growth
 from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix as start-rows
 from Rattle.seedbed_typescript.specs.CompilerFields use One, ImportAttributes
 from native.List use take-length
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 
 abbrev Key : ℕ → Type 0
 Key k = (k ≡ 11) ⊎ (k ≡ 80)
@@ -73,6 +75,10 @@ prefix {a} {more} {b} (append {p} {q} {x} pre d lt) calls cur =
 
 abbrev pub Specifier : List ℕ → ℕ → ℕ → View → Type 0
 Specifier s start stop v = (v ≡ add nil 11 start stop nil) ⊎ expressions.Shape s start stop v
+
+pub one : {s : List ℕ} {i j : ℕ} {v : View} → Specifier s i j v → One ts.Expression v
+one {i = i} {j} (inl h) = (i, j, (11, nil, grind, h))
+one (inr d) = roots.expression d
 
 pub specifier : (a b : Parser) → ModuleSpecifier a b (Ok tt) →
     ((g : Goal) → Need (SourceExpression a b (Ok tt)) g → Run g) → Ready a →
