@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, length, inl, inr, refl, ◌+�
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tokens use Continuation, Back, Previous, Significant
-from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Reset, Skip, Emit, advance, close, mark
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Reset, Skip, Emit, advance, emitted, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
 from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.RawDriver use look
@@ -45,7 +45,7 @@ skip p =
 pub emit : (k : ℕ) (p : Parser) → (q : Parser) × Emit k p q × ((b : Parser) → Emit k p b → q ≡ b)
 emit k p =
     let next-token = following p.source.now p.token in
-    let q = close (mark p) k (advance p next-token.0 next-token.1) in
+    let q = close (mark p) k (emitted k p next-token.0 next-token.1) in
     let d : Emit k p q = ((next-token.2, next-token.3), refl) in
     (q, d, λ _ other. movement.emit {a = p} d other)
 

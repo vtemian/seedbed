@@ -388,6 +388,11 @@ pub parser-statement-required_statement-returns-then-restricted-clause-derivatio
 parser-statement-required_statement-returns-then-restricted-clause-derivation known =
     links.project (parser-statement-required_statement-returns-then-restricted-clause-run known)
 
+pub parser-statement-parse_statement-returns-then-misplaced-clause-run :
+    needs.parser-statement-parse_statement-returns-then-misplaced-clause-run-goal
+parser-statement-parse_statement-returns-then-misplaced-clause-run known =
+    λ room. inl (inl (inl (grind, grind, grind), grind))
+
 pub parser-statement-parse_statement-returns-clause-run :
     needs.parser-statement-parse_statement-returns-clause-run-goal
 parser-statement-parse_statement-returns-clause-run known =
@@ -413,7 +418,9 @@ parser-statement-parse_statement-returns-clause-run known =
       | inr (inr (inr (inr (inr (inr (inr (inl flow))))))) ↦
           inl (inl (grind only (h, flow, with_elements), grind only (h, flow)))
       | inr (inr (inr (inr (inr (inr (inr (inr (inl jump)))))))) ↦
-          inl (inl (grind only (h, jump, with_elements), grind only (h, jump)))
+          let kind : rules.JumpKind (enter known.args.p.old).token.kind = grind only (h, jump) in
+          inl (inl (inr (grind only (h.0, h.1), grind only (kind), λ semi. absurd (grind only (semi, kind))),
+              grind only (h, jump)))
       | inr (inr (inr (inr (inr (inr (inr (inr (inr (inl variables))))))))) ↦
           links.chosen-list (grind only (h, variables, with_elements))
               (variables.borrow-parse_variables.new, variables.borrow-semi.new, grind, grind, grind)

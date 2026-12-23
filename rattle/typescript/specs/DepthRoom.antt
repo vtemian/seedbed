@@ -79,6 +79,10 @@ pub skip : (p q : Parser) → State p → Skip p q → State q
 skip p q cur d =
     ((cursor.skip p q d cur.0).0, (following d.0.1, rw d.1 (pending p q.token q.line cur.1)))
 
+pub emitted : {k : ℕ} (p q : Parser) → Fresh p → Emit k p q → Fresh q
+emitted p q cur d =
+    let old = pending p q.token q.line cur in
+    (following d.0.1, λ e eq. grind only (d.1, eq, old e, cur.1 e))
+
 pub emit : {k : ℕ} (p q : Parser) → State p → Emit k p q → State q
-emit p q cur d =
-    ((cursor.emit {a = p} {b = q} d cur.0).0, (following d.0.1, rw d.1 (pending p q.token q.line cur.1)))
+emit p q cur d = ((cursor.emit {a = p} {b = q} d cur.0).0, emitted p q cur.1 d)

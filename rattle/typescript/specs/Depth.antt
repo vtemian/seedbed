@@ -61,7 +61,7 @@ pub advance : {a b : Parser} {i n : ℕ} →
 advance at-a skipped =
     let token = following at-a.0 (first at-a.2) skipped.0.1 in
     let tail = rest at-a.2 in
-    ((token, grind only (at-a.0.3, at-a.1, skipped.1), grind only (tail, skipped.1)), grind only (skipped.1))
+    ((token, grind only (at-a.0.0, at-a.0.3, at-a.1, skipped.1), grind only (tail, skipped.1)), grind only (skipped.1))
 
 abbrev pub Exhaustion : ℕ → Parser → Step → Type 0
 Exhaustion offset b r = r ≡ Err record { code = 2321; offset = offset } × b.error ≡ None × b.depth ≡ 256

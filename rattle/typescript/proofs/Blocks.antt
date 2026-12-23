@@ -173,6 +173,12 @@ pub parser-statement-parse_block-returns-in_err-progress-clause-agreement :
 parser-statement-parse_block-returns-in_err-progress-clause-agreement known =
     blockRuns.agrees (parser-statement-parse_block-returns-in_err-progress-clause-run known)
 
+pub parser-parse-returns-clause-verdict :
+    needs.parser-parse-returns-clause-verdict-goal
+parser-parse-returns-clause-verdict known =
+    verdict.reading {tsx = known.args.tsx} {p = known.reparse-p.result.0} {r = known.reparse-p.result.1}
+        known.reparse-p.ensures.run known.reparse-p.ensures.finished known.report.ensures.output
+
 pub parser-parse-returns-clause-exact :
     needs.parser-parse-returns-clause-exact-goal
 parser-parse-returns-clause-exact known =

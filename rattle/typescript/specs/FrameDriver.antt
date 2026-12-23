@@ -3,7 +3,7 @@ from native.List use get_or-append
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_typescript.types use parser-Parser as Parser,
     parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Step, Root, advance, mark, close, enter, Skip, Emit, Reset,
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, advance, emitted, mark, close, enter, Skip, Emit, Reset,
     frame-bound, frame-compose
 from Rattle.seedbed_typescript.specs.Budget use Frame
 from Rattle.seedbed_typescript.specs.Replay use Clear
@@ -23,6 +23,10 @@ same _ _ = (refl, refl, grind, (λ _. refl, grind, grind), λ _ _ _. refl, refl,
 
 pub bump : (cap : ℕ) (p : Parser) (t : Token) (line : Bool) → Frame cap p (advance p t line)
 bump _ p _ _ =
+    (refl, refl, grind, (λ old. grind only (old), grind, grind), λ _ _ _. refl, refl, refl, refl)
+
+emission : (cap k : ℕ) (p : Parser) (t : Token) (line : Bool) → Frame cap p (emitted k p t line)
+emission _ _ p _ _ =
     (refl, refl, grind, (λ old. grind only (old), grind, grind), λ _ _ _. refl, refl, refl, refl)
 
 pub append : (cap : ℕ) (m : Mark) (k : ℕ) (p : Parser) →
@@ -54,10 +58,10 @@ skip cap a b cur d =
 pub emit : (cap k : ℕ) (a b : Parser) → State a → Emit k a b →
     Done cap a b (Ok tt) × Root (mark a) k b × length a.nodes < length b.nodes
 emit cap k a b cur d =
-    let p = advance a b.token b.line in
+    let p = emitted k a b.token b.line in
     let row = append cap (mark a) k p in
     let frame = frame-compose {cap = cap} {a = a} {b = p} {c = close (mark a) k p}
-        (bump cap a b.token b.line) row.0 in
+        (emission cap k a b.token b.line) row.0 in
     ((rw d.1 frame, (room.emit a b cur d).1, tt, λ _. (grind only (d.1), cursor.emit {a = a} {b = b} d)),
         rw d.1 row.1, rw d.1 row.2)
 
@@ -91,11 +95,11 @@ pub revised : (cap k : ℕ) (a b : Parser) (t : Token) →
     a.end ≤ t.end × t.end ≤ length a.source.now → Done cap a b (Ok tt)
 revised cap k a b t fresh d range =
     let p = record a { token = t } in
-    let q = advance p b.token b.line in
+    let q = emitted k p b.token b.line in
     let row = append cap (mark p) k q in
     let frame = frame-compose {cap = cap} {a = p} {b = q} {c = close (mark p) k q}
-        (bump cap p b.token b.line) row.0 in
-    (rw d.1 frame, (room.following d.0.1, rw d.1 (room.pending p b.token b.line fresh)),
+        (emission cap k p b.token b.line) row.0 in
+    (rw d.1 frame, room.emitted p b fresh d,
         tt, λ _. (grind only (d.1), rw d.1 (cursor.revised a b t d.0 (λ _. range))))
 
 pub reset : (cap : ℕ) (a b : Parser) (i : ℕ) → Fresh a → Reset a i b →

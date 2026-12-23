@@ -185,7 +185,7 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
 }
 
 #[total]
-fn plain_name(s: &[u8], start: usize, end: usize) -> bool
+pub(super) fn plain_name(s: &[u8], start: usize, end: usize) -> bool
     ensures { (result ≡ true) ↔ jsx.Plain s.now start end }
 {
     let mut i = start;

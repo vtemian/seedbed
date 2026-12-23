@@ -1,8 +1,25 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, length, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
-from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Diagnostic as Diagnostic
+from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, Some, None, length, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Diagnostic as Diagnostic, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Tree use File as Valid
-from Rattle.seedbed_typescript.specs.File use Output, Parse, Complete, Refusal, Checked, Verdict
+from Rattle.seedbed_typescript.specs.File use Output, Parse, Complete, Refusal, Checked, Verdict, Scheduled, Finished, Report, Reading, Pending
 from Rattle.seedbed_typescript.specs.FileProof use exact, checked-exact
+
+pub reading : {s : List ℕ} {tsx : Bool} {p : Parser} {r : Step} {out : Output} →
+    Scheduled s tsx p r → Finished s p r → Report p r out → Reading s tsx out
+reading {p = p} {r = Ok _} {out = Ok ns} (a, init, file) done d =
+    let same : ns ≡ p.nodes = grind only (d) in
+    let finished = done.1 refl in
+    (a, p, init, file, grind only (d), same, rw same finished.0, rw same finished.1, finished.2)
+reading {r = Err _} {out = Ok _} _ _ d = absurd (grind only (d))
+reading {p = p} {r = Ok _} {out = Err _} (a, init, file) done d =
+    (a, p, init, done.0, inl (Ok tt, file, grind only (d)))
+reading {p = p} {r = Err e} {out = Err f} (a, init, file) done d =
+    let cases : (Pending p (Err e) ≡ None × e ≡ f) ⊎ (Pending p (Err e) ≡ Some f) = grind only (d) in
+    (a, p, init, done.0, elim cases [
+      | inl ordinary ↦ inr (rw (← ordinary.1) file, rw (← ordinary.1) ordinary.0)
+      | inr prior ↦ inl (Err e, file, prior)
+    ])
 
 pub complete : {s : List ℕ} {tsx : Bool} {nodes : List Node} →
     Complete s tsx nodes → Parse s tsx (Ok nodes)

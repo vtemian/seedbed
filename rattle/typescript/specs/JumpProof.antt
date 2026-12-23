@@ -18,7 +18,7 @@ pub advance : {s : List ℕ} {f i : ℕ} {t : Token} {xs : List Node} {a b : Par
 advance cur token kind step =
     let same = (look.unique cur.5 token.1).0 in
     let next = plain (grind only (kind, same)) step.0.1 in
-    grind only (cur.0, cur.1, cur.3, cur.4, same, token.2, step.1, next)
+    grind only (cur.0, cur.1, cur.3, cur.4, same, token.2, token.3, step.1, next)
 
 end : {s : List ℕ} {i j : ℕ} {p : Parser} →
     Look s i p.token p.line → Terminator s i j → ¬ (forms.JumpTail p)
@@ -33,7 +33,7 @@ separator : {s : List ℕ} {f i j : ℕ} {xs : List Node} {a b : Parser} {r : St
 separator {a} {b} {r = Ok _} cur term (inl semi) =
     let same = look.unique cur.5 term.2 in
     let clean : term.0.code ≡ 0 = grind only (same, term.3, semi.0) in
-    let hit = advance {a = a} {b = b} cur (term.1, term.2, clean) (grind only (same, semi.0)) semi.1 in
+    let hit = advance {a = a} {b = b} cur (term.1, term.2, clean, grind only (same, semi.0)) (grind only (same, semi.0)) semi.1 in
     (grind, grind only (hit, same, term.3, semi.0))
 separator {r = Ok _} cur term (inr implicit) =
     (grind, grind only (cur, look.unique cur.5 term.2, term.3, implicit))

@@ -51,10 +51,10 @@ Cursor s f i xs a =
     a.nodes ≡ xs × scan.Look s i a.token a.line
 
 advance : {s : List ℕ} {f i k start stop : ℕ} {xs : List Node} {a b : Parser} →
-    Cursor s f i xs a → TokenSpan k start stop a.token → ¬ (k ≡ 41) → Skip a b → Cursor s f stop xs b
+    Cursor s f i xs a → TokenSpan k start stop a.token → k < 41 → Skip a b → Cursor s f stop xs b
 advance cur token kind step =
     let look = plain (grind only (kind, token.0)) step.0.1 in
-    grind only (cur.0, cur.1, cur.3, cur.4, token, step.1, look)
+    grind only (cur.0, cur.1, cur.3, cur.4, token, kind, step.1, look)
 
 abbrev pub Attempt : Parser → Parser → Step → Type 0
 Attempt a b r =

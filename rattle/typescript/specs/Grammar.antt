@@ -7,6 +7,7 @@ from RattleGenerated.Prelude use
 use Rattle.seedbed_typescript.specs.Budget as Budget
 pub from Rattle.seedbed_typescript.specs.Budget 256 use Frame
 from Rattle.seedbed_typescript.specs.Lexeme use Look
+use Rattle.seedbed_typescript.specs.KeywordEscape as keyword
 from Rattle.seedbed_typescript.specs.Quoted use Scan
 use Rattle.seedbed_typescript.specs.QuoteProof as quotes
 from Rattle.seedbed_typescript.specs.Tokens use Significant, Previous
@@ -56,14 +57,24 @@ depth-limit p = record { code = 2321; offset = p.token.start }
 abbrev pub Exhausted : Parser → Parser → Diagnostic → Type 0
 Exhausted a b e = b ≡ a × e ≡ depth-limit a
 
+abbrev pub pending : Parser → Option Diagnostic
+pending p =
+    let t = p.token in
+    elim p.error [
+      | Some e ↦ Some e
+      | None ↦ cond (eqb t.code 0)
+          (cond (keyword.check p.source.now t) None (Some record { code = 1260; offset = t.start }))
+          (Some record { code = t.code; offset = t.offset })
+    ]
+
 abbrev pub advance : Parser → Token → Bool → Parser
 advance p next newline =
-    let t = p.token in
-    let error : Option Diagnostic = elim p.error [
-      | Some e ↦ Some e
-      | None ↦ cond (eqb t.code 0) None (Some record { code = t.code; offset = t.offset })
-    ] in
-    record p { token = next; line = newline; end = t.end; error = error }
+    record p { token = next; line = newline; end = p.token.end; error = pending p }
+
+abbrev pub emitted : ℕ → Parser → Token → Bool → Parser
+emitted k p next newline =
+    let q = advance p next newline in
+    record q { error = cond (eqb k 80) (cond (eqb p.token.code 0) p.error q.error) q.error }
 
 pub data Following (s : List ℕ) (previous : Token) : Token → Bool → Type 0 where
     scanned : {t : Token} {line : Bool} → Look s previous.end t line →
@@ -83,7 +94,7 @@ abbrev pub Skip : Parser → Parser → Type 0
 Skip a b = Next a b × b ≡ advance a b.token b.line
 
 abbrev pub Emit : ℕ → Parser → Parser → Type 0
-Emit k a b = Next a b × b ≡ close (mark a) k (advance a b.token b.line)
+Emit k a b = Next a b × b ≡ close (mark a) k (emitted k a b.token b.line)
 
 abbrev pub Reject : ℕ → Parser → Parser → Diagnostic → Type 0
 Reject code a b e = b ≡ a × e ≡ issue a.token code

@@ -1292,6 +1292,24 @@ function generatedFixtures(test, recovery = false) {
     ].entries()) {
       example('keyword-length-' + i, 'obj.' + source + ';', 0)
     }
+    const keywordUses = [
+      ['const \\u0061sync = 1;', 'const x={\\u0069f:1};', 'x.\\u0063lass;', 'type T = \\u0061sync;',
+        'const x = \\u0061sync;', 'let x = {\\u0069f(){}};', 'const x={\\u0074rue: false};',
+        'x.\\u{69}mport()', 'export {x as \\u0063lass};', 'import {\\u0069f as x} from "m";',
+        'interface T { \\u0076oid: number }', 'type T = A.\\u0073tring;', 'const x = o?.\\u0072eturn;'],
+      ['const x=\\u0074rue;', '\\u0063onst x = 1;', 'const f=\\u0061sync x=>x;', 'const x={\\u0061sync f(){}}',
+        '\\u0069f (x) {}', 'type T = \\u0073tring;', 'type T = \\u0061ny;', 'x \\u0061s T;',
+        'const x = \\u006eull;', 'function* f(){\\u0079ield x;}', 'class X { \\u0070ublic x; }',
+        '\\u0065xport {\\u0061s as \\u0063lass};', '\\u{63}onst y = \\u006eull;', 'const π=tr\\u{75}e;',
+        'function f(){ret\\u0075rn x;}', 'i\\u0066 (', 'const x = \\u0066alse + ;', 'let x = n\\u0065w F();',
+        'const x = t\\u0068is;', 'async function f(){aw\\u0061it x;}', 'x \\u0069n o;',
+        'cl\\u0061ss C {}', 'type T = \\u006beyof U;', 'type T = t\\u0079peof U;']
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      for (const [status, rows] of keywordUses.entries()) {
+        for (const [i, source] of rows.entries()) example('keyword-role-' + status + '-' + i, source, status, ext)
+      }
+    }
     const escapeEndings = ['', ' ', 'g', '}', 'g}', 'x', '\\u0061', '\n', ' + 1;', ';', '/*c*/;', '\\u{61']
     for (const [i, head] of ['let ', 'let v', 'a.', 'a.#', 'let x = '].entries()) {
       for (const [j, tail] of escapeEndings.entries()) {

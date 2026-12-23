@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use List, ℕ, Bool, length, false, ◌↔◌, ◌�
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tokens use Previous, Significant
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit, advance, close, mark
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit, advance, emitted, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
 use Rattle.seedbed_typescript.specs.LookProof as look
 
@@ -104,7 +104,7 @@ pub skip-exact : {a b : Parser} → Skip a b ↔ (Selected a b × b ≡ advance 
 skip-exact = (λ d. (selected d, d.1), λ d. (recover d.0, d.1))
 
 pub emit-exact : {a b : Parser} {k : ℕ} →
-    Emit k a b ↔ (Selected a b × b ≡ close (mark a) k (advance a b.token b.line))
+    Emit k a b ↔ (Selected a b × b ≡ close (mark a) k (emitted k a b.token b.line))
 emit-exact = (λ d. (picked d.0, d.1), λ d. (recover d.0, d.1))
 
 pub data Distance (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where

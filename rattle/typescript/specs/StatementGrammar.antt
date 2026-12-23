@@ -1,5 +1,6 @@
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found
+use Rattle.seedbed_typescript.specs.KeywordEscape as keyword
 from Rattle.seedbed_typescript.specs.BlockGrammar use node, Simple, push, finish-at, valid-at
 from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_typescript.specs.ForestGrowth as growth
@@ -9,14 +10,14 @@ from Prim.Native.Nat use zero, suc
 from RattleGenerated.Prelude use List, ℕ, Bool, true, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, cond, eqb
 
 abbrev pub At : List ℕ → ℕ → Token → Type 0
-At s i t = (line : Bool) × Look s i t line × t.code ≡ 0
+At s i t = (line : Bool) × Look s i t line × t.code ≡ 0 × keyword.check s t ≡ true
 
 pub same : {s : List ℕ} {i : ℕ} {t u : Token} → At s i t → At s i u → t ≡ u
 same x y = (look.unique x.1 y.1).0
 
 pub bounds : {s : List ℕ} {i : ℕ} {t : Token} →
     At s i t → ¬ (t.kind ≡ 1) → i ≤ t.start × t.start < t.end × t.end ≤ length s
-bounds (_, found _ d sig, _) more =
+bounds (_, found _ d sig, _, _) more =
     let live = d.2 (grind only (d.1, more)) in
     (sig.0, grind only (sig.1, sig.4, more), live.1)
 
@@ -37,7 +38,7 @@ terminator-unique x y = grind only (look.unique x.2 y.2, x.3, y.3)
 
 pub terminator-bounds : {s : List ℕ} {i j : ℕ} → Terminator s i j → i ≤ length s → i ≤ j × j ≤ length s
 terminator-bounds (_, line, d, inl h) _ =
-    let span = bounds (line, d, h.1) (grind only (h.0)) in
+    let span = bounds (line, d, h.1, grind only (h.0)) (grind only (h.0)) in
     grind only (span, h.2)
 terminator-bounds (_, _, _, inr h) le = grind only (le, h.2)
 
@@ -154,7 +155,7 @@ shape (block x l inside y r tail) good =
     (grind only (left, mid.0, right, end.0), grind only (mid.1, end.1, with_elements), end.2)
 
 first : {s : List ℕ} {t : Token} → At s 0 t → t.start ≤ length s
-first (_, found _ _ sig, _) = grind only (sig.1, sig.2 (grind))
+first (_, found _ _ sig, _, _) = grind only (sig.1, sig.2 (grind))
 
 pub valid : {s : List ℕ} {f start : ℕ} {ys : List Node} →
     File s f start ys → tree.File (finish start (length s) ys) (length s)

@@ -29,6 +29,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.CopyProof as copies };
 ghost { use Rattle.seedbed_typescript.specs.CopyView as copied };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.KeywordEscape as keyword };
 ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
@@ -330,19 +331,20 @@ impl<'a> Parser<'a> {
             stream.Significant (length self.old.source.now) self.old.token.end self.new.token ×
             self.new.source ≡ self.old.source
         }
-        ensures first {
-            let t = self.old.token in
-            self.new.error ≡ elim self.old.error [
-              | Some e ↦ Some e
-              | None ↦ cond (eqb t.code 0) None (Some record { code = t.code; offset = t.offset })
-            ]
-        }
+        ensures first { self.new.error ≡ grammar.pending self.old }
     {
-        if self.token.code != 0 && self.error.is_none() {
-            self.error = Some(Diagnostic {
-                code: self.token.code,
-                offset: self.token.offset,
-            });
+        let clean = self.token.kind < BREAK_KW || self.token.kind > DEFER_KW
+            || context::plain_name(self.source, self.token.start, self.token.end);
+        prove! { clean ≡ keyword.check self.old.source.now self.old.token };
+        if self.error.is_none() {
+            if self.token.code != 0 {
+                self.error = Some(Diagnostic {
+                    code: self.token.code,
+                    offset: self.token.offset,
+                });
+            } else if !clean {
+                self.error = Some(Diagnostic { code: 1260, offset: self.token.start });
+            }
         }
         let minus = self.at(MINUS);
         self.reset(self.token.end);
@@ -446,7 +448,12 @@ impl<'a> Parser<'a> {
         }
     {
         let mark = self.mark();
+        let prior = self.error;
+        let identifier = kind == IDENTIFIER && self.token.code == 0;
         self.bump();
+        if identifier {
+            self.error = prior;
+        }
         self.finish(mark, kind);
     }
 
@@ -810,6 +817,24 @@ mod tests {
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
     };
+
+    #[test]
+    fn escaped_keywords_depend_on_their_role() {
+        let Err(error) = parse(b"const x=\\u0074rue;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1260);
+        assert_eq!(error.offset, 8);
+        let Err(error) = parse(b"\\u{63}onst y = \\u006eull;", true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1260);
+        assert_eq!(error.offset, 0);
+        assert!(parse(b"const \\u0061sync = 1;", false).is_ok());
+        assert!(parse(b"const x={\\u0069f:1}; x.\\u0063lass;", true).is_ok());
+    }
 
     #[test]
     fn ambiguous_await_depends_on_a_later_module_indicator() {

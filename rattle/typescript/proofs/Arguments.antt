@@ -399,6 +399,15 @@ parser-types-parse_doc_path-returns-clause-transition known =
     rule.path-ok {x = known.borrow-bump-2.new} (grind) (known.borrow-bump.new, known.doc_path_end-end.result,
           grind, grind, grind, grind) (grind with_elements) (grind)
 
+pub parser-types-parse_doc_parameter-prove :
+    needs.parser-types-parse_doc_parameter-prove-goal
+parser-types-parse_doc_parameter-prove known =
+    elim known.after-if-at.branch [
+      | inl receiver ↦ (grind, λ _. (receiver.borrow-emit.new, receiver.emit.ensures.transition,
+          grind only (receiver.p-is, receiver.expect.ensures.transition, receiver.in_ok-expect.is)), grind)
+      | inr ordinary ↦ (grind, λ bad. absurd (grind), λ _. ordinary.p-is)
+    ]
+
 pub parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-then-not-starts_doc_parameter-clause-derivation known =
