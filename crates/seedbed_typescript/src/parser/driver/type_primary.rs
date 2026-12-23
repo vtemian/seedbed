@@ -113,8 +113,8 @@ mod tests {
             Err(StageError::Parse(ParseError::Lexical(_)))
         ));
         assert!(matches!(
-            probe_incremental(b"(T)", &mut s, request(3), PRIMARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+            probe_incremental(b"(T)", &mut s, request(16), PRIMARY),
+            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
         ));
         assert_eq!(s.log.checkpoint(), 0);
     }
@@ -140,18 +140,36 @@ mod tests {
             }
             assert_eq!(s.log.checkpoint(), if text == " -1" { 2 } else { 1 });
         }
-        for (text, expected) in [
-            ("this", NodeRule::TypePredicate),
-            ("number.member", NodeRule::AssertsPredicate),
-            ("T", NodeRule::AssertsPredicate),
-        ] {
+        for text in ["this", "this\nis number", "this is number", "asserts x"] {
             let mut s = Parser::empty(mode);
-            let Err(StageError::Pending(Rule::Node(target))) =
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(64), PRIMARY)
+            else {
+                panic!("expected a this type or predicate")
+            };
+            if text == "this" || text.contains('\n') {
+                assert!(matches!(s.node(n.id).unwrap().kind, Kind::ThisType));
+                assert_eq!((n.span.stop, s.log.checkpoint()), (4, 1));
+            } else {
+                assert!(matches!(
+                    s.node(n.id).unwrap().kind,
+                    Kind::TypePredicate { .. }
+                ));
+                assert_eq!(n.span.stop, text.len());
+            }
+        }
+        for text in ["number.member", "T"] {
+            let mut s = Parser::empty(mode);
+            let Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))) =
                 probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY)
             else {
-                panic!("expected a predicate choice")
+                panic!("expected the query alternative")
             };
-            assert_eq!(discriminant(&target), discriminant(&expected));
             assert_eq!(s.log.checkpoint(), 0);
         }
     }

@@ -494,7 +494,7 @@ mod tests {
             ("p (x=>{})", ARGUMENTS, NodeRule::Block),
             ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
             ("p (yield, ...x=>{})", ARGUMENTS, NodeRule::Block),
-            ("p <T, U = X>", TYPE_PARAMETERS, NodeRule::Type),
+            ("p <T, U = X>", TYPE_PARAMETERS, NodeRule::TypeQuery),
             ("p }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),

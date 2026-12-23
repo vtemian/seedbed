@@ -338,8 +338,8 @@ mod tests {
         for (src, rule, depth, expected) in [
             ("p `a${v=>{}}`", ORDINARY, 16, NodeRule::Block),
             ("p `${yield}a${v=>{}}`", TAGGED, 16, NodeRule::Block),
-            ("p `a${number}`", TYPE, 3, NodeRule::Type),
-            ("p number}`", TYPE_SPAN, 2, NodeRule::Type),
+            ("p `a${number}${T}`", TYPE, 16, NodeRule::TypeQuery),
+            ("p T}`", TYPE_SPAN, 16, NodeRule::TypeQuery),
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);

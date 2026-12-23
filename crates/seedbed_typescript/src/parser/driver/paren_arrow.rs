@@ -581,7 +581,7 @@ mod generic_tests {
                 assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
                 assert!(matches!(
                     probe_incremental(src, &mut s, request(1), rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+                    Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
                 ));
                 assert_eq!(s.log.checkpoint(), 1);
                 assert_eq!(s.log.token(0).unwrap().span.stop, 1);

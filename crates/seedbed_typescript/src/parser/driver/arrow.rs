@@ -270,15 +270,18 @@ mod tests {
             target
         }
         for src in ["p (x:T)=>x", "p x=> (y): T => y", "p async (x): T => x"] {
-            assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Type)));
+            assert!(matches!(
+                read(src.as_bytes()),
+                Rule::Node(NodeRule::TypeQuery)
+            ));
         }
         assert!(matches!(
             read(b"p (x): x is T => x"),
-            Rule::Node(NodeRule::TypePredicate)
+            Rule::Node(NodeRule::TypeQuery)
         ));
         assert!(matches!(
             read(b"p async <T,>(x:T)=>x"),
-            Rule::Node(NodeRule::Type)
+            Rule::Node(NodeRule::TypeQuery)
         ));
         for src in ["p async x => y => {}", "p async (x = y => {}) => x"] {
             assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Block)));

@@ -421,7 +421,7 @@ mod tests {
         if text.ends_with("?.y") {
             assert!(matches!(target, Rule::Access(AccessRule::OptionalSuffix)));
         } else {
-            assert!(matches!(target, Rule::Node(NodeRule::Type)));
+            assert!(matches!(target, Rule::Node(NodeRule::TypeQuery)));
         }
         assert_eq!(s.log.checkpoint(), 1);
         assert_eq!(s.log.token(0).unwrap().span.stop, 1);
@@ -433,7 +433,7 @@ mod tests {
         for text in [
             "p const T = X",
             "p in T extends F<U>",
-            "p T extends -1",
+            "p T extends -1 = X",
             "p out T extends +x = Y",
             "p T extends +x?.y",
         ] {

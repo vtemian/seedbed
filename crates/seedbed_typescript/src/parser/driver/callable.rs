@@ -678,10 +678,10 @@ mod tests {
             })))
         ));
         for (rule, text, probe) in [
-            (FUNCTION, "p (public x)=>number", false),
-            (FUNCTION, "p <T>(x)=>number", true),
-            (CONSTRUCTOR, "p abstract new <T>(x)=>number", false),
-            (CONSTRUCTOR, "p new number", true),
+            (FUNCTION, "p (public x)=>T", false),
+            (FUNCTION, "p <T>(x)=>U", true),
+            (CONSTRUCTOR, "p abstract new <T>(x)=>U", false),
+            (CONSTRUCTOR, "p new T", true),
         ] {
             let src = text.as_bytes();
             let mut s = Parser::empty(Mode::Ts);
@@ -691,7 +691,7 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut s, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+                Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
             ));
             assert_eq!(s.log.checkpoint(), 1);
             assert_eq!(s.log.token(0).unwrap().span.stop, 1);
@@ -704,7 +704,7 @@ mod tests {
         for issue in [
             StageError::Parse(ParseError::SyntaxError { offset: 8 }),
             StageError::Parse(ParseError::Exhausted),
-            StageError::Pending(Rule::Node(NodeRule::Type)),
+            StageError::Pending(Rule::Node(NodeRule::TypeQuery)),
         ] {
             let src = b"(public x)=>number";
             let mut s = Parser::empty(Mode::Ts);
@@ -738,7 +738,7 @@ mod tests {
             } else if pending {
                 assert!(matches!(
                     reply,
-                    Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+                    Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))))
                 ));
             } else {
                 assert!(matches!(
