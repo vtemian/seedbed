@@ -56,8 +56,14 @@ theorem eval_heritageElement :
     eval src call ctx pos heritageElement = heritageElementReply src ctx pos call := by
   have on : enabled .heritage_element ⟨"base", by decide⟩ ctx = true := rfl
   simp only [heritageElement, eval_tag, ite_eq_left on, eval_importMap, eval_seq, eval_heritageStart,
-    eval_suffix, eval_ref, eval_heritageFallback, eval_here, bindReply_assoc, bindReply_pure,
-    heritageBase_bind, heritageElementReply]
+    eval_suffix, eval_ref, eval_here, bindReply_assoc, bindReply_pure, heritageElementReply]
+  apply congrArg
+  apply congrArg
+  funext _ p
+  apply congrArg
+  funext head q
+  rw [eval_heritageFallback]
+  exact heritageBase_bind head
 
 theorem run_incremental_heritage_element (d : Nat) (on : extra .heritage_element = true) :
     run (incremental extra) src (d + 1) .heritage_element ctx pos =
