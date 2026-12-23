@@ -52,6 +52,8 @@ const {
   driverEntries,
   driverLiterals,
   driverCommas,
+  driverAccess,
+  driverAngles,
   driverPrimaries,
   driverObjects,
   driverKeys,
@@ -2308,7 +2310,7 @@ function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   compareTrace(file, trace.slice(1, -1), list)
   compareTrace(file, trace.slice(-1), close)
   const first = parens || alias ? 'normal' : 'typeDelimiter'
-  const last = alias ? 'typeDelimiter' : 'normal'
+  const last = alias || ts.isTypeReferenceNode(owner) ? 'typeDelimiter' : 'normal'
   assert.deepEqual(trace.map(([goal]) => goal), [first, ...typeGoals(file, list), last], text)
   return close
 }
@@ -4681,6 +4683,158 @@ for (const ext of ['ts', 'tsx']) {
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(commaCoverage.get(key), expected, key)
+    }
+  }
+}
+
+const accessCoverage = new Map()
+const emptyAccess = { tree: null, trace: [], marks: [] }
+for (const row of driverAccess) {
+  const { name, text, context, pos, code, input, full, driver, noIn, shallow } = row
+  const key = [name.split('.').at(-1), context].join('/')
+  if (!accessCoverage.has(key)) accessCoverage.set(key, new Set())
+  const seen = accessCoverage.get(key)
+  const file = parse(name, text)
+  const expected = input.startsWith('[') ? { tree: { error: 'exhausted' }, trace: [], marks: [] } : full
+  assert.deepEqual(shallow, expected, text)
+  rustRule(file, 'element_access_shallow', pos, shallow.tree, shallow.trace, context)
+  assert.deepEqual(noIn, driver, text)
+  rustRule(file, 'element_access', pos, noIn.tree, noIn.trace, context + 'NoIn')
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    const issue = code === 1109 || code === 1011 ? { pending: 'arrow_function' } : null
+    compareDriverResult(file, row, 'element_access', context, issue)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const node = file.statements[0].body.statements[0].expression
+  if (ts.isPropertyAccessExpression(node)) {
+    assert.deepEqual(full, emptyAccess, text)
+    compareDriverResult(file, row, 'element_access', context)
+    seen.add('miss')
+    continue
+  }
+  assert.ok(ts.isElementAccessExpression(node), text)
+  const view = sourceView(file)
+  const [, open, value, close] = node.getChildren(file)
+  const stop = view.offset(node.end)
+  assert.deepEqual([open.kind, close.kind, view.offset(open.pos)], [k.OpenBracketToken, k.CloseBracketToken, pos], text)
+  assert.equal(value, node.argumentExpression, text)
+  assert.deepEqual(full.tree, [projectFull(file, layouts, value), stop], text)
+  assert.deepEqual(full.marks, [['element_access.brackets', pos, stop],
+    ...parameterExpression(view, value, 'expression')], text)
+  compareTrace(file, full.trace.slice(0, 1), open)
+  compareTrace(file, full.trace.slice(1, -1), value)
+  compareTrace(file, full.trace.slice(-1), close)
+  assert.deepEqual(full.trace.map(([goal]) => goal), ['normal', ...typeGoals(file, value), 'normal'], text)
+  const failure = driverExpressionFailure(file, value, 7)
+  compareDriverResult(file, row, 'element_access', context, failure)
+  seen.add(failure?.pending ?? failure?.error ?? 'hit')
+  if (!failure && ts.isBinaryExpression(value)) seen.add('comma')
+}
+
+function angleStart(scan, pos, probe) {
+  const first = scan(pos, 'typeDelimiter')
+  let [kind, start, stop] = first.split('\t')
+  const holes = []
+  if (kind === 'less' && probe) {
+    for (;;) {
+      const cursor = Number(stop)
+      const token = scan(cursor, 'normal')
+      const parts = token.split('\t')
+      if (parts[0] === 'error') return { first, holes, error: { error: parts[1], offset: Number(parts[2]) } }
+      if (parts[0] !== 'comma') break
+      holes.push({ cursor, token })
+      stop = parts[2]
+    }
+  }
+  if (kind === 'error') return { first, holes, error: { error: start, offset: Number(stop) } }
+  return { first, holes, pending: kind === 'less' }
+}
+
+const angleCoverage = new Map()
+for (const { name, text, context, rule, input, pos, full, driver, shallow } of driverAngles) {
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!angleCoverage.has(key)) angleCoverage.set(key, new Set())
+  const seen = angleCoverage.get(key)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const expr = rule === 'type_arguments_in_expression'
+  const probe = context === 'typeProbe'
+  const { first, holes, error, pending } = angleStart(scan, pos, probe)
+  for (const [result, label, child] of [[driver, rule, { pending: 'type_argument' }],
+    [shallow, rule + '_shallow', { error: 'exhausted' }]]) {
+    const tree = pending ? child : expr ? null : error ?? null
+    assert.deepEqual(result, { tree, trace: [], marks: [] }, text)
+    rustRule(file, label, pos, tree, [], context)
+  }
+  if (input.endsWith('/*')) {
+    const comma = text.indexOf(',')
+    const failure = comma !== -1 && !probe ? { error: 'syntaxError', offset: view.offset(comma) }
+      : { error: scannerDiagnostics[1010], offset: view.offset(text.length) }
+    assert.deepEqual(full, { tree: expr ? null : failure, trace: [], marks: [] }, text)
+    seen.add(input === '/*' ? 'opening' : pending ? 'delayed' : holes.length ? 'holeError' : 'firstError')
+    continue
+  }
+  if (input.startsWith('<,')) {
+    const offset = view.offset(text.indexOf(','))
+    checkFirstError(file, 1110, offset, 'syntaxError')
+    if (!probe) {
+      const tree = expr ? null : { error: 'syntaxError', offset }
+      assert.deepEqual(full, { tree, trace: [], marks: [] }, text)
+    } else {
+      const start = Number(first.split('\t')[1])
+      const end = view.offset(text.indexOf('>'))
+      const goal = expr ? 'normal' : 'typeDelimiter'
+      const marks = [[rule + '.list', pos, end + 1]]
+      if (expr) marks.push([rule + '.call', end + 1, end + 1])
+      const values = holes.map(({ cursor }) => ({ missingType: [cursor, cursor] }))
+      const tree = { span: [start, end + 1], items: { span: [start + 1, end], values, trailingComma: true } }
+      const trace = [['typeDelimiter', first], ...holes.map(({ token }) => ['normal', token]), [goal, scan(end, goal)]]
+      assert.deepEqual(full, { tree, trace, marks }, text)
+    }
+    seen.add('holes')
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const owner = expr ? file.statements[0].expression : file.statements[0].type
+  if (!owner.typeArguments) {
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add(pending ? 'veto' : 'miss')
+    continue
+  }
+  const stop = view.offset(typeEnd(file, owner))
+  compareDelimited(file, view, owner, pos, { args: full.tree, stop, trace: full.trace })
+  const expected = [[rule + '.list', pos, stop]]
+  for (const arg of owner.typeArguments) {
+    expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)], ...typeMarks(file, view, arg))
+  }
+  if (expr) expected.push([rule + '.call', stop, stop])
+  assert.deepEqual(full.marks, expected, text)
+  seen.add(input.startsWith('<<') ? 'split' : 'list')
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    const key = [ext, context].join('/')
+    const expected = new Set([1010, 1011, 1109, 'miss', 'arrow_function'])
+    if (flags & YieldContext) {
+      for (const label of [1005, 'hit', 'comma', 'exhausted']) expected.add(label)
+    }
+    assert.deepEqual(accessCoverage.get(key), expected, key)
+  }
+  for (const context of ['ordinary', 'typeProbe']) {
+    for (const rule of ['type_arguments', 'type_arguments_in_expression']) {
+      const key = [ext, context, rule].join('/')
+      const expected = new Set(['miss', 'list', 'split', 'holes', 'opening'])
+      if (context === 'typeProbe') {
+        expected.add('firstError')
+        expected.add('holeError')
+      } else expected.add('delayed')
+      if (rule === 'type_arguments_in_expression') expected.add('veto')
+      assert.deepEqual(angleCoverage.get(key), expected, key)
     }
   }
 }

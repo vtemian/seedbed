@@ -1,13 +1,13 @@
 use std::io;
 
+use seedbed_typescript::DelimitedRule::{Arguments, TypeArguments, TypeArgumentsInExpression};
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
     NamedExports, NamedImports, ObjectBindingPattern, ObjectLiteralExpression,
     ParenthesizedExpression, SpreadAssignment, SpreadElement,
 };
 use seedbed_typescript::{
-    DelimitedRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind,
-    full, scan_bigint,
+    ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
 };
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
@@ -751,6 +751,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "object_binding_pattern" => (NodeRule::ObjectBindingPattern, 8),
         "property_name" => (NodeRule::PropertyName, 5),
         "computed_name" => (NodeRule::ComputedName, 4),
+        "element_access" => (NodeRule::ElementAccess, 8),
+        "element_access_shallow" => (NodeRule::ElementAccess, 1),
         "spread_element" => (NodeRule::SpreadElement, 7),
         "array_element" => (NodeRule::ArrayElement, 8),
         "argument" => (NodeRule::Argument, 8),
@@ -837,6 +839,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
 }
 
 fn rule_context(scope: &str) -> io::Result<full::Context> {
+    let (scope, allow_in) = match scope.strip_suffix("NoIn") {
+        Some(base) => (base, false),
+        None => (scope, true),
+    };
     let (scope, permit_const_modifier, stop_at_static_block) = match scope {
         "root" => ("ordinary", false, false),
         "permitConst" => ("ordinary", true, false),
@@ -864,6 +870,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
         _ => return Err(io::Error::other("unknown function context")),
     };
     Ok(full::Context {
+        allow_in,
         yield_context,
         await_context,
         ambient,
@@ -894,6 +901,8 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("function_expression")
     } else if matches!(target, Rule::Node(NodeRule::GetAccessor)) {
         Ok("get_accessor")
+    } else if matches!(target, Rule::Node(NodeRule::TypeArgument)) {
+        Ok("type_argument")
     } else {
         Err(io::Error::other("unexpected pending rule"))
     }
@@ -904,7 +913,11 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 9),
         "property_list" => (Rule::Items(ItemsRule::PropertyList), 9),
-        "arguments" => (Rule::Delimited(DelimitedRule::Arguments), 9),
+        "arguments" => (Rule::Delimited(Arguments), 9),
+        "type_arguments" => (Rule::Delimited(TypeArguments), 2),
+        "type_arguments_shallow" => (Rule::Delimited(TypeArguments), 1),
+        "type_arguments_in_expression" => (Rule::Delimited(TypeArgumentsInExpression), 2),
+        "type_arguments_in_expression_shallow" => (Rule::Delimited(TypeArgumentsInExpression), 1),
         "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
         "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
         "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
@@ -954,6 +967,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::ObjectBindingPattern
                 | NodeRule::PropertyName
                 | NodeRule::ComputedName
+                | NodeRule::ElementAccess
                 | NodeRule::SpreadElement
                 | NodeRule::ArrayElement
                 | NodeRule::Argument
@@ -964,7 +978,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::Property
                 | NodeRule::Statement
         ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList)
-            | Rule::Delimited(DelimitedRule::Arguments)
+            | Rule::Delimited(Arguments | TypeArguments | TypeArgumentsInExpression)
     );
     let result = if incremental {
         full::probe_incremental(src, &mut state, request, rule)

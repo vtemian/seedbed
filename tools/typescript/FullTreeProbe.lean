@@ -3251,12 +3251,18 @@ private def driverLiteralCases : IO (Array Json) := do
           ("items", items)])
   return cases
 
-private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimited) : IO Json := do
+private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimited)
+    (typeProbe : Bool := false) : IO Json := do
   match answer with
   | .fail why => driverNodeReply src (.fail why)
   | .hit value stop tr =>
     unless value.span.stop == stop do throw (IO.userError "Invalid delimited range")
-    let items ← itemsJson value.items fun n _ => treeJson src n
+    let items ← itemsJson value.items fun n _ => do
+      if typeProbe && n.kind == .typeReference && n.span.start == n.span.stop then
+        let [name] := n.children | throw (IO.userError "Invalid missing type reference")
+        unless name.kind == .identifier && name.span == n.span do throw (IO.userError "Invalid type hole")
+        return Json.mkObj [("missingType", rangeJson n.span)]
+      treeJson src n
     let tree := Json.mkObj [("span", rangeJson value.span), ("items", items)]
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
@@ -3309,6 +3315,71 @@ private def driverCommaCases : IO (Array Json) := do
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
             ("call", .bool call), ("items", items), ("property", property), ("full", ← read grammar (ranks.fuel src)),
             ("driver", ← read (incremental driverRules) (if call then 9 else 10))])
+  return cases
+
+private def driverAccessReply (src : Source) (answer : Initial.Reply Node) : IO Json := do
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit value stop tr =>
+    unless decide (value.span.stop < stop) do throw (IO.userError "Missing element closing bracket")
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", .arr #[← treeJson src value, toJson stop]),
+      ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+
+private def driverAccessCases : IO (Array Json) := do
+  let common := [".x", "[x]", "[ /*π*/ obj.value ]", "[π in xs]", "[x,y]", "[yield]"]
+  let nested := ["[yield /*🍐*/ ]", "[yield, /*π*/ yield* yield]", "[yield, obj.x]",
+    "[yield yield yield yield]"]
+  let errors := [("/*", 1010), ("[ /*", 1010), ("[", 1109), ("[]", 1011), ("[ /*π*/ ]", 1011)]
+  let late := [("[yield, /*", 1010), ("[yield /*π*/ )", 1005), ("[yield /*π*/ ", 1005)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return g"
+      let pos := before.toUTF8.size
+      let valid := common ++ (if ctx.flags.yieldContext then nested else [])
+      let bad := errors ++ (if ctx.flags.yieldContext then late else [])
+      for (input, code) in valid.map (·, 0) ++ bad do
+        let eof := code == 1010 || code == 1109 || code == 1005
+        let text := before ++ " /*🍐*/ " ++ input ++ (if eof then "" else ";}")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) (c : Initial.Context) =>
+          driverAccessReply src (Initial.run g src d .element_access c pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverAccess{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+          ("input", .str input), ("full", ← read grammar (ranks.fuel src) ctx),
+          ("driver", ← read (incremental driverRules) 8 ctx),
+          ("noIn", ← read (incremental driverRules) 8 (ctx.enter .disallowIn)),
+          ("shallow", ← read (incremental driverRules) 1 ctx)])
+  return cases
+
+private def driverAngleCases : IO (Array Json) := do
+  let lists := ["<>", "<T>", "< /*π*/ π, T,>", "<F<π>>", "<<T>()=>U>", "<,>", "<, /*π*/ ,>"]
+  let errors := ["/*", "< /*", "<, /*", "<, /*π*/ , /*"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (context, ctx) in [("ordinary", root), ("typeProbe", root.enter .typeProbe)] do
+      for rule in [Rule.type_arguments, .type_arguments_in_expression] do
+        let expr := rule == .type_arguments_in_expression
+        let before := if expr then "f" else "type A = F"
+        let pos := before.toUTF8.size
+        let suffix := if expr then "(x);" else ";"
+        let other := if expr then ["<=x;", "<<=x;", "<T>+x;"] else []
+        for input in [";"] ++ lists.map (· ++ suffix) ++ errors ++ other do
+          let text := before ++ " /*🍐*/ " ++ input
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let run := Initial.run g src d
+            driverDelimitedReply src (if expr then run .type_arguments_in_expression ctx pos
+              else run .type_arguments ctx pos) ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverAngle{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("input", .str input),
+            ("rule", .str rule.name), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 2), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
 private def driverPrimaryCases : IO (Array Json) := do
@@ -3381,6 +3452,8 @@ private def probeGroups : List ProbeGroup := [
   [("driverEntries", driverEntryCases)],
   [("driverLiterals", driverLiteralCases)],
   [("driverCommas", driverCommaCases)],
+  [("driverAccess", driverAccessCases)],
+  [("driverAngles", driverAngleCases)],
   [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],
