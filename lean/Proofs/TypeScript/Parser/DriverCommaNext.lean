@@ -14,6 +14,7 @@ private theorem request_eq (o : Owner) (head : Head) :
   | Index => rfl
   | Heritage _ => rfl
   | Attributes _ _ => rfl
+  | Declarations _ => rfl
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
 
@@ -33,7 +34,7 @@ theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
   | Heritage _ =>
     simp only [next, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, request_eq, WP.spec_ok]
     exact .inl (by constructor <;> trivial)
-  | Attributes _ _ =>
+  | Attributes _ _ | Declarations _ =>
     simp only [next, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, request_eq, WP.spec_ok]
     exact .inl (by constructor <;> trivial)
   | Enclosed p =>

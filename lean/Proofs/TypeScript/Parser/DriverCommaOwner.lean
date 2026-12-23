@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverIndexClose
 import Proofs.TypeScript.Parser.DriverHeritageFinish
+import Proofs.TypeScript.Parser.DriverDeclarationFinish
 import Proofs.TypeScript.Parser.DriverAttributeClose
 import Proofs.TypeScript.Parser.DriverCommaClose
 import Proofs.TypeScript.Parser.DriverChain
@@ -15,12 +16,14 @@ open list (Head)
 def Owner.canPublish : Owner → Prop
   | .Heritage _ => U32.max < Usize.max
   | .Attributes _ _ => U32.max < Usize.max
+  | .Declarations _ => U32.max < Usize.max
   | _ => True
 
 def Owner.output : Owner → Type
   | .Index => Full.Delimited
   | .Heritage _ => Full.Node
   | .Attributes _ _ => Full.Node
+  | .Declarations _ => Full.Node
   | .Properties => Initial.Items Full.Node
   | .Enclosed _ => Full.Delimited
 
@@ -28,6 +31,7 @@ def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.
   | .Index => dispatch.DelimitedValue
   | .Heritage _ => dispatch.NodeValue
   | .Attributes _ _ => dispatch.NodeValue
+  | .Declarations _ => dispatch.NodeValue
   | .Properties => dispatch.ItemsValue
   | .Enclosed _ => dispatch.DelimitedValue
 
@@ -36,6 +40,7 @@ def Owner.doneWith : (o : Owner) → Source → Initial.Context → Nat →
   | .Index => Full.indexFinish
   | .Heritage e => Full.heritageFinish e
   | .Attributes a l => Full.attributeFinish a l
+  | .Declarations kind => Full.variableFinish kind.spec false
   | .Properties => fun _ _ _ => Full.propertyDone
   | .Enclosed p => Full.enclosedFinish p.form
 
@@ -43,6 +48,7 @@ def Owner.item : Owner → rule.NodeRule
   | .Index => .Parameter
   | .Heritage _ => .HeritageElement
   | .Attributes _ _ => .AttributeEntry
+  | .Declarations _ => .VariableDeclaration
   | .Properties => .Property
   | .Enclosed .Arguments => .Argument
   | .Enclosed .Parameters => .Parameter
@@ -53,6 +59,7 @@ theorem Owner.acceptsCursor (o : Owner) : nodeLike o.item = true := by
   | Index => rfl
   | Heritage _ => rfl
   | Attributes _ _ => rfl
+  | Declarations _ => rfl
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
 
@@ -63,6 +70,7 @@ def Owner.read (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat
   | .Index => raw
   | .Heritage _ => raw
   | .Attributes _ _ => raw
+  | .Declarations _ => raw
   | .Properties => Full.propertyRead (specSource src) ctx raw
   | .Enclosed _ => raw
 
@@ -72,6 +80,7 @@ theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (dep
   | Index => exact nodeProgress .Parameter rfl
   | Heritage _ => exact nodeProgress .HeritageElement rfl
   | Attributes _ _ => exact nodeProgress .AttributeEntry rfl
+  | Declarations _ => exact nodeProgress .VariableDeclaration rfl
   | Properties => exact Full.propertyRead_progress (nodeProgress .Property rfl)
   | Enclosed p =>
     cases p with
@@ -100,6 +109,9 @@ theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
   | Attributes a l =>
     rw [finish]
     exact import_attributes.finish_spec src s t head ctx items first a l hm hc publish ext valid ht
+  | Declarations kind =>
+    rw [finish]
+    exact declarations.finish_spec src s t head ctx items first kind false hc publish ext valid ht
   | Properties =>
     rw [finish, WP.spec_ok]
     apply Delivers.done
