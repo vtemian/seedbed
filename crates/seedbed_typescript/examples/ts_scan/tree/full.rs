@@ -1072,7 +1072,7 @@ fn literal_fields(
 macro_rules! project_node {
     ($src:ident, $state:ident, $node:ident, $($arms:tt)*) => {
         project_node!(@fields $src, $state, $node, [
-            ThisKeyword, ThisType, AsyncKeyword, SuperKeyword,
+            ThisKeyword, ThisType, AsyncKeyword, AssertsKeyword, SuperKeyword,
             NullKeyword, TrueKeyword, FalseKeyword, ImportKeyword,
             DebuggerStatement, EqualsGreaterThanToken, OmittedExpression, EmptyStatement,
             SemicolonClassElement, DotDotDotToken, ExclamationToken, ReadonlyKeyword,
@@ -1105,6 +1105,13 @@ fn node_fields(
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
+        full::Kind::TypePredicate { modifier, subject, ty } => {
+            let kw = optional_node(src, state, modifier)?;
+            let name = node_by_id(src, state, subject)?;
+            let ty = optional_node(src, state, ty)?;
+            let fields = format!(r#"["assertsModifier",{kw}],["parameterName",{name}],["type",{ty}]"#);
+            ("TypePredicate", fields)
+        }
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
         full::Kind::TypeOperator(op, id) => type_operator_fields(src, state, op, id)?,
         full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),

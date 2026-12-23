@@ -145,6 +145,12 @@ pub enum Kind {
     PrivateIdentifier,
     ThisKeyword,
     ThisType,
+    AssertsKeyword,
+    TypePredicate {
+        modifier: Option<NodeId>,
+        subject: NodeId,
+        ty: Option<NodeId>,
+    },
     MissingTypeReference,
     AsyncKeyword,
     KeywordType(TokenKind),

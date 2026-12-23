@@ -300,6 +300,7 @@ macro_rules! name_free_leaf {
             | K::JsDocNamepathType
             | K::Operator(_)
             | K::ImportKeyword
+            | K::AssertsKeyword
             | K::JsxOpeningFragment
             | K::JsxClosingFragment
     };
@@ -359,6 +360,14 @@ fn inspect(t: &Table, n: &Node) -> Summary {
             join(t.child(*i), t.items(xs))
         }
         K::NewExpression(i, xs) => join(t.child(*i), t.optional_items(xs)),
+        K::TypePredicate {
+            modifier,
+            subject,
+            ty,
+        } => join(
+            t.optional(*modifier),
+            join(t.child(*subject), t.optional(*ty)),
+        ),
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }
