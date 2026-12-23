@@ -398,6 +398,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_parameter_entry_compares_the_shared_prefix_and_both_depth_steps(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_entry(self.root)
+        proof = self.lib.read_text()
+        body = proof.split("parser-parameter-parameters_body-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("known.repeat_param_no_default-plain.ensures.model", body)
+        self.assertIn("known.repeat_param_with_default-defaulted.ensures.model", body)
+        self.assertIn("known.args.pos, known.args.budget, pos, budget, known.shared_end.ensures.model", body)
+        for rule, child in (("params", "parse_parameters"), ("parameters", "parameters_body")):
+            prefix = f"parser-parameter-parse_{rule}-returns-clause-model known ="
+            entry = proof.split(prefix, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.in_ok-budget.field-0", entry)
+            self.assertIn(f"known.{child}.ensures.model", entry)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_parameter_alternatives_finish_their_own_argument_parts(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

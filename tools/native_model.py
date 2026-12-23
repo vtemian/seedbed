@@ -681,6 +681,47 @@ def parameter_calls(field, label, paths, facts, names, *, final=False, transport
     return result
 
 
+def parameter_entry(target):
+    module = "ParameterEntry"
+    file = "parser/parameter"
+    args = MEMO_ARGS[:-1]
+    header = pattern_signature("shared_end").removeprefix("pub(super) ")
+    header = header.replace("\n)", "\n    prefix: (Sequence, PairSequence),\n)")
+    finish = """(grind only (pos, groups, ending, no_names, known.new.ensures.value,
+            known.finish_parameters.ensures.model))"""
+    calls = parameter_calls("optional_star_etc", "star", {"": finish}, None, "t ending",
+                            transport="parameterparts.at_star (λ j. (groups j).1.end)")
+    paths(target, file, "shared_end", header, module, "Shared", "shared_end_model",
+          ("-in_err-star",), (*args, "prefix"), recursive=True,
+          evidence={k: f"(λ p pos x y groups. {v})" for k, v in calls.items()})
+
+    def restore(proof):
+        return f"(known.args.pos, known.args.budget, pos, budget, {proof})"
+
+    first = restore("known.parameters_full-then-at.ensures.model")
+    second = restore("known.parameters_full-then-at-2.ensures.model")
+    shared = restore("known.shared_end.ensures.model x y (grind only (plain, pairs))")
+    ends = {
+        "-then-at-2": f"(λ _. {second}, λ diff. inl (grind default_tactic, {second}))",
+        "": f"(grind default_tactic, λ diff. inr (grind default_tactic, {shared}))",
+    }
+    defaulted = parameter_calls("repeat_param_with_default", "defaulted", ends,
+                                "plain, known.inner.is, known.new-2.ensures.value", "j start y pairs")
+    after = {"-then-at": f"inl (grind default_tactic, {first})"}
+    after.update({k: f"inr (grind default_tactic, {v})" for k, v in defaulted.items()})
+    prefix = parameter_calls("repeat_param_no_default", "plain", after,
+                             "known.inner.is, known.new.ensures.value", "q begin x plain")
+    branches = {"-then-budget-le64": "(λ _. known.parameters_full.ensures.model, grind default_tactic)"}
+    branches.update({k: f"(grind default_tactic, λ high p b pos budget. {v})" for k, v in prefix.items()})
+    header = "fn parameters_body(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    paths(target, file, "parameters_body", header, module, "Body", "parameters_body_model",
+          tuple(k for k in branches if k), args, recursive=True, evidence=branches)
+    for rule, child in (("parameters", "parameters_body"), ("params", "parse_parameters")):
+        name = f"parse_{rule}"
+        paths(target, file, name, pattern_signature(name), module, rule.title(), rule + "_model",
+              ("-in_err-budget",), args, recursive=True, evidence=depth_evidence(child))
+
+
 def parameter_parts(target):
     module = "ParameterParts"
     args = MEMO_ARGS[:-1]
@@ -6226,7 +6267,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail", "ParameterParts",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6371,6 +6412,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_star(target)
     parameter_tail(target)
     parameter_parts(target)
+    parameter_entry(target)
     augassign(target)
     single_node(target)
     constants(target)

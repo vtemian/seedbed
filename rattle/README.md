@@ -1111,6 +1111,13 @@ last consumed position and the assembled argument parts to
 `finish_parameters`. Only the star-only form starts with
 `empty_parts` and replaces its star group.
 
+`linked/ParameterEntry.antt` compares `parse_params` through both
+depth checks. With more than 64 units left, the body tries the
+plain and defaulted groups with one less unit. A slash after
+either group or an empty prefix restarts the full alternatives
+at the original position and budget, keeping the parser state
+from the probe. A usable prefix goes directly to `shared_end`.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
