@@ -88,9 +88,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .arrayBindingPattern (.many items .nil) flags
     | .ObjectBindingPattern xs => (resolveItems src t xs).map fun items =>
       .mk span .objectBindingPattern (.many items .nil) flags
-    | .BindingElement dots property name init =>
+    | .BindingElement dots property binding init =>
       (resolveOptional t dots).bind fun rest => (resolveOptional t property).bind fun key =>
-        (resolve t name).bind fun target => (resolveOptional t init).map fun value =>
+        (resolve t binding).bind fun target => (resolveOptional t init).map fun value =>
           .mk span .bindingElement
             (.optional rest (.optional key (.child target (.optional value .nil)))) flags
     | .YieldExpression star operand => (resolveOptional t star).bind fun op =>
@@ -239,6 +239,11 @@ theorem Means.bounds (h : Means src a i v) :
       | cases hd; rfl
       | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
       | exact Full.keywordNode_span hd
+      | obtain ⟨_, _, h₁⟩ := Option.bind_eq_some_iff.mp hd
+        obtain ⟨_, _, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+        obtain ⟨_, _, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+        obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h₃
+        rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hc
         rfl
