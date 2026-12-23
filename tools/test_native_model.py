@@ -142,6 +142,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("memo_dispatch-found.ensures.operand"), 2)
         self.assertIn("way.remember.ensures", proof)
 
+    def test_disjunction_uses_memo_dispatch_except_in_the_conditional_body(self):
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.disjunction(self.root)
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.disjunction_raw.ensures.logic", proof)
+        self.assertEqual(proof.count("memo_dispatch-found.ensures.disjunction"), 2)
+        self.assertIn("way.remember.ensures", proof)
+        self.assertIn("known.memoized.ensures.disjunction refl", proof)
+        self.assertIn("known.disjunction_raw.ensures.logic", proof)
+
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
         for file in files:

@@ -1,0 +1,71 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.BoolOp use parse-disjunction-eq_def
+from ml.Proofs.Parser.Cond use conditional-body-eq_def
+from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
+from ml.SeedbedPython.FunsPart023 use parse-disjunction
+from ml.SeedbedPython.FunsPart024 use disjunction-raw, conditional-body
+from ml.SeedbedPython.Types use Memoized-disjunction-con as key, BoolOperator-Or-con as either
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Boolean use Need, Either
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, leaf, prove
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.ColdMemo use Saved
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Passed
+from RattleGenerated.Prelude use List, Ok, ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev P : Domain
+P = Need either
+
+abbrev pub Dispatch : memo.Contract
+Dispatch = memo.Dispatch key P
+
+pub dispatch_or : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+    (r : NativeStep) → (name ≡ project.parser-Memoized key → Either xs old new i d r) →
+    Dispatch xs old new i d name r
+dispatch_or = memo.dispatch key P disjunction-raw (λ j src s p b. memo_dispatch-eq_def src s p b key j)
+
+abbrev pub Lookup : memo.Contract
+Lookup = memo.Lookup key P
+
+pub lookup_or : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_or = memo.lookup key P
+
+abbrev pub Enabled : Domain
+Enabled = memo.Enabled key P
+
+abbrev pub Disjunction : Evidence
+Disjunction = memo.Parse key P parse-disjunction
+
+pub parse_or : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (memo.entry key P).2 xs old new i d r → Disjunction xs old new i d r
+parse_or = memo.parse key P parse-disjunction (λ j src s p b. parse-disjunction-eq_def src s p b j)
+
+abbrev direct : Plan word_code project.tree-NodeId
+direct = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId disjunction-raw P)
+
+abbrev pub Immediate : Domain
+Immediate = direct.1
+
+abbrev pub Body : Evidence
+Body = Claim word_code project.tree-NodeId conditional-body Immediate
+
+pub direct_or : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    direct.2 xs old new i d r → Body xs old new i d r
+direct_or = prove word_code project.tree-NodeId conditional-body direct (λ j src s p b. conditional-body-eq_def src s p b j)

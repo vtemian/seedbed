@@ -853,8 +853,14 @@ misses through the ordinary cache protocol.
 `linked/OperandMemo.antt` additionally covers fresh entries for
 `parse_bitwise_or` and `parse_star_expression`. An unknown entry
 requires the corresponding raw rule's operand conditions at the
-decremented depth. Saved results bypass those conditions. The
-remaining nine entries still need fresh dispatch proofs.
+decremented depth. Saved results bypass those conditions.
+
+`linked/FreshMemo.antt` takes the raw rule's input condition and
+requires it only on an unknown entry. `linked/Disjunction.antt`
+uses this for `parse_disjunction`. The conditional body descends
+directly into the same raw rule without consulting or updating
+the disjunction cache itself. Eight other entries still need
+fresh dispatch proofs.
 
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end

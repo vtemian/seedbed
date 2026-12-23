@@ -443,6 +443,29 @@ def operand_memo(target):
               evidence=depth_evidence("memoized", "known.memoized.ensures.operand"))
 
 
+def disjunction(target):
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::Disjunction") != 1:
+        raise ValueError("unexpected disjunction dispatch")
+    child = dispatch_proof(arms, "Disjunction", "disjunction_raw", "logic")
+    paths(target, "parser", "memo_dispatch", header, "Disjunction", "Dispatch", "dispatch_or", (), MEMO_ARGS,
+          recursive=True, label="disjunction", evidence=f"({child})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "Disjunction", "Lookup", "lookup_or",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="disjunction", evidence=memo_evidence("disjunction"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    for name, result, proof, call in (
+        ("parse_disjunction", "Disjunction", "parse_or", "known.memoized.ensures.disjunction refl"),
+        ("conditional_body", "Body", "direct_or", "known.disjunction_raw.ensures.logic"),
+    ):
+        signature = pattern_signature(name)
+        if name == "conditional_body":
+            signature = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/expression", name, signature, "Disjunction", result, proof, ("-in_err-budget",),
+              MEMO_ARGS[:-1], recursive=True, label="logic", evidence=depth_evidence(name, call))
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -3408,6 +3431,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
+               "FreshMemo", "Disjunction",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3512,6 +3536,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_comparisons.compare_tail(target, paths)
     comparison_entry(target)
     boolean(target)
+    disjunction(target)
     augassign(target)
     single_node(target)
     constants(target)

@@ -61,7 +61,7 @@ sep_eq either = refl
 abbrev input : BoolOperator → Domain
 input op = Input (sep op) (rule op)
 
-abbrev Need : BoolOperator → Domain
+abbrev pub Need : BoolOperator → Domain
 Need op = Chain op (sep op) (input op)
 
 abbrev call : BoolOperator → Rule
