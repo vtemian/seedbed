@@ -4143,6 +4143,46 @@ private def driverEnumCases : IO (Array Json) := do
           ("shallow", ← reply (read (incremental driverRules) 1))])
   return cases
 
+private def driverStatementCases : IO (Array Json) := do
+  let groups : List (Rule × List (String × String × Nat)) :=
+    [(.return_statement, ["return;", "return", "return /*🍐\n*/ x;", "return a, b;",
+      "return x in y;", "return\n;"].map (·, "tree", 0) ++
+      [("throw x;", "miss", 0), ("return /*", "early", 1010)]),
+     (.throw_statement, ["throw e;", "throw e", "throw\nx;", "throw\n;", "throw /*\n*/ e;"].map
+       (·, "tree", 0) ++ [("throw;", "late", 1109), ("return;", "miss", 0)]),
+     (.expression_statement, ["x;", "x /*π*/ + y;", "x\ny;", "x in y;"].map (·, "tree", 0) ++
+       ["label /*π*/ : x;", "label\n: ;", "class C{}", "function f(){}", "{}", "@d class C{}"].map
+       (·, "miss", 0) ++ [("/*", "early", 1010)]),
+     (.with_statement, [("with (x);", "tree", 0), ("with (x in y) ;", "tree", 0),
+       ("with (x) debugger;", "tree", 0), ("x;", "miss", 0)]),
+     (.labelled_statement, [("outer: ;", "tree", 0), ("outer\n: ;", "tree", 0),
+       ("outer: break outer;", "tree", 0), ("x;", "childMiss", 0)]),
+     (.if_statement, ["if (x);", "if (x in y) ; else ;", "if (x); /*π*/ else ;"].map
+       (·, "tree", 0) ++ [("if (x) return;", "tree", 0),
+       ("if(x);else throw x;", "tree", 0), ("if (x {}", "late", 1005),
+       ("if (x) if (y) ; else ;", "tree", 0), ("x;", "miss", 0)])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (rule, samples) in groups do
+      for (input, outcome, code) in samples do
+        let text := " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          match rule with
+          | .return_statement => driverNodeReply src (Initial.run g src d .return_statement ctx 0)
+          | .throw_statement => driverNodeReply src (Initial.run g src d .throw_statement ctx 0)
+          | .with_statement => driverNodeReply src (Initial.run g src d .with_statement ctx 0)
+          | .labelled_statement => driverNodeReply src (Initial.run g src d .labelled_statement ctx 0)
+          | .expression_statement => driverNodeReply src (Initial.run g src d .expression_statement ctx 0)
+          | _ => driverNodeReply src (Initial.run g src d .if_statement ctx 0)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverStatement{cases.size}.{ext}"),
+          ("text", .str text), ("pos", toJson 0), ("rule", .str rule.name),
+          ("outcome", .str outcome), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+          ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
@@ -4959,6 +4999,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverInterfaces", driverInterfaceCases)],
   [("driverTypeReferences", driverTypeReferenceCases)],
   [("driverEnums", driverEnumCases)],
+  [("driverStatements", driverStatementCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],

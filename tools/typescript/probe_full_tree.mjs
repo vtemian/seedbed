@@ -64,6 +64,7 @@ const {
   driverInterfaces,
   driverTypeReferences,
   driverEnums,
+  driverStatements,
   driverTypeQueries,
   driverTupleElements,
   driverMappedParts,
@@ -2282,6 +2283,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
     visit(node)
   }
   if (returnType === 'assignment') expression(node, true)
+  else if (returnType === 'statement') statement(node)
   else if (returnType === 'variable') {
     if (ts.isVariableStatement(node)) variable(node)
     else if (ts.isVariableDeclarationList(node)) variableList(node)
@@ -6614,6 +6616,37 @@ for (const row of driverEnums) {
   for (const [i, child] of declaration.members.entries()) {
     templateValue(file, members[i], child, marks.slice(starts[i], starts[i + 1]), typeGoals(file, child))
   }
+}
+
+const parsedStatements = new Set()
+for (const row of driverStatements) {
+  const { name, text, pos, rule, full, shallow, outcome, code } = row
+  const file = parse(name, text)
+  compareDriverResult(file, row, rule)
+  const short = outcome === 'miss' || outcome === 'early'
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, short ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
+  if (outcome === 'miss' || outcome === 'childMiss') {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    continue
+  }
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [node] = file.statements
+  const marks = typeMarks(file, sourceView(file), node, undefined, 'statement').slice(1)
+  assert.ok(marks[0][0].startsWith(rule + '.'), text)
+  templateValue(file, row, node, marks, typeGoals(file, node))
+  for (const [label] of marks) parsedStatements.add(label)
+}
+for (const id of ['return_statement.return', 'throw_statement.expression', 'throw_statement.line_break',
+  'labelled_statement.label', 'label_identifier.name', 'with_statement.body',
+  'if_statement.then', 'if_statement.else', 'expression_statement.value', 'empty_statement.semicolon']) {
+  assert.ok(parsedStatements.has(id), 'Missing statement case ' + id)
 }
 
 for (const row of driverTypeQueries) {
