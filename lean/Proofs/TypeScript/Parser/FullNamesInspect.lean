@@ -1,0 +1,149 @@
+import Proofs.TypeScript.Parser.FullNamesLeaves
+import Proofs.TypeScript.Parser.FullNamesFunction
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.full.names
+
+open Spec.TypeScript
+
+theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
+    (h : Valid t table) (hd : decodeNode src table n = some v) :
+    inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
+  obtain ⟨span, ctx, kind⟩ := n
+  unfold decodeNode at hd
+  split at hd
+  next =>
+    cases kind <;> simp only [inspect, declaration, compound, arrow, callable, named, name_eq,
+      optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
+      Std.bind_ok, WP.spec_ok]
+    case Identifier =>
+      cases hd
+      exact matches_identifier span.start span.stop _ _
+    case MissingTypeReference =>
+      cases hd
+      exact matches_missing span.start span.stop _ _
+    case KeywordType => exact matches_primitive hd
+    case Modifier => exact matches_modifier hd
+    case Operator => exact matches_operator hd
+    case PrefixUnaryExpression =>
+      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold decodeUnary at hc
+      split at hc <;> cases hc
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using h.child hi
+    case PostfixUnaryExpression =>
+      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold decodePostfix at hc
+      split at hc <;> cases hc
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using h.child hi
+    case MetaProperty =>
+      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold decodeMeta at hc
+      split at hc
+      · cases hc
+        apply matches_plain rfl
+        rw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using h.child hi
+      · split at hc <;> cases hc
+        apply matches_plain rfl
+        rw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using h.child hi
+    case ConditionalExpression =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.conditional hf
+    case SimpleArrow =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.simpleArrow hf
+    case ParenArrow =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.parenArrow hf
+    case FunctionType =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.functionType hf
+    case ConstructorType =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.constructorType hf
+    case Parameter =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.parameter hf
+    case ModifiedParameter =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.modified hf
+    case TypeParameter =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.typeParameter hf
+    case ThisParameter stop ty =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.thisParameter span.start stop hf
+    case SingleParameter =>
+      obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
+      constructor <;> simpa [Full.Node.parameterBody, Full.Node.completeNames_mk,
+        Full.Fields.children] using h.child hi
+    case BindingElement =>
+      obtain ⟨_, dots, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, prop, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, id, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, init, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using (h.optional dots).combine
+        ((h.optional prop).combine ((h.child id).combine (h.optional init)))
+    case BinaryExpression =>
+      obtain ⟨_, lhs, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, op, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, rhs, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using (h.child lhs).combine ((h.child op).combine (h.child rhs))
+    case BreakStatement | ContinueStatement =>
+      obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using h.optional hi
+    case NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
+        ArrayLiteralExpression | ObjectLiteralExpression =>
+      obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using h.items hi
+    case TemplateExpression | TemplateLiteralType | CallExpression =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using (h.child ha).combine (h.items hb)
+    case NewExpression =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using (h.child ha).combine (h.optionalItems hb)
+    case ImportClause | YieldExpression =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using (h.optional ha).combine (h.optional hb)
+    case ImportSpecifier | ExportSpecifier =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      rw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using (h.optional ha).combine (h.child hb)
+    all_goals first
+      | cases hd; exact ⟨rfl, rfl⟩
+      | obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
+        apply matches_plain rfl
+        rw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using h.child hi
+      | obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+        obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+        apply matches_plain rfl
+        rw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using (h.child ha).combine (h.child hb)
+  next => contradiction
+
+end seedbed_typescript.parser.full.names
