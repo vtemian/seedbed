@@ -39,7 +39,7 @@ theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Ini
   let w := { t with log }
   let child := { head.q with pos := marker.span.stop }
   have written : full.Extends t w := full.Extends.append_log hv pushed
-  apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (q := child) .«Type» rfl hm hc hv)
+  apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (s := w) (q := child) .«Type» rfl hm hc hv)
   intro r u post
   change dispatch.StagePost (dispatch.CursorValue (specSource src) marker.span.stop.val) w r u
     (readType src head ctx marker.span.stop.val) at post
