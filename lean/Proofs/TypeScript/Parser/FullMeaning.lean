@@ -190,7 +190,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
           Full.Suffix.build { flags with optionalChain := true } question left ⟨a, span.stop⟩
       else none
     | .ThisType => some (.mk span .thisType .nil flags)
-    | .MissingTypeReference =>
+    | .JsDocFunctionType ps ret => (resolveItems src t ps).bind fun params =>
+      (resolveOptional t ret).map fun result =>
+        .mk span .jSDocFunctionType (.many params (.optional result (.derived .nil))) flags
+    | .MissingTypeReference | .JsDocFunctionReference =>
       let child := Full.Node.mk span .identifier (.derived .nil) flags
       some (.mk span .typeReference (.child child (.optionalMany none .nil)) flags)
     | .AsyncKeyword => some (.mk span .asyncKeyword .nil flags)

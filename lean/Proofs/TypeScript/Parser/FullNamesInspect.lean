@@ -50,7 +50,13 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
     case Identifier =>
       cases hd
       exact matches_identifier span.start span.stop _ _
-    case MissingTypeReference =>
+    case JsDocFunctionType =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.items ha).combine (h.optional hb)
+    case MissingTypeReference | JsDocFunctionReference =>
       cases hd
       exact matches_missing span.start span.stop _ _
     case KeywordType => exact matches_primitive hd
