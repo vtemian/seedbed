@@ -51,8 +51,9 @@ theorem startsExpressionAt_import (hk : t.kind = .kwImport) :
       match scan src t.span.stop .normal ctx.mode with
       | .error _ => false
       | .ok after => after.kind == .leftParen || after.kind == .less || after.kind == .dot := by
-  rw [startsExpressionAt, hk]
-  rfl
+  rw [startsExpressionAt, hk, show expressionLead ctx .kwImport = false by
+    rw [expressionLead, binaryLead] <;> decide +kernel]
+  cases scan src t.span.stop .normal ctx.mode <;> rfl
 
 theorem startsExpressionAt_other (hk : t.kind ≠ .kwImport) :
     startsExpressionAt src ctx t = expressionLead ctx t.kind := by
@@ -133,6 +134,7 @@ theorem eval_yieldExpression :
         apply yieldHead_failure
         simp [yieldHead, tok, eval, hs, hk, hn]
       | ok next =>
+        dsimp only
         have hh : eval src call ctx pos yieldHead =
             if ctx.flags.yieldContext || sameLineOperand next then
               .hit (t, next) t.span.stop { tokens := [t] }
@@ -160,8 +162,9 @@ theorem eval_yieldExpression :
               yieldValue_result hi hn, bare]
             by_cases star : next.kind = .star
             · have start : startsExpressionAt src ctx next = true := by
-                rw [startsExpressionAt, star]
-                rfl
+                rw [startsExpressionAt, star, show expressionLead ctx .star = true by
+                  rw [expressionLead, binaryLead] <;> decide +kernel]
+                simp
               simp only [ite_eq_left star, start, yieldFinish_choice]; rfl
             · simp only [ite_eq_right star]
               cases startsExpressionAt src ctx next with
