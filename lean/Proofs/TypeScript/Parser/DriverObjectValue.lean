@@ -56,16 +56,18 @@ theorem build_spec (h : Operand src s t head ctx mods key first pos)
   have before := h.before.trans valid.lo
   have after := h.lo.trans valid.lo
   rw [build]
-  cases eq : head.equal with
+  cases head.equal with
   | none =>
-    simp only [field, full.objectEqual, Option.map_none, Full.ObjectField.build, valid.node_rel.2.1]
-    apply publish_value h _ _ _ _ rfl before valid.gap valid.bound
+    simp only [Std.bind_ok, field, full.objectEqual, Option.map_none, Full.ObjectField.build, valid.node_rel.2.1]
+    refine publish_value h item.stop ⟨⟨head.start, item.node.span.stop⟩, head.q.context,
+      .PropertyAssignment head.mods head.field item.node.id⟩ _ ?_ rfl before valid.gap valid.bound
     rw [full.decodeNode, ite_eq_left ⟨after, valid.gap.trans valid.bound⟩]
     simp only [h.context, full.resolveObjectValue, hm, hk, hv]
     rfl
   | some e =>
-    simp only [field, full.objectEqual, Option.map_some, Full.ObjectField.build]
-    apply publish_value h _ _ _ _ rfl (before.trans valid.gap) (Nat.le_refl _) valid.bound
+    simp only [Std.bind_ok, field, full.objectEqual, Option.map_some, Full.ObjectField.build]
+    refine publish_value h item.stop ⟨⟨head.start, item.stop⟩, head.q.context,
+      .ShorthandPropertyAssignment head.mods head.field (some e) (some item.node.id)⟩ _ ?_ rfl (before.trans valid.gap) (Nat.le_refl _) valid.bound
     rw [full.decodeNode, ite_eq_left ⟨after.trans valid.gap, valid.bound⟩]
     simp only [h.context, full.resolveShortValue, hm, hk, full.resolveOptional, hv]
     rfl
@@ -77,7 +79,7 @@ theorem step_spec (h : Operand src s t head ctx mods key first pos) :
     Data src s head.q pos (Initial.prependReply first (answer src head ctx mods key))
       (.Call (.Node .AssignmentExpression) (child head.q) (.Signatures (.FieldValue head))) t := by
   let c := (ctx.enter .allowIn).enter .freshAssignment
-  have hc : (child head.q).context = full.project c := by simp only [child, h.context]; rfl
+  have hc : (child head.q).context = full.project c := by simp only [h.context]; rfl
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t (child head.q) (.Node .AssignmentExpression) c rfl h.mode hc h.ext.2.1)
   intro r u post
@@ -113,7 +115,7 @@ theorem step_spec (h : Operand src s t head ctx mods key first pos) :
 
 theorem operand_spec {lead : Lead} {f : full.ObjectField} {marker : token.Token} {p : Nat}
     (h : Ready src s t lead.q ctx first) (saved : lead.saved = s.log.live)
-    (groups : Mods (specSource src) t lead.mods mods)
+    (hm : Mods (specSource src) t lead.mods mods)
     (resolved : full.Means (specSource src) t f.name key) (equal : Option text.Span)
     (hs : Initial.scan (specSource src) p .normal ctx.mode = .ok (specToken marker))
     (before : pos ≤ p) (lo : lead.start.val ≤ p) :
@@ -134,7 +136,7 @@ theorem operand_spec {lead : Lead} {f : full.ObjectField} {marker : token.Token}
   have h' := h.grow (tr := {tokens := [specToken marker]}) more (by simp [groups.recorded, tokens])
   have ready : Operand src s {t with log} head ctx mods key
       (first.append {tokens := [specToken marker]}) pos :=
-    ⟨h'.atPos _, saved, before.trans bounds.1, lo.trans bounds.1, bounds.2, groups, resolved⟩
+    ⟨h'.atPos _, saved, before.trans bounds.1, lo.trans bounds.1, bounds.2, hm, resolved⟩
   rw [WP.spec_ok]
   exact step_spec ready
 

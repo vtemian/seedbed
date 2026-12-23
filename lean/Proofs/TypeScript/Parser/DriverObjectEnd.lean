@@ -71,7 +71,8 @@ theorem finish_key_spec {short : Bool} {again : Initial.Reply Full.Node}
   cases r with
   | Err e =>
     obtain ⟨bad, post⟩ := result
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -103,26 +104,26 @@ theorem finish_key_spec {short : Bool} {again : Initial.Reply Full.Node}
       have kind : (specToken x).kind = specTokenKind x.kind := rfl
       cases short with
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, kind_ne, kind_eq, Std.bind_ok, Full.importToken,
-          ← hs, specScan, Bool.false_and, colon, kind]
+        simp only [Bool.false_eq_true, ↓reduceIte, kind_ne, Std.bind_ok, Full.importToken,
+          ← hs, specScan, colon, kind]
         by_cases co : specTokenKind x.kind = .colon
-        · simp only [co, ↓reduceIte, decide_true, Bool.false_eq_true, Full.import_cut_hit, Full.import_bind_hit,
+        · simp only [co, ↓reduceIte, Bool.false_eq_true, Full.import_cut_hit, Full.import_bind_hit,
             Full.prependReply_append]
           exact take none
-        simp only [ite_eq_right co, decide_eq_false co, Bool.false_eq_true, ↓reduceIte, failed,
+        simp only [ite_eq_right co, ↓reduceIte, failed,
           Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨ext, rfl⟩
       | true =>
-        simp only [Full.dataTail, ← hs, specScan, kind_eq, Std.bind_ok, Bool.true_and, eq, colon,
+        simp only [Full.dataTail, ← hs, specScan, kind_eq, Std.bind_ok, eq, colon,
           kind, decide_eq_true_eq, ↓reduceIte]
         by_cases co : specTokenKind x.kind = .colon
         · simp only [co, reduceCtorEq, ↓reduceIte]
           exact retry rfl u more
-        simp only [ite_eq_right co, ↓reduceIte, Data, dataMarked]
+        simp only [ite_eq_right co, Data]
         by_cases isEq : specTokenKind x.kind = .equal
-        · simp only [ite_eq_left isEq, ↓reduceIte, dataMarked]
+        · simp only [ite_eq_left isEq, dataMarked]
           exact take (some x.span)
-        simp only [ite_eq_right isEq, ↓reduceIte, dataMarked]
+        simp only [ite_eq_right isEq, dataMarked]
         exact bare_spec (f := ⟨n.id, m.question, m.bang⟩) ready hm keyRel m.pos low hi
 
 end seedbed_typescript.parser.driver.object_data

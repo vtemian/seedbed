@@ -28,18 +28,16 @@ theorem call_named (h : Front src s t lead ctx mods first pos) :
   obtain ⟨more, result⟩ := post
   have ext := h.ext.trans more
   simp only [resume, resume_signature, after_key, Bool.false_eq_true, ↓reduceIte,
-    Data, namedReply, Full.dataNamed, dataMarked, h.saved]
+    namedReply, Full.dataNamed, dataMarked, h.saved]
   cases r with
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [h.saved]
       exact cursor_pending_spec h.valid ext (by rw [result.2]; rfl)
     | Parse e =>
       cases e
       case Miss =>
-        simp only [result.2, Initial.bindReply, Initial.prependReply, Bool.false_eq_true,
-          ↓reduceIte, h.saved]
+        simp only [result.2, Initial.bindReply, Initial.prependReply]
         exact paren_arrow.rollback_spec h.valid ext
       all_goals
         simp only [WP.spec_ok]
@@ -82,8 +80,8 @@ private theorem branches (src : Slice U8) (ctx : Initial.Context) (pos : Nat)
       KeyReply src ctx pos lead mods (first.append tr) true v p
         (namedReply src ctx pos lead mods first) := by
   rw [Full.dataAfterMods, hit, KeyReply]
-  cases Full.objectMarks (specSource src) ctx p true <;>
-    simp [namedReply, Initial.Derivation.append]
+  cases eq : Full.objectMarks (specSource src) ctx p true <;>
+    simp [eq, namedReply, Initial.Derivation.append]
 
 theorem call_short (h : Front src s t lead ctx mods first pos) (same : lead.before = t.log.live) :
     Data src s lead.q pos
@@ -102,7 +100,7 @@ theorem call_short (h : Front src s t lead ctx mods first pos) (same : lead.befo
     cases err with
     | Pending target =>
       simp only [h.saved]
-      exact cursor_pending_spec h.valid ext (by rw [Full.dataAfterMods, result.2]; rfl)
+      exact cursor_pending_spec h.valid ext (by rw [Full.dataAfterMods, result.2])
     | Parse e =>
       cases e
       case Miss =>

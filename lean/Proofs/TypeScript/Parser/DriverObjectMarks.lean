@@ -43,7 +43,7 @@ theorem marker_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (k : token.
   cases item with
   | Err err =>
     erw [WP.spec_ok]
-    exact ⟨.refl h, by intro bad; cases bad, rfl⟩
+    exact ⟨.refl h, (by intro bad; cases bad), rfl⟩
   | Ok x =>
     have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
     simp only [specScan, kind_eq, Std.bind_ok, show (specToken x).kind = specTokenKind x.kind by rfl]
@@ -52,7 +52,7 @@ theorem marker_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (k : token.
       cases enabled <;> by_cases eq : specTokenKind x.kind = specTokenKind k <;>
         simp [eq] at accept ⊢
       all_goals
-        refine ⟨.refl h, {}, ?_, Nat.le_refl _, bound, by simp [groups.recorded]⟩
+        refine ⟨.refl h, ?_, bound⟩
         unfold symbol
         split <;> rfl
     obtain ⟨he, eq⟩ := Bool.and_eq_true_iff.mp accept
@@ -62,8 +62,7 @@ theorem marker_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (k : token.
     rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-      exact ⟨.refl h, by intro bad; cases bad,
-        Or.inr (top ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+      exact ⟨.refl h, Or.inr (top ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
     refine ⟨full.Extends.append_log valid tokens, {tokens := [specToken x]}, ?_, bounds.1,
       bounds.2, by simp [groups.recorded, tokens]⟩
@@ -105,9 +104,8 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (b : Bool) (c
   cases r with
   | Err e =>
     obtain ⟨bad, why⟩ := result
-    simp only [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      Std.bind_ok, WP.spec_ok]
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     refine ⟨ext, bad, ?_⟩
     cases e
     case Miss => contradiction
@@ -116,7 +114,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (b : Bool) (c
   | Ok pair =>
     obtain ⟨question, q⟩ := pair
     obtain ⟨tr, eq, lo, hi, ht⟩ := result
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, eq, Full.import_bind_hit]
+    simp [core.result.Result.Insts.CoreOpsTry.branch, eq, Full.import_bind_hit]
     apply WP.spec_bind (marker_spec src t q .Bang b ctx (hm.trans (congrArg specMode ext.1.symm))
       ext.2.1 hi)
     rintro ⟨a, u⟩ ⟨more, answer⟩
@@ -124,9 +122,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (b : Bool) (c
     cases a with
     | Err e =>
       obtain ⟨bad, why⟩ := answer
-      simp only [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        Std.bind_ok, WP.spec_ok]
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
       refine ⟨grow, bad, ?_⟩
       cases e
       case Miss => contradiction
@@ -135,7 +131,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (b : Bool) (c
     | Ok item =>
       obtain ⟨bang, stop⟩ := item
       obtain ⟨last, hit, advance, upper, seen⟩ := answer
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
+      simp
       refine ⟨grow, tr.append last, ?_, lo.trans advance, upper, groups.recorded_append ht seen⟩
       rw [hit]
       simp only [Initial.bindReply, Initial.prependReply, Initial.Derivation.append, List.append_nil]
