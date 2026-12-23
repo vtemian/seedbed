@@ -1,0 +1,222 @@
+import Spec.TypeScript.Full.Incremental
+import Spec.TypeScript.Full.BindingEval
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+def driverRules : Rule → Bool
+  | .initializer | .assignment_expression => true
+  | _ => false
+
+variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
+  {entry : Option Nat} {call : Call Value}
+
+def afterYieldReply (pos d : Nat) (first : Reply Node) : Reply Node :=
+  choiceReply (markReply .assignment_expression "yield" pos first)
+    (if d = 0 then .fail .exhausted else .fail (.pending .arrow_function))
+
+theorem afterYieldReply_committed (first : Reply Node) :
+    afterYieldReply pos d first ≠ .fail .miss := by
+  cases first with
+  | hit => simp [afterYieldReply, markReply, choiceReply]
+  | fail why =>
+    cases why <;> cases d <;> simp [afterYieldReply, markReply, choiceReply]
+
+private theorem assignment_entry (entry : Option Nat) :
+    assignmentExpression.inJSDoc entry =
+      .choice (.tag ⟨"yield", by decide⟩ (.ref .yield_expression))
+        (.choice (.tag ⟨"arrow", by decide⟩ (.ref .arrow_function))
+          (assignmentFallback.inJSDoc entry)) := by
+  cases entry <;> rfl
+
+theorem runFrom_incremental_assignment (d : Nat)
+    (ha : extra .assignment_expression = true) (off : extra .arrow_function = false) :
+    runFrom (incremental extra) src (d + 1) entry .assignment_expression ctx pos =
+      afterYieldReply pos d (runFrom (incremental extra) src d entry .yield_expression ctx pos) := by
+  have keep : jsdocEntry entry .assignment_expression pos = entry := by cases entry <;> rfl
+  rw [incremental_step (body := assignmentExpression) ha rfl, keep, assignment_entry,
+    eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_choice, eval_tag,
+    ite_eq_left (by rfl), eval_ref, incremental_pending (r := .arrow_function) rfl off]
+  cases d <;> rfl
+
+theorem incremental_assignment_committed (ha : extra .assignment_expression = true)
+    (off : extra .arrow_function = false) :
+    runFrom (incremental extra) src d entry .assignment_expression ctx pos ≠ .fail .miss := by
+  cases d with
+  | zero => simp
+  | succ d =>
+    rw [runFrom_incremental_assignment d ha off]
+    exact afterYieldReply_committed _
+
+theorem incremental_assignment_pending (d : Nat)
+    (ha : extra .assignment_expression = true) (hy : extra .yield_expression = false) :
+    runFrom (incremental extra) src (d + 1) entry .assignment_expression ctx pos =
+      if d = 0 then .fail .exhausted else .fail (.pending .yield_expression) := by
+  have keep : jsdocEntry entry .assignment_expression pos = entry := by cases entry <;> rfl
+  rw [incremental_step (body := assignmentExpression) ha rfl, keep, assignment_entry,
+    eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, incremental_pending rfl hy]
+  cases d <;> rfl
+
+private theorem initializer_entry (entry : Option Nat) :
+    initializer.inJSDoc entry =
+      .tag ⟨"equal", by decide⟩ (.map Prod.snd
+        (.seq ((tok .equal : Body .initializer Token).inJSDoc entry)
+          (.cut (.within .freshAssignment
+            (.choice (missingInitializer.inJSDoc entry)
+              (.choice (.ref .assignment_expression)
+                ((missingExpression : Body .initializer Node).inJSDoc entry))))))) := by
+  cases entry <;> rfl
+
+private theorem eval_second (a : Body .initializer Token) (b : Body .initializer Node) :
+    eval src call ctx pos (.map Prod.snd (.seq a b)) =
+      bindReply (eval src call ctx pos a) (fun _ q => eval src call ctx q b) := by
+  rw [eval, eval]
+  cases eval src call ctx pos a with
+  | fail => rfl
+  | hit _ q => cases eval src call ctx q b <;> rfl
+
+private theorem committed_target {a b c : Reply Node} (hb : b ≠ .fail .miss) :
+    cutReply pos (choiceReply a (choiceReply b c)) = choiceReply a b := by
+  cases a with
+  | hit => rfl
+  | fail e =>
+    cases e <;> try rfl
+    cases b with
+    | hit => rfl
+    | fail why => cases why <;> first | rfl | exact False.elim (hb rfl)
+
+theorem runFrom_incremental_initializer (d : Nat)
+    (hi : extra .initializer = true) (ha : extra .assignment_expression = true)
+    (off : extra .arrow_function = false) :
+    runFrom (incremental extra) src (d + 1) entry .initializer ctx pos =
+      markReply .initializer "equal" pos (bindReply
+        (eval src (runFrom (incremental extra) src d entry) ctx pos
+          ((tok .equal : Body .initializer Token).inJSDoc entry))
+        (fun _ q => choiceReply
+          (eval src (runFrom (incremental extra) src d entry) (ctx.enter .freshAssignment) q
+            (missingInitializer.inJSDoc entry))
+          (runFrom (incremental extra) src d entry .assignment_expression
+            (ctx.enter .freshAssignment) q))) := by
+  have keep : jsdocEntry entry .initializer pos = entry := by cases entry <;> rfl
+  rw [incremental_step (body := initializer) hi rfl, keep, initializer_entry,
+    eval_tag, ite_eq_left (by rfl), eval_second]
+  apply congrArg (markReply .initializer "equal" pos)
+  apply congrArg (bindReply _)
+  funext _ q
+  rw [eval_cut, eval_within, eval_choice, eval_choice, eval_ref]
+  exact committed_target (incremental_assignment_committed ha off)
+
+def initializerTargetReply (src : Source) (ctx : Context) (pos : Nat)
+    (child : Reply Node) : Reply Node :=
+  if ctx.flags.typeProbe then
+    match scan src pos .normal ctx.mode with
+    | .error e => .fail (.lexical e)
+    | .ok t =>
+      if t.kind ∈ [TokenKind.comma, .rightParen, .rightBracket, .rightBrace] then
+        .hit (Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)) pos {}
+      else child
+  else child
+
+private theorem plain_target (hc : call .assignment_expression ctx pos ≠ .fail .miss) :
+    choiceReply (eval src call ctx pos missingInitializer) (call .assignment_expression ctx pos) =
+      initializerTargetReply src ctx pos (call .assignment_expression ctx pos) := by
+  have skip : choiceReply (call .assignment_expression ctx pos)
+      (eval src call ctx pos (missingExpression (r := .initializer))) =
+      call .assignment_expression ctx pos := by
+    cases h : call .assignment_expression ctx pos with
+    | hit => rfl
+    | fail e => cases e <;> first | rfl | exact False.elim (hc h)
+  have reduce : eval src call ctx pos initializerTarget =
+      choiceReply (eval src call ctx pos missingInitializer) (call .assignment_expression ctx pos) := by
+    rw [initializerTarget, eval_choice, eval_choice, eval_ref, skip]
+  rw [← reduce, initializerTargetReply]
+  cases hp : ctx.flags.typeProbe with
+  | false => rw [initializerTarget_strict hp, skip] <;> rfl
+  | true => rw [initializerTarget_probe hp, skip] <;> rfl
+
+def initializerFinish (pos : Nat) (equal : Token) (body : Reply Node) : Reply Node :=
+  markReply .initializer "equal" pos (prependReply { tokens := [equal] } body)
+
+def initializerReply (src : Source) (ctx : Context) (pos : Nat)
+    (assignment : Nat → Reply Node) : Reply Node :=
+  match scan src pos .normal ctx.mode with
+  | .error e => .fail (.lexical e)
+  | .ok t =>
+    if t.kind = .equal then
+      initializerFinish pos t
+        (initializerTargetReply src (ctx.enter .freshAssignment) t.span.stop (assignment t.span.stop))
+    else .fail .miss
+
+private theorem plain_initializer
+    (hc : ∀ p, call .assignment_expression (ctx.enter .freshAssignment) p ≠ .fail .miss) :
+    markReply .initializer "equal" pos (bindReply
+      (eval src call ctx pos (tok .equal : Body .initializer Token))
+      (fun _ q => choiceReply
+        (eval src call (ctx.enter .freshAssignment) q missingInitializer)
+        (call .assignment_expression (ctx.enter .freshAssignment) q))) =
+      initializerReply src ctx pos (call .assignment_expression (ctx.enter .freshAssignment)) := by
+  rw [initializerReply, tok, eval]
+  cases scan src pos .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    by_cases hk : t.kind = .equal
+    · have htok : t.kind = .equal ∧ t.kind ≠ .eof := ⟨hk, by rw [hk]; decide⟩
+      simp only [ite_eq_left htok, ite_eq_left hk, bindReply]
+      rw [plain_target (hc _)]
+      cases initializerTargetReply src (ctx.enter .freshAssignment) t.span.stop
+        (call .assignment_expression (ctx.enter .freshAssignment) t.span.stop) <;> rfl
+    · simp [hk, markReply, bindReply]
+
+theorem run_incremental_initializer (d : Nat)
+    (hi : extra .initializer = true) (ha : extra .assignment_expression = true)
+    (off : extra .arrow_function = false) :
+    run (incremental extra) src (d + 1) .initializer ctx pos =
+      initializerReply src ctx pos
+        (run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment)) := by
+  rw [run, runFrom_incremental_initializer d hi ha off]
+  exact plain_initializer (call := run (incremental extra) src d)
+    (fun _ => incremental_assignment_committed ha off)
+
+theorem initializerFinish_pending (equal : Token) (r : Rule) :
+    initializerFinish pos equal (.fail (.pending r)) = .fail (.pending r) := rfl
+
+theorem incremental_initializer_rollback {equal : Token} {r : Rule}
+    (hi : extra .initializer = true) (ha : extra .assignment_expression = true)
+    (off : extra .arrow_function = false)
+    (hs : scan src pos .normal ctx.mode = .ok equal) (hk : equal.kind = .equal)
+    (takeChild : ctx.flags.typeProbe = false ∨
+      ∃ next, scan src equal.span.stop .normal ctx.mode = .ok next ∧
+        next.kind ∉ [TokenKind.comma, .rightParen, .rightBracket, .rightBrace])
+    (child : run (incremental extra) src d .assignment_expression
+      (ctx.enter .freshAssignment) equal.span.stop = .fail (.pending r)) :
+    run (incremental extra) src (d + 1) .initializer ctx pos = .fail (.pending r) := by
+  rw [run_incremental_initializer d hi ha off, initializerReply, hs]
+  simp only [hk, ↓reduceIte, child, initializerTargetReply, Context.enter_mode,
+    show (ctx.enter .freshAssignment).flags.typeProbe = ctx.flags.typeProbe by rfl]
+  rcases takeChild with strict | ⟨next, hn, outside⟩
+  · simp [strict, initializerFinish_pending]
+  · simp only [hn, ite_eq_right outside, ite_self, initializerFinish_pending]
+
+namespace DriverRunExamples
+
+private def initResult (text : String) (d : Nat) (ctx : Context := .root .ts) : Reply Node :=
+  run (incremental driverRules) (ascii text) d .initializer ctx 0
+
+example : (match initResult " =  ]" 1 ((Context.root .tsx).enter .typeProbe) with
+    | .hit n 2 tr => n.kind == .identifier && n.span == ⟨2, 2⟩ &&
+        tr.tokens.map Token.kind == [.equal] && tr.marks == [⟨.initializer, "equal", 0, 2⟩]
+    | _ => false) = true := by decide +kernel
+
+example : (match initResult "= /*" 2, initResult "= /*" 3 with
+    | .fail .exhausted, .fail (.pending .yield_expression) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match initResult "= ]" 3,
+    initResult "= /*" 1 ((Context.root .ts).enter .typeProbe) with
+    | .fail (.pending .yield_expression), .fail (.lexical _) => true
+    | _, _ => false) = true := by decide +kernel
+
+end DriverRunExamples
+
+end Spec.TypeScript.Full
