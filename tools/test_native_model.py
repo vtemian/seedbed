@@ -489,6 +489,31 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_augmented_assignment_commits_only_after_target_operator_and_value(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.augmented_assignment(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            return proof.split(f"augmented_assignment-returns{suffix}-clause-assignment known =", 1)[1].split("\n\n", 1)[0]
+
+        children = ("parse_single_target", "parse_augassign", "parse_annotated_rhs", "finish")
+        for index, suffix in enumerate(("", "-2", "-3")):
+            for path in ("-in_err-found", "-else-found"):
+                term = clause(path + suffix)
+                self.assertIn(f"known.{children[index]}-found.result", term)
+                self.assertNotIn(f"known.{children[index + 1]}", term)
+        saved = clause("")
+        self.assertIn("known.parse_single_target-found.ensures.single f ready", saved)
+        self.assertIn("known.parse_augassign-found.ensures.model", saved)
+        self.assertIn("known.parse_annotated_rhs-found.ensures.emission f", saved)
+        self.assertIn("known.finish.ensures.model", saved)
+
     def test_annotated_target_retries_members_on_a_group_miss_and_requires_colon(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

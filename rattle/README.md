@@ -1113,6 +1113,11 @@ Only a miss passes the resulting state to the attribute or subscript
 rule at the original position. A colon must follow the target.
 The statement keeps the target node and sets `simple = 0`.
 
+`linked/Augmented.antt` reads an operator at the end of the single
+target and starts the right-hand side at the operator's end.
+The proof carries the actual operator into `AugAssign` and propagates
+a miss or an error from each of the three calls.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

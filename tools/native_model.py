@@ -3405,6 +3405,25 @@ def annotation_tail(finish):
     }
 
 
+def augmented_assignment(target):
+    value = {}
+    ready = """(next known.borrow-parse_augassign.new known.in-Some-found.field-0
+              (grind only (known.parse_augassign-found.ensures.model, known.in_ok-found-2.is, known.in-Some-found.is)))"""
+    for path, out in hit_outcomes("known.finish.ensures.model", hit="in-Some-found-2").items():
+        out = out.replace("known.in_err-found.", "known.in_err-found-3.")
+        value[path + "-3" if path else path] = f"""(known.borrow-parse_annotated_rhs.new,
+            known.parse_annotated_rhs-found.result, known.parse_annotated_rhs-found.ensures.emission f {ready}, {out})"""
+    operator = {}
+    for path, out in hit_outcomes(value, repeat=True).items():
+        operator["-else-found-2" if path == "-else-found" else path] = f"""(λ next. (known.borrow-parse_augassign.new,
+            known.parse_augassign-found.result, known.parse_augassign-found.ensures.model, {out}))"""
+    calls = child_call("parse_single_target", operator, "known.parse_single_target-found.ensures.single f ready")
+    name = "augmented_assignment"
+    paths(target, "parser/statement", name, pattern_signature(name).removeprefix("pub(super) "),
+          "Augmented", "Augmented", "augmented_model", tuple(k for k in calls if k), MEMO_ARGS[:-1],
+          recursive=True, label="assignment", evidence={k: f"(λ f ready. {v})" for k, v in calls.items()})
+
+
 def annotated_target(target):
     tail = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     rename = {"-in_err-found": "-in_err-found-3", "-else-found": "-else-found-2"}
@@ -4520,7 +4539,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
-               "Annotation", "AnnotatedName", "AnnotatedTarget",
+               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4668,6 +4687,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     annotation_parts(target)
     annotated_name(target)
     annotated_target(target)
+    augmented_assignment(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)
