@@ -62,14 +62,24 @@ theorem properties_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [WP.spec_ok]
     exact started
 
-private theorem enclosed_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (p : Paren)
+private def openToken : Enclosure → token.TokenKind
+  | .Arguments | .Parameters => .LeftParen
+  | .TypeParameters => .Less
+
+private theorem opening_eq (f : Enclosure) : opening f = ok (openToken f) := by
+  cases f <;> rfl
+
+private theorem openToken_eq (f : Enclosure) : specTokenKind (openToken f) = f.form.opening := by
+  cases f <;> rfl
+
+private theorem enclosed_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (p : Enclosure)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     enclosed src s q p ⦃ k t => Delivers src (q.depth.val + 1)
       (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Full.parenReply p.form (specSource src) ctx q.pos.val
+        (Full.enclosedReply p.form (specSource src) ctx q.pos.val
           (nodeRun (specSource src) q.depth.val (Owner.Enclosed p).item ctx))) k t ⦄ := by
-  unfold enclosed Full.parenReply
+  unfold enclosed Full.enclosedReply
   apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
@@ -81,10 +91,9 @@ private theorem enclosed_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
     exact ⟨.refl h, rfl⟩
   | Ok left =>
     have bounds := primary.scanned_bounds (x := left) hs.symm
-    simp only [specScan, kind_ne, Std.bind_ok,
-      show (specToken left).kind = specTokenKind left.kind by rfl,
-      show specTokenKind .LeftParen = .leftParen by rfl]
-    by_cases hl : specTokenKind left.kind = .leftParen
+    simp only [specScan, opening_eq, Std.bind_ok, kind_ne, openToken_eq,
+      show (specToken left).kind = specTokenKind left.kind by rfl]
+    by_cases hl : specTokenKind left.kind = p.form.opening
     case neg =>
       simp only [ite_eq_right hl, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
@@ -131,5 +140,15 @@ theorem parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
           (q.depth.val + 1) .parameter_list ctx q.pos.val)) k t ⦄ := by
   rw [Full.run_incremental_parameter_list_ordinary (extra := Full.driverRules) q.depth.val rfl strict]
   exact enclosed_spec src s q .Parameters ctx hm hc h ih
+
+theorem type_parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    type_parameters src s q ⦃ k t => Delivers src (q.depth.val + 1)
+      (relatedPost (dispatch.DelimitedValue (specSource src)) s
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) .type_parameters ctx q.pos.val)) k t ⦄ := by
+  rw [Full.run_incremental_type_parameters (extra := Full.driverRules) q.depth.val rfl]
+  exact enclosed_spec src s q .TypeParameters ctx hm hc h ih
 
 end seedbed_typescript.parser.driver.comma

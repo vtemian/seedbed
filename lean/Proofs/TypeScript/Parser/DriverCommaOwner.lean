@@ -20,12 +20,13 @@ def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.
 def Owner.doneWith : (o : Owner) → Source → Initial.Context → Nat →
     Initial.Items Full.Node → Initial.Reply o.output
   | .Properties => fun _ _ _ => Full.propertyDone
-  | .Enclosed p => Full.parenFinish p.form
+  | .Enclosed p => Full.enclosedFinish p.form
 
 def Owner.item : Owner → rule.NodeRule
   | .Properties => .Property
   | .Enclosed .Arguments => .Argument
   | .Enclosed .Parameters => .Parameter
+  | .Enclosed .TypeParameters => .TypeParameter
 
 theorem Owner.plain (o : Owner) : plainNode o.item = true := by
   cases o with
@@ -47,6 +48,7 @@ theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (dep
     cases p with
     | Arguments => exact nodeProgress .Argument rfl
     | Parameters => exact nodeProgress .Parameter rfl
+    | TypeParameters => exact nodeProgress .TypeParameter rfl
 
 theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
     {ctx : Initial.Context} {items : Initial.Items Full.Node} {first : Initial.Derivation}
@@ -66,9 +68,9 @@ theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
     · simp [ht, Initial.Derivation.append]
   | Enclosed p =>
     rw [finish]
-    apply WP.spec_mono (close_paren_spec src t head ctx p hm ext.2.1 valid.lo valid.rel)
+    apply WP.spec_mono (close_enclosed_spec src t head ctx p hm ext.2.1 valid.lo valid.rel)
     rintro ⟨step, out⟩ ⟨r, rfl, result⟩
     apply Delivers.done
-    exact dispatch.StagePost.prepend ext ht Full.parenFinish_committed Full.parenFinish_settled result
+    exact dispatch.StagePost.prepend ext ht Full.enclosedFinish_committed Full.enclosedFinish_settled result
 
 end seedbed_typescript.parser.driver.comma
