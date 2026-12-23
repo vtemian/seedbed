@@ -287,7 +287,10 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::Argument) => array::argument(inner),
         Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
         Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
-        Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner),
+        Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
+        Rule::Node(NodeRule::ObjectLiteral) => {
+            array::literal(src, state, inner, array::Form::Object)
+        }
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
