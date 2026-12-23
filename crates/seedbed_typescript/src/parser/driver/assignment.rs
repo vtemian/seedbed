@@ -36,6 +36,7 @@ pub(super) fn left_hand_side(state: &Parser, id: NodeId) -> bool {
             | Kind::ElementAccessExpression(..)
             | Kind::CallExpression(..)
             | Kind::FunctionExpression(..)
+            | Kind::ClassExpression(..)
             | Kind::ExpressionWithTypeArguments(..)
             | Kind::HeritageBase(_)
             | Kind::NewExpression(..)
@@ -214,8 +215,9 @@ mod tests {
     }
 
     #[test]
-    fn function_expressions_take_assignment_suffixes_before_target_checks() {
+    fn functions_and_classes_take_compound_assignments_before_target_checks() {
         for (src, kind) in [
+            ("class C{} += x", TokenKind::PlusAssign),
             ("function(){} += x", TokenKind::PlusAssign),
             ("async function* f(){} ||= x", TokenKind::LogicalOrAssign),
         ] {
@@ -227,10 +229,12 @@ mod tests {
             };
             assert_eq!(root.span.stop, src.len());
             let (left, right) = binary(&state, root.id, kind);
-            assert!(matches!(
-                state.node(left).unwrap().kind,
-                Kind::FunctionExpression(..)
-            ));
+            let lhs = &state.node(left).unwrap().kind;
+            if src.starts_with("class") {
+                assert!(matches!(lhs, Kind::ClassExpression(..)));
+            } else {
+                assert!(matches!(lhs, Kind::FunctionExpression(..)));
+            }
             assert!(matches!(state.node(right).unwrap().kind, Kind::Identifier));
         }
     }

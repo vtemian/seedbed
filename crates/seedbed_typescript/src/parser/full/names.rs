@@ -309,6 +309,28 @@ fn callable(t: &Table, kind: &K) -> Status {
 }
 
 fn declaration(t: &Table, kind: &K) -> Status {
+    if let K::PropertyDeclaration {
+        name,
+        bang,
+        ty,
+        init,
+        ..
+    } = kind
+    {
+        return join(
+            t.child(*name),
+            join(t.optional(*bang), join(t.optional(*ty), t.optional(*init))),
+        );
+    }
+    if let K::ClassDeclaration(id, ts, cs, ms) = kind {
+        let rest = join(t.optional_items(cs), t.items(ms));
+        return join(t.optional(*id), join(t.optional_items(ts), rest));
+    }
+    if let K::ClassExpression(mods, id, ts, cs, ms) = kind {
+        let rest = join(t.optional_items(cs), t.items(ms));
+        let tail = join(t.optional(*id), join(t.optional_items(ts), rest));
+        return join(t.optional_items(mods), tail);
+    }
     if let K::InterfaceDeclaration(id, ts, cs, ms) = kind {
         let rest = join(t.optional_items(cs), t.items(ms));
         return join(t.child(*id), join(t.optional_items(ts), rest));
@@ -500,6 +522,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::DeleteExpression(i) | K::TypeOfExpression(i) | K::TypeOfImport(i)
         | K::ThrowStatement(i) | K::ExpressionStatement(i) | K::LoopDeclarations(i)
         | K::VoidExpression(i) | K::SpreadElement(i) | K::SpreadAssignment(i)
+        | K::ClassStaticBlockDeclaration(i)
         | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
         | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
@@ -536,16 +559,17 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
-        K::ModifiedTypeMember(mods, i) => join(t.items(mods), t.child(*i)),
+        K::ModifiedTypeMember(mods, i) | K::ModifiedClassMember(mods, i) => {
+            join(t.items(mods), t.child(*i))
+        }
+        K::Constructor(body) => object_status(t, body),
         #[rustfmt::skip]
         K::IfStatement(..) | K::ForStatement(..) | K::ForInStatement(..)
         | K::ForOfStatement(..) | K::TryStatement(..) | K::CatchClause(..) => statement(t, &n.kind),
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
-        K::JsxNamespacedName { .. }
-        | K::PropertyAccessExpression { .. }
-        | K::ImportClause { .. }
-        | K::ImportSpecifier { .. }
-        | K::ExportSpecifier { .. } => named(t, &n.kind),
+        #[rustfmt::skip]
+        K::JsxNamespacedName { .. } | K::PropertyAccessExpression { .. } | K::ImportClause { .. }
+        | K::ImportSpecifier { .. } | K::ExportSpecifier { .. } => named(t, &n.kind),
         #[rustfmt::skip]
         K::ImportType { .. } | K::MappedType { .. } | K::NamedTupleMember { .. }
         | K::TypePredicate { .. } | K::BindingElement { .. } | K::ConditionalExpression(..)
@@ -564,12 +588,12 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::FunctionDeclaration(fields, body) => function_status(t, fields, t.optional(*body)),
         K::FunctionExpression(_, _, fields, body) => function_status(t, fields, t.child(*body)),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
-        K::InterfaceDeclaration(..)
-        | K::TypeAliasDeclaration(..)
+        #[rustfmt::skip]
+        K::InterfaceDeclaration(..) | K::ClassDeclaration(..) | K::ClassExpression(..)
+        | K::TypeAliasDeclaration(..) | K::PropertyDeclaration { .. }
         | K::VariableDeclaration { .. } => declaration(t, &n.kind),
-        K::ThisParameter { .. }
-        | K::Parameter { .. }
-        | K::ModifiedParameter { .. }
+        #[rustfmt::skip]
+        K::ThisParameter { .. } | K::Parameter { .. } | K::ModifiedParameter { .. }
         | K::TypeParameter { .. } => return parameters(t, n),
     };
     plain(all)
