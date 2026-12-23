@@ -54,6 +54,8 @@ import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
+import Proofs.TypeScript.Parser.FullPunctuation
+import Proofs.TypeScript.Parser.FullAssignmentOp
 import Proofs.TypeScript.Parser.FullLeaves
 import Proofs.TypeScript.Parser.FullLiteral
 import Proofs.TypeScript.Parser.FullHeads
@@ -693,6 +695,69 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_empty_statement : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_empty_statement src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .empty_statement ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_empty_statement_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_semicolon_element : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_semicolon_element src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .semicolon_element ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_semicolon_element_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_rest_binding : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_rest_binding src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .rest_binding ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_rest_binding_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_rest_parameter : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_rest_parameter src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .rest_parameter ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_rest_parameter_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_jsdoc_all_type : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_jsdoc_all_type src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .jsdoc_all_type ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_jsdoc_all_type_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_definite_assignment : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_definite_assignment src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .definite_assignment ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_definite_assignment_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_assignment_operator : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.punctuation.parse_assignment_operator src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .assignment_operator ctx q.pos.val) ⦄ :=
+  @parser.punctuation.parse_assignment_operator_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_this_expression : ∀ (src : Slice U8) (s : parser.full.Parser)

@@ -4,6 +4,8 @@ import Proofs.TypeScript.Parser.FullLeaves
 import Proofs.TypeScript.Parser.FullLiteral
 import Proofs.TypeScript.Parser.FullHeads
 import Proofs.TypeScript.Parser.FullMeta
+import Proofs.TypeScript.Parser.FullPunctuation
+import Proofs.TypeScript.Parser.FullAssignmentOp
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -79,6 +81,13 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .import_head => liftNode (keyword_head.parse_import_head src s q)
   | .identifier_or_keyword => liftNode (keyword_head.parse_identifier_or_keyword src s q)
   | .meta_property => liftNode (keyword_head.parse_meta_property src s q)
+  | .empty_statement => liftNode (punctuation.parse_empty_statement src s q)
+  | .semicolon_element => liftNode (punctuation.parse_semicolon_element src s q)
+  | .rest_binding => liftNode (punctuation.parse_rest_binding src s q)
+  | .rest_parameter => liftNode (punctuation.parse_rest_parameter src s q)
+  | .jsdoc_all_type => liftNode (punctuation.parse_jsdoc_all_type src s q)
+  | .definite_assignment => liftNode (punctuation.parse_definite_assignment src s q)
+  | .assignment_operator => liftNode (punctuation.parse_assignment_operator src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -86,13 +95,33 @@ private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Reque
       if Full.available (rule.decode d) then route src s q d (rule.decode d) else deferred s q d := by
   cases d <;> rename_i x <;> cases x <;> rfl
 
-private theorem active (r : Rule) (h : Full.available r = true) :
-    r = .binding_identifier ∨ r = .property_identifier ∨ r = .label_identifier ∨
-      r = .identifier_reference ∨ r = .this_expression ∨ r = .super_keyword ∨
-      r = .private_name ∨ r = .literal ∨ r = .super_expression ∨ r = .import_head ∨
-      r = .identifier_or_keyword ∨ r = .meta_property := by
-  unfold Full.available at h
-  split at h <;> simp_all
+private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (r : Rule) (ha : Full.available r = true) :
+    route src s q d r ⦃ v out => StagePost (ValueRel (specSource src)) s v out
+      (Initial.run Full.grammar (specSource src) q.depth.val r ctx q.pos.val) ⦄ := by
+  unfold Full.available at ha
+  split at ha <;> subst_vars
+  · exact liftNode_spec (primary.parse_binding_identifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_property_identifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_label_identifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_private_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_this_expression_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_super_keyword_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.parse_literal_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.parse_super_expression_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.parse_import_head_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.parse_identifier_or_keyword_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.parse_meta_property_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_empty_statement_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_semicolon_element_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_rest_binding_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_rest_parameter_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_definite_assignment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_jsdoc_all_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.parse_assignment_operator_spec src s q ctx hm hc h h32)
+  · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -102,19 +131,7 @@ theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d
   rw [parse_rule_eq]
   by_cases ha : Full.available (rule.decode d) = true
   · rw [ite_eq_left ha, Full.run_stage_available _ _ _ ha]
-    rcases active _ ha with eq | eq | eq | eq | eq | eq | eq | eq | eq | eq | eq | eq <;> rw [eq]
-    · exact liftNode_spec (primary.parse_binding_identifier_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_property_identifier_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_label_identifier_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_this_expression_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_super_keyword_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_private_name_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (primary.parse_literal_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (keyword_head.parse_super_expression_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (keyword_head.parse_import_head_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (keyword_head.parse_identifier_or_keyword_spec src s q ctx hm hc h h32)
-    · exact liftNode_spec (keyword_head.parse_meta_property_spec src s q ctx hm hc h h32)
+    exact route_spec src s q d ctx hm hc h h32 _ ha
   · rw [ite_eq_right ha]
     exact deferred_spec (specSource src) s q d ctx h ha
 
