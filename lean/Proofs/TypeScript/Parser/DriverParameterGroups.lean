@@ -11,7 +11,7 @@ theorem after_groups_none (src : Slice U8) (s t : full.Parser) (q : full.Request
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
     (hit : Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
       (ctx.enter .parameterModifiers) q.pos.val = .fail .miss) :
-    after_groups src t ⟨s.log.live, q, none⟩ none ⦃ next => Delivers src (q.depth.val + 1)
+    after_groups src t ⟨s.log.live, q, .Parameter⟩ none ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.parameterAfterGroups (specSource src)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val
         (Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
@@ -34,7 +34,7 @@ theorem after_groups_some (src : Slice U8) (s t : full.Parser) (q : full.Request
     (rel : full.ItemsRel (specSource src) t items v items.span.stop.val)
     (hit : Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
       (ctx.enter .parameterModifiers) q.pos.val = .hit v items.span.stop.val tr) :
-    after_groups src t ⟨s.log.live, q, none⟩ (some items) ⦃ next => Delivers src (q.depth.val + 1)
+    after_groups src t ⟨s.log.live, q, .Parameter⟩ (some items) ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.parameterAfterGroups (specSource src)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val
         (Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules

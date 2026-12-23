@@ -19,7 +19,7 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
     (ready : Setup src s q ctx head post) (ext : full.Extends s t) (ht : recorded s t tr)
     (lead : Leading src s t q front vs pos)
     (eq : read src q ctx = Initial.prependReply tr
-      (Full.groupKeywords (specSource src) q.depth.val Full.driverRules (ctx.enter .parameterModifiers)
+      (Full.groupKeywords (specSource src) q.depth.val Full.driverRules ctx
         q.pos.val pos.val vs)) :
     keywords src t head pos front ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄ := by
   simp only [keywords, ready.at_eq, Std.bind_ok]
@@ -71,11 +71,11 @@ theorem begin_spec (ready : Setup src s q ctx head post) :
   simp only [«begin», ready.at_eq, ready.inner, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (ready.children s (child q ctx q.pos) (.Items .DecoratorList)
-      (ctx.enter .parameterModifiers) rfl ready.hm rfl ready.valid)
+      ctx rfl ready.hm rfl ready.valid)
   intro r t result
   change dispatch.StagePost (dispatch.ItemsValue (specSource src)) s r t
     (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-      .decorator_list (ctx.enter .parameterModifiers) q.pos.val) at result
+      .decorator_list ctx q.pos.val) at result
   obtain ⟨ext, reply⟩ := result
   cases r with
   | Err e =>
@@ -90,7 +90,7 @@ theorem begin_spec (ready : Setup src s q ctx head post) :
         apply keywords_spec ready ext (tr := {}) (by simp [recorded, reply.1]) (.absent reply.1)
         rw [read, Full.modifierGroupsReply, reply.2]
         cases Full.groupKeywords (specSource src) q.depth.val Full.driverRules
-          (ctx.enter .parameterModifiers) q.pos.val q.pos.val none <;> rfl
+          ctx q.pos.val q.pos.val none <;> rfl
       all_goals refine ready.onError ext (by intro bad; cases bad) ?_
       case TooLarge => exact reply
       all_goals rw [read, Full.modifierGroupsReply, reply]; rfl
@@ -108,8 +108,12 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     (do let next ← start s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .parameter ctx q.pos.val)) next t ⦄ := by
-  have ready : Setup src s q ctx ⟨s.log.live, q, none⟩ (outcome src s q ctx) := by
-    refine ⟨hm, hc, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
+  have ready : Setup src s q (ctx.enter .parameterModifiers) ⟨s.log.live, q, .Parameter⟩
+      (outcome src s q ctx) := by
+    refine ⟨hm, ?_, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
+    · intro p
+      simp only [Head.at, hc, child]
+      rfl
     · intro t ext ht miss
       simp only [complete]
       apply WP.spec_bind (parameter.after_groups_none src s t q ctx hm hc h h32 ih ext ht miss)

@@ -67,11 +67,14 @@ theorem Loop.groups_spec (l : Loop src s head ctx items post) (ext : full.Extend
     (ht : t.log.tokens = s.log.tokens)
     (scan : Initial.scan (specSource src) head.items.span.stop.val .normal ctx.mode = .ok first)
     (eq : read src head ctx = Full.probeParameterAfterGroups (specSource src) (runAt src head)
-      ctx first (groups.read src (groupRequest head) ctx)) :
-    (do let k ← groups.begin ⟨head.saved, groupRequest head, some head⟩; ok (k, t))
+      ctx first (groups.read src (groupRequest head) (ctx.enter .parameterModifiers))) :
+    (do let k ← groups.begin ⟨head.saved, groupRequest head, .Probe head⟩; ok (k, t))
       ⦃ k u => Goal src head post k u ⦄ := by
-  apply groups.begin_spec (q := groupRequest head) (ctx := ctx)
-  refine ⟨l.mode ext, l.hc, ext.2.1, l.wide, l.children, rfl, ?_, ?_, ?_, ?_⟩
+  apply groups.begin_spec (q := groupRequest head) (ctx := ctx.enter .parameterModifiers)
+  refine ⟨l.mode ext, ?_, ext.2.1, l.wide, l.children, rfl, ?_, ?_, ?_, ?_⟩
+  · intro p
+    simp only [groups.Head.at, groupRequest, l.hc, groups.child]
+    rfl
   · intro u more same miss
     rw [miss] at eq
     exact l.after_groups_none (ext.trans more) (same.trans ht) scan eq

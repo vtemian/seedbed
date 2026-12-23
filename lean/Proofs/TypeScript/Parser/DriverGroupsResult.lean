@@ -8,15 +8,15 @@ open Spec.TypeScript
 
 abbrev read (src : Slice U8) (q : full.Request) (ctx : Initial.Context) :=
   Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
-    (ctx.enter .parameterModifiers) q.pos.val
+    ctx q.pos.val
 
 abbrev outcome (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context) :=
   nodePost src s (Full.parameterAfterGroups (specSource src)
     (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val
-    (read src q ctx))
+    (read src q (ctx.enter .parameterModifiers)))
 
 abbrev child (q : full.Request) (ctx : Initial.Context) (pos : Usize) : full.Request :=
-  ⟨pos, q.depth, full.project (ctx.enter .parameterModifiers)⟩
+  ⟨pos, q.depth, full.project ctx⟩
 
 abbrev recorded (s t : full.Parser) (tr : Initial.Derivation) :=
   t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
@@ -24,7 +24,7 @@ abbrev recorded (s t : full.Parser) (tr : Initial.Derivation) :=
 structure Setup (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (head : Head) (post : Post) : Prop where
   hm : ctx.mode = specMode s.mode
-  hc : q.context = full.project ctx
+  atPos : ∀ p, Head.at head p = ok (child q ctx p)
   valid : s.log.Valid
   wide : U32.max < Usize.max
   children : Children src q.depth.val
@@ -48,11 +48,10 @@ variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initia
 
 theorem Setup.at_eq (ready : Setup src s q ctx head post) (pos : Usize) :
     Head.at head pos = ok (child q ctx pos) := by
-  simp only [Head.at, ready.inner, ready.hc]
-  rfl
+  exact ready.atPos pos
 
 theorem Setup.mode (ready : Setup src s q ctx head post) (ext : full.Extends s t) :
-    (ctx.enter .parameterModifiers).mode = specMode t.mode :=
+    ctx.mode = specMode t.mode :=
   ready.hm.trans (congrArg specMode ext.1.symm)
 
 theorem recorded_append {rest : Initial.Derivation} (first : recorded s t tr)
@@ -71,7 +70,7 @@ theorem parse_words (ready : Setup src s q ctx head post) (ext : full.Extends s 
     modifier_list.parse_modifier_list src t (child q ctx pos)
       ⦃ r out => full.ItemsPost (specSource src) t r out
         (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list
-          (ctx.enter .parameterModifiers) pos.val) ⦄ :=
+          ctx pos.val) ⦄ :=
   modifier_list.parse_modifier_list_spec _ _ _ _ (ready.mode ext) rfl ext.2.1 ready.wide
 
 end seedbed_typescript.parser.driver.groups

@@ -13,7 +13,7 @@ theorem last_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (eq : read src q ctx = Initial.prependReply tr
       (Full.groupLast q.pos.val a.span.stop.val xs
         (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list
-          (ctx.enter .parameterModifiers) a.span.stop.val))) :
+          ctx a.span.stop.val))) :
     last src t head a ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄ := by
   simp only [last, ready.at_eq, Std.bind_ok]
   apply WP.spec_bind (parse_words ready ext _)

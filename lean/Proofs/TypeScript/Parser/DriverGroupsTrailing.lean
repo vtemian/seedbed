@@ -11,13 +11,13 @@ variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initia
 
 abbrev decoratorsAt (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (pos : Usize) :=
   Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-    .decorator_list (ctx.enter .parameterModifiers) pos.val
+    .decorator_list ctx pos.val
 
 private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (ht : recorded s t tr) (chunk : Chunk (specSource src) t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
-      (Full.groupAfterRest (specSource src) q.depth.val (ctx.enter .parameterModifiers) q.pos.val seen
-        (Full.modifierRest (specSource src) (ctx.enter .parameterModifiers) a.span.stop.val
+      (Full.groupAfterRest (specSource src) q.depth.val ctx q.pos.val seen
+        (Full.modifierRest (specSource src) ctx a.span.stop.val
           q.depth.val q.pos.val xs ((specSource src).length - a.span.stop.val + 1)))) :
     (do
       let (r, u) ← modifier_list.modifier_rest src t (child q ctx a.span.stop) a
@@ -33,7 +33,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
     rw [chunk.rel.length]
     exact chunk.len
   have spec := modifier_list.modifier_rest_spec src t (child q ctx a.span.stop) a xs
-    (ctx.enter .parameterModifiers) _ (ready.mode ext) rfl ext.2.1 ready.wide
+    ctx _ (ready.mode ext) rfl ext.2.1 ready.wide
     chunk.rel.resolved chunk.rel.bounds.1 chunk.rel.bounds.2 chunk.plain len (Nat.lt_succ_self _)
   rw [chunk.start_eq] at spec
   apply WP.spec_bind spec
@@ -53,7 +53,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
     have cursor := rel.1.1
     subst stop
     have trace := recorded_append (rest := rest) ht tokens
-    change Full.modifierRest (specSource src) (ctx.enter .parameterModifiers)
+    change Full.modifierRest (specSource src) ctx
       a.span.stop.val q.depth.val q.pos.val xs _ = _ at hit
     rw [hit, Full.groupAfterRest] at eq
     cases seen with
@@ -67,14 +67,14 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
 theorem trailing_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (ht : recorded s t tr) (chunk : Chunk (specSource src) t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
-      (Full.groupTrailing (specSource src) q.depth.val (ctx.enter .parameterModifiers)
+      (Full.groupTrailing (specSource src) q.depth.val ctx
         q.pos.val a.span.stop.val seen xs (decoratorsAt src q ctx a.span.stop))) :
     Delivers src (q.depth.val + 1) post
       (.Call (.Items .DecoratorList) (child q ctx a.span.stop)
         (.GroupTrailing ⟨head, a, seen⟩)) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ready.children t (child q ctx a.span.stop) (.Items .DecoratorList)
-      (ctx.enter .parameterModifiers) rfl (ready.mode ext) rfl ext.2.1)
+      ctx rfl (ready.mode ext) rfl ext.2.1)
   intro r u result
   change dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
     (decoratorsAt src q ctx a.span.stop) at result
