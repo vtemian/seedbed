@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.named
 
 open Spec.TypeScript
 
-private theorem export_string_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem export_string_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     export_string src s q ⦃ r out => full.NodePost (specSource src) s r out

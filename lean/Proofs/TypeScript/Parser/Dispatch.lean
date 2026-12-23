@@ -102,7 +102,7 @@ theorem ElementValue.value {src : Source} {out : full.Parser} {x : Value}
 def EntryRel (src : Source) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
-  | .element_access => AtValue src
+  | .element_access | .import_type_attributes => AtValue src
   | .binding_element | .array_element => ElementValue src
   | owner => resultRel src (Initial.resultKind owner)
 

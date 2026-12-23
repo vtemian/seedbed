@@ -21,7 +21,7 @@ variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
 
 def plainNode : rule.NodeRule → Bool
   | .ReadonlyModifier | .OptionalModifier | .EntityName | .BindingElement | .ArrayElement
-  | .ElementAccess => false
+  | .ElementAccess | .ImportTypeAttributes => false
   | _ => true
 
 theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
