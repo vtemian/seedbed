@@ -335,48 +335,49 @@ fn declaration(t: &Table, n: &Node) -> Summary {
     plain(Status::Missing)
 }
 
-macro_rules! name_free_leaf {
-    () => {
-        K::PrivateIdentifier
-            | K::ThisKeyword
-            | K::ThisType
-            | K::AsyncKeyword
-            | K::KeywordType(_)
-            | K::Modifier(_)
-            | K::SuperKeyword
-            | K::NullKeyword
-            | K::TrueKeyword
-            | K::FalseKeyword
-            | K::NoSubstitutionTemplateLiteral
-            | K::TemplateHead
-            | K::TemplateMiddle
-            | K::TemplateTail
-            | K::NumericLiteral
-            | K::BigIntLiteral
-            | K::StringLiteral { .. }
-            | K::RegularExpressionLiteral
-            | K::EmptyStatement
-            | K::DebuggerStatement
-            | K::EqualsGreaterThanToken
-            | K::SemicolonClassElement
-            | K::OmittedExpression
-            | K::DotDotDotToken
-            | K::ExclamationToken
-            | K::QuestionToken
-            | K::QuestionDotToken
-            | K::ColonToken
-            | K::ReadonlyKeyword
-            | K::PlusToken
-            | K::MinusToken
-            | K::JsDocAllType
-            | K::JsDocUnknownType
-            | K::JsDocNamepathType
-            | K::Operator(_)
-            | K::ImportKeyword
-            | K::AssertsKeyword
-            | K::JsxOpeningFragment
-            | K::JsxClosingFragment
-    };
+fn signature(t: &Table, kind: &K) -> Status {
+    if let K::MethodSignature(key, question, types, ps, result) = kind {
+        return join(
+            t.child(*key),
+            join(
+                t.optional(*question),
+                join(
+                    t.optional_items(types),
+                    join(t.items(ps), t.optional(*result)),
+                ),
+            ),
+        );
+    }
+    if let K::PropertySignature(key, question, ty, init) = kind {
+        return join(
+            t.child(*key),
+            join(
+                t.optional(*question),
+                join(t.optional(*ty), t.optional(*init)),
+            ),
+        );
+    }
+    if let K::IndexSignature(ps, result) = kind {
+        return join(t.items(ps), t.optional(*result));
+    }
+    if let K::CallSignature(types, ps, result) | K::ConstructSignature(types, ps, result) = kind {
+        return join(
+            t.optional_items(types),
+            join(t.items(ps), t.optional(*result)),
+        );
+    }
+    if let K::GetAccessor(key, types, ps, ty, body) | K::SetAccessor(key, types, ps, ty, body) =
+        kind
+    {
+        return join(
+            t.child(*key),
+            join(
+                t.optional_items(types),
+                join(t.items(ps), join(t.optional(*ty), t.optional(*body))),
+            ),
+        );
+    }
+    Status::Missing
 }
 
 fn inspect(t: &Table, n: &Node) -> Summary {
@@ -385,36 +386,31 @@ fn inspect(t: &Table, n: &Node) -> Summary {
             name(n.span.start, n.span.stop)
         }
         K::JsDocFunctionType(xs, result) => join(t.items(xs), t.optional(*result)),
-        name_free_leaf!() => Status::Present,
+        #[rustfmt::skip]
+        K::PrivateIdentifier | K::ThisKeyword | K::ThisType | K::AsyncKeyword
+        | K::KeywordType(_) | K::Modifier(_) | K::SuperKeyword | K::NullKeyword
+        | K::TrueKeyword | K::FalseKeyword | K::NoSubstitutionTemplateLiteral
+        | K::TemplateHead | K::TemplateMiddle | K::TemplateTail | K::NumericLiteral
+        | K::BigIntLiteral | K::StringLiteral { .. } | K::RegularExpressionLiteral
+        | K::EmptyStatement | K::DebuggerStatement | K::EqualsGreaterThanToken
+        | K::SemicolonClassElement | K::OmittedExpression | K::DotDotDotToken
+        | K::ExclamationToken | K::QuestionToken | K::QuestionDotToken | K::ColonToken
+        | K::ReadonlyKeyword | K::PlusToken | K::MinusToken | K::JsDocAllType
+        | K::JsDocUnknownType | K::JsDocNamepathType | K::Operator(_) | K::ImportKeyword
+        | K::AssertsKeyword | K::JsxOpeningFragment | K::JsxClosingFragment => Status::Present,
         K::Optional(left, q, part) => join(t.child(*left), action(t, *q, part)),
-        K::LiteralType(i)
-        | K::InferType(i)
-        | K::AwaitExpression(i)
-        | K::DeleteExpression(i)
-        | K::TypeOfExpression(i)
-        | K::TypeOfImport(i)
-        | K::VoidExpression(i)
-        | K::SpreadElement(i)
-        | K::SpreadAssignment(i)
-        | K::ComputedPropertyName(i)
-        | K::ParenthesizedExpression(i)
-        | K::ParenthesizedType(i)
-        | K::NonNullExpression(i)
-        | K::ArrayType(i)
-        | K::JsDocNullableType(i, _)
-        | K::OptionalType(i)
-        | K::RestType(i)
-        | K::JsDocNonNullableType(i, _)
-        | K::JsxClosingElement(i)
-        | K::NamespaceImport(i)
-        | K::NamespaceExport(i)
-        | K::NamespaceExportDeclaration(i)
-        | K::SingleParameter(i)
-        | K::Decorator(i)
-        | K::TypeOperator(_, i)
-        | K::PrefixUnaryExpression { operand: i, .. }
-        | K::PostfixUnaryExpression { operand: i, .. }
-        | K::MetaProperty { name: i, .. } => t.child(*i),
+        #[rustfmt::skip]
+        K::LiteralType(i) | K::InferType(i) | K::AwaitExpression(i)
+        | K::DeleteExpression(i) | K::TypeOfExpression(i) | K::TypeOfImport(i)
+        | K::VoidExpression(i) | K::SpreadElement(i) | K::SpreadAssignment(i)
+        | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
+        | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
+        | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
+        | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i)
+        | K::NamespaceImport(i) | K::NamespaceExport(i)
+        | K::NamespaceExportDeclaration(i) | K::SingleParameter(i) | K::Decorator(i)
+        | K::TypeOperator(_, i) | K::PrefixUnaryExpression { operand: i, .. }
+        | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),
         K::TemplateSpan(a, b)
         | K::TemplateLiteralTypeSpan(a, b)
         | K::TypeAssertionExpression(a, b)
@@ -436,23 +432,6 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::UnionType(xs)
         | K::ArrayLiteralExpression(xs, _)
         | K::ObjectLiteralExpression(xs, _) => t.items(xs),
-        K::MethodSignature(key, question, types, ps, result) => join(
-            t.child(*key),
-            join(
-                t.optional(*question),
-                join(
-                    t.optional_items(types),
-                    join(t.items(ps), t.optional(*result)),
-                ),
-            ),
-        ),
-        K::PropertySignature(key, question, ty, init) => join(
-            t.child(*key),
-            join(
-                t.optional(*question),
-                join(t.optional(*ty), t.optional(*init)),
-            ),
-        ),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         K::TemplateExpression(i, xs)
@@ -477,20 +456,13 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConditionalExpression(..)
         | K::ConditionalType(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
-        K::IndexSignature(ps, result) => join(t.items(ps), t.optional(*result)),
-        K::CallSignature(types, ps, result) | K::ConstructSignature(types, ps, result) => join(
-            t.optional_items(types),
-            join(t.items(ps), t.optional(*result)),
-        ),
-        K::GetAccessor(key, types, ps, ty, body) | K::SetAccessor(key, types, ps, ty, body) => {
-            join(
-                t.child(*key),
-                join(
-                    t.optional_items(types),
-                    join(t.items(ps), join(t.optional(*ty), t.optional(*body))),
-                ),
-            )
-        }
+        K::MethodSignature(..)
+        | K::PropertySignature(..)
+        | K::IndexSignature(..)
+        | K::CallSignature(..)
+        | K::ConstructSignature(..)
+        | K::GetAccessor(..)
+        | K::SetAccessor(..) => signature(t, &n.kind),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
         | K::Parameter { .. }
