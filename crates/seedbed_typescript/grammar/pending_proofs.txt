@@ -150,9 +150,6 @@ directives.directive_statement
 directives.non_simple_parameter
 do_statement.loop
 element_access.brackets
-entity_name.head
-entity_name.qualified
-entity_name.type_dot
 enum_declaration.enum
 enum_member.named
 enum_member_check.private_name
@@ -170,10 +167,6 @@ export_declaration.named
 export_declaration.namespace
 export_declaration.star
 export_default.expression
-export_specifier.alias
-export_specifier.type
-export_specifier.type_alias
-export_specifier.value
 exported_declaration.default
 exported_declaration.named
 expression.comma
@@ -287,10 +280,6 @@ import_declaration.deferred_side_effect
 import_declaration.side_effect
 import_equals_declaration.ordinary
 import_equals_declaration.type
-import_specifier.alias
-import_specifier.type
-import_specifier.type_alias
-import_specifier.value
 import_type.plain
 import_type.typeof
 import_type_attributes.options

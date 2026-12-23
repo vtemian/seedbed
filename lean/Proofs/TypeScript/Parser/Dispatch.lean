@@ -29,6 +29,8 @@ import Proofs.TypeScript.Parser.FullExportNamespace
 import Proofs.TypeScript.Parser.FullJsxMember
 import Proofs.TypeScript.Parser.FullJsxTag
 import Proofs.TypeScript.Parser.FullJsxClosing
+import Proofs.TypeScript.Parser.FullEntity
+import Proofs.TypeScript.Parser.FullSpecifier
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -177,6 +179,9 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .jsx_member_name => liftNode (jsx_member.parse_jsx_member_name src s q)
   | .jsx_tag_name => liftNode (jsx_member.parse_jsx_tag_name src s q)
   | .jsx_closing_element => liftNode (jsx_member.parse_jsx_closing_element src s q)
+  | .entity_name => liftAt (entity.parse_entity_name src s q)
+  | .import_specifier => liftNode (specifier.parse_import_specifier src s q)
+  | .export_specifier => liftNode (specifier.parse_export_specifier src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -241,6 +246,9 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftNode_spec (jsx_member.parse_jsx_member_name_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (jsx_member.parse_jsx_tag_name_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (jsx_member.parse_jsx_closing_element_spec src s q ctx hm hc h h32)
+  · exact liftAt_spec (entity.parse_entity_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (specifier.parse_import_specifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (specifier.parse_export_specifier_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
