@@ -157,6 +157,8 @@ pub enum Kind {
     BinaryExpression(NodeId, NodeId, NodeId),
     SemicolonClassElement,
     OmittedExpression,
+    SpreadElement(NodeId),
+    ArrayLiteralExpression(Items, bool),
     ArrayBindingPattern(Items),
     ObjectBindingPattern(Items),
     ComputedPropertyName(NodeId),

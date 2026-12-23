@@ -1,7 +1,8 @@
 use std::io;
 
 use seedbed_typescript::full::Kind::{
-    ArrayBindingPattern, BinaryExpression, NamedExports, NamedImports, ObjectBindingPattern,
+    ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
+    NamedExports, NamedImports, ObjectBindingPattern, SpreadElement,
 };
 use seedbed_typescript::{
     ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
@@ -498,13 +499,25 @@ fn optional_node(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> 
     }
 }
 
-fn computed_fields(
+fn expression_fields(
     src: &[u8],
     state: &full::Parser,
+    name: &'static str,
     id: full::NodeId,
 ) -> io::Result<(&'static str, String)> {
     let value = node_by_id(src, state, id)?;
-    Ok(("ComputedPropertyName", format!(r#"["expression",{value}]"#)))
+    Ok((name, format!(r#"["expression",{value}]"#)))
+}
+
+fn array_fields(
+    src: &[u8],
+    state: &full::Parser,
+    items: &full::Items,
+    multi_line: bool,
+) -> io::Result<(&'static str, String)> {
+    let elements = items_json(src, state, items)?;
+    let fields = format!(r#"["elements",{elements}],["multiLine",{multi_line}]"#);
+    Ok(("ArrayLiteralExpression", fields))
 }
 
 fn binary_fields(
@@ -586,7 +599,9 @@ fn node_fields(
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
-        full::Kind::ComputedPropertyName(id) => computed_fields(src, state, id)?,
+        ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,
+        SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
+        ArrayLiteralExpression(ref xs, multi_line) => array_fields(src, state, xs, multi_line)?,
         full::Kind::BindingElement { .. } => {
             ("BindingElement", binding_fields(src, state, &node.kind)?)
         }
