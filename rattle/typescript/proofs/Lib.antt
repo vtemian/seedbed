@@ -101,7 +101,9 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-init-goal,
     parser-expression-parse_binary-loop-op-preserved-goal,
     parser-expression-parse_binary-returns-clause-derivation-goal,
-    parser-expression-parse_binary-returns-clause-fields-goal
+    parser-expression-parse_binary-returns-clause-fields-goal,
+    parser-expression-parse_binary-returns-clause-compiler-goal
+use Rattle.seedbed_typescript.specs.BinaryAgreement 256 as binary-schema
 use Rattle.seedbed_typescript.specs.BinaryFields 256 as infix-fields
 use Rattle.seedbed_typescript.specs.Binary as binary
 use Rattle.seedbed_typescript.specs.Links as links
@@ -367,6 +369,12 @@ pub parser-expression-parse_binary-returns-clause-fields {𝓁} :
     parser-expression-parse_binary-returns-clause-fields-goal {𝓁}
 parser-expression-parse_binary-returns-clause-fields known = λ ok.
     infix-fields.derive (parser-expression-parse_binary-returns-clause-derivation known ok).1
+
+pub parser-expression-parse_binary-returns-clause-compiler {𝓁} :
+    parser-expression-parse_binary-returns-clause-compiler-goal {𝓁}
+parser-expression-parse_binary-returns-clause-compiler known = λ ok.
+    binary-schema.certified {limit = known.args.min} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_binary-returns-clause-fields known ok)
 
 pub parser-types-parse_base-returns-clause-form {𝓁} : parser-types-parse_base-returns-clause-form-goal {𝓁}
 parser-types-parse_base-returns-clause-form known =
