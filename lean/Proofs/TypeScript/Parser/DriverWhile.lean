@@ -77,7 +77,8 @@ theorem while_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwWhile = .kwWhile by rfl] at post
   cases r with
   | Err err =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err
@@ -101,13 +102,14 @@ theorem do_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .do_statement ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_do_statement _ rfl]
-  simp only [start, trace.Trace.checkpoint, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+  simp only [start, trace.Trace.checkpoint, Std.bind_ok, ↓reduceIte]
   apply WP.spec_bind (import_token.take_spec src s q.pos .KwDo (.Word q.context) ctx hm h hc)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   simp only [import_token.Mode.read, show specTokenKind .KwDo = .kwDo by rfl] at post
   cases r with
   | Err err =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err

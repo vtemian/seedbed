@@ -14,6 +14,7 @@ private theorem decode_list {src : Source} {t : full.Parser} {q : full.Request}
       ⟨item.span, q.context, .LoopDeclarations item.id⟩ = some (Full.restoreListFlags ctx v) := by
   have limits := resolved.bounds
   rw [span] at limits
+  change item.span.start.val ≤ item.span.stop.val ∧ item.span.stop.val ≤ src.length at limits
   obtain ⟨sp, k, fs, flags⟩ := v
   change k = _ at kind
   subst k
@@ -35,10 +36,10 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rintro _ rfl
   cases Full.forAhead (specSource src) ctx q.pos.val with
   | false =>
-    simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | true =>
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    simp only [↓reduceIte, WP.spec_ok]
     apply Delivers.tagged
     let child := {q with context := {q.context with allow_in := false}}
     have context : child.context = full.project (ctx.enter .disallowIn) := by
@@ -86,7 +87,7 @@ theorem initial_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   have context : target.context = full.project (ctx.enter .disallowIn) := by
     simp only [target, hc]
     rfl
-  simp only [retry, expression, Std.bind_ok, WP.spec_ok]
+  simp only [retry, expression, WP.spec_ok]
   exact Delivers.forward (ih t target (.Node .Expression) (ctx.enter .disallowIn)
     rfl (hm.trans (congrArg specMode ext.1.symm)) context ext.2.1)
 

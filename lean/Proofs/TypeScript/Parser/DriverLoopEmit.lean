@@ -54,10 +54,11 @@ theorem terminate_spec (h : Ready src s t lead ctx first)
       (node := Full.doNode ctx lead.start.val stmt value pos.val) ready (by
         unfold full.Means at body test
         rw [full.decodeNode, ite_eq_left ⟨ready.lo, ready.hi⟩]
-        simp [branch.Lead.moved, h.context, body, test, Full.doNode] <;> rfl)
+        simp [branch.Lead.moved, h.context, body, test, Full.doNode]
+        rfl)
     rw [hit, last]
     cases term <;> simpa [advance_eq, Initial.bindReply, Initial.prependReply,
-      Initial.Derivation.append, pos] using built
+      Initial.Derivation.append, pos] using! built
 
 theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)
@@ -120,8 +121,9 @@ theorem whileBody_spec (h : Ready src s t lead ctx first)
       (node := Full.whileNode ctx lead.start.val value v) ready (by
         unfold full.Means at test valid
         rw [full.decodeNode, ite_eq_left ⟨ready.lo, ready.hi⟩]
-        simp [branch.Lead.moved, h.context, test, valid, Full.whileNode, span] <;> rfl)
+        simp [branch.Lead.moved, h.context, test, valid, Full.whileNode, span]
+        rfl)
     simpa [resume, cursor.unpack, advance_eq, hit, Full.recoverExpression, Initial.choiceReply,
-      Initial.bindReply, Initial.prependReply, Initial.Derivation.append] using built
+      Initial.bindReply, Initial.prependReply, Initial.Derivation.append] using! built
 
 end seedbed_typescript.parser.driver.loops
