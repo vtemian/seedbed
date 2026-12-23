@@ -950,6 +950,16 @@ fn conditional_fields(
     state: &full::Parser,
     kind: &full::Kind,
 ) -> io::Result<(&'static str, String)> {
+    if let full::Kind::ConditionalType(check, bound, yes, no) = *kind {
+        let check = node_by_id(src, state, check)?;
+        let bound = node_by_id(src, state, bound)?;
+        let yes = node_by_id(src, state, yes)?;
+        let no = node_by_id(src, state, no)?;
+        let fields = format!(
+            r#"["checkType",{check}],["extendsType",{bound}],["trueType",{yes}],["falseType",{no}]"#
+        );
+        return Ok(("ConditionalType", fields));
+    }
     let full::Kind::ConditionalExpression(test, question, yes, colon, no) = *kind else {
         return Err(io::Error::other("expected a conditional expression"));
     };
@@ -1092,7 +1102,9 @@ fn node_fields(
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
-        full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
+        full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => {
+            conditional_fields(src, state, &node.kind)?
+        }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::ParenthesizedType(id) => {

@@ -128,6 +128,12 @@ fn named(t: &Table, kind: &K) -> Status {
 }
 
 fn compound(t: &Table, kind: &K) -> Status {
+    if let K::ConditionalType(check, bound, yes, no) = kind {
+        return join(
+            t.child(*check),
+            join(t.child(*bound), join(t.child(*yes), t.child(*no))),
+        );
+    }
     if let K::ConditionalExpression(test, question, yes, colon, no) = kind {
         return join(
             t.child(*test),
@@ -359,7 +365,9 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ImportClause { .. }
         | K::ImportSpecifier { .. }
         | K::ExportSpecifier { .. } => named(t, &n.kind),
-        K::BindingElement { .. } | K::ConditionalExpression(..) => compound(t, &n.kind),
+        K::BindingElement { .. } | K::ConditionalExpression(..) | K::ConditionalType(..) => {
+            compound(t, &n.kind)
+        }
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }

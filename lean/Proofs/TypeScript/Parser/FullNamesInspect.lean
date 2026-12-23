@@ -51,6 +51,15 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         apply matches_plain rfl
         erw [Full.Node.completeNames_mk]
         simpa [Full.Fields.children] using! h.child hi
+    case ConditionalType =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child a).combine
+        ((h.child b).combine ((h.child c).combine (h.child d)))
     case ConditionalExpression =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.conditional hf

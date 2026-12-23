@@ -196,6 +196,7 @@ pub enum Kind {
     AsExpression(NodeId, NodeId),
     SatisfiesExpression(NodeId, NodeId),
     ConditionalExpression(NodeId, NodeId, NodeId, NodeId, NodeId),
+    ConditionalType(NodeId, NodeId, NodeId, NodeId),
     SimpleArrow {
         pos: usize,
         modifier: Option<NodeId>,

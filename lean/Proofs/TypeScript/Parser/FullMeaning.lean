@@ -263,6 +263,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .SatisfiesExpression lhs rhs =>
       (resolve t lhs).bind fun left => (resolve t rhs).map fun right =>
         .mk span .satisfiesExpression (.child left (.child right .nil)) flags
+    | .ConditionalType check bound yes no =>
+      (resolve t check).bind fun a => (resolve t bound).bind fun b =>
+      (resolve t yes).bind fun c => (resolve t no).map fun d =>
+        .mk span .conditionalType (.child a (.child b (.child c (.child d .nil)))) flags
     | .ConditionalExpression test question yes colon no =>
       (resolveConditional t test question yes colon no).map fun fields =>
         .mk span .conditionalExpression fields flags
