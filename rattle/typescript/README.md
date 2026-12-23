@@ -950,8 +950,19 @@ After a spread the parameter parser skips one standalone line-leading
 star. It keeps identifiers at their scanned positions. [DocAnchor](specs/DocAnchor.antt)
 proves exactly which other rows change start, preserves previous rows
 and keeps the forest structure. [DocValueDriver](specs/DocValueDriver.antt)
-constructs the new derivation. This covers the parameter prefix.
-Line-leading stars later in a type still need a scoped scanner mode.
+constructs the new derivation.
+
+The 56 cases in `node oracle.mjs tree doc-optional ../bazel-bin/typescript/tree`
+cover a line-leading star before the optional parameter marker. In the
+Spark smoke comparison with TypeScript 5.9.3 the original parser matched
+14 cases. At `fdb71e492` all 42 accepted and 14 rejected cases matched.
+[DocCue](specs/DocRules.antt) requires one-token lookahead after the
+star. [DocValueAgreement](specs/DocValueAgreement.antt) proves that a
+skipped star leaves the inner type's rows intact and that the optional
+wrapper spans through the equals sign. Changing the lookahead to two
+tokens broke the implementation proof. The compiler also skips a star
+during nested scans, for example between the union bar and `B` in
+`type T = function(A |\n* B): void`. That case still needs scoped scanning.
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
