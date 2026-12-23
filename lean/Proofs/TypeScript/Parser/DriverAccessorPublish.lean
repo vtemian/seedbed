@@ -44,7 +44,7 @@ theorem Ready.move (h : Ready src s t l ctx kw pos first) (more : full.Extends t
 
 structure Tail.Valid (src : Source) (t : full.Parser) (tail : Tail) (n : Full.Node)
     (types : Option Full.Delimited) (ps : Full.Delimited) : Prop where
-  name : full.Means src t tail.head.key.id n
+  «name» : full.Means src t tail.head.key.id n
   generic : full.resolveOptionalItems src (full.decode src t.nodes.val) tail.head.types =
       some (types.map Full.Delimited.items)
   params : full.ItemsRel src t tail.parameters ps.items tail.parameters.span.stop.val
@@ -82,12 +82,12 @@ theorem emit_spec (h : Ready src s t tail.head.key.lead ctx kw stop first)
       node.span.stop.val ≤ (specSource src).length := ⟨h.lo, hi⟩
   have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
       node = some value := by
-    have name := valid.name
-    unfold full.Means at name
+    have «name» := valid.name
+    unfold full.Means at «name»
     rw [full.decodeNode, ite_eq_left limits]
     cases hg : tail.head.key.lead.getter <;>
       simp only [node, Tail.node, value, Full.accessorNode, Full.Node.accessor, hg, ↓reduceIte,
-        Bool.false_eq_true, full.resolveAccessor, name, valid.generic, valid.params.2,
+        Bool.false_eq_true, full.resolveAccessor, «name», valid.generic, valid.params.2,
         h.context, h.start, ht, hb, specSpan] <;> rfl
   have span : value.span = specSpan node.span := by
     cases hg : tail.head.key.lead.getter <;>

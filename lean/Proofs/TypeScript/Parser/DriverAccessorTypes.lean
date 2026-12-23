@@ -80,7 +80,7 @@ theorem after_name_spec {l : Lead} (h : Ready src s t l ctx kw l.keyword.stop fi
       case TooLarge => exact post
       all_goals rw [post]; rfl
   | Ok x =>
-    obtain ⟨name, _, tr, hit, ⟨item, rfl, rel⟩, seen⟩ := post
+    obtain ⟨«name», _, tr, hit, ⟨item, rfl, rel⟩, seen⟩ := post
     have ready := h.push (tr := tr) (stop := item.span.stop) more
       ((Initial.run_hit_le hit).trans rel.1.le) seen
     rw [hit, rel.1]
