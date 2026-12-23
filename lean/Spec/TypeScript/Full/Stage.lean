@@ -22,6 +22,7 @@ def available : Rule → Bool
   | .break_statement | .continue_statement | .debugger_statement | .namespace_export_declaration => true
   | .jsx_member_name | .jsx_tag_name | .jsx_closing_element => true
   | .entity_name => true
+  | .import_specifier | .export_specifier => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

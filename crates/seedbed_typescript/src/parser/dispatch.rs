@@ -32,6 +32,7 @@ use crate::parser::punctuation::{
 use crate::parser::qualified::parse_qualified_name;
 use crate::parser::rule::{NodeRule, Rule, TerminatorRule};
 use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
+use crate::parser::specifier::{parse_export_specifier, parse_import_specifier};
 use crate::parser::terminator::{
     Terminator, parse_automatic_semicolon, parse_do_while_terminator, parse_for_separator,
     parse_terminator, parse_type_member_terminator,
@@ -237,6 +238,12 @@ fn secondary_rule(
             node_result(parse_jsx_closing_element(src, state, request))
         }
         Rule::Node(NodeRule::EntityName) => at_result(parse_entity_name(src, state, request)),
+        Rule::Node(NodeRule::ImportSpecifier) => {
+            node_result(parse_import_specifier(src, state, request))
+        }
+        Rule::Node(NodeRule::ExportSpecifier) => {
+            node_result(parse_export_specifier(src, state, request))
+        }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
         }
