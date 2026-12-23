@@ -16,7 +16,7 @@ private theorem binder_inner :
   cases call .mapped_type_parameter ctx pos with
   | fail why => cases why <;> rfl
   | hit p q first =>
-    simp only [bindReply]
+    simp only [cutReply, bindReply]
     cases call .remap ctx q with
     | fail why => cases why <;> rfl
     | hit => rfl
@@ -36,7 +36,10 @@ theorem eval_mappedBinder :
               .hit ⟨left, (p, name), right⟩ stop {} := by
   rw [mappedBinder, Form.delimited, eval_map, eval_seq,
     eval_requiredRight (kind := .leftBracket) (by decide), typeCloseRequired]
-  simp only [eval_seq, binder_inner]
+  simp only [eval_seq, bindReply_assoc, bindReply_pure]
+  congr 1
+  funext x q
+  rw [binder_inner]
   simp only [eval_cut, eval_typeCloseReply (kind := .rightBracket) (by decide), mapped_close_cut,
     bindReply_assoc, bindReply_pure]
 
@@ -70,8 +73,7 @@ theorem eval_mappedBody (r : MappedInput) (left : Token) :
       eval (owner := .mapped_type) r.src r.call r.ctx p (checkedStop (.ref .terminator)) =
         checkedStopReply r.src r.ctx p r.depth := eval_mapped_stop (extra := r.extra)
   simp only [mappedBody, eval_seq, eval_mappedBinder, eval_opt, eval_ref, ending, ro, marker,
-    bindReply_assoc, bindReply_pure, MappedInput.finish, MappedInput.front, MappedInput.binder,
-    MappedInput.parameter, MappedInput.remap, MappedInput.bracket, MappedInput.marker,
-    MappedInput.annotation, MappedInput.ending, MappedInput.members]
+    bindReply_assoc, bindReply_pure, MappedInput.finish, MappedInput.front]
+  rfl
 
 end Spec.TypeScript.Full

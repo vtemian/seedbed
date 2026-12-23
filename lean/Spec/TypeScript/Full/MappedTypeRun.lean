@@ -26,7 +26,7 @@ theorem eval_mappedType :
       simp only [cutReply, bindReply, MappedInput.finish, MappedInput.close]
       cases h : typeCloseReply src ctx q .rightBrace with
       | fail why => cases why <;> first | rfl | exact False.elim (typeCloseReply_committed h)
-      | hit => simp [cutReply, markReply, prependReply, Enclosed.span, Derivation.append]
+      | hit => simp [markReply, prependReply, Enclosed.span, Derivation.append]
 
 theorem run_incremental_mapped_type (d : Nat) (on : extra .mapped_type = true) :
     run (incremental extra) src (d + 1) .mapped_type ctx pos =
