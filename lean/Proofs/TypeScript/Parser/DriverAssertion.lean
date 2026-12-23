@@ -105,15 +105,19 @@ theorem assertion_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type_assertion ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_type_assertion _ rfl, Full.assertionEntry]
-  cases m : s.mode with
+  obtain ⟨mode, l, nodes⟩ := s
+  cases mode with
   | Tsx =>
-    have mode : ctx.mode = .tsx := hm.trans (congrArg specMode m)
-    simp only [assertion, m, ite_eq_left mode, Std.bind_ok, ↓reduceIte, failed, WP.spec_ok]
+    have mode : ctx.mode = .tsx := hm
+    rw [ite_eq_left mode]
+    rw [show assertion src ⟨.Tsx, l, nodes⟩ q =
+      ok (.Done (.Err (.Parse .Miss)), ⟨.Tsx, l, nodes⟩) by simp [assertion, failed], WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | Ts =>
-    have mode : ctx.mode = specMode .Ts := hm.trans (congrArg specMode m)
+    let s : full.Parser := ⟨.Ts, l, nodes⟩
+    have mode : ctx.mode = specMode .Ts := hm
     have ts : ctx.mode ≠ .tsx := by rw [mode]; decide
-    simp only [assertion, m, ite_eq_right ts, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+    simp only [assertion, ite_eq_right ts, Std.bind_ok]
     apply WP.spec_bind (scanner.scan_correct src q.pos .Normal .Ts)
     intro item hs
     simp only [specGoal, ← mode] at hs

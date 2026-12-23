@@ -94,8 +94,9 @@ theorem eval_assertionEntry :
         | error => rfl
         | ok right =>
           by_cases close : right.kind = .greater
-          case neg => simp [close, markReply, cutReply]
-          simp only [ite_eq_left close, eval_assertionOperand, assertionFinish]
+          case neg => simp [close, markReply]
+          simp only [ite_eq_left close, assertionFinish]
+          rw [eval_assertionOperand]
           cases recoverExpression src ctx right.span.stop (call .unary_expression ctx right.span.stop) with
           | fail why => cases why <;> rfl
           | hit => simp [cutReply, markReply, Derivation.append]
