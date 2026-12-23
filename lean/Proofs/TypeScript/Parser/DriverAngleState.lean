@@ -81,9 +81,12 @@ theorem rejected_lexical (site : Site) (e : error.LexError)
       (.fail (.lexical (specLexError e))) next u ⦄ := by
   cases site with
   | «Type» =>
-    simp only [rejected, failed, Std.bind_ok, WP.spec_ok]
+    simp only [rejected, failed, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     exact Delivers.done ⟨ext, rfl⟩
-  | Expression => exact rejected_miss h ext rfl
+  | Expression =>
+    simp only [rejected, Std.bind_ok, ↓reduceIte]
+    apply rejected_miss h ext
+    rfl
 
 theorem rejected_syntax (site : Site) (p : Usize)
     (h : s.log.Valid) (ext : full.Extends s t) :
@@ -91,8 +94,11 @@ theorem rejected_syntax (site : Site) (p : Usize)
       (.fail (.syntaxError p.val)) next u ⦄ := by
   cases site with
   | «Type» =>
-    simp only [rejected, failed, Std.bind_ok, WP.spec_ok]
+    simp only [rejected, failed, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     exact Delivers.done ⟨ext, rfl⟩
-  | Expression => exact rejected_miss h ext rfl
+  | Expression =>
+    simp only [rejected, Std.bind_ok, ↓reduceIte]
+    apply rejected_miss h ext
+    rfl
 
 end seedbed_typescript.parser.driver.angle

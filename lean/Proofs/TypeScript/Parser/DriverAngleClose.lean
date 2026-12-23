@@ -75,30 +75,40 @@ theorem finish_spec (site : Site) (h : s.log.Valid)
     case neg =>
       simp only [ite_eq_right hr, ↓reduceIte]
       cases site with
-      | Expression => exact rejected_miss h ready.ext rfl
+      | Expression =>
+        simp only [Std.bind_ok, Site.site, Full.AngleSite.missing, Bool.false_eq_true, ↓reduceIte,
+          rejected]
+        apply rejected_miss h ready.ext
+        rfl
       | «Type» =>
         have probe : head.context.type_probe = ctx.flags.typeProbe := by rw [ready.context]; rfl
-        simp only [probe, Site.site, Full.AngleSite.missing, Std.bind_ok]
-        cases ctx.flags.typeProbe with
-        | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte]
+        simp only [probe, Site.site, Full.AngleSite.missing, Std.bind_ok, ↓reduceIte]
+        by_cases hp : ctx.flags.typeProbe = true
+        case neg =>
+          simp only [hp]
           exact rejected_syntax .«Type» right.span.start h ready.ext
-        | true =>
-          simp only [↓reduceIte, WP.spec_ok]
-          apply Delivers.done
-          refine ⟨ready.ext, _, _, _, rfl, ⟨_, _, rfl,
-            ⟨rfl, rfl, ready.valid.lo, Nat.le_refl _, ready.valid.rel.bounds.2, ready.valid.rel⟩⟩, ?_⟩
-          simp [ready.tokens, Initial.Derivation.append]
+        simp only [hp, ↓reduceIte, WP.spec_ok]
+        apply Delivers.done
+        refine ⟨ready.ext, _, _, _, rfl, ⟨_, _, rfl,
+          ⟨rfl, rfl, ready.valid.lo, Nat.le_refl _, ready.valid.rel.bounds.2, ready.valid.rel⟩⟩, ?_⟩
+        simp [ready.tokens, Initial.Derivation.append]
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
     cases site with
-    | «Type» => exact committed ready right bounds rfl
+    | «Type» =>
+      simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, Goal, Site.site,
+        Full.AngleSite.resolve, id_eq, Initial.prependReply]
+      apply committed ready right bounds
+      rfl
     | Expression =>
       have allow : head.context.allow_in = ctx.flags.allowIn := by rw [ready.context]; rfl
-      simp only [allow, allowed_eq src t.mode ctx right.span.stop ready.mode, Std.bind_ok,
+      simp only [allow, allowed_eq src t.mode ctx right.span.stop ready.mode, Std.bind_ok, ↓reduceIte,
         Goal, Site.site, Full.AngleSite.resolve, Initial.prependReply, resolve_follow,
         show (specToken right).span.stop = right.span.stop.val by rfl]
       cases followLabel (specSource src) ctx right.span.stop.val with
-      | none => exact rejected_miss h ready.ext rfl
+      | none =>
+        simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, rejected, Std.bind_ok]
+        apply rejected_miss h ready.ext
+        rfl
       | some label => exact committed ready right bounds rfl
 
 end seedbed_typescript.parser.driver.angle

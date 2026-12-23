@@ -22,7 +22,7 @@ theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rw [← hs]
   cases item with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
     have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken x) := hs.symm
@@ -30,7 +30,7 @@ theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .Comma = .comma by rfl]
     by_cases hk : specTokenKind x.kind = .comma
-    · simp only [ite_eq_left hk, failed, Std.bind_ok, WP.spec_ok]
+    · simp only [ite_eq_left hk, failed, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
     simp only [ite_eq_right hk]
     have ahead := type_ahead.ahead_spec src s.mode ctx x hm (Initial.scan_valid scan).1.1.bounds.2
@@ -39,7 +39,7 @@ theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rintro flag rfl
     cases Full.typeAheadAt (specSource src) ctx (specToken x) with
     | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | true =>
       simp only [↓reduceIte, WP.spec_ok]

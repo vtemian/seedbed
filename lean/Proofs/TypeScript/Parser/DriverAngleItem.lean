@@ -36,7 +36,9 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
     (do let k ← request site head; ok (k, t)) ⦃ k u => Goal src s depth site ctx first
       (rest src depth site ctx head.start.val items) k u ⦄ := by
   have move : Full.ArrayProgress (specSource src) (read src depth ctx) := progress
-  rw [rest, Full.commaCollect_step (Full.angleItem_progress move), eq]
+  rw [rest, Full.commaCollect_step (Full.angleItem_progress move)]
+  unfold element at eq
+  rw [eq]
   let q : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
   have ih' : Children src q.depth.val := ready.level.symm ▸ ih
   simp only [request, Std.bind_ok, WP.spec_ok]
@@ -73,7 +75,8 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
         rw [reply]
         exact rejected_syntax site p h grow
       all_goals
-        cases site <;> simp only [resume, resume_type, after_item, rejected, failed, Std.bind_ok, WP.spec_ok] <;>
+        cases site <;> simp only [resume, resume_type, after_item, rejected, failed, Std.bind_ok,
+            Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;>
           apply Delivers.done <;> refine ⟨grow, ?_⟩
       all_goals first | exact reply | rw [reply]; rfl
   | Ok x =>
@@ -100,7 +103,8 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
         rw [post]
         exact rejected_syntax site p h ext
       all_goals
-        cases site <;> simp only [rejected, failed, Std.bind_ok, WP.spec_ok] <;>
+        cases site <;> simp only [rejected, failed, Std.bind_ok,
+            Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;>
           apply Delivers.done <;> refine ⟨ext, ?_⟩
       all_goals first | exact post | rw [post]; rfl
     | Ok after =>
@@ -109,7 +113,7 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
       have saved := ready.advance (more.trans advanced) (more := tr.append marks) rel
         (by simp [log, tokens, Initial.Derivation.append])
       rw [entry]
-      simp only [Goal, Full.prependReply_append, rel.2.2.2.2.1]
+      simp only [Full.prependReply_append, rel.2.2.2.2.1]
       rw [← rel.2.1]
       cases done.trailingComma with
       | true =>
