@@ -2339,16 +2339,19 @@ def conditional_statements(target):
 
 
 def compound_entry(target):
-    header = "fn compound_while(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
-    paths(target, "parser/statement", "compound_while", header, "CompoundEntry", "LoopTest", "enter_while",
-          ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence={
-              "-then-not-at": "(grind default_tactic)",
-              "": "((λ _. known.parse_while_stmt.ensures.action level), grind default_tactic)",
-          })
+    supported = {"compound_if": "IfTest", "compound_while": "LoopTest"}
+    for fn, model in supported.items():
+        name = fn.removeprefix("compound_")
+        header = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/statement", fn, header, "CompoundEntry", model, f"enter_{name}",
+              ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence={
+                  "-then-not-at": "(grind default_tactic)",
+                  "": f"((λ _. known.parse_{name}_stmt.ensures.action level), grind default_tactic)",
+              })
 
     def arm(name, tail):
         field = f"known.{name}-found.ensures"
-        proof = f"{field}.action level" if name == "compound_while" else f"(λ skip. ({field}.model skip).0)"
+        proof = f"{field}.action level" if name in supported else f"(λ skip. ({field}.model skip).0)"
         return choice_evidence(name, tail, proof)
 
     rules = (*[f"compound_{name}" for name in COMPOUND], "parse_match_stmt")

@@ -2076,10 +2076,11 @@ parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
 `linked/CompoundEntry.antt` follows the same statement order with
-`while` enabled. The first six guards must miss. A `while` keyword
-calls the statement parser at the current position. Only a miss
-reaches the `match` test, using the parser returned by the loop
-attempt. The nested block conditions come from `Nesting.lines`.
+`if` and `while` enabled. Their guards call the corresponding parser
+at the current position only on a matching keyword. Each miss passes
+the updated parser to the next alternative. The other five guards
+must miss if reached. A miss on `while` reaches the `match` test.
+The nested block conditions come from `Nesting.lines`.
 
 `linked/Blocks.antt` compares `parse_block` at every depth.
 After a newline and indent, the statement loop starts two tokens
@@ -2791,8 +2792,8 @@ state on a miss or error, under the same token conditions.
 
 `linked/Nesting.antt` indexes the compound statement condition.
 At zero, `CompoundOrder.Ready` covers the depth limit and missed
-guards. At a successor, `CompoundEntry.Input` can accept a `while`
-whose body and optional `else` use the preceding index. Each sibling
+guards. At a successor, `CompoundEntry.Input` can accept `if` and
+`while` with every body at the preceding index. Each sibling
 gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
 different indices. Each still needs the named expression and simple

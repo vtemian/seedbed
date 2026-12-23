@@ -1,10 +1,10 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.AltChain use guard_p_fn
-from ml.Proofs.Parser.CompoundAlt use guard1, compound_while_eq
+from ml.Proofs.Parser.CompoundAlt use guard1, compound_if_eq, compound_while_eq
 from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
 from ml.SeedbedPython.FunsPart023 use compound_function_def, compound_try, parse-match_stmt
 from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
-    parse_compound_stmt, parse_while_stmt
+    parse_compound_stmt, parse_if_stmt, parse_while_stmt
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -14,6 +14,7 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Rule
 use Rattle.seedbed_python.specs.CompoundGuard as guard
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.IfChain use Input as Condition
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.MatchStart use Missing
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -44,6 +45,17 @@ mod _ (k : model.TokenKind) (P : Domain) where
               absent s new r (a.0, a.1 ∙ same)) in
       (z.0, (λ j. eq j src s p b) ∙ z.1, z.2)
 
+abbrev If : Domain → Domain
+If L = Need model.TokenKind-kw_if-con (Condition L)
+
+abbrev pub IfTest : Domain → Evidence
+IfTest L = Claim word_code project.tree-NodeId compound_if (If L)
+
+pub enter_if : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.KwIf → Claim word_code project.tree-NodeId parse_if_stmt (Condition L) xs old new i d r) ×
+    (¬ Has old.tokens i rt.KwIf → Miss old new r) → IfTest L xs old new i d r
+enter_if L = guarded model.TokenKind-kw_if-con (Condition L) parse_if_stmt compound_if compound_if_eq
+
 abbrev While : Domain → Domain
 While L = Need model.TokenKind-kw_while-con (Loop L)
 
@@ -67,7 +79,7 @@ plan L =
     let iter = next compound_for (skip guard.start_for.1) handlers in
     let context = next compound_with (skip guard.start_with.1) iter in
     let classes = next compound_class_def (skip guard.start_class_def.1) context in
-    let branches = next compound_if (skip guard.start_if.1) classes in
+    let branches = next compound_if (If L) classes in
     depth word_code project.tree-NodeId (next compound_function_def (skip guard.start_function_def.1) branches)
 
 abbrev pub Input : Domain → Domain
