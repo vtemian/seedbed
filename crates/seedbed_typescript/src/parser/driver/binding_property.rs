@@ -151,7 +151,6 @@ mod tests {
     use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
-    use core::mem::discriminant;
 
     const PROPERTY: Rule = Rule::Node(NodeRule::BindingProperty);
 
@@ -280,24 +279,17 @@ mod tests {
 
     #[test]
     fn pending_key_target_and_initializer_restore_the_prefix() {
-        for (src, expected) in [
-            ("p ...[x]:y", NodeRule::Expression),
-            ("p ...k:{[x]:y}", NodeRule::Expression),
-            ("p k:y=v", NodeRule::ArrowFunction),
-            ("p ...x=v", NodeRule::ArrowFunction),
-        ] {
+        for src in ["p ...[x]:y", "p ...k:{[x]:y}", "p k:y=v", "p ...x=v"] {
             let mut state = Parser::empty(Mode::Tsx);
             let src = src.as_bytes();
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(8);
+            let mut q = request(9);
             q.pos = 1;
-            let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, PROPERTY)
-            else {
-                panic!("expected a pending child")
-            };
-            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert!(matches!(
+                probe_incremental(src, &mut state, q, PROPERTY),
+                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);
             assert!(state.log.token(1).is_none());

@@ -140,7 +140,7 @@ mod tests {
     }
 
     fn with_shorthand(src: &[u8], state: &mut Parser, count: usize) -> Step {
-        let mut inner = request(4);
+        let mut inner = request(6);
         inner.context.allow_in = false;
         let mut step = start(src, state, inner);
         for _ in 0..count {
@@ -211,7 +211,7 @@ mod tests {
             panic!("expected a property after the comma")
         };
         let reply = probe_incremental(src, &mut state, child, target);
-        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Expression)))) =
+        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))) =
             resume(src, &mut state, frame, reply)
         else {
             panic!("expected a pending computed expression")

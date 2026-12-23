@@ -1,4 +1,5 @@
 mod array_binding;
+mod binary;
 mod binding_element;
 mod binding_property;
 mod key;
@@ -8,6 +9,7 @@ mod yield_expression;
 
 use alloc::vec::Vec;
 
+use self::binary::Level;
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
@@ -49,6 +51,8 @@ enum Next {
 enum Frame {
     Forward,
     Retry(Request, Next),
+    BinaryFirst(binary::Head),
+    BinaryRight(binary::Prefix),
     ArrayBinding(list::Head),
     ObjectBinding(list::Head),
     BindingRest(Request, usize),
@@ -238,6 +242,16 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         ..request
     };
     match rule {
+        Rule::Node(NodeRule::Multiplicative) => binary::start(state, inner, Level::Multiplicative),
+        Rule::Node(NodeRule::Additive) => binary::start(state, inner, Level::Additive),
+        Rule::Node(NodeRule::Shift) => binary::start(state, inner, Level::Shift),
+        Rule::Node(NodeRule::Equality) => binary::start(state, inner, Level::Equality),
+        Rule::Node(NodeRule::BitwiseAnd) => binary::start(state, inner, Level::BitwiseAnd),
+        Rule::Node(NodeRule::BitwiseXor) => binary::start(state, inner, Level::BitwiseXor),
+        Rule::Node(NodeRule::BitwiseOr) => binary::start(state, inner, Level::BitwiseOr),
+        Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
+        Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
+        Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
@@ -300,6 +314,8 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
         },
+        Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
+        Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
         Frame::ArrayBinding(head) => array_binding::after_element(src, state, head, reply),
         Frame::ObjectBinding(head) => object_binding::after_property(src, state, head, reply),
         Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
@@ -421,7 +437,7 @@ mod tests {
     #[test]
     fn first_pending_choice_preserves_the_live_prefix() {
         for (src, owner, pending) in [
-            ("x {[k]:v}", NodeRule::BindingName, NodeRule::Expression),
+            ("x {[k]:v}", NodeRule::BindingName, NodeRule::ArrowFunction),
             ("x {k:v=a}", NodeRule::BindingName, NodeRule::ArrowFunction),
             ("x break", NodeRule::Statement, NodeRule::Block),
         ] {
@@ -431,7 +447,7 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1), first).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(6)
+                ..request(8)
             };
             let result = probe_incremental(src, &mut state, q, Rule::Node(owner));
             let Err(StageError::Pending(Rule::Node(target))) = result else {

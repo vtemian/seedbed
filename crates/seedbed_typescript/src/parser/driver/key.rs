@@ -220,13 +220,20 @@ mod tests {
 
     #[test]
     fn pending_expression_rewinds_the_bracket_without_retrying() {
-        for (rule, depth) in [(COMPUTED, 2), (PROPERTY, 3)] {
+        for (rule, depth) in [(COMPUTED, 4), (PROPERTY, 5)] {
             let mut short = Parser::empty(Mode::Ts);
             assert!(matches!(
                 probe_incremental(b"[x]", &mut short, request(depth - 1), rule),
                 Err(StageError::Parse(ParseError::Exhausted))
             ));
-            for src in ["p [x]", "p []", "p [/*"] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b"[/*", &mut state, request(depth), rule),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 3 }
+                )))
+            ));
+            for src in ["p [x]", "p []"] {
                 let mut state = Parser::empty(Mode::Tsx);
                 let src = src.as_bytes();
                 let name = Rule::Node(NodeRule::IdentifierReference);
@@ -237,7 +244,7 @@ mod tests {
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::Expression)))
+                    Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(
@@ -246,6 +253,31 @@ mod tests {
                 ));
                 assert!(state.log.token(1).is_none());
             }
+        }
+    }
+
+    #[test]
+    fn computed_expression_restores_in_and_stops_before_the_close() {
+        for (rule, depth) in [(COMPUTED, 4), (PROPERTY, 5)] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(depth);
+            q.context.allow_in = false;
+            q.context.yield_context = true;
+            let src = b"[yield,yield ]:";
+            let Ok(Value::Node(key)) = probe_incremental(src, &mut state, q, rule) else {
+                panic!("expected a computed key")
+            };
+            let node = state.node(key.id).unwrap();
+            let Kind::ComputedPropertyName(id) = node.kind else {
+                panic!("expected a computed name")
+            };
+            assert!(!node.context.allow_in);
+            assert_eq!(node.span.stop, 14);
+            let expression = state.node(id).unwrap();
+            assert!(matches!(expression.kind, Kind::BinaryExpression(..)));
+            assert!(expression.context.allow_in);
+            assert_eq!((expression.span.start, expression.span.stop), (1, 12));
+            assert_eq!(state.log.checkpoint(), 5);
         }
     }
 

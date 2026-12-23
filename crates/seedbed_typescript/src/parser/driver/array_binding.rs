@@ -108,7 +108,6 @@ mod tests {
     use super::{NodeRule, Rule};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError, TokenKind};
-    use core::mem::discriminant;
 
     const ARRAY: Rule = Rule::Node(NodeRule::ArrayBindingPattern);
 
@@ -137,25 +136,19 @@ mod tests {
 
     #[test]
     fn pending_inside_a_list_restores_the_live_prefix() {
-        for (src, pending) in [
-            ("p [x,,...{[k]:x}]", NodeRule::Expression),
-            ("p [x, {k:v=y}]", NodeRule::ArrowFunction),
-            ("p [x,,y=v]", NodeRule::ArrowFunction),
-        ] {
+        for src in ["p [x,,...{[k]:x}]", "p [x, {k:v=y}]", "p [x,,y=v]"] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(8)
+                ..request(10)
             };
-            let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, ARRAY)
-            else {
-                panic!("expected a pending child")
-            };
-            assert_eq!(discriminant(&target), discriminant(&pending));
+            assert!(matches!(
+                probe_incremental(src, &mut state, q, ARRAY),
+                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(matches!(
                 state.log.token(0).unwrap().kind,

@@ -143,7 +143,6 @@ mod tests {
     use super::{Step, after_name};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value, parse_rest_binding};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
-    use core::mem::discriminant;
 
     const ELEMENT: Rule = Rule::Node(NodeRule::BindingElement);
 
@@ -237,24 +236,19 @@ mod tests {
 
     #[test]
     fn pending_name_or_initializer_restores_the_original_prefix() {
-        for (src, expected) in [
-            ("p ...{[k]:x}", NodeRule::Expression),
-            ("p ...x=y", NodeRule::ArrowFunction),
-        ] {
+        for src in ["p ...{[k]:x}", "p ...x=y"] {
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             let src = src.as_bytes();
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(7)
+                ..request(9)
             };
-            let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, ELEMENT)
-            else {
-                panic!("expected a pending child")
-            };
-            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert!(matches!(
+                probe_incremental(src, &mut state, q, ELEMENT),
+                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
         }
