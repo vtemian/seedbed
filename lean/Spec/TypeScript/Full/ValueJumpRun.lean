@@ -49,9 +49,9 @@ private theorem returnRead :
   | error => rfl
   | ok t =>
     cases he : termination .statement 0 t with
-    | some => rfl
+    | some => simp [he, bindReply, optReply]
     | none =>
-      simp only [Option.isNone, Option.isSome, Bool.false_eq_true, ↓reduceIte,
+      simp only [he, Option.isNone, Option.isSome, Bool.false_eq_true, ↓reduceIte,
         bindReply_pure, eval_statementOperand]
       cases ha : statementRead src ctx pos call with
       | hit => simp [bindReply, optReply, Derivation.append]
@@ -63,14 +63,15 @@ theorem run_incremental_return_statement (d : Nat) (on : extra .return_statement
       markedJumpReply src ctx pos d false (run (incremental extra) src d) := by
   rw [run, incremental_step (body := returnStatement) on rfl]
   change eval src (run (incremental extra) src d) ctx pos returnStatement = _
-  rw [returnStatement, jump,
-    eval_tag, ite_eq_left (by rfl)]
+  unfold returnStatement jump
+  rw [eval_tag, ite_eq_left (by rfl)]
   simp only [eval_importMap, eval_seq, eval_importWord (by decide : TokenKind.kwReturn ≠ .eof),
     returnRead, eval_incremental_checkedStop, bindReply_assoc, bindReply_pure,
     markedJumpReply, valueJumpReply, Bool.false_eq_true, ↓reduceIte]
   cases importWord src ctx pos .kwReturn with
   | fail => rfl
   | hit kw p tr =>
+    simp only [import_bind_hit kw p tr]
     cases scan src p .normal ctx.mode with
     | error => rfl
     | ok next =>
@@ -101,9 +102,8 @@ private theorem eval_throwPart (d : Nat) (a : Alternative .throw_statement) (lin
     | error => rfl
     | ok next =>
       cases line <;> cases hb : next.precedingLineBreak <;>
-        simp only [valueJumpRoute, hb, beq_self_eq_true, Bool.false_eq_true, Bool.true_eq_false,
-          ↓reduceIte, eval_statementOperand, eval_importMap, eval_here,
-          bindReply_assoc, bindReply_pure] <;> rfl
+        simp only [valueJumpRoute, hb, beq_self_eq_true, Bool.false_eq_true,
+          ↓reduceIte, eval_statementOperand, eval_importMap, eval_here, bindReply_pure] <;> rfl
 
 private theorem choice_end (a : Reply Node) : choiceReply a (.fail .miss) = a := by
   cases a with
@@ -125,7 +125,7 @@ theorem run_incremental_throw_statement (d : Nat) (on : extra .throw_statement =
     cases scan src p .normal ctx.mode with
     | error => rfl
     | ok next =>
-      cases next.precedingLineBreak
+      cases hb : next.precedingLineBreak <;> simp only [hb, ↓reduceIte]
       · exact choice_end _
       · rfl
 

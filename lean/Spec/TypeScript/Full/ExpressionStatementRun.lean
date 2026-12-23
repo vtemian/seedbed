@@ -37,8 +37,7 @@ private theorem negativeLabel {t : Token} (hs : scan src pos .normal ctx.mode = 
     | false => simp [hn, NameRole.accepts_ne_eof hn, jsxEscape, hp, statementLabel, arrowName,
         bindReply, negativeReply]
     | true =>
-      simp only [hn, NameRole.accepts_ne_eof hn, not_false_eq_true, and_self, ↓reduceIte,
-        jsxEscape, Bool.false_eq_true, hp, statementLabel, arrowName, Bool.true_and,
+      simp [hn, NameRole.accepts_ne_eof hn, hp, jsxEscape, statementLabel, arrowName,
         import_bind_hit, eval_importToken (by decide : TokenKind.colon ≠ .eof)]
       unfold importToken parenColon
       cases scan src t.span.stop .normal ctx.mode with
@@ -57,12 +56,12 @@ private theorem eval_statementExpressionStart :
   | error => rfl
   | ok t =>
     unfold expressionStatementLead statementToken
-    cases t.kind != .leftBrace && t.kind != .kwFunction && t.kind != .kwClass && t.kind != .at with
-    | false => rfl
+    cases first : t.kind != .leftBrace && t.kind != .kwFunction && t.kind != .kwClass && t.kind != .at with
+    | false => simp [first, bindReply]
     | true =>
-      simp only [↓reduceIte, bindReply_pure, eval_seq, expressionStart_result hs]
+      simp only [first, ↓reduceIte, bindReply_pure, eval_seq, expressionStart_result hs]
       cases he : startsExpressionAt src ctx t <;> cases hl : statementLabel src ctx t <;>
-        simp [negativeLabel hs, he, hl, bindReply_pure, bindReply,
+        simp [negativeLabel hs, hl, bindReply,
           Derivation.append]
 
 theorem run_incremental_expression_statement (d : Nat) (on : extra .expression_statement = true) :
@@ -77,7 +76,7 @@ theorem run_incremental_expression_statement (d : Nat) (on : extra .expression_s
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    cases expressionStatementLead src ctx t <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, bindReply_pure] <;> rfl
+    cases lead : expressionStatementLead src ctx t <;>
+      simp only [lead, Bool.false_eq_true, ↓reduceIte, bindReply_pure] <;> rfl
 
 end Spec.TypeScript.Full
