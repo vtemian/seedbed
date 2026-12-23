@@ -101,7 +101,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           saved', start', depth', context', ok, log⟩ := success
         have remaining := Full.arrayEntry_remaining progress hi bound entry
         rw [entry]
-        simp only [combine]
+        simp only [Full.prependReply_append]
         rw [← start']
         exact recur out after (Full.pushArray items v last (flag.getD true))
           (first.append marks) (context'.trans hc) ((congrArg UScalar.val depth').trans hd)

@@ -5,11 +5,6 @@ namespace seedbed_typescript.parser
 
 open Spec.TypeScript
 
-theorem driver.combine {B : Type} (a b : Initial.Derivation) (answer : Initial.Reply B) :
-    Initial.prependReply a (Initial.prependReply b answer) =
-      Initial.prependReply (a.append b) answer := by
-  cases answer <;> simp [Initial.prependReply, Initial.Derivation.append]
-
 theorem dispatch.StagePost.prepend {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
     {s t u : full.Parser} {r : core.result.Result A dispatch.StageError}
     {answer : Initial.Reply B} {first : Initial.Derivation}

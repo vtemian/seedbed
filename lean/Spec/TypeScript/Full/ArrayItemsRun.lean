@@ -4,6 +4,10 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
+theorem prependReply_append {α : Type} (a b : Derivation) (answer : Reply α) :
+    prependReply a (prependReply b answer) = prependReply (a.append b) answer := by
+  cases answer <;> simp [prependReply, Derivation.append]
+
 def emptyArrayItems (pos : Nat) : Items Node := ⟨⟨pos, pos⟩, [], false⟩
 
 def pushArray (items : Items Node) (v : Node) (stop : Nat) (trailing : Bool) : Items Node :=
