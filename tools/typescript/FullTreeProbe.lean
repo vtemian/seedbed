@@ -2301,6 +2301,34 @@ private def namespaceWordMisses : IO (Array Json) :=
     (.namespace_export, "export", "* from 'm';"),
     (.namespace_export, "export type", "* /*π\n*/ from 'm';")]
 
+private def signedCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("signed." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    let sites : List (String × String × List String × (Source → Nat → Initial.Reply Node)) :=
+      [("type R = {", " [K in T]: U };",
+        ["readonly", "+readonly", "-readonly", "+ /*π*/ readonly", "-\n/*🍐*/ readonly"],
+        fun src => Initial.run grammar src (ranks.fuel src) .readonly_modifier ctx),
+       ("type O = { [K in T]", ": U };",
+        ["?", "+?", "-?", "+ /*🍐*/ ?", "-\r\n?"],
+        fun src => Initial.run grammar src (ranks.fuel src) .optional_modifier ctx),
+       ("type J = function(", ", U): V;",
+        ["module", "module:pkg.T", "module:pkg.T)", "module:pkg-a#Foo`T`🍐", "module:pkg/**/x",
+         "module /*π*/ :pkg.T", "module\n* :pkg.T", "module:\\u{61}", "module:x\\u{30}", "module:\\u00zz"],
+        fun src => Initial.run grammar src (ranks.fuel src) .jsdoc_namepath_type (ctx.enter .jsdoc))]
+    for (before, after, inputs, parse) in sites do
+      for input in inputs do
+        let name := s!"signed{cases.size}.{ext}"
+        cases := cases.push (← markedCase name before input after 0 parse)
+  return cases
+
+private def signedMisses : IO (Array Json) :=
+  missCases "signedMiss" [
+    (.readonly_modifier, "type R = {", "[K in T]: U };"),
+    (.optional_modifier, "type O = { [K in T]", ": U };"),
+    (.jsdoc_namepath_type, "type J = function(", "moduleName, U): V;")]
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2311,6 +2339,7 @@ private def probeGroups : List ProbeGroup := [
   [("expressionTypes", expressionTypeCases)],
   [("sources", sourceCases)],
   [("names", nameCases)],
+  [("signed", signedCases), ("signedMisses", signedMisses)],
   [("typeWords", nodeCases "typeWord" typeWordSites),
    ("probedWords", nodeCases "probedWord" typeProbeSites true),
    ("typeWordMisses", typeWordMisses)],

@@ -37,6 +37,7 @@ const {
   jsdocChecks, declarations, modules, pragmas, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
+  signed, signedMisses,
   typeWords, probedWords, typeWordMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
@@ -3196,6 +3197,72 @@ for (const { name, text, rule, label, tree, trace, pos: miss } of [...namespaceW
 for (const [ext, seen] of namespaceCoverage) {
   assert.deepEqual(seen, new Set(['namespace_import', 'namespace_export', 'hash', 'string',
     'namespace_import.miss', 'namespace_export.miss', 'bareStar']), ext)
+}
+
+const signedCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const sample of [...signed, ...signedMisses]) {
+  const { name, text, tree, trace, marks } = sample
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const view = sourceView(file)
+  const { type } = file.statements[0]
+  const seen = signedCoverage.get(name.slice(name.indexOf('.') + 1))
+  const path = ts.isJSDocFunctionType(type)
+  const readonly = text.startsWith('type R =')
+  const rule = path ? 'jsdoc_namepath_type' : readonly ? 'readonly_modifier' : 'optional_modifier'
+  const node = path ? type.parameters[0].type : readonly ? type.readonlyToken : type.questionToken
+  const pos = view.offset(text.indexOf(' /*🍐*/ '))
+  if (!path) assert.ok(ts.isMappedTypeNode(type), text)
+  if (sample.pos !== undefined) {
+    assert.deepEqual([sample.rule, sample.pos], [rule, pos], text)
+    if (path) {
+      assert.ok(ts.isTypeReferenceNode(node), text)
+      assert.equal(view.offset(node.pos), pos, text)
+    } else {
+      assert.equal(node, undefined, text)
+      const next = type.getChildren(file).find(n => n.kind === (readonly ? k.OpenBracketToken : k.ColonToken))
+      assert.equal(view.offset(next.pos), pos, text)
+    }
+    seen.add(rule + '.miss')
+    rustRule(file, rule, pos, null, [])
+    continue
+  }
+  assert.equal(view.offset(node.pos), pos, text)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  let end = node.end
+  let label = 'module'
+  if (path) {
+    assert.ok(ts.isJSDocNamepathType(node), text)
+    compareTrace(file, trace, node)
+    assert.deepEqual(trace.map(([g]) => g), ['jsdocNamepath'], text)
+  } else {
+    const required = readonly ? k.ReadonlyKeyword : k.QuestionToken
+    const sign = node.kind === k.PlusToken || node.kind === k.MinusToken
+    compareTrace(file, trace.slice(0, 1), node)
+    if (sign) {
+      label = node.kind === k.PlusToken ? 'plus' : 'minus'
+      const children = type.getChildren(file)
+      const next = children[children.indexOf(node) + 1]
+      assert.deepEqual([next.kind, next.pos], [required, node.end], text)
+      compareTrace(file, trace.slice(1), next)
+      end = next.end
+    } else {
+      label = readonly ? 'readonly' : 'question'
+      assert.equal(node.kind, required, text)
+    }
+    assert.deepEqual(trace.map(([g]) => g), sign ? ['normal', 'normal'] : ['normal'], text)
+  }
+  const id = rule + '.' + label
+  const stop = view.offset(end)
+  assert.deepEqual(marks, [[id, pos, stop]], text)
+  seen.add(id)
+  rustRule(file, rule, pos, path ? tree : [tree, stop], trace)
+}
+for (const [ext, seen] of signedCoverage) {
+  assert.deepEqual(seen, new Set(['readonly_modifier.readonly', 'readonly_modifier.plus',
+    'readonly_modifier.minus', 'optional_modifier.question', 'optional_modifier.plus',
+    'optional_modifier.minus', 'jsdoc_namepath_type.module', 'readonly_modifier.miss',
+    'optional_modifier.miss', 'jsdoc_namepath_type.miss']), ext)
 }
 
 const atomKinds = new Map([
