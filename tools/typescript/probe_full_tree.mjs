@@ -4493,7 +4493,15 @@ for (const row of driverSignatures) {
   signatureCoverage.get(key).add(tree?.kind ?? tree?.pending ?? tree?.error ?? 'miss')
   if (!tree?.pending) assert.deepEqual(full, driver, text)
   if (input.endsWith('/*')) {
-    checkFirstError(file, 1010, sourceView(file).offset(text.length), scannerDiagnostics[1010])
+    const view = sourceView(file)
+    const offset = view.offset(text.length)
+    const error = scannerDiagnostics[1010]
+    assert.deepEqual(full, { tree: { error, offset }, trace: [], marks: [] }, text)
+    if (rule === 'return_annotation' && input === ': /*') {
+      const colon = view.offset(text.indexOf(':'))
+      assert.deepEqual(file.parseDiagnostics.map(d => [d.code, ...view.diagnostic(d)]),
+        [[1005, colon, colon + 1], [1010, offset, offset]], text)
+    } else checkFirstError(file, 1010, offset, error)
     continue
   }
   if (input.endsWith(': );')) {
