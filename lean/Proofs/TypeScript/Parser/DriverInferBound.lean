@@ -68,8 +68,8 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
   have ask := h.target_call kw more ht lo hi
   have project : q.context = full.project ctx := h.context
   have probe : head.q.context.type_probe = ctx.flags.typeProbe := by rw [h.context]; rfl
-  simp only [target, Full.inferOperand, Full.typeOperandReply, probe, operand_eq q ctx project,
-    Std.bind_ok]
+  simp only [target, Full.inferOperand, Full.typeOperandReply, probe,
+    operand_eq {head.q with pos := kw.span.stop} ctx h.context, Std.bind_ok]
   cases onProbe : ctx.flags.typeProbe with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
@@ -96,7 +96,7 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
         apply WP.spec_bind (annotation.missing_spec (specSource src) u q ctx project more.2.1
           h.width hi)
         rintro ⟨next, v⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
-        · rw [WP.spec_ok]
+        · erw [WP.spec_ok]
           exact Delivers.done ⟨(h.ext.trans more).trans grow, Or.inl size⟩
         have stop : kw.span.stop.val = p.span.stop.val := built.1
         have seen : v.log.tokens.map specToken =

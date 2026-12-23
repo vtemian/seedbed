@@ -15,7 +15,7 @@ private theorem question_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.
   cases item with
   | Err => rfl
   | Ok x =>
-    rw [kind_eq]
+    simp only [kind_eq]
     apply congrArg (fun b : Bool => ok b)
     apply Bool.eq_iff_iff.mpr
     simp [specScan, show (specToken x).kind = specTokenKind x.kind by rfl,

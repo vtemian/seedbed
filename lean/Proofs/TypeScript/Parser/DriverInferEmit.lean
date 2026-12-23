@@ -71,7 +71,7 @@ theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
   rw [emit]
   apply WP.spec_bind (published_parameter h more resolved lo hi)
   rintro ⟨k, v⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨param, rfl, _, _, built⟩)⟩
-  · rw [WP.spec_ok]
+  · erw [WP.spec_ok]
     exact Delivers.done ⟨(h.ext.trans more).trans grow, Or.inl size⟩
   let node : full.Node := ⟨⟨head.start, stop⟩, head.q.context, .InferType param.id⟩
   have hd : full.decodeNode (specSource src) (full.decode (specSource src) v.nodes.val) node =

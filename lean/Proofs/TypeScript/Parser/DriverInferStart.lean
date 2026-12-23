@@ -15,12 +15,12 @@ private theorem after_keyword (src : Slice U8) (s t : full.Parser) (q : full.Req
     (do
       let (r, u) ← read_name src t {q with pos := kw.span.stop}
       match r with
-      | .Err e =>
-        let next ← failed e
-        ok (next, u)
       | .Ok p =>
         let mark ← trace.Trace.checkpoint u.log
-        constraint src u ⟨q, s.log.live, kw.span.start, p, mark⟩)
+        constraint src u ⟨q, s.log.live, kw.span.start, p, mark⟩
+      | .Err e =>
+        let next ← failed e
+        ok (next, u))
       ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
         (Full.inferAfterName (specSource src) ctx q.pos.val (specToken kw)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
@@ -30,7 +30,8 @@ private theorem after_keyword (src : Slice U8) (s t : full.Parser) (q : full.Req
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     cases e
     case Miss => exact False.elim (Full.inferName_committed reply.2)
     all_goals
@@ -46,6 +47,7 @@ private theorem after_keyword (src : Slice U8) (s t : full.Parser) (q : full.Req
       ⟨hm.trans (congrArg specMode more.1.symm), hc, h, h32, ih, rfl, grow, rfl,
         ⟨rfl, span, means⟩, lo.trans progress.1, rfl, by simp [tokens, ht]⟩
     rw [hit]
+    simp only [trace.Trace.checkpoint, Std.bind_ok]
     exact ready.constraint_spec
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
@@ -84,7 +86,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
-    exact after_keyword src s {s with log} q ctx kw hm hc h h32 ih
+    simpa only [hc, trace.Trace.checkpoint, Std.bind_ok] using! after_keyword src s {s with log} q ctx kw hm hc h h32 ih
       (full.Extends.append_log hv ht) ht bounds.1
 
 end seedbed_typescript.parser.driver.infer

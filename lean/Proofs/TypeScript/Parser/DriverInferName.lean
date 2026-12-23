@@ -63,7 +63,7 @@ theorem read_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         rw [full.decodeNode, ite_eq_left bounds]
         rfl
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, recover,
+        simp only [Bool.false_eq_true, ↓reduceIte, recover, hc,
           show (full.project ctx).type_probe = ctx.flags.typeProbe by rfl]
         cases ctx.flags.typeProbe with
         | false =>

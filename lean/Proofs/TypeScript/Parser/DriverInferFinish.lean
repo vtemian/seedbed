@@ -9,7 +9,7 @@ open Spec.TypeScript
 private theorem outer_question_eq (ctx : Initial.Context) (k : token.TokenKind) :
     outer_question (full.project ctx) k =
       ok (ctx.flags.allowConditionalType && specTokenKind k == .question) := by
-  simp only [outer_question, full.project, kind_eq, Std.bind_ok,
+  simp only [outer_question, full.project, kind_eq,
     show specTokenKind .Question = .question by rfl]
   cases ctx.flags.allowConditionalType with
   | false => rfl
