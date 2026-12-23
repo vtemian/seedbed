@@ -75,7 +75,8 @@ theorem eval_functionExpressionStart (a : Bool) :
       eval_importWord (k := .kwFunction) (by decide), bindReply_assoc, bindReply_pure,
       functionAsyncStart, functionAsyncMods]
     cases functionAsyncAhead src ctx pos <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, bindReply_pure] <;> rfl
+      simp only [Bool.false_eq_true, ↓reduceIte, bindReply_pure]
+    rfl
 
 theorem functionPlain_unmarked (k : TokenKind) :
     FunctionUnmarked (functionPlainStart (importWord src ctx pos k)) := by

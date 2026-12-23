@@ -71,7 +71,7 @@ theorem functionEndReply_committed :
   cases call .function_body (ctx.enter (.functionBody kind)) pos with
   | hit => simp
   | fail why =>
-    cases why <;> first | (intro h; cases h) | skip
+    cases why <;> try (intro h; cases h)
     cases t : checkedStopReply src ctx pos d with
     | fail e => cases e <;> first | exact False.elim (checkedStopReply_committed t) | simp [bindReply]
     | hit => simp [bindReply]
