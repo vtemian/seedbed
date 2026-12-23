@@ -1,0 +1,163 @@
+import Proofs.TypeScript.Parser.DriverCallablePrefixed
+import Spec.TypeScript.Full.FunctionTypeRun
+import Spec.TypeScript.Full.ConstructorTypeRun
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.callable
+
+open Spec.TypeScript
+
+structure TypeCases (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+    (answer : Initial.Reply Full.Delimited → Initial.Reply Full.Node) : Prop where
+  failure : ∀ why : Initial.Failure, why ≠ .miss → answer (.fail why) = .fail why
+  miss : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens →
+    after_types src u head (.Err (.Parse .Miss)) ⦃ next out =>
+      Delivers src (head.lead.q.depth.val + 1) (nodePost src s (answer (.fail .miss))) next out ⦄
+  hit : ∀ u span items v stop tr, full.Extends t u →
+    full.DelimitedRel (specSource src) u span items v stop →
+    Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
+      .type_parameters ctx head.anchor.val = .hit v stop tr →
+    u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
+    after_types src u head (.Ok (.Delimited span items)) ⦃ next out =>
+      Delivers src (head.lead.q.depth.val + 1) (nodePost src s (answer (.hit v stop tr))) next out ⦄
+
+variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+  {answer : Initial.Reply Full.Delimited → Initial.Reply Full.Node}
+
+theorem after_types_spec (ready : TypeCases src s t head ctx answer) (u : full.Parser)
+    (r : Reply) (h : s.log.Valid) (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
+    (post : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+      (Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
+        .type_parameters ctx head.anchor.val)) :
+    after_types src u head r ⦃ next out => Delivers src (head.lead.q.depth.val + 1)
+      (nodePost src s (answer (Initial.run (Full.incremental Full.driverRules)
+        (specSource src) head.lead.q.depth.val .type_parameters ctx head.anchor.val))) next out ⦄ := by
+  obtain ⟨more, reply⟩ := post
+  have grow := ext.trans more
+  cases r with
+  | Err err =>
+    cases err with
+    | Pending target =>
+      simp only [after_types, saved]
+      exact pending_spec h grow (by
+        rw [reply.2, ready.failure (.pending (rule.decode target)) (by simp)])
+    | Parse e =>
+      cases e
+      case Miss =>
+        rw [reply.2]
+        exact ready.miss u more reply.1
+      all_goals
+        simp only [after_types, WP.spec_ok]
+        apply Delivers.done
+        refine ⟨grow, ?_⟩
+      case TooLarge => exact reply
+      case Exhausted =>
+        rw [reply, ready.failure .exhausted (by simp)]
+        rfl
+      case SyntaxError pos =>
+        rw [reply, ready.failure (.syntaxError pos.val) (by simp)]
+        rfl
+      case Lexical err =>
+        rw [reply, ready.failure (.lexical (specLexError err)) (by simp)]
+        rfl
+  | Ok x =>
+    obtain ⟨v, stop, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := reply
+    rw [hit]
+    exact ready.hit u span items v stop tr more rel hit seen
+
+theorem types_spec (ready : TypeCases src s t head ctx answer) (hm : ctx.mode = specMode t.mode)
+    (hc : head.lead.q.context = full.project ctx) (h : s.log.Valid)
+    (ih : Children src head.lead.q.depth.val) (saved : head.lead.saved = s.log.live)
+    (ext : full.Extends s t) :
+    types head ⦃ next => Delivers src (head.lead.q.depth.val + 1)
+      (nodePost src s (answer (Initial.run (Full.incremental Full.driverRules)
+        (specSource src) head.lead.q.depth.val .type_parameters ctx head.anchor.val))) next t ⦄ := by
+  rw [types, WP.spec_ok]
+  let q := { head.lead.q with pos := head.anchor }
+  apply Delivers.call (Nat.lt_succ_self _)
+    (ih t q (.Delimited .TypeParameters) ctx rfl hm hc ext.2.1)
+  intro r u post
+  simp only [driver.resume, resume]
+  exact after_types_spec ready u r h saved ext post
+
+theorem function_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
+    (lookMiss : ∀ u, full.Extends s u → u.log.tokens = s.log.tokens →
+      look src u ⟨q, s.log.live⟩ ⦃ next out => Delivers src (q.depth.val + 1)
+        (nodePost src s (Full.functionAfterLook (specSource src) ctx q.pos.val
+          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+          (Full.functionTypeIssue (specSource src) ctx q.pos.val
+            (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val))))
+        next out ⦄) :
+    function s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (q.depth.val + 1) .function_type ctx q.pos.val)) next s ⦄ := by
+  let lead : Lead := ⟨q, s.log.live⟩
+  let head : Head := ⟨lead, .Function, q.pos, q.pos, none⟩
+  let call := Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  have ready : TypeCases src s s head ctx (Full.functionAfterTypes (specSource src) ctx
+      q.pos.val call) := by
+    refine ⟨?_, ?_, ?_⟩
+    · intro why ne
+      cases why <;> first | rfl | contradiction
+    · exact lookMiss
+    intro u span items v stop tr more rel _ seen
+    have mode := hm.trans (congrArg specMode more.1.symm)
+    have valid := Head.Valid.generic (lead := lead) hc rel
+    rw [rel.cursor]
+    exact prefixed_spec src s u ⟨lead, .Function, span.start, span.stop, some items⟩ ctx
+      .function (some v) span.stop tr mode h h32 ih rfl more valid rfl seen
+  rw [Full.run_incremental_function_type _ rfl, Full.functionTypeReply]
+  simp only [function, trace.Trace.checkpoint, Std.bind_ok]
+  exact types_spec ready hm hc h ih rfl (.refl h)
+
+theorem constructor_types_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (id : Option full.NodeId) (start : Usize)
+    (modifier : Option Token) (kw : token.Token)
+    (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
+    (ext : full.Extends s t)
+    (site : Origin.Rel (specSource src) t ctx (.Constructor id)
+      (.construct modifier (specToken kw)))
+    (hs : start.val = (modifier.getD (specToken kw)).span.start)
+    (lo : start.val ≤ kw.span.stop.val) (hi : kw.span.stop.val ≤ (specSource src).length)
+    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList ++ [specToken kw]) :
+    types ⟨⟨q, s.log.live⟩, .Constructor id, start, kw.span.stop, none⟩ ⦃ next =>
+      Delivers src (q.depth.val + 1) (nodePost src s (Full.constructorAfterTypes
+        (specSource src) ctx q.pos.val
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+        modifier (specToken kw)
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+          .type_parameters ctx kw.span.stop.val))) next t ⦄ := by
+  let lead : Lead := ⟨q, s.log.live⟩
+  let head : Head := ⟨lead, .Constructor id, start, kw.span.stop, none⟩
+  let call := Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  let origin := Full.CallableOrigin.construct modifier (specToken kw)
+  have ready : TypeCases src s t head ctx (Full.constructorAfterTypes (specSource src) ctx
+      q.pos.val call modifier (specToken kw)) := by
+    refine ⟨?_, ?_, ?_⟩
+    · intro why ne
+      cases why <;> first | rfl | contradiction
+    · intro u more tokens
+      have mode := hm.trans (congrArg specMode more.1.symm)
+      have valid : head.Valid (specSource src) u ctx origin none kw.span.stop.val :=
+        Head.Valid.construct (lead := lead) hc (site.grow more.2.2.1) rfl rfl hs lo
+      exact prefixed_spec src s u head ctx origin none kw.span.stop
+        ⟨modifier.toList ++ [specToken kw], []⟩ mode h h32 ih rfl (ext.trans more) valid rfl
+        (by simp [tokens, ht])
+    intro u span items v stop tr more rel hit seen
+    have mode := hm.trans (congrArg specMode more.1.symm)
+    have progress := Full.incremental_progress (r := .type_parameters) rfl hi hit
+    let next : Head := { head with types := some items }
+    have valid : next.Valid (specSource src) u ctx origin (some v) span.stop.val :=
+      Head.Valid.construct (lead := lead) hc (site.grow more.2.2.1)
+        (Option.map_eq_some_iff.mpr ⟨v.items, rel.inner.2, rfl⟩) rfl hs
+        (lo.trans (progress.1.le.trans rel.cursor.le))
+    rw [rel.cursor]
+    exact prefixed_spec src s u next ctx origin (some v) span.stop
+      ⟨modifier.toList ++ specToken kw :: tr.tokens, tr.marks⟩ mode h h32 ih rfl (ext.trans more)
+      valid rfl (by simp [seen, ht])
+  exact types_spec ready hm hc h ih rfl ext
+
+end seedbed_typescript.parser.driver.callable
