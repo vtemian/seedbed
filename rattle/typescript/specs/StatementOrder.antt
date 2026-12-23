@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌⊎◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.StatementView use width
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append, Document
+from Rattle.seedbed_typescript.specs.TreeShape use Well, branch
+from Rattle.seedbed_typescript.specs.Slots use Starts
+from Rattle.seedbed_typescript.specs.Cursor use Observed
+
+abbrev pub boundary : ℕ → View → ℕ
+boundary origin nil = origin
+boundary _ (add _ _ _ stop _) = stop
+
+pub last : {s : List ℕ} {origin stop : ℕ} {v : View} → Body s origin v stop → boundary origin v ≡ stop
+last empty = refl
+last (append _ _ _ _) = refl
+
+pub count : {s : List ℕ} {origin stop : ℕ} {v : View} → Body s origin v stop → origin + width v ≤ stop
+unfolding width
+count empty = grind
+count (append pre _ _ h) = grind only (count pre, h.3)
+
+abbrev pub Row : Type 0
+Row = ℕ × ℕ × ℕ × ℕ × View
+
+pub data Contains (origin pos : ℕ) : View → Row → Type 0 where
+    here : {pre kids : View} {kind first stop : ℕ} → boundary origin pre ≤ pos → pos < stop →
+        Contains origin pos (add pre kind first stop kids) (boundary origin pre, first, stop, kind, kids)
+    earlier : {pre kids : View} {kind first stop : ℕ} {row : Row} →
+        Contains origin pos pre row → Contains origin pos (add pre kind first stop kids) row
+
+pub inside : {s : List ℕ} {origin pos stop : ℕ} {v : View} {row : Row} →
+    Body s origin v stop → Contains origin pos v row → origin ≤ pos × pos < stop
+inside empty path = elim path [ ]
+inside (append pre _ _ _) (here lo hi) = (grind only (lo, last pre, count pre), hi)
+inside (append pre _ _ h) (earlier path) =
+    let bounds = inside pre path in
+    (bounds.0, grind only (bounds.1, h.3))
+
+pub unique : {s : List ℕ} {origin pos stop : ℕ} {v : View} {x y : Row} →
+    Body s origin v stop → Contains origin pos v x → Contains origin pos v y → x ≡ y
+unique empty path _ = elim path [ ]
+unique (append _ _ _ _) (here _ _) (here _ _) = refl
+unique (append pre _ _ _) (here later _) (earlier old) = absurd (grind only ((inside pre old).1, last pre, later))
+unique (append pre _ _ _) (earlier old) (here later _) = absurd (grind only ((inside pre old).1, last pre, later))
+unique (append pre _ _ _) (earlier x) (earlier y) = unique pre x y
+
+pub select : {s : List ℕ} {origin pos stop : ℕ} {v : View} →
+    Body s origin v stop → origin ≤ pos → pos < stop → (row : Row) × Contains origin pos v row
+select empty lo hi = absurd (grind only (lo, hi))
+select {origin = origin} {pos} (append {v} {kids} {i} {k} {first} {stop} pre _ _ _) lo hi =
+    let cases : (i ≤ pos) ⊎ (pos < i) = grind only (lo) in
+    elim cases [
+      | inl recent ↦
+          ((boundary origin v, first, stop, k, kids), here (grind only (last pre, recent)) hi)
+      | inr past ↦ let found = select pre lo past in (found.0, earlier found.1)
+    ]
+
+abbrev pub Span : List ℕ → ℕ → ℕ → ℕ → Row → Type 0
+Span s origin pos stop row =
+    Starts s row.0 row.1 × origin ≤ row.0 × row.0 ≤ pos × pos < row.2 × row.0 ≤ row.1 ×
+        row.1 ≤ row.2 × row.2 ≤ stop
+
+pub bounds : {s : List ℕ} {origin pos stop : ℕ} {v : View} {row : Row} →
+    Body s origin v stop → Well (length s) v → Contains origin pos v row → Span s origin pos stop row
+bounds empty _ path = elim path [ ]
+bounds (append pre start _ h) (branch _ _ span _ _) (here lo hi) =
+    (rw (last pre) start, grind only (last pre, count pre), lo, hi, grind only (last pre, h.2), span, grind)
+bounds (append pre _ _ h) (branch left _ _ _ _) (earlier path) =
+    let prior = bounds pre left path in
+    (prior.0, prior.1, prior.2, prior.3, prior.4, prior.5, grind only (prior.6, h.3))
+
+abbrev pub Ordered : List ℕ → ℕ → View → ℕ → Type 0
+Ordered s origin v stop = origin + width v ≤ stop × boundary origin v ≡ stop ×
+    ((pos : ℕ) → origin ≤ pos → pos < stop → (row : Row) × Contains origin pos v row) ×
+    ((pos : ℕ) (x y : Row) → Contains origin pos v x → Contains origin pos v y → x ≡ y) ×
+    ((pos : ℕ) (row : Row) → Contains origin pos v row → Span s origin pos stop row)
+
+pub ordered : {s : List ℕ} {origin stop : ℕ} {v : View} →
+    Body s origin v stop → Well (length s) v → Ordered s origin v stop
+ordered d w = (count d, last d, λ _ lo hi. select d lo hi, λ _ _ _ x y. unique d x y, λ _ _ path. bounds d w path)
+
+abbrev pub File : List ℕ → View → Type 0
+File s tree = (first stop : ℕ) × (body : View) × tree ≡ FileView first (length s) body ×
+    Ordered s 0 body stop × Observed s stop (length s) (length s) 1
+
+body : {size first : ℕ} {v : View} → Well size (FileView first size v) → Well size v
+body (branch _ (branch w _ _ _ _) _ _ _) = w
+
+pub file : {s : List ℕ} {tree : View} → Document s tree → Well (length s) tree → File s tree
+file d w = (d.0, d.1, d.2, d.3, ordered d.5 (body {first = d.0} (rw (← d.3) w)), d.6)

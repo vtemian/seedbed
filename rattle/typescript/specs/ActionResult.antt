@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.FileFields use Document, document
 from Rattle.seedbed_typescript.specs.StatementPath use Accessible, accessible, ThroughControls, through
 from Rattle.seedbed_typescript.specs.NestedFields use Blocks, blocks, Clauses, clauses, Controls, controls
 from Rattle.seedbed_typescript.specs.TreeShape use Well, well
+use Rattle.seedbed_typescript.specs.StatementOrder as order
 from Rattle.seedbed_typescript.specs.Tree use File
 from Rattle.seedbed_typescript.specs.ViewCheck use valid
 from Rattle.seedbed_typescript.specs.VerdictProof use Correct
@@ -32,7 +33,7 @@ abbrev pub Raw : List ℕ → Bool → Output → Type 0
 Raw s tsx = Agreement (Stable s tsx)
 
 abbrev pub Checked : List ℕ → Bool → Output → Type 0
-Checked s tsx = Agreement (λ v. Stable s tsx v × Well (length s) v)
+Checked s tsx = Agreement (λ v. Stable s tsx v × Well (length s) v × order.File s v)
 
 pub equivalent : {accepts : View → Type 0} {out : Output} →
     ((xs : List Node) → (out ≡ Ok xs ↔ ((v : View) × accepts v × xs ≡ encode v []))) →
@@ -52,10 +53,10 @@ checks {v = v} (a, _, _, body, _, _, _, _, eq) ok = valid (a.token.start, body,
     rw (← eq) (interpret v []).1, rw (← eq) ok)
 
 pub checked : {s : List ℕ} {tsx : Bool} {out : Output} → Correct s tsx out → Checked s tsx out
-checked {s} {tsx} d = equivalent {accepts = λ v. Stable s tsx v × Well (length s) v} λ xs.
+checked {s} {tsx} d = equivalent {accepts = λ v. Stable s tsx v × Well (length s) v × order.File s v} λ xs.
     (λ eq. let good = (d.0 xs).0 eq in
         let built = tree good.0 in
         let ok = well (rw built.2 at good.1) (interpret built.0 []).1 in
-        (built.0, (stable built.1, ok), built.2),
+        (built.0, (stable built.1, ok, order.file (document built.1) ok), built.2),
      λ answer. let program = answer.1.0.0 256 (grind) in
         (d.0 xs).1 (rw answer.2 (derive program, checks program answer.1.1)))

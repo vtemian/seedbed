@@ -590,6 +590,7 @@ pub mod ExpressionAgreement
 pub mod ModuleAgreement
 pub mod StatementAgreement
 pub mod StatementPath
+pub mod StatementOrder
 pub mod ArmPath
 pub mod ActionResult
 pub mod FileFailure

@@ -21,7 +21,7 @@ pub data Sequence (cap : ℕ) (xs : List Node) (initial : Parser) : Parser → V
         Means xs (length a.nodes) (length b.nodes - 1) children →
         Sequence cap xs initial b (add v k a.token.start b.end children)
 
-pub width : View → ℕ
+unfoldable pub width : View → ℕ
 width nil = 0
 width (add pre _ _ _ _) = width pre + 1
 
