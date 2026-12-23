@@ -39,6 +39,8 @@ def driverRules : Rule → Bool
   | .object_literal => true
   | .new_expression => true
   | .mapped_type => true
+  | .mapped_type_parameter => true
+  | .remap => true
   | .primary_expression => true
   | .parenthesized_type => true
   | .primary_type => true

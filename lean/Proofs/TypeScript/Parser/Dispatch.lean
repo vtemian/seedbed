@@ -149,6 +149,7 @@ def EntryRel (src : Source) (pos : Nat) :
   | .type_predicate | .asserts_predicate | .type_or_predicate | .signature_return
   | .return_annotation | .annotation | .function_type | .constructor_type => CursorValue src pos
   | .primary_type | .jsdoc_question_type | .jsdoc_non_nullable_type => CursorValue src pos
+  | .remap => CursorValue src pos
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
   | .optional_suffix => AccessValue src

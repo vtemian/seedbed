@@ -128,6 +128,14 @@ def resolveModifiedParameter (src : Source) (t : Table) (modifiers : Items) (val
   let child ← resolve t value
   addModifiers mods child
 
+def resolveMappedType (src : Source) (t : Table) (ro : Option NodeId) (param : NodeId)
+    (name marker ty : Option NodeId) (ms : Items) :
+    Option (Full.Fields Full.Node Full.Kind.mappedType.layout) :=
+  (resolveOptional t ro).bind fun readonly => (resolve t param).bind fun p =>
+    (resolveOptional t name).bind fun n => (resolveOptional t marker).bind fun q =>
+      (resolveOptional t ty).bind fun v => (resolveItems src t ms).map fun members =>
+        .optional readonly (.child p (.optional n (.optional q (.optional v (.many members .nil)))))
+
 def resolveTypeParameter (src : Source) (t : Table) (modifiers : Option Items)
     (identifier : NodeId) (bound fallback expression : Option NodeId) :
     Option (Full.Fields Full.Node Full.Kind.typeParameter.layout) := do
@@ -220,6 +228,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .TypeOfImport i =>
       (resolve t i).bind fun value => (importOfFields value).map fun fields =>
         .mk span .importType fields flags
+    | .MappedType ro param name marker ty ms =>
+      (resolveMappedType src t ro param name marker ty ms).map fun fields =>
+        .mk span .mappedType fields flags
     | .TypePredicate modifier subject ty =>
       (resolveOptional t modifier).bind fun kw => (resolve t subject).bind fun subjectNode =>
         (resolveOptional t ty).map fun target =>
