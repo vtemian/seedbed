@@ -68,9 +68,7 @@ theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
     rw [frames, ← last, List.take_add_one, List.getElem?_eq_getElem index,
       List.reverse_append] at old
     obtain ⟨head, tail⟩ := List.cons.inj old
-    step as ⟨pair, hx, hbck⟩
-    obtain ⟨x, back⟩ := pair
-    simp only at hx hbck
+    step as ⟨x, back, hx, hbck⟩
     subst back
     refine ⟨congrArg some (hx.trans head), ⟨?_, ?_⟩, ?_⟩
     · simpa using index.le
