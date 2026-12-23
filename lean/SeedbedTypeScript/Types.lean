@@ -456,7 +456,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 118:0-122:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 119:0-123:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -464,7 +464,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 83:0-86:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 84:0-87:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -747,7 +747,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 43:0-46:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 44:0-47:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -763,7 +763,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 88:0-91:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 89:0-92:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
@@ -1089,7 +1089,7 @@ inductive parser.rule.Rule where
 | Chain : parser.rule.ChainRule → parser.rule.Rule
 
 /-- [seedbed_typescript::parser::dispatch::StageError]
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 37:0-40:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 40:0-43:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.StageError where
@@ -1124,14 +1124,14 @@ inductive parser.terminator.Terminator where
 def parser.full.NodeId := Std.Usize
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 161:0-164:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 166:0-169:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::dispatch::Value]
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 42:0-46:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 45:0-49:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.Value where
@@ -1140,7 +1140,7 @@ inductive parser.dispatch.Value where
 | Terminator : parser.terminator.Terminator → parser.dispatch.Value
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 99:0-152:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 99:0-157:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -1187,6 +1187,11 @@ inductive parser.full.Kind where
   parser.full.NodeId →
   parser.full.NodeId →
   parser.full.Kind
+| PropertyAccessExpression :
+  parser.full.NodeId →
+  parser.full.NodeId →
+  parser.full.Kind
+| JsxClosingElement : parser.full.NodeId → parser.full.Kind
 | NamespaceImport : parser.full.NodeId → parser.full.Kind
 | NamespaceExport : parser.full.NodeId → parser.full.Kind
 | NamespaceExportDeclaration : parser.full.NodeId → parser.full.Kind
@@ -1219,7 +1224,7 @@ structure parser.full.Context where
   jsx_entry : parser.full.JsxEntry
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 154:0-158:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:0-163:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -1227,7 +1232,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 166:0-170:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 171:0-175:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
