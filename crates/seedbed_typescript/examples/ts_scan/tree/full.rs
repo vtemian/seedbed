@@ -747,36 +747,41 @@ fn arrow_fields(
         Some(kw) => singleton(src, state, kw, pos),
         None => Ok("null".to_owned()),
     };
-    let (mods, params, result, marker, body) = match *kind {
-        full::Kind::SimpleArrow {
-            pos,
-            modifier,
-            parameter_start,
-            parameter,
-            marker,
-            body,
-        } => (
+    let (mods, params, result, marker, body) = if let full::Kind::SimpleArrow {
+        pos,
+        modifier,
+        parameter_start,
+        parameter,
+        marker,
+        body,
+    } = *kind
+    {
+        (
             modifiers(pos, modifier)?,
             singleton(src, state, parameter, parameter_start)?,
             None,
             marker,
             body,
-        ),
-        full::Kind::ParenArrow {
+        )
+    } else {
+        let full::Kind::ParenArrow {
             pos,
             modifier,
             ref parameters,
             result,
             marker,
             body,
-        } => (
+        } = *kind
+        else {
+            return Err(io::Error::other("expected an arrow"));
+        };
+        (
             modifiers(pos, modifier)?,
             items_json(src, state, parameters)?,
             result,
             marker,
             body,
-        ),
-        _ => return Err(io::Error::other("expected an arrow")),
+        )
     };
     let ty = optional_node(src, state, result)?;
     let arrow = node_by_id(src, state, marker)?;
