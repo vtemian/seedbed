@@ -894,6 +894,11 @@ other three helpers returns a miss without changing the state when
 its opening delimiter is absent. Calls with a matching delimiter
 still need proofs of the enclosed rules.
 
+`linked/Atom.antt` follows the first primary round through
+`parse_atom`. It links names, the three singleton constants, numbers
+and ellipses, including allocation errors, misses and depth failures.
+The same string and delimiter conditions apply after descent.
+
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening

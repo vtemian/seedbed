@@ -58,3 +58,55 @@ def guards(target, paths, args):
         cases = dict.fromkeys(paths_after_opener, entered)
         cases["-then-not-at"] = "(λ _. grind default_tactic)"
         link(name, result, result.lower() + "_model", cases)
+
+
+def atom(target, paths, header, args, choice):
+    def token(n, rest):
+        suffix = f"-{n}" if n > 1 else ""
+        at = f"known.at{suffix}.ensures"
+        test = f"known.if-at{suffix}.is"
+        seen = f"grind only ({at}.value, {test})"
+        inside = f"{at}.bound {test}"
+        if n == 1:
+            built = f"(known.add_name-node.result, {inside}, known.add_name-node.ensures.model, grind default_tactic)"
+        else:
+            function = {2: "add_constant", 3: "add_constant-then-at", 4: "add_constant-then-at-2",
+                        5: "add_number", 6: "add_constant-then-at-3"}[n]
+            built = f"({inside}, known.{function}.ensures.model)"
+        hit = f"inl ({seen}, {built})"
+        result = {"-then-at" + suffix: hit}
+        if n == 1:
+            result["-in_err-node"] = hit
+        return result | {key: f"inr ({seen},\n        {term})" for key, term in rest.items()}
+
+    children = ("atom_strings", "atom_parenthesized", "atom_bracketed", "atom_braced")
+
+    def attempt(n, rest):
+        needed = "ready.0"
+        if n:
+            frames = ", ".join(f"known.{name}-found.ensures.frame.0" for name in children[:n])
+            needed = f"(grind only (ready.{n}, {frames}))"
+        child = children[n]
+        proof = f"known.{child}-found.ensures.gate {needed}"
+        suffix = f"-{n + 1}" if n else ""
+        hit = ("-found" if n == 1 else f"-found-{n}") if n else ""
+        cases = choice(child, "", proof)
+        del cases[""]
+        return {key + suffix: term.replace("known.in-Some.", f"known.in-Some{hit}.")
+                .replace("known.in_err-found.", f"known.in_err-found{suffix}.")
+                for key, term in cases.items()} | {
+                    key: choice(child, term, proof)[""] for key, term in rest.items()}
+
+    cases = token(6, {"": "(grind default_tactic)"})
+    for n in (3, 2, 1):
+        cases = attempt(n, cases)
+    cases = attempt(0, token(5, cases))
+    for n in (4, 3, 2, 1):
+        cases = token(n, cases)
+    facts = {"-in_err-budget": "(λ _. grind default_tactic)"}
+    for key, term in cases.items():
+        facts[key] = f"""(λ ok. (grind default_tactic, λ _.
+        let ready = ok known.in_ok-budget.field-0 (grind default_tactic) in
+        (known.in_ok-budget.field-0, grind default_tactic, {term})))"""
+    paths(target, "parser/expression", "parse_atom", header("parse_atom"), "Atom", "Atom", "parse_atom_model",
+          tuple(k for k in facts if k), args, recursive=True, evidence=facts, label="atom")

@@ -224,6 +224,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count(" = braces_model "), 8)
         self.assertIn("atom_braced-returns-in_err-found-3-clause-gate", proof)
 
+    def test_atom_links_six_token_cases_and_the_first_primary_round(self):
+        for file in ("src/parser/expression.rt", "src/parser.rt"):
+            (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
+        native_model.atoms(self.root)
+        for name in ("parser/expression", "parser"):
+            original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+            linked = (self.root / f"src/{name}.rt").read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count(" = parse_atom_model "), 17)
+        for case in ("add_name-node", "add_constant", "add_number", "add_constant-then-at-3"):
+            self.assertIn(f"known.{case}.ensures.model", proof)
+        self.assertIn("known.in-Some-found-3.field-0", proof)
+        self.assertIn("known.atom_strings-found.ensures.gate ready.0", proof)
+        self.assertIn("way.parse_atom.ensures.atom", proof)
+
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
         for file in files:

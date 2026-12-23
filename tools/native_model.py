@@ -421,7 +421,7 @@ def dispatch_proof(arms, rule, child, label="model"):
         if f"Memoized::{rule}" in re.split(r"\s*\|\s*", arm):
             cases.append(f"grind only (way.value-is, way.{child}.ensures.{label})")
         else:
-            cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
+            cases.append(f"absurd (grind only (tag, way.in-{arm.split()[0].removeprefix('Memoized::')}.is))")
     return f"λ tag. {native_rules.branches(cases, 'rule')}"
 
 
@@ -578,6 +578,18 @@ def expression_entry(target):
               "-then-ends_expression": f"(inr ({close}, {attempt('known', hit)}))",
               "": f"(inr ({close}, {fallback}))",
           }))
+
+
+def atoms(target):
+    native_atoms.atom(target, paths, pattern_signature, MEMO_ARGS[:-1], choice_evidence)
+    header = memo_signature("first_round")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+(?:\s*\|\s*Memoized::\w+)*) =>", block)
+    if len(arms) != 3 or arms[0] != "Memoized::Primary":
+        raise ValueError("unexpected first round dispatch")
+    child = dispatch_proof(arms, "Primary", "parse_atom", "atom")
+    paths(target, "parser", "first_round", header, "Atom", "Round", "atom_round", (), MEMO_ARGS,
+          recursive=True, label="atom", evidence=f"({child})")
 
 
 def dotted_names(target):
@@ -3545,7 +3557,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3655,6 +3667,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_expression(target)
     expression_entry(target)
     native_atoms.guards(target, paths, MEMO_ARGS[:-1])
+    atoms(target)
     augassign(target)
     single_node(target)
     constants(target)
