@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, refl, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control, precedence, jsx-element, unary-in, operand-in, seq,
-    parameters, type-parameters, destructure, target, decoration
+    parameters, type-parameters, destructure, target, decoration, property, class-member
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
@@ -34,6 +34,12 @@ use Rattle.seedbed_typescript.specs.BindingAgreement as names
 use Rattle.seedbed_typescript.specs.BindingRows as binding
 use Rattle.seedbed_typescript.specs.BindingTree as patterns
 use Rattle.seedbed_typescript.specs.DecoratorAgreement as decorators
+use Rattle.seedbed_typescript.specs.MemberFields as members
+use Rattle.seedbed_typescript.specs.MemberAgreement as classes
+use Rattle.seedbed_typescript.specs.ObjectAgreement as objects
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout
+from Rattle.seedbed_typescript.specs.CompilerKinds use ClassElement, ObjectElement
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 
 pub subrun : {cap : ℕ} {g k : Goal} {d : Run cap g} → Visit cap g d k → Run cap k
 subrun {d = d} here = d
@@ -181,3 +187,28 @@ pub decorator-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Decorators s
 decorator-trees {tree = tree} cap p a b path =
     let d = decorators.derive cap (extract p.5 (decoration a b (Ok tt)) path) in
     (d, retain tree a b (add nil 171 a.token.start b.end d.0) d.4)
+
+abbrev pub Properties : List ℕ → Bool → View → Type 0
+Properties s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (property a b (Ok tt)) → Ready a →
+    (k : ℕ) × (kids : View) × ObjectElement k × Layout k kids ×
+        Retained tree a b (add nil k a.token.start b.end kids)
+
+pub property-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Properties s tsx tree
+property-trees {tree = tree} cap p a b path cur =
+    let d = objects.derive cap (extract p.5 (property a b (Ok tt)) path) cur in
+    (d.0, d.1, (kinds.property cap d.0).1 d.2, d.3, retain tree a b (add nil d.0 a.token.start b.end d.1) d.4)
+
+abbrev pub Members : List ℕ → Bool → View → Type 0
+Members s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (class-member a b (Ok tt)) → Ready a →
+    (k : ℕ) × (kids : View) × ClassElement k × Layout k kids ×
+        Retained tree a b (add nil k a.token.start b.end kids)
+
+pub member-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Members s tsx tree
+member-trees {tree = tree} cap p a b path cur =
+    let d = members.derive cap (extract p.5 (class-member a b (Ok tt)) path) refl cur in
+    (d.0, d.1, (kinds.member cap d.0).1 d.2, classes.layout cap d.3,
+        retain tree a b (add nil d.0 a.token.start b.end d.1) d.4)
