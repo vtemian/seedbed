@@ -21,13 +21,14 @@ abbrev pub Token : ℕ → Type 0
 Token k = Leaf k ⊎ (k ≡ 14) ⊎ (k ≡ 80) ⊎ (k ≡ 102) ⊎ (k ≡ 108)
 
 abbrev Nested : ℕ → Type 0
-Nested k = (k ≡ 211) ⊎ (k ≡ 215) ⊎ (k ≡ 219) ⊎ (k ≡ 232)
+Nested k = (k ≡ 215) ⊎ (k ≡ 219) ⊎ (k ≡ 232)
 
 pub data Shape : ℕ → ℕ → View → Type 0 where
     simple : {i j k : ℕ} → Token k → Shape i j (add nil k i j nil)
     meta : {i l j : ℕ} → Shape i j (add nil 237 i j (add nil 80 l j nil))
     grouped : {i j : ℕ} {kids : View} → group.Child kids → Shape i j (add nil 218 i j kids)
     array : {i j : ℕ} {kids : View} → arguments.Series 24 kids → Shape i j (add nil 210 i j kids)
+    object : {i j : ℕ} {kids : View} → arguments.Series 20 kids → Shape i j (add nil 211 i j kids)
     quoted : {i j : ℕ} {v : View} → value.Shape i j v → Shape i j v
     nested : {i j k : ℕ} {kids : View} → Nested k → Shape i j (add nil k i j kids)
 
@@ -64,19 +65,19 @@ derive _ {a} {b} (rule.group {p} {x} _ token d eq) _ next =
 derive _ {a} {b} (rule.template _ _) _ next =
     let v = value.derive (next (template false a b (Ok tt)) refl) in
     (v.0, quoted v.1, v.2)
-derive deco {a} {b} (rule.collection {k} {x} delims d eq) built next =
+derive _ {a} {b} (rule.collection {k} {x} delims d eq) _ next =
+    let values = arguments.derive d next in
     elim delims [
       | inl pair ↦
-          let values = arguments.derive (grind only (pair.1)) d next in
           let types : arguments.Series 24 values.0 = grind only (pair.1, values.1) in
           (add nil 210 a.token.start b.end values.0, array types, finish a x b 210 values.2 (grind only (pair.1, eq)))
       | inr obj ↦
-          let root : (last b).kind ≡ 211 = grind only (obj.1, (closed-root a x b k eq).1) in
-          child deco a b (rule.collection {k = k} {x = x} (inr obj) d eq) built next (inl root)
+          let fields : arguments.Series 20 values.0 = grind only (obj.1, values.1) in
+          (add nil 211 a.token.start b.end values.0, object fields, finish a x b 211 values.2 (grind only (obj.1, eq)))
     ]
 derive deco {a} {b} (rule.construct {p} {x} start room token d eq) built next =
     let kind : (last b).kind ≡ 215 = (closed-root a x (enter b) 215 eq).1 in
-    child deco a b (rule.construct {p = p} {x = x} start room token d eq) built next (inr (inl kind))
+    child deco a b (rule.construct {p = p} {x = x} start room token d eq) built next (inl kind)
 derive deco {a} {b} (rule.function {p} kw token d root) built next =
     child deco a b (rule.function {p = p} kw token d root) built next (grind only ((root refl).1))
 derive deco {a} {b} (rule.decorated kw d root) built next =

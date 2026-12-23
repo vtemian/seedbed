@@ -267,9 +267,12 @@ optional `?.` leaf, type arguments and value arguments. Swapping the
 two lists broke the proof. Only arrays can have omitted elements
 among their values and spreads. Constructors and heritage clauses
 use separate rules. [PrimaryFields](specs/PrimaryFields.antt) distinguishes
-leaves, meta-properties, groups, arrays and templates at the base of a
-chain. Its remaining root-only cases are object literals, constructors,
-function expressions and class expressions.
+leaves, meta-properties, groups, arrays, objects and templates at the
+base of a chain. [CallFields](specs/CallFields.antt) preserves the
+order of the members of each object. Each member has one of the six
+[object property kinds](specs/ObjectFields.antt) and spans the tokens
+consumed by the property rule. Constructors, function expressions and
+class expressions still have only a root classification here.
 
 For a tagged template the last child follows
 [TemplateFields](specs/TemplateFields.antt). The same proof applies to

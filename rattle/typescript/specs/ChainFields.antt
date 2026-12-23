@@ -51,7 +51,7 @@ tail : {deco opt : Bool} {a p q b : Parser} → Meaning a p → s.Ready false p 
 tail {opt = opt} {a} {p} {q} {b} v d (t.call {p = x} {args = bit} _ _ _ h) next =
     let m = marker opt p q d in
     let types = applied (next (probe false q x (Ok bit)) (inl refl)) in
-    let args = arguments.derive (grind) h.2 (λ g n. next g (inr n)) in
+    let args = arguments.derive h.2 (λ g n. next g (inr n)) in
     let pre = merge a q x (merge a p q v.2 m.2) types.2 in
     let kids = join (join (join v.0 m.0) types.0) args.0 in
     (add nil 214 a.token.start b.end kids, call v.1 m.1 types.1 args.1,

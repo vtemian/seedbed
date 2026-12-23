@@ -620,9 +620,9 @@ use Rattle.seedbed_typescript.specs.CallFields 256 as call-fields
 
 pub parser-expression-items-returns-clause-fields :
     needs.parser-expression-items-returns-clause-fields-goal
-parser-expression-items-returns-clause-fields known = λ other ok.
+parser-expression-items-returns-clause-fields known = λ ok.
     let d = rw ok at (parser-expression-items-returns-clause-derivation known) in
-    call-fields.derive other d.0 (links.supply (links.ListCalls d.0) d.1)
+    call-fields.derive d.0 (links.supply (links.ListCalls d.0) d.1)
 
 pub parser-impl-Parser-a-rescan_template-returns-clause-kind :
     needs.parser-impl-Parser-a-rescan_template-returns-clause-kind-goal

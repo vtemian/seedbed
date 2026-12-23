@@ -831,7 +831,7 @@ fn item_start(p: &Parser, close: usize) -> bool
 fn items(p: &mut Parser, close: usize) -> Step
     requires { atoms.Opens close p.old }
     ensures derivation { links.Items close p.old p.new result }
-    ensures fields { ¬ (close ≡ 20) → result ≡ Ok tt → call_fields.Meaning 256 close p.old p.new }
+    ensures fields { result ≡ Ok tt → call_fields.Meaning 256 close p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
