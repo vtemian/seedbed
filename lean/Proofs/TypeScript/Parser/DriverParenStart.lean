@@ -31,7 +31,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (hit : Full.arrowDecisionReply (specSource src) ctx q.pos.val isAsync generic =
       .hit (if definite then .definite else .possible) q.pos.val {}) :
-    start src s q isAsync generic definite ⦃ next u => Delivers src (q.depth.val + 1)
+    start src s q isAsync (generic, definite) ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.parenArrowSelected (specSource src) ctx q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
         isAsync generic definite)) next u ⦄ := by

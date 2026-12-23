@@ -111,12 +111,12 @@ fn candidate(src: &[u8], mode: Mode, q: Request, is_async: bool) -> Result<Candi
 
 fn delimited(src: &[u8], state: &mut Parser, q: Request) -> Step {
     match candidate(src, state.mode, q, false) {
-        Ok(c) => return paren_arrow::start(src, state, q, false, c.generic, c.definite),
+        Ok(c) => return paren_arrow::start(src, state, q, false, (c.generic, c.definite)),
         Err(ParseError::Miss) => {}
         Err(e) => return failed(e),
     }
     match candidate(src, state.mode, q, true) {
-        Ok(c) => paren_arrow::start(src, state, q, true, c.generic, c.definite),
+        Ok(c) => paren_arrow::start(src, state, q, true, (c.generic, c.definite)),
         Err(e) => failed(e),
     }
 }

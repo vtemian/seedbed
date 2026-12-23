@@ -94,7 +94,7 @@ fn before_types(head: Head, pos: usize, generic: bool) -> Step {
     }
 }
 
-fn after_types(src: &[u8], state: &mut Parser, head: Head, items: Items, pos: usize) -> Step {
+fn after_types(src: &[u8], state: &mut Parser, head: &Head, items: Items, pos: usize) -> Step {
     let next = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return reject(state, head.lead, &StageError::Parse(ParseError::Lexical(e))),
@@ -111,7 +111,7 @@ fn after_types(src: &[u8], state: &mut Parser, head: Head, items: Items, pos: us
     parameters(
         Head {
             type_parameters: Some(items),
-            ..head
+            ..*head
         },
         pos,
     )
@@ -122,8 +122,7 @@ pub(super) fn start(
     state: &mut Parser,
     q: Request,
     is_async: bool,
-    generic: bool,
-    definite: bool,
+    (generic, definite): (bool, bool),
 ) -> Step {
     let lead = Lead {
         q,
@@ -275,7 +274,7 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
 pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Types(h) => match reply {
-            Ok(Value::Delimited(span, ts)) => after_types(src, state, h, ts, span.stop),
+            Ok(Value::Delimited(span, ts)) => after_types(src, state, &h, ts, span.stop),
             Err(e) => reject(state, h.lead, &e),
             other => Step::Done(other),
         },
