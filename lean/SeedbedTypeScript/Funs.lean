@@ -16925,9 +16925,9 @@ def parser.driver.initializer_target
   then
     let r ← scanner.scan src child.pos token.Goal.Normal state.mode
     match r with
-    | core.result.Result.Ok token =>
+    | core.result.Result.Ok item =>
       let b ←
-        match token.kind with
+        match item.kind with
         | token.TokenKind.Identifier => ok false
         | token.TokenKind.PrivateIdentifier => ok false
         | token.TokenKind.NumericLiteral => ok false
@@ -17124,21 +17124,21 @@ def parser.driver.initializer
   := do
   let r ← scanner.scan src inner.pos token.Goal.Normal state.mode
   match r with
-  | core.result.Result.Ok token =>
+  | core.result.Result.Ok item =>
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind token.kind
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind item.kind
         token.TokenKind.Equal
     if b
     then let s ← parser.driver.failed error.ParseError.Miss
          ok (s, state)
     else
       let saved ← trace.Trace.checkpoint state.log
-      let (r1, t) ← trace.Trace.push state.log token
+      let (r1, t) ← trace.Trace.push state.log item
       match r1 with
       | core.result.Result.Ok _ =>
         parser.driver.initializer_target src { state with log := t }
-          { inner with pos := token.span.stop } saved
+          { inner with pos := item.span.stop } saved
       | core.result.Result.Err e =>
         let s ← parser.driver.failed e
         ok (s, { state with log := t })
