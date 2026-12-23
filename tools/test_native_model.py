@@ -4412,6 +4412,11 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(body.count("finish_flat known.borrow-parse_statements.new"), 0 if path else 2)
             self.assertEqual("known.finish.ensures.frame.3.1 j" in body, not path)
             self.assertEqual("known.finish.ensures.unnamed-5 h ok" in body, not path)
+            key = f"parse_file-returns{path}-clause-action known = stream_file"
+            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_statements-found.ensures.action" in action, path != "-in_err-budget")
+            self.assertEqual("known.match-found.branch" in action, path not in ("-in_err-budget", "-in_err-found"))
+            self.assertEqual("known.finish.ensures.model" in action, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
@@ -4517,14 +4522,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("ensures keywords { batchparse.Parse source.now tokens.now result }", linked)
         self.assertIn("ensures model { batchparse.Refuse source.now state.old state.new result }", linked)
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_statements-found.ensures.keywords"), 2)
-        self.assertEqual(proof.count("known.start_offset.ensures.model"), 2)
+        for label in ("keywords", "action"):
+            self.assertEqual(proof.count("known.parse_statements-found.ensures." + label), 2)
+        self.assertEqual(proof.count("known.start_offset.ensures.model"), 4)
         for path in ("-in_err-state", "-in_err-found", "-in_err-refusal", ""):
             marker = f"parser-parse-returns{path}-clause-keywords known = parse_batches"
             body = proof.split(marker, 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.start_parser-state.ensures.model", body)
             self.assertEqual("known.parse_file-found.ensures.keywords" in body, path != "-in_err-state")
             self.assertEqual("refusal.ensures.model" in body, path in ("-in_err-refusal", ""))
+            key = f"parser-parse-returns{path}-clause-action known = parse_stream"
+            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.start_parser-state.ensures.model", action)
+            self.assertEqual("known.parse_file-found.ensures.action" in action, path != "-in_err-state")
+            self.assertEqual("refusal.ensures.action" in action, path in ("-in_err-refusal", ""))
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
 
     def test_checked_pass_module_returns_the_arena_accepted_by_the_checker(self):

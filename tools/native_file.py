@@ -1,4 +1,5 @@
 import link_rattle as link
+import native_choices
 
 
 ARGS = "known.args.state.old known.args.state.new known.args.pos known.args.budget _"
@@ -110,13 +111,9 @@ def pass_file(target, paths, signature, args):
 
 
 def batch_file(target, paths, signature, args):
-    child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
-    known.borrow-parse_statements.new, known.parse_statements-found.result,
-    known.parse_statements-found.ensures.keywords, {}))"""
-    evidence = {
-        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
-        "-in_err-found": child.format("inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"),
-    }
+    child = """known.borrow-parse_statements.new, known.parse_statements-found.result,
+    known.parse_statements-found.ensures.{}, {}"""
+    exits = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
     test = "grind only (known.at.ensures.value, known.if-not-at.is)"
     for branch in (None, "body", "type_ignores", ""):
         if branch is None:
@@ -145,12 +142,19 @@ def batch_file(target, paths, signature, args):
         def finish(extra):
             return f"""({items}, known.match-found.value-field-1,
         grind only (way.value-field-0-is{read}{extra}), way.value-field-1-is, {case}, {kept})"""
-        evidence[path] = child.format(f"""inr (elim known.match-found.branch [
+        exits[path] = f"""inr (elim known.match-found.branch [
       | inl way ↦ inr (way.in-Some.field-0, grind only (known.in_ok-found.is, way.in-Some.is), {finish("")})
       | inr way ↦ inl (grind only (known.in_ok-found.is, way.in-None.is), {finish(", way.new.ensures.value")})
-    ])""")
+    ])"""
+    evidence = {"-in_err-budget": "(λ deep. absurd (grind default_tactic))"}
+    for suffix, term in exits.items():
+        evidence[suffix] = f"(λ _. (known.in_ok-budget.field-0, grind default_tactic, {child.format('keywords', term)}))"
+    branches = tuple(key for key in evidence if key)
     paths(target, "parser/statement", "parse_file", signature, "BatchFile", "File", "batch_file_model",
-          tuple(key for key in evidence if key), args, recursive=True, label="keywords", evidence=evidence)
+          branches, args, recursive=True, label="keywords", evidence=evidence)
+    action = native_choices.descending({k: child.format("action", term) for k, term in exits.items()})
+    paths(target, "parser/statement", "parse_file", signature, "StreamFile", "File", "stream_file",
+          branches, args, recursive=True, label="action", evidence=action)
     lib = target / "proofs/Lib.antt"
     anchor = "from Rattle.seedbed_python.specs.BatchFile use batch_file_model"
     lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", finish_flat"))
@@ -229,34 +233,40 @@ def batch_parse(target, paths):
       | inr way ↦ inl (grind only (known.in_ok-found.is, way.in-None.is), {offset})
     ]))""",
     }
-    paths(target, "parser", "refusal",
-          "fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>",
-          "BatchParse", "Refuse", "refusal_model", ("-in_err-found",), ("source.now", "state.old", "state.new"),
-          witnesses=("borrow-parse_statements.new", "parse_statements-found.result",
-                     "parse_statements-found.ensures.keywords", "end-state"), recursive=True, evidence=results)
-    run = """(inr (known.in_ok-state.field-0, known.borrow-parse_file.new, known.parse_file-found.result,
+    for module, label, file_proof, retry_label, retry_proof in (
+        ("BatchParse", "keywords", "parse_batches", "model", "refusal_model"),
+        ("StreamFile", "action", "parse_stream", "action", "stream_refusal"),
+    ):
+        paths(target, "parser", "refusal",
+              "fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>",
+              module, "Refuse", retry_proof, ("-in_err-found",), ("source.now", "state.old", "state.new"),
+              witnesses=("borrow-parse_statements.new", "parse_statements-found.result",
+                         "parse_statements-found.ensures." + label, "end-state"),
+              recursive=True, evidence=results, label=retry_label)
+        frame = "known.parse_file-found.ensures.frame.0, " if label == "keywords" else ""
+        run = f"""(inr (known.in_ok-state.field-0, known.borrow-parse_file.new, known.parse_file-found.result,
     known.in_ok-state.is, grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is),
-    known.parse_file-found.ensures.keywords, known.parse_file-found.ensures.frame.0, {}))"""
-    file_error = "grind only known.in_err-found.is"
-    missing = "grind only (known.in_ok-found.is, known.in-None.is)"
-    failure = """known.borrow-refusal.new, known.refusal.result, known.refusal.ensures.model,
+    known.parse_file-found.ensures.{label}, {frame}{{}}))"""
+        file_error = "grind only known.in_err-found.is"
+        missing = "grind only (known.in_ok-found.is, known.in-None.is)"
+        failure = f"""known.borrow-refusal.new, known.refusal.result, known.refusal.ensures.{retry_label},
         grind only known.in_err-refusal.is"""
-    success = """elim known.match-found.branch [
+        success = f"""elim known.match-found.branch [
       | inl way ↦ (grind only (known.in_ok-found.is, way.in-Some.is, way.value-is),
           λ bad. absurd (grind only (bad, known.in_ok-found.is, way.in-Some.is)))
       | inr way ↦ (grind only (known.in_ok-found.is, way.in-None.is),
-          λ _. (way.borrow-refusal.new, way.refusal.result, way.refusal.ensures.model,
+          λ _. (way.borrow-refusal.new, way.refusal.result, way.refusal.ensures.{retry_label},
             grind only (way.in_ok-refusal.is, way.value-is)))
     ]"""
-    evidence = {
-        "-in_err-state": "(inl (known.in_err-state.field-0, known.in_err-state.is, refl))",
-        "-in_err-found": run.format(f"({file_error}, λ bad. absurd (grind only (bad, known.in_err-found.is)))"),
-        "-in_err-refusal": run.format(f"({missing}, λ _. ({failure}))"),
-        "": run.format(success),
-    }
-    paths(target, "parser", "parse", "pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
-          "BatchParse", "Parse", "parse_batches", tuple(key for key in evidence if key), ("source.now", "tokens.now"),
-          label="keywords", evidence=evidence, witnesses=("start_parser-state.result", "start_parser-state.ensures.model"))
+        evidence = {
+            "-in_err-state": "(inl (known.in_err-state.field-0, known.in_err-state.is, refl))",
+            "-in_err-found": run.format(f"({file_error}, λ bad. absurd (grind only (bad, known.in_err-found.is)))"),
+            "-in_err-refusal": run.format(f"({missing}, λ _. ({failure}))"),
+            "": run.format(success),
+        }
+        paths(target, "parser", "parse", "pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
+              module, "Parse", file_proof, tuple(key for key in evidence if key), ("source.now", "tokens.now"),
+              label=label, evidence=evidence, witnesses=("start_parser-state.result", "start_parser-state.ensures.model"))
 
 
 def public(target):

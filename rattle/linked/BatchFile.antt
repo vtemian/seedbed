@@ -13,10 +13,12 @@ from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
 from Rattle.seedbed_python.specs.BatchLoop use Lines
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Extend use code as vec_code
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, hit, Calls, tail
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
 from Rattle.seedbed_python.specs.KeywordRules use miss, with_depth
+from Rattle.seedbed_python.specs.ParserInput use begin
 from Rattle.seedbed_python.specs.PassStatements use Keywords
 from Rattle.seedbed_python.specs.PassNode use Basic
 from Rattle.seedbed_python.specs.Quiet use Flat, Inert
@@ -27,7 +29,7 @@ from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, chain, 
 from Rattle.seedbed_python.specs.Stopped use match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use choose
-from RattleGenerated.Prelude use List, Option, Some, None, [], Ok, length, inl, inr
+from RattleGenerated.Prelude use List, Option, Some, None, [], Ok, Err, length, inl, inr
 from native.List use get_elem?, get_elem?-eq-none
 from native.Decide use dec_lt
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
@@ -73,7 +75,7 @@ finish_flat mid new r body ignores added h ok flat j x at =
           subst Inert (sym eq) tt
     ]
 
-abbrev Post : Parser → Parser → ℕ → NativeStep → Option Item → Type 0
+abbrev pub Post : Parser → Parser → ℕ → NativeStep → Option Item → Type 0
 Post mid new i r x = (items : Ids) × (j : ℕ) × (items ≡ (found i x).value) × (j ≡ (found i x).end) ×
     Cases mid new j rt.EndOfFile r (Calls mid new items i (j + 1) r) × Kept mid new r
 
@@ -107,19 +109,28 @@ preserve mid new i r v (inl a) = λ z ok. absurd (grind only (ok, a.2))
 preserve mid new i r v (inr (inl a)) = a.1.5
 preserve mid new i r v (inr (inr a)) = a.2.5
 
+pub compare_file : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) →
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : Out) × Model vec_code values parse-statements xs old mid i n v ×
+        Outcome mid new r (Post mid new i r) v) → Exact parse-file xs old new i d r
+compare_file xs old new i d r stop step src s p budget bytes st pos bound =
+    let z = with_depth match_code hit s p budget (file_body src s p) r new
+        (λ zero. let a = stop (bound ∙ zero) in
+            (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (st u).tokens (pos u)))), a.1 ∙ st))
+        (λ b left.
+          let a = step (grind only (left, bound)) in
+          let post = Post a.2 new i r in
+          chain lists match_code (resume p) view hit a.2 new r post (parse-statements src s p b)
+              a.3 (a.4 src s p b bytes st pos (grind only (left, bound, a.1)))
+              (passed a.2 new r post a.3 a.5) (next a.2 new i r p pos)) in
+    (z.0, (λ j. parse-file-eq j src s p budget) ∙ z.1, z.2)
+
 pub batch_file_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     (67 ≤ d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : Out) × Keywords xs old mid i n v ×
         Outcome mid new r (Post mid new i r) v) → File xs old new i d r
 batch_file_model xs old new i d r h lines deep =
     let a = h deep in
     let child = a.4 lines (grind only (deep, a.1)) in
-    ((λ src s p budget bytes st pos bound.
-    let z = with_depth match_code hit s p budget (file_body src s p) r new
-        (λ zero. absurd (grind only (deep, zero, bound)))
-        (λ b left.
-          let post = Post a.2 new i r in
-          chain lists match_code (resume p) view hit a.2 new r post (parse-statements src s p b)
-              a.3 (child.0 src s p b bytes st pos (grind only (left, bound, a.1)))
-              (passed a.2 new r post a.3 a.5) (next a.2 new i r p pos)) in
-    (z.0, (λ j. parse-file-eq j src s p budget) ∙ z.1, z.2)), λ basic hit ok flat.
+    (compare_file xs old new i d r (λ zero. absurd (grind only (deep, zero)))
+        (λ _. (a.0, a.1, a.2, a.3, child.0, a.5)), λ basic hit ok flat.
         preserve a.2 new i r a.3 a.5 hit ok (child.1 basic flat))

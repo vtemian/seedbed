@@ -25,6 +25,9 @@ from Rattle.seedbed_python.specs.ParserInput use filtered, Started
 from Rattle.seedbed_python.specs.PassNode use Basic
 from Rattle.seedbed_python.specs.Quiet use Flat
 from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.PassStatements use Keywords
 from Rattle.seedbed_python.specs.Results use Returns, result
 from Rattle.seedbed_python.specs.Setup use Start
@@ -40,7 +43,7 @@ ec = model.ParseError-coded
 abbrev Error : Type 0
 Error = rt.error-ParseError
 
-abbrev Report : Type 0
+abbrev pub Report : Type 0
 Report = Result Error Error
 
 abbrev consumed : Option (rt.parser-Hit Ids) → ℕ
@@ -63,7 +66,7 @@ resume x s =
     bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (cursor x) (λ p. bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (start_offset s p)
         (λ j. returned ⦃cα = c⦄ (success (model.ParseError-invalid_syntax-con j), s)))
 
-abbrev At : Parser → Report → Option (rt.parser-Hit Ids) → Type 0
+abbrev pub At : Parser → Report → Option (rt.parser-Hit Ids) → Type 0
 At new r h = (j : ℕ) × (n : ℕ) × (j ≡ consumed h) × Offset new j n × (r ≡ Ok (rt.error-ParseError.InvalidSyntax n))
 
 diagnose : (new : Parser) (r : Report) (x : Nodes) (s : model.Parser) → new ≡ project.parser-Parser s →
@@ -76,28 +79,42 @@ diagnose new r x s same h =
             (h.3 s p same (h.2 ∙ pos)) (λ j eq. ((success (model.ParseError-invalid_syntax-con j), s), refl,
                 λ i. ((h.4 ∙ ap (λ n. Ok (rt.error-ParseError.InvalidSyntax n)) eq) i, same i))))
 
-abbrev pub Refuse : List ℕ → Parser → Parser → Report → Type 0
-Refuse xs old new r = Lines old.tokens 0 → (src : Bytes) (s : model.Parser) →
+abbrev pub Replay : List ℕ → Parser → Parser → Report → Type 0
+Replay xs old new r = (src : Bytes) (s : model.Parser) →
     xs ≡ raw src → old ≡ project.parser-Parser s → Agrees ec project.error-ParseError (refusal src s) r new
 
-pub refusal_model : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parser) (v : Out) →
-    Keywords xs old mid 0 800 v → new ≡ mid → Cases mid mid r (At mid r) v → Refuse xs old new r
+pub replay : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parser) (v : Out) →
+    Model vector values parse-statements xs old mid 0 800 v → new ≡ mid → Cases mid mid r (At mid r) v →
+    Replay xs old new r
 unfolding max_depth
-refusal_model xs old new r mid v child eq h lines src s bytes same =
-    let a = (child lines (grind)).0 src s first max_depth bytes same refl refl in
+replay xs old new r mid v child eq h src s bytes same =
+    let a = child src s first max_depth bytes same refl refl in
     let b = chain lists ec resume view project.error-ParseError mid mid r (At mid r)
         (parse-statements src s first max_depth) v a (passed mid mid r (At mid r) v h) (diagnose mid r) in
     (b.0, b.1, (λ i. (r, eq i)) ∙ b.2)
+
+abbrev pub Refuse : List ℕ → Parser → Parser → Report → Type 0
+Refuse xs old new r = Lines old.tokens 0 → Replay xs old new r
+
+pub refusal_model : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parser) (v : Out) →
+    Keywords xs old mid 0 800 v → new ≡ mid → Cases mid mid r (At mid r) v → Refuse xs old new r
+refusal_model xs old new r mid v child eq h lines = replay xs old new r mid v (child lines (grind)).0 eq h
 
 abbrev reason : Report → Error
 reason (Ok e) = e
 reason (Err e) = e
 
-abbrev Final : List ℕ → Parser → NativeStep → Native → Type 0
-Final xs mid v out = Outcome mid v out × (v ≡ Ok None → (last : Parser) × (r : Report) ×
-    Refuse xs mid last r × (out ≡ Err (reason r)))
+abbrev pub Finish : (Parser → Type 0) → List ℕ → Parser → NativeStep → Native → Type 0
+Finish P xs mid v out = Outcome mid v out × (v ≡ Ok None → (last : Parser) × (r : Report) ×
+    (P mid → Replay xs mid last r) × (out ≡ Err (reason r)))
 
-abbrev Exact : Bytes → Tokens → Native → Type 0
+abbrev lines_at : Parser → Type 0
+lines_at mid = Lines mid.tokens 0
+
+abbrev Final : List ℕ → Parser → NativeStep → Native → Type 0
+Final = Finish lines_at
+
+abbrev pub Exact : Bytes → Tokens → Native → Type 0
 Exact src ts out = Returns (code tree) (result project.tree-Tree project.error-ParseError) (parse src ts) out
 
 mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
@@ -125,15 +142,16 @@ mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
                 (follow (state_code (code ec)) c _ _ _ _ refused
                   (follow (flow ec) c _ (ControlFlow-break-con (failure e)) _ _ refl (residual e)))))), eq)
 
-  complete : (xs : List ℕ) → xs ≡ raw src → Lines (project.parser-Parser t).tokens 0 →
-      (q : Step) → Called q → Final xs (project.parser-Parser t) (step q) out → Exact src ts out
-  complete xs bytes lines (success none) file h =
+  pub complete : (xs : List ℕ) → xs ≡ raw src → (P : Parser → Type 0) → (q : Step) → Called q →
+      (step q ≡ Ok None → P (project.parser-Parser t)) →
+      Finish P xs (project.parser-Parser t) (step q) out → Exact src ts out
+  complete xs bytes P (success none) file ready h =
       let a = h.1 refl in
-      let b = a.2 lines src t bytes refl in
+      let b = a.2 (ready refl) src t bytes refl in
       reject file b.0.1 b.0.0 b.1 (a.3 ∙ (λ i. Err (reason (b.2 i).0)))
-  complete xs bytes lines (success (some z)) file h =
+  complete xs bytes P (success (some z)) file ready h =
       finish src ts s t out start (success (some z)) file ((λ bad. absurd (grind only bad)), h.0)
-  complete xs bytes lines (failure e) file h =
+  complete xs bytes P (failure e) file ready h =
       finish src ts s t out start (failure e) file ((λ bad. absurd (grind only bad)), h.0)
 
 abbrev Stream : Type 0
@@ -178,6 +196,6 @@ parse_batches xs ts out r start (inr h) lines src input bytes same =
     let run = h.5 ok (grind) in
     let q = run.0 src x.0 first max_depth bytes x.2 refl refl in
     let end = subst (λ v. Lines v 0) (sym h.6 ∙ (λ j. (q.2 j).1.tokens)) ok in
-    let a = complete src input x.0 q.0.1 out path xs bytes end q.0.0 q.1
+    let a = complete src input x.0 q.0.1 out path xs bytes lines_at q.0.0 q.1 (λ _. end)
         (subst (λ z. Final xs z.1 z.0 out) q.2 h.7) in
     (a.0, a.1, a.2, formed xs ts h.0 h.1 h.2 out h.4 run.1 h.7)

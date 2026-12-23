@@ -2748,7 +2748,15 @@ before constructing the module. At depth 67 or greater the file
 comparison covers all three outcomes, including the final parser
 state on a miss or error, under the same token conditions.
 
-`linked/BatchParse.antt` lifts this result to public `parse` with
+`linked/StreamFile.antt` applies the same EOF and allocation proofs
+to the wider statement loop. Public `parse` needs the loop condition
+at depth 798 for each initial parser built from the tokens. Only a
+file miss requires a second loop at depth 799, from token zero in the
+parser left by the file attempt. This retry determines the diagnostic
+offset or propagates a parser error. The comparison covers the entire
+returned tree or error. The statement conditions remain premises.
+
+`linked/BatchParse.antt` lifts the keyword result to public `parse` with
 the conditions applied to the filtered token stream at position
 zero. The comparison includes startup failure, the returned tree
 with its assigned root, and the diagnostic retry on a file miss.
