@@ -1,0 +1,121 @@
+import Proofs.TypeScript.Parser.DriverMissing
+import Proofs.TypeScript.Parser.DriverPower
+import Proofs.TypeScript.Parser.DriverTypeParameterComplete
+import Spec.TypeScript.Full.ArrayItemsRun
+import Spec.TypeScript.Full.IncrementalGrowth
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.type_parameter
+
+open Spec.TypeScript
+
+private theorem finish_hit (src : Slice U8) (s t : full.Parser) (head : Head)
+    (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
+    (keyword look : token.Token) (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
+    (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
+    (saved : head.saved = s.log.live)
+    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
+    (means : full.Means (specSource src) t p.id v)
+    (lo : head.lead.start.val ≤ p.span.stop.val) (hi : p.span.stop.val ≤ (specSource src).length)
+    (ht : t.log.tokens.map specToken =
+      s.log.tokens.map specToken ++ (first.tokens ++ specToken keyword :: tr.tokens)) :
+    finish src t ⟨head, keyword.span.stop, look.span.start, look.kind⟩ (.Ok (.Node p)) ⦃ next u =>
+      Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
+        (Full.typeParamOperand (specSource src) ctx front head.lead.stop.val head.q.depth.val
+          (specToken keyword) (specToken look) (.hit v p.span.stop.val tr)))) next u ⦄ := by
+  simp only [finish, Full.typeParamOperand]
+  apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
+  intro item hs
+  simp only [specGoal, ← hm] at hs
+  rw [← hs]
+  cases item with
+  | Err e =>
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    exact Delivers.done ⟨ext, rfl⟩
+  | Ok next =>
+    let marks : Initial.Derivation :=
+      ⟨specToken keyword :: tr.tokens,
+        ⟨.type_parameter, "expression", head.lead.stop.val, p.span.stop.val⟩ :: tr.marks⟩
+    have expr : full.resolveOptional (full.decode (specSource src) t.nodes.val) (some p.id) =
+        some (some v) := by
+      unfold full.Means at means
+      rw [full.resolveOptional, means]
+      rfl
+    have done := complete_spec src s t head ctx front (some p.id) (some v) p.span.stop
+      next.kind (first.append marks) h h32 ext saved hc valid expr lo hi ht
+    simp only [specScan, kind_eq, decide_eq_true_eq, power.allows_eq, ← hm, Std.bind_ok,
+      show (specToken next).kind = specTokenKind next.kind by rfl,
+      show (specToken look).kind = specTokenKind look.kind by rfl,
+      show specTokenKind .Power = .power by rfl]
+    by_cases op : specTokenKind next.kind = .power
+    case neg =>
+      simp [op, Full.prependReply_append]
+      exact done
+    cases allowed : Full.allowsPower ctx.mode (specTokenKind look.kind) with
+    | true =>
+      simp [op, Full.prependReply_append]
+      exact done
+    | false =>
+      simp [op, failed]
+      exact Delivers.done ⟨ext, rfl⟩
+
+theorem call_operand (src : Slice U8) (s t : full.Parser) (head : Head)
+    (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
+    (keyword look : token.Token) (hm : ctx.mode = specMode t.mode)
+    (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
+    (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
+    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
+    (ht : t.log.tokens.map specToken =
+      s.log.tokens.map specToken ++ (first.tokens ++ [specToken keyword]))
+    (hs : Initial.scan (specSource src) head.lead.stop.val .normal ctx.mode = .ok (specToken keyword))
+    (seen : Initial.scan (specSource src) keyword.span.stop.val .normal ctx.mode = .ok (specToken look)) :
+    Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
+      (Full.typeParamOperand (specSource src) ctx front head.lead.stop.val head.q.depth.val
+        (specToken keyword) (specToken look)
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+          .unary_expression ctx keyword.span.stop.val))))
+      (.Call (.Node .UnaryExpression) { head.q with pos := keyword.span.stop }
+        (.TypeBound ⟨head, keyword.span.stop, look.span.start, look.kind⟩)) t := by
+  apply Delivers.call (Nat.lt_succ_self _)
+    (ih t { head.q with pos := keyword.span.stop } (.Node .UnaryExpression) ctx rfl hm hc ext.2.1)
+  intro r u post
+  change dispatch.StagePost (NodeValue (specSource src)) t r u
+    (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+      .unary_expression ctx keyword.span.stop.val) at post
+  obtain ⟨more, reply⟩ := post
+  have grow := ext.trans more
+  have mode := hm.trans (congrArg specMode more.1.symm)
+  cases r with
+  | Err err =>
+    cases err with
+    | Pending target =>
+      simp only [resume, finish, saved]
+      exact pending_spec h grow (by rw [reply.2]; rfl)
+    | Parse e =>
+      cases e <;> simp only [resume, finish, WP.spec_ok]
+      case Miss =>
+        rw [reply.2]
+        apply WP.spec_bind (missing_expression_spec src s u ctx keyword.span.stop mode grow
+          (depth := head.q.depth.val + 1))
+        intro next done
+        rw [Full.missingExpressionReply, seen] at done
+        rw [WP.spec_ok]
+        exact done
+      all_goals
+        apply Delivers.done
+        refine ⟨grow, ?_⟩
+      case TooLarge => exact reply
+      all_goals rw [reply]; rfl
+  | Ok x =>
+    obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
+    have bounds : head.lead.stop.val ≤ keyword.span.stop.val ∧
+        keyword.span.stop.val ≤ (specSource src).length := (Initial.scan_valid hs).1.1.bounds
+    have progress := Full.incremental_progress (r := .unary_expression) rfl bounds.2 hit
+    rw [hit]
+    simp only [resume]
+    exact finish_hit src s u head ctx front first keyword look p v tr mode hc h h32 grow saved
+      (valid.grow more.2.2.1) means (valid.bounds.1.trans (bounds.1.trans progress.1.le))
+      progress.2 (by simp [tokens, ht])
+
+end seedbed_typescript.parser.driver.type_parameter
