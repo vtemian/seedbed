@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ
 mod FileRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
-from Rattle.seedbed_typescript.specs.FileChoice use Choice, seed
+from Rattle.seedbed_typescript.specs.FileChoice use Choice, seed, Retry, Response
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Tree use File as Valid, Source
@@ -72,6 +73,15 @@ Started source tsx entries probe p = Start source tsx p
 
 abbrev pub Attempt : List ℕ → Bool → List (ℕ × Bool) → Bool → Parser → Step → Type 0
 Attempt source tsx entries probe p r = (a : Parser) × Started source tsx entries probe a × File a p r
+
+abbrev pub Resolve : List ℕ → Bool → Parser → Step → List Entry → Bool → Type 0
+Resolve s tsx p r entries flag =
+    (¬ (Retry r) × Choice s p.nodes r entries × flag ≡ false) ⊎
+    (Retry r × (q : Parser) × (u : Step) × Attempt s tsx [] true q u × Response s q u entries flag)
+
+abbrev pub Route : List ℕ → Bool → List Entry → Bool → Type 0
+Route s tsx entries flag =
+    (p : Parser) × (r : Step) × Attempt s tsx [] false p r × Resolve s tsx p r entries flag
 
 abbrev pub Preview : List ℕ → Parser → Type 0
 Preview source p =

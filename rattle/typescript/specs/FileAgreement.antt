@@ -1,12 +1,13 @@
-from RattleGenerated.Prelude use ⊤, ◌↔◌, List, length, Option, Some, None, [], ◌∷◌, ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ⊤, ◌↔◌, List, length, Option, Some, None, [], ◌∷◌, ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod FileAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, statement, node
 from Rattle.seedbed_typescript.specs.DispatchAt cap use Dispute, dispute
-from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Check, Selected, Preview
-from Rattle.seedbed_typescript.specs.FileChoice use seed, unique as schedule-unique
+from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Check, Selected, Preview, Attempt, Resolve, Route
+from Rattle.seedbed_typescript.specs.FileChoice use seed, unique as schedule-unique, same-response
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more
 use Rattle.seedbed_typescript.specs.Movement as movement
 use Rattle.seedbed_typescript.specs.Induction cap as induction
@@ -156,6 +157,27 @@ pass d c s = (λ eq. rw (← eq.0, ← eq.1) d, same-file d)
 passes : {a b p q : Parser} {r t : Step} →
     a ≡ b → File a p r → File b q t → p ≡ q × r ≡ t
 passes eq left right = same-file left (rw eq right)
+
+pub attempts : {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} {p q : Parser} {r t : Step} →
+    Attempt s tsx entries flag p r → Attempt s tsx entries flag q t → p ≡ q × r ≡ t
+attempts (a, x, left) (b, y, right) =
+    passes {a = a} {b = b} (grind only (x, y, look.unique x.3 y.3)) left right
+
+resolve : {s : List ℕ} {tsx : Bool} {p : Parser} {r : Step} {a b : List Entry} {x y : Bool} →
+    Resolve s tsx p r a x → Resolve s tsx p r b y → a ≡ b × x ≡ y
+resolve {s} {p = p} {r} (inl (_, l, f)) (inl (_, m, g)) =
+    (schedule-unique {s = s} {xs = p.nodes} {r = r} l m, grind only (f, g))
+resolve (inl x) (inr y) = absurd (x.0 y.0)
+resolve (inr x) (inl y) = absurd (y.0 x.0)
+resolve {s} {tsx} (inr (_, q, u, l, f)) (inr (_, w, v, m, g)) =
+    let same = attempts {s = s} {tsx = tsx} {entries = []} {flag = true} {p = q} {q = w} {r = u} {t = v} l m in
+    same-response {s = s} {q = q} {u = u} f (rw (same.0, same.1) g)
+
+pub route : {s : List ℕ} {tsx : Bool} {a b : List Entry} {x y : Bool} →
+    Route s tsx a x → Route s tsx b y → a ≡ b × x ≡ y
+route {s} {tsx} (p, r, left, l) (q, t, right, m) =
+    let same = attempts {s = s} {tsx = tsx} {entries = []} {flag = false} {p = p} {q = q} {r = r} {t = t} left right in
+    resolve {s = s} {tsx = tsx} {p = p} {r = r} l (rw (same.0, same.1) m)
 
 preview : {s : List ℕ} {a b : Parser} → seed a ≡ seed b → Preview s a → Preview s b →
     a.schedule.now ≡ b.schedule.now

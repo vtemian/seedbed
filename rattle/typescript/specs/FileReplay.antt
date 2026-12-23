@@ -1,9 +1,10 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err, inl, inr, ◌≤◌, ◌≡◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], Ok, Err, inl, inr, refl, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked, Selected, Preview
-from Rattle.seedbed_typescript.specs.FileAgreement use same-file
-from Rattle.seedbed_typescript.specs.FileChoice use seed
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Parse, Checked, Selected, Preview, Attempt, Route
+from Rattle.seedbed_typescript.specs.FileAgreement use same-file, attempts
+from Rattle.seedbed_typescript.specs.FileChoice use seed, Retry, Response
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.File use Output, Report
 from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
 from Rattle.seedbed_typescript.specs.RunReplay use run
@@ -18,6 +19,42 @@ file {r = Ok _} h _ (p, pre, end) = (p, prefix h pre, end)
 file {r = Err _} h clear (p, pre, (test, inl d)) = (p, prefix h pre, (test, inl (run h d clear)))
 file {r = Err _} h _ (p, pre, (test, inr d)) =
     (p, prefix h pre, (test, inr ((d.0.0, run h d.0.1 tt), d.1, d.2)))
+
+attempt : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} {p : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Attempt lo s tsx entries flag p r → Attempt hi s tsx entries flag p r
+attempt h clear (a, origin, d) = (a, origin, file h clear d)
+
+prior : {lo : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag probe : Bool} {b q : Parser} {r t : Step} →
+    Clear r → Attempt lo s tsx entries flag b r → Attempt lo s tsx [] probe q t →
+    ((e : Diagnostic) → t ≡ Err e → e.code ≡ 2321 → entries ≡ [] × flag ≡ probe) → Clear t
+prior {t = Ok _} _ _ _ _ = tt
+prior {lo} {s} {tsx} {probe = probe} {b} {q} {r} {t = Err e} clear final trial forced = λ limit.
+    let eq = forced e refl limit in
+    let same = attempts lo {s = s} {tsx = tsx} {entries = []} {flag = probe} {p = q} {q = b} {r = Err e} {t = r}
+        trial (rw (eq.0, eq.1) at final) in
+    refusal {e = e} clear (grind only (same.1)) limit
+
+blocked : {s : List ℕ} {q : Parser} {u : Step} {entries : List Entry} {flag : Bool} →
+    Response s q u entries flag → (e : Diagnostic) → u ≡ Err e → e.code ≡ 2321 → entries ≡ [] × flag ≡ true
+blocked {u = Ok _} _ _ bad _ = absurd (grind only (bad))
+blocked {u = Err _} answer _ eq hit = (answer.0, grind only (eq, hit, answer.1))
+
+ordinary-retry : {r : Step} → Retry r → Clear r
+ordinary-retry {r = Ok _} _ = tt
+ordinary-retry {r = Err _} eligible = eligible.0
+
+pub route : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} {b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Attempt lo s tsx entries flag b r → Route lo s tsx entries flag → Route hi s tsx entries flag
+route {lo} {s = s} {tsx} {entries} {flag} {b} {r} h clear final (p, t, first, inl keep) =
+    let ok = prior {lo = lo} {s = s} {tsx = tsx} {entries = entries} {flag = flag} {probe = false}
+        {b = b} {q = p} {r = r} {t = t} clear final first
+        (λ _ eq _. (rw eq at keep.1, keep.2)) in
+    (p, t, attempt h ok first, inl keep)
+route {lo} {s = s} {tsx} {entries} {flag} {b} {r} h clear final (p, t, first, inr (eligible, q, u, trial, answer)) =
+    let ok = prior {lo = lo} {s = s} {tsx = tsx} {entries = entries} {flag = flag} {probe = true}
+        {b = b} {q = q} {r = r} {t = u} clear final trial (blocked {s = s} {q = q} {u = u} answer) in
+    (p, t, attempt h (ordinary-retry {r = t} eligible) first,
+        inr (eligible, q, u, attempt h ok trial, answer))
 
 pub preview : {lo hi : ℕ} {s : List ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → File lo a b r → Preview lo s a → Preview hi s a
