@@ -60,6 +60,7 @@ const {
   driverTypeSeries,
   driverJSDoc,
   driverInfers,
+  driverInterfaces,
   driverTypeReferences,
   driverTypeQueries,
   driverTupleElements,
@@ -6432,6 +6433,38 @@ function probeReference(file, { name, pos, text, target }) {
     id.fields = [['escapedText', ['', '']]]
   }
   return { tree, marks, trace: namedTypeTrace(file, pos, stop) }
+}
+
+for (const row of driverInterfaces) {
+  const { name, text, rule, pos, full, pending, code, shallow } = row
+  const file = parse(name, text)
+  const missed = pending === 'miss'
+  const failure = pending && !missed ? { pending } : undefined
+  compareDriverResult(file, row, rule, undefined, failure)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, missed ? emptyAccess : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (missed) {
+    assert.deepEqual(full, emptyAccess, text)
+    continue
+  }
+  const view = sourceView(file)
+  const n = file.statements[0]
+  const first = n.heritageClauses?.[0]
+  const part = rule === 'interface_declaration' ? n : rule === 'heritage_clause' ? first : first.types[0]
+  assert.equal(pos, view.offset(part.pos), text)
+  assert.deepEqual(full.tree, projectFull(file, layouts, part), text)
+  const marks = typeMarks(file, view, n).slice(1)
+  const stop = view.offset(part.end)
+  assert.deepEqual(full.marks, marks.filter(([, a, b]) => pos <= a && b <= stop), text)
+  compareTrace(file, full.trace, part)
+  assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, part), text)
 }
 
 for (const row of driverTypeReferences) {

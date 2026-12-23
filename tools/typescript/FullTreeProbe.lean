@@ -3991,6 +3991,42 @@ private def driverCallableCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverInterfaceCases : IO (Array Json) := do
+  let declarations := ["interface I {}", "interface 𐐀<T,> { value:T; get item():T; set item(x:T) }",
+    "interface X extends A<T>, B<T>{x:T}", "interface X extends A<B<T>> {}",
+    "interface X extends A\n<T> {}", "interface X extends A<T>\n{}",
+    "interface I extends implements.X {}", "interface I extends A extends B {}",
+    "interface I extends {}", "interface I extends A, {}", "interface I implements A {}",
+    "interface X extends mixin(B)<T> implements I, J {}"].map (·, "", 0) ++
+      [("interface I extends {} {}", "get_accessor", 0), ("interface I extends {}, A {}", "get_accessor", 0),
+       ("interface I { get x(){} }", "block", 0), ("interface I{", "", 1005),
+       ("interface I", "", 1005), ("type T = string;", "miss", 0)]
+  let clauses := ["extends A<T>, B<T> {}", "implements I, J {}", "extends {}", "extends A, {}"].map
+    (·, "", 0) ++ [("{}", "miss", 0)]
+  let elements := ["A<T>, B {}", "A<T> {}", "a.B {}", "implements.X {}", "F<number> {}"].map
+    (·, "", 0) ++ [("{}", "miss", 0), ("{} {}", "get_accessor", 0)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (name, before, inputs) in [("interface_declaration", "", declarations),
+        ("heritage_clause", "interface I", clauses), ("heritage_element", "interface I extends", elements)] do
+      for (input, pending, code) in inputs do
+        let text := before ++ " /*🍐*/ " ++ input
+        let pos := before.toUTF8.size
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (match name with
+            | "heritage_element" => Initial.run g src d .heritage_element ctx pos
+            | "heritage_clause" => Initial.run g src d .heritage_clause ctx pos
+            | _ => Initial.run g src d .interface_declaration ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverInterface{cases.size}.{ext}"),
+          ("text", .str text), ("rule", .str name), ("pos", toJson pos),
+          ("pending", .str pending), ("code", toJson code),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeReferenceCases : IO (Array Json) := do
   let ordinary := ["F", "A.B.class", "number.member", "n\\u0075mber.\\u0069f", "A.< >",
       "A.π /*x*/ . /*y*/ <number>", "F<boolean, string,>", "F<number[] | string>",
@@ -4832,6 +4868,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypeSeries", driverTypeSeriesCases)],
   [("driverJSDoc", driverJSDocCases)],
   [("driverInfers", driverInferCases)],
+  [("driverInterfaces", driverInterfaceCases)],
   [("driverTypeReferences", driverTypeReferenceCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
