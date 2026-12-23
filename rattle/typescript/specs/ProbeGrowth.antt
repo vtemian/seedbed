@@ -56,15 +56,9 @@ lead : (cap : ℕ) (async : Bool) (a p : Parser) → arrows.Prefix cap a p async
 lead _ true a p d = emit {a = a} {b = p} {k = 134} (d.3 refl)
 lead _ false _ _ d = rw (d.4 refl) identity
 
-pub arrow : {cap : ℕ} {a b : Parser} {r : ResultOfProbe cap} → GoalStep cap (arrow-probe a b r)
-arrow (arrows.absent _) _ = identity
-arrow (arrows.newline _ _) _ = identity
-arrow (arrows.jsx _ _ _ _) _ = identity
-arrow (arrows.rejected _ _ _ _) _ = tt
-arrow (arrows.exhausted _ _ _ _ _ _ _) _ = tt
-arrow (arrows.rollback _ _ _) _ = identity
-arrow (arrows.missing _ _ _ _) _ = tt
-arrow {cap} {a} {b} (arrows.commit {x} {async = async} d _ token) next =
+attempt : {cap : ℕ} {a x : Parser} {async sure : Bool} → (d : arrows.Attempt cap a x async sure true) →
+    All (arrows.AttemptCalls cap d) → Grows a x
+attempt {cap} {a} {x} {async} d next =
     let pre = lead cap async a d.0 d.1 in
     let full = arrows.Compound cap d.0.token.kind in
     let cases : full ⊎ ¬ full = grind in
@@ -74,4 +68,15 @@ arrow {cap} {a} {b} (arrows.commit {x} {async = async} d _ token) next =
         let hit = (d.5 h).2 refl in
         root {a = d.0} {b = hit.0} {k = 170} (emit {a = d.0} {b = hit.0} {k = 80} hit.1) hit.2
     ] in
-    compose (compose pre body) (emit {a = x} {b = b} {k = 39} token)
+    compose pre body
+
+pub arrow : {cap : ℕ} {a b : Parser} {r : ResultOfProbe cap} → GoalStep cap (arrow-probe a b r)
+arrow (arrows.absent _) _ = identity
+arrow (arrows.newline _ _) _ = identity
+arrow (arrows.jsx _ _ _ _) _ = identity
+arrow (arrows.rejected _ _ _ _) _ = tt
+arrow (arrows.exhausted _ _ _ _ _ _ _) _ = tt
+arrow (arrows.rollback _ _ _) _ = identity
+arrow (arrows.missing _ _ _ _) _ = tt
+arrow {cap} {a} {b} (arrows.commit {x} {async = async} d _ token) next =
+    compose (attempt d next) (emit {a = x} {b = b} {k = 39} token)
