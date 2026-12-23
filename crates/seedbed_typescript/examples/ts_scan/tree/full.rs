@@ -353,11 +353,14 @@ fn assertion_fields(
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    let (name, id, ty) = match node.kind {
-        full::Kind::TypeAssertionExpression(ty, id) => ("TypeAssertionExpression", id, ty),
-        full::Kind::AsExpression(id, ty) => ("AsExpression", id, ty),
-        full::Kind::SatisfiesExpression(id, ty) => ("SatisfiesExpression", id, ty),
-        _ => return Err(io::Error::other("expected a type assertion")),
+    let (name, id, ty) = if let full::Kind::TypeAssertionExpression(ty, id) = node.kind {
+        ("TypeAssertionExpression", id, ty)
+    } else if let full::Kind::AsExpression(id, ty) = node.kind {
+        ("AsExpression", id, ty)
+    } else if let full::Kind::SatisfiesExpression(id, ty) = node.kind {
+        ("SatisfiesExpression", id, ty)
+    } else {
+        return Err(io::Error::other("expected a type assertion"));
     };
     let value = node_by_id(src, state, id)?;
     let annotation = node_by_id(src, state, ty)?;
