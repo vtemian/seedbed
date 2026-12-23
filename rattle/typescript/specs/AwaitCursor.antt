@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, [], length, Bool, true, false, cond,
 from Prim.Native.Nat use zero, suc, ◌-◌
 from native.List use get_or, get_elem?, get_elem?-eq-get_or
 from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 
 abbrev pub item : List Entry → ℕ → Entry
@@ -82,3 +83,16 @@ bounded xs left active end = grind only ((boundary xs (left - 1)).0)
 
 pub inert : (end : ℕ) → advance [] 0 false end ≡ (0, false)
 inert _ = refl
+
+abbrev pub activate : Parser → Parser
+activate p =
+    let next = advance p.schedule.now p.left p.reparsing p.end in
+    record p { left = next.0; reparsing = next.1; in_async = next.1 }
+
+pub script : (p : Parser) → p.schedule.now ≡ [] → p.left ≡ 0 → p.reparsing ≡ false →
+    activate p ≡ record p { in_async = false }
+script p none start plain = grind only (none, start, plain, inert p.end)
+
+pub limit : (p : Parser) →
+    (activate p).left ≤ p.left × (activate p).left ≤ length p.schedule.now
+limit p = bounded p.schedule.now p.left p.reparsing p.end

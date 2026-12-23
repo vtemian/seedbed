@@ -218,9 +218,44 @@ pub(super) fn mode(entries: &[(usize, bool)], left: usize, reparsing: bool, end:
     (next_plain(entries, left - 1), true)
 }
 
+#[total]
+pub(super) fn activate(p: &mut Parser)
+    ensures applied { p.new ≡ cursor.activate p.old }
+{
+    let (left, reparsing) = mode(p.schedule, p.left, p.reparsing, p.end);
+    p.left = left;
+    p.reparsing = reparsing;
+    p.in_async = reparsing;
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, active, await_flags, await_name, child_role, marked_child, mode, node_flag, parse, passes, plan, previous, schedule};
+    use super::{
+        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, parse,
+        passes, plan, previous, schedule, significant,
+    };
+
+    #[test]
+    fn activation_changes_only_the_file_mode_and_cursor() {
+        let source = b"await(p); x;";
+        let entries = [(9, false), (0, true)];
+        let (token, line) = significant(source, 0);
+        let mut p = Parser {
+            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true,
+            error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+            schedule: &entries, left: 2, reparsing: false,
+        };
+        activate(&mut p);
+        assert!(p.in_async && p.reparsing);
+        assert_eq!(p.left, 1);
+        assert_eq!(p.token.start, 0);
+        p.end = 9;
+        activate(&mut p);
+        assert!(!p.in_async && !p.reparsing);
+        assert_eq!(p.left, 0);
+        assert_eq!(p.end, 9);
+        assert!(p.tsx && p.nodes.is_empty());
+    }
 
     #[test]
     fn cursor_consumes_runs_and_extends_across_old_boundaries() {
