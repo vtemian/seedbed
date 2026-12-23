@@ -17,6 +17,9 @@ from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
 from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children-given
 from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
+from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given
+use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator
+use Rattle.seedbed_typescript.specs.SiblingScan as siblings
 from Rattle.seedbed_typescript.crate.given use parser-expression-optional_receiver-given, parser-expression-doc_return-given
 use Rattle.seedbed_typescript.specs.ArrowReturn as returned
 from Rattle.seedbed_typescript.crate.given use parser-types-anchor_doc-given
@@ -70,6 +73,18 @@ parser-expression-doc_return = record {
 abbrev pub parser-expression-optional_receiver {𝓁} : parser-expression-optional_receiver-given {𝓁, _}
 parser-expression-optional_receiver = record {
   loop-pos = λ now. chain.Remaining now.nodes.now now.lo now.parent now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-external-marker_child {𝓁} : parser-external-marker_child-given {𝓁, _}
+parser-external-marker_child = record {
+  loop-pos = λ now. siblings.Remaining (indicator.Child now.parent) now.nodes.now now.lo now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-external-module_declarations {𝓁} : parser-external-module_declarations-given {𝓁, _}
+parser-external-module_declarations = record {
+  loop-pos = λ now. siblings.Remaining indicator.Declaration now.nodes.now 0 now.hi now.pos;
   loop-pos-measure = λ now. now.pos;
 }
 
