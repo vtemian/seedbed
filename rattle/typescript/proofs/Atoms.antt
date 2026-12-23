@@ -643,3 +643,9 @@ pub parser-expression-parse_left-returns-clause-fields :
     needs.parser-expression-parse_left-returns-clause-fields-goal
 parser-expression-parse_left-returns-clause-fields known = λ ok.
     chain-fields.derive (rw ok at known.parse_chain.ensures.derivation.1)
+
+pub parser-expression-parse_chain-returns-clause-target :
+    needs.parser-expression-parse_chain-returns-clause-target-goal
+parser-expression-parse_chain-returns-clause-target known = λ _ ctor heritage.
+    let d = parser-expression-parse_chain-returns-clause-derivation known in
+    chain-fields.constructor (rw ctor at (rw heritage at d.1))

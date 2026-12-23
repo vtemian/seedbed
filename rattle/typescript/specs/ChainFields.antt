@@ -125,12 +125,40 @@ stop (t.stop {args = bit} types _ _ opt neg) =
     let off : bit ≡ false = grind only (neg) in
     (opt, undo (rw off at (types.1 (grind))))
 
+abbrev pub New : Parser → Parser → Type 0
+New a b = (x : ℕ) × (v types args : View) × Layout true a.token.start x v × ListOfTypes types ×
+    arguments.Series 22 args × Output a b (join (join v types) args)
+
+new-tail : {deco opt : Bool} {a p q b : Parser} → Prefix true a p → s.Ready true p opt q →
+    (d : t.Tail (mark a) true false opt deco q b (Ok false)) →
+    ((g : Goal) → Need (t.TailCalls d) g → Run g) → New a b
+unfolding join
+new-tail _ _ (t.tagged _ _ d) _ = absurd (grind only (d.0))
+new-tail _ _ (t.call _ bad _ _) _ = absurd (grind only (bad))
+new-tail _ _ (t.stop _ _ bad _ _) _ = absurd (grind only (bad))
+new-tail {a = a} {p} {q} {b} v d (t.constructor {p = x} {args = bit} _ _ _ _ _ _ bare items) next =
+    let same = d.2.1 (λ h. d.0 (refl, h)) in
+    let types = applied (next (probe false q x (Ok bit)) (inl refl)) in
+    let out = merge a q x {x = v.0} (rw same v.2) types.2 in
+    let cases : (x.token.kind ≡ 21) ⊎ ¬ (x.token.kind ≡ 21) = grind in
+    elim cases [
+      | inl h ↦
+          let args = arguments.derive (items h).1 (λ g n. next g (inr (h, n))) in
+          (p.end, v.0, types.0, args.0, v.1, types.1, args.1, merge a x b out args.2)
+      | inr h ↦ (p.end, v.0, types.0, nil, v.1, types.1, arguments.empty, rw (bare h).0 out)
+    ]
+
 steps : {ctor deco : Bool} {a b : Parser} →
     (d : s.Chain ctor false deco a false b (Ok tt)) → ((g : Goal) → Need (s.ChainCalls d) g → Run g) → Prefix ctor a b
 steps {ctor} {deco} {a} {b = b} (s.begin d _ built _ _) next =
     let v = primary.derive deco d built next in
     (v.0, atom v.1, v.2)
 steps {a = a} (s.more pre d _) next = suffix {a = a} (steps pre (λ g n. next g (inl n))) d (λ g n. next g (inr n))
+
+pub constructor : {deco : Bool} {a b : Parser} → Run (chain true false deco a b (Ok tt)) → New a b
+constructor {a = a} (node (s.done pre test d eq) next) =
+    let v = steps pre (λ g n. next g (inl n)) in
+    rw eq (new-tail {a = a} v test.0 d (λ g n. next g (inr n)))
 
 pub derive : {deco : Bool} {a b : Parser} → Run (chain false false deco a b (Ok tt)) → Meaning a b
 derive {b = b} (node (s.done {p} {q} {x} pre test d eq) next) =

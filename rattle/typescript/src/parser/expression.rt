@@ -746,6 +746,7 @@ fn chain_name(p: &mut Parser, lo: usize, optional: bool) -> Step
 #[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
     ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
+    ensures target { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_fields.New 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → (constructor ≡ false → expr.Builds expr.Left p.old p.new) ×
           (heritage ≡ true → forms.Root (grammar.mark p.old) 234 p.new)
