@@ -21694,7 +21694,7 @@ def parser.driver.callable.speculative
     parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::full::names::checkpoint]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 372:0-374:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 373:0-375:1 -/
 def parser.full.names.checkpoint
   (state : parser.full.Parser) : Result Std.Usize := do
   ok (alloc.vec.Vec.len state.nodes)
@@ -22070,7 +22070,7 @@ def parser.full.names.Table.items
   parser.full.names.Table.items_loop self xs 0#usize
 
 /-- [seedbed_typescript::parser::full::names::{seedbed_typescript::parser::full::names::Table}::optional_items]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 85:4-90:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 86:4-91:5 -/
 def parser.full.names.Table.optional_items
   (self : parser.full.names.Table) (xs : Option parser.full.Items) :
   Result parser.full.names.Status
@@ -22120,7 +22120,7 @@ def parser.full.names.name
   else ok parser.full.names.Status.Present
 
 /-- [seedbed_typescript::parser::full::names::declaration]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 220:0-258:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 221:0-259:1 -/
 def parser.full.names.declaration
   (t : parser.full.names.Table) (n : parser.full.Node) :
   Result parser.full.names.Summary
@@ -22341,7 +22341,7 @@ def parser.full.names.declaration
     parser.full.names.plain s7
 
 /-- [seedbed_typescript::parser::full::names::callable]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 191:0-218:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 192:0-219:1 -/
 def parser.full.names.callable
   (t : parser.full.names.Table) (kind : parser.full.Kind) :
   Result parser.full.names.Status
@@ -22489,7 +22489,7 @@ def parser.full.names.callable
     ok parser.full.names.Status.Missing
 
 /-- [seedbed_typescript::parser::full::names::arrow]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 157:0-189:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 158:0-190:1 -/
 def parser.full.names.arrow
   (t : parser.full.names.Table) (kind : parser.full.Kind) :
   Result parser.full.names.Status
@@ -22642,7 +22642,7 @@ def parser.full.names.arrow
     ok parser.full.names.Status.Missing
 
 /-- [seedbed_typescript::parser::full::names::compound]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 129:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 130:0-156:1 -/
 def parser.full.names.compound
   (t : parser.full.names.Table) (kind : parser.full.Kind) :
   Result parser.full.names.Status
@@ -22793,7 +22793,7 @@ def parser.full.names.compound
     ok parser.full.names.Status.Missing
 
 /-- [seedbed_typescript::parser::full::names::named]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 93:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 94:0-128:1 -/
 def parser.full.names.named
   (t : parser.full.names.Table) (kind : parser.full.Kind) :
   Result parser.full.names.Status
@@ -22940,7 +22940,7 @@ def parser.full.names.named
     ok parser.full.names.Status.Missing
 
 /-- [seedbed_typescript::parser::full::names::inspect]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 260:0-353:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 261:0-354:1 -/
 def parser.full.names.inspect
   (t : parser.full.names.Table) (n : parser.full.Node) :
   Result parser.full.names.Summary
@@ -23049,10 +23049,10 @@ def parser.full.names.inspect
     let s1 ← parser.full.names.Table.optional t b
     let all ← parser.full.names.join s s1
     parser.full.names.plain all
-  | parser.full.Kind.BinaryExpression a b c =>
-    let s ← parser.full.names.Table.child t a
-    let s1 ← parser.full.names.Table.child t b
-    let s2 ← parser.full.names.Table.child t c
+  | parser.full.Kind.BinaryExpression lhs op rhs =>
+    let s ← parser.full.names.Table.child t lhs
+    let s1 ← parser.full.names.Table.child t op
+    let s2 ← parser.full.names.Table.child t rhs
     let s3 ← parser.full.names.join s1 s2
     let all ← parser.full.names.join s s3
     parser.full.names.plain all
@@ -23217,7 +23217,7 @@ def parser.full.names.inspect
     parser.full.names.declaration t n
 
 /-- [seedbed_typescript::parser::full::names::scan]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 361:4-365:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 362:4-366:5 -/
 @[rust_loop]
 def parser.full.names.scan_loop
   (state : parser.full.Parser) (root : parser.full.NodeId) (base : Std.Usize)
@@ -23242,7 +23242,7 @@ def parser.full.names.scan_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::names::scan]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 355:0-370:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 356:0-371:1 -/
 def parser.full.names.scan
   (state : parser.full.Parser) (base : Std.Usize) (root : parser.full.NodeId) :
   Result parser.full.names.Status
@@ -23258,7 +23258,7 @@ def parser.full.names.scan
     ok s.all
 
 /-- [seedbed_typescript::parser::full::names::complete]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 376:0-382:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 377:0-383:1 -/
 def parser.full.names.complete
   (state : parser.full.Parser) (base : Std.Usize) (root : parser.full.NodeId) :
   Result Bool
