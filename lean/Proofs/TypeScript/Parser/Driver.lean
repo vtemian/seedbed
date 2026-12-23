@@ -15,6 +15,7 @@ import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
+import Proofs.TypeScript.Parser.DriverGenericArrowHead
 import Proofs.TypeScript.Parser.DriverTypeParameterStart
 import Proofs.TypeScript.Parser.DriverParenthesizedHead
 import Proofs.TypeScript.Parser.DriverProbeStart
@@ -171,6 +172,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (k, s)
   | .type_parameter => type_parameter.start src s q
   | .type_parameters => comma.type_parameters src s q
+  | .generic_arrow_head => do
+    let next ← generic_arrow_head.start src s.mode q
+    ok (next, s)
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -330,6 +334,11 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact type_parameter.start_spec src s q ctx hm hc h h32 ih
   · exact comma.type_parameters_spec src s q ctx hm hc h ih
+  · rw [beginRule]
+    apply WP.spec_bind (generic_arrow_head.start_spec src s q ctx hm hc h ih rfl)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
