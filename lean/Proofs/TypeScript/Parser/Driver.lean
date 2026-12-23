@@ -31,6 +31,7 @@ import Proofs.TypeScript.Parser.DriverTypeEntry
 import Proofs.TypeScript.Parser.DriverTypeSeries
 import Proofs.TypeScript.Parser.DriverHeritageClause
 import Proofs.TypeScript.Parser.DriverHeritageElement
+import Proofs.TypeScript.Parser.DriverInterfaceStart
 import Proofs.TypeScript.Parser.DriverInferStart
 import Proofs.TypeScript.Parser.DriverTypePostfix
 import Proofs.TypeScript.Parser.DriverJSDocFunction
@@ -275,6 +276,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← heritage.element src s q
     ok (next, s)
   | .heritage_clause => heritage_clause.start src s q
+  | .interface_declaration => interface.start src s q
   | .infer_type => infer.start src s q
   | .postfix_type => do
     let next ← type_postfix.start s q
@@ -503,6 +505,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     apply keep_parser (s := s) (entry := heritage.element src s q)
     exact heritage.element_spec src s q ctx hm hc h h32 ih
   | heritage_clause => exact heritage_clause.start_spec src s q ctx hm hc h h32 ih
+  | interface_declaration => exact interface.start_spec src s q ctx hm hc h h32 ih
   | infer_type => exact infer.start_spec src s q ctx hm hc h h32 ih
   | postfix_type =>
     apply keep_parser (s := s) (entry := type_postfix.start s q)
