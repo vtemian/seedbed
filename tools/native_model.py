@@ -466,6 +466,30 @@ def disjunction(target):
               MEMO_ARGS[:-1], recursive=True, label="logic", evidence=depth_evidence(name, call))
 
 
+def conditional(target):
+    def suffix(child, label, end, number):
+        absent = "-then-not-at" if number == 2 else "-then-not-at-2"
+        cases = {absent: "(grind default_tactic)"}
+        for path, proof in hit_outcomes(end, repeat=True).items():
+            if path == "-else-found":
+                path += f"-{number}"
+            if number == 3:
+                path = path.replace("-in_err-found-2", "-in_err-found-3")
+                proof = proof.replace("known.in_err-found-2.", "known.in_err-found-3.")
+                proof = proof.replace("known.in-Some-found.", "known.in-Some-found-2.")
+            cases[path] = f"""((λ _. (known.borrow-{child}.new, known.{child}-found.result,
+            known.{child}-found.ensures.{label}, {proof})), grind default_tactic)"""
+        return cases
+
+    alternative = suffix("parse_expression", "lookup", "known.finish.ensures.model", 3)
+    test = suffix("parse_disjunction", "logic", alternative, 2)
+    body = child_call("conditional_body", test, "known.conditional_body-found.ensures.logic")
+    facts = native_choices.descending(body)
+    signature = "fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    paths(target, "parser/expression", "conditional", signature, "Conditional", "Conditional", "conditional_model",
+          tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="condition")
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -3431,7 +3455,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction",
+               "FreshMemo", "Disjunction", "Conditional",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3537,6 +3561,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     comparison_entry(target)
     boolean(target)
     disjunction(target)
+    conditional(target)
     augassign(target)
     single_node(target)
     constants(target)

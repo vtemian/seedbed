@@ -862,6 +862,13 @@ directly into the same raw rule without consulting or updating
 the disjunction cache itself. Eight other entries still need
 fresh dispatch proofs.
 
+`linked/Conditional.antt` follows the body, the test after `if`
+and the alternative after `else`. Missing keywords and unmatched
+suffixes return the original body with the latest parser state.
+A child error propagates immediately. Only a complete conditional
+allocates an `IfExp` node. The alternative still needs a saved
+expression result or an exhausted depth budget.
+
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening

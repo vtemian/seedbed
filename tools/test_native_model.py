@@ -159,6 +159,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.memoized.ensures.disjunction refl", proof)
         self.assertIn("known.disjunction_raw.ensures.logic", proof)
 
+    def test_conditional_preserves_each_fallback_and_finishes_only_after_else(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.conditional(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count(" = conditional_model "), 10)
+        self.assertEqual(proof.count("known.conditional_body-found.ensures.logic"), 9)
+        self.assertEqual(proof.count("known.parse_disjunction-found.ensures.logic"), 6)
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.lookup"), 3)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertIn("known.in_err-found-3.field-0", proof)
+        self.assertIn("known.in-Some-found-2.field-0", proof)
+
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
         for file in files:
