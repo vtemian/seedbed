@@ -20,6 +20,12 @@ def decodeMeta (key : token.TokenKind) (child : Full.Node) (span : Span) (flags 
     some (.mk span .metaProperty (.token .kwImport (by decide) (.child child .nil)) flags)
   else none
 
+def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
+    Option Full.Node :=
+  if specTokenKind key = .minus then
+    some (.mk span .prefixUnaryExpression (.token .minus (by decide) (.child child .nil)) flags)
+  else none
+
 def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
   if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
     let span := specSpan n.span
@@ -36,6 +42,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .NullKeyword => some (.mk span .nullKeyword .nil flags)
     | .TrueKeyword => some (.mk span .trueKeyword .nil flags)
     | .FalseKeyword => some (.mk span .falseKeyword .nil flags)
+    | .NoSubstitutionTemplateLiteral =>
+      some (.mk span .noSubstitutionTemplateLiteral Full.templateFields flags)
+    | .LiteralType i => (resolve t i).map fun child => .mk span .literalType (.child child .nil) flags
+    | .PrefixUnaryExpression k i => (resolve t i).bind fun child => decodeUnary k child span flags
     | .NumericLiteral => some (.mk span .numericLiteral (.derived (.derived .nil)) flags)
     | .BigIntLiteral => some (.mk span .bigIntLiteral (.derived .nil) flags)
     | .StringLiteral braced =>
@@ -151,6 +161,9 @@ theorem Means.bounds (h : Means src a i v) :
       | cases hd; rfl
       | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
       | exact Full.primitiveNode_span hd
+      | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
+        unfold decodeUnary at hc
+        split at hc <;> cases hc; rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         unfold decodeMeta at hc
         split at hc
