@@ -12,6 +12,7 @@ mod jsx_word;
 mod keyword;
 mod keyword_head;
 mod literal_type;
+mod modifier;
 mod named;
 mod namespace_word;
 pub(crate) mod postfix;
