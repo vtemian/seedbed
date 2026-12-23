@@ -921,9 +921,13 @@ decreases when the end advances.
 `linked/GuardedGrowth.antt` checks the child conditions at each
 iteration after the memo write and the stop test. A longer match
 requires the next condition at its new end and updated state. The
-primary instance currently covers a first atom followed by a stop,
-a miss, a nonadvancing match or an error. It excludes any path
-that requires a call to `primary_raw`.
+primary instance covers the first atom and subsequent attribute
+rounds, including stops, errors and nonadvancing results.
+
+`linked/PrimaryRaw.antt` uses the same attribute action as pattern
+parsing. Each such round needs a cached primary or zero depth and
+an attribute result other than a miss. Calls and subscripts that
+follow an attribute miss still require separate proofs.
 
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.

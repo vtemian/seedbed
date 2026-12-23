@@ -400,7 +400,8 @@ from Rattle.seedbed_python.specs.GuardedGrowth use Active as ActivePrimary
     (elim known.after-if-best_end-pos.branch [
       | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
           grind only (way.state-is, way.value-is, way.first_round-found.ensures.atom))
-      | inr way ↦ inr (grind only way.not-then-best_end-pos.branch, λ _ bad. absurd bad)
+      | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
+          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member))
     ])"""
     finish = f"end_growth StaticRules {child} known.args.state.new _ (grind default_tactic)"
     primary_finish = f"end_loop {primary_child} known.args.state.new _ (grind default_tactic)"
@@ -674,6 +675,35 @@ def dotted_names(target):
               MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def attribute_tail():
+    return {
+        "-then-not-at": "(grind default_tactic)",
+        "": """((λ _. (known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
+            known.finish.ensures.model)), grind default_tactic)""",
+    }
+
+
+def primary_raw(target):
+    calls = child_call("parse_primary", attribute_tail(), "known.parse_primary-found.ensures.lookup ready")
+    member = {key: f"(λ ready. {proof})" for key, proof in calls.items()}
+    paths(target, "parser/expression", "attribute", native_atoms.signature("attribute"), "PrimaryRaw", "Member",
+          "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
+    facts = choice_evidence("attribute", "(λ miss. absurd miss)", "known.attribute-found.ensures.member")
+    for n in range(2, 5):
+        for end in ("-in_err-found", "-in-Some"):
+            facts[f"{end}-{n}"] = facts[""]
+    paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "PrimaryRaw", "Primary",
+          "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::Primary") != 1:
+        raise ValueError("unexpected primary dispatch")
+    child = dispatch_proof(arms, "Primary", "primary_raw", "member")
+    paths(target, "parser", "memo_dispatch", header, "PrimaryRaw", "Dispatch", "primary_dispatch", (), MEMO_ARGS,
+          recursive=True, label="member", evidence=f"({child})")
+
+
 def attributes(target):
     build = """((λ _. (known.add_name-name.result, grind default_tactic,
         known.add_name-name.ensures.model, grind default_tactic)), grind default_tactic)"""
@@ -685,11 +715,7 @@ def attributes(target):
         "-then-followed_by_pattern_stop": "(grind default_tactic)",
         "": "(grind default_tactic, λ _. known.finish.ensures.model)",
     })
-    raw = child_call("parse_name_or_attr", {
-        "-then-not-at": "(grind default_tactic)",
-        "": """((λ _. (known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
-            known.finish.ensures.model)), grind default_tactic)""",
-    })
+    raw = child_call("parse_name_or_attr", attribute_tail())
     for fn, model, proof, evidence in (
         ("parse_attr", "Parse", "attr_model", depth_evidence("left_recursive")),
         ("attr_raw", "Raw", "attr_raw_model", raw),
@@ -3598,7 +3624,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryRaw",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3710,6 +3736,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_atoms.guards(target, paths, MEMO_ARGS[:-1])
     atoms(target)
     primary_entry(target)
+    primary_raw(target)
     augassign(target)
     single_node(target)
     constants(target)

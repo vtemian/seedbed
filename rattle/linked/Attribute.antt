@@ -90,7 +90,7 @@ base_model xs old new i d r h src s p depth bytes st pos budget =
 abbrev node : rt.tree-NodeId → rt.token-Token → rt.tree-NodeKind
 node id t = rt.tree-NodeKind.Expr (rt.tree-Expr.Attribute id t.range rt.tree-ExprContext.Load)
 
-abbrev Tail : Parser → ℕ → NativeStep → Post
+abbrev pub Tail : Parser → ℕ → NativeStep → Post
 Tail new i r mid h =
     (more mid h.end → (t : rt.token-Token) × (get_elem? mid.tokens (h.end + 1) ≡ Some t) ×
         Finish mid new (node h.value t) i (h.end + 2) r) × (¬ more mid h.end → Miss mid new r)
@@ -105,7 +105,7 @@ make p s h t = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = USca
 abbrev lookup : Count → model.Parser → Found → Count → Run match_code
 lookup p s h j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = c⦄ (access model.Token-coded s.tokens j) (make p s h)
 
-abbrev extend : Count → model.Parser → Found → Run match_code
+abbrev pub extend : Count → model.Parser → Found → Run match_code
 extend p s h = choose c s h.end model.TokenKind-dot-con
     (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} h.end one)
         (λ j. choose c s j model.TokenKind-name-con (lookup p s h j) (miss s))) (miss s)
@@ -113,11 +113,12 @@ extend p s h = choose c s h.end model.TokenKind-dot-con
 abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Raw = Exact attr-raw
 
-pub attr_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Call parse-name_or_attr xs old new i d r (Tail new i r) → Raw xs old new i d r
+pub field : (f op : Rule) → op ≡ (λ src s p b. wrap f (extend p) src s p b) →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call f xs old new i d r (Tail new i r) → Exact op xs old new i d r
 unfolding Finish
-attr_raw_model xs old new i d r h src s p depth bytes st pos budget =
-    let a = on_hit (extend p) (Tail new i r) h.0 new r h.1 (parse-name_or_attr src s p depth)
+field f op eq xs old new i d r h src s p depth bytes st pos budget =
+    let a = on_hit (extend p) (Tail new i r) h.0 new r h.1 (f src s p depth)
         (h.2 src s p depth bytes st pos budget) h.3 (λ mid t z same facts.
           let b = subst (λ u. Tail new i r u (project.parser-Hit project.tree-NodeId z)) same facts in
           let q = z.end in
@@ -143,7 +144,11 @@ attr_raw_model xs old new i d r h src s p depth bytes st pos budget =
                     (λ bad. stop (λ ok. bad (grind only (ok.1, j.2)))) in
                 (child.0, follow index_code c _ j.0 test _ j.1 child.1, child.2))
               (λ bad. stop (λ ok. bad ok.0))) in
-    (a.0, attr-raw-eq_def src s p depth ∙ a.1, a.2)
+    (a.0, ap (λ g. g src s p depth) eq ∙ a.1, a.2)
+
+pub attr_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call parse-name_or_attr xs old new i d r (Tail new i r) → Raw xs old new i d r
+attr_raw_model = field parse-name_or_attr attr-raw (λ j src s p b. attr-raw-eq_def src s p b j)
 
 abbrev value : Count → Act
 value p s h = decide c (followed_by_pattern-stop s h.end) (miss s)

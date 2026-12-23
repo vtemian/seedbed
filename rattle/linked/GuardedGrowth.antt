@@ -13,6 +13,7 @@ from Rattle.seedbed_python.specs.GrowthStep use First
 from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoWrite use Put
+from Rattle.seedbed_python.specs.PrimaryRaw use Need
 from Rattle.seedbed_python.specs.StopGrowth use Stop, Halt
 from RattleGenerated.Prelude use Ok, Some, List, ◌⊎◌, inl, inr
 from std.Bool use true≢false
@@ -115,7 +116,7 @@ mod _ (key : Memoized) where
                 (child choice tag ready) new out state done src s p b key refl bytes st pos budget tag
 
 abbrev pub Later : Domain
-Later xs old i d = ⊥
+Later = Need
 
 abbrev pub Active : List ℕ → Parser → ℕ → ℕ → Tag → Parser → Memo → ℕ → Type 0
 Active xs old i d name = Track primary Allowed Later xs i d name old

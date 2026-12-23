@@ -213,6 +213,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.expression_raw.ensures.expr", proof)
         self.assertIn("known.memoized.ensures.expr f refl", proof)
 
+    def test_primary_growth_uses_the_same_field_action_as_patterns(self):
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.primary_raw(self.root)
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.primary_raw.ensures.member", proof)
+        self.assertEqual(proof.count("known.attribute-found.ensures.member"), 9)
+        self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 4)
+        self.assertIn("known.element-value.value", proof)
+
     def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -280,6 +296,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.stop_growth.ensures.model", primary)
             self.assertEqual("way.first_round-found.ensures.atom" in primary, suffix != "-then-stop_growth")
         self.assertIn("keep_loop primaryKey atomAllowed Later", proof)
+        self.assertIn("way.memo_dispatch-found.ensures.member", proof)
         for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "attr_raw", "memo_dispatch",
                    "left_recursive", "grow", "memo_get"):
             self.assertIn(f".{fn}.ensures.model", proof)
