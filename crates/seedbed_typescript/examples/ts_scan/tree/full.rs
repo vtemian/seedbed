@@ -513,13 +513,10 @@ fn expression_fields(
 fn collection_fields(
     src: &[u8],
     state: &full::Parser,
-    kind: &full::Kind,
+    [name, field]: [&'static str; 2],
+    items: &full::Items,
+    multi_line: bool,
 ) -> io::Result<(&'static str, String)> {
-    let (name, field, items, multi_line) = match kind {
-        ArrayLiteralExpression(xs, flag) => ("ArrayLiteralExpression", "elements", xs, flag),
-        ObjectLiteralExpression(xs, flag) => ("ObjectLiteralExpression", "properties", xs, flag),
-        _ => return Err(io::Error::other("expected an array or object literal")),
-    };
     let values = items_json(src, state, items)?;
     let fields = format!(r#"["{field}",{values}],["multiLine",{multi_line}]"#);
     Ok((name, fields))
@@ -585,29 +582,35 @@ fn literal_fields(
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    Ok(match node.kind {
-        full::Kind::NumericLiteral => ("NumericLiteral", numeric_fields(src, node.span)?),
-        full::Kind::BigIntLiteral => ("BigIntLiteral", bigint_fields(src, node.span)?),
-        full::Kind::StringLiteral {
-            extended_unicode_escape,
-        } => (
+    let value = if matches!(node.kind, full::Kind::NumericLiteral) {
+        ("NumericLiteral", numeric_fields(src, node.span)?)
+    } else if matches!(node.kind, full::Kind::BigIntLiteral) {
+        ("BigIntLiteral", bigint_fields(src, node.span)?)
+    } else if let full::Kind::StringLiteral {
+        extended_unicode_escape,
+    } = node.kind
+    {
+        (
             "StringLiteral",
             string_fields(src, node.span, extended_unicode_escape)?,
-        ),
-        full::Kind::PrefixUnaryExpression { operator, operand } => (
+        )
+    } else if let full::Kind::PrefixUnaryExpression { operator, operand } = node.kind {
+        (
             "PrefixUnaryExpression",
             prefix_fields(src, state, operator, operand)?,
-        ),
-        full::Kind::LiteralType(id) => (
+        )
+    } else if let full::Kind::LiteralType(id) = node.kind {
+        (
             "LiteralType",
             literal_type_fields(src, state, id, node.span)?,
-        ),
-        full::Kind::RegularExpressionLiteral => {
-            let raw = spelling(src, node.span)?;
-            ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
-        }
-        _ => template_fields(src, state, node)?,
-    })
+        )
+    } else if matches!(node.kind, full::Kind::RegularExpressionLiteral) {
+        let raw = spelling(src, node.span)?;
+        ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
+    } else {
+        return template_fields(src, state, node);
+    };
+    Ok(value)
 }
 
 fn node_fields(
@@ -639,9 +642,16 @@ fn node_fields(
             expression_fields(src, state, "ParenthesizedExpression", id)?
         }
         SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
-        ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
-            collection_fields(src, state, &node.kind)?
+        ArrayLiteralExpression(ref xs, flag) => {
+            collection_fields(src, state, ["ArrayLiteralExpression", "elements"], xs, flag)?
         }
+        ObjectLiteralExpression(ref xs, flag) => collection_fields(
+            src,
+            state,
+            ["ObjectLiteralExpression", "properties"],
+            xs,
+            flag,
+        )?,
         full::Kind::BindingElement { .. } => {
             ("BindingElement", binding_fields(src, state, &node.kind)?)
         }
