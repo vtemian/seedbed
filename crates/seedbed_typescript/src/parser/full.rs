@@ -151,6 +151,7 @@ pub enum Kind {
     OmittedExpression,
     ArrayBindingPattern(Items),
     ObjectBindingPattern(Items),
+    ComputedPropertyName(NodeId),
     BindingElement {
         dot_dot_dot_token: Option<NodeId>,
         property_name: Option<NodeId>,

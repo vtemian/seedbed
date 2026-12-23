@@ -428,6 +428,15 @@ fn optional_node(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> 
     }
 }
 
+fn computed_fields(
+    src: &[u8],
+    state: &full::Parser,
+    id: full::NodeId,
+) -> io::Result<(&'static str, String)> {
+    let value = node_by_id(src, state, id)?;
+    Ok(("ComputedPropertyName", format!(r#"["expression",{value}]"#)))
+}
+
 fn binding_fields(src: &[u8], state: &full::Parser, kind: &full::Kind) -> io::Result<String> {
     let full::Kind::BindingElement {
         dot_dot_dot_token,
@@ -492,6 +501,7 @@ fn node_fields(
         full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
+        full::Kind::ComputedPropertyName(id) => computed_fields(src, state, id)?,
         full::Kind::BindingElement { .. } => {
             ("BindingElement", binding_fields(src, state, &node.kind)?)
         }

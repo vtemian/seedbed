@@ -1,5 +1,6 @@
 mod array_binding;
 mod binding_element;
+mod key;
 mod list;
 mod object_binding;
 mod yield_expression;
@@ -20,6 +21,8 @@ type Reply = Result<Value, StageError>;
 enum Next {
     BindingArray,
     BindingObject,
+    PropertyPrivate,
+    PropertyIdentifier,
     StatementBlock,
     StatementVariable,
     StatementDeclaration,
@@ -50,6 +53,7 @@ enum Frame {
     BindingRest(Request, usize),
     BindingName(Request, usize, Option<Parsed>),
     BindingInit(binding_element::Head),
+    ComputedName(key::Head),
     AfterYield(Request),
     Initializer(usize),
     YieldOperand(yield_expression::Head),
@@ -158,6 +162,11 @@ fn retry(q: Request, next: Next) -> Step {
             Frame::Retry(q, Next::BindingObject),
         ),
         Next::BindingObject => (NodeRule::ObjectBindingPattern, Frame::Forward),
+        Next::PropertyPrivate => (
+            NodeRule::PrivateName,
+            Frame::Retry(q, Next::PropertyIdentifier),
+        ),
+        Next::PropertyIdentifier => (NodeRule::PropertyIdentifier, Frame::Forward),
         Next::StatementBlock => (NodeRule::Block, Frame::Retry(q, Next::StatementVariable)),
         Next::StatementVariable => (
             NodeRule::VariableStatement,
@@ -227,6 +236,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
+        Rule::Node(NodeRule::PropertyName) => key::property_name(src, state, inner),
+        Rule::Node(NodeRule::ComputedName) => key::computed_name(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
             Rule::Node(NodeRule::BindingIdentifier),
             inner,
@@ -290,6 +301,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             binding_element::after_name(state, q, saved, dots, reply)
         }
         Frame::BindingInit(head) => binding_element::finish(state, head, reply),
+        Frame::ComputedName(head) => key::finish(src, state, head, reply),
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => {
@@ -447,6 +459,14 @@ mod tests {
 
     #[test]
     fn consecutive_misses_visit_every_alternative_at_the_same_depth() {
+        assert_choice_order(
+            NodeRule::PropertyName,
+            &[
+                NodeRule::ComputedName,
+                NodeRule::PrivateName,
+                NodeRule::PropertyIdentifier,
+            ],
+        );
         assert_choice_order(
             NodeRule::BindingName,
             &[
