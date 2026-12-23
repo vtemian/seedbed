@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Derivations use Run
@@ -20,7 +21,7 @@ subrun (down _ path) = subrun path
 abbrev pub Seen : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Goal → Type 0
 Seen start _ = ⊥
 Seen {cap} (step {a} {b} pre d _ _ _ _) k =
-    Seen pre k ⊎ Visit cap (statement true a b (Ok tt)) d.1 k
+    Seen pre k ⊎ Visit cap (statement true (activate a) b (Ok tt)) d.1 k
 
 pub extract : {cap : ℕ} {a b : Parser} {v : View} (xs : Series cap a b v) (g : Goal) → Seen xs g → Run cap g
 extract start _ bad = absurd bad

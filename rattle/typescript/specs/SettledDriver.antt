@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, length, Some, None, Ok, Err, inl, inr, refl,
     ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue
 from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, Fresh, Pending, later, diagnostic, pending
 from Rattle.seedbed_typescript.specs.Cursor use initial
@@ -39,7 +40,7 @@ prefix : {cap : ℕ} {a p : Parser} →
 prefix _ start empty = start
 prefix {a = a} evaluate start (snoc {a = b} {b = p} pre item _) =
     let cur = prefix evaluate start pre in
-    let done = ordinary evaluate (grind only (((advances pre).1 start.0.0).3)) cur item.0 item.1 in
+    let done = ordinary {p = activate b} evaluate (grind only (((advances pre).1 start.0.0).3)) cur item.0 item.1 in
     later b p cur (run item.1).1 (restored item.1) done.0 (grind)
 
 finish : {cap : ℕ} {a b : Parser} {r : Step} →
@@ -47,11 +48,11 @@ finish : {cap : ℕ} {a b : Parser} {r : Step} →
 finish {b = b} {r = Ok _} evaluate start (p, pre, end) =
     let cur = prefix evaluate start pre in
     (rw end.2 (pending p b.token b.line cur.0.1), tt)
-finish {r = Err _} evaluate start (_, pre, (more, inl step)) =
-    let done = ordinary evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more step in
+finish {r = Err _} evaluate start (p, pre, (more, inl step)) =
+    let done = ordinary {p = activate p} evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more step in
     (done.0.1, done.1)
-finish {b = b} {r = Err _} evaluate start (_, pre, (more, inr stuck)) =
-    let done = ordinary evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more stuck.0.1 in
+finish {b = b} {r = Err _} evaluate start (p, pre, (more, inr stuck)) =
+    let done = ordinary {p = activate p} evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more stuck.0.1 in
     (done.0.1, rw stuck.2 (diagnostic {p = b} {n = 1128} done.0 (grind)))
 
 report : (cap : ℕ) (b : Parser) (r : Step) (out : Output) →
@@ -75,7 +76,7 @@ total cap s tsx room evaluate =
         ((initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin,
             ((safe token.2).1, λ _ bad. absurd (grind only (bad)))), grind only (room)) in
     let statements : driver.Statements cap a = λ p pre _ _ more.
-        let ans = evaluate p (grind only (((advances pre).1 ready.0.0).3))
+        let ans = evaluate (activate p) (grind only (((advances pre).1 ready.0.0).3))
             (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2) in
     let d = driver.file cap s tsx a origin statements in
     let result = driver.report cap d.0 d.1 in

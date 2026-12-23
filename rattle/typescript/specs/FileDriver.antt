@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, [], Ok, E
     refl, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, advance, scanned, issue, depth-limit
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found, empty as blank
 from Rattle.seedbed_typescript.specs.LookProof use significant
@@ -39,7 +40,7 @@ finish _ a p cur kind =
 
 abbrev pub Statements : ℕ → Parser → Type 0
 Statements cap a = (p : Parser) → Prefix cap a p → Valid (point p) → p.depth ≡ 0 → ¬ (p.token.kind ≡ 1) →
-    (b : Parser) × (r : Step) × Run cap (statement true p b r)
+    (b : Parser) × (r : Step) × Run cap (statement true (activate p) b r)
 
 abbrev pub Answer : ℕ → Parser → Type 0
 Answer cap a = (b : Parser) × (r : Step) × File cap a b r
@@ -48,8 +49,8 @@ restored : (cap : ℕ) (p b : Parser) → Run cap (statement true p b (Ok tt)) �
 restored _ _ _ (node d _) = (d.0.4 refl).2
 
 decide : (cap : ℕ) (a p b : Parser) (r : Step) → Prefix cap a p → ¬ (p.token.kind ≡ 1) →
-    Run cap (statement true p b r) →
-    Answer cap a ⊎ (Run cap (statement true p b (Ok tt)) × p.token.start < b.token.start)
+    Run cap (statement true (activate p) b r) →
+    Answer cap a ⊎ (Run cap (statement true (activate p) b (Ok tt)) × p.token.start < b.token.start)
 decide _ _ p b (Err e) pre more d = inl (b, Err e, (p, pre, (more, inl d)))
 decide _ _ p b (Ok _) pre more d =
     let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind in
@@ -75,7 +76,7 @@ loop (suc n) cap a p evaluate pre cur depth bound =
             | inr success ↦
                 let moved = (run success.0).1 cur in
                 loop n cap a b evaluate (snoc pre (more, success.0) success.1) moved.0
-                    (grind only (depth, restored cap p b success.0)) (grind only (success.1, moved.1, bound))
+                    (grind only (depth, restored cap (activate p) b success.0)) (grind only (success.1, moved.1, bound))
           ]
     ]
 
@@ -118,4 +119,4 @@ pub base : (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) → Look s 0 t 
     (out : Output) × Exact (Parse 0) s tsx out
 base s tsx t line look =
     parse 0 s tsx (start s tsx t line) (begin 0 s tsx t line look)
-        (λ p _ _ _ _. (p, Err (depth-limit p), exhausted 0 true p (grind)))
+        (λ p _ _ _ _. (activate p, Err (depth-limit p), exhausted 0 true (activate p) (grind)))

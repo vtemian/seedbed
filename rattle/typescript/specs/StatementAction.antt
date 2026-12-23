@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, true, Ok, refl, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use last
 from Rattle.seedbed_typescript.specs.Forest use View, nil, add
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, vacant, append
@@ -23,7 +24,7 @@ read empty = (nil, start)
 read {cap} (snoc {a} {b} pre (k, node d needs) lt) =
     let earlier = read pre in
     let ok = d.0.4 refl in
-    let built = action a b (run {cap = cap} {g = statement true a b (Ok tt)} (node d needs)).0 ok.0.0 ok.1 in
+    let built = action a b (run {cap = cap} {g = statement true (activate a) b (Ok tt)} (node d needs)).0 ok.0.0 ok.1 in
     (add earlier.0 (last b).kind a.token.start b.end built.0,
         step earlier.1 (k, node d needs) lt ok.0.1 ok.0.2 built.1)
 

@@ -1,4 +1,5 @@
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Skip, Following, scanned, octal, enter
 from Rattle.seedbed_typescript.specs.BlockGrammar use Byte, node, Forest, empty, semi, brace
 from Rattle.seedbed_typescript.specs.Depth use no-trivia, brace-look
@@ -215,9 +216,9 @@ top run = ((links.project run).0.0.1, (links.project run).1.0, (links.project ru
 statements : {s : List ℕ} {f j : ℕ} {ys : List Node} {a p : Parser} →
     Cursor s f 0 [] a → Plan s f 0 [] j ys → Fence s j 1 → file.Prefix a p → Rest s f j ys p
 statements cur plan _ file.empty = (0, [], cur, plan)
-statements cur plan stop (file.snoc pre item _) =
+statements cur plan stop (file.snoc {a = p} pre item _) =
     let rest = statements cur plan stop pre in
-    (consume (view stop rest) item.0 (top item.1)).2
+    (consume (view {a = activate p} stop rest) item.0 (top item.1)).2
 
 pub execute : {s : List ℕ} {f j first : ℕ} {ys : List Node} {a b : Parser} {r : Step} →
     Cursor s f 0 [] a → a.token.start ≡ first → Plan s f 0 [] j ys →
@@ -230,13 +231,13 @@ execute {r = Ok _} cur first plan stop (p, pre, end) =
           grind only (first, token, cur.4, final.0.3, final.0.4, end.2)
       | inr step ↦ absurd (step.0.1 end.0)
     ]
-execute {r = Err _} cur _ plan stop (_, pre, (more, inl bad)) =
+execute {r = Err _} cur _ plan stop (p, pre, (more, inl bad)) =
     let rest = statements cur plan (boundary stop) pre in
-    let hit = consume (view (boundary stop) rest) more (top bad) in
+    let hit = consume (view {a = activate p} (boundary stop) rest) more (top bad) in
     absurd (grind only (hit.0))
-execute {r = Err _} cur _ plan stop (_, pre, (more, inr (item, stuck, _))) =
+execute {r = Err _} cur _ plan stop (p, pre, (more, inr (item, stuck, _))) =
     let rest = statements cur plan (boundary stop) pre in
-    let hit = consume (view (boundary stop) rest) more (top item.1) in
+    let hit = consume (view {a = activate p} (boundary stop) rest) more (top item.1) in
     absurd (grind only (hit.1, stuck))
 
 complete : {s : List ℕ} {f : ℕ} {ys : List Node} {a b : Parser} {r : Step} →

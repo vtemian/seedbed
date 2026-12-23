@@ -34,7 +34,7 @@ from Rattle.seedbed_typescript.crate.given use parser-types-anchor_doc-given
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
-from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
+from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix, FileFrame
 from Rattle.seedbed_typescript.specs.Grammar use Frame
 from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo, MemberScan, TypeScan
 from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
@@ -369,7 +369,7 @@ parser-statement-parse_specifiers = record {
 abbrev pub parser-file {𝓁} : parser-file-given {𝓁, _}
 parser-file = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth ×
-      StatementPrefix now.args.p.old now.p.old × Frame now.args.p.old now.p.old;
+      StatementPrefix now.args.p.old now.p.old × FileFrame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use List, ℕ, Bool, true, length, [], Ok, refl, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.ForestGrowth use identity
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
@@ -50,11 +51,11 @@ pub series : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Read
 series start cur zero = (cur, refl, rw zero empty)
 series {cap} (step {a} {b} {kids = kids} {k} pre d lt kind _ rows) cur zero =
     let earlier = series pre cur zero in
-    let move = run {cap = cap} {g = statement true a b (Ok tt)} d.1 in
+    let move = run {cap = cap} {g = statement true (activate a) b (Ok tt)} d.1 in
     let current = advance a b earlier.0 move in
     (current, grind only (earlier.1, (move.1 earlier.0.0).3),
         append earlier.2 (rw earlier.1 (next a earlier.0.0)) kind
-            (rw earlier.1 (locate cap true a b k kids d.1 earlier.0 rows lt)))
+            (rw earlier.1 (locate cap true (activate a) b k kids d.1 earlier.0 rows lt)))
 
 pub document : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} → Program cap s tsx v → Document s v
 document {cap} {s} {tsx} (a, p, b, body, origin, steps, end, _, eq) =

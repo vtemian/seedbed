@@ -625,7 +625,7 @@ fn context_identifier(p: &mut Parser) -> Step
 
 #[total]
 fn file(p: &mut Parser) -> Step
-    ensures frame { grammar.Frame p.old p.new }
+    ensures frame { program.FileFrame p.old p.new }
     ensures run { program.File p.old p.new result }
     ensures pass { agreement.Pass p.old p.new result }
     ensures roots { result ≡ Ok tt → program.Roots p.new.nodes (length p.old.nodes) }
@@ -637,6 +637,7 @@ fn file(p: &mut Parser) -> Step
     let root = p.mark();
     while !p.at(END_OF_FILE) {
         let start = p.token.start;
+        awaits::activate(p);
         parse_statement(p, true)?;
         p.progress(start)?;
     }
@@ -706,8 +707,26 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse,
+        FUNCTION_TYPE, SOURCE_FILE, Node, Parser, append_nodes, file, parse, significant,
     };
+
+    #[test]
+    fn file_leaves_await_context_at_the_next_unmarked_statement() {
+        let source = b"await(p); await(q);";
+        let entries = [(9, false), (0, true)];
+        let (token, line) = significant(source, 0);
+        let mut p = Parser {
+            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: false,
+            error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+            schedule: &entries, left: 2, reparsing: false,
+        };
+        assert!(file(&mut p).is_ok());
+        assert_eq!(p.nodes.len(), 10);
+        assert_eq!(p.nodes[2].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[6].kind, CALL_EXPRESSION);
+        assert_eq!(p.left, 0);
+        assert!(!p.reparsing && !p.in_async);
+    }
 
     #[test]
     fn append_rebases_subtree_indices() {
