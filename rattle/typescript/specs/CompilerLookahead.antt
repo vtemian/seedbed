@@ -67,3 +67,15 @@ SkipType k = k ≡ 156
 
 abbrev pub ExportStart : ℕ → Type 0
 ExportStart k = (k ≡ 64) ⊎ (k ≡ 42) ⊎ (k ≡ 19) ⊎ (k ≡ 90) ⊎ (k ≡ 130) ⊎ (k ≡ 60)
+
+abbrev pub ParameterName : ℕ → Type 0
+ParameterName k = (k ≡ 80) ⊎ (118 < k) ⊎ (k ≡ 23) ⊎ (k ≡ 19)
+
+abbrev pub receiverToken : ℕ
+receiverToken = 110
+
+abbrev pub restToken : ℕ
+restToken = 26
+
+abbrev pub optionalToken : ℕ
+optionalToken = 58

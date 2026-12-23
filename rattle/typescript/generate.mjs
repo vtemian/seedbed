@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -154,7 +154,23 @@ function declarationPredicates({ groups, tests }) {
   ]
 }
 
-output('specs/CompilerLookahead.antt', declarationPredicates(declarationLookahead(parser)))
+function parameterPredicates({ identifier, reserved, patterns, receiver, rest, optional }) {
+  return [
+    '',
+    'abbrev pub ParameterName : ℕ → Type 0',
+    `ParameterName k = (k ≡ ${identifier}) ⊎ (${reserved} < k) ⊎ ${alternatives(patterns)}`, '',
+    'abbrev pub receiverToken : ℕ',
+    `receiverToken = ${receiver}`, '',
+    'abbrev pub restToken : ℕ',
+    `restToken = ${rest}`, '',
+    'abbrev pub optionalToken : ℕ',
+    `optionalToken = ${optional}`
+  ]
+}
+
+output('specs/CompilerLookahead.antt', [
+  ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser))
+])
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
   `    (cond (${kinds.map(k => `eqb k ${k}`).join(' || ')}) ${rank}`)
