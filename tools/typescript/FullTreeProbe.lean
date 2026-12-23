@@ -3516,6 +3516,41 @@ private def driverUnaryCases : IO (Array Json) := do
             ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 24)])
   return cases
 
+private def driverConditionalCases : IO (Array Json) := do
+  let common : List (String × Nat) := [
+    ("", 0), ("x", 0), ("x + π * y || z", 0), ("g(x) ? a : b", 0),
+    ("x ? y : z", 0), ("x ? a in b : z", 0), ("x ? y ? a : b : z", 0), ("x ? y : z ? a : b", 0),
+    ("x ?", 1109), ("x ? y", 1005), ("x ? y ? a : b", 1005),
+    ("/*", 1010), ("x ? /*", 1010), ("x ? y : /*", 1010)]
+  let deep := String.intercalate " " (List.replicate 12 "yield")
+  let nested : List (String × Nat) := [
+    ("x ? yield : yield", 0), ("x || π ? yield : yield* yield", 0),
+    ("obj.π /*a*/ ? yield* yield /*b*/ : yield yield", 0),
+    ("x ? yield : y", 0), ("x ? y : yield", 0), ("x ? yield : y ? a : b", 0),
+    ("x ? " ++ deep ++ " : yield", 0), ("x ? yield : " ++ deep, 0),
+    ("x ? yield", 1005), ("x ? yield :", 1109), ("x ? yield : y ?", 1109),
+    ("x ? yield* /*", 1010), ("x ? yield : /*", 1010)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      for (input, code) in common ++ (if ctx.flags.yieldContext then nested else []) do
+        let noIn := input == "x ? a in b : z" || input == "x || π ? yield : yield* yield"
+        let ctx := if noIn then ctx.enter .disallowIn else ctx
+        let before := head ++ (if noIn then " f(){for (" else " f(){return")
+        let pos := before.toUTF8.size
+        let ending := if noIn then ";;);}" else if code == 1010 then "" else ";}"
+        let text := before ++ " /*🍐*/ " ++ input ++ ending
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (Initial.run g src d .conditional_expression ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverConditional{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+          ("input", .str input), ("noIn", toJson noIn), ("shallow", ← read (incremental driverRules) 1),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 24)])
+  return cases
+
 private def driverPrimaryCases : IO (Array Json) := do
   let common := ["x", "π", "as", "this", "super.x", "#k in obj", "null", "true", "false",
     "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
@@ -3591,6 +3626,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverAngles", driverAngleCases)],
   [("driverMembers", driverMemberCases)],
   [("driverUnaries", driverUnaryCases)],
+  [("driverConditionals", driverConditionalCases)],
   [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],

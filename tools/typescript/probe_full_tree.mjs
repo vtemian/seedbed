@@ -56,6 +56,7 @@ const {
   driverAngles,
   driverMembers,
   driverUnaries,
+  driverConditionals,
   driverPrimaries,
   driverObjects,
   driverKeys,
@@ -5076,6 +5077,76 @@ for (const ext of ['ts', 'tsx']) {
       const key = [ext, context, rule].join('/')
       assert.deepEqual(unaryCoverage.get(key), expected, key)
     }
+  }
+}
+
+const conditionalCoverage = new Map()
+for (const row of driverConditionals) {
+  const { name, text, context, pos, input, code, full, shallow, noIn } = row
+  const key = [name.split('.').at(-1), context].join('/')
+  if (!conditionalCoverage.has(key)) conditionalCoverage.set(key, new Set())
+  const seen = conditionalCoverage.get(key)
+  const file = parse(name, text)
+  const scope = noIn ? context + 'NoIn' : context
+  assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'conditional_expression_shallow', pos, shallow.tree, shallow.trace, scope)
+  let failure
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    if (input === 'x ? yield') seen.add('missingColon')
+    else if (code !== 1010 || input === 'x ? y : /*') failure = { pending: 'arrow_function' }
+    seen.add(code)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const statement = file.statements[0].body.statements[0]
+    if (noIn) assert.ok(ts.isForStatement(statement), text)
+    const node = noIn ? statement.initializer : statement.expression
+    if (!input) {
+      assert.equal(node, undefined, text)
+      assert.deepEqual(full, emptyAccess, text)
+      seen.add('miss')
+    } else {
+      const view = sourceView(file)
+      assert.equal(view.offset(node.pos), pos, text)
+      assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+      compareTrace(file, full.trace, node)
+      assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), text)
+      assert.deepEqual(full.marks, parameterExpression(view, node, true).slice(1), text)
+      const ternary = ts.isConditionalExpression(node)
+      failure = unaryFailure(file, ternary ? node.condition : node)
+      if (failure) seen.add('test.' + failure.pending)
+      else if (!ternary) seen.add('binary')
+      else {
+        if (noIn) {
+          const flag = ts.NodeFlags.DisallowInContext
+          assert.equal(node.whenTrue.flags & flag, 0, text)
+          assert.equal(node.whenFalse.flags & flag, flag, text)
+          seen.add('noIn')
+        }
+        for (const arm of ['whenTrue', 'whenFalse']) {
+          const [value] = driverYield(file, node[arm], 'assignment_expression', 23)
+          if (value.kind) continue
+          failure = value
+          seen.add(arm + '.' + (value.pending ?? value.error))
+          break
+        }
+        if (!failure) seen.add(noIn ? 'noIn.hit' : 'ternary')
+      }
+    }
+  }
+  compareDriverResult(file, row, 'conditional_expression', scope, failure)
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    const expected = new Set(['miss', 'binary', 'test.arrow_function', 'whenTrue.arrow_function',
+      'noIn', 1005, 1010, 1109])
+    if (flags & YieldContext) {
+      for (const label of ['ternary', 'noIn.hit', 'whenFalse.arrow_function', 'missingColon',
+        'whenTrue.exhausted', 'whenFalse.exhausted']) expected.add(label)
+    }
+    const key = [ext, context].join('/')
+    assert.deepEqual(conditionalCoverage.get(key), expected, key)
   }
 }
 

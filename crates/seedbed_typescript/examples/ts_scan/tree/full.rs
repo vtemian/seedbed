@@ -861,6 +861,7 @@ fn operator_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "bitwise_or" => NodeRule::BitwiseOr,
         "logical_and" => NodeRule::LogicalAnd,
         "logical_or" => NodeRule::LogicalOr,
+        "conditional_expression" => NodeRule::ConditionalExpression,
         _ => return Err(io::Error::other("unknown full rule")),
     };
     Ok((rule, depth))
@@ -1070,6 +1071,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::BitwiseOr
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
+                | NodeRule::ConditionalExpression
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan
                 | NodeRule::TaggedTemplate
