@@ -60,6 +60,25 @@ fn empty_debugger_and_labelled_jumps_keep_their_own_terminators() {
 }
 
 #[test]
+fn rejected_prefixes_and_labels_leave_all_input_untouched() {
+    let mut s = Parser::empty(Mode::Ts);
+    for input in [
+        "label /*π*/ : a",
+        "@d",
+        "function f(){}",
+        "class C{}",
+        "{x}",
+        "import x",
+    ] {
+        assert!(matches!(
+            read(input, &mut s, NodeRule::ExpressionStatement),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+    }
+    assert_eq!(s.log.checkpoint(), 0);
+}
+
+#[test]
 fn a_depth_unit_is_spent_even_when_the_terminator_is_explicit() {
     let mut s = Parser::empty(Mode::Ts);
     let rule = Rule::Node(NodeRule::ReturnStatement);

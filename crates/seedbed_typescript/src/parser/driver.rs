@@ -35,6 +35,7 @@ mod enumeration;
 mod enumeration_tests;
 #[cfg(test)]
 mod expression_cursor_tests;
+mod expression_statement;
 mod generic_arrow_head;
 mod groups;
 mod groups_join;
@@ -241,6 +242,7 @@ enum ParameterFrame {
 
 enum StatementFrame {
     Jump(jump_value::Lead),
+    Expression(Request),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -613,6 +615,9 @@ fn enter_statements(
         Rule::Node(NodeRule::VariableDeclaration) => variable::start(state, inner),
         Rule::Node(NodeRule::ReturnStatement) => jump_value::start(src, state, inner, false),
         Rule::Node(NodeRule::ThrowStatement) => jump_value::start(src, state, inner, true),
+        Rule::Node(NodeRule::ExpressionStatement) => {
+            expression_statement::start(src, state.mode, inner)
+        }
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -947,6 +952,7 @@ fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply
 fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
     match frame {
         StatementFrame::Jump(lead) => jump_value::resume(src, state, lead, reply),
+        StatementFrame::Expression(q) => expression_statement::resume(src, state, q, reply),
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
