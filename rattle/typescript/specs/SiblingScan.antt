@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
+
+abbrev pub Predicate : Type 1
+Predicate = ℕ → View → Type 0
+
+unfoldable pub Has : Predicate → View → Type 0
+Has _ nil = ⊥
+Has test (add pre k _ _ kids) = test k kids ⊎ Has test pre
+
+pub decide : (test : Predicate) → ((k : ℕ) (kids : View) → test k kids ⊎ ¬ (test k kids)) →
+    (v : View) → Has test v ⊎ ¬ (Has test v)
+unfolding Has
+decide _ _ nil = inr (λ bad. bad)
+decide test check (add pre k _ _ kids) =
+    elim (check k kids) [
+      | inl good ↦ inl (inl good)
+      | inr denied ↦ elim (decide test check pre) [
+          | inl hit ↦ inl (inr hit)
+          | inr miss ↦ inr (λ d. elim d [ | inl h ↦ denied h | inr h ↦ miss h ])
+        ]
+    ]
+
+abbrev pub Answer : Predicate → List Node → ℕ → ℕ → Bool → Type 0
+Answer test xs lo hi flag = (v : View) → Means xs lo hi v → ((flag ≡ true) ↔ Has test v)
+
+abbrev pub Remaining : Predicate → List Node → ℕ → ℕ → ℕ → Type 0
+Remaining test xs lo hi pos = lo ≤ pos × pos ≤ hi ×
+    ((v : View) → Means xs lo hi v → (w : View) × Means xs lo pos w × (Has test v ↔ Has test w))
+
+pub begin : (test : Predicate) (xs : List Node) (lo hi : ℕ) → lo ≤ hi → Remaining test xs lo hi hi
+begin _ _ _ _ room = (room, grind, λ v d. (v, d, (λ h. h, λ h. h)))
+
+pub end : {test : Predicate} {xs : List Node} {lo hi pos : ℕ} →
+    Remaining test xs lo hi pos → pos ≤ lo → Answer test xs lo hi false
+unfolding Has
+end {test} {lo = lo} {pos = pos} cur done v d =
+    let w = cur.2 v d in
+    let eq : pos ≡ lo = grind only (cur.0, done) in
+    let none : w.0 ≡ nil = zero (rw (← eq) at w.1) in
+    (λ bad. absurd (grind only (bad)), λ good. absurd (rw none at (w.2.0 good)))
+
+abbrev Part : Predicate → List Node → ℕ → ℕ → Node → View → Type 0
+Part test xs lo i n v = (pre kids : View) × lo ≤ n.first × n.first ≤ i ×
+    Means xs lo n.first pre × Means xs n.first i kids ×
+    (Has test v ↔ (test n.kind kids ⊎ Has test pre))
+
+peel : (test : Predicate) {xs : List Node} {lo i : ℕ} {n : Node} {v : View} →
+    lo ≤ i → get_elem? xs i ≡ some n → Means xs lo (suc i) v → Part test xs lo i n v
+unfolding Has
+peel _ lt _ empty = absurd (grind only (lt))
+peel _ {n = n} _ hit (snoc {n = m} {siblings} {children} read _ left right pre kids) =
+    let eq : n ≡ m = grind only (hit, read) in
+    rw eq (siblings, children, left, right, pre, kids, (λ h. h, λ h. h))
+
+pub split : {test : Predicate} {xs : List Node} {lo hi pos i : ℕ} {n : Node} →
+    Remaining test xs lo hi pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    (v : View) → Means xs lo hi v → Part test xs lo i n v
+split {test} cur lt eq hit v d =
+    let w = cur.2 v d in
+    let h = peel test (grind only (lt, eq)) hit (rw eq at w.1) in
+    (h.0, h.1, h.2, h.3, h.4, h.5, (λ good. h.6.0 (w.2.0 good), λ good. w.2.1 (h.6.1 good)))
+
+abbrev pub Row : Predicate → List Node → ℕ → Node → Bool → Type 0
+Row test xs i n flag = (v : View) → Means xs n.first i v → ((flag ≡ true) ↔ test n.kind v)
+
+pub reject : {test : Predicate} {xs : List Node} {lo hi pos i : ℕ} {n : Node} →
+    Remaining test xs lo hi pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    ¬ (lo ≤ n.first × n.first ≤ i) → Answer test xs lo hi false
+reject cur lt eq hit bad v d =
+    let h = split cur lt eq hit v d in
+    absurd (bad (h.2, h.3))
+
+pub found : {test : Predicate} {xs : List Node} {lo hi pos i : ℕ} {n : Node} →
+    Remaining test xs lo hi pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    Row test xs i n true → Answer test xs lo hi true
+found cur lt eq hit row v d =
+    let h = split cur lt eq hit v d in
+    (λ _. h.6.1 (inl ((row h.1 h.5).0 refl)), λ _. refl)
+
+pub skip : {test : Predicate} {xs : List Node} {lo hi pos i : ℕ} {n : Node} →
+    Remaining test xs lo hi pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    lo ≤ n.first → n.first ≤ i → Row test xs i n false → Remaining test xs lo hi n.first
+skip cur lt eq hit left right row =
+    (left, grind only (right, eq, cur.1), λ v d.
+        let h = split cur lt eq hit v d in
+        (h.0, h.4, (λ good. elim (h.6.0 good) [
+          | inl bad ↦ absurd (grind only ((row h.1 h.5).1 bad))
+          | inr pre ↦ pre
+        ], λ pre. h.6.1 (inr pre))))

@@ -5,6 +5,7 @@ pub mod Operators
 pub mod Greater
 pub mod Forest
 pub mod ForestCheck
+pub mod SiblingScan
 pub mod Tree
 pub mod Tables
 pub mod Identifier
