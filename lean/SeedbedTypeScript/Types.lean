@@ -866,7 +866,7 @@ inductive parser.full.ImportPhase where
 | Deferred : parser.full.ImportPhase
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 164:0-380:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 164:0-382:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -893,6 +893,11 @@ inductive parser.full.Kind where
   Option parser.full.NodeId →
   parser.full.Kind
 | MissingTypeReference : parser.full.Kind
+| JsDocFunctionReference : parser.full.Kind
+| JsDocFunctionType :
+  parser.full.Items →
+  Option parser.full.NodeId →
+  parser.full.Kind
 | TypeReference :
   parser.full.NodeId →
   Option parser.full.Items →
@@ -1146,7 +1151,7 @@ inductive parser.full.Kind where
   parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 382:0-386:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 384:0-388:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -1154,7 +1159,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 394:0-398:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 396:0-400:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
@@ -1162,7 +1167,7 @@ structure parser.full.Parser where
   nodes : alloc.vec.Vec parser.full.Node
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 389:0-392:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 391:0-394:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
@@ -1707,6 +1712,13 @@ structure parser.driver.member.Prefix where
   head : parser.driver.member.Head
   left : parser.full.Parsed
 
+/-- [seedbed_typescript::parser::driver::jsdoc::Lead]
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 13:0-17:1 -/
+structure parser.driver.jsdoc.Lead where
+  q : parser.full.Request
+  saved : Std.Usize
+  keyword : text.Span
+
 /-- [seedbed_typescript::parser::driver::infer::Phase]
     Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 21:0-24:1 -/
 @[discriminant isize]
@@ -1766,9 +1778,16 @@ structure parser.driver.attribute_entry.Head where
   pos : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::TypeFrame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 120:0-148:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 121:0-152:1 -/
 @[discriminant isize]
 inductive parser.driver.TypeFrame where
+| DocList : parser.driver.list.Head → parser.driver.TypeFrame
+| DocSignature : parser.driver.jsdoc.Lead → parser.driver.TypeFrame
+| DocResult :
+  parser.driver.jsdoc.Lead →
+  parser.full.Items →
+  Std.Usize →
+  parser.driver.TypeFrame
 | TypeLiteral :
   Std.Usize →
   text.Span →
@@ -1883,7 +1902,7 @@ inductive parser.driver.atom.Alternative where
 | Name : parser.driver.atom.Alternative
 
 /-- [seedbed_typescript::parser::driver::Next]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 86:0-118:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 87:0-119:1 -/
 @[discriminant isize]
 inductive parser.driver.Next where
 | Primary : parser.driver.atom.Alternative → parser.driver.Next
@@ -2343,7 +2362,7 @@ structure parser.driver.array.Spread where
   context : parser.full.Context
 
 /-- [seedbed_typescript::parser::driver::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 150:0-218:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 154:0-222:1 -/
 @[discriminant isize]
 inductive parser.driver.Frame where
 | Types : parser.driver.TypeFrame → parser.driver.Frame
@@ -2473,7 +2492,7 @@ inductive parser.driver.Frame where
 | YieldOperand : parser.driver.yield_expression.Head → parser.driver.Frame
 
 /-- [seedbed_typescript::parser::driver::Step]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 247:0-250:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 251:0-254:1 -/
 @[discriminant isize]
 inductive parser.driver.Step where
 | Call :
@@ -2574,7 +2593,7 @@ inductive parser.driver.type_postfix.Form where
 | NonNullable : parser.driver.type_postfix.Form
 
 /-- [seedbed_typescript::parser::driver::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 220:0-223:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 224:0-227:1 -/
 structure parser.driver.Stack where
   slots : alloc.vec.Vec parser.driver.Frame
   live : Std.Usize
