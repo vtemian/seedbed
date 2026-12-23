@@ -28,7 +28,8 @@ theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
     have «name» := named.2.2
     unfold full.Means at «name»
     rw [full.decodeNode, ite_eq_left ⟨low, hi⟩]
-    simp [n, hc, «name», resolved, Full.enumMemberNode, named.2.1] <;> rfl
+    simp [n, hc, «name», resolved, Full.enumMemberNode, named.2.1]
+    rfl
   have span : (Full.enumMemberNode ctx v init stop.val).span = specSpan n.span := by
     rw [Full.enumMemberNode, named.2.1]
     rfl
