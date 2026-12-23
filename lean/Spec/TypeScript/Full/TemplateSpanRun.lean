@@ -79,7 +79,7 @@ theorem eval_templateSpanForm {child middle tail : Alternative r}
     eval src call ctx pos (templateSpanForm target child middle tail goal) =
       templateSpanReply src ctx pos r target goal (eval (owner := r) src call ctx pos target.child) := by
   simp only [templateSpanForm]
-  rw [eval_mapWithContext, eval, eval_tag, ite_eq_left ac, hc, templateSpanReply]
+  rw [eval_mapWithContext, eval, eval_tag, ite_eq_left ac, hc, templateSpanReply.eq_def]
   cases eval (owner := r) src call ctx pos target.child with
   | fail => rfl
   | hit value q first =>

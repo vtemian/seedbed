@@ -45,7 +45,7 @@ private theorem templateGather_committed :
     cases child pos with
     | fail why => cases why <;> simp [cutReply]
     | hit v q first =>
-      simp only [cutReply]
+      simp only [show cutReply pos (.hit v q first) = .hit v q first by rfl]
       split
       · simp
       split
@@ -79,7 +79,8 @@ theorem templateRest_succ (progress : ArrayProgress src child)
   | fail why => cases why <;> rfl
   | hit v q first =>
     have lt := (progress valid hit).1
-    simp only [cutReply, ite_eq_right (Nat.not_le_of_lt lt)]
+    simp only [show cutReply items.span.stop (.hit v q first) = .hit v q first by rfl,
+      ite_eq_right (Nat.not_le_of_lt lt)]
     by_cases last : v.isTemplateTail = true
     · simp only [ite_eq_left last]
     simp only [ite_eq_right last, templateRest, pushArray]
