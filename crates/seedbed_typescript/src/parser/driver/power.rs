@@ -1,5 +1,5 @@
 use super::unary::unary_op;
-use super::{Frame, Reply, Step, failed, pending, publish};
+use super::{Frame, Reply, Step, cursor, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -88,17 +88,24 @@ pub(super) fn after_base(src: &[u8], state: &mut Parser, base: &Base, reply: Rep
 
 pub(super) fn right(state: &mut Parser, head: &Prefix, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(value)) => publish(
-            state,
-            Node {
-                span: Span {
-                    start: head.left.span.start,
-                    stop: value.span.stop,
+        Ok(x) => {
+            let Some(item) = cursor::unpack(&x) else {
+                return Step::Done(Ok(x));
+            };
+            let value = item.node;
+            cursor::publish(
+                state,
+                Node {
+                    span: Span {
+                        start: head.left.span.start,
+                        stop: value.span.stop,
+                    },
+                    context: head.context,
+                    kind: Kind::BinaryExpression(head.left.id, head.operator.id, value.id),
                 },
-                context: head.context,
-                kind: Kind::BinaryExpression(head.left.id, head.operator.id, value.id),
-            },
-        ),
+                item.stop,
+            )
+        }
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.operator.span.stop,
         }),

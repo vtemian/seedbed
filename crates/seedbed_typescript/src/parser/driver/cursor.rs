@@ -141,22 +141,22 @@ mod tests {
         }
     }
 
+    fn assert_gap(text: &str, rule: NodeRule) {
+        let mut s = Parser::empty(Mode::Ts);
+        let Step::Done(Ok(Value::At(n, stop))) = with_gap(text, rule, &mut s) else {
+            panic!("expected a separate cursor in {text}")
+        };
+        assert_eq!(stop, text.len(), "{text}");
+        assert_eq!(n.span.stop, stop - 2, "{text}");
+        assert_eq!(s.node(n.id).unwrap().span.stop, n.span.stop);
+    }
+
     #[test]
     fn wrappers_carry_the_gap_beyond_their_own_tree_end() {
-        for (text, rule) in [
-            ("...x ~", NodeRule::Property),
-            ("...x ~", NodeRule::SpreadElement),
-            ("k: x ~", NodeRule::AttributeEntry),
-            ("x = y ~", NodeRule::BindingElement),
-        ] {
-            let mut s = Parser::empty(Mode::Ts);
-            let Step::Done(Ok(Value::At(n, stop))) = with_gap(text, rule, &mut s) else {
-                panic!("expected a separate cursor in {text}")
-            };
-            assert_eq!(stop, text.len());
-            assert_eq!(n.span.stop, stop - 2);
-            assert_eq!(s.node(n.id).unwrap().span.stop, n.span.stop);
-        }
+        assert_gap("...x ~", NodeRule::Property);
+        assert_gap("...x ~", NodeRule::SpreadElement);
+        assert_gap("k: x ~", NodeRule::AttributeEntry);
+        assert_gap("x = y ~", NodeRule::BindingElement);
     }
 
     #[test]
@@ -183,6 +183,14 @@ mod tests {
                 offset: 4
             })))
         ));
+    }
+
+    #[test]
+    fn assignment_scans_at_the_left_cursor_and_carries_the_right_cursor() {
+        assert_gap("x ~", NodeRule::AssignmentExpression);
+        assert_gap("x ~= y ~", NodeRule::AssignmentExpression);
+        assert_gap("x + y ~", NodeRule::AssignmentExpression);
+        assert_gap("x = y ~", NodeRule::AssignmentExpression);
     }
 
     #[test]

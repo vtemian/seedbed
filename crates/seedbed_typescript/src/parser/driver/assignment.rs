@@ -1,14 +1,13 @@
-use super::power;
-use super::{Frame, Reply, Step, pending};
+use super::{Frame, Reply, Step, cursor, pending, power};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Kind, NodeId, Parsed, Parser, Request};
+use crate::parser::full::{Kind, NodeId, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 
 pub(super) struct Head {
     saved: usize,
     inner: Request,
-    left: Parsed,
+    left: cursor::Read,
 }
 
 fn left_hand_side(state: &Parser, id: NodeId) -> bool {
@@ -56,12 +55,15 @@ pub(super) fn fallback(state: &Parser, inner: Request) -> Step {
 
 pub(super) fn after_head(state: &Parser, saved: usize, inner: Request, reply: Reply) -> Step {
     let left = match reply {
-        Ok(Value::Node(left)) => left,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(left) => left,
+            None => return Step::Done(Ok(x)),
+        },
         other => return Step::Done(other),
     };
-    if left_hand_side(state, left.id) {
+    if left_hand_side(state, left.node.id) {
         let child = Request {
-            pos: left.span.stop,
+            pos: left.stop,
             ..inner
         };
         Step::Call(
@@ -70,14 +72,14 @@ pub(super) fn after_head(state: &Parser, saved: usize, inner: Request, reply: Re
             Frame::AssignmentOperator(Head { saved, inner, left }),
         )
     } else {
-        Step::Done(Ok(Value::Node(left)))
+        cursor::done(left)
     }
 }
 
 pub(super) fn after_operator(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     let operator = match reply {
         Ok(Value::Node(operator)) => operator,
-        Err(StageError::Parse(ParseError::Miss)) => return Step::Done(Ok(Value::Node(head.left))),
+        Err(StageError::Parse(ParseError::Miss)) => return cursor::done(head.left),
         Err(StageError::Pending(target)) => return pending(state, head.saved, target),
         other => return Step::Done(other),
     };
@@ -88,7 +90,7 @@ pub(super) fn after_operator(state: &mut Parser, head: &Head, reply: Reply) -> S
     let prefix = power::Prefix {
         saved: head.saved,
         context: head.inner.context,
-        left: head.left,
+        left: head.left.node,
         operator,
     };
     Step::Call(
