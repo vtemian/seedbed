@@ -88,7 +88,7 @@ theorem Delivers.forward
   exact Delivers.done (dispatch.StagePost.tagged post owner label q.pos.val)
 
 private theorem resume_keep {r : Reply} (next : Next) (hne : r ≠ .Err (.Parse .Miss)) :
-    resume s (.Retry q next) r = ok (.Done r, s) := by
+    resume src s (.Retry q next) r = ok (.Done r, s) := by
   cases r with
   | Ok => rfl
   | Err err =>
@@ -108,7 +108,7 @@ theorem Delivers.choice {next : Next}
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
     obtain ⟨ext, tokens, rfl⟩ := post
-    have retry_eq : resume t (.Retry q next) (.Err (.Parse .Miss)) =
+    have retry_eq : resume src t (.Retry q next) (.Err (.Parse .Miss)) =
         (do let step ← retry q next; ok (step, t)) := rfl
     rw [retry_eq]
     apply WP.spec_bind (rest t ext tokens)

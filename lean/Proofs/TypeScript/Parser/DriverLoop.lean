@@ -27,7 +27,7 @@ theorem Delivers.call {child : full.Request} {target : rule.Rule} {frame : Frame
     (hd : child.depth.val < depth)
     (start : enter src s child target ⦃ next t => Delivers src child.depth.val R next t ⦄)
     (after : ∀ v t, R v t →
-      resume t frame v ⦃ next u => Delivers src depth Q next u ⦄) :
+      resume src t frame v ⦃ next u => Delivers src depth Q next u ⦄) :
     Delivers src depth Q (.Call target child frame) s := by
   intro limit xs stack P bounded room finish
   have space : xs.length < limit.val := by

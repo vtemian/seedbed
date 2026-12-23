@@ -16,7 +16,7 @@ private theorem after_yield (src : Slice U8) (s : full.Parser) (q : full.Request
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (ih : Children src q.depth.val) (first : Initial.Reply Full.Node) (r : Reply) (t : full.Parser)
     (post : dispatch.StagePost (NodeValue (specSource src)) s r t first) :
-    resume t (.AfterYield q) r ⦃ next u => Delivers src (q.depth.val + 1)
+    resume src t (.AfterYield q) r ⦃ next u => Delivers src (q.depth.val + 1)
       (fun result out => dispatch.StagePost (NodeValue (specSource src)) s result out
         (Full.afterYieldReply q.pos.val q.depth.val first)) next u ⦄ := by
   obtain ⟨ext, result⟩ := post

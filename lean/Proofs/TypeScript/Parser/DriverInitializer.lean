@@ -10,7 +10,7 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
     (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
     (committed : a ≠ .fail .miss)
     (hp : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
-    resume u (.Initializer s.log.live) r ⦃ next v => Delivers src depth (fun reply out =>
+    resume src u (.Initializer s.log.live) r ⦃ next v => Delivers src depth (fun reply out =>
       dispatch.StagePost (NodeValue (specSource src)) s reply out
         (Full.initializerFinish pos (specToken equal) a)) next v ⦄ := by
   obtain ⟨more, post⟩ := hp
