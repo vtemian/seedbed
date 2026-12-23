@@ -1,0 +1,65 @@
+import Proofs.TypeScript.Parser.DriverBindingRest
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.binding_element
+
+open Spec.TypeScript
+
+theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (result src s
+      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (q.depth.val + 1) .binding_element ctx q.pos.val)) next t ⦄ := by
+  rw [Full.run_incremental_binding_element _ rfl, Full.bindingElementReply]
+  unfold start
+  step as ⟨item, hi⟩
+  simp only [specGoal, ← hm] at hi
+  rw [← hi]
+  cases item with
+  | Err e =>
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    apply Delivers.done
+    exact ⟨.refl h, rfl⟩
+  | Ok token =>
+    have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode =
+        .ok (specToken token) := hi.symm
+    have bounds := (Initial.scan_valid scan).1.1.bounds
+    have valid := Nat.le_trans bounds.1 bounds.2
+    simp only [specScan, kind_ne, Std.bind_ok,
+      show (specToken token).kind = specTokenKind token.kind by rfl,
+      show specTokenKind .Comma = .comma by rfl]
+    by_cases comma : specTokenKind token.kind = .comma
+    case neg =>
+      simp only [ite_eq_right comma, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
+      exact call_rest src s q ctx hm hc h h32 ih valid
+    simp only [ite_eq_left comma, Bool.false_eq_true, ↓reduceIte]
+    step with trace.Trace.trace_push_spec s.log token h as ⟨r, log, hp⟩
+    rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
+    · simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+    let t := { s with log }
+    let node : full.Node := ⟨⟨q.pos, q.pos⟩, q.context, .OmittedExpression⟩
+    let omitted := Full.Node.inContext ctx ⟨q.pos.val, q.pos.val⟩ .omittedExpression .nil
+    have ext := full.Extends.append_log (s := s) hv ht
+    have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+        node = some omitted := by
+      have span : node.span.start.val ≤ node.span.stop.val ∧
+          node.span.stop.val ≤ (specSource src).length := ⟨Nat.le_refl _, valid⟩
+      rw [full.decodeNode, ite_eq_left span]
+      simp only [node, hc]
+      rfl
+    apply WP.spec_bind (driver.push_spec (s := t) hv h32 hd rfl)
+    rintro ⟨r, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩
+    · simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨ext.trans more, Or.inl size⟩
+    · simp only [WP.spec_ok]
+      apply Delivers.done
+      refine ⟨ext.trans more, _, _, _, rfl, ?_, ?_⟩
+      · rw [dispatch.ElementValue, ite_eq_left (by rfl)]
+        exact ⟨p, token.span.stop, rfl, rfl, rfl, rel.2⟩
+      · simp [same, t, ht]
+
+end seedbed_typescript.parser.driver.binding_element
