@@ -5,8 +5,9 @@ use seedbed_typescript::DelimitedRule::{
 };
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
-    NamedExports, NamedImports, ObjectBindingPattern, ObjectLiteralExpression,
-    ParenthesizedExpression, SpreadAssignment, SpreadElement,
+    JsxNamespacedName, MetaProperty, NamedExports, NamedImports, NamespaceExport, NamespaceImport,
+    ObjectBindingPattern, ObjectLiteralExpression, ParenthesizedExpression, QualifiedName,
+    SpreadAssignment, SpreadElement,
 };
 use seedbed_typescript::{
     AccessRule, ChainRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule,
@@ -217,8 +218,9 @@ fn namespace_fields(
     src: &[u8],
     state: &full::Parser,
     owner: &full::Kind,
-    name: &full::Node,
+    id: full::NodeId,
 ) -> io::Result<(&'static str, String)> {
+    let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
     let kind = match (owner, &name.kind) {
         (full::Kind::NamespaceImport(_), full::Kind::Identifier) => "NamespaceImport",
         (
@@ -378,7 +380,7 @@ fn meta_fields(
     state: &full::Parser,
     keyword: TokenKind,
     name: full::NodeId,
-) -> io::Result<String> {
+) -> io::Result<(&'static str, String)> {
     let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
     if !matches!(child.kind, full::Kind::Identifier)
         || !matches!(keyword, TokenKind::KwNew | TokenKind::KwImport)
@@ -387,7 +389,8 @@ fn meta_fields(
     }
     let key = crate::name(keyword);
     let value = node_json(src, state, child)?;
-    Ok(format!(r#"["keywordToken","{key}"],["name",{value}]"#))
+    let fields = format!(r#"["keywordToken","{key}"],["name",{value}]"#);
+    Ok(("MetaProperty", fields))
 }
 
 fn identifier_json(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
@@ -430,7 +433,7 @@ fn qualified_fields(
     state: &full::Parser,
     left: full::NodeId,
     right: full::NodeId,
-) -> io::Result<String> {
+) -> io::Result<(&'static str, String)> {
     let left = node_json(
         src,
         state,
@@ -441,7 +444,8 @@ fn qualified_fields(
         state,
         state.node(right).ok_or(io::ErrorKind::InvalidData)?,
     )?;
-    Ok(format!(r#"["left",{left}],["right",{right}]"#))
+    let fields = format!(r#"["left",{left}],["right",{right}]"#);
+    Ok(("QualifiedName", fields))
 }
 
 fn jsx_name_fields(
@@ -449,10 +453,11 @@ fn jsx_name_fields(
     state: &full::Parser,
     namespace: full::NodeId,
     name: full::NodeId,
-) -> io::Result<String> {
+) -> io::Result<(&'static str, String)> {
     let ns = identifier_json(src, state, namespace)?;
     let key = identifier_json(src, state, name)?;
-    Ok(format!(r#"["namespace",{ns}],["name",{key}]"#))
+    let fields = format!(r#"["namespace",{ns}],["name",{key}]"#);
+    Ok(("JsxNamespacedName", fields))
 }
 
 fn property_fields(
@@ -716,7 +721,11 @@ fn conditional_fields(
     Ok(("ConditionalExpression", fields))
 }
 
-fn binding_fields(src: &[u8], state: &full::Parser, kind: &full::Kind) -> io::Result<String> {
+fn binding_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
     let full::Kind::BindingElement {
         dot_dot_dot_token,
         property_name,
@@ -730,9 +739,10 @@ fn binding_fields(src: &[u8], state: &full::Parser, kind: &full::Kind) -> io::Re
     let key = optional_node(src, state, property_name)?;
     let name = node_by_id(src, state, name)?;
     let value = optional_node(src, state, initializer)?;
-    Ok(format!(
+    let fields = format!(
         r#"["dotDotDotToken",{dots}],["propertyName",{key}],["name",{name}],["initializer",{value}]"#
-    ))
+    );
+    Ok(("BindingElement", fields))
 }
 
 fn yield_fields(
@@ -833,9 +843,7 @@ fn node_fields(
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }
-        full::Kind::BindingElement { .. } => {
-            ("BindingElement", binding_fields(src, state, &node.kind)?)
-        }
+        full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::EmptyStatement => ("EmptyStatement", String::new()),
         full::Kind::SemicolonClassElement => ("SemicolonClassElement", String::new()),
         full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),
@@ -870,19 +878,11 @@ fn node_fields(
         NamedImports(ref xs) => elements_fields(src, state, "NamedImports", xs)?,
         NamedExports(ref xs) => elements_fields(src, state, "NamedExports", xs)?,
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
-        full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
-            let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-            namespace_fields(src, state, &node.kind, name)?
-        }
-        full::Kind::QualifiedName { left, right } => {
-            ("QualifiedName", qualified_fields(src, state, left, right)?)
-        }
+        NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
+        QualifiedName { left, right } => qualified_fields(src, state, left, right)?,
         full::Kind::JsxOpeningFragment => ("JsxOpeningFragment", String::new()),
         full::Kind::JsxClosingFragment => ("JsxClosingFragment", String::new()),
-        full::Kind::JsxNamespacedName { namespace, name } => (
-            "JsxNamespacedName",
-            jsx_name_fields(src, state, namespace, name)?,
-        ),
+        JsxNamespacedName { namespace, name } => jsx_name_fields(src, state, namespace, name)?,
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
         | full::Kind::NonNullExpression(_)
@@ -897,9 +897,7 @@ fn node_fields(
         full::Kind::ThisParameter { name_stop, ty } => {
             ("Parameter", this_fields(src, state, node, name_stop, ty)?)
         }
-        full::Kind::MetaProperty { keyword, name } => {
-            ("MetaProperty", meta_fields(src, state, keyword, name)?)
-        }
+        MetaProperty { keyword, name } => meta_fields(src, state, keyword, name)?,
     })
 }
 
@@ -928,12 +926,19 @@ fn terminator_json(value: full::Terminator) -> String {
     }
 }
 
-fn operator_rule(name: &str) -> io::Result<(NodeRule, usize)> {
+fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     let (name, depth) = match name.strip_suffix("_shallow") {
         Some(base) => (base, 1),
         None => (name, 64),
     };
     let rule = match name {
+        "this_parameter" => NodeRule::ThisParameter,
+        "annotation" => NodeRule::Annotation,
+        "return_annotation" => NodeRule::ReturnAnnotation,
+        "signature_return" => NodeRule::SignatureReturn,
+        "type_or_predicate" => NodeRule::TypeOrPredicate,
+        "decorator" => NodeRule::Decorator,
+        "decorator_expression" => NodeRule::DecoratorExpression,
         "update_expression" => NodeRule::UpdateExpression,
         "await_expression" => NodeRule::AwaitExpression,
         "unary_expression" => NodeRule::UnaryExpression,
@@ -986,16 +991,6 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "private_name" => (NodeRule::PrivateName, 1),
         "this_expression" => (NodeRule::ThisExpression, 1),
         "this_type" => (NodeRule::ThisType, 1),
-        "this_parameter" => (NodeRule::ThisParameter, 64),
-        "this_parameter_shallow" => (NodeRule::ThisParameter, 1),
-        "annotation" => (NodeRule::Annotation, 64),
-        "annotation_shallow" => (NodeRule::Annotation, 1),
-        "return_annotation" => (NodeRule::ReturnAnnotation, 64),
-        "return_annotation_shallow" => (NodeRule::ReturnAnnotation, 1),
-        "signature_return" => (NodeRule::SignatureReturn, 64),
-        "signature_return_shallow" => (NodeRule::SignatureReturn, 1),
-        "type_or_predicate" => (NodeRule::TypeOrPredicate, 64),
-        "type_or_predicate_shallow" => (NodeRule::TypeOrPredicate, 1),
         "async_arrow_head" => (NodeRule::AsyncArrowHead, 1),
         "keyword_type" => (NodeRule::KeywordType, 1),
         "modifier" => (NodeRule::Modifier, 1),
@@ -1016,10 +1011,6 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "semicolon_element" => (NodeRule::SemicolonElement, 1),
         "rest_binding" => (NodeRule::RestBinding, 1),
         "rest_parameter" => (NodeRule::RestParameter, 1),
-        "decorator" => (NodeRule::Decorator, 64),
-        "decorator_shallow" => (NodeRule::Decorator, 1),
-        "decorator_expression" => (NodeRule::DecoratorExpression, 64),
-        "decorator_expression_shallow" => (NodeRule::DecoratorExpression, 1),
         "jsdoc_all_type" => (NodeRule::JsdocAllType, 1),
         "jsdoc_namepath_type" => (NodeRule::JsdocNamepathType, 1),
         "readonly_modifier" => (NodeRule::ReadonlyModifier, 1),
@@ -1055,7 +1046,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "property_access" => (NodeRule::PropertyAccess, 2),
         "qualified_name" => (NodeRule::QualifiedName, 3),
         "entity_name" => (NodeRule::EntityName, 4),
-        _ => return operator_rule(name),
+        _ => return depth_rule(name),
     })
 }
 
