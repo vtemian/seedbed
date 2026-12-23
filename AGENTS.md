@@ -1068,6 +1068,13 @@ including on a path that consumed an equals sign. In a type probe, a missing
 initializer before a comma or closing delimiter can succeed with a zero-width
 identifier immediately after the equals sign.
 
+For an object binding, try a shorthand name after the optional spread.
+If a colon follows, restore the token prefix and read the property key
+from the start of the name. The colon commits the binding target. A
+computed key calls the expression rule inside its brackets. Probe both
+the property and the enclosing pattern to check that a pending child
+leaves no tokens behind in either result.
+
 The driver loops over a stack of saved continuations. Every child spends one
 depth unit. A sibling reuses the same depth and the same slot. The proof of
 `Delivers.call` works with any valid stack suffix and bounds the slot count by
