@@ -62,7 +62,7 @@ private theorem target_spec (src : Slice U8) (s t : full.Parser) (child : full.R
         · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
         apply Delivers.done
         refine ⟨ext.trans grow, _, _, _, rfl, ⟨p, rfl, built⟩, ?_⟩
-        simp [same, ht]
+        simp [same, ht, Initial.Derivation.append]
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -103,7 +103,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     refine target_spec src s t child ctx q.pos.val colon _ hm hc h32 ext ht bounds.2 ?_
     rw [Full.annotationFinish]
     apply Delivers.tagged
-    exact Delivers.cut { tokens := [specToken colon] } h ext (by simp [ht])
+    exact Delivers.cut { tokens := [specToken colon] } h ext (by simp [t, ht])
       (ih t child (.Node .«Type») ctx rfl hm hc hv)
 
 end seedbed_typescript.parser.driver.annotation

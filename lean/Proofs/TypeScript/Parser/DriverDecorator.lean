@@ -15,10 +15,10 @@ theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .decorator_expression ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_decorator_expression _ rfl, expression, WP.spec_ok]
-  let child := { q with context := { q.context with decorator := true,
-    permit_const_modifier := false, stop_at_static_block := false } }
+  let flags := { q.context with decorator := true, permit_const_modifier := false, stop_at_static_block := false }
+  let child := { q with context := flags }
   have project : child.context = full.project (ctx.enter .decorator) := by
-    simp only [child, hc]
+    simp only [child, flags, hc]
     rfl
   exact Delivers.forward (ih s child (.Node .LeftHandSide) (ctx.enter .decorator) rfl hm project h)
 
@@ -43,7 +43,8 @@ private theorem publish_decorator (src : Slice U8) (s u : full.Parser) (ctx : In
     unfold full.Means at means
     rw [full.decodeNode, ite_eq_left bounds]
     dsimp only [node, value]
-    simp only [means] <;> rfl
+    simp only [means]
+    rfl
   simp only [finish, Full.decoratorFinish, Initial.cutReply]
   apply WP.spec_mono (driver.publish_spec (s := u) ext.2.1 h32 hd rfl)
   rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨result, rfl, rel⟩)⟩

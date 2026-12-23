@@ -26,7 +26,7 @@ theorem ahead_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
     obtain ⟨item, next, hn⟩ := file.result_of_spec
       (scanner.scan_correct src first.span.stop .Normal mode)
     simp only [specGoal, ← hm] at hn
-    simp only [next, Std.bind_ok, ← hn, ↓reduceIte]
+    simp only [next, Std.bind_ok, ← hn]
     cases item with
     | Err => rfl
     | Ok keyword =>
