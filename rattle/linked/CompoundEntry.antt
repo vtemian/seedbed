@@ -1,8 +1,10 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.AltChain use guard_p_fn
-from ml.Proofs.Parser.CompoundAlt use guard1, guard2, compound_if_eq, compound_try_eq, compound_while_eq, compound_for_eq, compound_with_eq, compound_class_def_eq
+from ml.Proofs.Parser.CompoundAlt use guard1, guard2, guard3, compound_if_eq, compound_try_eq, compound_while_eq,
+    compound_for_eq, compound_with_eq, compound_class_def_eq, compound_function_def_eq
 from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
-from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_class_def, parse_for_stmt, compound_try, parse-match_stmt
+from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_function_def, parse_class_def, parse_for_stmt,
+    compound_try, parse-match_stmt
 from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
     parse_compound_stmt, parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
 use ml.SeedbedPython.Types as model
@@ -12,9 +14,8 @@ from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, step, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Rule
-use Rattle.seedbed_python.specs.CompoundGuard as guard
 from Rattle.seedbed_python.specs.Conditions use either
-from Rattle.seedbed_python.specs.Definitions use ClassInput
+from Rattle.seedbed_python.specs.Definitions use ClassInput, FunctionInput
 from Rattle.seedbed_python.specs.ForLoop use Input as Iteration
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.IfChain use Input as Condition
@@ -74,6 +75,25 @@ pub enter_if : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : 
     (Has old.tokens i rt.KwIf → Claim word_code project.tree-NodeId parse_if_stmt (Condition L) xs old new i d r) ×
     (¬ Has old.tokens i rt.KwIf → Miss old new r) → IfTest L xs old new i d r
 enter_if L = guarded (one model.TokenKind-kw_if-con) (Condition L) parse_if_stmt compound_if compound_if_eq
+
+abbrev function_start : Guard
+function_start =
+    let k = model.TokenKind-kw_def-con in
+    let x = model.TokenKind-at-con in
+    let y = model.TokenKind-kw_async-con in
+    (guard3 k x y, (λ old i. (one k).1 old i ⊎ (two x y).1 old i),
+     λ src s p. either (probe s p k) ((two x y).2 src s p))
+
+abbrev Function : Domain → Domain
+Function L = Need function_start (FunctionInput L)
+
+abbrev pub FunctionTest : Domain → Evidence
+FunctionTest L = Claim word_code project.tree-NodeId compound_function_def (Function L)
+
+pub enter_function_def : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (function_start.1 old i → Claim word_code project.tree-NodeId parse_function_def (FunctionInput L) xs old new i d r) ×
+    (¬ function_start.1 old i → Miss old new r) → FunctionTest L xs old new i d r
+enter_function_def L = guarded function_start (FunctionInput L) parse_function_def compound_function_def compound_function_def_eq
 
 abbrev class_start : Guard
 class_start = two model.TokenKind-kw_class-con model.TokenKind-at-con
@@ -139,9 +159,6 @@ pub enter_while : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r
     (¬ Has old.tokens i rt.KwWhile → Miss old new r) → LoopTest L xs old new i d r
 enter_while L = guarded (one model.TokenKind-kw_while-con) (Loop L) parse_while_stmt compound_while compound_while_eq
 
-abbrev skip : (Parser → ℕ → Type 0) → Domain
-skip test xs old i d = test old i
-
 abbrev plan : Domain → Node
 plan L =
     let next = alt word_code project.tree-NodeId in
@@ -152,7 +169,7 @@ plan L =
     let context = next compound_with (With L) iter in
     let classes = next compound_class_def (Class L) context in
     let branches = next compound_if (If L) classes in
-    depth word_code project.tree-NodeId (next compound_function_def (skip guard.start_function_def.1) branches)
+    depth word_code project.tree-NodeId (next compound_function_def (Function L) branches)
 
 abbrev pub Input : Domain → Domain
 Input L = (plan L).1

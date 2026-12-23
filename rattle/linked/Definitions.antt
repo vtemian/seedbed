@@ -2,9 +2,12 @@ from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
 from ml.Aeneas.Std.SliceDef use Slice
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
-from ml.Proofs.Parser.DefinitionTotal use parse_class_def-eq_def, parse_class_def_raw-eq_def
+from ml.Proofs.Parser.DefinitionTotal use parse_class_def-eq_def, parse_class_def_raw-eq_def,
+    parse_function_def-eq_def, parse_function_def_raw-eq_def
 from ml.SeedbedPython.FunsPart022 use parse-decorators
-from ml.SeedbedPython.FunsPart023 use class_with_decorators, parse_class_def, parse_class_def_raw
+from ml.SeedbedPython.FunsPart023 use class_with_decorators, parse_class_def, parse_class_def_raw,
+    parse_function_def, parse_function_def_raw
+from ml.SeedbedPython.FunsPart024 use function_with_decorators
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -18,6 +21,7 @@ from Rattle.seedbed_python.specs.ClassHeader use Input as Classes
 use Rattle.seedbed_python.specs.Decorators as decor
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
+from Rattle.seedbed_python.specs.FunctionHeader use Input as Functions
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, depth, prove
 use Rattle.seedbed_python.specs.ImportNames as items
 from Rattle.seedbed_python.specs.Items use slice
@@ -132,3 +136,27 @@ mod _ (L : Domain) where
   pub class_def_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
       plan.2 xs old new i d r → Class xs old new i d r
   class_def_model = prove word_code project.tree-NodeId parse_class_def plan (λ j src s p b. parse_class_def-eq_def src s p b j)
+
+  abbrev raw_function : Node
+  raw_function = enter function_with_decorators (Functions L) empty
+
+  abbrev pub RawFunction : Evidence
+  RawFunction = Claim word_code project.tree-NodeId parse_function_def_raw raw_function.1
+
+  pub function_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      raw_function.2 xs old new i d r → RawFunction xs old new i d r
+  function_raw_model = prove word_code project.tree-NodeId parse_function_def_raw raw_function
+      (λ j src s p b. parse_function_def_raw-eq_def src s p b j)
+
+  abbrev function_plan : Node
+  function_plan = decorated function_with_decorators (Functions L) parse_function_def_raw
+
+  abbrev pub FunctionInput : Domain
+  FunctionInput = function_plan.1
+
+  abbrev pub Function : Evidence
+  Function = Claim word_code project.tree-NodeId parse_function_def FunctionInput
+
+  pub function_def_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      function_plan.2 xs old new i d r → Function xs old new i d r
+  function_def_model = prove word_code project.tree-NodeId parse_function_def function_plan (λ j src s p b. parse_function_def-eq_def src s p b j)

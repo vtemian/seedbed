@@ -1139,27 +1139,33 @@ def function_finish(target):
           ("state.old", "state.new", "parts.now", "decorators.now", "span", "empty_at"), evidence=cases)
 
 
-def class_definition(target):
+def definitions(target):
     lib = target / "proofs/Lib.antt"
     lib.write_text("use Rattle.seedbed_python.specs.Definitions as definitions\n" + lib.read_text())
-    raw = native_choices.descending({"": """known.class_with_decorators.ensures.action level definitions.empty_slice
+    for kind in ("function", "class"):
+        definition(target, kind)
+
+
+def definition(target, kind):
+    raw = native_choices.descending({"": f"""known.{kind}_with_decorators.ensures.action level definitions.empty_slice
         (grind only (known.new.ensures.value, known.deref.ensures.value, definitions.blank))"""})
     head = """(known.borrow-parse_decorators.new, known.parse_decorators-found.result,
         known.parse_decorators-found.ensures.action, """
     calls = {
         "-in_err-found": head + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))",
-        "-else-found": head + """inr (inl (grind only (known.in_ok-found.is, known.in-None.is),
-            known.parse_class_def_raw.ensures.action level)))""",
+        "-else-found": head + f"""inr (inl (grind only (known.in_ok-found.is, known.in-None.is),
+            known.parse_{kind}_def_raw.ensures.action level)))""",
     }
-    child = """known.class_with_decorators.ensures.action level (definitions.borrow x)
+    child = f"""known.{kind}_with_decorators.ensures.action level (definitions.borrow x)
         (grind only (known.deref.ensures.value, eq, definitions.borrowed x))"""
     for path, tail in native_choices.descending({"": child}).items():
         term = tail.replace("known.in_ok-budget.", "known.in_ok-budget-2.")
         calls[path + "-2" if path else ""] = head + f"""inr (inr (known.in-Some.field-0,
             grind only (known.in_ok-found.is, known.in-Some.is), λ x eq. {term})))"""
+    title = kind.title()
     for fn, model, proof, cases in (
-        ("parse_class_def_raw", "RawClass", "class_raw_model", raw),
-        ("parse_class_def", "Class", "class_def_model", native_choices.descending(calls)),
+        (f"parse_{kind}_def_raw", "Raw" + title, f"{kind}_raw_model", raw),
+        (f"parse_{kind}_def", title, f"{kind}_def_model", native_choices.descending(calls)),
     ):
         paths(target, "parser/definition", fn, pattern_signature(fn), "Definitions", model, proof,
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
@@ -3355,8 +3361,9 @@ def conditional_statements(target):
 
 
 def compound_entry(target):
-    supported = {"compound_if": "IfTest", "compound_class_def": "ClassTest", "compound_with": "WithTest",
-                 "compound_for": "ForTest", "compound_try": "TryTest", "compound_while": "LoopTest"}
+    supported = {"compound_function_def": "FunctionTest", "compound_if": "IfTest", "compound_class_def": "ClassTest",
+                 "compound_with": "WithTest", "compound_for": "ForTest", "compound_try": "TryTest",
+                 "compound_while": "LoopTest"}
     for fn, model in supported.items():
         name = fn.removeprefix("compound_")
         if name.endswith("_def"):
@@ -3372,9 +3379,7 @@ def compound_entry(target):
               })
 
     def arm(name, tail):
-        field = f"known.{name}-found.ensures"
-        proof = f"{field}.action level" if name in supported else f"(λ skip. ({field}.model skip).0)"
-        return choice_evidence(name, tail, proof)
+        return choice_evidence(name, tail, f"known.{name}-found.ensures.action level")
 
     rules = (*[f"compound_{name}" for name in COMPOUND], "parse_match_stmt")
     last = "(λ missing. (known.parse_match_stmt.ensures.model missing).0)"
@@ -6461,7 +6466,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     call_arguments(target)
     class_arguments(target)
     class_header(target)
-    class_definition(target)
+    definitions(target)
     function_finish(target)
     function_tail(target)
     function_parameters(target)

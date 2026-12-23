@@ -1041,11 +1041,12 @@ its optional base list, colon, block and `finish_class`. The class
 span starts at the keyword. Decorators are passed through separately.
 The argument parser and nested block retain their input conditions.
 
-`linked/Definitions.antt` compares `parse_class_def` and
-`parse_class_def_raw`. The raw rule supplies an empty decorator
-slice. A decorator hit starts the class header at its end, with
-one further depth unit consumed. A miss retries the raw rule at
-the original position in the parser returned by `parse_decorators`.
+`linked/Definitions.antt` compares `parse_function_def`,
+`parse_class_def` and both raw rules. A raw rule supplies an
+empty decorator slice. A decorator hit starts the corresponding
+header at its end, consuming one more depth unit. A miss retries
+the raw rule at the original position in the parser returned by
+`parse_decorators`.
 
 `linked/FunctionFinish.antt` compares `finish_function` on both
 function kinds. It uses the supplied parameters or builds empty
@@ -2344,13 +2345,13 @@ On a hit it receives the returned body and end. Both calls use the
 parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
-`linked/CompoundEntry.antt` follows the same statement order with
-`if`, `class`, `with`, `for`, `try` and `while` enabled. Each miss passes
-the updated parser to the next alternative. The class guard accepts
-`class` or `@`, although the earlier function guard still excludes
-`@` in the full sequence. A miss on `while` reaches the `match` test.
-The `with` and `for` guards both accept `async`. In the full sequence,
-the earlier function guard still excludes `async`.
+`linked/CompoundEntry.antt` compares all seven guarded alternatives
+of `parse_compound_stmt`. The first accepts `def`, `@` or `async`.
+On a miss the next alternative sees the new parser state at the
+original position. A decorated class can therefore reach the class
+rule and an asynchronous loop can reach `for` or `with`. A miss
+on `while` reaches the final `match` test, which still requires
+the soft keyword to be absent when depth remains.
 The nested block conditions come from `Nesting.lines`.
 
 `linked/Blocks.antt` compares `parse_block` at every depth.
