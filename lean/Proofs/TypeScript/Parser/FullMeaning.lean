@@ -46,6 +46,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>
         .mk span op.kind (by cases op <;> exact .nil) flags
     | .MetaProperty k i => (resolve t i).bind fun child => decodeMeta k child span flags
+    | .SingleParameter i =>
+      (resolve t i).map fun child =>
+        .mk span .parameter (.optionalMany none (.optional none (.optional (some child)
+          (.optional none (.optional none (.optional none .nil)))))) flags
   else none
 
 private def record (src : Source) (t : Table) (n : Node) : Table :=
@@ -121,6 +125,24 @@ theorem Means.lookup (h : Means src a i v) :
     simp [Nat.min_eq_left hi.le]
   rw [← resolve_push src _ hl, ← resolve_prefix src hp (by simpa using hi)]
   exact h
+
+theorem Means.bounds (h : Means src a i v) :
+    v.span.start ≤ v.span.stop ∧ v.span.stop ≤ src.length := by
+  obtain ⟨n, _, hd⟩ := h.lookup
+  unfold decodeNode at hd
+  split at hd
+  next hb =>
+    suffices v.span = specSpan n.span by rw [this]; exact hb
+    cases hk : n.kind <;> simp only [hk] at hd
+    all_goals first
+      | cases hd; rfl
+      | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
+      | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
+        unfold decodeMeta at hc
+        split at hc
+        · cases hc; rfl
+        · split at hc <;> cases hc; rfl
+  next => contradiction
 
 theorem resolve_child {parent : NodeId}
     (h : resolve (decode src (a.nodes.val.take parent.val)) i = some v) :
