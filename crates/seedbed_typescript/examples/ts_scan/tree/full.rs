@@ -743,26 +743,46 @@ fn arrow_fields(
     state: &full::Parser,
     kind: &full::Kind,
 ) -> io::Result<(&'static str, String)> {
-    let full::Kind::SimpleArrow {
-        pos,
-        modifier,
-        parameter_start,
-        parameter,
-        marker,
-        body,
-    } = *kind
-    else {
-        return Err(io::Error::other("expected a simple arrow"));
+    let modifiers = |pos, modifier| match modifier {
+        Some(kw) => singleton(src, state, kw, pos),
+        None => Ok("null".to_owned()),
     };
-    let mods = match modifier {
-        Some(kw) => singleton(src, state, kw, pos)?,
-        None => "null".to_owned(),
+    let (mods, params, result, marker, body) = match *kind {
+        full::Kind::SimpleArrow {
+            pos,
+            modifier,
+            parameter_start,
+            parameter,
+            marker,
+            body,
+        } => (
+            modifiers(pos, modifier)?,
+            singleton(src, state, parameter, parameter_start)?,
+            None,
+            marker,
+            body,
+        ),
+        full::Kind::ParenArrow {
+            pos,
+            modifier,
+            ref parameters,
+            result,
+            marker,
+            body,
+        } => (
+            modifiers(pos, modifier)?,
+            items_json(src, state, parameters)?,
+            result,
+            marker,
+            body,
+        ),
+        _ => return Err(io::Error::other("expected an arrow")),
     };
-    let params = singleton(src, state, parameter, parameter_start)?;
+    let ty = optional_node(src, state, result)?;
     let arrow = node_by_id(src, state, marker)?;
     let body = node_by_id(src, state, body)?;
     let fields = format!(
-        r#"["modifiers",{mods}],["typeParameters",null],["parameters",{params}],["type",null],["equalsGreaterThanToken",{arrow}],["body",{body}],["typeArguments",null]"#
+        r#"["modifiers",{mods}],["typeParameters",null],["parameters",{params}],["type",{ty}],["equalsGreaterThanToken",{arrow}],["body",{body}],["typeArguments",null]"#
     );
     Ok(("ArrowFunction", fields))
 }
@@ -888,7 +908,9 @@ fn node_fields(
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
-        full::Kind::SimpleArrow { .. } => arrow_fields(src, state, &node.kind)?,
+        full::Kind::SimpleArrow { .. } | full::Kind::ParenArrow { .. } => {
+            arrow_fields(src, state, &node.kind)?
+        }
         full::Kind::Decorator(id) => expression_fields(src, state, "Decorator", id)?,
         full::Kind::EqualsGreaterThanToken => ("EqualsGreaterThanToken", String::new()),
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),

@@ -55,6 +55,18 @@ def resolveItems (src : Source) (t : Table) (xs : Items) : Option (Initial.Items
     (resolveMany t xs.values.val).map fun vs => ⟨specSpan xs.span, vs, xs.trailing_comma⟩
   else none
 
+def resolveParenArrow (src : Source) (t : Table) (pos : Usize) (modifier : Option NodeId)
+    (parameters : Items) (result : Option NodeId) (marker body : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.arrowFunction.layout) := do
+  let mods ← resolveOptional t modifier
+  let params ← resolveItems src t parameters
+  let ty ← resolveOptional t result
+  let arrow ← resolve t marker
+  let value ← resolve t body
+  return .optionalMany (mods.map (Full.arrowSingleton pos.val))
+    (.optionalMany none (.many params
+      (.optional ty (.child arrow (.child value (.derived .nil))))))
+
 def resolveOptionalItems (src : Source) (t : Table) :
     Option Items → Option (Option (Initial.Items Full.Node))
   | none => some none
@@ -199,6 +211,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         .mk span .conditionalExpression fields flags
     | .SimpleArrow pos modifier start parameter marker body =>
       (resolveSimpleArrow t pos modifier start parameter marker body).map fun fields =>
+        .mk span .arrowFunction fields flags
+    | .ParenArrow pos modifier parameters result marker body =>
+      (resolveParenArrow src t pos modifier parameters result marker body).map fun fields =>
         .mk span .arrowFunction fields flags
     | .EqualsGreaterThanToken => some (.mk span .equalsGreaterThanToken .nil flags)
     | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
