@@ -1414,18 +1414,19 @@ def statement_line(target):
     evidence["-in_err-budget"] = "(λ deep. absurd (grind default_tactic))"
     paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Statements",
           "pass_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="line", evidence=evidence)
-    batch = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
-        known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
-        known.repeat_statement-sequence.ensures.keywords, {}))"""
+    batch = """known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
+        known.repeat_statement-sequence.ensures.{}, {}"""
     result = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, grind default_tactic)"
-    evidence = {
-        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
-        "-in_err-sequence": batch.format("inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)"),
-        "-then-end-pos": batch.format(result),
-        "": batch.format(result),
-    }
+    exits = {"-in_err-sequence": "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)",
+             "-then-end-pos": result, "": result}
+    evidence = {"-in_err-budget": "(λ deep. absurd (grind default_tactic))"}
+    for suffix, term in exits.items():
+        evidence[suffix] = f"(λ _. (known.in_ok-budget.field-0, grind default_tactic, {batch.format('keywords', term)}))"
     paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Keywords",
           "keyword_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="keywords", evidence=evidence)
+    action = native_choices.descending({k: batch.format("action", term) for k, term in exits.items()})
+    paths(target, "parser/statement", "parse_statements", signature, "BatchStream", "Statements",
+          "stream_model", branches, MEMO_ARGS[:-1], recursive=True, label="action", evidence=action)
 
 
 def repeat_line(target):
@@ -1438,14 +1439,18 @@ def repeat_line(target):
     args = ("source.now", "state.old", "budget", "sequence", "state.new")
     ensure_model(target, "parser/statement", signature, "PassLoop", "Repeat", args, recursive=True, label="line")
     ensure_model(target, "parser/statement", signature, "BatchLoop", "Repeat", args, recursive=True, label="keywords")
+    ensure_model(target, "parser/statement", signature, "BatchStream", "Repeat", args, recursive=True, label="action")
+    streams = "Rattle.seedbed_python.specs.BatchStream"
     module = "Rattle.seedbed_python.specs.PassLoop"
     batches = "Rattle.seedbed_python.specs.BatchLoop"
     file = target / "proofs/Invariants.antt"
     anchor = "(now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence));"
     stronger = anchor[:-1] + """ ×
       TrackLine now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
-      TrackBatches now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence;"""
+      TrackBatches now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
+      TrackStream now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence;"""
     file.write_text(f"from {module} use Track as TrackLine\nfrom {batches} use Track as TrackBatches\n" +
+                    f"from {streams} use Track as TrackStream\n" +
                     link.replace_once(file.read_text(), anchor, stronger))
     inputs = "known.args.source.now known.args.state.old known.args.budget known.args.sequence"
     current = """known.loop-state.state
@@ -1457,9 +1462,18 @@ def repeat_line(target):
     child = call.format(current=current, index=2, label="model")
     group = call.format(current=current, index=3, label="keywords")
     early = f"early_line {inputs} known.args.state.new _\n    {child}"
-    failed = f"early_batches {inputs} known.args.state.new _\n    {group} known.end-state"
+    stream = call.format(current=current, index=4, label="action")
+    appended = """known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic) known.if-end-end.is
+    (elim known.match-value.branch [
+      | inl way ↦ (batch_types.parser-statement-Statements.One way.in-One.field-0, way.in-One.is,
+          (grind only (way.push.ensures.value, way.sequence-items-is),
+           grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space)))
+      | inr way ↦ (batch_types.parser-statement-Statements.Many way.in-Many.field-0, way.in-Many.is,
+          grind only (way.seq_extend-items.ensures.model, way.deref.ensures.value, way.sequence-items-is))
+    ])"""
     proofs = {
-        "loop-state-init": f"(grind default_tactic, grind default_tactic, begin_line {inputs}, begin_batches {inputs})",
+        "loop-state-init": f"""(grind default_tactic, grind default_tactic, begin_line {inputs},
+    begin_batches {inputs}, begin_stream {inputs})""",
         "loop-state-preserved": f"""(grind default_tactic, grind default_tactic, keep_line {inputs}
     {child}
     known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic)
@@ -1468,32 +1482,31 @@ def repeat_line(target):
       | inr way ↦ absurd (grind only (one, way.in-Many.is))
     ]), keep_batches {inputs}
     {group} known.statement_batch-found.ensures.frame.0
-    known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic) known.if-end-end.is
-    (elim known.match-value.branch [
-      | inl way ↦ (batch_types.parser-statement-Statements.One way.in-One.field-0, way.in-One.is,
-          (grind only (way.push.ensures.value, way.sequence-items-is),
-           grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space)))
-      | inr way ↦ (batch_types.parser-statement-Statements.Many way.in-Many.field-0, way.in-Many.is,
-          grind only (way.seq_extend-items.ensures.model, way.deref.ensures.value, way.sequence-items-is))
-    ]))""",
+    {appended}, keep_stream {inputs}
+    {stream}
+    {appended})""",
         "returns-then-ends_statements-clause-line": f"""end_line {inputs} known.args.state.new _
     {current} known.loop-state.invariant.2 (grind default_tactic) (grind default_tactic)""",
         "returns-in_err-found-clause-line": f"{early} (grind only known.in_err-found.is)",
         "returns-clause-line": f"{early} (grind only (known.in_ok-found.is, known.after-match-found-2.branch))",
-        "returns-then-ends_statements-clause-keywords": f"""end_batches {inputs} known.args.state.new _
-    {current} known.loop-state.invariant.3 (grind default_tactic) (grind default_tactic)""",
-        "returns-in_err-found-clause-keywords": f"""{failed}
-    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
-        "returns-clause-keywords": f"""{failed}
+    }
+    for label, name, index, proof in (("keywords", "batches", 3, group + " known.end-state"),
+                                      ("action", "stream", 4, stream)):
+        failed = f"early_{name} {inputs} known.args.state.new _\n    {proof}"
+        proofs[f"returns-then-ends_statements-clause-{label}"] = f"""end_{name} {inputs} known.args.state.new _
+    {current} known.loop-state.invariant.{index} (grind default_tactic) (grind default_tactic)"""
+        proofs[f"returns-in_err-found-clause-{label}"] = f"""{failed}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))"""
+        proofs[f"returns-clause-{label}"] = f"""{failed}
     (inr (elim known.after-match-found-2.branch [
       | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (way.if-end-end.is, (refl, known.end-state)))
       | inr way ↦ inl (grind default_tactic, (refl, known.end-state))
-    ]))""",
-    }
+    ]))"""
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"from {module} use begin_line, keep_line, early_line, end_line\n"
     imports += f"from {batches} use begin_batches, keep_batches, early_batches, end_batches\n"
+    imports += f"from {streams} use begin_stream, keep_stream, early_stream, end_stream\n"
     imports += "use Rattle.seedbed_python.types as batch_types\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in proofs.items():
@@ -4841,7 +4854,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
-               "StatementList", "BatchEntry",
+               "StatementList", "BatchEntry", "BatchStream",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",

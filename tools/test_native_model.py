@@ -4325,6 +4325,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("= end_batches known.args.source.now", proof)
         self.assertEqual(proof.count("= early_batches known.args.source.now"), 2)
         self.assertEqual(proof.count("known.statement_batch-found.ensures.keywords known.end-state"), 2)
+        self.assertIn("TrackStream now.args.source.now", frames.read_text())
+        self.assertIn("ensures action { batchstream.Repeat source.now state.old budget sequence state.new result }",
+                      source.read_text())
+        self.assertEqual(proof.count("known.statement_batch-found.ensures.action"), 3)
+        self.assertEqual(proof.count("known.loop-state.invariant.4"), 4)
+        self.assertEqual(proof.count("way.seq_extend-items.ensures.model"), 2)
+        self.assertEqual(proof.count("= early_stream known.args.source.now"), 2)
+        self.assertIn("= end_stream known.args.source.now", proof)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
@@ -4345,6 +4353,10 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"parse_statements-returns{suffix}-clause-line known = pass_statements_model", proof)
         self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.line"), 3)
         self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.keywords"), 3)
+        for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
+            key = f"parse_statements-returns{suffix}-clause-action known = stream_model"
+            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.repeat_statement-sequence.ensures.action" in action, suffix != "-in_err-budget")
         self.assertIn("passstatements.Keywords source.now state.old state.new pos budget result", source.read_text())
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())

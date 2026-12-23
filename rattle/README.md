@@ -2721,6 +2721,15 @@ on entry, so the same boundary gives `Ok(None)` from budget 66 onward.
 
 `linked/PassStep.antt` follows a batch containing one node through
 the extracted loop's progress check, vector append and next boundary.
+`linked/BatchStream.antt` follows `repeat_statement` and
+`parse_statements` at every depth. Its input condition requires
+`BatchEntry.Input` at each attempted batch. Only a hit that advances
+can require another batch, from the returned parser at the new end.
+The proof carries each appended ID or vector through the loop.
+A miss or a nonadvancing hit keeps the current sequence and the
+parser returned by that attempt. At depth 65 or greater the loop
+also stops before a dedent or EOF without attempting a batch.
+
 `linked/BatchStep.antt` and `linked/BatchLoop.antt` compare
 `repeat_statement` at depth 65 or greater. The starting position and
 every position after a newline must have a supported keyword, dedent

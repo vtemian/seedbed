@@ -28,6 +28,12 @@ allowed mid q d h deep go = elim h.0 [
   | inr end ↦ absurd (go (grind only (deep, end)))
 ]
 
+pub stopped : (xs : List ℕ) (mid : Parser) (d : ℕ) (q : Seq) (new : Parser) (out : Answer) →
+    Stops mid q.end d → (new ≡ mid) × (out ≡ Ok q) → Compare xs mid d q new out
+stopped xs mid d q new out stop h src s depth v bytes st budget start =
+    let done = subst (λ P. P) (λ i. Stops (st i) (start i).end (budget i)) stop in
+    ((success v, s), stop_repeat src s depth v done, λ i. ((h.1 ∙ (λ j. Ok (start j))) i, (h.0 ∙ st) i))
+
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
   abbrev pub Track : Parser → Seq → Type 0
   Track mid q = Lines old.tokens seed.end → 64 < d → Lines mid.tokens q.end ×
@@ -64,9 +70,7 @@ mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
       (new ≡ mid) × (out ≡ Ok q) → Repeat new out
   end_batches new out mid q track stop h lines deep =
       let a = track lines deep in
-      (a.1 new out (λ src s depth v bytes st budget start.
-          let done = subst (λ P. P) (λ i. Stops (st i) (start i).end (budget i)) stop in
-          ((success v, s), stop_repeat src s depth v done, λ i. ((h.1 ∙ (λ j. Ok (start j))) i, (h.0 ∙ st) i))),
+      (a.1 new out (stopped xs mid d q new out stop h),
        λ basic flat. subst (λ u. Flat u.arena) (sym h.0) (a.2 basic flat).1)
 
   pub early_batches : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Out) →

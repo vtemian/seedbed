@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
@@ -19,6 +19,7 @@ from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view, give, returned_list
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
+from Rattle.seedbed_python.specs.ParserInput use begin
 from Rattle.seedbed_python.specs.PassLoop use final, Repeat
 from Rattle.seedbed_python.specs.PassNode use Basic
 from Rattle.seedbed_python.specs.Quiet use Flat
@@ -73,30 +74,40 @@ finish p new r q s same h =
               (Run lists) op (give Option-none-con s) (give hit s) ∙ a.1, a.2)
     ]
 
-compare : (xs : List ℕ) (old new : Parser) (i d n : ℕ) (r : Out) (v : Answer) → n + 1 ≡ d →
-    Compare xs old n (start i) new v → Passed (Post i r) r new new v → Parse xs old new i d r
-compare xs old new i d n r v depth loop post src s p budget bytes st pos bound =
+pub compare_all : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) →
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × (v : Answer) × Compare xs old n (start i) new v × Passed (Post i r) r new new v) →
+    Parse xs old new i d r
+compare_all xs old new i d r stop step src s p budget bytes st pos bound =
     let q : model.Sequence = record { items = empty; end = p } in
     let eq : start i ≡ project.parser-Sequence q = λ j. record { items = empty_eq j; end = pos j } in
     let run = λ (b : Count). attempt model.Sequence-coded lists (decide p) (repeat-statement src s b q) in
-    let z = with_depth lists view s p budget run r new (λ zero. absurd (grind only (zero, depth, bound)))
+    let z = with_depth lists view s p budget run r new
+        (λ zero. let a = stop (bound ∙ zero) in
+            (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (st u).tokens (pos u)))), a.1 ∙ st))
         (λ b left.
-          let call = loop src s b q bytes st (grind only (left, depth, bound)) eq in
+          let a = step (grind only (left, bound)) in
+          let call = a.3 src s b q bytes st (grind only (left, a.1, bound)) eq in
           chain model.Sequence-coded lists (decide p) project.parser-Sequence view new new r
-              (Post (count p) r) (repeat-statement src s b q) v call
-              (subst (λ j. Passed (Post j r) r new new v) pos post) (finish p new r)) in
+              (Post (count p) r) (repeat-statement src s b q) a.2 call
+              (subst (λ j. Passed (Post j r) r new new a.2) pos a.4) (finish p new r)) in
     (z.0, parse-statements-eq_def src s p budget ∙ z.1, z.2)
+
+compare : (xs : List ℕ) (old new : Parser) (i d n : ℕ) (r : Out) (v : Answer) → n + 1 ≡ d →
+    Compare xs old n (start i) new v → Passed (Post i r) r new new v → Parse xs old new i d r
+compare xs old new i d n r v depth loop post =
+    compare_all xs old new i d r (λ zero. absurd (grind only (zero, depth))) (λ _. (n, depth, v, loop, post))
 
 abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Keywords xs old new i d r = Lines old.tokens i → 66 ≤ d → Parse xs old new i d r ×
     (Basic old.tokens → Flat old.arena → Flat new.arena)
 
 mod _ (i : ℕ) (new : Parser) (r : Out) (v : Answer) where
-  abbrev ResultOf : Type 0
+  abbrev pub ResultOf : Type 0
   ResultOf = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e)) ⊎
       ((q : Seq) × (v ≡ Ok q) × Post i r q)
 
-  passed : ResultOf → Passed (Post i r) r new new v
+  pub passed : ResultOf → Passed (Post i r) r new new v
   passed (inl a) = subst (Passed (Post i r) r new new) (sym a.1) (a.2, refl)
   passed (inr a) = subst (Passed (Post i r) r new new) (sym a.1) a.2
 
