@@ -27,7 +27,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (l : Le
   refine Delivers.mono (Q := nodePost src s
     (nodeRun (specSource src) (q.depth.val + 1) l.rule ctx q.pos.val)) ?_
     (fun _ _ result => (post_level l).mpr result)
-  rw [run_level l q.depth.val on, Full.binaryLevelReply]
+  rw [run_level l q.depth.val on, Full.operatorReply]
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s child (.Node l.operand) (l.scope ctx) rfl mode rfl h)
   intro r t answer

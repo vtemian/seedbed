@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Parser.DriverBinaryLevel
 import Proofs.TypeScript.Parser.DriverBinaryPublish
-import Proofs.TypeScript.Parser.DriverChoice
+import Proofs.TypeScript.Parser.DriverBinaryFallback
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.binary
@@ -16,7 +16,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (bound : (specSource src).length - left.span.stop.val < fuel) :
     tail src t head left ⦃ next u => Delivers src (depth + 1) (nodePost src s
-      (Initial.prependReply first (Full.binaryRest (specSource src) ctx head.level.ops
+      (Initial.prependReply first (Full.operatorRest (specSource src) ctx depth (head.level.ops ctx)
         (nodeRun (specSource src) depth head.level.operand ctx) a left.span.stop.val fuel))) next u ⦄ := by
   induction fuel generalizing t left a first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
@@ -24,7 +24,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have progress : Full.ArrayProgress (specSource src)
         (nodeRun (specSource src) depth head.level.operand ctx) := operand_progress head.level
-    rw [Full.binaryRest_succ progress]
+    rw [Full.operatorRest_succ progress]
     unfold tail
     apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal t.mode)
     intro item hs
@@ -38,17 +38,22 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     | Ok x =>
       have scan : Initial.scan (specSource src) left.span.stop.val .normal ctx.mode =
           .ok (specToken x) := hs.symm
-      simp only [specScan, accepts_eq, Std.bind_ok,
+      have allowed : head.context.allow_in = ctx.flags.allowIn := by rw [hc]; rfl
+      simp only [specScan, allowed, accepts_eq _ _ ctx, Std.bind_ok,
         show specTokenKind x.kind = (specToken x).kind by rfl]
-      cases selected : head.level.ops.find? (fun op => (specToken x).kind == op.op.token) with
+      cases selected : (head.level.ops ctx).find? (fun op => (specToken x).kind == op.op.token) with
       | none =>
-        simp only [Option.isSome, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-        apply Delivers.done
-        refine ⟨ext, a, left.span.stop.val, first.append {}, rfl, ⟨left, rfl, rel⟩, ?_⟩
-        simp [Initial.Derivation.append, ht]
+        simp only [Option.isSome, Bool.false_eq_true, ↓reduceIte]
+        exact fallback_spec src s t head ctx left a first x depth h ih mode hc hd saved ext rel ht
       | some op =>
-        simp only [Option.isSome, ↓reduceIte, hc]
         have picked := List.find?_some selected
+        simp only [Option.isSome, ↓reduceIte, hc,
+          escaped_eq head.level x op.op (eq_of_beq picked), Std.bind_ok]
+        cases Full.operatorEscaped (rule.decode (.Node head.level.rule)) op.op (specToken x)
+        case true =>
+          simp only [↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+          exact Delivers.done ⟨ext, rfl⟩
+        simp only [Bool.false_eq_true, ↓reduceIte]
         step with record_operator_spec ctx op.op ext.2.1 h32 scan
           (eq_of_beq picked) as ⟨r, u, answer⟩
         obtain ⟨more, post⟩ := answer
