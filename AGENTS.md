@@ -1084,9 +1084,26 @@ Keep the direct comparisons with the complete Lean tree and the Rust tests
 that supply a final miss to exercise closing brackets and trailing commas.
 
 The primary expression reader tries a meta property before a constructor
-on `new`. Constructor lookahead leaves the dot for `new.target`. A valid
-constructor lead calls the pending member expression at the end of `new`.
+on `new`. Constructor lookahead leaves the dot for `new.target`. After a
+valid constructor lead, a missing member reports the end of `new`. A
+following `?.` reports its own start. Keep absent arguments distinct
+from an empty list in the arena and in the projected tree.
 Parentheses preserve their own tree node and enable `in` in the expression.
+
+Member expressions and left-hand sides share a loop over properties,
+bracketed indices, tagged templates, same-line non-null assertions and
+type argument probes. Only the left-hand side consumes calls and tries
+an optional chain. In `new C.x(yield).p`, the constructor owns the arguments
+and the outer left-hand side owns `.p`. The member loop reuses its depth
+for every suffix. A pending child rewinds the whole loop, including the head.
+
+An element access returns the inner expression with a separate cursor
+after `]`. A computed property name includes the brackets in its span.
+Both enable `in` in the expression. In a decorator, leave `[` for the
+enclosing production. A type argument list reads its opening angle with
+the type delimiter goal. In a type probe, each comma hole advances to the
+next item before calling the pending type argument rule. The expression
+site turns a lexical error into a miss and preserves depth exhaustion.
 
 Property lists and argument lists share one comma loop. A property list
 checks for `@` before every child, including the first. An argument list
