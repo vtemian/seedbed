@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.DriverIndexSignature
 import Proofs.TypeScript.Parser.DriverSignatureStart
 import Proofs.TypeScript.Parser.DriverAccessorStart
+import Proofs.TypeScript.Parser.DriverTypeAliasStart
 import Proofs.TypeScript.Parser.DriverTypeAliasBody
 import Proofs.TypeScript.Parser.DriverInitializer
 import Proofs.TypeScript.Parser.DriverAssignment
@@ -144,6 +145,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← array.elements s q
     ok (next, s)
   | .array_literal => array.literal src s q .Array
+  | .type_alias_declaration => type_alias.start src s q
   | .type_alias_body => type_alias_body.start src s q
   | .jsdoc_function_type => jsdoc.start src s q
   | .jsdoc_parameters => jsdoc.parameters src s q
@@ -397,6 +399,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | named_signature => exact named_signature.start_spec src s q ctx hm hc h h32 ih
   | parenthesized_type => exact type_group.start_spec src s q ctx hm hc h h32 ih
   | primary_type => exact type_primary.start_spec src s q ctx hm hc h h32 ih
+  | type_alias_declaration => exact type_alias.start_spec src s q ctx hm hc h h32 ih
   | type_alias_body => exact type_alias_body.start_spec src s q ctx hm hc h h32 ih
   | jsdoc_function_type => exact jsdoc.start_spec src s q ctx hm hc h h32 ih
   | jsdoc_parameters => exact jsdoc.parameters_spec src s q ctx hm hc h ih
