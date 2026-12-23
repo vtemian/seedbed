@@ -867,6 +867,61 @@ fn import_type_fields(
     ))
 }
 
+fn import_node_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    match node.kind {
+        full::Kind::ImportAttribute(key, value) => {
+            let key = node_by_id(src, state, key)?;
+            let value = node_by_id(src, state, value)?;
+            Ok((
+                "ImportAttribute",
+                format!(r#"["name",{key}],["value",{value}]"#),
+            ))
+        }
+        full::Kind::ImportAttributes(assertion, ref xs, multiline) => {
+            let token = crate::name(if assertion {
+                TokenKind::KwAssert
+            } else {
+                TokenKind::KwWith
+            });
+            let elements = items_json(src, state, xs)?;
+            let fields =
+                format!(r#"["token","{token}"],["elements",{elements}],["multiLine",{multiline}]"#);
+            Ok(("ImportAttributes", fields))
+        }
+        full::Kind::ImportType { .. } => Ok((
+            "ImportType",
+            import_type_fields(src, state, &node.kind, false)?,
+        )),
+        full::Kind::TypeOfImport(id) => {
+            let body = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+            Ok((
+                "ImportType",
+                import_type_fields(src, state, &body.kind, true)?,
+            ))
+        }
+        _ => Err(io::Error::other("expected an import type or attribute")),
+    }
+}
+
+fn type_list_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let (label, field, xs) = match kind {
+        full::Kind::TypeLiteral(xs) => ("TypeLiteral", "members", xs),
+        full::Kind::IntersectionType(xs) => ("IntersectionType", "types", xs),
+        full::Kind::UnionType(xs) => ("UnionType", "types", xs),
+        _ => return Err(io::Error::other("expected a list of types or members")),
+    };
+    let values = items_json(src, state, xs)?;
+    Ok((label, format!(r#"["{field}",{values}]"#)))
+}
+
 fn expression_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1173,24 +1228,10 @@ fn node_fields(
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
         full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
         full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
-        full::Kind::ImportAttribute(key, value) => {
-            let key = node_by_id(src, state, key)?;
-            let value = node_by_id(src, state, value)?;
-            ("ImportAttribute", format!(r#"["name",{key}],["value",{value}]"#))
-        }
-        full::Kind::ImportAttributes(assertion, ref xs, multiline) => {
-            let token = crate::name(if assertion { TokenKind::KwAssert } else { TokenKind::KwWith });
-            let elements = items_json(src, state, xs)?;
-            let fields = format!(r#"["token","{token}"],["elements",{elements}],["multiLine",{multiline}]"#);
-            ("ImportAttributes", fields)
-        }
-        full::Kind::ImportType { .. } => {
-            ("ImportType", import_type_fields(src, state, &node.kind, false)?)
-        }
-        full::Kind::TypeOfImport(id) => {
-            let body = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-            ("ImportType", import_type_fields(src, state, &body.kind, true)?)
-        }
+        full::Kind::ImportAttribute(..)
+        | full::Kind::ImportAttributes(..)
+        | full::Kind::ImportType { .. }
+        | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node)?,
         full::Kind::TypePredicate { modifier, subject, ty } => {
             let kw = optional_node(src, state, modifier)?;
             let name = node_by_id(src, state, subject)?;
@@ -1248,18 +1289,9 @@ fn node_fields(
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
         }
-        full::Kind::TypeLiteral(ref xs) => {
-            let members = items_json(src, state, xs)?;
-            ("TypeLiteral", format!(r#"["members",{members}]"#))
-        }
-        full::Kind::IntersectionType(ref xs) => {
-            let types = items_json(src, state, xs)?;
-            ("IntersectionType", format!(r#"["types",{types}]"#))
-        }
-        full::Kind::UnionType(ref xs) => {
-            let types = items_json(src, state, xs)?;
-            ("UnionType", format!(r#"["types",{types}]"#))
-        }
+        full::Kind::TypeLiteral(_)
+        | full::Kind::IntersectionType(_)
+        | full::Kind::UnionType(_) => type_list_fields(src, state, &node.kind)?,
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
         QualifiedName { left, right } => qualified_fields(src, state, left, right, node.span.stop)?,
