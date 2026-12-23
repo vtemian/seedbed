@@ -1150,6 +1150,17 @@ three keywords match does the reader add them to the trace.
 Direct error probes compare the kind and UTF-8 byte offset with Lean and
 check the specified parse diagnostic against the compiler.
 
+The `entity_name` reader folds qualified names from the left. In `A.B.<T>`
+the tree ends after `B` and the cursor advances past the second dot. This
+rule uses `full::Value::At` so both byte positions survive dispatch.
+
+Import and export specifiers try the type-only alias, value alias,
+type-only name and plain name in that order. In `type as X` the original
+name is `type`. In `type as as Y` the original name is `as` and the specifier is
+type-only. Each miss restores the live token prefix. The import reader
+checks the local binding after choosing a form. An export can use a
+quoted target where an import would report a syntax error.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
