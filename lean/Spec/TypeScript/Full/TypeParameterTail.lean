@@ -5,13 +5,21 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def finishTypeParameter (ctx : Context) (front : TypeParamLead) (expr : Option Node)
-    (stop d : Nat) (next : TokenKind) : Reply Node :=
-  if next = .equal then .fail (typePending d)
-  else .hit (Node.typeParam ctx front.modifiers front.ident (expr.map Sum.inr) none stop) stop {}
+def finishTypeParameter (ctx : Context) (front : TypeParamLead) (bound : Option (Sum Node Node))
+    (stop : Nat) (next : Token) (read : Nat → Reply Node) : Reply Node :=
+  if next.kind = .equal then
+    typeParamTyped "default" stop next (read next.span.stop) (fun fallback last =>
+      .hit (Node.typeParam ctx front.modifiers front.ident bound (some fallback) last) last {})
+  else .hit (Node.typeParam ctx front.modifiers front.ident bound none stop) stop {}
 
-def typeParamOperand (src : Source) (ctx : Context) (front : TypeParamLead) (pos d : Nat)
-    (keyword first : Token) (child : Reply Node) : Reply Node :=
+def typeParamAfterBound (src : Source) (ctx : Context) (front : TypeParamLead)
+    (read : Nat → Reply Node) (bound : Option (Sum Node Node)) (stop : Nat) : Reply Node :=
+  match scan src stop .normal ctx.mode with
+  | .error e => .fail (.lexical e)
+  | .ok next => finishTypeParameter ctx front bound stop next read
+
+def typeParamOperand (src : Source) (ctx : Context) (front : TypeParamLead) (pos : Nat)
+    (keyword first : Token) (read : Nat → Reply Node) (child : Reply Node) : Reply Node :=
   match child with
   | .fail .miss => .fail (.syntaxError (if first.kind == .eof then keyword.span.stop else first.span.start))
   | .fail why => .fail why
@@ -21,41 +29,61 @@ def typeParamOperand (src : Source) (ctx : Context) (front : TypeParamLead) (pos
     | .ok next =>
       if next.kind = .power ∧ allowsPower ctx.mode first.kind = false
       then .fail (.syntaxError first.span.start)
-      else prependReply ⟨keyword :: tr.tokens, ⟨.type_parameter, "expression", pos, stop⟩ :: tr.marks⟩
-        (finishTypeParameter ctx front (some n) stop d next.kind)
+      else prependReply (typeParamTrace "expression" pos keyword stop tr)
+        (finishTypeParameter ctx front (some (.inr n)) stop next read)
 
-def typeParamConstraint (src : Source) (ctx : Context) (front : TypeParamLead) (pos d : Nat)
-    (keyword : Token) (unary : Nat → Reply Node) : Reply Node :=
+def typeParamConstraint (src : Source) (ctx : Context) (front : TypeParamLead) (pos : Nat)
+    (keyword : Token) (call : Call Value) : Reply Node :=
   if !ctx.flags.typeProbe && (keyword.flags.fixed || keyword.flags.braced) then
     .fail (.syntaxError keyword.span.start)
   else
     match constraintRoute src ctx keyword.span.stop with
     | .error e => .fail (.lexical e)
-    | .ok none => .fail (typePending d)
+    | .ok none =>
+      typeParamTyped "constrained" pos keyword (call .type ctx keyword.span.stop)
+        (fun n => typeParamAfterBound src ctx front (call .type ctx) (some (.inl n)))
     | .ok (some first) =>
-      typeParamOperand src ctx front pos d keyword first (unary keyword.span.stop)
+      typeParamOperand src ctx front pos keyword first (call .type ctx)
+        (call .unary_expression ctx keyword.span.stop)
 
-def typeParamBound (src : Source) (ctx : Context) (front : TypeParamLead) (pos d : Nat)
-    (unary : Nat → Reply Node) : Reply Node :=
+def typeParamBound (src : Source) (ctx : Context) (front : TypeParamLead) (pos : Nat)
+    (call : Call Value) : Reply Node :=
   match scan src pos .normal ctx.mode with
   | .error e => .fail (.lexical e)
   | .ok keyword =>
-    if keyword.kind = .kwExtends then typeParamConstraint src ctx front pos d keyword unary
-    else finishTypeParameter ctx front none pos d keyword.kind
+    if keyword.kind = .kwExtends then typeParamConstraint src ctx front pos keyword call
+    else finishTypeParameter ctx front none pos keyword (call .type ctx)
 
-theorem typeParamTail_eq {src : Source} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
-    (front : TypeParamLead) (off : extra .type = false) :
-    typeParamTail src ctx (run (incremental extra) src d) front pos =
-      typeParamBound src ctx front pos d (run (incremental extra) src d .unary_expression ctx) := by
-  simp only [typeParamTail, eval_opt_typeBound off, eval_opt_parameterDefault off,
+variable {src : Source} {ctx : Context} {pos : Nat} {call : Call Value}
+
+private theorem default_tail (front : TypeParamLead) (read : Nat → Reply Node)
+    (bound : Option (Sum Node Node)) (p : Nat) :
+    bindReply (parameterDefaultReply src ctx p read) (fun fallback stop =>
+      .hit (Node.typeParam ctx front.modifiers front.ident bound fallback stop) stop {}) =
+      typeParamAfterBound src ctx front read bound p := by
+  rw [parameterDefaultReply, typeParamAfterBound]
+  cases scan src p .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    by_cases eq : t.kind = .equal
+    · simp only [finishTypeParameter, ite_eq_left eq, bind_typeParamToken]
+    · simp only [finishTypeParameter, ite_eq_right eq]; rfl
+
+private theorem hit_tail {α : Type} (x : α) (p : Nat) (tr : Derivation)
+    (next : α → Nat → Reply Node) :
+    bindReply (.hit x p tr) next = prependReply tr (next x p) := by
+  cases h : next x p <;> simp [bindReply, h, prependReply]
+
+theorem typeParamTail_eq (front : TypeParamLead) :
+    typeParamTail src ctx call front pos = typeParamBound src ctx front pos call := by
+  simp only [typeParamTail, eval_opt_typeBound, eval_opt_parameterDefault, default_tail,
     typeBoundReply, typeParamBound]
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok keyword =>
     by_cases hk : keyword.kind = .kwExtends
     case neg =>
-      simp only [ite_eq_right hk, bindReply, parameterDefaultReply, hs, finishTypeParameter]
-      by_cases eq : keyword.kind = .equal <;> simp only [eq, ↓reduceIte] <;> rfl
+      simp only [ite_eq_right hk, bindReply_pure, typeParamAfterBound, hs]
     simp only [ite_eq_left hk, typeParamConstraint]
     split
     · rfl
@@ -63,9 +91,9 @@ theorem typeParamTail_eq {src : Source} {ctx : Context} {pos d : Nat} {extra : R
     | error => rfl
     | ok selected =>
       cases selected with
-      | none => rfl
+      | none => simp only [bind_typeParamToken]
       | some first =>
-        cases run (incremental extra) src d .unary_expression ctx keyword.span.stop with
+        cases call .unary_expression ctx keyword.span.stop with
         | fail why => cases why <;> rfl
         | hit n stop tr =>
           simp only [typeParamOperand, expressionBoundFinish, constraintOperand]
@@ -74,7 +102,6 @@ theorem typeParamTail_eq {src : Source} {ctx : Context} {pos d : Nat} {extra : R
           | ok t =>
             by_cases hp : t.kind = .power ∧ allowsPower ctx.mode first.kind = false
             · simp only [ite_eq_left hp]; rfl
-            simp only [ite_eq_right hp, bindReply, parameterDefaultReply, next, finishTypeParameter]
-            by_cases eq : t.kind = .equal <;> simp only [eq, ↓reduceIte] <;> rfl
+            simp only [ite_eq_right hp, hit_tail, typeParamAfterBound, next, typeParamTrace]
 
 end Spec.TypeScript.Full
