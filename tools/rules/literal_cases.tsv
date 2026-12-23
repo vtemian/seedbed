@@ -1,0 +1,448 @@
+''	str:
+""	str:
+''''''	str:
+""""""	str:
+'a'	str:a
+"a"	str:a
+'''a'''	str:a
+"""a"""	str:a
+'it"s'	str:it"s
+"it's"	str:it's
+'''a'b''c'''	str:a'b''c
+"""a"b""c"""	str:a"b""c
+''''a'''	str:'a
+'é'	str:é
+'日本𝒳'	str:日本𝒳
+'a b%09c'	str:a b%09c
+'%0c'	str:%0c
+'{}'	str:{}
+'{{}}'	str:{{}}
+'%25'	str:%25
+'#'	str:#
+r'a\nb'	str:a\nb
+r"""x\\y"""	str:x\\y
+R'a\nb'	str:a\nb
+R"""x\\y"""	str:x\\y
+u'a\nb'	str:a%0ab
+u"""x\\y"""	str:x\y
+U'a\nb'	str:a%0ab
+U"""x\\y"""	str:x\y
+b'a\n\x41\101'	bytes:610a4141
+b"""x\\'y"""	bytes:785c2779
+B'a\n\x41\101'	bytes:610a4141
+B"""x\\'y"""	bytes:785c2779
+rb'a\n\x41\101'	bytes:615c6e5c7834315c313031
+rb"""x\\'y"""	bytes:785c5c2779
+Rb'a\n\x41\101'	bytes:615c6e5c7834315c313031
+Rb"""x\\'y"""	bytes:785c5c2779
+bR'a\n\x41\101'	bytes:615c6e5c7834315c313031
+bR"""x\\'y"""	bytes:785c5c2779
+BR'a\n\x41\101'	bytes:615c6e5c7834315c313031
+BR"""x\\'y"""	bytes:785c5c2779
+br'a\n\x41\101'	bytes:615c6e5c7834315c313031
+br"""x\\'y"""	bytes:785c5c2779
+rB'a\n\x41\101'	bytes:615c6e5c7834315c313031
+rB"""x\\'y"""	bytes:785c5c2779
+'x\ay'	str:x%07y
+b'x\ay'	bytes:780779
+'x\by'	str:x%08y
+b'x\by'	bytes:780879
+'x\fy'	str:x%0cy
+b'x\fy'	bytes:780c79
+'x\ny'	str:x%0ay
+b'x\ny'	bytes:780a79
+'x\ry'	str:x%0dy
+b'x\ry'	bytes:780d79
+'x\ty'	str:x%09y
+b'x\ty'	bytes:780979
+'x\vy'	str:x%0by
+b'x\vy'	bytes:780b79
+'x\\y'	str:x\y
+b'x\\y'	bytes:785c79
+'x\'y'	str:x'y
+b'x\'y'	bytes:782779
+'x\"y'	str:x"y
+b'x\"y'	bytes:782279
+'x\cy'	str:x\cy
+'x\dy'	str:x\dy
+'x\ey'	str:x\ey
+'x\gy'	str:x\gy
+'x\hy'	str:x\hy
+'x\iy'	str:x\iy
+'x\jy'	str:x\jy
+'x\ky'	str:x\ky
+'x\ly'	str:x\ly
+'x\my'	str:x\my
+'x\oy'	str:x\oy
+'x\py'	str:x\py
+'x\qy'	str:x\qy
+'x\sy'	str:x\sy
+'x\wy'	str:x\wy
+'x\yy'	str:x\yy
+'x\zy'	str:x\zy
+'x\Ay'	str:x\Ay
+'x\By'	str:x\By
+'x\Cy'	str:x\Cy
+'x\Dy'	str:x\Dy
+'x\Ey'	str:x\Ey
+'x\Fy'	str:x\Fy
+'x\Gy'	str:x\Gy
+'x\Hy'	str:x\Hy
+'x\Xy'	str:x\Xy
+'x\8y'	str:x\8y
+'x\9y'	str:x\9y
+'x\ y'	str:x\ y
+'x\.y'	str:x\.y
+'x\-y'	str:x\-y
+'x\{y'	str:x\{y
+'x\}y'	str:x\}y
+'x\(y'	str:x\(y
+'x\%25y'	str:x\%25y
+b'x\dy'	bytes:785c6479
+b'x\Ny'	bytes:785c4e79
+b'x\uy'	bytes:785c7579
+b'x\Uy'	bytes:785c5579
+b'x\8y'	bytes:785c3879
+b'x\9y'	bytes:785c3979
+b'x\ y'	bytes:785c2079
+b'x\{y'	bytes:785c7b79
+'\é'	str:\é
+'\𝒳z'	str:\𝒳z
+'\0'	str:%00
+b'\0'	bytes:00
+'\7'	str:%07
+b'\7'	bytes:07
+'\8'	str:\8
+b'\8'	bytes:5c38
+'\00'	str:%00
+b'\00'	bytes:00
+'\07'	str:%07
+b'\07'	bytes:07
+'\08'	str:%008
+b'\08'	bytes:0038
+'\18'	str:%018
+b'\18'	bytes:0138
+'\78'	str:%078
+b'\78'	bytes:0738
+'\000'	str:%00
+b'\000'	bytes:00
+'\001'	str:%01
+b'\001'	bytes:01
+'\101'	str:A
+b'\101'	bytes:41
+'\377'	str:ÿ
+b'\377'	bytes:ff
+'\400'	str:Ā
+b'\400'	bytes:00
+'\777'	str:ǿ
+b'\777'	bytes:ff
+'\0000'	str:%000
+b'\0000'	bytes:0030
+'\1012'	str:A2
+b'\1012'	bytes:4132
+'\779'	str:?9
+b'\779'	bytes:3f39
+'\x00'	str:%00
+b'\x00'	bytes:00
+'\x41'	str:A
+b'\x41'	bytes:41
+'\x7f'	str:%7f
+b'\x7f'	bytes:7f
+'\x80'	str:%c2%80
+b'\x80'	bytes:80
+'\xff'	str:ÿ
+b'\xff'	bytes:ff
+'\xFF'	str:ÿ
+b'\xFF'	bytes:ff
+'\xaB'	str:«
+b'\xaB'	bytes:ab
+'\x4142'	str:A42
+b'\x4142'	bytes:413432
+'\x0a1'	str:%0a1
+b'\x0a1'	bytes:0a31
+'\u0000'	str:%00
+'\u0041'	str:A
+'\u00e9'	str:é
+'\u20AC'	str:€
+'\uffff'	str:%ef%bf%bf
+'\ufffC'	str:￼
+'\uD7FF'	str:%ed%9f%bf
+'\ue000'	str:%ee%80%80
+'\u00411'	str:A1
+'\U00000041'	str:A
+'\U0001F600'	str:😀
+'\U0010ffff'	str:%f4%8f%bf%bf
+'\U0000FFFF'	str:%ef%bf%bf
+'\U0001f6001'	str:😀1
+'\ud800'	str:\ud800
+'\uDFFF'	str:\udfff
+'\U0000d800'	str:\ud800
+'\ud83d\ude00'	str:\ud83d\ude00
+'a\udc80b'	str:a\udc80b
+r'\ud800'	str:\ud800
+b'\ud800'	bytes:5c7564383030
+'\N{DIGIT ONE}'	str:\N{DIGIT ONE}
+'a\N{EM DASH}b'	str:a\N{EM DASH}b
+'\N{LATIN SMALL LETTER E WITH ACUTE}\x41'	str:\N{LATIN SMALL LETTER E WITH ACUTE}A
+r'\N{x}'	str:\N{x}
+b'\N{x}'	bytes:5c4e7b787d
+'\\N{x}'	str:\N{x}
+f'\N{DIGIT ONE}'	str:\N{DIGIT ONE}
+f'\N{DIGIT ONE}{x}{{'	str:\N{DIGIT ONE}	str:{
+f'{x:\N{DIGIT ONE}a}'	str:\N{DIGIT ONE}a
+t'{x:\N{DIGIT ONE}a}'	str:\N{DIGIT ONE}a
+rf'\N{x}'	str:\N
+f'a\N{EM DASH}}}b'	str:a\N{EM DASH}}b
+'a\%0ab'	str:ab
+'a\%0d%0ab'	str:ab
+'a\%0db'	str:ab
+'\%0a'	str:
+b'a\%0ab'	bytes:6162
+b'a\%0d%0ab'	bytes:6162
+r'a\%0ab'	str:a\%0ab
+r'a\%0d%0ab'	str:a\%0ab
+r'a\%0db'	str:a\%0ab
+'\\\%0ax'	str:\x
+'a\n\%0a\tb'	str:a%0a%09b
+'''a%0ab'''	str:a%0ab
+'''a%0d%0ab'''	str:a%0ab
+'''a%0db'''	str:a%0ab
+'''%0d%0d%0a%0a'''	str:%0a%0a%0a
+'''a\%0d%0a  b'''	str:a  b
+b'''a%0ab'''	bytes:610a62
+b'''a%0d%0ab'''	bytes:610a62
+b'''a%0db'''	bytes:610a62
+b'''%0d%0d%0a%0a'''	bytes:0a0a0a
+b'''a\%0d%0a  b'''	bytes:61202062
+r'''a%0ab'''	str:a%0ab
+r'''a%0d%0ab'''	str:a%0ab
+r'''a%0db'''	str:a%0ab
+r'''%0d%0d%0a%0a'''	str:%0a%0a%0a
+r'''a\%0d%0a  b'''	str:a\%0a  b
+rb'''a%0ab'''	bytes:610a62
+rb'''a%0d%0ab'''	bytes:610a62
+rb'''a%0db'''	bytes:610a62
+rb'''%0d%0d%0a%0a'''	bytes:0a0a0a
+rb'''a\%0d%0a  b'''	bytes:615c0a202062
+f'''a%0ab'''	str:a%0ab
+f'''a%0d%0ab'''	str:a%0ab
+f'''a%0db'''	str:a%0ab
+f'''%0d%0d%0a%0a'''	str:%0a%0a%0a
+f'''a\%0d%0a  b'''	str:a  b
+r'\''	str:\'
+r'\\'	str:\\
+r'a\'b'	str:a\'b
+r'''\'''a'''	str:\'''a
+rb'\"'	bytes:5c22
+'\\'	str:\
+'\\n'	str:\n
+'\'\''	str:''
+'a' 'b'	str:ab
+'a'"b"	str:ab
+'a'   r'\n'	str:a\n
+r'\n' '\n'	str:\n%0a
+u'a' 'b'	str:ab
+b'a' b'\x00'	bytes:6100
+rb'\n' b'\n'	bytes:5c6e0a
+'''a''' 'b'	str:ab
+'a' '' 'b'	str:ab
+'' ''	str:
+('a'%0a 'b')	str:ab
+('a' # c 'x'%0a 'b')	str:ab
+('a'%0a%0a # 'y'%0a 'b' 'c')	str:abc
+'a' \%0a 'b'	str:ab
+('a' \%0d%0a 'b')	str:ab
+'\x4a' '1'	str:J1
+'\1' '1'	str:%011
+b'\1' b'1'	bytes:0131
+'\ud83d' '\ude00'	str:\ud83d\ude00
+f''
+f'a'	str:a
+f'{x}'
+f'a{x}b'	str:a	str:b
+f'{{'	str:{
+f'}}'	str:}
+f'{{}}'	str:{}
+f'{{{x}}}'	str:{	str:}
+f'{{{{'	str:{{
+f'a{{b}}c'	str:a{b}c
+rf'{{\n}}'	str:{\n}
+fr'\{{'	str:\{
+f'\{{a'	str:\{a
+f'\}}a'	str:\}a
+f'\{x}'	str:\
+f'\\{x}\n'	str:\	str:%0a
+f'\x41{x}\101'	str:A	str:A
+F'a' 'b'	str:ab
+'a' f'b'	str:ab
+'a' f'{x}' 'b'	str:a	str:b
+'a' f'b{x}c' 'd'	str:ab	str:cd
+'{{' f'{{'	str:{{{
+f'{{' '{{'	str:{{{
+r'\n' f'\n'	str:\n%0a
+rf'\n' '\n'	str:\n%0a
+f'\n' rf'\n' r'\n'	str:%0a\n\n
+f'a' f'b{x}' f'' 'c' f'd'	str:ab	str:cd
+f'{x}' '' f'{y}'
+'' f'{x}'
+('a' # c%0a f'b{x}' # d%0a '''e%0d%0af''')	str:ab	str:e%0af
+f'a\%0ab'	str:ab
+f'\%0a{x}'
+f'a{{\%0a{x}'	str:a{
+f'\%0a'
+(f'a' u'b')	str:ab
+f'{x!r}'
+f'{x:a}'	str:a
+f'{x:>{w}}'	str:>
+f'{x:>{w}.{p}f}'	str:>	str:.	str:f
+f'{x:\n}'	str:%0a
+f'{x:{y}{{b}'	str:{b
+f'{x:\x41{y}}'	str:A
+rf'{x:\x41{y}}'	str:\x41
+f'''{x:a%0d%0a}'''	str:a%0a
+f'{x:%25H:%25M}'	str:%25H:%25M
+f"{x['a']}"	str:a
+f"{'a'}"	str:a
+f"{'a' 'b'}"	str:ab
+f"{ 'a' }"	str:a
+f"{'a' f'b'}"	str:ab
+f"{'a' f'b{y}c'}d"	str:ab	str:c	str:d
+f"{ {'a': 'b'} }"	str:a	str:b
+f"{ {'a'} }"	str:a
+f'{f'{'a'}b'}c'	str:a	str:b	str:c
+f'{rf'\n'}\n'	str:\n	str:%0a
+rf'{f'\n'}\n'	str:%0a	str:\n
+f'{x=}'	str:x=
+f'{x = }'	str:x = 
+f'{ x= }'	str: x= 
+f'a{x=}b'	str:ax=	str:b
+f'{{{x=}'	str:{x=
+'a' f'b{x=}' 'c'	str:abx=	str:c
+f'{x=!r}'	str:x=
+f'{x = !s:>3}'	str:x = 	str:>3
+f'{x=:a}'	str:x=	str:a
+f"{'a'=}"	str:'a'=	str:a
+f"{'\x41' = }"	str:'\x41' = 	str:A
+f"{'a' 'b'=}"	str:'a' 'b'=	str:ab
+f"{'a' f'b{x=}'}"	str:abx=
+f"{'a' f'b{x=}'=}"	str:'a' f'b{x=}'=	str:abx=
+f"{f'b{x=}'=}"	str:f'b{x=}'=	str:bx=
+f"{x['=']=}"	str:x['=']=	str:=
+f"{x == y}"
+f"{'a' == y}"	str:a
+f"{'a' == y=}"	str:'a' == y=	str:a
+f"{(lambda a='b': a)=}"	str:(lambda a='b': a)=	str:b
+f"{'a' if b == 'c' else f(d='e')}"	str:c	str:a	str:e
+f"{'a'.b(c='d')}"	str:a	str:d
+f'''{x%0d%0a=%0d}'''	str:x%0a=%0a
+f'''{x # c%0a = }'''	str:x %0a = 
+f'''{'#a' # c%0a = }'''	str:'#a' %0a = 	str:#a
+f'''{f'#{y}' # c%0a=}'''	str:f'#{y}' %0a=	str:#
+f'''{x= # c%0a}'''	str:x= %0a
+f'{y:{x=}}'	str:x=
+f'{y:a{x=}b}'	str:ax=	str:b
+f'{x=}{y=}'	str:x=	str:y=
+f"{ {'a': 1}['a'] = }"	str: {'a': 1}['a'] = 	str:a	int:1	str:a
+rf'\n{x=}\n'	str:\nx=	str:\n
+f'{x[1:2]=:{w}}'	str:x[1:2]=	int:1	int:2
+f'{x!r:^{w=}}'	str:^w=
+t''
+t'a'	str:a
+t'a{x}b'	str:a	str:b
+t'{{{x}}}'	str:{	str:}
+rt'\n{x}'	str:\n
+t'\n{x}'	str:%0a
+t'{x = }'	str:x = 
+t'a{x=}' t'b'	str:ax=	str:b
+t'a' t'b{x}' rt'\n'	str:ab	str:\n
+t'{x:a{y}}'	str:a
+t'{'a'}'	str:a
+t'''a%0d%0a{x}'''	str:a%0a
+t'{'\x41'=!r:b}'	str:'\x41'=	str:A	str:b
+0	int:0
+00	int:0
+0_0	int:0
+1	int:1
+7	int:7
+10	int:a
+255	int:ff
+256	int:100
+1_000	int:3e8
+1_0_0	int:64
+4294967295	int:ffffffff
+4294967296	int:100000000
+18446744073709551615	int:ffffffffffffffff
+18446744073709551616	int:10000000000000000
+340282366920938463463374607431768211456	int:100000000000000000000000000000000
+123456789012345678901234567890	int:18ee90ff6c373e0ee4e3f0ad2
+10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000	int:1249ad2594c37ceb0b2784c4ce0bf38ace408e211a7caab24308a82e8f10000000000000000000000000
+99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999	int:14e718d7d7625a2d96851f15802cac3b68141ee99b444273068ec13df249391fddba60c684d4546089e87de89b43a6bcd3f16938288753cb9b2e0ffffffffffffffffffffffffffffffffffffffffffffffffff
+0x0	int:0
+0x1f	int:1f
+0X1F	int:1f
+0xdead_BEEF	int:deadbeef
+0x_ff	int:ff
+0xffffffffffffffff	int:ffffffffffffffff
+0x10000000000000000	int:10000000000000000
+0xfffffffffffffffffffffffffffffffffffffffff	int:fffffffffffffffffffffffffffffffffffffffff
+0x000000000000000000001	int:1
+0o0	int:0
+0o17	int:f
+0O7_7	int:3f
+0o_1	int:1
+0o1777777777777777777777	int:ffffffffffffffff
+0o7777777777777777777777777777	int:fffffffffffffffffffff
+0b0	int:0
+0b101	int:5
+0B1_0	int:2
+0b_1	int:1
+0b11111111111111111111111111111111111111111111111111111111111111111	int:1ffffffffffffffff
+0b10000000000000000000000000000000000000000000000000000000000000000	int:10000000000000000
+0.0	float:0000000000000000
+1.0	float:3ff0000000000000
+1.	float:3ff0000000000000
+1.e5	float:40f86a0000000000
+.5	float:3fe0000000000000
+0.1	float:3fb999999999999a
+3.14	float:40091eb851eb851f
+1e10	float:4202a05f20000000
+1E10	float:4202a05f20000000
+1e+10	float:4202a05f20000000
+1e-10	float:3ddb7cdfd9d7bdbb
+1_0.0_1e1_0	float:42374e6cc9000000
+1e999	float:7ff0000000000000
+1e-999	float:0000000000000000
+5e-324	float:0000000000000001
+2.5e-324	float:0000000000000001
+1.7976931348623157e308	float:7fefffffffffffff
+1.7976931348623159e308	float:7ff0000000000000
+0.30000000000000004	float:3fd3333333333334
+9007199254740993.0	float:4340000000000000
+012.5	float:4029000000000000
+00e1	float:0000000000000000
+09.0	float:4022000000000000
+123456789012345678901234567890.0	float:45f8ee90ff6c373e
+1.0000000000000002	float:3ff0000000000001
+2.2250738585072014e-308	float:0010000000000000
+0.1000000000000000055511151231257827021181583404541015625	float:3fb999999999999a
+0j	imaginary:0000000000000000
+1j	imaginary:3ff0000000000000
+1J	imaginary:3ff0000000000000
+1.5j	imaginary:3ff8000000000000
+1e3J	imaginary:408f400000000000
+.5j	imaginary:3fe0000000000000
+1.j	imaginary:3ff0000000000000
+012j	imaginary:4028000000000000
+1_0j	imaginary:4024000000000000
+1e999j	imaginary:7ff0000000000000
+0777j	imaginary:4088480000000000
+True	bool:true
+False	bool:false
+None	none
+...	ellipsis
+-1	int:1
+1+2j	int:1	imaginary:4000000000000000
+-0.0	float:0000000000000000
+[1, 'a', b'b', None]	int:1	str:a	bytes:62	none
+{'a': 1, True: 2.5}	str:a	bool:true	int:1	float:4004000000000000
+f(1, x='a')	int:1	str:a
