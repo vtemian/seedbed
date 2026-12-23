@@ -55,17 +55,14 @@ private theorem eval_binaryTail (operand : Body r Node) (x : Infix r)
       binaryStep src ctx [x] (fun p => eval src call ctx p operand) pos := by
   have ⟨ha, hn⟩ := Bool.and_eq_true_iff.mp active
   have hk : x.op ≠ .kwIn ∧ x.op ≠ .kwInstanceof := of_decide_eq_true hn
-  have plain (t : Token) : x.op.escaped t = false := by
-    have a : (x.op == .kwIn) = false := by simpa using hk.1
-    have b : (x.op == .kwInstanceof) = false := by simpa using hk.2
-    simp [BinaryOp.escaped, a, b]
-  simp only [Infix.tail, ite_eq_right hk.1]
-  rw [eval_tag, ite_eq_left ha, eval_mapWithContext, eval, eval, tok, eval, binaryStep]
+  have plain : ¬ (x.op = .kwIn ∨ x.op = .kwInstanceof) := fun h => h.elim hk.1 hk.2
+  simp only [Infix.tail, ite_eq_right plain, ite_eq_right hk.1]
+  rw [eval_tag, ite_eq_left ha, eval_mapWithContext, eval, tok, eval, binaryStep]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
     by_cases h : t.kind = x.op.token
-    · simp [h, x.op.token_ne_eof, plain, eval_cut, binaryRight]
+    · simp [h, x.op.token_ne_eof, eval_cut, binaryRight]
       cases cutReply t.span.stop (eval src call ctx t.span.stop operand) <;> rfl
     · have unselected : (t.kind == x.op.token) = false := by simpa using h
       simp [h, unselected, markReply]

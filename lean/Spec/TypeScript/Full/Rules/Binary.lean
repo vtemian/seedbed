@@ -17,10 +17,11 @@ def Infix.tail {r} (entry : Infix r) (operand : Body r Node) : Body r (Node → 
   let allowed := if entry.op = .kwIn then
       .guard (fun ctx _ => ctx.flags.allowIn) operator
     else operator
+  let checked := if entry.op = .kwIn ∨ entry.op = .kwInstanceof then
+      .validate (fun _ t => if entry.op.escaped t then some t.span.start else none) allowed
+    else allowed
   .tag entry.label (.mapWithContext (fun ctx (t, right) left =>
-    Node.binary ctx left entry.op t.span right)
-    (.seq (.validate (fun _ t => if entry.op.escaped t then some t.span.start else none) allowed)
-      (.cut operand)))
+    Node.binary ctx left entry.op t.span right) (.seq checked (.cut operand)))
 
 def binaryTails {r} (operand : Body r Node)
     (first : Infix r) (rest : List (Infix r) := []) : Body r (Node → Node) :=

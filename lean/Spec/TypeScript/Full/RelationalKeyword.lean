@@ -46,12 +46,14 @@ private theorem eval_allowed (op : BinaryOp) (hs : scan src pos .normal ctx.mode
       simp [tok, eval, hs, keyword, h, BinaryOp.token_ne_eof]
 
 private theorem eval_keywordTail (op : Infix .relational) (on : enabled .relational op.label ctx = true)
+    (word : op.op = .kwIn ∨ op.op = .kwInstanceof)
     (hs : scan src pos .normal ctx.mode = .ok t) :
     eval src call ctx pos (op.tail (.ref .shift)) =
       if t.kind = op.op.token ∧ (op.op = .kwIn → ctx.flags.allowIn = true) then
         comparisonResult ctx pos op t (call .shift ctx t.span.stop)
       else .fail .miss := by
-  rw [Infix.tail, eval_tag, ite_eq_left on, eval_mapWithContext, eval, eval, eval_allowed op.op hs]
+  simp only [Infix.tail, ite_eq_left word]
+  rw [eval_tag, ite_eq_left on, eval_mapWithContext, eval, eval, eval_allowed op.op hs]
   by_cases h : t.kind = op.op.token ∧ (op.op = .kwIn → ctx.flags.allowIn = true)
   case neg => simp only [ite_eq_right h]; rfl
   simp only [ite_eq_left h, comparisonResult]
@@ -68,8 +70,8 @@ theorem eval_relationalKeywords (hs : scan src pos .normal ctx.mode = .ok t) :
       match (relationalKeywords ctx.flags.allowIn).find? (fun x => t.kind == x.op.token) with
       | none => .fail .miss
       | some op => comparisonResult ctx pos op t (call .shift ctx t.span.stop) := by
-  rw [eval_keywordTail (ctx := ctx) relationalInstanceof rfl hs,
-    eval_keywordTail (ctx := ctx) relationalIn rfl hs]
+  rw [eval_keywordTail (ctx := ctx) relationalInstanceof rfl (.inr rfl) hs,
+    eval_keywordTail (ctx := ctx) relationalIn rfl (.inl rfl) hs]
   have first : (relationalInstanceof.op = .kwIn → ctx.flags.allowIn = true) ↔ True := by
     simp [show relationalInstanceof.op ≠ .kwIn by decide]
   have last : (relationalIn.op = .kwIn → ctx.flags.allowIn = true) ↔ ctx.flags.allowIn = true := by
