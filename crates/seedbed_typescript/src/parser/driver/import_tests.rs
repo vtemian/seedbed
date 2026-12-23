@@ -13,6 +13,7 @@ fn request(depth: usize, probe: bool) -> Request {
     }
 }
 
+const BODY: Rule = Rule::Node(NodeRule::ImportTypeBody);
 const OPTIONS: Rule = Rule::Node(NodeRule::ImportTypeAttributes);
 const ATTRS: Rule = Rule::Node(NodeRule::ImportAttributes);
 const ENTRY: Rule = Rule::Node(NodeRule::AttributeEntry);
@@ -58,8 +59,34 @@ fn a_probe_can_synthesize_closing_braces_without_recording_them() {
     assert_eq!(s.log.checkpoint(), 5);
 }
 #[test]
+fn type_arguments_need_no_line_break_and_distinguish_empty_from_absent() {
+    for (text, stop, present) in [
+        ("import('m')<>", 13, true),
+        ("import('m').F\n<T>", 13, false),
+        ("import('m').F.<number>", 22, true),
+    ] {
+        let mut s = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(n)) =
+            probe_incremental(text.as_bytes(), &mut s, request(64, false), BODY)
+        else {
+            panic!("expected {text}")
+        };
+        assert_eq!(n.span.stop, stop);
+        let Kind::ImportType { ref arguments, .. } = s.node(n.id).unwrap().kind else {
+            panic!("expected an import")
+        };
+        assert_eq!(arguments.is_some(), present);
+        if let Some(items) = arguments {
+            assert_eq!(items.values.len(), usize::from(text.contains("number")));
+        }
+    }
+}
+
+#[test]
 fn committed_errors_preserve_the_diagnostic_byte() {
     for (text, rule, expected) in [
+        ("import x", BODY, 7),
+        ("import('m').F<number", BODY, 20),
         (", { other: {} }", OPTIONS, 4),
         ("with {}", ATTRS, 5),
         ("key:   ", ENTRY, 4),
