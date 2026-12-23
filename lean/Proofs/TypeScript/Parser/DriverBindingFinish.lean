@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.binding_element
 open Spec.TypeScript
 
 variable {src : Slice U8} {s t u : full.Parser} {depth pos next : Nat} {ctx : Initial.Context}
-  {dots : Option Full.Node} {name : Full.Node} {r : Reply} {first : Initial.Derivation}
+  {dots : Option Full.Node} {binding : Full.Node} {r : Reply} {first : Initial.Derivation}
 
 abbrev result (src : Slice U8) (s : full.Parser) (a : Initial.Reply Full.Node) : Post :=
   fun reply out => dispatch.StagePost (dispatch.ElementValue (specSource src)) s reply out a
@@ -18,10 +18,10 @@ private theorem publish_item {i : Option full.Parsed} {init : Option Full.Node}
     {head : Head} {a : Initial.Reply Full.Node} {tr : Initial.Derivation}
     (h32 : U32.max < Usize.max) (ext : full.Extends s u) (hc : head.context = full.project ctx)
     (hd : OptionalNode (specSource src) u head.dots dots)
-    (hn : full.NodeRel (specSource src) u head.«name» name next)
+    (hn : full.NodeRel (specSource src) u head.«name» binding next)
     (hi : OptionalNode (specSource src) u i init)
-    (lo : (dots.getD name).span.start ≤ (init.getD name).span.stop)
-    (hit : a = .hit (Full.Node.binding ctx dots none name init) (init.getD name).span.stop tr)
+    (lo : (dots.getD binding).span.start ≤ (init.getD binding).span.stop)
+    (hit : a = .hit (Full.Node.binding ctx dots none binding init) (init.getD binding).span.stop tr)
     (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     wrap u head i ⦃ next out => Delivers src depth (result src s a) next out ⦄ := by
   apply WP.spec_mono (wrap_spec head i ctx ext.2.1 h32 hc hd hn hi lo)
@@ -37,15 +37,15 @@ theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (hd : OptionalNode (specSource src) t head.dots dots)
-    (hn : full.NodeRel (specSource src) t head.«name» name next)
-    (lo : (dots.getD name).span.start ≤ next)
+    (hn : full.NodeRel (specSource src) t head.«name» binding next)
+    (lo : (dots.getD binding).span.start ≤ next)
     (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
     (post : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
     finish u head r ⦃ nextStep out => Delivers src depth (result src s
-      (Full.bindingElementFinish ctx pos dots name next first a)) nextStep out ⦄ := by
+      (Full.bindingElementFinish ctx pos dots binding next first a)) nextStep out ⦄ := by
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
-  have endName : name.span.stop = next := by rw [hn.2.1, hn.1]; rfl
+  have endName : binding.span.stop = next := by rw [hn.2.1, hn.1]; rfl
   unfold finish
   cases r with
   | Err err =>

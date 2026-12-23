@@ -55,7 +55,7 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
           apply Delivers.done
           exact ⟨grow, rfl⟩
       all_goals
-        simp only [resume, after_name, Std.bind_ok, WP.spec_ok]
+        simp only [resume, after_name, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply
@@ -73,13 +73,13 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have nameHit : (if dots.isSome then Initial.cutReply q.pos.val child else child) =
         .hit v stop tr := by rw [hit]; cases dots <;> rfl
     rw [nameHit, Full.bindingNameFinish, rel.1]
-    simp only [resume, after_name, Std.bind_ok, WP.spec_ok]
+    simp only [resume, after_name, WP.spec_ok]
     let next := { q with pos := p.span.stop }
     have mode := hm.trans (congrArg specMode more.1.symm)
     apply Delivers.call (Nat.lt_succ_self _) (ih u next (.Node .Initializer) ctx rfl mode hc more.2.1)
     intro value out answer
     unfold resume
-    refine finish_spec (ctx := ctx) (pos := pos) (dots := dots) (name := v)
+    refine finish_spec (ctx := ctx) (pos := pos) (dots := dots) (binding := v)
       (next := p.span.stop.val) (first := first.append tr)
       ⟨s.log.live, q.context, savedDots, p⟩ h h32 grow rfl hc ?_ (hd.grow more)
         ⟨rfl, rel.2⟩ ?_ ?_ answer

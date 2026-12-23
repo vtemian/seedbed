@@ -39,7 +39,7 @@ theorem OptionalNode.getD (h : OptionalNode src s a b) (fallback : full.NodeRel 
   · exact h
 
 theorem OptionalNode.resolve (h : OptionalNode src s a b) :
-    full.resolveOptional (full.decode src s.nodes.val) (a.map full.Parsed.id) = some b := by
+    full.resolveOptional (full.decode src s.nodes.val) (a.map full.Parsed.id) = Option.some b := by
   cases a <;> cases b
   · rfl
   · exact False.elim h
@@ -56,17 +56,17 @@ private def bindingNode (head : Head) (i : Option full.Parsed) : full.Node :=
 
 private theorem wrap_eq (state : full.Parser) (head : Head) (i : Option full.Parsed) :
     wrap state head i = publish state (bindingNode head i) := by
-  rcases head with ⟨saved, context, dots, name⟩
-  cases dots <;> cases i <;> rfl
+  rcases head with ⟨saved, context, dots, binding⟩
+  cases dots <;> cases i <;> simp only [wrap, Std.bind_ok] <;> rfl
 
-theorem wrap_spec {dots init : Option Full.Node} {name : Full.Node}
+theorem wrap_spec {dots init : Option Full.Node} {binding : Full.Node}
     (head : Head) (i : Option full.Parsed) (ctx : Initial.Context)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (hc : head.context = full.project ctx)
-    (hd : OptionalNode src s head.dots dots) (hn : full.NodeRel src s head.«name» name next)
+    (hd : OptionalNode src s head.dots dots) (hn : full.NodeRel src s head.«name» binding next)
     (hi : OptionalNode src s i init)
-    (lo : (dots.getD name).span.start ≤ (init.getD name).span.stop) :
+    (lo : (dots.getD binding).span.start ≤ (init.getD binding).span.stop) :
     wrap s head i ⦃ step out =>
-      Published src s (Full.Node.binding ctx dots none name init) (init.getD name).span.stop
+      Published src s (Full.Node.binding ctx dots none binding init) (init.getD binding).span.stop
         step out ⦄ := by
   have first := hd.getD hn
   have last := hi.getD hn
@@ -75,8 +75,8 @@ theorem wrap_spec {dots init : Option Full.Node} {name : Full.Node}
   rw [last.2.1] at upper
   have bounds : (bindingNode head i).span.start.val ≤ (bindingNode head i).span.stop.val ∧
       (bindingNode head i).span.stop.val ≤ src.length := ⟨lo, upper⟩
-  have span : (Full.Node.binding ctx dots none name init).span = specSpan (bindingNode head i).span := by
-    change (⟨(dots.getD name).span.start, (init.getD name).span.stop⟩ : Span) = _
+  have span : (Full.Node.binding ctx dots none binding init).span = specSpan (bindingNode head i).span := by
+    change (⟨(dots.getD binding).span.start, (init.getD binding).span.stop⟩ : Span) = _
     rw [first.2.1, last.2.1]
     rfl
   have means := hn.2.2

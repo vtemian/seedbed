@@ -52,10 +52,13 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       rfl
     apply WP.spec_bind (driver.push_spec (s := t) hv h32 hd rfl)
     rintro ⟨r, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩
-    · simp only [failed, Std.bind_ok, WP.spec_ok]
+    · simp only [failed, Std.bind_ok]
+      change ok (Step.Done (.Err (.Parse .TooLarge)), out) ⦃ next u => _ ⦄
+      rw [WP.spec_ok]
       apply Delivers.done
       exact ⟨ext.trans more, Or.inl size⟩
-    · simp only [WP.spec_ok]
+    · change ok (Step.Done (.Ok (.At p token.span.stop)), out) ⦃ next u => _ ⦄
+      rw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext.trans more, _, _, _, rfl, ?_, ?_⟩
       · rw [dispatch.ElementValue, ite_eq_left (by rfl)]
