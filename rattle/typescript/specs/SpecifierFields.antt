@@ -6,6 +6,8 @@ from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish, skip
 from Rattle.seedbed_typescript.specs.ModifierFields 256 use leaf
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout, Optional, ModuleExportName
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
 from Rattle.seedbed_typescript.specs.ModuleBindings use SpecifierTarget, Specifier, specifier,
     SpecifierPrefix, left-brace, another, EndSpecifiers, Specifiers, right-brace
 
@@ -35,22 +37,52 @@ target a p d =
       | inr h ↦ (nil, inl refl, grind only (pre, d.5 h, vacant a.nodes))
     ]
 
-abbrev pub Fields : View → Type 0
-Fields kids = (prop binding : View) × ((prop ≡ nil) ⊎ Name prop) × Name binding × kids ≡ join prop binding
+pub one : {v : View} → Name v → One ModuleExportName v
+one (named {i} {j} {k} h) = (i, j, (k, nil, h, refl))
+
+optional : {v : View} → (v ≡ nil) ⊎ Name v → Optional ModuleExportName v
+optional (inl d) = inl d
+optional (inr d) = inr (one d)
+
+layout : (imp : Bool) {prop binding : View} → ((prop ≡ nil) ⊎ Name prop) → Name binding →
+    (imp ≡ true → One schema.Identifier binding) → Layout (cond imp 277 282) (join prop binding)
+layout true p _ bound = schema.import-specifier (bound refl) (optional p)
+layout false p name _ = schema.export-specifier (one name) (optional p)
+
+abbrev pub Fields : Bool → View → Type 0
+Fields imp kids = (prop binding : View) × ((prop ≡ nil) ⊎ Name prop) × Name binding ×
+    (imp ≡ true → One schema.Identifier binding) × kids ≡ join prop binding × Layout (cond imp 277 282) kids
 
 abbrev pub Item : Bool → Parser → Parser → Type 0
-Item imp a b = (kids : View) × Fields kids × Builds a b (cond imp 277 282) kids
+Item imp a b = (kids : View) × Fields imp kids × Builds a b (cond imp 277 282) kids
 
 pub item : {imp : Bool} {a b : Parser} → Specifier imp a b (Ok tt) → Item imp a b
-item {imp} {a} {b} (specifier {p} {q} d _ _ m end) =
+item {imp} {a} {b} (specifier {p} {q} d _ good m end) =
     let v = target a p d in
-    let w = name p q m in
-    (join v.0 w.0, (v.0, w.0, v.1, w.1, refl), finish a q b (cond imp 277 282) (merge a p q v.2 w.2) end)
+    let k : ℕ = cond (eqb p.token.kind 11) 11 80 in
+    let w = add nil k p.token.start p.token.end nil in
+    let key : Name w = named (grind) in
+    let bound : imp ≡ true → One schema.Identifier w = λ h.
+        (p.token.start, p.token.end, (k, nil, grind only (good, h), refl)) in
+    (join v.0 w, (v.0, w, v.1, key, bound, refl, layout imp v.1 key bound),
+        finish a q b (cond imp 277 282) (merge a p q v.2 (leaf k p q m.1)) end)
 
 pub data Series (imp : Bool) : View → Type 0 where
     empty : Series imp nil
-    snoc : {i j : ℕ} {v kids : View} → Series imp v → Fields kids →
+    snoc : {i j : ℕ} {v kids : View} → Series imp v → Fields imp kids →
         Series imp (add v (cond imp 277 282) i j kids)
+
+imports : {v : View} → Series true v → Many schema.ImportSpecifier v
+imports empty = schema.empty
+imports (snoc pre _) = schema.append (imports pre) refl
+
+exports : {v : View} → Series false v → Many schema.ExportSpecifier v
+exports empty = schema.empty
+exports (snoc pre _) = schema.append (exports pre) refl
+
+pub checked : {imp : Bool} {v : View} → Series imp v → Layout (cond imp 276 280) v
+checked {imp = true} d = schema.named-imports (imports d)
+checked {imp = false} d = schema.named-exports (exports d)
 
 abbrev Rows : Bool → Parser → Parser → Type 0
 Rows imp a b = (v : View) × Series imp v × Output a b v
@@ -72,9 +104,9 @@ complete a _ (inl d) = prefix d.0
 complete a p (inr d) = push a d.0 p (prefix d.1) d.3
 
 abbrev pub Meaning : Bool → Parser → Parser → Type 0
-Meaning imp a b = (v : View) × Series imp v × Builds a b (cond imp 276 280) v
+Meaning imp a b = (v : View) × Series imp v × Builds a b (cond imp 276 280) v × Layout (cond imp 276 280) v
 
 pub derive : {imp : Bool} {a b : Parser} → Specifiers imp a b (Ok tt) → Meaning imp a b
 derive {imp} {a} {b} (right-brace {p} {q} d token end) =
     let v = complete a p d in
-    (v.0, v.1, finish a q b (cond imp 276 280) (before a p q v.2 token.1) end)
+    (v.0, v.1, finish a q b (cond imp 276 280) (before a p q v.2 token.1) end, checked v.1)
