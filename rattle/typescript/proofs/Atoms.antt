@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Atoms {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.HeritageAgreement 256 as checked-bases
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
@@ -716,3 +717,9 @@ pub parser-expression-items-returns-clause-compiler :
 parser-expression-items-returns-clause-compiler known = λ ok.
     elements.certified {k = known.args.close} {a = known.args.p.old} {b = known.args.p.new}
         (parser-expression-items-returns-clause-fields known ok)
+
+pub parser-declaration-heritage-returns-clause-compiler :
+    needs.parser-declaration-heritage-returns-clause-compiler-goal
+parser-declaration-heritage-returns-clause-compiler known = λ ok.
+    checked-bases.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-heritage-returns-clause-fields known ok)

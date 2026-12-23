@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, List, refl, ◌≡◌
+mod HeritageAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, ExpressionWithTypeArguments, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.HeritageFields cap as fields
+use Rattle.seedbed_typescript.specs.ChainAgreement cap as chains
+
+pub data Bases : View → Type 0 where
+    empty : Bases nil
+    base : {v kids : View} {i j : ℕ} → Bases v → chains.Shape i j (add nil 234 i j kids) →
+        Bases (add v 234 i j kids)
+
+bases : {v : View} → fields.Bases v → Bases v × Many ExpressionWithTypeArguments v
+bases fields.start-base = (empty, schema.empty)
+bases (fields.add-base pre d) =
+    let l = bases pre in
+    (base l.0 (chains.prove d), schema.append l.1 refl)
+
+pub data Clauses : View → Type 0 where
+    none : Clauses nil
+    clause : {pre kids : View} {i j : ℕ} → Clauses pre → Bases kids → Layout 299 kids →
+        Clauses (add pre 299 i j kids)
+
+pub clauses : {s : List ℕ} {v : View} → fields.Clauses s v → Clauses v
+clauses fields.empty = none
+clauses (fields.snoc pre _ _ items) =
+    let d = bases items in
+    clause (clauses pre) d.0 (schema.heritage-clause d.1)
+
+pub many : {v : View} → Clauses v → Many schema.HeritageClause v
+many none = schema.empty
+many (clause pre _ _) = schema.append (many pre) refl
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Clauses v × Output a b v × Ready b × b.source.now ≡ a.source.now
+
+pub certified : {a b : Parser} → fields.Meaning a b → Meaning a b
+certified d cur =
+    let v = d cur in (v.0, clauses v.1, v.2, v.3, v.4)

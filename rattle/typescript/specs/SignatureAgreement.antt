@@ -29,6 +29,7 @@ use Rattle.seedbed_typescript.specs.TypeBodyFields cap as types
 use Rattle.seedbed_typescript.specs.SignatureLists cap as lists
 use Rattle.seedbed_typescript.specs.SignatureFields cap as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields cap as heritage
+use Rattle.seedbed_typescript.specs.HeritageAgreement cap as checked-bases
 use Rattle.seedbed_typescript.specs.MethodFields cap as methods
 use Rattle.seedbed_typescript.specs.FunctionFields cap as functions
 use Rattle.seedbed_typescript.specs.FunctionPath cap as procedures
@@ -40,8 +41,7 @@ series _ _ lists.empty = schema.empty
 series p h (lists.snoc xs) = schema.append (series p h xs) h
 
 clauses : {s : List ℕ} {v : View} → heritage.Clauses s v → Many schema.HeritageClause v
-clauses heritage.empty = schema.empty
-clauses (heritage.snoc xs _ _ _) = schema.append (clauses xs) refl
+clauses d = checked-bases.many (checked-bases.clauses d)
 
 value : {s : List ℕ} {i a b : ℕ} {v : View} → aliases.Right s i a b v → One ts.TypeNode v
 value {a = a} {b} (inl d) = (a, b, (d.0, d.1, (kinds.type-node cap d.0).1 (inl (inl d.2)), d.3))
