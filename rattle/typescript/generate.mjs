@@ -345,7 +345,17 @@ function jumpTrace(spans) {
   return `(${spans[0].token}, ${spans[end].token}, ${spans[end].start}, a0, refl, ${forest()}, a${end}, refl, refl, refl)`
 }
 
-function example(name, source, jumps = false) {
+function singleTrace(spans, proof) {
+  const end = spans.length - 1
+  const semi = spans[end - 1].kind === ts.SyntaxKind.SemicolonToken
+  const last = semi ? end - 1 : end
+  const term = semi
+    ? `inr (refl, ${spans[end].token}, a${end}, refl, refl, refl, refl)`
+    : 'inl (refl, refl, refl, refl)'
+  return `(${proof} {t = ${spans[0].token}} {u = ${spans[last].token}} a0 refl refl (a${last}, ${term}))`
+}
+
+function example(name, source, proof = 'block') {
   function expected(mode) {
     const ts = reference('example.ts', mode, source)
     const tsx = reference('example.tsx', mode, source)
@@ -377,8 +387,8 @@ function example(name, source, jumps = false) {
   let prefix = 'begin'
   for (const [i, { token, start, kind, end }] of spans.entries()) {
     const eof = kind === ts.SyntaxKind.EndOfFileToken
-    if (eof && !jumps) break
-    let proof = 'grind with_elements'
+    if (eof && proof === 'block') break
+    let raw = 'grind with_elements'
     let clean = 'refl'
     if (kind >= ts.SyntaxKind.FirstKeyword && kind <= ts.SyntaxKind.LastKeyword) {
       const word = ts.tokenToString(kind)
@@ -387,11 +397,11 @@ function example(name, source, jumps = false) {
       for (let j = start + 1; j < end; j++) tail = '(words.more refl ' + tail + ')'
       lines.push(`    let w${i} = words.word ${bytes} (${token}) refl refl (grind) (grind) (grind) (grind with_elements)`,
         `        refl ${tail} (grind with_elements) (kw.hit (kw.kw-${word} (grind with_elements))) in`)
-      proof = `grind only (w${i}.0, with_elements)`
+      raw = `grind only (w${i}.0, with_elements)`
       clean = `w${i}.1`
     }
-    lines.push(`    let t${i} : Raw ${bytes} ${start} (${token}) = ${proof} in`)
-    if (jumps) lines.push(`    let a${i} : statement.At ${bytes} ${start} (${token}) =`,
+    lines.push(`    let t${i} : Raw ${bytes} ${start} (${token}) = ${raw} in`)
+    if (proof !== 'block') lines.push(`    let a${i} : statement.At ${bytes} ${start} (${token}) =`,
       `        (false, found empty t${i} (grind with_elements), refl, ${clean}) in`)
     if (!eof) prefix = `(next {t = ${token}} ${prefix} t${i} (grind with_elements))`
   }
@@ -407,8 +417,9 @@ function example(name, source, jumps = false) {
     }
     lines.push('    reject (grind with_elements)', '        ' + scan, '        ' + proof + ')'.repeat(trail.length - 1))
   } else {
-    const accept = jumps ? 'words.accept' : 'accept'
-    const trace = jumps ? jumpTrace(spans) : blockTrace(source)
+    const [accept, trace] = proof === 'block' ? ['accept', blockTrace(source)]
+      : proof === 'jump' ? ['words.accept', jumpTrace(spans)]
+        : ['single.accept', singleTrace(spans, proof)]
     lines.push(`    ${accept} ${notation(rows.slice(0, -2))} (grind with_elements)`,
       '        ' + scan, '        ' + trace + ' (grind with_elements)')
   }
@@ -425,6 +436,8 @@ output('specs/CompilerExamples.antt', [
   'from Rattle.seedbed_typescript.specs.Examples use Agrees, accept, reject',
   'use Rattle.seedbed_typescript.specs.Keywords as kw',
   'use Rattle.seedbed_typescript.specs.WordExamples as words',
+  'use Rattle.seedbed_typescript.specs.SingleExample as single',
+  'use Rattle.seedbed_typescript.specs.VariableExample as variable',
   'use Rattle.seedbed_typescript.specs.StatementGrammar as statement',
   'use Rattle.seedbed_typescript.specs.InvalidFile as bad', '',
   'abbrev token : ℕ → ℕ → ℕ → Token',
@@ -439,11 +452,13 @@ output('specs/CompilerExamples.antt', [
   ...example('nested', ';{;{}}'),
   ...example('siblings', '{;}{};'),
   ...['break', 'continue', 'return', 'debugger'].flatMap(word => [
-    ...example('bare-' + word, word, true),
-    ...example('terminated-' + word, word + ';', true)
+    ...example('bare-' + word, word, 'jump'),
+    ...example('terminated-' + word, word + ';', 'jump')
   ]),
-  ...example('successive-jumps', 'break;continue;return', true),
-  ...example('successive-terminated', 'debugger;return;', true),
+  ...example('successive-jumps', 'break;continue;return', 'jump'),
+  ...example('successive-terminated', 'debugger;return;', 'jump'),
+  ...example('bare-var', 'var', 'variable.bare'),
+  ...example('terminated-var', 'var;', 'variable.bare'),
   ...example('closing-brace', '}'),
   ...example('closing-paren', ')'),
   ...example('closing-bracket', ']'),

@@ -7,6 +7,8 @@ from Rattle.seedbed_typescript.specs.BlockGrammar use semi, brace, empty as done
 from Rattle.seedbed_typescript.specs.Examples use Agrees, accept, reject
 use Rattle.seedbed_typescript.specs.Keywords as kw
 use Rattle.seedbed_typescript.specs.WordExamples as words
+use Rattle.seedbed_typescript.specs.SingleExample as single
+use Rattle.seedbed_typescript.specs.VariableExample as variable
 use Rattle.seedbed_typescript.specs.StatementGrammar as statement
 use Rattle.seedbed_typescript.specs.InvalidFile as bad
 
@@ -272,6 +274,41 @@ successive-terminated =
     words.accept [ node 260 0 9 0, node 254 9 16 1 ] (grind with_elements)
         ([ token 89 0 8, token 27 8 9, token 107 9 15, token 27 15 16 ], (next {t = token 27 15 16} (next {t = token 107 9 15} (next {t = token 27 8 9} (next {t = token 89 0 8} begin t0 (grind with_elements)) t1 (grind with_elements)) t2 (grind with_elements)) t3 (grind with_elements)), grind with_elements)
         (token 89 0 8, token 1 16 16, 16, a0, refl, (statement.leaf {t = token 89 0 8} a0 (inr (grind, (token 27 8 9, false, a1.1, inl (refl, refl, refl)))) (statement.leaf {t = token 107 9 15} a2 (inr (grind, (token 27 15 16, false, a3.1, inl (refl, refl, refl)))) statement.empty)), a4, refl, refl, refl) (grind with_elements)
+
+pub bare-var : Agrees [ 118, 97, 114 ]
+    [ token 115 0 3, token 1 3 3 ]
+    (Ok [ node 262 0 3 0, node 244 0 3 0, node 1 3 3 2, node 308 0 3 0 ])
+bare-var =
+    let w0 = words.word [ 118, 97, 114 ] (token 115 0 3) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl words.last)) (grind with_elements) (kw.hit (kw.kw-var (grind with_elements))) in
+    let t0 : Raw [ 118, 97, 114 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 118, 97, 114 ] 0 (token 115 0 3) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 118, 97, 114 ] 3 (token 1 3 3) = grind with_elements in
+    let a1 : statement.At [ 118, 97, 114 ] 3 (token 1 3 3) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 262 0 3 0, node 244 0 3 0 ] (grind with_elements)
+        ([ token 115 0 3 ], (next {t = token 115 0 3} begin t0 (grind with_elements)), grind with_elements)
+        (variable.bare {t = token 115 0 3} {u = token 1 3 3} a0 refl refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub terminated-var : Agrees [ 118, 97, 114, 59 ]
+    [ token 115 0 3, token 27 3 4, token 1 4 4 ]
+    (Ok [ node 262 0 3 0, node 244 0 4 0, node 1 4 4 2, node 308 0 4 0 ])
+terminated-var =
+    let w0 = words.word [ 118, 97, 114, 59 ] (token 115 0 3) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl words.last)) (grind with_elements) (kw.hit (kw.kw-var (grind with_elements))) in
+    let t0 : Raw [ 118, 97, 114, 59 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 118, 97, 114, 59 ] 0 (token 115 0 3) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 118, 97, 114, 59 ] 3 (token 27 3 4) = grind with_elements in
+    let a1 : statement.At [ 118, 97, 114, 59 ] 3 (token 27 3 4) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 118, 97, 114, 59 ] 4 (token 1 4 4) = grind with_elements in
+    let a2 : statement.At [ 118, 97, 114, 59 ] 4 (token 1 4 4) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 262 0 3 0, node 244 0 4 0 ] (grind with_elements)
+        ([ token 115 0 3, token 27 3 4 ], (next {t = token 27 3 4} (next {t = token 115 0 3} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (variable.bare {t = token 115 0 3} {u = token 27 3 4} a0 refl refl (a1, inr (refl, token 1 4 4, a2, refl, refl, refl, refl))) (grind with_elements)
 
 pub closing-brace : Agrees [ 125 ]
     [ token 20 0 1, token 1 1 1 ]
