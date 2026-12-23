@@ -50,7 +50,7 @@ private theorem members_spec (a : Ready src s t tail.body.key.lead ctx pos first
       (congrArg Span.start span).symm.trans (congrArg Span.start rel.span)
     have ready := a.advance more (stop := items.span.stop) (last := tr)
       (start.le.trans rel.bounds.1) rel.bounds.2 seen
-    rw [hit, rel.1, goal_hit]
+    erw [hit, rel.1, Full.mappedCover_hit]
     exact close_spec ready (f.grow more) ⟨rfl, rel.2⟩
 
 theorem ending_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
@@ -76,7 +76,7 @@ theorem ending_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
     all_goals rw [post]; rfl
   | Ok stop =>
     obtain ⟨_, _, tr, hit, ⟨⟨lo, hi⟩, _, rfl⟩, seen⟩ := post
-    rw [hit, goal_hit, WP.spec_ok]
+    erw [hit, goal_hit, WP.spec_ok]
     exact members_spec (a.advance more (stop := stop) (last := tr) lo hi seen) (f.grow more)
 
 end seedbed_typescript.parser.driver.mapped_body

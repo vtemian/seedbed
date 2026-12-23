@@ -39,7 +39,7 @@ private theorem annotation_spec (a : Ready src s t body.key.lead ctx pos first r
     | Parse e =>
       cases e
       case Miss =>
-        rw [reply.2, goal_none]
+        rw [reply.2, Full.mappedCover_opt_none]
         exact ending_spec (tail := ⟨body, none⟩) (ty := none) (a.missed more reply.1)
           ⟨p, nm.grow more, marker.grow more, rfl⟩
       all_goals
@@ -52,7 +52,7 @@ private theorem annotation_spec (a : Ready src s t body.key.lead ctx pos first r
     obtain ⟨ty, _, tr, hit, rel, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .annotation) rfl a.hi hit
     obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec rel progress.1.le
-    rw [hit, Initial.optReply, valid.end_eq, goal_hit]
+    rw [hit, Initial.optReply, valid.end_eq, Full.mappedCover_hit]
     simp only [after_annotation, unpack, Std.bind_ok]
     exact ending_spec (tail := ⟨body, some item.node.id⟩)
       (a.advance more (stop := item.stop) (last := tr) (valid.lo.trans valid.gap) valid.bound tokens)

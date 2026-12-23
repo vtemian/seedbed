@@ -36,7 +36,7 @@ theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
   have probe : tail.body.key.lead.q.context.type_probe = ctx.flags.typeProbe := by
     rw [a.context]
     rfl
-  simp only [close, Full.MappedInput.close, input, probe]
+  simp only [close, Full.MappedInput.close, probe]
   apply WP.spec_bind (type_close.read_spec src t items.span.stop .RightBrace ctx
     a.mode a.ext.2.1 a.hi)
   rintro ⟨r, u⟩ ⟨more, post⟩

@@ -62,7 +62,7 @@ private theorem name_spec (a : Ready src s t key.lead ctx pos first ro)
     | Parse e =>
       cases e
       case Miss =>
-        rw [reply.2, goal_none]
+        rw [reply.2, Full.mappedCover_opt_none]
         exact bracket_spec (key := key) (id := none) («name» := none) (a.missed more reply.1) p rfl
       all_goals
         simp only [after_name, WP.spec_ok]
@@ -74,7 +74,7 @@ private theorem name_spec (a : Ready src s t key.lead ctx pos first ro)
     obtain ⟨n, _, tr, hit, rel, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .remap) rfl a.hi hit
     obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec rel progress.1.le
-    rw [hit, Initial.optReply, valid.end_eq, goal_hit]
+    rw [hit, Initial.optReply, valid.end_eq, Full.mappedCover_hit]
     simp only [after_name, unpack, Std.bind_ok]
     exact bracket_spec (key := key)
       (a.advance more (stop := item.stop) (last := tr) (valid.lo.trans valid.gap) valid.bound tokens)
@@ -110,7 +110,7 @@ theorem parameter_spec (a : Ready src s t lead ctx pos first ro) :
   | Ok value =>
     obtain ⟨v, _, tr, hit, ⟨n, rfl, rel⟩, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .mapped_type_parameter) rfl a.hi hit
-    rw [hit, Initial.cutReply, rel.1, goal_hit]
+    simp only [hit, Initial.cutReply, rel.1, Full.mappedCover_hit]
     simp only [mapped.after_parameter, remap, Std.bind_ok, WP.spec_ok]
     exact name_spec (key := ⟨lead, n.id⟩)
       (a.advance more (stop := n.span.stop) (last := tr) (progress.1.le.trans rel.1.le)
