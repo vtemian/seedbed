@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeOperandAgreement 256 as operands
@@ -806,3 +807,21 @@ pub parser-statement-export_bindings-returns-clause-compiler :
     needs.parser-statement-export_bindings-returns-clause-compiler-goal
 parser-statement-export_bindings-returns-clause-compiler known =
     outgoing.checked (parser-statement-export_bindings-returns-clause-derivation known)
+
+pub parser-types-infer_bound-returns-then-not-eat-clause-compiler :
+    needs.parser-types-infer_bound-returns-then-not-eat-clause-compiler-goal
+parser-types-infer_bound-returns-then-not-eat-clause-compiler known =
+    let d = parser-types-infer_bound-returns-then-not-eat-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-in_err-type_expression-clause-compiler :
+    needs.parser-types-infer_bound-returns-in_err-type_expression-clause-compiler-goal
+parser-types-infer_bound-returns-in_err-type_expression-clause-compiler known =
+    let d = parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-clause-compiler :
+    needs.parser-types-infer_bound-returns-clause-compiler-goal
+parser-types-infer_bound-returns-clause-compiler known =
+    let d = parser-types-infer_bound-returns-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
