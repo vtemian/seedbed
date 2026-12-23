@@ -1133,6 +1133,14 @@ second tag identifier. With no colon, `jsx_attribute_name` retries the
 simple identifier and records only that token. Both parts of a namespaced
 name and plain attributes treat `this` as an identifier.
 
+The `jsx_tag_name` rule tries a namespaced name and a dotted name before
+accepting a bare name. In `this.A.this` only the first word is a
+`ThisKeyword`. The two property names use the ordinary scanner goal.
+Each dot commits to another public property. The member loop folds left
+and reuses the same child depth. Its proof bounds the number of remaining
+steps by the remaining byte count. The `jsx_closing_element` reader takes
+`</` under the child goal and one final `>` under the tag goal.
+
 The `break_statement` and `continue_statement` readers try a label only
 when the next token cannot end the statement. A line break inside a block
 comment can end it. The `debugger_statement` reader goes straight to the
