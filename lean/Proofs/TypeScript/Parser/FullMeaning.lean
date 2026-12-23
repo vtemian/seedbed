@@ -7,6 +7,7 @@ import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
+import Spec.TypeScript.Full.ClassElementBare
 import Spec.TypeScript.Full.TypeMemberRun
 import Spec.TypeScript.Full.TypePrefixOp
 open Aeneas Aeneas.Std
@@ -181,6 +182,17 @@ def resolveObjectMethod (src : Source) (t : Table) (ctx : Context) (mods : Optio
     (.optional (objectQuestion ctx field.question) (.optional (objectBang ctx field.bang)
       (.optionalMany ts (.many ps (.optional ty (.optional b (.derived .nil)))))))))
 
+def resolveClassField (t : Table) (ctx : Context) (key : NodeId)
+    (q : Option text.Span) (bang ty init : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.propertyDeclaration.layout) := do
+  let k ← resolve t key
+  let b ← resolveOptional t bang
+  let a ← resolveOptional t ty
+  let v ← resolveOptional t init
+  return .optionalMany none (.child k (.optional (objectQuestion ctx q)
+    (.optional b (.optional a (.optional v .nil)))))
+
+
 def functionModifiers (ctx : Context) (pos : Usize) (modifier : Option text.Span) :
     Option (Initial.Items Full.Node) :=
   modifier.map fun s =>
@@ -209,6 +221,17 @@ def resolveFunctionExpression (src : Source) (t : Table) (ctx : Context) (pos : 
   return .optionalMany (functionModifiers inner pos modifier)
     (.optional (functionStar inner fields.star) (.optional ident (.optionalMany types
       (.many args (.optional ty (.child block (.derived .nil)))))))
+
+def resolveClass (src : Source) (t : Table) (mods : Option Items) (id : Option NodeId)
+    (ts cs : Option Items) (ms : Items) :
+    Option (Full.Fields Full.Node Full.Kind.classDeclaration.layout) := do
+  let front ← resolveOptionalItems src t mods
+  let «name» ← resolveOptional t id
+  let types ← resolveOptionalItems src t ts
+  let bases ← resolveOptionalItems src t cs
+  let members ← resolveItems src t ms
+  return .optionalMany front (.optional «name» (.optionalMany types
+    (.optionalMany bases (.many members .nil))))
 
 def resolveFunctionType (src : Source) (t : Table) (typeParameters : Option Items)
     (parameters : Items) (result : NodeId) :
@@ -257,6 +280,36 @@ def addModifiers (mods : Initial.Items Full.Node) :
     Full.Node → Option (Full.Fields Full.Node Full.Kind.parameter.layout)
   | .mk _ .parameter (.optionalMany _ fs) _ => some (.optionalMany (some mods) fs)
   | _ => none
+
+def resolveModifiedClass (src : Source) (t : Table) (span : Span) (flags : Full.Flags)
+    (mods : Items) (i : NodeId) :
+    Option Full.Node := do
+  let ms ← resolveItems src t mods
+  let n ← resolve t i
+  if Full.bareClassElement n = true ∧ n.flags = flags ∧ (Full.applyClassModifiers ms n).span = span then
+    some (Full.applyClassModifiers ms n)
+  else none
+
+theorem resolveModifiedClass_some {src : Source} {t : Table} {span : Span} {flags : Full.Flags}
+    {mods : Items}
+    {i : NodeId} {v : Full.Node} (h : resolveModifiedClass src t span flags mods i = some v) :
+    ∃ ms n, resolveItems src t mods = some ms ∧ resolve t i = some n ∧ Full.bareClassElement n = true ∧
+      v.span = span ∧ v = Full.applyClassModifiers ms n := by
+  obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
+  split at last
+  next valid => cases last; exact ⟨ms, n, ok, hi, valid.1, valid.2.2, rfl⟩
+  next => contradiction
+
+def resolveConstructor (src : Source) (t : Table) (tail : ObjectBody) :
+    Option (Full.Fields Full.Node Full.Kind.«constructor».layout) := do
+  let ts ← resolveOptionalItems src t tail.types
+  let ps ← resolveItems src t tail.parameters
+  let ty ← resolveOptional t tail.result
+  let b ← resolveOptional t tail.body
+  return .optionalMany none (.optionalMany ts
+    (.many ps (.optional ty (.optional b (.derived .nil)))))
+
 
 def resolveModifiedMember (src : Source) (t : Table) (span : Span) (flags : Full.Flags)
     (mods : Items) (i : NodeId) :
@@ -519,6 +572,15 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .unionType (.many items .nil) flags
     | .TupleType xs => (resolveItems src t xs).map fun items =>
       .mk span .tupleType (.many items .nil) flags
+    | .ModifiedClassMember mods i => resolveModifiedClass src t span flags mods i
+    | .ClassStaticBlockDeclaration i =>
+      (resolve t i).map fun v =>
+        .mk span .classStaticBlockDeclaration (.optionalMany none (.child v .nil)) flags
+    | .Constructor tail => (resolveConstructor src t tail).map fun fs =>
+      .mk span .«constructor» fs flags
+    | .PropertyDeclaration key q bang ty init =>
+      (resolveClassField t n.context key q bang ty init).map fun fs =>
+        .mk span .propertyDeclaration fs flags
     | .ModifiedTypeMember mods i => resolveModifiedMember src t span flags mods i
     | .TypeLiteral xs => (resolveItems src t xs).map fun items =>
       .mk span .typeLiteral (.many items .nil) flags
@@ -676,6 +738,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
     | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
       .mk span .jSDocNonNullableType (.child value (.flag isPostfix .nil)) flags
+    | .ClassDeclaration id ts cs ms =>
+      (resolveClass src t none id ts cs ms).map fun fs => .mk span .classDeclaration fs flags
+    | .ClassExpression mods id ts cs ms =>
+      (resolveClass src t mods id ts cs ms).map fun fs => .mk span .classExpression fs flags
     | .InterfaceDeclaration id ts cs ms =>
       (resolve t id).bind fun ident =>
         (resolveOptionalItems src t ts).bind fun types =>
@@ -849,6 +915,9 @@ theorem decodeNode_span {src : Source} {t : Table} {n : Node} {v : Full.Node}
   split at hd
   next =>
     cases hk : n.kind <;> simp only [hk] at hd
+    case ModifiedClassMember =>
+      obtain ⟨_, _, _, _, _, span, _⟩ := resolveModifiedClass_some hd
+      exact span
     case ModifiedTypeMember =>
       obtain ⟨_, _, _, _, _, span, _⟩ := resolveModifiedMember_some hd
       exact span
