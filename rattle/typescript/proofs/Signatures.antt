@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.DecoratorAgreement 256 as decorators
 use Rattle.seedbed_typescript.specs.KeyAgreement 256 as key-fields
 use Rattle.seedbed_typescript.specs.GenericAgreement 256 as generic-fields
 use Rattle.seedbed_typescript.specs.GenericTailAgreement 256 as tail-fields
@@ -1275,3 +1276,8 @@ pub parser-declaration-parse_property_name-returns-clause-compiler :
     needs.parser-declaration-parse_property_name-returns-clause-compiler-goal
 parser-declaration-parse_property_name-returns-clause-compiler known =
     key-fields.success (parser-declaration-parse_property_name-returns-clause-derivation known).1
+
+pub parser-declaration-decorator-returns-clause-compiler :
+    needs.parser-declaration-decorator-returns-clause-compiler-goal
+parser-declaration-decorator-returns-clause-compiler known =
+    decorators.success (parser-declaration-decorator-returns-clause-derivation known).1

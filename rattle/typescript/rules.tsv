@@ -22,7 +22,7 @@ parse_declaration	composition	derivation=Links.Declaration,origin=DeclarationKin
 type_declaration	composition	derivation=Links.TypeDeclaration	TypeDeclarationDriver.total
 enumeration	composition	derivation=Links.Enum	EnumDriver.total
 module	composition	derivation=Links.Module	NamespaceDriver.total
-decorator	composition	derivation=Links.Decorator	DecoratorDriver.total
+decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Meaning	DecoratorDriver.total
 scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
 parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
 literal_property	terminal	transition=Grammar.Property	TerminalDriver.property

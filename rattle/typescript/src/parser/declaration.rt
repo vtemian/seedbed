@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.DecoratorAgreement as decorators };
 ghost { use Rattle.seedbed_typescript.specs.BindingTree as binding_tree };
 ghost { use Rattle.seedbed_typescript.specs.KeyAgreement as key_schema };
 ghost { use Rattle.seedbed_typescript.specs.SignatureRows as param_rows };
@@ -195,6 +196,7 @@ fn module(p: &mut Parser, mark: Mark, kind: usize) -> Step
 fn decorator(p: &mut Parser) -> Step
     requires { p.old.token.kind ≡ 60 }
     ensures derivation { links.Decorator p.old p.new result }
+    ensures compiler { result ≡ Ok tt → decorators.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
