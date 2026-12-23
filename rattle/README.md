@@ -979,6 +979,14 @@ Only a matching keyword requires the child proof. A miss restores
 the position while keeping the new parser state. A matching `del`
 still lies outside this contract.
 
+`linked/CommaLoop.antt` proves that testing for a comma before
+calling an item parser has the same effect as repeating a rule
+that includes the comma. The invariant relates the accumulated
+items and the current position to the original sequence. It stops
+on a missing comma, a miss or a nonadvancing hit. The five loops
+use their respective child conditions for deletion targets, starred
+targets, starred named expressions and the two pattern forms.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the

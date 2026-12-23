@@ -1003,6 +1003,72 @@ def repeat_lambda_params(target):
                  "PlainParams", "params")
 
 
+COMMA_LOOPS = (
+    ("target", "del_target", "parse_del_target", "lookup", "deleting"),
+    ("target", "star_target", "parse_star_target", "lookup", "target"),
+    ("expression", "star_named_expression", "parse_star_named_expression", "named", "named"),
+    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "ordered", "maybe"),
+    ("pattern", "positional_pattern", "parse_pattern", "ordered", "positional"),
+)
+
+
+def comma_loops(target):
+    args = ("source.now", "state.old", "budget", "sequence")
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    invariants = target / "proofs/Invariants.antt"
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    use = "use Rattle.seedbed_python.specs.CommaLoop as commas\n"
+    inv = use + invariants.read_text()
+    text = link.replace_once(lib.read_text(), needs, use + needs)
+    for module, rule, child, label, spec in COMMA_LOOPS:
+        name = f"repeat_{rule}"
+        prefix = f"parser-{module}-{name}"
+        signature = f"""fn {name}(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError>"""
+        ensure_model(target, f"parser/{module}", signature, "CommaLoop", f"Repeat commaloop.{spec}",
+                     (*args, "state.new"), recursive=True, label="comma")
+        old = f"""{prefix} = record {{
+  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
+        stronger = old[:-1] + f" ×\n      commas.Track commas.{spec} {initial} now.state.old now.sequence;"
+        inv = link.replace_once(inv, old, stronger)
+        current = """known.loop-state.state
+    (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
+        call = f"""{current} known.borrow-{child}.new known.{child}-found.result known.loop-state.invariant.1
+    (inl (grind default_tactic, known.{child}-found.ensures.{label}))"""
+        end = f"commas.end_comma commas.{spec} {inputs} known.args.state.new _"
+        stop = f"{end}\n    {call} known.end-state"
+        proofs = {
+            "loop-state-init": f"(grind default_tactic, commas.begin_comma commas.{spec} {inputs})",
+            "loop-state-preserved": f"""(grind default_tactic, commas.keep_comma commas.{spec} {inputs}
+    {call} known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is
+    (grind default_tactic) (grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space)))""",
+            "returns-then-not-at-clause-comma": f"""{end}
+    {current} known.loop-state.state (Ok None) known.loop-state.invariant.1 (inr (grind default_tactic))
+    known.end-state (Ok None, refl, refl)""",
+            "returns-in_err-found-clause-comma": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
+            "returns-clause-comma": f"""{stop}
+    (elim known.after-match-found-2.branch [
+      | inl way ↦ (Ok (Some way.in-Some.field-0), grind default_tactic, (way.if-end-end.is, refl))
+      | inr way ↦ (Ok None, grind default_tactic, refl)
+    ])""",
+        }
+        for suffix, proof in proofs.items():
+            goal = f"{prefix}-{suffix}"
+            text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+            text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    invariants.write_text(inv)
+    lib.write_text(text)
+
+
 def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False):
     prefix = f"{file_name.replace('/', '-')}-{name}"
     args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
@@ -3980,7 +4046,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4110,6 +4176,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     separated_item(target)
     repeat_separated(target)
     repeat_lambda_params(target)
+    comma_loops(target)
     import_names(target)
     import_statement(target)
     import_star(target)

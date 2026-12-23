@@ -125,7 +125,7 @@ named = depth word_code project.tree-NodeId element
 abbrev pub Enabled : Domain
 Enabled = named.1
 
-abbrev star : Node
+abbrev pub star : Node
 star = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId starred starred-plan.1
     (leaf word_code project.tree-NodeId parse-named-expression Enabled))
 

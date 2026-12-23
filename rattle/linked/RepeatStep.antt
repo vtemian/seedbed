@@ -59,13 +59,13 @@ mod _ (go : Loop) (src : Bytes) (d : Count) (q : model.Sequence) (t : model.Pars
   abbrev check : Found → Run
   check h = ite (Nat-Ltᵖ (count q.end) (count h.end)) ⦃h = Nat-dec_lt (count q.end) (count h.end)⦄ (push h) stop
 
-  abbrev branch : Match → Run
+  abbrev pub branch : Match → Run
   branch v = elim v [
     | Option-none-con ↦ stop
     | Option-some-con h ↦ check h
   ]
 
-abbrev unroll : Rule → Loop → Loop
+abbrev pub unroll : Rule → Loop → Loop
 unroll item go src s d q = attempt match_code model.Sequence-coded
     (λ v t. branch go src d q t v) (item src s q.end d)
 

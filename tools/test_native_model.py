@@ -640,6 +640,29 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("first_model known.args.value known.args.end _ known.singleton_seq.result "
                       "known.singleton_seq.ensures.model", proof)
 
+    def test_comma_loops_prove_absent_separator_child_failure_and_strict_progress(self):
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        files = {f"parser/{module}" for module, *_ in native_model.COMMA_LOOPS}
+        for name in files:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.comma_loops(self.root)
+        for name in files:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        for module, rule, child, label, spec in native_model.COMMA_LOOPS:
+            self.assertIn(f"commas.Track commas.{spec} ", inv.read_text())
+            self.assertEqual(proof.count(f"commas.end_comma commas.{spec} "), 3)
+            self.assertEqual(proof.count(f"known.{child}-found.ensures.{label}"), 3)
+            name = f"parser-{module}-repeat_{rule}"
+            absent = proof.split(name + "-returns-then-not-at-clause-comma known =", 1)[1].split("\n\n", 1)[0]
+            self.assertNotIn(f"known.{child}", absent)
+            self.assertIn("known.if-end-end.is", proof.split(name + "-loop-state-preserved known =", 1)[1].split("\n\n", 1)[0])
+
     def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
