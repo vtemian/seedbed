@@ -358,7 +358,8 @@ function singleTrace(spans, proof) {
     return `(${head} {v = ${spans[1].token}} {w = ${spans[2].token}} a0 refl refl a1 a2 (grind) ${stop})`
   }
   if (last !== 1) throw Error('Unexpected tokens for ' + proof)
-  return `(${head} a0 refl refl ${stop})`
+  const kind = proof === 'atom.literal' ? '(grind)' : 'refl'
+  return `(${head} a0 ${kind} refl ${stop})`
 }
 
 function example(name, source, proof = 'block') {
@@ -396,6 +397,10 @@ function example(name, source, proof = 'block') {
     if (eof && proof === 'block') break
     let raw = 'grind with_elements'
     let clean = 'refl'
+    if (kind === ts.SyntaxKind.NumericLiteral && end === start + 1) {
+      lines.push(`    let n${i} = atom.decimal ${bytes} ${start} (${token}) refl (grind with_elements) refl refl refl refl refl in`)
+      raw = `grind only (n${i}, with_elements)`
+    }
     if (kind >= ts.SyntaxKind.FirstKeyword && kind <= ts.SyntaxKind.LastKeyword) {
       const word = ts.tokenToString(kind)
       if (Buffer.from(source).subarray(start, end).toString() !== word) throw Error('Expected a literal keyword')
@@ -444,6 +449,7 @@ output('specs/CompilerExamples.antt', [
   'use Rattle.seedbed_typescript.specs.WordExamples as words',
   'use Rattle.seedbed_typescript.specs.SingleExample as single',
   'use Rattle.seedbed_typescript.specs.VariableExample as variable',
+  'use Rattle.seedbed_typescript.specs.LiteralExample as atom',
   'use Rattle.seedbed_typescript.specs.StatementGrammar as statement',
   'use Rattle.seedbed_typescript.specs.InvalidFile as bad', '',
   'abbrev token : ℕ → ℕ → ℕ → Token',
@@ -468,6 +474,10 @@ output('specs/CompilerExamples.antt', [
   ...[['array', '[]'], ['object', '{}']].flatMap(([name, pattern]) => [
     ...example('var-' + name, 'var' + pattern, 'variable.pattern'),
     ...example('var-' + name + '-semi', 'var' + pattern + ';', 'variable.pattern')
+  ]),
+  ...['true', 'false', 'this', 'null', '0', '7'].flatMap(text => [
+    ...example('literal-' + text, text, 'atom.literal'),
+    ...example('literal-' + text + '-semi', text + ';', 'atom.literal')
   ]),
   ...example('closing-brace', '}'),
   ...example('closing-paren', ')'),

@@ -1210,8 +1210,8 @@ results on known examples. TSX coverage comes from fixtures.
 
 ## Proof scope
 
-[CompilerExamples](specs/CompilerExamples.antt) contains 27 closed
-examples generated from the pinned compiler. Twenty-one accepted inputs include
+[CompilerExamples](specs/CompilerExamples.antt) contains 39 closed
+examples generated from the pinned compiler. Thirty-three accepted inputs include
 nested blocks, siblings, jumps and variable statements. For `var` and `var;`,
 [VariableExample](specs/VariableExample.antt) forces the variable branch of the
 compiler dispatch, constructs a derivation and uses determinism to identify
@@ -1219,6 +1219,11 @@ the result. The syntax oracle accepts both empty declaration lists. Extending
 the list span over the semicolon in `var;` failed the output equality proof.
 Four more cases use `var[]` and `var{}` with and without a semicolon.
 They check the binding pattern and declaration rows inside the list.
+[LiteralExample](specs/LiteralExample.antt) covers `true`, `false`, `null`,
+`this`, `0` and `7` with both statement endings. The numeric examples derive
+the scanner's decimal, fraction, exponent and suffix decisions.
+[LiteralRun](specs/LiteralRun.antt) constructs the expression derivation
+through the primary, unary, precedence, assignment and sequence rules.
 [WordExamples](specs/WordExamples.antt) checks keyword spans at successive
 byte offsets in inputs such as `break;continue;return`. Shortening the
 expected end of `return;` by one byte failed its proof. Six rejected inputs have unmatched delimiters

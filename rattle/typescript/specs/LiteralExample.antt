@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, List, true, false, [], None, Ok, Err, length, inl, inr, refl, ◌∷◌, ◌++◌, ◌<◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, true, false, [], None, Ok, Err, length, inl, inr, refl, ◌∷◌, ◌++◌, ◌<◌, ◌≡◌, ◌+◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, enter
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement, expression, seq, node
@@ -13,6 +13,9 @@ from Rattle.seedbed_typescript.specs.LiteralRun use emit, sequence, frame
 use Rattle.seedbed_typescript.specs.StatementRules 256 as forms
 use Rattle.seedbed_typescript.specs.StatementLookahead 256 as pick
 use Rattle.seedbed_typescript.specs.Links as links
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Ascii use digit
+use Rattle.seedbed_typescript.specs.Numbers as num
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 forced : {a b : Parser} {r : Step} → Leaf a.token.kind → pick.Choice true a b r → Run (expression a b r)
@@ -71,3 +74,21 @@ literal {s} {t} {u} d k zero tail =
         let steps = sequence p u next leaf (kind tail) (grind only (cur.2)) in
         complete {xs = [ xs ]} d k zero cur run steps tail cur.0 refl (grind only (cur.1))
             (clean {a = a} d cur.0 cur.1 cur.4) (grind only (zero, cur.1, cur.5)) (frame p u next.0 leaf).1.1.0)
+
+abbrev pub Boundary : ℕ → Type 0
+Boundary b = b < 65 × ¬ (b ≡ 36) × ¬ (b ≡ 46) × ((b < 48) ⊎ (57 < b))
+
+pub decimal : (s : List ℕ) (i : ℕ) (t : Token) → digit (get_or s i 0) ≡ true →
+    Boundary (get_or s (i + 1) 0) → t.start ≡ i → t.end ≡ i + 1 → t.kind ≡ 9 →
+    t.code ≡ 0 → t.offset ≡ 0 → num.Scan s i t
+decimal s i t head end start stop k code offset =
+    let j = i + 1 in
+    let whole : num.Whole s i false false j 0 0 =
+        (grind only (end), grind only (head), grind only (end), grind, grind,
+            λ _ _. (num.fast (grind only (end)), grind only (end))) in
+    let fraction : num.Fraction s i false false j 0 0 =
+        (false, j, 0, 0, whole, grind only (end), grind, grind) in
+    let power : num.Power s i false false false j 0 0 =
+        (j, 0, 0, fraction, grind only (end), grind, grind) in
+    num.ordinary {fraction = false} {exponent = false} {i = j} {code = 0} {pos = 0} power
+        (grind only (end, start, stop, k, code, offset))

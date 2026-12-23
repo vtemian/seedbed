@@ -9,6 +9,7 @@ use Rattle.seedbed_typescript.specs.Keywords as kw
 use Rattle.seedbed_typescript.specs.WordExamples as words
 use Rattle.seedbed_typescript.specs.SingleExample as single
 use Rattle.seedbed_typescript.specs.VariableExample as variable
+use Rattle.seedbed_typescript.specs.LiteralExample as atom
 use Rattle.seedbed_typescript.specs.StatementGrammar as statement
 use Rattle.seedbed_typescript.specs.InvalidFile as bad
 
@@ -403,6 +404,212 @@ var-object-semi =
     single.accept [ node 207 3 5 0, node 261 3 5 0, node 262 0 5 0, node 244 0 6 0 ] (grind with_elements)
         ([ token 115 0 3, token 19 3 4, token 20 4 5, token 27 5 6 ], (next {t = token 27 5 6} (next {t = token 20 4 5} (next {t = token 19 3 4} (next {t = token 115 0 3} begin t0 (grind with_elements)) t1 (grind with_elements)) t2 (grind with_elements)) t3 (grind with_elements)), grind with_elements)
         (variable.pattern {t = token 115 0 3} {u = token 27 5 6} {v = token 19 3 4} {w = token 20 4 5} a0 refl refl a1 a2 (grind) (a3, inr (refl, token 1 6 6, a4, refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-true : Agrees [ 116, 114, 117, 101 ]
+    [ token 112 0 4, token 1 4 4 ]
+    (Ok [ node 112 0 4 0, node 245 0 4 0, node 1 4 4 2, node 308 0 4 0 ])
+literal-true =
+    let w0 = words.word [ 116, 114, 117, 101 ] (token 112 0 4) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl words.last))) (grind with_elements) (kw.hit (kw.kw-true (grind with_elements))) in
+    let t0 : Raw [ 116, 114, 117, 101 ] 0 (token 112 0 4) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 116, 114, 117, 101 ] 0 (token 112 0 4) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 116, 114, 117, 101 ] 4 (token 1 4 4) = grind with_elements in
+    let a1 : statement.At [ 116, 114, 117, 101 ] 4 (token 1 4 4) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 112 0 4 0, node 245 0 4 0 ] (grind with_elements)
+        ([ token 112 0 4 ], (next {t = token 112 0 4} begin t0 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 112 0 4} {u = token 1 4 4} a0 (grind) refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-true-semi : Agrees [ 116, 114, 117, 101, 59 ]
+    [ token 112 0 4, token 27 4 5, token 1 5 5 ]
+    (Ok [ node 112 0 4 0, node 245 0 5 0, node 1 5 5 2, node 308 0 5 0 ])
+literal-true-semi =
+    let w0 = words.word [ 116, 114, 117, 101, 59 ] (token 112 0 4) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl words.last))) (grind with_elements) (kw.hit (kw.kw-true (grind with_elements))) in
+    let t0 : Raw [ 116, 114, 117, 101, 59 ] 0 (token 112 0 4) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 116, 114, 117, 101, 59 ] 0 (token 112 0 4) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 116, 114, 117, 101, 59 ] 4 (token 27 4 5) = grind with_elements in
+    let a1 : statement.At [ 116, 114, 117, 101, 59 ] 4 (token 27 4 5) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 116, 114, 117, 101, 59 ] 5 (token 1 5 5) = grind with_elements in
+    let a2 : statement.At [ 116, 114, 117, 101, 59 ] 5 (token 1 5 5) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 112 0 4 0, node 245 0 5 0 ] (grind with_elements)
+        ([ token 112 0 4, token 27 4 5 ], (next {t = token 27 4 5} (next {t = token 112 0 4} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 112 0 4} {u = token 27 4 5} a0 (grind) refl (a1, inr (refl, token 1 5 5, a2, refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-false : Agrees [ 102, 97, 108, 115, 101 ]
+    [ token 97 0 5, token 1 5 5 ]
+    (Ok [ node 97 0 5 0, node 245 0 5 0, node 1 5 5 2, node 308 0 5 0 ])
+literal-false =
+    let w0 = words.word [ 102, 97, 108, 115, 101 ] (token 97 0 5) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl (words.more refl words.last)))) (grind with_elements) (kw.hit (kw.kw-false (grind with_elements))) in
+    let t0 : Raw [ 102, 97, 108, 115, 101 ] 0 (token 97 0 5) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 102, 97, 108, 115, 101 ] 0 (token 97 0 5) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 102, 97, 108, 115, 101 ] 5 (token 1 5 5) = grind with_elements in
+    let a1 : statement.At [ 102, 97, 108, 115, 101 ] 5 (token 1 5 5) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 97 0 5 0, node 245 0 5 0 ] (grind with_elements)
+        ([ token 97 0 5 ], (next {t = token 97 0 5} begin t0 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 97 0 5} {u = token 1 5 5} a0 (grind) refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-false-semi : Agrees [ 102, 97, 108, 115, 101, 59 ]
+    [ token 97 0 5, token 27 5 6, token 1 6 6 ]
+    (Ok [ node 97 0 5 0, node 245 0 6 0, node 1 6 6 2, node 308 0 6 0 ])
+literal-false-semi =
+    let w0 = words.word [ 102, 97, 108, 115, 101, 59 ] (token 97 0 5) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl (words.more refl words.last)))) (grind with_elements) (kw.hit (kw.kw-false (grind with_elements))) in
+    let t0 : Raw [ 102, 97, 108, 115, 101, 59 ] 0 (token 97 0 5) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 102, 97, 108, 115, 101, 59 ] 0 (token 97 0 5) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 102, 97, 108, 115, 101, 59 ] 5 (token 27 5 6) = grind with_elements in
+    let a1 : statement.At [ 102, 97, 108, 115, 101, 59 ] 5 (token 27 5 6) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 102, 97, 108, 115, 101, 59 ] 6 (token 1 6 6) = grind with_elements in
+    let a2 : statement.At [ 102, 97, 108, 115, 101, 59 ] 6 (token 1 6 6) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 97 0 5 0, node 245 0 6 0 ] (grind with_elements)
+        ([ token 97 0 5, token 27 5 6 ], (next {t = token 27 5 6} (next {t = token 97 0 5} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 97 0 5} {u = token 27 5 6} a0 (grind) refl (a1, inr (refl, token 1 6 6, a2, refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-this : Agrees [ 116, 104, 105, 115 ]
+    [ token 110 0 4, token 1 4 4 ]
+    (Ok [ node 110 0 4 0, node 245 0 4 0, node 1 4 4 2, node 308 0 4 0 ])
+literal-this =
+    let w0 = words.word [ 116, 104, 105, 115 ] (token 110 0 4) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl words.last))) (grind with_elements) (kw.hit (kw.kw-this (grind with_elements))) in
+    let t0 : Raw [ 116, 104, 105, 115 ] 0 (token 110 0 4) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 116, 104, 105, 115 ] 0 (token 110 0 4) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 116, 104, 105, 115 ] 4 (token 1 4 4) = grind with_elements in
+    let a1 : statement.At [ 116, 104, 105, 115 ] 4 (token 1 4 4) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 110 0 4 0, node 245 0 4 0 ] (grind with_elements)
+        ([ token 110 0 4 ], (next {t = token 110 0 4} begin t0 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 110 0 4} {u = token 1 4 4} a0 (grind) refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-this-semi : Agrees [ 116, 104, 105, 115, 59 ]
+    [ token 110 0 4, token 27 4 5, token 1 5 5 ]
+    (Ok [ node 110 0 4 0, node 245 0 5 0, node 1 5 5 2, node 308 0 5 0 ])
+literal-this-semi =
+    let w0 = words.word [ 116, 104, 105, 115, 59 ] (token 110 0 4) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl words.last))) (grind with_elements) (kw.hit (kw.kw-this (grind with_elements))) in
+    let t0 : Raw [ 116, 104, 105, 115, 59 ] 0 (token 110 0 4) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 116, 104, 105, 115, 59 ] 0 (token 110 0 4) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 116, 104, 105, 115, 59 ] 4 (token 27 4 5) = grind with_elements in
+    let a1 : statement.At [ 116, 104, 105, 115, 59 ] 4 (token 27 4 5) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 116, 104, 105, 115, 59 ] 5 (token 1 5 5) = grind with_elements in
+    let a2 : statement.At [ 116, 104, 105, 115, 59 ] 5 (token 1 5 5) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 110 0 4 0, node 245 0 5 0 ] (grind with_elements)
+        ([ token 110 0 4, token 27 4 5 ], (next {t = token 27 4 5} (next {t = token 110 0 4} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 110 0 4} {u = token 27 4 5} a0 (grind) refl (a1, inr (refl, token 1 5 5, a2, refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-null : Agrees [ 110, 117, 108, 108 ]
+    [ token 106 0 4, token 1 4 4 ]
+    (Ok [ node 106 0 4 0, node 245 0 4 0, node 1 4 4 2, node 308 0 4 0 ])
+literal-null =
+    let w0 = words.word [ 110, 117, 108, 108 ] (token 106 0 4) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl words.last))) (grind with_elements) (kw.hit (kw.kw-null (grind with_elements))) in
+    let t0 : Raw [ 110, 117, 108, 108 ] 0 (token 106 0 4) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 110, 117, 108, 108 ] 0 (token 106 0 4) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 110, 117, 108, 108 ] 4 (token 1 4 4) = grind with_elements in
+    let a1 : statement.At [ 110, 117, 108, 108 ] 4 (token 1 4 4) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 106 0 4 0, node 245 0 4 0 ] (grind with_elements)
+        ([ token 106 0 4 ], (next {t = token 106 0 4} begin t0 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 106 0 4} {u = token 1 4 4} a0 (grind) refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-null-semi : Agrees [ 110, 117, 108, 108, 59 ]
+    [ token 106 0 4, token 27 4 5, token 1 5 5 ]
+    (Ok [ node 106 0 4 0, node 245 0 5 0, node 1 5 5 2, node 308 0 5 0 ])
+literal-null-semi =
+    let w0 = words.word [ 110, 117, 108, 108, 59 ] (token 106 0 4) refl refl (grind) (grind) (grind) (grind with_elements)
+        refl (words.more refl (words.more refl (words.more refl words.last))) (grind with_elements) (kw.hit (kw.kw-null (grind with_elements))) in
+    let t0 : Raw [ 110, 117, 108, 108, 59 ] 0 (token 106 0 4) = grind only (w0.0, with_elements) in
+    let a0 : statement.At [ 110, 117, 108, 108, 59 ] 0 (token 106 0 4) =
+        (false, found empty t0 (grind with_elements), refl, w0.1) in
+    let t1 : Raw [ 110, 117, 108, 108, 59 ] 4 (token 27 4 5) = grind with_elements in
+    let a1 : statement.At [ 110, 117, 108, 108, 59 ] 4 (token 27 4 5) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 110, 117, 108, 108, 59 ] 5 (token 1 5 5) = grind with_elements in
+    let a2 : statement.At [ 110, 117, 108, 108, 59 ] 5 (token 1 5 5) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 106 0 4 0, node 245 0 5 0 ] (grind with_elements)
+        ([ token 106 0 4, token 27 4 5 ], (next {t = token 27 4 5} (next {t = token 106 0 4} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 106 0 4} {u = token 27 4 5} a0 (grind) refl (a1, inr (refl, token 1 5 5, a2, refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-0 : Agrees [ 48 ]
+    [ token 9 0 1, token 1 1 1 ]
+    (Ok [ node 9 0 1 0, node 245 0 1 0, node 1 1 1 2, node 308 0 1 0 ])
+literal-0 =
+    let n0 = atom.decimal [ 48 ] 0 (token 9 0 1) refl (grind with_elements) refl refl refl refl refl in
+    let t0 : Raw [ 48 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
+    let a0 : statement.At [ 48 ] 0 (token 9 0 1) =
+        (false, found empty t0 (grind with_elements), refl, refl) in
+    let t1 : Raw [ 48 ] 1 (token 1 1 1) = grind with_elements in
+    let a1 : statement.At [ 48 ] 1 (token 1 1 1) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 9 0 1 0, node 245 0 1 0 ] (grind with_elements)
+        ([ token 9 0 1 ], (next {t = token 9 0 1} begin t0 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 9 0 1} {u = token 1 1 1} a0 (grind) refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-0-semi : Agrees [ 48, 59 ]
+    [ token 9 0 1, token 27 1 2, token 1 2 2 ]
+    (Ok [ node 9 0 1 0, node 245 0 2 0, node 1 2 2 2, node 308 0 2 0 ])
+literal-0-semi =
+    let n0 = atom.decimal [ 48, 59 ] 0 (token 9 0 1) refl (grind with_elements) refl refl refl refl refl in
+    let t0 : Raw [ 48, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
+    let a0 : statement.At [ 48, 59 ] 0 (token 9 0 1) =
+        (false, found empty t0 (grind with_elements), refl, refl) in
+    let t1 : Raw [ 48, 59 ] 1 (token 27 1 2) = grind with_elements in
+    let a1 : statement.At [ 48, 59 ] 1 (token 27 1 2) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 48, 59 ] 2 (token 1 2 2) = grind with_elements in
+    let a2 : statement.At [ 48, 59 ] 2 (token 1 2 2) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 9 0 1 0, node 245 0 2 0 ] (grind with_elements)
+        ([ token 9 0 1, token 27 1 2 ], (next {t = token 27 1 2} (next {t = token 9 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 9 0 1} {u = token 27 1 2} a0 (grind) refl (a1, inr (refl, token 1 2 2, a2, refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-7 : Agrees [ 55 ]
+    [ token 9 0 1, token 1 1 1 ]
+    (Ok [ node 9 0 1 0, node 245 0 1 0, node 1 1 1 2, node 308 0 1 0 ])
+literal-7 =
+    let n0 = atom.decimal [ 55 ] 0 (token 9 0 1) refl (grind with_elements) refl refl refl refl refl in
+    let t0 : Raw [ 55 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
+    let a0 : statement.At [ 55 ] 0 (token 9 0 1) =
+        (false, found empty t0 (grind with_elements), refl, refl) in
+    let t1 : Raw [ 55 ] 1 (token 1 1 1) = grind with_elements in
+    let a1 : statement.At [ 55 ] 1 (token 1 1 1) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    single.accept [ node 9 0 1 0, node 245 0 1 0 ] (grind with_elements)
+        ([ token 9 0 1 ], (next {t = token 9 0 1} begin t0 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 9 0 1} {u = token 1 1 1} a0 (grind) refl (a1, inl (refl, refl, refl, refl))) (grind with_elements)
+
+pub literal-7-semi : Agrees [ 55, 59 ]
+    [ token 9 0 1, token 27 1 2, token 1 2 2 ]
+    (Ok [ node 9 0 1 0, node 245 0 2 0, node 1 2 2 2, node 308 0 2 0 ])
+literal-7-semi =
+    let n0 = atom.decimal [ 55, 59 ] 0 (token 9 0 1) refl (grind with_elements) refl refl refl refl refl in
+    let t0 : Raw [ 55, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
+    let a0 : statement.At [ 55, 59 ] 0 (token 9 0 1) =
+        (false, found empty t0 (grind with_elements), refl, refl) in
+    let t1 : Raw [ 55, 59 ] 1 (token 27 1 2) = grind with_elements in
+    let a1 : statement.At [ 55, 59 ] 1 (token 27 1 2) =
+        (false, found empty t1 (grind with_elements), refl, refl) in
+    let t2 : Raw [ 55, 59 ] 2 (token 1 2 2) = grind with_elements in
+    let a2 : statement.At [ 55, 59 ] 2 (token 1 2 2) =
+        (false, found empty t2 (grind with_elements), refl, refl) in
+    single.accept [ node 9 0 1 0, node 245 0 2 0 ] (grind with_elements)
+        ([ token 9 0 1, token 27 1 2 ], (next {t = token 27 1 2} (next {t = token 9 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
+        (atom.literal {t = token 9 0 1} {u = token 27 1 2} a0 (grind) refl (a1, inr (refl, token 1 2 2, a2, refl, refl, refl, refl))) (grind with_elements)
 
 pub closing-brace : Agrees [ 125 ]
     [ token 20 0 1, token 1 1 1 ]
