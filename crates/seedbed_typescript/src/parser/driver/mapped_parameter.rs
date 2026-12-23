@@ -125,30 +125,34 @@ mod tests {
         }
     }
 
+    fn check_constraint_spans(mode: Mode) {
+        for (text, probe) in [(" π in keyof T", false), (" π in .Y", true)] {
+            let mut s = Parser::empty(mode);
+            let result = probe_incremental(text.as_bytes(), &mut s, request(probe), BINDER);
+            let Ok(Value::Node(n)) = result else {
+                panic!("expected a mapped parameter")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, text.len()));
+            let Kind::TypeParameter {
+                modifiers: None,
+                name,
+                constraint: Some(ty),
+                default_type: None,
+                expression: None,
+            } = s.node(n.id).unwrap().kind
+            else {
+                panic!("wrong parameter shape")
+            };
+            assert_eq!(s.node(name).unwrap().span.stop, " π".len());
+            let end = if probe { " π in".len() } else { text.len() };
+            assert_eq!(s.node(ty).unwrap().span.stop, end);
+        }
+    }
+
     #[test]
     fn constraints_end_at_the_cursor_but_remaps_return_the_type_itself() {
         for mode in [Mode::Ts, Mode::Tsx] {
-            for (text, probe) in [(" π in keyof T", false), (" π in .Y", true)] {
-                let mut s = Parser::empty(mode);
-                let result = probe_incremental(text.as_bytes(), &mut s, request(probe), BINDER);
-                let Ok(Value::Node(n)) = result else {
-                    panic!("expected a mapped parameter")
-                };
-                assert_eq!((n.span.start, n.span.stop), (1, text.len()));
-                let Kind::TypeParameter {
-                    modifiers: None,
-                    name,
-                    constraint: Some(ty),
-                    default_type: None,
-                    expression: None,
-                } = s.node(n.id).unwrap().kind
-                else {
-                    panic!("wrong parameter shape")
-                };
-                assert_eq!(s.node(name).unwrap().span.stop, " π".len());
-                let end = if probe { " π in".len() } else { text.len() };
-                assert_eq!(s.node(ty).unwrap().span.stop, end);
-            }
+            check_constraint_spans(mode);
             let mut s = Parser::empty(mode);
             let Ok(Value::At(n, pos)) = probe_incremental(b"as .Y", &mut s, request(true), REMAP)
             else {
