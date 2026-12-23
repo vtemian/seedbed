@@ -11,7 +11,7 @@ def probeParameterFinish (src : Source) (ctx : Context) (start : Nat) (items : I
   match scan src items.span.stop .typeDelimiter ctx.mode with
   | .error e => .fail (.lexical e)
   | .ok t =>
-    if t.kind = .rightParen then parenFinish .parameters src ctx start items
+    if t.kind = .rightParen then enclosedFinish .parameters src ctx start items
     else .hit ⟨⟨start, items.span.stop⟩, items⟩ items.span.stop {}
 
 def probeParameterTail (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
@@ -27,7 +27,7 @@ theorem probeParameterFinish_committed : probeParameterFinish src ctx start item
   split
   · simp
   split
-  · exact parenFinish_committed
+  · exact enclosedFinish_committed
   · simp
 
 theorem probeParameterFinish_settled (r : Rule) :
@@ -36,7 +36,7 @@ theorem probeParameterFinish_settled (r : Rule) :
   split
   · simp
   split
-  · exact parenFinish_settled r
+  · exact enclosedFinish_settled r
   · simp
 
 theorem probeParameterTail_committed :
@@ -83,7 +83,8 @@ theorem eval_probeParameterFinish (probe : ctx.flags.typeProbe = true) (stop : i
   | ok t =>
     by_cases hk : t.kind = .rightParen
     · simp only [ite_eq_left hk, typeClose_match .rightParen hs hk]
-      rw [eval_requiredRight (kind := .rightParen) (by decide), parenFinish]
+      rw [eval_requiredRight (kind := .rightParen) (by decide), enclosedFinish,
+        CommaForm.closeGoal, CommaForm.closing]
       cases scan src items.span.stop .normal ctx.mode with
       | error => rfl
       | ok right =>
