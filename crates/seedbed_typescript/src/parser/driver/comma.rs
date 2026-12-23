@@ -276,22 +276,39 @@ mod tests {
     }
 
     #[test]
+    fn a_final_identifier_spread_does_not_consume_the_outer_brace() {
+        let src = b"...yield, ...x }";
+        let mut state = Parser::empty(Mode::Tsx);
+        let Ok(Value::Items(items)) = probe_incremental(src, &mut state, generator(32), PROPERTIES)
+        else {
+            panic!("expected spread properties")
+        };
+        assert_eq!((items.span.start, items.span.stop), (0, src.len() - 2));
+        assert_eq!(items.values.len(), 2);
+        assert!(!items.trailing_comma);
+        let Kind::SpreadAssignment(id) = state.node(items.values[1]).unwrap().kind else {
+            panic!("expected a property spread")
+        };
+        assert!(matches!(state.node(id).unwrap().kind, Kind::Identifier));
+        assert_eq!(state.log.checkpoint(), 5);
+    }
+
+    #[test]
     fn pending_items_rewind_commas_and_parentheses_and_keep_the_prior_prefix() {
         for (text, rule, expected) in [
-            ("p ()", ARGUMENTS, NodeRule::ArrowFunction),
-            ("p (,)", ARGUMENTS, NodeRule::ArrowFunction),
-            ("p (yield, )", ARGUMENTS, NodeRule::ArrowFunction),
-            ("p (yield, ...x)", ARGUMENTS, NodeRule::ArrowFunction),
+            ("p (x=>{})", ARGUMENTS, NodeRule::Block),
+            ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
+            ("p (yield, ...x=>{})", ARGUMENTS, NodeRule::Block),
             ("p }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),
-            ("p ...yield, ...x", PROPERTIES, NodeRule::ArrowFunction),
+            ("p ...yield, ...x=>{}", PROPERTIES, NodeRule::Block),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, generator(1), name).is_ok());
-            let mut q = generator(5);
+            let mut q = generator(32);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, rule)
@@ -324,18 +341,28 @@ mod tests {
 
     #[test]
     fn an_item_miss_preserves_an_empty_or_trailing_list() {
-        for (text, count) in [(" ( )!", 0), (" (yield, )!", 1)] {
+        for (text, count, trailing, tokens) in [
+            (" ( )!", 0, false, 2),
+            (" (x )!", 1, false, 3),
+            (" (yield, )!", 1, true, 4),
+            (" (yield, ...x )!", 2, false, 6),
+            (" (x=>x, )!", 1, true, 6),
+        ] {
             let mut state = Parser::empty(Mode::Ts);
-            let Step::Done(Ok(Value::Delimited(span, items))) =
-                with_final_miss(text.as_bytes(), &mut state, ARGUMENTS, count)
+            let Ok(Value::Delimited(span, items)) =
+                probe_incremental(text.as_bytes(), &mut state, generator(32), ARGUMENTS)
             else {
                 panic!("expected a closed argument list")
             };
             assert_eq!((span.start, span.stop), (1, text.len() - 1));
             assert_eq!((items.span.start, items.span.stop), (2, text.len() - 3));
-            assert_eq!(items.trailing_comma, count != 0);
+            assert_eq!(items.trailing_comma, trailing);
             assert_eq!(items.values.len(), count);
-            assert_eq!(state.log.checkpoint(), 2 + 2 * count);
+            assert_eq!(state.log.checkpoint(), tokens);
+            assert!(matches!(
+                state.log.token(tokens - 1).unwrap().kind,
+                TokenKind::RightParen
+            ));
         }
         for (text, count) in [(" }", 0), ("...yield, }", 1)] {
             let mut state = Parser::empty(Mode::Ts);
@@ -353,6 +380,13 @@ mod tests {
 
     #[test]
     fn closing_parenthesis_is_required_at_the_inner_stop() {
+        for (text, expected) in [("(,)", 1), ("(x, ,)", 3)] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut state, generator(32), ARGUMENTS),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+            ));
+        }
         for text in ["(yield", "(yield  ]", "(yield /*x*/ ;"] {
             let mut state = Parser::empty(Mode::Tsx);
             assert!(matches!(

@@ -379,8 +379,8 @@ mod tests {
             Err(StageError::Parse(ParseError::Miss))
         ));
         assert!(matches!(
-            probe_incremental(src, &mut state, request(3), ARGUMENT),
-            Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            probe_incremental(src, &mut state, request(32), ARGUMENT),
+            Err(StageError::Parse(ParseError::Miss))
         ));
         assert_eq!(state.log.checkpoint(), 0);
         let Ok(Value::At(p, stop)) = probe_incremental(src, &mut state, request(1), ELEMENT) else {
@@ -397,29 +397,51 @@ mod tests {
 
     #[test]
     fn spread_and_list_pending_restore_the_original_prefix() {
-        for (src, rule, depth) in [
-            ("p ...x", SPREAD, 3),
-            ("p ...x", PROPERTY, 3),
-            ("p ...x", ARGUMENT, 4),
-            ("p ...x", ELEMENT, 4),
-            ("p ,yield, ...yield, ]", ELEMENTS, 5),
-            ("p []", LITERAL, 5),
-            ("p [,,]", LITERAL, 5),
-            ("p [yield, ...yield]", LITERAL, 6),
+        for (src, rule) in [
+            ("p ...x=>{}", SPREAD),
+            ("p ...x=>{}", PROPERTY),
+            ("p ...x=>{}", ARGUMENT),
+            ("p ...x=>{}", ELEMENT),
+            ("p ,yield, ...yield, x=>{}]", ELEMENTS),
+            ("p [x=>{}]", LITERAL),
+            ("p [,,x=>{}]", LITERAL),
+            ("p [yield, ...x=>{}]", LITERAL),
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(depth);
+            let mut q = request(16);
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
         }
+    }
+
+    #[test]
+    fn bare_elements_stop_before_the_closing_bracket_and_its_trivia() {
+        let src = b",yield, ...x, ]";
+        let mut state = Parser::empty(Mode::Ts);
+        let Ok(Value::Items(items)) = probe_incremental(src, &mut state, request(32), ELEMENTS)
+        else {
+            panic!("expected an inner array list")
+        };
+        assert_eq!((items.span.start, items.span.stop), (0, src.len() - 2));
+        assert_eq!(items.values.len(), 3);
+        assert!(items.trailing_comma);
+        assert!(matches!(
+            state.node(items.values[0]).unwrap().kind,
+            Kind::OmittedExpression
+        ));
+        let Kind::SpreadElement(id) = state.node(items.values[2]).unwrap().kind else {
+            panic!("expected an array spread")
+        };
+        assert!(matches!(state.node(id).unwrap().kind, Kind::Identifier));
+        assert_eq!(state.log.checkpoint(), 6);
     }
 
     #[test]
@@ -618,14 +640,19 @@ mod tests {
         for (text, count, trailing, multiline, tokens) in [
             (" [ ]x", 0, false, false, 2),
             (" [\n]x", 0, false, true, 2),
+            (" [,, ]x", 2, true, false, 4),
+            (" [x, ...y, ]x", 2, true, false, 7),
+            (" [async x=>x, ]x", 1, true, false, 7),
             (" [yield ]x", 1, false, false, 3),
+            (" [yield, ...yield ]x", 2, false, false, 6),
             (" [/*\n*/, ]x", 1, true, true, 3),
             (" [yield,\n, ...yield ]x", 3, false, false, 7),
             (" [\n...yield,,yield, ]x", 3, true, true, 8),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
             let src = text.as_bytes();
-            let Step::Done(Ok(Value::Node(p))) = with_final_miss(src, &mut state, count) else {
+            let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(32), LITERAL)
+            else {
                 panic!("expected a closed array")
             };
             let node = state.node(p.id).unwrap();
@@ -634,9 +661,14 @@ mod tests {
             };
             assert_eq!((node.span.start, node.span.stop), (1, src.len() - 1));
             assert_eq!((items.span.start, items.span.stop), (2, src.len() - 3));
+            assert_eq!(items.values.len(), count);
             assert_eq!(items.trailing_comma, trailing);
             assert_eq!(line, multiline);
             assert_eq!(state.log.checkpoint(), tokens);
+            assert!(matches!(
+                state.log.token(tokens - 1).unwrap().kind,
+                TokenKind::RightBracket
+            ));
         }
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
