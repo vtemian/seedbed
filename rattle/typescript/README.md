@@ -266,8 +266,10 @@ expression, even for a comma sequence. Calls have a receiver, an
 optional `?.` leaf, type arguments and value arguments. Swapping the
 two lists broke the proof. Only arrays can have omitted elements
 among their values and spreads. Constructors and heritage clauses
-use separate rules. Primary expressions at the bottom of the chain
-still have a root and span constraint.
+use separate rules. [PrimaryFields](specs/PrimaryFields.antt) distinguishes
+leaves, meta-properties, groups, arrays and templates at the base of a
+chain. Its remaining root-only cases are object literals, constructors,
+function expressions and class expressions.
 
 For a tagged template the last child follows
 [TemplateFields](specs/TemplateFields.antt). The same proof applies to

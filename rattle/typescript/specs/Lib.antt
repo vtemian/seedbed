@@ -562,6 +562,7 @@ pub mod TypeArgumentFields
 pub mod CallFields
 pub mod GroupedFields
 pub mod TemplateFields
+pub mod PrimaryFields
 pub mod ChainFields
 pub mod UnaryFields
 pub mod BinaryFields
