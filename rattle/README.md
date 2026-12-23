@@ -2068,6 +2068,12 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/WithItem.antt` compares a context expression and its optional
+`as` target. Only a comma, a closing parenthesis or a colon can follow a
+successful target. A miss keeps the expression end and the parser left by
+the target attempt. The expression and starred target have independent
+input conditions.
+
 `linked/ForLoop.antt` follows plain and async `for` statements through the
 header, body and optional `else`. It carries the original position, target,
 iterator, body and keyword choice into `finish_for`. The tail proof also

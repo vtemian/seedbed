@@ -2310,6 +2310,33 @@ def branch_ending(name, occurrence):
     }
 
 
+def with_item(target):
+    header = "fn with_item_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    branches = {"-then-not-at": "(inr (grind default_tactic))"}
+    end = {"-then-not-closes": "(grind default_tactic)", "": "(grind default_tactic)"}
+    star = "known.parse_star_target-found.ensures.targets ready.0 ready.1"
+    for path, case in child_call("parse_star_target", end, star).items():
+        branches[path] = f"(inl (grind default_tactic, λ ready. {case}))"
+    paths(target, "parser/compound", "with_item_target", header, "WithItem", "Target", "target_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+    read = """(λ x same. (known.borrow-with_item_target.new, known.with_item_target-found.result,
+        known.with_item_target-found.ensures.action, """
+    tail = {
+        "-in_err-found-2": read + """inl (known.in_err-found-2.field-0, known.in_err-found-2.is,
+            refl, known.end-state)))""",
+        "-else-found-2": read + """inr (inl (grind default_tactic,
+            grind only (pos, same, known.finish.ensures.model)))))""",
+        "": read + """inr (inr (known.in-Some-found.field-0, grind default_tactic,
+            grind only (pos, same, known.finish-2.ensures.model)))))""",
+    }
+    expr = "(λ ready. known.parse_expression-found.ensures.expr ready.0 ready.1)"
+    calls = child_call("parse_expression", tail, expr)
+    branches = native_choices.descending({k: f"(λ p pos. {v})" for k, v in calls.items()})
+    paths(target, "parser/compound", "parse_with_item", pattern_signature("parse_with_item"),
+          "WithItem", "Item", "with_item_model", tuple(k for k in branches if k), MEMO_ARGS[:-1],
+          recursive=True, label="action", evidence=branches)
+
+
 def for_loop(target):
     file = target / "proofs/Lib.antt"
     file.write_text("from Rattle.seedbed_python.specs.ForLoop use pack_for\n" + file.read_text())
@@ -5069,7 +5096,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "CompoundEntry", "Nesting",
+               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5204,6 +5231,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     for_header(target)
     compound_flavor(target)
     for_loop(target)
+    with_item(target)
     compound_entry(target)
     name_actions(target)
     captures(target)

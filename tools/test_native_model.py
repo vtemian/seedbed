@@ -1984,6 +1984,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_with_item_checks_the_target_boundary_before_using_its_end(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.with_item(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-closes", ""):
+            key = f"with_item_target-returns{path}-clause-action known = target_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_star_target-found.ensures.targets" in body, path != "-then-not-at")
+        for path in ("-in_err-budget", "-in_err-found", "-else-found", "-in_err-found-2", "-else-found-2", ""):
+            key = f"parse_with_item-returns{path}-clause-action known = with_item_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_expression-found.ensures.expr" in body, path != "-in_err-budget")
+            self.assertEqual("known.with_item_target-found.ensures.action" in body,
+                             path in ("-in_err-found-2", "-else-found-2", ""))
+            self.assertEqual("known.finish.ensures.model" in body, path == "-else-found-2")
+            self.assertEqual("known.finish-2.ensures.model" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_for_statement_threads_the_flavor_target_pair_body_and_else(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
