@@ -191,14 +191,14 @@ fn after_angle(src: &[u8], state: &mut Parser, work: Work, saved: usize, reply: 
     match reply {
         Ok(Value::Delimited(span, types)) => {
             let pos = span.stop;
-            let typed = Typed { saved, types, pos };
+            let head = Typed { saved, types, pos };
             if matches!(work.phase, Phase::Member(..)) {
-                return typed_call(work, typed);
+                return typed_call(work, head);
             }
             Step::Call(
                 Rule::Node(NodeRule::TaggedTemplate),
                 Request { pos, ..work.q },
-                Frame::Optional(work, Branch::TypedTag(typed)),
+                Frame::Optional(work, Branch::TypedTag(head)),
             )
         }
         Err(StageError::Parse(ParseError::Miss)) => probe(src, state, work, saved),
