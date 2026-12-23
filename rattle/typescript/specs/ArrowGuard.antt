@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, ⊤, refl, ◌≡◌, ◌⊎◌
+mod ArrowGuard (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ParameterGuard cap use Check, derive
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Prefix, left, item, ParametersIn, left-error,
+    unexpected, rejected, stalled, stop, final
+use Rattle.seedbed_typescript.specs.ArrowRules cap as arrow
+
+abbrev pub Before : {bracket mode : Bool} {a p : Parser} → Prefix bracket mode a p → Type 0
+Before (left _) = ⊤
+Before (item pre d _ _) = Before pre × Check d.1
+
+prefix : {bracket mode : Bool} {a p : Parser} → (d : Prefix bracket mode a p) → Before d
+prefix (left _) = tt
+prefix (item pre d _ _) = (prefix pre, derive d.1)
+
+abbrev pub ListCheck : {bracket mode : Bool} {a b : Parser} {r : Step} → ParametersIn bracket mode a b r → Type 0
+ListCheck (left-error _) = ⊤
+ListCheck (unexpected pre _) = Before pre
+ListCheck (rejected pre d) = Before pre × Check d.1
+ListCheck (stalled pre d _ _ _) = Before pre × Check d.1
+ListCheck (stop pre _ _) = Before pre
+ListCheck (final pre d _ _) = Before pre × Check d.1
+
+pub parameters : {bracket mode : Bool} {a b : Parser} {r : Step} →
+    (d : ParametersIn bracket mode a b r) → ListCheck d
+parameters (left-error _) = tt
+parameters (unexpected pre _) = prefix pre
+parameters (rejected pre d) = (prefix pre, derive d.1)
+parameters (stalled pre d _ _ _) = (prefix pre, derive d.1)
+parameters (stop pre _ _) = prefix pre
+parameters (final pre d _ _) = (prefix pre, derive d.1)
+
+abbrev pub Signature : {async : Bool} {a b : Parser} {r : Step} → arrow.Signature async a b r → Type 0
+Signature (arrow.generic-error _) = ⊤
+Signature (arrow.parameter-error _ d) = ListCheck d
+Signature (arrow.returned _ d _) = ListCheck d
+
+pub signature : {async : Bool} {a b : Parser} {r : Step} → (d : arrow.Signature async a b r) → Signature d
+signature (arrow.generic-error _) = tt
+signature (arrow.parameter-error _ d) = parameters d
+signature (arrow.returned _ d _) = parameters d
+
+abbrev pub Outcome : Parser → Parser → arrow.ResultOfProbe → Bool → Parser → Step → Type 0
+Outcome a b answer sure x r =
+    (e : Diagnostic) → r ≡ Err e →
+    (sure ≡ false → ¬ (e.code ≡ 2321) → b ≡ a × answer ≡ Ok None) ×
+    ((sure ≡ true ⊎ e.code ≡ 2321) → b ≡ x × answer ≡ Err e)
+
+abbrev Attempt : {a x : Parser} {async sure ok : Bool} → Parser → arrow.ResultOfProbe →
+    arrow.Attempt a x async sure ok → Type 0
+Attempt {a} {x} {sure = sure} b answer d =
+    (h : arrow.Compound d.0.token.kind) → Signature (d.4 h).1 × Outcome a b answer sure x (d.4 h).0
+
+abbrev pub Probe : {a b : Parser} {r : arrow.ResultOfProbe} → arrow.Probe a b r → Type 0
+Probe (arrow.absent _) = ⊤
+Probe (arrow.newline _ _) = ⊤
+Probe (arrow.excluded _ _ _ _) = ⊤
+Probe {a} {b} {r} (arrow.rejected {e = e} _ _ _ d) = Signature d × Outcome a b r true b (Err e)
+Probe {a} {b} {r} (arrow.exhausted {e = e} _ _ _ _ _ d _) = Signature d × Outcome a b r false b (Err e)
+Probe {b = b} {r} (arrow.rollback d _ _) = Attempt b r d
+Probe {b = b} {r} (arrow.missing d _ _ _) = Attempt b r d
+Probe {b = b} {r} (arrow.provisional d _) = Attempt b r d
+Probe {b = b} {r} (arrow.commit d _ _) = Attempt b r d
+
+success : {a x : Parser} {async sure : Bool} {b : Parser} {r : arrow.ResultOfProbe} →
+    (d : arrow.Attempt a x async sure true) → Attempt b r d
+success d h = (signature (d.4 h).1, λ e err. grind only ((d.4 h).2.0 refl, err))
+
+pub probe : {a b : Parser} {r : arrow.ResultOfProbe} → (d : arrow.Probe a b r) → Probe d
+probe (arrow.absent _) = tt
+probe (arrow.newline _ _) = tt
+probe (arrow.excluded _ _ _ _) = tt
+probe (arrow.rejected _ _ _ d) = (signature d, grind)
+probe (arrow.exhausted _ _ _ _ _ d code) = (signature d, grind only (code))
+probe (arrow.rollback d _ _) = λ h.
+    (signature (d.4 h).1, λ e err. (λ _ _. (refl, refl), grind only ((d.4 h).3 e err)))
+probe (arrow.missing d _ _ _) = success d
+probe (arrow.provisional d _) = success d
+probe (arrow.commit d _ _) = success d

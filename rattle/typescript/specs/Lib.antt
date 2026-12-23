@@ -137,6 +137,7 @@ pub mod LoopRules
 pub mod Loops
 pub mod ArrowReturn
 pub mod ArrowRules
+pub mod ArrowGuard
 pub mod Arrows
 pub mod AssignmentForms
 pub mod ArrowChoice
