@@ -29,7 +29,7 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx 
       left.kind = .leftParen ∧ first.span.start ≤ left.span.start)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     let call := Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
-    parameters head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1) (nodePost src s
+    parameters head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
       (Full.parenAfterHead (specSource src) ctx head.lead.q.pos.val call head.lead.is_async
         head.lead.definite (Initial.prependReply tr (Initial.bindReply
           (call .parenthesized_head (Full.parenScope ctx head.lead.is_async) pos.val)
@@ -45,7 +45,7 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx 
     (call .parenthesized_head scope pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
-  change driver.resume src u (.ParenArrow (.Parameters head)) r ⦃ next out => Delivers src (head.lead.q.depth.val + 1) (nodePost src s
+  change driver.resume src u (.ParenArrow (.Parameters head)) r ⦃ next out => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
     (afterHead src ctx head (Initial.prependReply tr (Initial.bindReply
       (call .parenthesized_head scope pos.val)
       (Full.parenAfterList (specSource src) ctx call first mods types))))) next out ⦄

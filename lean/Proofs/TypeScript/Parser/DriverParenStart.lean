@@ -32,7 +32,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     (hit : Full.arrowDecisionReply (specSource src) ctx q.pos.val isAsync generic =
       .hit (if definite then .definite else .possible) q.pos.val {}) :
     start src s q isAsync (generic, definite) ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.parenArrowSelected (specSource src) ctx q.pos.val
+      (cursorPost src q.pos.val s (Full.parenArrowSelected (specSource src) ctx q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
         isAsync generic definite)) next u ⦄ := by
   rw [Full.parenArrowSelected_eq]
@@ -59,7 +59,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
         ⟨specToken x, hs, kind, Nat.le_refl _⟩ (by simp) rfl)
       intro next done
       rw [WP.spec_ok]
-      exact done
+      exact done.weaken_cursor (Full.leading_bound (s := (specToken x).span)
+        (ss := (specToken x).leading.map Trivia.span) (Initial.scan_valid hs).1.1)
   | true =>
     obtain ⟨kw, left, hs, hk, hn, line, kind⟩ := Full.asyncArrow_opener hit
     simp only [start, trace.Trace.checkpoint, Std.bind_ok, ↓reduceIte]
@@ -113,6 +114,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
         ⟨left, seen, kind, lo.trans after⟩ tokens rfl)
       intro next done
       rw [WP.spec_ok]
-      exact done
+      exact done.weaken_cursor (Full.leading_bound (s := kw.span)
+        (ss := kw.leading.map Trivia.span) (Initial.scan_valid hs).1.1)
 
 end seedbed_typescript.parser.driver.paren_arrow

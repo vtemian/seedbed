@@ -14,7 +14,7 @@ private theorem after_types_spec {src : Slice U8} {s t : full.Parser} (head : He
     (ready : Ready src s t { head with type_parameters := some items } ctx first mods
       (some types) pos tr) :
     after_types src t head items pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
-      (nodePost src s (afterHead src ctx head (Initial.prependReply tr
+      (cursorPost src first.span.start s (afterHead src ctx head (Initial.prependReply tr
         (Full.parenAfterTypes (specSource src) ctx head.lead.is_async (calls src head)
           first mods (some types) pos.val)))) next u ⦄ := by
   simp only [after_types, Full.parenAfterTypes, Full.parenParameters]
@@ -58,7 +58,7 @@ theorem before_types_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ct
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
     (hnone : head.type_parameters = none) :
     let call := Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
-    before_types head pos generic ⦃ next => Delivers src (head.lead.q.depth.val + 1) (nodePost src s
+    before_types head pos generic ⦃ next => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
       (Full.parenAfterHead (specSource src) ctx head.lead.q.pos.val call head.lead.is_async
         head.lead.definite (Initial.prependReply tr (Full.parenBeforeTypes (specSource src)
           ctx head.lead.is_async generic call first mods pos.val)))) next t ⦄ := by
@@ -81,7 +81,7 @@ theorem before_types_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ct
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   change driver.resume src u (.ParenArrow (.Types head)) r ⦃ next out =>
-    Delivers src (head.lead.q.depth.val + 1) (nodePost src s
+    Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
       (afterHead src ctx head (Initial.prependReply tr (Initial.bindReply
         (call .generic_arrow_head ctx pos.val) (fun types next =>
           Full.parenAfterTypes (specSource src) ctx head.lead.is_async call first mods

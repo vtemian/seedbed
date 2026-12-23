@@ -57,7 +57,7 @@ theorem marker_spec {result : Option full.NodeId} {ty : Option Full.Node}
     (items : full.ItemsRel (specSource src) t params ps.items params.span.stop.val)
     (ann : full.resolveOptional (full.decode (specSource src) t.nodes.val) result = some ty) :
     marker src t head params (result, pos) ⦃ next u =>
-      Delivers src (head.lead.q.depth.val + 1) (nodePost src s (afterHead src ctx head
+      Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s (afterHead src ctx head
         (Initial.prependReply tr (Initial.bindReply (Full.requiredArrow (specSource src) ctx pos.val)
           (fun x stop => .hit ⟨first.span.start, mods, types, ps.items, ty, x⟩ stop {}))))) next u ⦄ := by
   simp only [marker, Full.requiredArrow]

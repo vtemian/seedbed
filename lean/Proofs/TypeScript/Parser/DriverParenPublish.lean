@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverPublish
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.FullItems
 open Aeneas Aeneas.Std Result
 
@@ -65,13 +66,14 @@ theorem ParenFields.decode
     Full.ArrowHead.build, ← eq, fields.types, ← fields.startEq, span]
   rfl
 
-theorem publish_paren_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
+theorem publish_paren_spec {stop : Usize} (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (fields : ParenFields src s ctx start pos modifier typeParameters parameters result marker a)
     (rel : full.NodeRel src s body value body.span.stop.val) (lo : a.start ≤ body.span.stop.val) :
-    publish s ⟨⟨start, body.span.stop⟩, full.project ctx,
-      .ParenArrow pos modifier typeParameters parameters result marker body.id⟩
-      ⦃ next out => Published src s (a.build ctx value) body.span.stop.val next out ⦄ :=
-  driver.publish_spec h h32 (fields.decode rel lo)
-    (by rw [Full.ArrowHead.build, rel.2.1, ← fields.startEq]; rfl)
+    body.span.stop.val ≤ stop.val → stop.val ≤ src.length →
+    cursor.publish s ⟨⟨start, body.span.stop⟩, full.project ctx,
+      .ParenArrow pos modifier typeParameters parameters result marker body.id⟩ stop
+      ⦃ next out => cursor.Published src a.start s (a.build ctx value) stop.val next out ⦄ :=
+  cursor.publish_spec (pos := a.start) (stop := stop) h h32 (fields.decode rel lo)
+    (by rw [Full.ArrowHead.build, rel.2.1, ← fields.startEq]; rfl) lo
 
 end seedbed_typescript.parser.driver.arrow

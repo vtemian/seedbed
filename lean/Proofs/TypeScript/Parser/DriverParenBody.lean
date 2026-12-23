@@ -49,21 +49,22 @@ private theorem needs_colon_eq {src : Source} {t : full.Parser} {ctx : Initial.C
     cases input.result <;> rfl
 
 private theorem finish_eq (src : Slice U8) (t : full.Parser) (input : Body) (ctx : Initial.Context)
-    (a : Full.ArrowHead) (p : full.Parsed) (hm : ctx.mode = specMode t.mode)
+    (a : Full.ArrowHead) (x : dispatch.Value) (p : cursor.Read)
+    (unpacked : cursor.unpack x = ok (some p)) (hm : ctx.mode = specMode t.mode)
     (hc : input.head.lead.q.context = full.project ctx)
     (fields : arrow.ParenFields (specSource src) t ctx input.head.start input.head.lead.q.pos
       input.head.modifier input.head.type_parameters input.parameters input.result input.marker a) :
-    finish src t input (.Ok (.Node p)) =
+    finish src t input (.Ok x) =
       if Full.parenNeedsColon ctx input.head.lead.definite a &&
-          !Full.parenColon (specSource src) ctx p.span.stop.val then
+          !Full.parenColon (specSource src) ctx p.stop.val then
         rollback t input.head.lead.saved
-      else publish t ⟨⟨input.head.start, p.span.stop⟩, full.project ctx,
+      else cursor.publish t ⟨⟨input.head.start, p.node.span.stop⟩, full.project ctx,
         .ParenArrow input.head.lead.q.pos input.head.modifier input.head.type_parameters
-          input.parameters input.result input.marker p.id⟩ := by
-  simp only [finish, needs_colon_eq input hc fields, colon_eq src t.mode p.span.stop ctx hm,
+          input.parameters input.result input.marker p.node.id⟩ p.stop := by
+  simp only [finish, unpacked, needs_colon_eq input hc fields, colon_eq src t.mode p.stop ctx hm,
     Std.bind_ok, hc]
   cases Full.parenNeedsColon ctx input.head.lead.definite a <;>
-    cases Full.parenColon (specSource src) ctx p.span.stop.val <;> rfl
+    cases Full.parenColon (specSource src) ctx p.stop.val <;> rfl
 
 private theorem body_eq (input : Body) (ctx : Initial.Context)
     (hc : input.head.lead.q.context = full.project ctx) :
@@ -83,7 +84,7 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
       input.head.modifier input.head.type_parameters input.parameters input.result input.marker a)
     (bounds : a.start ≤ input.stop.val ∧ input.stop.val ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    body input ⦃ next => Delivers src (input.head.lead.q.depth.val + 1) (nodePost src s
+    body input ⦃ next => Delivers src (input.head.lead.q.depth.val + 1) (cursorPost src a.start s
       (Full.parenAfterHead (specSource src) ctx input.head.lead.q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) input.head.lead.q.depth.val)
         input.head.lead.is_async input.head.lead.definite (.hit a input.stop.val first))) next t ⦄ := by
@@ -94,9 +95,9 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
     cases input.head.lead.definite <;> exact hm
   let child : full.Request := ⟨input.stop, input.head.lead.q.depth, full.project inner⟩
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t child (.Node .ConciseBody) inner rfl mode rfl ext.2.1)
+    (ih.cursorNode (q := child) (ctx := inner) .ConciseBody rfl mode rfl ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) input.stop.val) t r u
     (Initial.run (Full.incremental Full.driverRules) (specSource src) input.head.lead.q.depth.val
       .concise_body inner input.stop.val) at post
   obtain ⟨more, reply⟩ := post
@@ -106,7 +107,7 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
     cases err with
     | Pending d =>
       simp only [driver.resume, resume, finish, saved]
-      exact pending_spec h grow (by rw [reply.2]; rfl)
+      exact cursor_pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
       cases e <;> simp only [driver.resume, resume, finish, WP.spec_ok]
       case Miss =>
@@ -115,32 +116,32 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
           (by rw [more.1]; exact mode) grow (depth := input.head.lead.q.depth.val + 1))
         intro next done
         rw [WP.spec_ok]
-        exact done
+        exact done.cursor _
       all_goals
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
-    obtain ⟨b, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, ht⟩ := reply
+    obtain ⟨b, _, tr, hit, rel, ht⟩ := reply
     have progress := Full.incremental_progress (r := .concise_body) rfl bounds.2 hit
-    have valid : full.NodeRel (specSource src) u p b p.span.stop.val := ⟨rfl, span, means⟩
+    obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec rel progress.1.le
     have ready := fields.grow more.2.2.1
     have mode' := hm.trans (congrArg specMode more.1.symm)
-    rw [hit]
-    simp only [driver.resume, resume, finish_eq src u input ctx a p mode' hc ready,
+    rw [hit, valid.end_eq]
+    simp only [driver.resume, resume, finish_eq src u input ctx a value p unpacked mode' hc ready,
       Full.recoverExpression, Initial.choiceReply, Full.parenArrowFinish]
     by_cases miss : (Full.parenNeedsColon ctx input.head.lead.definite a &&
-        !Full.parenColon (specSource src) ctx p.span.stop.val) = true
+        !Full.parenColon (specSource src) ctx p.stop.val) = true
     · simp only [ite_eq_left miss, saved]
       exact rollback_spec h grow
     simp only [ite_eq_right miss, Full.arrowFinish]
-    apply WP.spec_mono (arrow.publish_paren_spec grow.2.1 h32 ready valid
-      (bounds.1.trans progress.1.le))
+    apply WP.spec_mono (arrow.publish_paren_spec grow.2.1 h32 ready valid.node_rel
+      (bounds.1.trans valid.lo) valid.gap valid.bound)
     rintro ⟨next, out⟩ ⟨bigger, same, (⟨rfl, size⟩ | ⟨node, rfl, built⟩)⟩
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
     apply Delivers.done
-    refine ⟨grow.trans bigger, _, _, _, rfl, ⟨node, rfl, built⟩, ?_⟩
+    refine ⟨grow.trans bigger, _, _, _, rfl, built, ?_⟩
     simp [same, ht, tokens]
 
 end seedbed_typescript.parser.driver.paren_arrow

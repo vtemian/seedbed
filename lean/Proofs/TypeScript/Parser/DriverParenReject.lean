@@ -1,4 +1,6 @@
 import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
+import Proofs.TypeScript.Parser.DriverCursorCut
 import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.ParenArrowRun
 open Aeneas Aeneas.Std Result
@@ -18,10 +20,10 @@ def StageFailure (actual : dispatch.StageError) (why : Initial.Failure) : Prop :
 
 namespace paren_arrow
 
-variable {src : Slice U8} {depth : Nat} {s t : full.Parser}
+variable {src : Slice U8} {depth pos : Nat} {s t : full.Parser}
 
 theorem rollback_spec (h : s.log.Valid) (ext : full.Extends s t) :
-    rollback t s.log.live ⦃ next u => Delivers src depth (nodePost src s (.fail .miss)) next u ⦄ := by
+    rollback t s.log.live ⦃ next u => Delivers src depth (cursorPost src pos s (.fail .miss)) next u ⦄ := by
   unfold rollback
   apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
@@ -31,7 +33,7 @@ theorem rollback_spec (h : s.log.Valid) (ext : full.Extends s t) :
 
 theorem reject_large {lead : Lead} {answer : Initial.Reply Full.Node}
     (ext : full.Extends s t) (size : U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length) :
-    reject t lead (.Parse .TooLarge) ⦃ next u => Delivers src depth (nodePost src s answer) next u ⦄ := by
+    reject t lead (.Parse .TooLarge) ⦃ next u => Delivers src depth (cursorPost src pos s answer) next u ⦄ := by
   obtain ⟨q, checkpoint, isAsync, definite⟩ := lead
   cases definite <;> simp only [reject, failed, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
   all_goals exact Delivers.done ⟨ext, size⟩
@@ -40,7 +42,7 @@ theorem reject_spec {lead : Lead} {ctx : Initial.Context} {call : Initial.Call F
     {e : dispatch.StageError} {why : Initial.Failure}
     (h : s.log.Valid) (ext : full.Extends s t) (saved : lead.saved = s.log.live)
     (agree : StageFailure e why) :
-    reject t lead e ⦃ next u => Delivers src depth (nodePost src s
+    reject t lead e ⦃ next u => Delivers src depth (cursorPost src pos s
       (Full.parenAfterHead (specSource src) ctx lead.q.pos.val call lead.is_async lead.definite
         (.fail why))) next u ⦄ := by
   obtain ⟨q, checkpoint, isAsync, definite⟩ := lead
@@ -49,7 +51,7 @@ theorem reject_spec {lead : Lead} {ctx : Initial.Context} {call : Initial.Call F
   cases e with
   | Pending target =>
     simp only [reject]
-    apply pending_spec h ext
+    apply cursor_pending_spec h ext
     simp only [StageFailure] at agree
     rw [agree]
     cases definite <;> rfl
