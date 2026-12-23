@@ -221,7 +221,15 @@ example : (match generatorAt .element_access "[yield  ]" 4, generatorAt .compute
 example : (match generatorAt .type_arguments "<T>" 2,
     generatorAt .type_arguments_in_expression "<" 1,
     generatorAt .type_arguments_in_expression "/*" 2 with
-    | .fail (.pending .type_argument), .fail .exhausted, .fail .miss => true
+    | .fail .exhausted, .fail .exhausted, .fail .miss => true
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .type_arguments "<>" 2,
+    generatorAt .type_arguments_in_expression "<>+x" 2,
+    generatorAt .type_argument " ," 1 with
+    | .hit args 2 tr, .fail .miss, .fail (.syntaxError 1) =>
+      args.items.values.isEmpty && args.items.span == ⟨1, 1⟩ &&
+      tr.tokens.map Token.goal == [.typeDelimiter, .typeDelimiter]
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .optional_chain "?.x" 2, generatorAt .optional_chain "?.x" 1,

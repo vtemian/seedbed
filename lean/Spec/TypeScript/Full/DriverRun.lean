@@ -44,6 +44,7 @@ def driverRules : Rule → Bool
   | .property_list => true
   | .arguments => true
   | .element_access => true
+  | .type_argument => true
   | .type_arguments => true
   | .type_arguments_in_expression => true
   | .optional_chain => true
