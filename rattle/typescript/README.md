@@ -408,10 +408,11 @@ statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
-layout for all 30 ordinary statement kinds, 29 expression-related
-kinds including template spans, 24 dedicated type-node kinds, 13 JSX
-kinds including text and fragment delimiters, and nine kinds for
-parameters, bindings, decorators and variable declarations.
+layout for 148 syntax kinds. [The inventory check](compiler.mjs)
+requires each kind from `FirstNode` through `SourceFile` exactly once,
+except `SyntheticExpression`, `MissingDeclaration` and
+`ImportTypeAssertionContainer`. It also requires JSX text and the eight
+JSDoc types numbered 313–320.
 [The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
 the visited members from `typescript.d.ts` with the compiler's type checker.
@@ -528,6 +529,43 @@ The proof identifies those same rows in the returned tree when later
 actions preserve them. A rolled-back speculative attempt need not appear
 in the final tree. Calls that bypass the list rules, such as a single
 unparenthesized arrow parameter, are outside the list theorem.
+
+### File and declaration fields
+
+[SourceAgreement](specs/SourceAgreement.antt) constructs the source file
+layout in the raw and checked file results. Each top-level statement has
+a statement kind and its own layout. The final child is a zero-width
+end-of-file token at the source length. [ContainerAgreement](specs/ContainerAgreement.antt)
+checks module blocks, case blocks and their clauses, and the optional
+binding and required block of a catch clause. Replacing the end token
+or swapping the two catch fields broke verification.
+
+[EntityFields](specs/EntityFields.antt) checks qualified names recursively.
+[HeritageAgreement](specs/HeritageAgreement.antt) checks the base expressions
+in a heritage clause. [EnumAgreement](specs/EnumAgreement.antt) checks
+each member's property name and optional value. Omitted expressions in
+array literals and patterns have no children and zero width.
+
+[ImportClauseFields](specs/ImportClauseFields.antt) takes a condition on
+the default binding that the import caller establishes. The clause
+places it before any namespace or named bindings. [SpecifierFields](specs/SpecifierFields.antt)
+requires a local identifier on imports and allows module export names
+on exports. [ExportFields](specs/ExportFields.antt) covers namespace
+re-exports, including string names. [ImportFields](specs/ImportFields.antt)
+distinguishes qualified names from external module references.
+[SourceFields](specs/SourceFields.antt) checks each import attribute's
+key and value and ties the braces of type import options to the source
+under the cursor and forest invariant. Reversing the key and value
+broke the proof.
+
+At `cc43062fd` the successful field proofs at their respective entry
+points cover 125 kinds. These comprise 30 statements, 29 expression
+kinds including template spans, 24 dedicated type nodes, 13 JSX kinds,
+nine binding and declaration kinds, six containers and 14 declaration
+children. The other 23 generated layouts are for members (172–182,
+241 and 304–306) and JSDoc (313–320). Counting a kind here requires
+a field proof at a stated entry point. It gives no guarantee that every
+occurrence in a returned tree satisfies that proof.
 
 The schema describes the flattened children that appear in the dump.
 An absent array and an empty array both contribute zero rows. The
