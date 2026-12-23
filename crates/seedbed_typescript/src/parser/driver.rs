@@ -59,6 +59,9 @@ mod paren_arrow;
 mod power;
 mod predicate;
 mod returns;
+mod signature;
+#[cfg(test)]
+mod signature_tests;
 mod template;
 mod this_parameter;
 mod tuple;
@@ -173,7 +176,12 @@ enum TypeFrame {
     Index(type_postfix::Prefix, usize),
 }
 
+enum SignatureFrame {
+    Signature(signature::Phase),
+}
+
 enum Frame {
+    Signatures(SignatureFrame),
     Types(TypeFrame),
     Forward,
     Cut(usize, usize),
@@ -520,6 +528,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::JsdocQuestionType) => type_doc::start(src, state, inner, true),
         Rule::Node(NodeRule::JsdocNonNullableType) => type_doc::start(src, state, inner, false),
+        Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {
             type_series::start(src, state, inner, type_series::Level::Intersection)
@@ -702,6 +711,12 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
     }
 }
 
+fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply: Reply) -> Step {
+    match frame {
+        SignatureFrame::Signature(phase) => signature::resume(src, state, phase, reply),
+    }
+}
+
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
@@ -768,6 +783,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
 
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
+        Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),
         Frame::Forward => Step::Done(reply),
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),

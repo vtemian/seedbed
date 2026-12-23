@@ -5,9 +5,10 @@ use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::terminator::{Terminator, parse_type_member_terminator};
+use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, TokenKind};
+use crate::token::{Goal, Token, TokenKind};
 
 pub(super) enum Owner {
     Call,
@@ -241,4 +242,42 @@ pub(super) fn tail(_state: &Parser, q: Request, owner: Owner, start: usize, save
         q,
         Frame::Signatures(SignatureFrame::Signature(Phase::Types(lead))),
     )
+}
+
+fn construct(src: &[u8], state: &mut Parser, q: Request, kw: Token) -> Step {
+    let Ok(next) = scan(src, kw.span.stop, Goal::Normal, state.mode) else {
+        return failed(ParseError::Miss);
+    };
+    if !ahead(next.kind) {
+        return failed(ParseError::Miss);
+    }
+    if invalid_escape(q.context, kw.flags) {
+        return failed(ParseError::SyntaxError {
+            offset: kw.span.start,
+        });
+    }
+    let saved = state.log.checkpoint();
+    let start = kw.span.start;
+    let child = Request {
+        pos: kw.span.stop,
+        ..q
+    };
+    if let Err(e) = state.log.push(kw) {
+        return failed(e);
+    }
+    tail(state, child, Owner::Construct, start, saved)
+}
+
+pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    let first = match scan(src, q.pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if ahead(first.kind) {
+        return tail(state, q, Owner::Call, q.pos, state.log.checkpoint());
+    }
+    if first.kind == TokenKind::KwNew {
+        return construct(src, state, q, first);
+    }
+    failed(ParseError::Miss)
 }
