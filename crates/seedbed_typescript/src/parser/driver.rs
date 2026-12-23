@@ -34,6 +34,7 @@ mod import_tests;
 mod import_token;
 mod import_type;
 mod infer;
+mod jsdoc;
 mod key;
 mod list;
 mod mapped;
@@ -118,6 +119,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    DocList(list::Head),
     TypeLiteral(usize, Span, Context),
     TypeBound(type_parameter::Operand),
     ParameterType(type_parameter::Head, type_parameter::Phase, usize),
@@ -610,6 +612,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
+        Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
+        Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
@@ -671,6 +675,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
         TypeFrame::TypeLiteral(saved, left, context) => {
             compound::members(src, state, (saved, left), context, reply)
         }

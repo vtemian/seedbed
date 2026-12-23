@@ -93,7 +93,7 @@ fn lead(context: Context, kind: TokenKind, grouped: bool) -> bool {
     argument_lead(context, kind)
 }
 
-fn starts(src: &[u8], context: Context, first: &Token, grouped: bool) -> bool {
+pub(super) fn starts(src: &[u8], context: Context, first: &Token, grouped: bool) -> bool {
     if lead(context, first.kind, grouped) {
         return true;
     }
