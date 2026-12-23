@@ -2180,6 +2180,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
+    def test_handler_types_consult_the_memo_after_the_colon_test(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.handler_types(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("known.memo_get.result known.memo_get.ensures.model", proof)
+        for path in ("-in_err-found", "-else-found", "-then-not-at", "-then-expression_ends_at", ""):
+            key = f"types_clause-returns{path}-clause-action known = λ level. types_clause_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_expressions-found.ensures.tuple", body)
+            self.assertEqual("known.expression_ends_at.ensures.model" in body, path in ("-then-expression_ends_at", ""))
+            self.assertEqual("known.handler_body.ensures.action level" in body, not path)
+        for rule in ("except_types", "except_star_types"):
+            for path in ("-then-not-at", ""):
+                key = f"{rule}-returns{path}-clause-action known = λ level. {rule}_model (layers.lines level)"
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual("known.types_clause.ensures.action level" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_handler_prefixes_require_the_second_token_before_entering(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

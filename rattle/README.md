@@ -2076,6 +2076,14 @@ the typed clause. Each rule returns a miss with the original parser
 if either of its tokens is absent. The second token justifies the
 two-position advance from the original cursor.
 
+`linked/HandlerTypes.antt` compares `expression_ends_at` on all
+memo entries and uses it in `types_clause` for both `except_types`
+and `except_star_types`. After `parse_expressions` matches and the
+next token is a colon, the parser reads the single-expression memo
+at the original expression start in the returned state. A matched
+entry with the same end suppresses the duplicate body attempt.
+Unknown entries, misses and different ends allow it.
+
 `linked/TryTail.antt` compares `try_tail` after the handlers. It reads
 the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second

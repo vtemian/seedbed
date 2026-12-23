@@ -1,0 +1,163 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LoopTryHelpers use seedbed_python-parser-compound-types_clause-eq_def as types_eq,
+    except_types-eq_def, except-star_types-eq_def
+from ml.SeedbedPython.FunsPart001 use memo_get, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use expression_ends_at, parse-expressions, block_was_tried
+from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-compound-types_clause as types, except_types, except-star_types
+from ml.SeedbedPython.Types use seedbed_python-parser-Memo as Memo, seedbed_python-parser-Memo-coded as memo_code,
+    Memoized-expression-con as key, TokenKind-colon-con as colon
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ExpressionList use Enabled
+from Rattle.seedbed_python.specs.ForHeader use some_level
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.HandlerBody use enter, plain
+from Rattle.seedbed_python.specs.HandlerStart use starred
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume, done, Run
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Series use capture, followed
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, decide, pick, tested
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from Rattle.seedbed_python.specs.WithRetry use Tried, tried_model
+from RattleGenerated.Prelude use List, Option, Some, None, ◌⊎◌, inl, inr
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev last : rt.parser-Memo → Option ℕ
+last (rt.Matched _ j) = Some j
+last _ = None
+
+abbrev compare : Count → Memo → Run
+compare q m = elim m [
+  | model.Memo-unknown-con ↦ block_was_tried none q
+  | model.Memo-no_match-con ↦ block_was_tried none q
+  | model.Memo-matched-con _ e ↦ block_was_tried (some e) q
+]
+
+check : (m : Memo) (q : Count) (b : Bool) → Tried (last (project.parser-Memo m)) (count q) b →
+    compare q m ≡ done b
+check model.Memo-unknown-con q b h = h.1 none q refl refl
+check model.Memo-no_match-con q b h = h.1 none q refl refl
+check (model.Memo-matched-con _ e) q b h = h.1 (some e) q refl refl
+
+abbrev pub Ends : Parser → ℕ → ℕ → Bool → Type 0
+Ends old i j b = (s : model.Parser) (p q : Count) → old ≡ project.parser-Parser s → i ≡ count p → j ≡ count q →
+    expression_ends_at s p q ≡ done b
+
+pub expression_ends_model : (old : Parser) (i j : ℕ) (b : Bool) (m : rt.parser-Memo) →
+    Get old i rt.parser-Memoized.Expression m → ((b ≡ true) ↔ (last m ≡ Some j)) → Ends old i j b
+expression_ends_model old i j b m read h s p q same pos end =
+    let v = read s p key same pos refl in
+    let a = tried_model (last m) j b h in
+    advance memo_code Bool-coded (memo_get s p key) v.0 (compare q) v.1 ∙
+        check v.0 q b (subst (λ P. P) (λ t. Tried (last (v.2 t)) (end t) b) a)
+
+mod _ (p : Count) (g : Node) where
+  abbrev read : Rule
+  read src s q b =
+      let c = state_code step_code in
+      let child = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} q one)
+          (λ e. g.0 src s e b) in
+      choose c s q colon (decide c (expression_ends_at s p q) (miss s) child) (miss s)
+
+  abbrev Need : Domain
+  Need xs old i d = Has old.tokens i rt.Colon → (b : Bool) → Ends old (count p) i b → ¬ (b ≡ true) →
+      g.1 xs old (i + 1) d
+
+  abbrev Paths : Evidence
+  Paths xs old new i d r = (Has old.tokens i rt.Colon × (start : ℕ) × (start ≡ count p) × (b : Bool) ×
+      Ends old start i b × (((b ≡ true) × Miss old new r) ⊎ ((¬ (b ≡ true)) × g.2 xs old new (i + 1) d r))) ⊎
+      ((¬ Has old.tokens i rt.Colon) × Miss old new r)
+
+  pub read_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Paths xs old new i d r → Claim word_code project.tree-NodeId read Need xs old new i d r
+  read_model xs old new i d r h ready src s q b bytes same pos budget =
+      let c = state_code step_code in
+      let k = λ (e : Count). g.0 src s e b in
+      let child = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} q one) k in
+      let test = expression_ends_at s p q in
+      let no = λ (z : Miss old new r). absent s new r (z.0, z.1 ∙ same) in
+      pick c s q colon (decide c test (miss s) child) (miss s) (update step) (r, new)
+          (λ mark. elim h [
+            | inr bad ↦ absurd (bad.0 (grind only (same, pos, mark)))
+            | inl a ↦
+                let t = subst (λ j. Ends old j i a.3) a.2 a.4 in
+                tested c test (miss s) child (update step) (r, new) (a.3 ≡ true)
+                    (a.3, t s p q same refl pos, (λ e. e, λ e. e))
+                    (λ seen. elim a.5 [
+                      | inl ok ↦ no ok.1
+                      | inr bad ↦ absurd (bad.0 seen)
+                    ])
+                    (λ unseen. elim a.5 [
+                      | inl bad ↦ absurd (unseen bad.0)
+                      | inr ok ↦
+                          let e = consume s q colon mark in
+                          let z = g.3 xs old new (i + 1) d r ok.1 (ready a.0 a.3 t unseen)
+                              src s e.0 b bytes same (ap (λ n. n + 1) pos ∙ e.2) budget in
+                          (z.0, follow index_code c _ e.0 k _ e.1 z.1, z.2)
+                    ])
+          ])
+          (λ missing. elim h [
+            | inl bad ↦ absurd (missing (grind only (same, pos, bad.0)))
+            | inr ok ↦ no ok.1
+          ])
+
+  abbrev guard : Node
+  guard = (read, Need, Paths, read_model)
+
+abbrev plan : Domain → Count → Node
+plan L p =
+    let f = project.tree-NodeId in
+    let expr = leaf word_code f parse-expressions (some_level Enabled) in
+    capture word_code f (λ start. followed word_code f word_code f expr (λ k.
+        guard start (enter L p (some k) none)))
+
+abbrev clause : Domain → Count → Node
+clause L p = leaf word_code project.tree-NodeId (λ src s q b. types src s p b q) (plan L p).1
+
+abbrev pub TypesClause : Domain → List ℕ → Parser → Parser → ℕ → ℕ → ℕ → NativeStep → Type 0
+TypesClause L xs old new i d j r = (p : Count) → i ≡ count p → (clause L p).2 xs old new j d r
+
+pub types_clause_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d j : ℕ) (r : NativeStep) →
+    ((p : Count) → i ≡ count p → (plan L p).2 xs old new j d r) → TypesClause L xs old new i d j r
+types_clause_model L xs old new i d j r h p pos =
+    prove word_code project.tree-NodeId (clause L p).0 (plan L p)
+        (λ t src s q b. types_eq src s p b q t) xs old new j d r (h p pos)
+
+abbrev pub Input : Domain → Domain
+Input L = (plain (clause L)).1
+
+abbrev pub Types : Domain → Evidence
+Types L = Claim word_code project.tree-NodeId except_types (Input L)
+
+pub except_types_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plain (clause L)).2 xs old new i d r → Types L xs old new i d r
+except_types_model L = prove word_code project.tree-NodeId except_types (plain (clause L))
+    (λ t src s p b. except_types-eq_def src s p b t)
+
+abbrev pub StarInput : Domain → Domain
+StarInput L = (starred (clause L)).1
+
+abbrev pub Star : Domain → Evidence
+Star L = Claim word_code project.tree-NodeId except-star_types (StarInput L)
+
+pub except_star_types_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (starred (clause L)).2 xs old new i d r → Star L xs old new i d r
+except_star_types_model L = prove word_code project.tree-NodeId except-star_types (starred (clause L))
+    (λ t src s p b. except-star_types-eq_def src s p b t)

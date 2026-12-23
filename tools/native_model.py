@@ -2574,6 +2574,43 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def handler_types(target):
+    header = "fn expression_ends_at(state: &Parser, start: usize, end: usize) -> bool"
+    paths(target, "parser/compound", "expression_ends_at", header, "HandlerTypes", "Ends", "expression_ends_model",
+          (), ("state.now", "start", "end"), witnesses=("memo_get.result", "memo_get.ensures.model"))
+    check = """(λ k same. inl (grind default_tactic, known.args.start, at, known.expression_ends_at.result,
+            known.expression_ends_at.ensures.model, """
+    tail = {
+        "-then-not-at": "(λ k same. inr (grind default_tactic))",
+        "-then-expression_ends_at": check + "inl (grind default_tactic, grind default_tactic)))",
+        "": check + """inr (grind default_tactic, (known.args.pos, Some known.in-Some.field-0.value, None,
+                pos, grind only same, refl, known.handler_body.ensures.action level))))""",
+    }
+    expr = "(λ ready. known.parse_expressions-found.ensures.tuple ready.0 ready.1)"
+    calls = child_call("parse_expressions", tail, expr)
+    branches = {k: f"(λ p pos start at. {v})" for k, v in calls.items()}
+    handler_variants(target, "types", "HandlerTypes", branches)
+
+
+def handler_variants(target, kind, module, branches):
+    clause = kind + "_clause"
+    signature = pattern_signature(clause).removeprefix("pub(super) ").replace(
+        "    budget: usize,", "    budget: usize,\n    start: usize,")
+    paths(target, "parser/compound", clause, signature, module, kind.title() + "Clause", clause + "_model",
+          tuple(k for k in branches if k), (*MEMO_ARGS[:-1], "start"), recursive=True, label="action",
+          domain="lines", evidence=branches)
+    next_clause = f"known.{clause}.ensures.action level p pos"
+    for prefix, result, failed, matched in (
+        ("except_", kind.title(), "inr (grind default_tactic)", f"inl (grind default_tactic, {next_clause})"),
+        ("except_star_", "Star", "grind default_tactic", f"((λ _. {next_clause}), grind default_tactic)"),
+    ):
+        name = prefix + kind
+        header = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/compound", name, header, module, result, name + "_model",
+              ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines",
+              evidence={"-then-not-at": f"(λ p pos. {failed})", "": f"(λ p pos. {matched})"})
+
+
 def handler_starts(target):
     bare = "(known.args.pos, None, None, pos, refl, refl, known.handler_body.ensures.action level)"
     for name, result, evidence in (
@@ -5281,7 +5318,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "WhileLoop", "IfChain",
+               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
@@ -5416,6 +5453,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     try_tail(target)
     handler_body(target)
     handler_starts(target)
+    handler_types(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)
