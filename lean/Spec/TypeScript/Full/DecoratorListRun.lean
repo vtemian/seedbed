@@ -28,12 +28,12 @@ theorem incremental_decorator_progress
     | zero => cases hit
     | succ d =>
       cases on : extra .decorator with
-      | false => rw [run, incremental_pending rfl on] at hit; cases hit
+      | false => rw [run, incremental_pending rfl on] at hit; simp at hit
       | true =>
         rw [run, incremental_step (body := decorator) on rfl] at hit
         change eval src (run (incremental extra) src d) ctx pos decorator = _ at hit
         obtain ⟨_, _, hm, _⟩ := eval_tag_hit.mp hit
-        obtain ⟨_, hp, _⟩ := eval_mapWithContext_hit.mp hm
+        obtain ⟨⟨_, _⟩, hp, _⟩ := eval_mapWithContext_hit.mp hm
         obtain ⟨_, _, _, ha, _, _⟩ := eval_seq_hit.mp hp
         obtain ⟨hs, _, _, _⟩ := normalToken_hit ha
         have bounds := (scan_valid hs).1.1.bounds
