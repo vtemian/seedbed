@@ -25,11 +25,11 @@ theorem push_jump_spec {src : Source} {s t : full.Parser} {ctx : Initial.Context
   · rw [full.decodeNode, ite_eq_left bounds]
     simp only [jumpKind, Full.jumpNode]
     by_cases hb : specTokenKind k = .kwBreak
-    · simp only [ite_eq_left hb, resolved] <;> rfl
+    · simp only [ite_eq_left hb, resolved]; rfl
     simp only [ite_eq_right hb]
     by_cases hc : specTokenKind k = .kwContinue
-    · simp only [ite_eq_left hc, resolved] <;> rfl
-    · simp only [ite_eq_right hc] <;> rfl
+    · simp only [ite_eq_left hc, resolved]; rfl
+    · simp only [ite_eq_right hc]; rfl
   · unfold Full.jumpNode
     split
     · rfl

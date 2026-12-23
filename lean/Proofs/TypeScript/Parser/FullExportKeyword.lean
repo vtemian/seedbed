@@ -51,8 +51,9 @@ theorem push_head_spec (log : trace.Trace) (kw marker ns : token.Token) (h : log
     push_head log kw marker ns ⦃ r out => HeadPost log kw marker ns r out ⦄ := by
   unfold push_head
   step with trace.Trace.trace_push_spec log kw h as ⟨r, first, hf⟩
-  rcases hf with ⟨rfl, rfl, hmax⟩ | ⟨rfl, h₁, _, ht₁⟩
-  · simp [core.result.Result.Insts.CoreOpsTry.branch,
+  rcases hf with ⟨rfl, heq, hmax⟩ | ⟨rfl, h₁, _, ht₁⟩
+  · subst first
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact Or.inl ⟨rfl, h, by simp, hmax ▸ (show log.live.val ≤ log.slots.val.length from h)⟩
   simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
@@ -64,8 +65,9 @@ theorem push_head_spec (log : trace.Trace) (kw marker ns : token.Token) (h : log
       hmax ▸ (show first.live.val ≤ first.slots.val.length from h₁)⟩
   simp only [Std.bind_ok]
   apply WP.spec_mono (trace.Trace.trace_push_spec second ns h₂)
-  rintro ⟨r, out⟩ (⟨rfl, rfl, hmax⟩ | ⟨rfl, h₃, _, ht₃⟩)
-  · exact Or.inl ⟨rfl, h₂, ⟨[kw, marker], by simp [ht₂, ht₁]⟩,
+  rintro ⟨r, out⟩ (⟨rfl, heq, hmax⟩ | ⟨rfl, h₃, _, ht₃⟩)
+  · subst out
+    exact Or.inl ⟨rfl, h₂, ⟨[kw, marker], by simp [ht₂, ht₁]⟩,
       hmax ▸ (show second.live.val ≤ second.slots.val.length from h₂)⟩
   · exact Or.inr ⟨rfl, h₃, by simp [ht₃, ht₂, ht₁]⟩
 

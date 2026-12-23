@@ -9,12 +9,13 @@ open Spec.TypeScript
 
 private theorem label_parts {src : Source} {pos : Usize} {t : full.Parser}
     {v : Option full.Parsed} {value : Option Full.Node} {next : Nat}
-    (rel : LabelRel src pos.val t v value next) :
+    : LabelRel src pos.val t v value next →
     ∃ (p : Usize) (id : Option full.NodeId),
       (match v with
       | none => ok (pos, none)
       | some x => ok (x.span.stop, some x.id)) = ok (p, id) ∧ next = p.val ∧
       ∀ u, full.Extends t u → full.resolveOptional (full.decode src u.nodes.val) id = some value := by
+  intro rel
   cases v <;> cases value
   · exact ⟨pos, none, rfl, rel, fun _ _ => rfl⟩
   · exact False.elim rel
@@ -38,14 +39,15 @@ private theorem jump_kind (u : full.Parser) (keyword : token.TokenKind) (id : Op
 theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (keyword : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (r : Rule) (hr : ∀ d, Initial.run Full.grammar (specSource src) (d + 1) r ctx q.pos.val =
+    (answer : Nat → Initial.Reply Full.Node) (hz : answer 0 = .fail .exhausted)
+    (hr : ∀ d, answer (d + 1) =
       Full.jumpReply (specSource src) ctx q.pos.val d (specTokenKind keyword)) :
     jump src s q keyword ⦃ r' out => full.NodePost (specSource src) s r' out
-      (Initial.run Full.grammar (specSource src) q.depth.val r ctx q.pos.val) ⦄ := by
+      (answer q.depth.val) ⦄ := by
   unfold jump
   split
   next =>
-    rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
+    rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac, hz]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
@@ -97,34 +99,39 @@ theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         obtain ⟨value, next, first, hit, ⟨vb, rel⟩, toks⟩ := post
         obtain ⟨pos, id, he, eq, resolved⟩ := label_parts (pos := kw.span.stop) rel
         rw [hit]
-        simp only [Std.bind_ok, he, eq]
-        step with checked_stop_spec src t ⟨pos, i, full.project ctx⟩ ctx (by rw [grow.1, hm])
-          rfl grow.2.1 (by rw [← eq]; exact vb.2) as ⟨rs, u, hp⟩
-        obtain ⟨more', post⟩ := hp
-        cases rs with
-        | Err e =>
-          simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-          refine ⟨grow.trans more', ?_⟩
-          cases e
-          case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
-          case TooLarge => exact post
-          all_goals rw [post]; rfl
-        | Ok j =>
-          obtain ⟨_, _, last, hitEnd, ⟨sb, rfl, rfl⟩, tokens⟩ := post
-          rw [hitEnd, Full.jumpFinish]
-          simp only [Std.bind_ok, kind_eq, decide_eq_true_eq,
-            show specTokenKind .KwBreak = .kwBreak by rfl,
-            show specTokenKind .KwContinue = .kwContinue by rfl, jump_kind]
-          refine push_jump_spec (k := keyword) (ctx := ctx) (grow.trans more') h32
-            ⟨bounds.1.trans (vb.1.trans (eq.symm ▸ sb.1)), sb.2⟩ (resolved u more') ?_
-          simp [tokens, toks, ht, Initial.Derivation.append]
+        simp only [Std.bind_ok, eq]
+        cases v <;> simp only [Result.ok.injEq, Prod.mk.injEq] at he
+        all_goals
+          obtain ⟨hp, hid⟩ := he
+          simp only [Std.bind_ok, hp, hid]
+          step with checked_stop_spec src t ⟨pos, i, full.project ctx⟩ ctx (by rw [grow.1, hm])
+            rfl grow.2.1 (by rw [← eq]; exact vb.2) as ⟨rs, u, hp⟩
+          obtain ⟨more', post⟩ := hp
+          cases rs with
+          | Err e =>
+            simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+            refine ⟨grow.trans more', ?_⟩
+            cases e
+            case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+            case TooLarge => exact post
+            all_goals rw [post]; rfl
+          | Ok j =>
+            obtain ⟨_, _, last, hitEnd, ⟨sb, rfl, rfl⟩, tokens⟩ := post
+            rw [hitEnd, Full.jumpFinish]
+            simp only [Std.bind_ok, kind_eq, decide_eq_true_eq,
+              show specTokenKind .KwBreak = .kwBreak by rfl,
+              show specTokenKind .KwContinue = .kwContinue by rfl, jump_kind]
+            refine push_jump_spec (k := keyword) (ctx := ctx) (grow.trans more') h32
+              ⟨bounds.1.trans (vb.1.trans (eq.symm ▸ sb.1)), sb.2⟩ (resolved u more') ?_
+            simp [tokens, toks, ht, Initial.Derivation.append]
 
 theorem parse_break_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_break_statement src s q ⦃ r out => full.NodePost (specSource src) s r out
       (Initial.run Full.grammar (specSource src) q.depth.val .break_statement ctx q.pos.val) ⦄ :=
-  jump_spec src s q .KwBreak ctx hm hc h h32 .break_statement
+  jump_spec src s q .KwBreak ctx hm hc h h32
+    (fun n => Initial.run Full.grammar (specSource src) n .break_statement ctx q.pos.val) rfl
     (fun d => Full.run_break_statement d)
 
 theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -132,7 +139,8 @@ theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : fu
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_continue_statement src s q ⦃ r out => full.NodePost (specSource src) s r out
       (Initial.run Full.grammar (specSource src) q.depth.val .continue_statement ctx q.pos.val) ⦄ :=
-  jump_spec src s q .KwContinue ctx hm hc h h32 .continue_statement
+  jump_spec src s q .KwContinue ctx hm hc h h32
+    (fun n => Initial.run Full.grammar (specSource src) n .continue_statement ctx q.pos.val) rfl
     (fun d => Full.run_continue_statement d)
 
 theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -140,7 +148,8 @@ theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : fu
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_debugger_statement src s q ⦃ r out => full.NodePost (specSource src) s r out
       (Initial.run Full.grammar (specSource src) q.depth.val .debugger_statement ctx q.pos.val) ⦄ :=
-  jump_spec src s q .KwDebugger ctx hm hc h h32 .debugger_statement
+  jump_spec src s q .KwDebugger ctx hm hc h h32
+    (fun n => Initial.run Full.grammar (specSource src) n .debugger_statement ctx q.pos.val) rfl
     (fun d => Full.run_debugger_statement d)
 
 end seedbed_typescript.parser.jump
