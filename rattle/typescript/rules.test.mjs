@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -574,14 +574,38 @@ test('statement children follow compiler visits and inherited declaration types'
   }), /Invalid child visit/)
 })
 
-test('layout inventory covers each ordinary node and JSX text exactly once', () => {
+test('JSDoc type layouts follow the visited children, including a leaf namepath', () => {
+  const layouts = docFields()
+  assert.deepEqual([...layouts.keys()], [313, 314, 315, 316, 317, 318, 319, 320])
+  for (const k of [313, 314, 320]) assert.deepEqual(layouts.get(k).fields, [])
+  for (const k of [315, 316, 317, 319]) {
+    assert.deepEqual(layouts.get(k).fields, [{ key: 'type', array: false, optional: false, type: 'TypeNode' }])
+  }
+  assert.deepEqual(layouts.get(318).fields, [
+    { key: 'parameters', array: true, optional: false, type: 'ParameterDeclaration' },
+    { key: 'type', array: false, optional: true, type: 'TypeNode' }
+  ])
+  const file = ts.createSourceFile('doc.ts', 'type T = function(module:a, number)', ts.ScriptTarget.Latest, true)
+  assert.deepEqual(file.parseDiagnostics, [])
+  const fn = file.statements[0].type
+  assert.equal(fn.kind, 318)
+  assert.deepEqual(Array.from(fn.parameters, p => p.name), [undefined, undefined])
+  const path = fn.parameters[0].type
+  assert.equal(path.kind, 320)
+  assert.equal(path.type, undefined)
+  assert.equal(ts.isTypeNode(path), false)
+  assert.equal(ts.forEachChild(path, () => true), undefined)
+})
+
+test('layout inventory covers ordinary nodes, JSX text and JSDoc types exactly once', () => {
   const kinds = [12]
   for (let kind = 167; kind <= 308; kind++) {
     if (![238, 283, 303].includes(kind)) kinds.push(kind)
   }
-  assert.equal(kinds.length, 140)
+  for (let kind = 313; kind <= 320; kind++) kinds.push(kind)
+  assert.equal(kinds.length, 148)
   checkLayouts(kinds)
-  assert.throws(() => checkLayouts(kinds.slice(0, -1)), /Missing syntax layouts 308/)
+  assert.throws(() => checkLayouts(kinds.slice(0, -1)), /Missing syntax layouts 320/)
   assert.throws(() => checkLayouts([12, ...kinds]), /duplicate syntax layout 12/)
   assert.throws(() => checkLayouts([...kinds, 283]), /Unexpected or duplicate syntax layout 283/)
 })

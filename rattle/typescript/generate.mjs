@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -296,7 +296,7 @@ function fieldKind(type) {
 }
 
 function nodeLayout(kind, { name, fields }) {
-  const constructor = name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
+  const constructor = name.replace(/^JSDoc/, 'js-doc').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
   if (!fields.length) return [`    ${constructor} : Layout ${kind} nil`]
   const keys = fields.map(f => 'slot-' + f.key)
   const constraints = new Map(fields.map(({ type, array, optional }, i) => {
@@ -315,7 +315,7 @@ function nodeLayout(kind, { name, fields }) {
 }
 
 const syntax = [...statementFields(), ...expressionFields(), ...typeFields(), ...jsx, ...bindings,
-  ...containerFields(), ...declarationChildren(), ...memberFields()]
+  ...containerFields(), ...declarationChildren(), ...memberFields(), ...docFields()]
 checkLayouts(syntax.map(([kind]) => kind))
 const layouts = syntax.flatMap(([kind, node]) => nodeLayout(kind, node))
 output('specs/CompilerFields.antt', [

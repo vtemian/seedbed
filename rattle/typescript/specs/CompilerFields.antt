@@ -895,3 +895,22 @@ pub data Layout : ℕ → View → Type 0 where
     spread-assignment : {slot-expression : View} →
         One ts.Expression slot-expression →
         Layout 306 slot-expression
+    js-doc-all-type : Layout 313 nil
+    js-doc-unknown-type : Layout 314 nil
+    js-doc-nullable-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 315 slot-type
+    js-doc-non-nullable-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 316 slot-type
+    js-doc-optional-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 317 slot-type
+    js-doc-function-type : {slot-parameters slot-type : View} →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Layout 318 (join slot-parameters slot-type)
+    js-doc-variadic-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 319 slot-type
+    js-doc-namepath-type : Layout 320 nil

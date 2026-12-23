@@ -791,10 +791,16 @@ export function checkLayouts(kinds) {
   for (let i = k.FirstNode; i <= k.SourceFile; i++) {
     if (!excluded.has(i)) expected.add(i)
   }
+  for (let i = k.JSDocAllType; i <= k.JSDocNamepathType; i++) expected.add(i)
   for (const kind of kinds) {
     if (!expected.delete(kind)) throw Error('Unexpected or duplicate syntax layout ' + kind)
   }
   if (expected.size) throw Error('Missing syntax layouts ' + [...expected].join(', '))
+}
+
+export function docFields(visit = ts.forEachChild) {
+  const k = ts.SyntaxKind
+  return nodeFields(kind => kind >= k.JSDocAllType && kind <= k.JSDocNamepathType, visit)
 }
 
 export function memberFields(visit = ts.forEachChild) {
@@ -920,7 +926,8 @@ function nodeFields(include, visit) {
     const node = new Proxy({ kind }, { get: (_, key) => key === 'kind' ? kind : key })
     visit(node, key => add(key, false), key => add(key, true))
     if (!fields.length && !['EmptyStatement', 'DebuggerStatement', 'ThisType',
-      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment', 'OmittedExpression', 'SemicolonClassElement'].includes(name)) {
+      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment', 'OmittedExpression', 'SemicolonClassElement',
+      'JSDocAllType', 'JSDocUnknownType', 'JSDocNamepathType'].includes(name)) {
       throw Error('Missing visits for ' + name)
     }
     layouts.set(kind, { name, fields })
