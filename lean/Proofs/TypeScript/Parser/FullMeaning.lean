@@ -380,6 +380,11 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .parenthesizedExpression (.child child .nil) flags
     | .ParenthesizedType i => (resolve t i).map fun child =>
       .mk span .parenthesizedType (.child child .nil) flags
+    | .VariableDeclaration id bang ty init =>
+      (resolve t id).bind fun binding => (resolveOptional t bang).bind fun marker =>
+        (resolveOptional t ty).bind fun annotation => (resolveOptional t init).map fun value =>
+          .mk span .variableDeclaration
+            (.child binding (.optional marker (.optional annotation (.optional value .nil)))) flags
     | .BindingElement dots property binding init =>
       (resolveOptional t dots).bind fun rest => (resolveOptional t property).bind fun key =>
         (resolve t binding).bind fun target => (resolveOptional t init).map fun value =>

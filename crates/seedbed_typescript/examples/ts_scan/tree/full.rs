@@ -1496,6 +1496,30 @@ fn conditional_fields(
     Ok(("ConditionalExpression", fields))
 }
 
+fn variable_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::VariableDeclaration {
+        name,
+        bang,
+        ty,
+        init,
+    } = *kind
+    else {
+        return Err(io::Error::other("expected variable declaration"));
+    };
+    let name = node_by_id(src, state, name)?;
+    let bang = optional_node(src, state, bang)?;
+    let ty = optional_node(src, state, ty)?;
+    let init = optional_node(src, state, init)?;
+    let fields = format!(
+        r#"["name",{name}],["exclamationToken",{bang}],["type",{ty}],["initializer",{init}]"#
+    );
+    Ok(("VariableDeclaration", fields))
+}
+
 fn binding_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1691,6 +1715,7 @@ fn node_fields(
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }
+        full::Kind::VariableDeclaration { .. } => variable_fields(src, state, &node.kind)?,
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
         full::Kind::JsDocUnknownType => ("JSDocUnknownType", String::new()),
@@ -1771,6 +1796,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         None => (name, 64),
     };
     let rule = match name {
+        "variable_declaration" => NodeRule::VariableDeclaration,
         "type_argument" => NodeRule::TypeArgument,
         "type_parameter" => NodeRule::TypeParameter,
         "parenthesized_type" => NodeRule::ParenthesizedType,
@@ -2167,6 +2193,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::TemplateLiteralType
                 | NodeRule::TemplateTypeSpan
                 | NodeRule::BindingName
+                | NodeRule::VariableDeclaration
                 | NodeRule::BindingElement
                 | NodeRule::BindingProperty
                 | NodeRule::ArrayBindingPattern

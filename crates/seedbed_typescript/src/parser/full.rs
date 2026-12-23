@@ -309,6 +309,12 @@ pub enum Kind {
     ComputedPropertyName(NodeId),
     ParenthesizedExpression(NodeId),
     ParenthesizedType(NodeId),
+    VariableDeclaration {
+        name: NodeId,
+        bang: Option<NodeId>,
+        ty: Option<NodeId>,
+        init: Option<NodeId>,
+    },
     BindingElement {
         dot_dot_dot_token: Option<NodeId>,
         property_name: Option<NodeId>,

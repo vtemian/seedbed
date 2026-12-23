@@ -296,6 +296,16 @@ fn callable(t: &Table, kind: &K) -> Status {
 }
 
 fn declaration(t: &Table, n: &Node) -> Summary {
+    if let K::VariableDeclaration {
+        name,
+        bang,
+        ty,
+        init,
+    } = n.kind
+    {
+        let tail = join(t.optional(bang), join(t.optional(ty), t.optional(init)));
+        return plain(join(t.child(name), tail));
+    }
     if let K::ThisParameter { name_stop, ty } = n.kind {
         return plain(join(name(n.span.start, name_stop), t.optional(ty)));
     }
@@ -471,6 +481,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         ),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
+        | K::VariableDeclaration { .. }
         | K::Parameter { .. }
         | K::ModifiedParameter { .. }
         | K::TypeParameter { .. } => return declaration(t, n),
