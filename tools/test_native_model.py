@@ -464,6 +464,26 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"known.borrow-followed_by_lookahead.new, Ok {accepted}", term(""))
             self.assertIn("known.finish.ensures.model", term(""))
 
+    def test_target_dispatch_uses_each_suffix_before_the_atom(self):
+        names = ("parser", "parser/target")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.target_calls(self.root)
+        for name in names:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.t_primary_raw.ensures.target_member n", proof)
+        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 19)
+        self.assertEqual(proof.count("known.parse_genexp-found.ensures.opening"), 7)
+        for child, label, count in (("attribute", "target_attr", 9), ("subscript", "target_sub n", 7),
+                                    ("generator", "target_call", 5), ("call", "target_call", 3)):
+            self.assertEqual(proof.count(f"known.t_primary_{child}-found.ensures.{label}"), count)
+        self.assertEqual(proof.count("known.t_primary_atom.ensures.target_base"), 1)
+
     def test_target_primary_keeps_an_atom_only_on_positive_lookahead(self):
         names = ("parser", "parser/target")
         for name in names:

@@ -1031,6 +1031,13 @@ the slice input condition at the opening bracket, it checks the
 closing bracket before lookahead. Another suffix keeps a load.
 Otherwise the final subscript gets the caller's context.
 
+`linked/TargetCalls.antt` follows the target dispatch through
+attribute, subscript, generator, call and atom in order. Each miss
+passes its state to the next choice. As for expression primaries,
+the call proofs currently require that a successful recursive
+lookup does not end at an opening parenthesis. The generator
+can still fail on depth before inspecting that token.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

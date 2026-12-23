@@ -824,20 +824,50 @@ def slice_tail(closed):
     return index
 
 
-def primary_tails(target):
+def call_tails(*, target_lookup=False):
     entered = "(λ away. absurd (away (grind only (known.at.ensures.value, known.if-not-at.is))))"
-    inside = ("", "-in_err-found-2", "-then-not-at-2")
-    invoke = dict.fromkeys((*inside, "-in-Some", "-in_err-args", "-in_err-args-2",
-                            "-in_err-keywords", "-in_err-keywords-2"), entered)
+    after = ("-in_err-args", "-in_err-keywords")
+    if target_lookup:
+        after += ("-in_err-followed_by_lookahead", "-then-not-followed_by_lookahead")
+    invoke = dict.fromkeys(("", "-in_err-found-2", "-then-not-at-2", *after), entered)
+    if not target_lookup:
+        invoke.update(dict.fromkeys(("-in-Some", "-in_err-args-2", "-in_err-keywords-2"), entered))
     invoke["-then-not-at"] = "(λ _. grind default_tactic)"
+    outcomes = hit_outcomes("(absurd (never known.in-Some-found.field-0 (grind default_tactic)))", repeat=True)
+    outcomes["-else-found-2"] = outcomes.pop("-else-found")
+    outcomes.update(dict.fromkeys(after, outcomes[""]))
+    generator = {key: f"""(λ _. (known.borrow-parse_genexp.new, known.parse_genexp-found.result,
+        known.parse_genexp-found.ensures.opening, λ never. {outcome}))""" for key, outcome in outcomes.items()}
+    return generator, invoke
+
+
+def target_calls(target):
+    generator, invoke = call_tails(target_lookup=True)
+    for name, result, proof, tail in (
+        ("t_primary_generator", "Generate", "target_generator", generator),
+        ("t_primary_call", "Invoke", "target_call", invoke),
+    ):
+        header = (pattern_signature(name).removeprefix("pub(super) ") if name == "t_primary_generator"
+                  else native_atoms.signature(name))
+        body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
+        paths(target, "parser/target", name, header, "TargetCalls", result, proof, tuple(k for k in body if k),
+              MEMO_ARGS[:-1], recursive=True, label="target_call",
+              evidence={k: f"(λ ready. {term})" for k, term in body.items()})
+    labels = {"t_primary_attribute": "target_attr", "t_primary_subscript": "target_sub n",
+              "t_primary_generator": "target_call", "t_primary_call": "target_call"}
+    facts = native_choices.ordered((*labels, "t_primary_atom"), lambda child, tail: choice_evidence(
+        child, tail, f"known.{child}-found.ensures.{labels[child]}"), "known.t_primary_atom.ensures.target_base")
+    paths(target, "parser/target", "t_primary_raw", pattern_signature("t_primary_raw"), "TargetCalls", "Raw",
+          "target_raw", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="target_member",
+          evidence={key: f"(λ n. {term})" for key, term in facts.items()})
+    primary_dispatch(target, "TPrimary", "t_primary_raw", "target_member", "TargetCalls", "target_dispatch")
+
+
+def primary_tails(target):
+    generator, invoke = call_tails()
     closed = {"-then-not-at-2": "inr (grind default_tactic)",
               "": "inl (grind default_tactic, known.finish.ensures.model)"}
     index = slice_tail(closed)
-    outcomes = hit_outcomes("(absurd (never known.in-Some-found.field-0 (grind default_tactic)))", repeat=True)
-    outcomes["-else-found-2"] = outcomes.pop("-else-found")
-    outcomes["-in_err-args"] = outcomes["-in_err-keywords"] = outcomes[""]
-    generator = {key: f"""(λ _. (known.borrow-parse_genexp.new, known.parse_genexp-found.result,
-        known.parse_genexp-found.ensures.opening, λ never. {outcome}))""" for key, outcome in outcomes.items()}
     for name, result, proof, tail in (
         ("call_with_generator", "GeneratorRule", "generator_rule_model", generator),
         ("call", "CallRule", "invoke_model", invoke),
@@ -864,14 +894,18 @@ def primary_raw(target):
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",
           evidence={key: f"(λ n. {term})" for key, term in facts.items()})
+    primary_dispatch(target, "Primary", "primary_raw", "member", "Subscript", "primary_dispatch")
+
+
+def primary_dispatch(target, rule, name, label, module, proof):
     header = memo_signature("memo_dispatch")
     block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"(Memoized::\w+) =>", block)
-    if len(arms) != 14 or arms.count("Memoized::Primary") != 1:
+    if len(arms) != 14 or arms.count(f"Memoized::{rule}") != 1:
         raise ValueError("unexpected primary dispatch")
-    child = dispatch_proof(arms, "Primary", "primary_raw", "member n")
-    paths(target, "parser", "memo_dispatch", header, "Subscript", "Dispatch", "primary_dispatch", (), MEMO_ARGS,
-          recursive=True, label="member", evidence=f"(λ n. {child})")
+    child = dispatch_proof(arms, rule, name, f"{label} n")
+    paths(target, "parser", "memo_dispatch", header, module, "Dispatch", proof, (), MEMO_ARGS,
+          recursive=True, label=label, evidence=f"(λ n. {child})")
 
 
 def attributes(target):
@@ -4250,7 +4284,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "TargetSubscript", "TargetCalls", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4388,6 +4422,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_lookahead(target)
     target_attributes(target)
     target_subscripts(target)
+    target_calls(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

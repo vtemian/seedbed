@@ -1,0 +1,73 @@
+from Prim.Native.Nat use ℕ
+from ml.Base.Data use true
+from ml.Proofs.Parser.FirstRound use t_primary-raw-eq_def
+from ml.Proofs.Parser.TPrimaryBase use parse_tprimary_eq
+from ml.Proofs.Parser.TPrimaryCall use tp_call-eq, call_tail_p
+from ml.Proofs.Parser.TPrimaryGen use tp_generator_eq
+from ml.Proofs.Parser.TPrimaryStep use tp_dispatch_eq
+from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-attribute, t_primary-subscript,
+    t_primary_generator, t_primary-call, t_primary-atom, t_primary-raw
+from ml.SeedbedPython.Types use Memoized-t_primary-con as key, TokenKind-lpar-con as lpar
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Call
+from Rattle.seedbed_python.specs.DisplayChoice use Allowed
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, alt, leaf, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PrimaryTail use Away, Later, Empty, Generator, finish_call, generator_at, skip
+from Rattle.seedbed_python.specs.Subscript use Open
+from Rattle.seedbed_python.specs.TargetLookahead use test
+from Rattle.seedbed_python.specs.TargetSubscript use Seed, Next
+from Rattle.seedbed_python.specs.TokenChoice use rejected
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev pub Invoke : Evidence
+Invoke = Claim word_code project.tree-NodeId t_primary-call (Next (Away lpar))
+
+pub target_call : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Seed xs old i d → Call parse_t_primary xs old new i d r (Later (Away lpar) (Empty new r) xs d)) →
+    Invoke xs old new i d r
+target_call = skip key parse_t_primary parse_tprimary_eq Seed lpar t_primary-call call_tail_p tp_call-eq
+    (λ z src s p b away. rejected (state_code step_code) s z.end lpar _ (miss s) away)
+
+abbrev pub Generate : Evidence
+Generate = Claim word_code project.tree-NodeId t_primary_generator (Next (Away lpar))
+
+pub target_generator : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Seed xs old i d → Call parse_t_primary xs old new i d r
+        (Later (Away lpar) (Generator xs d new r) xs d)) → Generate xs old new i d r
+target_generator = generator_at key parse_t_primary parse_tprimary_eq Seed t_primary_generator
+    (λ src p b z s h. test true (λ u. finish_call p z u h) src s h.end b) tp_generator_eq
+
+abbrev pub plan : ℕ → Plan word_code project.tree-NodeId
+plan n = alt word_code project.tree-NodeId t_primary-attribute Seed
+    (alt word_code project.tree-NodeId t_primary-subscript (Next (Open n))
+    (alt word_code project.tree-NodeId t_primary_generator (Next (Away lpar))
+    (alt word_code project.tree-NodeId t_primary-call (Next (Away lpar))
+    (leaf word_code project.tree-NodeId t_primary-atom Allowed))))
+
+abbrev pub Progress : ℕ → Domain
+Progress n = (plan n).1
+
+abbrev pub Raw : Evidence
+Raw xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId t_primary-raw (Progress n) xs old new i d r
+
+pub target_raw : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (plan n).2 xs old new i d r) → Raw xs old new i d r
+target_raw xs old new i d r h n = prove word_code project.tree-NodeId t_primary-raw (plan n)
+    (λ j src s p b. t_primary-raw-eq_def src s p b j) xs old new i d r (h n)
+
+abbrev pub Dispatch : memo.Contract
+Dispatch xs old new i d name r = (n : ℕ) → memo.Dispatch key (Progress n) xs old new i d name r
+
+pub target_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    ((n : ℕ) → name ≡ rt.TPrimary → Claim word_code project.tree-NodeId t_primary-raw (Progress n) xs old new i d r) →
+    Dispatch xs old new i d name r
+target_dispatch xs old new i d name r h n =
+    memo.dispatch key (Progress n) t_primary-raw (λ j src s p b. tp_dispatch_eq src s p b j) xs old new i d name r (h n)
