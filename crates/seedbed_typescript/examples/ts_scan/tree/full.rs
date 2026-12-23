@@ -619,6 +619,25 @@ fn binary_fields(
     Ok(("BinaryExpression", fields))
 }
 
+fn conditional_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::ConditionalExpression(test, question, yes, colon, no) = *kind else {
+        return Err(io::Error::other("expected a conditional expression"));
+    };
+    let test = node_by_id(src, state, test)?;
+    let question = node_by_id(src, state, question)?;
+    let yes = node_by_id(src, state, yes)?;
+    let colon = node_by_id(src, state, colon)?;
+    let no = node_by_id(src, state, no)?;
+    let fields = format!(
+        r#"["condition",{test}],["questionToken",{question}],["whenTrue",{yes}],["colonToken",{colon}],["whenFalse",{no}],["flowNodeWhenFalse",null],["flowNodeWhenTrue",null]"#
+    );
+    Ok(("ConditionalExpression", fields))
+}
+
 fn binding_fields(src: &[u8], state: &full::Parser, kind: &full::Kind) -> io::Result<String> {
     let full::Kind::BindingElement {
         dot_dot_dot_token,
@@ -714,6 +733,7 @@ fn node_fields(
         full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
+        full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
         ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,
         ParenthesizedExpression(id) => {
@@ -742,6 +762,7 @@ fn node_fields(
         full::Kind::JsDocNamepathType => ("JSDocNamepathType", String::from(r#"["type",null]"#)),
         full::Kind::ReadonlyKeyword => ("ReadonlyKeyword", String::new()),
         full::Kind::QuestionToken => ("QuestionToken", String::new()),
+        full::Kind::ColonToken => ("ColonToken", String::new()),
         full::Kind::PlusToken => ("PlusToken", String::new()),
         full::Kind::MinusToken => ("MinusToken", String::new()),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
