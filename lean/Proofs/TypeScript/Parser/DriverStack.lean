@@ -47,7 +47,8 @@ theorem push_spec (s : Stack) (frame : Frame) {xs : List Frame} (h : s.Holds xs)
     · simp [hs, he]
 
 theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
-    pop s ⦃ top out => top = xs.head? ∧ out.Holds xs.tail ∧ out.slots = s.slots ⦄ := by
+    pop s ⦃ top out => top = xs.head? ∧ out.Holds xs.tail ∧
+      out.slots.val.length = s.slots.val.length ⦄ := by
   have length := h.length
   unfold pop
   cases xs with
@@ -67,9 +68,15 @@ theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
     rw [frames, ← last, List.take_add_one, List.getElem?_eq_getElem index,
       List.reverse_append] at old
     obtain ⟨head, tail⟩ := List.cons.inj old
-    step as ⟨x, hx⟩
-    simp [hx, head, Holds, frames, index.le]
-    exact tail
+    step as ⟨pair, hx, hbck⟩
+    obtain ⟨x, back⟩ := pair
+    simp only at hx hbck
+    subst back
+    refine ⟨congrArg some (hx.trans head), ⟨?_, ?_⟩, ?_⟩
+    · simpa using index.le
+    · simp only [frames, alloc.vec.Vec.set_val_eq, List.take_set_of_le (Nat.le_refl _)]
+      exact tail
+    · simp
 
 def Bounded (s : Stack) (xs : List Frame) (limit : Usize) : Prop :=
   s.Holds xs ∧ s.slots.val.length ≤ limit.val

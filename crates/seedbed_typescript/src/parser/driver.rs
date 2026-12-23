@@ -39,7 +39,6 @@ enum Next {
     TupleElement,
 }
 
-#[derive(Clone, Copy)]
 enum Frame {
     Forward,
     Retry(Request, Next),
@@ -71,7 +70,10 @@ impl Stack {
             return None;
         }
         self.live -= 1;
-        Some(self.slots[self.live])
+        Some(core::mem::replace(
+            &mut self.slots[self.live],
+            Frame::Forward,
+        ))
     }
 }
 
@@ -528,6 +530,7 @@ mod tests {
                 offset: 7
             })))
         ));
+        let frame = Frame::Retry(request(2), Next::StatementBlock);
         let limit = StageError::Parse(ParseError::TooLarge);
         assert!(matches!(
             resume(&mut state, frame, Err(limit)),
@@ -611,6 +614,7 @@ mod tests {
         stack.push(Frame::Initializer(5));
         stack.push(Frame::AfterYield(request(2)));
         assert!(matches!(stack.pop(), Some(Frame::AfterYield(_))));
+        assert!(matches!(stack.slots.get(1), Some(Frame::Forward)));
         stack.push(Frame::Forward);
         assert_eq!(stack.slots.len(), 2);
         assert!(matches!(stack.pop(), Some(Frame::Forward)));
