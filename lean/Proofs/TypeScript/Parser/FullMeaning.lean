@@ -98,6 +98,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .YieldExpression star operand => (resolveOptional t star).bind fun op =>
       (resolveOptional t operand).map fun child =>
         .mk span .yieldExpression (.optional op (.optional child .nil)) flags
+    | .BinaryExpression lhs op rhs =>
+      (resolve t lhs).bind fun left => (resolve t op).bind fun operator =>
+        (resolve t rhs).map fun right =>
+          .mk span .binaryExpression (.child left (.child operator (.child right .nil))) flags
     | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
     | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
