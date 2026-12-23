@@ -61,7 +61,8 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
         if !p.line
             && !matches!(
                 p.kind(),
-                SEMICOLON | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | COMMA | COLON | END_OF_FILE
+                SEMICOLON | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | COMMA | COLON
+                    | EQUALS_GREATER_THAN | END_OF_FILE
             )
         {
             p.take(ASTERISK);
@@ -1078,6 +1079,17 @@ mod tests {
         assert!(parse(b"async function f(){x = await => d;}", false).is_err());
         assert!(parse(b"async function f(){x = async await => d;}", false).is_err());
         assert!(parse(b"function* f(){x = async yield => d;}", false).is_err());
+    }
+
+    #[test]
+    fn generator_arrow_boundary() {
+        let Err(error) = parse(b"function* f(){x = yield => d;}", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 24);
+        assert!(parse(b"function* f(){x = yield x => d;}", false).is_ok());
     }
 
     fn receiver(source: &[u8], expected: bool) {

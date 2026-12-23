@@ -1660,12 +1660,20 @@ function generatedFixtures(test, recovery = false) {
       for (const [site, scope] of wrappers.entries()) {
         for (const name of ['x', 'async', 'await', 'yield', 'type', 'defer']) {
           for (const prefix of ['', 'async ']) {
-            if (!prefix && name === 'yield' && scope.includes('*')) continue
             const bad = name === 'yield' && scope.includes('*') || name === 'await' && scope.startsWith('async')
             const expr = 'x = ' + prefix + name + ' => d;'
             example('single-head-' + site + '-' + name + '-' + prefix.length,
               scope ? scope + '{' + expr + '}' : expr, Number(bad), ext)
           }
+        }
+      }
+    }
+    for (const ext of ['.ts', '.tsx']) {
+      const tails = ['=> d', ' /*x*/ => d', '\n=> d', 'x => d', '(x) => d', 'async x => d', '*x => d']
+      for (const [site, scope] of ['function* f()', 'async function* f()'].entries()) {
+        for (const [position, prefix] of ['', 'a = ', 'return '].entries()) {
+          tails.forEach((tail, j) => example('yield-arrow-' + site + '-' + position + '-' + j,
+            scope + '{' + prefix + 'yield ' + tail + ';}', Number(j < 3), ext))
         }
       }
     }

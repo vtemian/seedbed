@@ -53,12 +53,20 @@ yields a =
           (d.0, (λ bad. absurd (bad plain.0), λ _ bad. absurd (grind only (plain, bad)), λ _ _. d.1))
     ]
 
+yield-operand : (p : Parser) → More p ⊎ ¬ (More p)
+yield-operand p =
+    let arrow : (p.token.kind ≡ 39) ⊎ ¬ (p.token.kind ≡ 39) = grind in
+    elim arrow [
+      | inl h ↦ inr (λ d. absurd (grind only (h, d)))
+      | inr h ↦ grind only (h)
+    ]
+
 generator : (allow : Bool) (a : Parser) → Ready cap 5 (enter a) → a.depth < cap → Yields a true → Below (cost cap 0 a) → OperandAt allow a
 generator allow a cur lt kw below =
     let kind : a.token.kind ≡ 127 = grind only (kw.0) in
     let p = advance (enter a) (cur.0, grind only (cur.1)) (grind only (kind)) in
     let start : Yield a p.0 = (lt, kw, p.1) in
-    let cases : More p.0 ⊎ ¬ (More p.0) = grind only (lt) in
+    let cases = yield-operand p.0 in
     elim cases [
       | inr stop ↦ tail.finish cap allow a 230 p.0 (Ok tt) lt (inr (inr (inr refl))) p.2
           (λ _ end. node (bare-yield start stop end) (λ _ h. absurd h))
