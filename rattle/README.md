@@ -2768,6 +2768,15 @@ For files whose supported starts are limited to `pass`, `break` and
 allocations leave the nodes unchanged. Finishing the file retains
 their entire prefix, appends the module and assigns its ID as root.
 
+`Whole.results` starts with a successful native tokenization and
+`2 * length source + 4 ≤ Usize-max`. It obtains both extracted results
+from the Rust correctness proofs using `Computation.complete`.
+Each result includes its return equation and its grammar agreement
+proof, even when the native parser comparison still needs a premise.
+The two extracted results may differ when a later check fails.
+The comparisons identify each native result with the projection
+of its own extracted result under the conditions below.
+
 `Whole.stream_file` connects the public tokenizer, parser and checked
 parser on the same bytes and token vector. It needs the source length
 bound, a successful specified tokenization and `StreamFile.Input`.

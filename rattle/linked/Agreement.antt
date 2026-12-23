@@ -27,14 +27,15 @@ from ml.Spec.Lexical.Tokens use Spec-tokens
 from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Comments use byte_code
-from Rattle.seedbed_python.specs.Computation use at_return
+from Rattle.seedbed_python.specs.Computation use at_return, complete
 from Rattle.seedbed_python.specs.Early use Tree, Tokens, code, tree
 from Rattle.seedbed_python.specs.Inputs use values
 from Rattle.seedbed_python.specs.Setup use to_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.TokenErrors use tokens
+from Rattle.seedbed_python.specs.Trace use unique
 from RattleGenerated.Prelude use length
-from std.Path use refl, ◌∙◌, ◌≡◌
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev pub Vector : Type 0
 Vector = Vec model.Token
@@ -64,9 +65,13 @@ abbrev pub Complete : Bytes → Vector → Type 0
 Complete src v = (t : Returned Tree model.ParseError) →
     parse_checked src (slice v) ≡ returned ⦃cα = code tree⦄ t → Agrees src v t
 
-pub file : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
-    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Complete src v
-file src v room run t checked =
+abbrev pub Checked : Bytes → Vector → Type 0
+Checked src v = (t : Returned Tree model.ParseError) ×
+    (parse_checked src (slice v) ≡ returned ⦃cα = code tree⦄ t) × Agrees src v t
+
+pub checked_result : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Checked src v
+checked_result src v room run =
     let wide : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
     let h32 = to_lt Aeneas-Std-U32-max Usize-max wide in
     let n = Slice-length ⦃cα = byte_code⦄ src in
@@ -82,9 +87,14 @@ file src v room run t checked =
     let right = ∧ᵖ_right (Lexed src r) both h in
     let matching = ∀ᵖ_elim Vector (After src r) right v in
     let wp = ∀ᵖ_elim (El (Yields r v)) (λ _. Check src v) matching (≡ᵖ_intro model.closed-00febc3eacdf r r refl) in
-    let result = at_return (code tree) (parse_checked src (slice v)) t (CheckedAgreesᵖ src (slice v))
-        checked (record { out = wp }) in
-    (≡ᵖ_elim Result result_code (spec_result r) (Spec-tokens (spec_src src)) left, record { out = result })
+    let t = complete (code tree) (parse_checked src (slice v)) (CheckedAgreesᵖ src (slice v)) (record { out = wp }) in
+    (t.0, t.1, (≡ᵖ_elim Result result_code (spec_result r) (Spec-tokens (spec_src src)) left, record { out = t.2 }))
+
+pub file : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Complete src v
+file src v room run t checked =
+    let w = checked_result src v room run in
+    subst (Agrees src v) (unique (code tree) w.0 t (sym w.1 ∙ checked)) w.2
 
 abbrev limit : Bytes → ℕ
 limit src = Nat-add (Nat-mul 2 (Slice-length ⦃cα = byte_code⦄ src)) 2
@@ -113,13 +123,23 @@ room_for_tokens src v room run =
 abbrev pub Syntax : Bytes → Vector → Returned Tree model.ParseError → Type 0
 Syntax src v t = El (FileAgreesᵖ src (slice v) t)
 
-pub syntax : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
-    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) →
-    (t : Returned Tree model.ParseError) → parse src (slice v) ≡ returned ⦃cα = code tree⦄ t → Syntax src v t
-syntax src v room run t parsed =
+abbrev pub Parsed : Bytes → Vector → Type 0
+Parsed src v = (t : Returned Tree model.ParseError) ×
+    (parse src (slice v) ≡ returned ⦃cα = code tree⦄ t) × Syntax src v t
+
+pub parse_result : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Parsed src v
+parse_result src v room run =
     let n = Slice-length ⦃cα = model.Token-coded⦄ (slice v) in
     let wide : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
     let h32 = to_lt Aeneas-Std-U32-max Usize-max wide in
     let h = Nat-le_of_ble-eq_true (Nat-add n 2) Usize-max (ble_of_le (room_for_tokens src v room run)) in
-    at_return (code tree) (parse src (slice v)) t (FileAgreesᵖ src (slice v)) parsed
+    complete (code tree) (parse src (slice v)) (FileAgreesᵖ src (slice v))
         (parse-file_correct src (slice v) (record { out = h32 }) h)
+
+pub syntax : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) →
+    (t : Returned Tree model.ParseError) → parse src (slice v) ≡ returned ⦃cα = code tree⦄ t → Syntax src v t
+syntax src v room run t parsed =
+    let w = parse_result src v room run in
+    subst (Syntax src v) (unique (code tree) w.0 t (sym w.1 ∙ parsed)) w.2
